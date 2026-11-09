@@ -85,12 +85,9 @@ export function addPlenumOnMachine(project: Project, machineId: string): Project
     (!ducted && project.fanCoils?.some((unit) => unit.id === machineId)
       ? machineId
       : undefined);
-  // Senza attacco dichiarato il percorso macchina non può proporre il plenum:
-  // il ventilconvettore usa allora la propria bocca.
-  if (
-    fanCoilId &&
-    (!ducted || !machinePlenum(project, ducted.system.id, "supply"))
-  )
+  // Senza attacco dichiarato il percorso macchina non può proporre il plenum
+  // (né di mandata né di ripresa): il ventilconvettore usa allora la propria bocca.
+  if (fanCoilId && !ducted?.system.genericMachine?.dischargeConnection)
     return addFanCoilPlenum(project, fanCoilId);
   return addMachinePlenum(project, machineId);
 }
