@@ -23,6 +23,7 @@ import {
 import { applyFanCoil, removeFanCoil } from "@/domain/fan-coils/apply";
 import {
   ensureFanCoilAirSystem,
+  fanCoilAirPoint,
   fanCoilAirSystem,
 } from "@/domain/fan-coils/air";
 import {
@@ -109,9 +110,8 @@ export function FanCoilPanel({
     (u) => u.roomId === room.id,
   );
   const totals = installedFanCoilCapacity(project, room.id);
-  const existingPoint = existingProduct
-    ? fanCoilMaximumPoint(existingProduct).point
-    : undefined;
+  // Portata del modello scelto: il salvataggio riallinea il sistema aeraulico a questo.
+  const airPoint = product ? fanCoilAirPoint(product) : undefined;
   const airSystem = existingDevice
     ? fanCoilAirSystem(project, existingDevice.id)
     : undefined;
@@ -257,7 +257,7 @@ export function FanCoilPanel({
       {existingDevice && (
         <div className="formula" aria-label="Distribuzione aeraulica">
           <strong>Distribuzione aeraulica</strong>
-          {!existingPoint?.airflowM3h ? (
+          {!airPoint?.airflowM3h ? (
             <p className="nota">
               La massima velocità non dichiara la portata d’aria: non è
               possibile dimensionare canali e bocchette per questo modello.
@@ -268,7 +268,7 @@ export function FanCoilPanel({
               {airVents.length === 1
                 ? "bocchetta collegata"
                 : "bocchette collegate"}{" "}
-              · portata {formatNumber(airSystem.airflowM3h ?? 0)} m³/h. Usa
+              · portata {formatNumber(airPoint.airflowM3h)} m³/h. Usa
               Collega in pianta per associarne altre; plenum, canali e attacco
               di mandata sono nella scheda dell’apparecchio (Proprietà).
             </p>
@@ -705,6 +705,7 @@ export function FanCoilPanel({
                       panelType: selectedPanelType,
                       coverType,
                       installationId,
+                      replacing: existingDevice,
                     }),
                   )
                 }

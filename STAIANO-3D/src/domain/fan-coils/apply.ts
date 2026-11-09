@@ -16,6 +16,7 @@ import {
 import {
   fanCoilPlacementValid,
   initialFanCoilPose,
+  replacementFanCoilPose,
   type FanCoilPlacement,
   type FanCoilPose,
 } from "./placement";
@@ -50,6 +51,8 @@ export function applyFanCoil(
     panelType?: FanCoilPlacement["panelType"];
     coverType?: FanCoilPlacement["coverType"];
     installationId?: string;
+    /** Unità sostituita: il nuovo modello occupa il suo posto e cresce verso l'interno. */
+    replacing?: FanCoilPlacement;
   } = {},
 ): Project {
   project = assignInstallationRooms(
@@ -76,13 +79,23 @@ export function applyFanCoil(
   const coverType = options.coverType ?? null;
   if (!fanCoilCoverTypeValid(product, coverType))
     throw new Error("Mobile di copertura non compatibile con il modello.");
-  const pose = initialFanCoilPose(
-    project,
-    room,
-    product,
-    options.mounting ?? "wall",
-    panelType,
-  );
+  const pose =
+    (options.replacing &&
+      replacementFanCoilPose(
+        project,
+        room,
+        product,
+        options.replacing,
+        options.mounting ?? "wall",
+        panelType,
+      )) ||
+    initialFanCoilPose(
+      project,
+      room,
+      product,
+      options.mounting ?? "wall",
+      panelType,
+    );
   if (!pose)
     throw new Error(
       "Nessuna posizione libera contiene l’ingombro del ventilconvettore.",

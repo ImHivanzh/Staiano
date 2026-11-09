@@ -225,6 +225,106 @@ export function fanCoilEnvelope(
       : unit.elevationM + heightMm / 2000,
   };
 }
+function candidateUnit(
+  room: Room,
+  product: FanCoilProduct,
+  panelType: FanCoilPanelType | null,
+): FanCoilPlacement {
+  return {
+    id: "candidate",
+    roomId: room.id,
+    floorId: room.floorId,
+    productId: product.id,
+    catalogVersion: "candidate",
+    widthMm: product.widthMm,
+    heightMm: product.heightMm,
+    depthMm: product.depthMm,
+    operatingPointIndex: fanCoilMaximumPoint(product).index,
+    controllerId: null,
+    controllerBoard: null,
+    panelType,
+    coverType: null,
+    locked: false,
+  } as FanCoilPlacement;
+}
+
+/**
+ * Posa del nuovo modello al posto di `old`: stesso punto di appoggio, quindi a
+ * parete la faccia posteriore resta ferma e il corpo cresce verso l'interno,
+ * a soffitto resta il centro. Null se non entra: si cerca allora una posa libera.
+ */
+export function replacementFanCoilPose(
+  project: Project,
+  room: Room,
+  product: FanCoilProduct,
+  old: FanCoilPlacement,
+  mounting: FanCoilPlacement["mounting"],
+  panelType: FanCoilPanelType | null,
+): FanCoilPose | null {
+  if (
+    old.mounting !== mounting ||
+    old.roomId !== room.id ||
+    !product.mountings.includes(mounting)
+  )
+    return null;
+  const panel = fanCoilPanelDimensions(product, panelType);
+  const widthM = (panel?.widthMm ?? product.widthMm) / 1000;
+  let pose: FanCoilPose | null = null;
+  if (mounting === "ceiling") {
+    const range = fanCoilCeilingRange(
+      project,
+      room,
+      product,
+      old.position,
+      old.rotation,
+      mounting,
+      panelType,
+    );
+    if (range)
+      pose = {
+        position: old.position,
+        rotation: old.rotation,
+        wallId: null,
+        mounting,
+        elevationM: range.defaultM,
+      };
+  } else {
+    const wall = project.walls.find(
+      (w) => w.id === old.wallId && room.wallIds.includes(w.id),
+    );
+    const span = wall && roomWallSpan(room, wall);
+    if (!wall || !span || span.lengthM < widthM + 0.08) return null;
+    const recessed = fanCoilWallRecess(product, wall, room.id);
+    if (
+      recessed &&
+      availableWallDepthM(wall, room.id) + 1e-6 <
+        fanCoilRecessDepthMm(product, panelType) / 1000 - 0.002
+    )
+      return null;
+    const along = scale(subtract(span.end, span.start), 1 / span.lengthM);
+    const from = subtract(old.position, span.start);
+    const offset = Math.min(
+      Math.max(from.x * along.x + from.y * along.y, widthM / 2 + 0.04),
+      span.lengthM - widthM / 2 - 0.04,
+    );
+    const position = (
+      recessed ? positionRecessedAlongRoomWall : positionAlongRoomWall
+    )(room, wall, offset, product.depthMm / 1000);
+    const rotation = Math.atan2(along.y, along.x);
+    const oldProduct = fanCoilProductAtVersion(old.productId, old.catalogVersion);
+    const elevationM =
+      highWallElevationM(project, room, product, position, rotation, panelType) ??
+      (isHighWallFanCoil(oldProduct)
+        ? 0.1 + (panel?.heightMm ?? product.heightMm) / 2000
+        : old.elevationM - old.heightMm / 2000 + product.heightMm / 2000);
+    pose = { wallId: wall.id, mounting, position, rotation, elevationM };
+  }
+  return pose &&
+    fanCoilPlacementValid(project, { ...candidateUnit(room, product, panelType), ...pose }, product)
+    ? pose
+    : null;
+}
+
 /**
  * Posa ad incasso su parete: faccia anteriore a filo, corpo nella muratura o
  * nella controparete. Il centro è dietro la faccia interna, quindi il controllo
@@ -435,22 +535,7 @@ export function initialFanCoilPose(
   const panel = fanCoilPanelDimensions(product, panelType);
   const visibleWidthMm = panel?.widthMm ?? product.widthMm;
   const visibleHeightMm = panel?.heightMm ?? product.heightMm;
-  const base = {
-    id: "candidate",
-    roomId: room.id,
-    floorId: room.floorId,
-    productId: product.id,
-    catalogVersion: "candidate",
-    widthMm: product.widthMm,
-    heightMm: product.heightMm,
-    depthMm: product.depthMm,
-    operatingPointIndex: fanCoilMaximumPoint(product).index,
-    controllerId: null,
-    controllerBoard: null,
-    panelType,
-    coverType: null,
-    locked: false,
-  };
+  const base = candidateUnit(room, product, panelType);
   const poses: FanCoilPose[] = [];
   if (mounting === "wall") {
     for (const wall of project.walls.filter((w) =>

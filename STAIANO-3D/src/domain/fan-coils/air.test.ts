@@ -294,4 +294,54 @@ describe("ventilconvettore canalizzabile", () => {
     const parsed = projectSchema.parse(project);
     expect(parsed.fanCoils).toEqual([]);
   });
+
+  it.each([
+    ["wall", "aermec-fcz100p", "aermec-fcz900"],
+    ["ceiling", "aermec-fcz200po", "aermec-fcz1000p"],
+  ] as const)(
+    "sostituire con un modello più grande (%s) cresce verso l'interno e aggiorna la portata",
+    (mounting, smallId, bigId) => {
+      let project = createProject("Cambio modello");
+      project = addRectangle(project, project.floors[0].id, {
+        width: 8,
+        length: 6,
+        height: 2.7,
+        name: "Salone",
+      });
+      project.rooms[0].ceilingHeightM = 2.2;
+      project = applyFanCoil(project, project.rooms[0].id, smallId, {
+        mounting,
+      });
+      project = ensureInstallations(project);
+      const old = project.fanCoils![0];
+      project = ensureFanCoilAirSystem(project, old.id).project;
+      const before = fanCoilAirSystem(project, old.id)!.airflowM3h;
+      const without = {
+        ...project,
+        fanCoils: project.fanCoils!.filter((unit) => unit.id !== old.id),
+      };
+      const replaced = applyFanCoil(without, old.roomId, bigId, {
+        mounting,
+        installationId: old.installationId,
+        replacing: old,
+      }).fanCoils!.at(-1)!;
+      const bigger = replaced.depthMm - old.depthMm;
+      if (mounting === "wall") {
+        expect(bigger).toBeGreaterThan(0);
+        // faccia posteriore ferma: il centro avanza di metà aumento di profondità
+        expect(replaced.wallId).toBe(old.wallId);
+        expect(
+          Math.hypot(
+            replaced.position.x - old.position.x,
+            replaced.position.y - old.position.y,
+          ),
+        ).toBeCloseTo(bigger / 2000, 3);
+      } else expect(replaced.position).toEqual(old.position);
+      const after = refreshDuctedBindings({
+        ...without,
+        fanCoils: [{ ...replaced, id: old.id }],
+      });
+      expect(fanCoilAirSystem(after, old.id)!.airflowM3h).not.toBe(before);
+    },
+  );
 });

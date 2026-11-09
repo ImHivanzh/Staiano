@@ -1980,24 +1980,15 @@ export function GraphicalDuctedConfigurator({
                                 ...oldFanCoil,
                                 ...item,
                                 id: oldFanCoil.id,
-                                ...(oldFanCoil.mounting === item.mounting
-                                  ? {
-                                      position: oldFanCoil.position,
-                                      rotation: oldFanCoil.rotation,
-                                      elevationM: oldFanCoil.elevationM,
-                                      wallId: oldFanCoil.wallId,
-                                    }
-                                  : {}),
                               }
                             : item,
                         ),
                       };
                     placedId = oldRadiator?.id ?? oldFanCoil?.id ?? placed.id;
-                    const moved = movePlacedDevice(
-                      next,
-                      placedId,
-                      equipmentTarget.point,
-                    );
+                    // Il ventilconvettore sostituito ha già la posa ancorata al vecchio.
+                    const moved = oldFanCoil
+                      ? next
+                      : movePlacedDevice(next, placedId, equipmentTarget.point);
                     return {
                       ...moved,
                       equipmentDrafts: moved.equipmentDrafts?.filter(
