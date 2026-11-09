@@ -33,12 +33,7 @@ async function load(page: Page, raw = legacy) {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(raw)),
   });
-  if (raw.floors[0].configurationWizard?.status === "active")
-    await page
-      .getByRole("button", { name: "Continua liberamente nell’editor" })
-      .click();
-  else
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
       raw.name,
     );
 }

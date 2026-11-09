@@ -21,7 +21,6 @@ function plenumProject(wall = false) {
     import { placeSupplyPlenum } from './src/domain/ducted/placement.ts';
     import { movePlacedDevice } from './src/domain/geometry/move-device.ts';
     let p = guidedProjectFixture();
-    p.floors[0].configurationWizard = undefined;
     p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
     p = addGuidedTerminal(p, 2000, '${wall ? "EDLH" : "EDLS"}', '${wall ? "wall" : "ceiling"}');
     p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
@@ -67,10 +66,6 @@ for (const wall of [false, true])
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-    const free = page.getByRole("button", {
-      name: "Continua liberamente nell’editor",
-    });
-    if (await free.count()) await free.click();
     const plan = page.getByRole("region", {
       name: "Configurazione grafica canalizzato",
     });

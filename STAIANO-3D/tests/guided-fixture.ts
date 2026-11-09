@@ -70,7 +70,6 @@ export function guidedProjectFixture(requiredM = 4.2): Project {
     ...p,
     floors: p.floors.map((f) => ({
       ...f,
-      configurationWizard: { step: 0, status: "active", confirmedSteps: [] },
     })),
   };
 }

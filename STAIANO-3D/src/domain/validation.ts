@@ -300,13 +300,6 @@ export function validateProject(p: Project): Check[] {
         entityId: f.id,
         message: `${f.name}: elementi geometrici ancora da confermare.`,
       });
-    if (f.configurationWizard && f.configurationWizard.status !== "complete")
-      checks.push({
-        code: "wizardPending",
-        status: "warning",
-        entityId: f.id,
-        message: `${f.name}: verifica guidata non completata; editor e salvataggio restano disponibili.`,
-      });
   }
   const badWalls = p.walls.filter(
     (w) => distance(w.start, w.end) < 0.05 || w.thickness <= 0,

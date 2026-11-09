@@ -66,14 +66,6 @@ describe("project completeness", () => {
       status: "valid",
       label: "Pronto per dossier preliminare",
     });
-    project.floors[0].configurationWizard = {
-      step: 0,
-      confirmedSteps: [],
-      status: "paused",
-    };
-    expect(projectProgress(project, validateProject(project)).label).toBe(
-      "Revisione tecnica richiesta",
-    );
     project.radiators = [];
     expect(projectProgress(project, validateProject(project)).status).toBe(
       "invalid",

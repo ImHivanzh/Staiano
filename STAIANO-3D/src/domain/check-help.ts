@@ -83,12 +83,6 @@ export const checkHelp: Record<string, CheckHelp> = {
       "Il riconoscimento ha proposto muri o porte che non hai ancora confermato.",
     fix: ["Apri l’importazione, controlla gli elementi e premi Conferma."],
   },
-  wizardPending: {
-    meaning: "La verifica guidata non è completata. Puoi lavorare comunque.",
-    fix: [
-      "Riapri la verifica guidata e completa i passaggi, oppure ignora l’avviso.",
-    ],
-  },
   name: {
     meaning:
       "La stanza non ha un nome: nei computi e nel dossier comparirà «Senza nome».",

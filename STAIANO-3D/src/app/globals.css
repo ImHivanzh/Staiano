@@ -1832,7 +1832,6 @@ input[type="checkbox"] {
     gap: 4px;
     padding-inline: 8px;
   }
-  .azioni-testata .avvio-wizard,
   .azioni-testata .nuovo-progetto,
   .azioni-testata .comando-condivisione {
     width: 44px;
@@ -1842,7 +1841,6 @@ input[type="checkbox"] {
     font-size: 0;
     gap: 0;
   }
-  .azioni-testata .avvio-wizard svg,
   .azioni-testata .nuovo-progetto svg,
   .azioni-testata .comando-condivisione svg {
     width: 20px;
@@ -2334,16 +2332,6 @@ input[type="checkbox"] {
 .pannello-progetto:has(.proprieta) .percorso-guidato {
   min-height: auto;
 }
-@media (min-width: 901px) {
-  .wizard-attivo:not(.inspector-chiuso) .spazio-progetto {
-    grid-template-columns: minmax(0, 1fr) clamp(360px, 34vw, 480px);
-  }
-}
-@media (min-width: 641px) and (max-width: 900px) {
-  .wizard-attivo:not(.inspector-chiuso) .spazio-progetto {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-}
 @media (max-width: 640px) {
   .pannello-progetto .percorso-guidato {
     padding: 20px 16px;
@@ -2411,7 +2399,6 @@ input[type="checkbox"] {
     border-right: 1px solid var(--bordo);
   }
   .hvac-app .comando-icona,
-  .testata-hvac .avvio-wizard,
   .testata-hvac .nuovo-progetto,
   .barra-vista button[aria-label="Mostra proprietà"] {
     width: 34px;
@@ -2420,14 +2407,12 @@ input[type="checkbox"] {
     padding: 0;
     justify-content: center;
   }
-  .testata-hvac .avvio-wizard,
   .testata-hvac .nuovo-progetto,
   .barra-vista button[aria-label="Mostra proprietà"] {
     font-size: 0;
     gap: 0;
   }
   .hvac-app .comando-icona svg,
-  .testata-hvac .avvio-wizard svg,
   .testata-hvac .nuovo-progetto svg {
     width: 19px;
     height: 19px;

@@ -38,9 +38,6 @@ test("customer view shows graphical connection pipes, saved plenums and air flow
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
-  await page
-    .getByRole("button", { name: "Continua liberamente nell’editor" })
-    .click();
   const opened = page.waitForEvent("popup");
   await page
     .getByRole("button", { name: "Apri vista cliente", exact: true })
@@ -250,7 +247,6 @@ test("guided return offers EGA 6 Push and all sizes, disabling supply-only famil
       import { guidedProjectFixture } from './tests/guided-fixture.ts';
       import { placeMachineOnPlan } from './src/domain/ducted/graphic-installation.ts';
       let p = guidedProjectFixture();
-      p.floors[0].configurationWizard = undefined;
       p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 4 });
       console.log(JSON.stringify(p));
     `,

@@ -128,20 +128,12 @@ for (const viewport of [
       readFileSync("tests/fixtures/realistic-home.hvacproj", "utf8"),
     ) as Project;
     project.name = "Planimetria importata";
-    project.floors[0].configurationWizard = {
-      status: "active",
-      step: 2,
-      confirmedSteps: [0, 1],
-    };
     await page.goto("/");
     await page.getByTestId("project-file").setInputFiles({
       name: "importato.hvacproj",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-    await expect(
-      page.getByRole("region", { name: "Configurazione guidata" }),
-    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Dossier PDF", exact: true }),
     ).toBeHidden();
@@ -192,7 +184,7 @@ for (const viewport of [
         scrollport.y + scrollport.height + 1,
       );
     }
-    await page.locator(".pannello-progetto").hover();
+    await page.locator(".area-editor").hover();
     await page.mouse.wheel(0, 2000);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.screenshot({

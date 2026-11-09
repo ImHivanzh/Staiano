@@ -33,9 +33,6 @@ test("con due macchine nello stesso ambiente la taglia consigliata è per macchi
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(raw)),
   });
-  await page
-    .getByRole("button", { name: "Chiudi wizard", exact: true })
-    .click();
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });

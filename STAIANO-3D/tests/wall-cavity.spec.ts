@@ -17,7 +17,7 @@ function fixture() {
  import {placeMachineOnPlan} from './src/domain/ducted/graphic-installation.ts';
  import {movePlacedDevice} from './src/domain/geometry/move-device.ts';
  import {addTerminalPlenum} from './src/domain/ducted/attached-plenums.ts';
- let p=guidedProjectFixture();p.floors[0].configurationWizard=undefined;
+ let p=guidedProjectFixture();
  p=placeMachineOnPlan(p,p.hvacSystems[0].id,p.rooms[0].id,{x:3,y:3});p=addGuidedTerminal(p,2000,'EDLH','wall');
  p=movePlacedDevice(p,p.airTerminals[0].id,{x:.2,y:3},{enabled:true,grid:false,stepM:.1,toleranceM:.12,orthogonal:false,angle45:false,parallel:false});
  p=addTerminalPlenum(p,p.airTerminals[0].id);
@@ -43,7 +43,7 @@ function sharedWallFixture() {
         `
  import {guidedProjectFixture} from './tests/guided-fixture.ts';
  import {addAdjacentRoom} from './src/domain/project.ts';
- let p=guidedProjectFixture();p.floors[0].configurationWizard=undefined;
+ let p=guidedProjectFixture();
  p=addAdjacentRoom(p,p.rooms[0].wallIds[0],3,'Stanza adiacente',2.7);
  console.log(JSON.stringify(p));
  `,
@@ -69,10 +69,6 @@ for (const offset of [30, -30])
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-    const free = page.getByRole("button", {
-      name: "Continua liberamente nell’editor",
-    });
-    if (await free.count()) await free.click();
     const original = project.walls.findIndex(
       (w: { id: string }) => w.id === project.airTerminals[0].wallId,
     );

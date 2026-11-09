@@ -136,14 +136,6 @@ export const floorSchema = z.object({
     })
     .nullable(),
   importAnalysis: importAnalysisSchema.nullable().default(null),
-  configurationWizard: z
-    .object({
-      step: z.number().int().min(0).max(10),
-      confirmedSteps: z.array(z.number().int().min(0).max(10)).max(11),
-      status: z.enum(["active", "paused", "complete"]),
-    })
-    .nullable()
-    .optional(),
 });
 export const ceilingBandSchema = z.object({
   id,

@@ -45,9 +45,6 @@ async function load(page: Page) {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
-  await page
-    .getByRole("button", { name: "Continua liberamente nell’editor" })
-    .click();
   return fixture;
 }
 

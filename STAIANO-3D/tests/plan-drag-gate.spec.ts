@@ -47,9 +47,6 @@ test("la base della planimetria si sposta solo con Muovi", async ({ page }) => {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(raw)),
   });
-  await page
-    .getByRole("button", { name: "Chiudi wizard", exact: true })
-    .click();
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });

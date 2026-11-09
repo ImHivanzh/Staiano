@@ -25,7 +25,6 @@ test("official Ecoclima model and insulated plenum create an itemized list-price
             import { addTerminalPlenum } from './src/domain/ducted/attached-plenums.ts';
             import { commercialChoicesForTerminal } from './src/domain/air-terminals/commercial-bom.ts';
             let p = guidedProjectFixture();
-            p.floors[0].configurationWizard = undefined;
             p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
             p = addGuidedTerminal(p, 1000);
             const choice = commercialChoicesForTerminal(p.airTerminals[0]).find(choice => choice.modelCode === p.airTerminals[0].commercialOptions?.profileCode && choice.colorCode === p.airTerminals[0].color);

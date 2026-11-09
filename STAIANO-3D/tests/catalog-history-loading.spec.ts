@@ -22,7 +22,7 @@ test("current projects load no archives; historical import and reload retain exa
   });
   await page.goto("/");
   await expect(
-    page.getByRole("button", { name: "Avvia wizard", exact: true }),
+    page.getByRole("button", { name: "Disegna manualmente" }),
   ).toBeEnabled();
   expect(requests).toEqual([]);
   await page

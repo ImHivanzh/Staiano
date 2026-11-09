@@ -412,7 +412,6 @@ describe("operator-led configuration acceptance", () => {
     delete old.ducts;
     delete old.plenums;
     delete old.projectSettings.dimensionMode;
-    delete old.floors[0].configurationWizard;
     for (const t of old.airTerminals) {
       delete t.locked;
       delete t.plenumId;
@@ -421,22 +420,10 @@ describe("operator-led configuration acceptance", () => {
     expect(migrated.walls).toEqual(initial.walls);
     expect(migrated.airTerminals).toEqual(initial.airTerminals);
     expect(migrated.projectSettings.dimensionMode).toBe("internal");
-    const p = {
-      ...migrated,
-      floors: migrated.floors.map((f) => ({
-        ...f,
-        configurationWizard: {
-          step: 10,
-          status: "complete" as const,
-          confirmedSteps: Array.from({ length: 11 }, (_, i) => i),
-        },
-      })),
-    };
+    const p = migrated;
     const database = `guided-migration-${crypto.randomUUID()}`;
     await new IndexedDbProjectRepository(database).save(p);
     const reopened = await new IndexedDbProjectRepository(database).get(p.id);
-    expect(reopened?.floors[0].configurationWizard).toEqual(
-      p.floors[0].configurationWizard,
-    );
+    expect(reopened?.floors).toEqual(p.floors);
   });
 });

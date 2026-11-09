@@ -38,10 +38,6 @@ for (const width of [1920, 1024])
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-    const continueButton = page.getByRole("button", {
-      name: "Continua liberamente nell’editor",
-    });
-    if (await continueButton.isVisible()) await continueButton.click();
     const plan = page.getByRole("region", {
       name: "Configurazione grafica canalizzato",
     });

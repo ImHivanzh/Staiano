@@ -28,7 +28,6 @@ function flexibleProject(
     import { flexibleDuctCurve } from './src/domain/ducted/flexible-curve.ts';
     import {roomWallSpan} from './src/domain/geometry/placement.ts';
     let p = guidedProjectFixture();
-    p.floors[0].configurationWizard = undefined;
     if (${withClearance}) { p.rooms[0].heightM = 4; p.rooms[0].ceilingHeightM = 2.4; }
     p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
     p = addGuidedTerminal(p, 1000);
@@ -69,10 +68,6 @@ async function importProject(page: Page, project = flexibleProject()) {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  const free = page.getByRole("button", {
-    name: "Continua liberamente nell’editor",
-  });
-  if (await free.count()) await free.click();
   // Plenum della bocchetta e plenum macchina restano due corpi separati.
   await expect(page.getByTestId("plenum-2d")).toHaveCount(2);
   return project;

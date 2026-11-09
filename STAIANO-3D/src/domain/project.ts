@@ -117,18 +117,6 @@ export function clearProjectSystems(project: Project): Project {
       supplyPoints: 1,
       returnPoints: 1,
     })),
-    floors: project.floors.map((floor) => ({
-      ...floor,
-      configurationWizard: floor.configurationWizard
-        ? {
-            step: Math.min(floor.configurationWizard.step, 8),
-            confirmedSteps: floor.configurationWizard.confirmedSteps.filter(
-              (step) => step < 8,
-            ),
-            status: "paused",
-          }
-        : floor.configurationWizard,
-    })),
   };
 }
 export function recomputeProject(project: Project): Project {

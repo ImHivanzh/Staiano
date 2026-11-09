@@ -36,9 +36,6 @@ for (const width of [1920, 1024]) {
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(fixture)),
     });
-    await page
-      .getByRole("button", { name: "Chiudi wizard", exact: true })
-      .click();
     const plan = page.getByRole("region", {
       name: "Configurazione grafica canalizzato",
     });
@@ -106,7 +103,7 @@ for (const width of [1920, 1024]) {
   });
 }
 
-test("EDLS defaults to white, drags without opening a popup, rotates, and wizard toggles", async ({
+test("EDLS defaults to white, drags without opening a popup and rotates", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -117,22 +114,6 @@ test("EDLS defaults to white, drags without opening a popup, rotates, and wizard
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
-  const wizard = page.getByRole("region", {
-    name: "Configurazione guidata",
-    exact: true,
-  });
-  const step = await wizard.getByRole("heading").innerText();
-  await page
-    .getByRole("button", { name: "Chiudi wizard", exact: true })
-    .click();
-  await expect(wizard).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Riprendi wizard", exact: true })
-    .click();
-  await expect(wizard.getByRole("heading")).toHaveText(step);
-  await page
-    .getByRole("button", { name: "Chiudi wizard", exact: true })
-    .click();
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });

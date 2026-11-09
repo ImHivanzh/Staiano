@@ -19,7 +19,6 @@ function projectWithoutPlenum() {
     import { guidedProjectFixture, addGuidedTerminal } from './tests/guided-fixture.ts';
     import { placeMachineOnPlan } from './src/domain/ducted/graphic-installation.ts';
     let p = guidedProjectFixture();
-    p.floors[0].configurationWizard = undefined;
     p.rooms[0].ceilingHeightM = 2.4;
     p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
     p = addGuidedTerminal(p, 1000);
@@ -40,10 +39,6 @@ async function importProject(page: Page) {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  const free = page.getByRole("button", {
-    name: "Continua liberamente nell’editor",
-  });
-  if (await free.count()) await free.click();
   await expect(page.getByTestId("plenum-2d")).toHaveCount(0);
   return project;
 }

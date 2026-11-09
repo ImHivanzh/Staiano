@@ -88,7 +88,7 @@ test("il nuovo progetto consente di scegliere il coefficiente anche su tablet pr
   expect(project.projectSettings.coefficientWm3).toBe(48.5);
 });
 
-test("rifiuta un coefficiente nullo e propone la scelta prima della procedura guidata", async ({
+test("rifiuta un coefficiente nullo", async ({
   page,
 }) => {
   await page.goto("/");
@@ -102,19 +102,4 @@ test("rifiuta un coefficiente nullo e propone la scelta prima della procedura gu
     }),
   ).toBeVisible();
   await expect(page.locator(".inizio")).toBeVisible();
-  await page.getByRole("button", { name: "Avvia wizard", exact: true }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Nuovo progetto",
-    exact: true,
-  });
-  await dialog
-    .getByRole("spinbutton", { name: coefficientName, exact: true })
-    .fill("50");
-  await dialog
-    .getByRole("button", { name: "Avvia procedura guidata", exact: true })
-    .click();
-  await expect(
-    page.getByRole("region", { name: "Configurazione guidata" }),
-  ).toBeVisible();
-  expect((await snapshot(page)).projectSettings.coefficientWm3).toBe(50);
 });

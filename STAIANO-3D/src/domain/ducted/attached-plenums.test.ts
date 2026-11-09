@@ -598,7 +598,6 @@ it("attaches every plenum with the grille footprint, trapezoidal or not", () => 
     ["EDLH", 1000, "wall"],
   ] as const) {
     let p = guidedProjectFixture();
-    p.floors[0].configurationWizard = undefined;
     p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
     p = addGuidedTerminal(p, length, family, mounting);
     const grille = p.airTerminals[0];

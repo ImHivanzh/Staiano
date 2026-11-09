@@ -239,11 +239,6 @@ export function applyPlanImport(
             background: plan.background ?? f.background,
             scaleVerified: true,
             importAnalysis: plan.analysis ?? null,
-            configurationWizard: {
-              step: 0,
-              confirmedSteps: [],
-              status: "active" as const,
-            },
           }
         : f,
     ),

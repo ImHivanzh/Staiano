@@ -27,7 +27,6 @@ test("raster analysis creates real walls and a room, saves its original and open
         hvacSystems: [],
         floors: fixture.floors.map((f) => ({
           ...f,
-          configurationWizard: null,
         })),
       }),
     ),
@@ -84,9 +83,6 @@ test("raster analysis creates real walls and a room, saves its original and open
   });
   await expect(page.getByTestId("wall")).toHaveCount(4);
   await expect(page.locator(".nome-stanza")).toHaveCount(1);
-  await expect(
-    page.getByRole("region", { name: "Configurazione guidata" }),
-  ).toContainText("Passo 1 di 5");
   const download = page.waitForEvent("download");
   await openDisclosure(page, "File");
   await page.getByRole("button", { name: "Esporta", exact: true }).click();
@@ -115,9 +111,6 @@ test("Innova M7 and Gree outdoor heat pump are real editable objects with summar
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
-  await page
-    .getByRole("button", { name: "Continua liberamente nell’editor" })
-    .click();
   await page.getByRole("button", { name: "3D", exact: true }).click();
   const viewer = page.getByTestId("viewer-3d");
   await expect(viewer.locator("canvas")).toHaveAttribute(
@@ -285,9 +278,6 @@ test("front plenum view shows each actual port number and diameter", async ({
     buffer: Buffer.from(JSON.stringify(network)),
   });
   await expect(page.locator(".nome-stanza")).toHaveCount(network.rooms.length);
-  await page
-    .getByRole("button", { name: "Continua liberamente nell’editor" })
-    .click();
   const before = await exportPlenumFixture(page);
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",

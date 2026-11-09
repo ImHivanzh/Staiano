@@ -53,7 +53,6 @@ import {
   Users,
   ArrowRight,
   SidebarSimple,
-  MagicWand,
   SignOut,
   PencilSimple,
 } from "@phosphor-icons/react";
@@ -100,7 +99,6 @@ import { GraphicalDuctedConfigurator } from "./systems/GraphicalDuctedConfigurat
 import { EasyfattXmlExport } from "./systems/EasyfattXmlExport";
 import { ArLink } from "./systems/ArLink";
 import { Properties, selectionWithProperties } from "./properties/Properties";
-import { ConfigurationWizard } from "./import/ConfigurationWizard";
 import { PillarDialog } from "./PillarDialog";
 import type { Project } from "@/schemas/project";
 import { checkHelp, genericHelp } from "@/domain/check-help";
@@ -183,7 +181,7 @@ export function Configurator() {
   const [checkRoom, setCheckRoom] = useState("");
   const [rectangleOpen, setRectangleOpen] = useState(false),
     [ready, setReady] = useState(false),
-    [newDialog, setNewDialog] = useState<false | "choose" | "guided">(false);
+    [newDialog, setNewDialog] = useState<false | "choose">(false);
   const [newCoefficient, setNewCoefficient] = useState(
     String(THERMAL_COEFFICIENT_W_M3),
   );
@@ -213,10 +211,6 @@ export function Configurator() {
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [navigationOpen, setNavigationOpen] = useState(true);
   const revealedCheck = useRef<Check | null>(null);
-  const [wizardReturn, setWizardReturn] = useState<{
-    projectId: string;
-    floorId: string;
-  } | null>(null);
   const [pdfProgress, setPdfProgress] = useState("");
   const [pdfPreview, setPdfPreview] = useState<{
     blob: Blob;
@@ -484,7 +478,14 @@ export function Configurator() {
     window.addEventListener("pointerdown", outsideMenu);
     window.addEventListener("resize", positionHeaderMenus);
     document.addEventListener("toggle", positionHeaderMenus, true);
+    // Il menu aperto segue il pulsante quando l'intestazione si riorganizza.
+    const reflow = new ResizeObserver(positionHeaderMenus);
+    reflow.observe(document.body);
+    document
+      .querySelectorAll(".azioni-testata")
+      .forEach((header) => reflow.observe(header));
     return () => {
+      reflow.disconnect();
       window.removeEventListener("keydown", handler);
       window.removeEventListener("pointerdown", outsideMenu);
       window.removeEventListener("resize", positionHeaderMenus);
@@ -551,7 +552,7 @@ export function Configurator() {
     s.commit(clearProjectSystems);
   }
   async function newProject(
-    mode: "manual" | "import" | "guided",
+    mode: "manual" | "import",
     name = "Nuovo progetto",
     temporary = false,
   ) {
@@ -559,12 +560,6 @@ export function Configurator() {
       await flushSave();
       const next = createProject(name, numberFromForm(newCoefficient));
       if (temporary) next.temporary = true;
-      if (mode === "guided")
-        next.floors[0].configurationWizard = {
-          step: 0,
-          confirmedSteps: [],
-          status: "active",
-        };
       await repository.save(next);
       await repository.setActiveId(next.id);
       s.load(next);
@@ -580,48 +575,6 @@ export function Configurator() {
         e instanceof Error ? e.message : "Creazione progetto fallita.",
       );
     }
-  }
-  async function startWizard() {
-    if (floor?.configurationWizard?.status === "active") {
-      s.commit((project) => ({
-        ...project,
-        floors: project.floors.map((item) =>
-          item.id === s.activeFloorId && item.configurationWizard
-            ? {
-                ...item,
-                configurationWizard: {
-                  ...item.configurationWizard,
-                  status: "paused",
-                },
-              }
-            : item,
-        ),
-      }));
-      return;
-    }
-    if (!p) {
-      setNewDialog("guided");
-    } else {
-      s.commit((project) => ({
-        ...project,
-        floors: project.floors.map((item) =>
-          item.id === s.activeFloorId
-            ? {
-                ...item,
-                configurationWizard: {
-                  ...(item.configurationWizard ?? {
-                    step: rooms.length ? 7 : 0,
-                    confirmedSteps: [],
-                  }),
-                  status: "active",
-                },
-              }
-            : item,
-        ),
-      }));
-    }
-    setPage("editor");
-    setInspectorOpen(true);
   }
   async function showProjects() {
     try {
@@ -910,9 +863,7 @@ export function Configurator() {
     );
   const propertySelection = p ? selectionWithProperties(p, s.selection) : [];
   const inspectorAvailable =
-    (propertySelection.length > 0 && !ductedSelection) ||
-    floor?.configurationWizard?.status === "active" ||
-    wizardReturn?.projectId === p?.id;
+    propertySelection.length > 0 && !ductedSelection;
   const showInspector = inspectorOpen && s.view === "2d" && inspectorAvailable;
   const ActiveDrawingIcon =
     tools.find((tool) => tool.id === s.tool && tool.id !== "select")?.icon ??
@@ -1282,35 +1233,6 @@ export function Configurator() {
                 </span>
               )}
             </span>
-            <button
-              className="bottone pieno avvio-wizard"
-              aria-label={
-                floor?.configurationWizard?.status === "active"
-                  ? "Chiudi wizard"
-                  : floor?.configurationWizard?.status === "paused"
-                    ? "Riprendi wizard"
-                    : floor?.configurationWizard
-                      ? "Apri wizard"
-                      : "Avvia wizard"
-              }
-              title={
-                floor?.configurationWizard?.status === "active"
-                  ? "Chiudi wizard"
-                  : "Percorso guidato"
-              }
-              aria-pressed={floor?.configurationWizard?.status === "active"}
-              onClick={() => void startWizard()}
-              disabled={!ready}
-            >
-              <MagicWand aria-hidden="true" />
-              {floor?.configurationWizard?.status === "active"
-                ? "Chiudi wizard"
-                : floor?.configurationWizard?.status === "paused"
-                  ? "Riprendi wizard"
-                  : floor?.configurationWizard
-                    ? "Apri wizard"
-                    : "Avvia wizard"}
-            </button>
             <button
               className="bottone nuovo-progetto"
               aria-label="Nuovo"
@@ -1992,7 +1914,7 @@ export function Configurator() {
           </main>
         ) : p ? (
           <main
-            className={`configuratore ${showInspector ? "" : "inspector-chiuso"} ${floor?.configurationWizard?.status === "active" ? "wizard-attivo" : ""} ${s.view === "3d" ? "modo-3d" : ""}`}
+            className={`configuratore ${showInspector ? "" : "inspector-chiuso"} ${s.view === "3d" ? "modo-3d" : ""}`}
           >
             {s.view === "2d" && !s.installationPlanId && rooms.length === 0 && (
               <div className="barra-strumenti">{drawingTools}</div>
@@ -2359,38 +2281,6 @@ export function Configurator() {
                 tabIndex={-1}
                 hidden={!showInspector || !!s.installationPlanId}
               >
-                {wizardReturn?.projectId === p.id ? (
-                  <button
-                    className="bottone piccolo"
-                    onClick={() => {
-                      if (
-                        p.floors.some(
-                          (item) => item.id === wizardReturn.floorId,
-                        )
-                      )
-                        s.setFloor(wizardReturn.floorId);
-                      s.select(null);
-                      setWizardReturn(null);
-                    }}
-                  >
-                    Torna alla verifica guidata
-                  </button>
-                ) : (
-                  <ConfigurationWizard
-                    onShowCheck={(check) => {
-                      setWizardReturn({
-                        projectId: p.id,
-                        floorId: s.activeFloorId,
-                      });
-                      showCheck(check);
-                    }}
-                    onDrawRoom={() => setRectangleOpen(true)}
-                    onImportPlan={() => {
-                      setPlanFile(undefined);
-                      setPlanOpen(true);
-                    }}
-                  />
-                )}
                 {propertySelection.length > 0 && <Properties />}
               </div>
             </div>
@@ -2611,13 +2501,11 @@ export function Configurator() {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
                 const mode =
-                  newDialog === "guided"
-                    ? "guided"
-                    : (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                          "value",
-                        ) === "import"
-                      ? "import"
-                      : "manual";
+                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                    "value",
+                  ) === "import"
+                    ? "import"
+                    : "manual";
                 void newProject(mode, String(data.get("name")), data.get("temporary") === "on");
               }}
             >
@@ -2655,28 +2543,12 @@ export function Configurator() {
                 </small>
               </label>
               <div className="azioni">
-                {newDialog === "guided" ? (
-                  <button
-                    className="bottone pieno"
-                    type="submit"
-                    value="guided"
-                  >
-                    Avvia procedura guidata
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      className="bottone pieno"
-                      type="submit"
-                      value="manual"
-                    >
-                      Disegna manualmente
-                    </button>
-                    <button className="bottone" type="submit" value="import">
-                      Importa planimetria
-                    </button>
-                  </>
-                )}
+                <button className="bottone pieno" type="submit" value="manual">
+                  Disegna manualmente
+                </button>
+                <button className="bottone" type="submit" value="import">
+                  Importa planimetria
+                </button>
               </div>
             </form>
           </section>

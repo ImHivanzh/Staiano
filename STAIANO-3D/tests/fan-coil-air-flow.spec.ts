@@ -28,9 +28,6 @@ test("la FCZ non si collega a una bocchetta non ancora configurata", async ({
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
-  await page
-    .getByRole("button", { name: "Chiudi wizard", exact: true })
-    .click();
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });

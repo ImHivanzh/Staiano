@@ -22,7 +22,6 @@ function fixture(connected = false): Project {
     import { placeMachineOnPlan, saveTerminalOnPlan, placeDuctedDraft, connectTerminalOnPlan } from './src/domain/ducted/graphic-installation.ts';
     import { connectDraftOnPlan } from './src/domain/ducted/plan-connections.ts';
     let project = ensureInstallations(guidedProjectFixture());
-    project.floors[0].configurationWizard = undefined;
     project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 2, y: 4 });
     const minY = Math.min(...project.walls.flatMap(wall => [wall.start.y, wall.end.y]));
     const maxY = Math.max(...project.walls.flatMap(wall => [wall.start.y, wall.end.y]));

@@ -28,11 +28,6 @@ function fixture() {
     fanCoilIds: guided.fanCoils!.map((unit) => unit.id),
     operatingPointIndex: 0,
   });
-  home.floors[0].configurationWizard = {
-    step: 10,
-    confirmedSteps: [0, 7, 8, 9, 10],
-    status: "complete",
-  };
   home.walls[0].locked = true;
   home.floors[0].background = {
     dataUrl: "data:image/png;base64,iVBORw0KGgo=",
@@ -131,14 +126,7 @@ describe("clear project systems", () => {
         returnPoints: 1,
       })),
     );
-    expect(after.floors[0]).toEqual({
-      ...before.floors[0],
-      configurationWizard: {
-        step: 8,
-        confirmedSteps: [0, 7],
-        status: "paused",
-      },
-    });
+    expect(after.floors[0]).toEqual(before.floors[0]);
     useProjectStore.getState().undo();
     expect(useProjectStore.getState().project?.hvacSystems).toEqual(
       before.hvacSystems,

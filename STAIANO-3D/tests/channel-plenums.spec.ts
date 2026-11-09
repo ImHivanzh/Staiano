@@ -19,10 +19,6 @@ for (const viewport of [
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-    const free = page.getByRole("button", {
-      name: "Continua liberamente nell’editor",
-    });
-    if (await free.count()) await free.click();
     await page.getByRole("button", { name: "3D", exact: true }).click();
     const canvas = page.getByTestId("viewer-3d").locator("canvas");
     await expect(canvas).toHaveAttribute("data-rendered", "true", {
