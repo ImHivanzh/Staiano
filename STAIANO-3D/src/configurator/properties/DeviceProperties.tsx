@@ -79,19 +79,35 @@ export function DeviceProperties({
   return (
     <div className="corpo-proprieta">
       <h3>{product?.model ?? device.productId}</h3>
-      <p>
-        {room.name} ·{" "}
-        {product?.construction === "fixed"
-          ? "corpo unico"
-          : `${device.elements} elementi`}
-      </p>
+      <p>{room.name}</p>
       <p className="riepilogo-apparecchio">
         <strong>{formatNumber(device.outputW / 1000)} kW</strong> a ΔT{" "}
         {device.deltaTK} K
       </p>
-      <p className="nota">
-        Ingombro {device.widthMm} × {device.heightMm} × {device.depthMm} mm
-      </p>
+      <dl className="dati-secondari" aria-label="Misure del radiatore">
+        <div>
+          <dt>Numero di elementi</dt>
+          <dd data-testid="radiator-elements">
+            <strong>
+              {product?.construction === "fixed"
+                ? "Corpo unico"
+                : device.elements}
+            </strong>
+          </dd>
+        </div>
+        <div>
+          <dt>Larghezza</dt>
+          <dd data-testid="radiator-width">{device.widthMm} mm</dd>
+        </div>
+        <div>
+          <dt>Altezza</dt>
+          <dd>{device.heightMm} mm</dd>
+        </div>
+        <div>
+          <dt>Profondità</dt>
+          <dd>{device.depthMm} mm</dd>
+        </div>
+      </dl>
       {product?.geometryAccuracy === "schematic" && (
         <p className="nota" data-testid="radiator-geometry-note">
           Geometria 3D schematica:{" "}

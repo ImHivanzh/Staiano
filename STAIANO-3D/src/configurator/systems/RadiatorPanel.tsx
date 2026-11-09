@@ -770,6 +770,10 @@ export function RadiatorPanel({
                   )
                   .join(" + ")}
               </p>
+              <p className="nota">
+                Larghezza:{" "}
+                {solution.units.map((unit) => `${unit.widthMm} mm`).join(" + ")}
+              </p>
               <strong>
                 {formatNumber(solution.totalPowerW / 1000)} kW · +
                 {formatNumber(solution.marginPercent, 1)}%
