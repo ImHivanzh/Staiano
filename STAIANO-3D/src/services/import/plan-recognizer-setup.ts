@@ -74,7 +74,7 @@ export const setupState = () => setup;
 const WINGET_ALREADY_INSTALLED = -1978335135;
 
 /**
- * Installa Python 3.12 con winget, solo su richiesta esplicita dell'utente.
+ * Installa Python 3.12 con winget (da solo se manca, oppure col pulsante).
  * Finita l'installazione, la verifica successiva prepara da sola il riconoscitore.
  */
 export function installPython312() {
@@ -165,6 +165,16 @@ export async function prepareRecognizer(
   if (result === "current" || result === "adopted") return;
   const python = await python312();
   if (!python) {
+    // Senza Python 3.12 lo installa da solo (winget): al termine la verifica successiva
+    // prepara il modello. Se winget manca o fallisce resta l'errore con le istruzioni.
+    if (process.env.STAIANO_NO_AUTO_PYTHON !== "1") {
+      try {
+        installPython312();
+        return;
+      } catch {
+        // ripiego: messaggio con installazione manuale
+      }
+    }
     setup = {
       state: "error",
       since: Date.now(),
