@@ -68,17 +68,20 @@ export function addFanCoilPlenum(project: Project, fanCoilId: string): Project {
 
 /** Plenum creato cliccando una macchina canalizzata o un ventilconvettore canalizzabile. */
 export function addPlenumOnMachine(project: Project, machineId: string): Project {
-  // Il ventilconvettore usa sempre la propria bocca, anche quando la
-  // distribuzione aria esiste già: il percorso delle macchine canalizzate
-  // richiederebbe un attacco dichiarato a mano.
+  const ducted = ductedMachineForDevice(project, machineId);
   const fanCoilId =
-    ductedMachineForDevice(project, machineId)?.system.fanCoilId ??
-    (project.fanCoils?.some((unit) => unit.id === machineId)
+    ducted?.system.fanCoilId ??
+    (!ducted && project.fanCoils?.some((unit) => unit.id === machineId)
       ? machineId
       : undefined);
-  return fanCoilId
-    ? addFanCoilPlenum(project, fanCoilId)
-    : addMachinePlenum(project, machineId);
+  // Senza attacco dichiarato il percorso macchina non può proporre il plenum:
+  // il ventilconvettore usa allora la propria bocca.
+  if (
+    fanCoilId &&
+    (!ducted || !machinePlenum(project, ducted.system.id, "supply"))
+  )
+    return addFanCoilPlenum(project, fanCoilId);
+  return addMachinePlenum(project, machineId);
 }
 
 /**
