@@ -342,6 +342,8 @@ export const projectSchema = z
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
     id,
     name: z.string().trim().min(1).max(150),
+    /** Progetto temporaneo: si cancella dall'archivio alla chiusura. */
+    temporary: z.boolean().optional(),
     floorFinish: z.enum(["oak", "stone"]).optional(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

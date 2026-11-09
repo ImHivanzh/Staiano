@@ -90,6 +90,7 @@ import {
   saveCurrent,
   settlePendingSaves,
 } from "@/services/project/session";
+import { deleteTemporaryProjects } from "@/services/project/temporary";
 import { applyPlanImport } from "@/domain/geometry/import-plan";
 import type { ImportedPlan } from "@/services/import/plan-types";
 import { formatNumber, numberFromForm } from "@/utils/format";
@@ -273,6 +274,8 @@ export function Configurator() {
         configureProjectSession(identity.username);
         setUserName(identity.displayName);
         setIdentity({ username: identity.username, role: identity.role });
+        // L'app è stata chiusa: i progetti temporanei non esistono più.
+        await deleteTemporaryProjects(repository).catch(() => {});
         const id = await repository.lastActiveId();
         if (id) {
           const saved = await repository.get(id);
@@ -289,6 +292,12 @@ export function Configurator() {
       }
     })();
   }, [router]);
+  // Aperto o creato un altro progetto: i temporanei precedenti vengono cancellati.
+  const activeProjectKey = s.project?.id;
+  useEffect(() => {
+    if (ready)
+      void deleteTemporaryProjects(repository, activeProjectKey).catch(() => {});
+  }, [ready, activeProjectKey]);
   useEffect(() => {
     const unsub = useProjectStore.subscribe((state, previous) => {
       if (!state.dirty || state.revision === previous.revision) return;
@@ -544,10 +553,12 @@ export function Configurator() {
   async function newProject(
     mode: "manual" | "import" | "guided",
     name = "Nuovo progetto",
+    temporary = false,
   ) {
     try {
       await flushSave();
       const next = createProject(name, numberFromForm(newCoefficient));
+      if (temporary) next.temporary = true;
       if (mode === "guided")
         next.floors[0].configurationWizard = {
           step: 0,
@@ -2607,7 +2618,7 @@ export function Configurator() {
                         ) === "import"
                       ? "import"
                       : "manual";
-                void newProject(mode, String(data.get("name")));
+                void newProject(mode, String(data.get("name")), data.get("temporary") === "on");
               }}
             >
               <label className="campo">
@@ -2619,6 +2630,10 @@ export function Configurator() {
                   maxLength={150}
                   autoFocus
                 />
+              </label>
+              <label className="campo campo-spunta">
+                <input type="checkbox" name="temporary" />
+                <span>Progetto temporaneo (si cancella alla chiusura)</span>
               </label>
               <label className="campo">
                 <span id="new-coefficient-label">
