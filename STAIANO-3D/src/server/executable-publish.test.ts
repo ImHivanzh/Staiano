@@ -29,7 +29,7 @@ it.each([false, true])(
           })
         : local,
     );
-    vi.stubEnv("GITLAB_TOKEN", "repo-token-di-prova");
+    vi.stubEnv("GITLAB_TOKEN", "glpat-repo-token-di-prova");
     vi.stubEnv("LICENSE_PUBLISH_TOKEN", "publisher-di-prova");
     const base = "https://gitlab.com/api/v4/projects/87880568";
     const url = `${base}/packages/generic/staiano-hvac/${commit}/StaianoHVAC.exe`;
@@ -63,7 +63,7 @@ it.each([false, true])(
     if (!retry)
       expect(uploads[0][1]).toMatchObject({
         body: local,
-        headers: { "PRIVATE-TOKEN": "repo-token-di-prova" },
+        headers: { "PRIVATE-TOKEN": "glpat-repo-token-di-prova" },
         redirect: "error",
       });
     const release = fetchMock.mock.calls.find(
