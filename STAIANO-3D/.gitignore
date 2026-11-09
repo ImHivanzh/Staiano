@@ -61,3 +61,6 @@ output/anteprime-hvac/
 output/gree-bim/
 *.blend1
 *.blend.bak
+
+# pacchetti del plugin SketchUp: si generano con npm run plugin:publish nel repo Flessibile-Doccia-3D
+license-server/public/plugin/

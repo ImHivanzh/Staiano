@@ -838,6 +838,31 @@ async function handleUpdate(env: Env, request: Request): Promise<Response> {
   });
 }
 
+// Pacchetti del plugin SketchUp (public/plugin/<prodotto>/): il manifest è pubblico, i pacchetti solo per postazioni con licenza attiva del prodotto.
+async function handlePlugin(env: Env, request: Request, pathname: string): Promise<Response> {
+  if (!env.ASSETS) return json({ message: "Pacchetti non configurati." }, 503);
+  if (/^\/plugin\/[a-z0-9-]+\/manifest\.json$/.test(pathname) && request.method === "GET")
+    return env.ASSETS.fetch(new Request(new URL(pathname, request.url)));
+  if (pathname !== "/plugin/download" || request.method !== "POST")
+    return json({ message: "Endpoint non riconosciuto." }, 404);
+  const body = await readBody(request);
+  const productId = text(body.productId),
+    part = text(body.part),
+    key = normalizeLicenseKey(text(body.licenseKey)),
+    machineId = text(body.machineId);
+  if (!/^[a-z0-9-]+$/.test(productId) || !/^[a-z0-9-]+$/.test(part) || !key || !isMachineId(machineId))
+    return json({ message: "Richiesta non valida." }, 400);
+  const license = await findLicense(env, key, productId);
+  const seat = license ? await activation(env, license.id, machineId) : null;
+  if (!license || license.status !== "active" || !seat || seat.released_at)
+    return json({ message: "Aggiornamento riservato alle postazioni con licenza attiva." }, 403);
+  const file = await env.ASSETS.fetch(new Request(new URL(`/plugin/${productId}/${part}.rbz`, request.url)));
+  if (!file.ok) return json({ message: "Pacchetto non disponibile." }, 404);
+  return new Response(file.body, {
+    headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename=${part}.rbz` },
+  });
+}
+
 async function signPayload(
   env: Env,
   prefix: string,
@@ -934,6 +959,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         { message: "Troppe richieste. Riprovare fra un minuto." },
         429,
       );
+    if (pathname.startsWith("/plugin/")) return await handlePlugin(env, request, pathname);
     if (pathname === "/publish" && request.method === "POST")
       return await publishRelease(env, request);
     if (pathname === "/publish/status" && request.method === "GET") {
