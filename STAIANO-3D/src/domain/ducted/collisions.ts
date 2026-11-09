@@ -258,6 +258,14 @@ export function findDuctCollisions(
     for (const body of volumes) {
       if (body.floorId !== path.floorId || !bounds.intersectsBox(body.bounds))
         continue;
+      // Il flessibile di una bocchetta o di un plenum incassato attraversa la trave.
+      if (
+        "recessedIds" in body &&
+        body.recessedIds?.some(
+          (id) => path.startIds.includes(id) || path.endIds.includes(id),
+        )
+      )
+        continue;
       for (let i = 1; i < points.length; i++) {
         let lo = lengths[i - 1],
           hi = lengths[i];

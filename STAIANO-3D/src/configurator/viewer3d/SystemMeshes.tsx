@@ -16,6 +16,7 @@ import { trapezoidalPlenumPieces } from "./trapezoidal-plenum-shell";
 import { plenumTransitionGeometry } from "./plenum-transition";
 import { layoutFromMachineGeometry, type PlenumLayout } from "./plenum-layout";
 import { DuctedMachineBody } from "./DuctedMachineBody";
+import { pillarSpanM } from "@/domain/geometry/pillars";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 
@@ -377,9 +378,13 @@ export function SystemMeshes({
         .map((c) => (
           <mesh
             key={c.id}
-            name={`Pilastro ${c.id}`}
+            name={`${c.kind === "beam" ? "Trave" : "Pilastro"} ${c.id}`}
             userData={{ sketchupGroup: true }}
-            position={[c.position.x, c.heightMm / 2000, c.position.y]}
+            position={[
+              c.position.x,
+              (pillarSpanM(project, c)[0] + pillarSpanM(project, c)[1]) / 2,
+              c.position.y,
+            ]}
             rotation={[0, -c.rotation, 0]}
             onClick={(e) => {
               e.stopPropagation();
@@ -392,7 +397,7 @@ export function SystemMeshes({
               args={[c.widthMm / 1000, c.heightMm / 1000, c.depthMm / 1000]}
             />
             <meshStandardMaterial
-              color={chosen(c.id) ? "#8fbbc4" : "#adb4ad"}
+              color={chosen(c.id) ? "#8fbbc4" : c.kind === "beam" ? "#b9b2a6" : "#adb4ad"}
               roughness={0.85}
             />
           </mesh>

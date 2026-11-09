@@ -6,6 +6,7 @@ import {
 } from "../geometry/device-envelope";
 import { footprintCorners } from "../geometry/footprint";
 import { drywallGeometries } from "../geometry/drywall";
+import { beamRecessedIds, isBeam, pillarSpanM } from "../geometry/pillars";
 import { projectOutdoorUnits } from "../hydronic/placement";
 import {
   architecturalWallHeight,
@@ -15,6 +16,8 @@ import {
 } from "@/configurator/viewer3d/architecture-geometry";
 
 export type Body = DeviceEnvelope & {
+  /** Bocchette e plenum incassati nella trave: i loro flessibili possono attraversarla. */
+  recessedIds?: string[];
   label: string;
   bounds: Box3;
   center: Vector3;
@@ -141,7 +144,9 @@ export function bodies(
       (p.elevationM ?? 2) + p.heightMm / 2000,
       `plenum ${labels.get(p.id) ?? ""}`,
     );
-  for (const p of project.pillars ?? [])
+  for (const p of project.pillars ?? []) {
+    const [low, high] = pillarSpanM(project, p);
+    const before = result.length;
     add(
       p.id,
       p.floorId,
@@ -151,10 +156,13 @@ export function bodies(
         p.depthMm / 1000,
         p.rotation,
       ),
-      0,
-      p.heightMm / 1000,
-      `pilastro ${labels.get(p.id) ?? ""}`,
+      low,
+      high,
+      `${isBeam(p) ? "trave" : "pilastro"} ${labels.get(p.id) ?? ""}`,
     );
+    if (result.length > before && isBeam(p))
+      result[before].recessedIds = beamRecessedIds(project, p);
+  }
   const wallBody = (
     wall: Project["walls"][number],
     openings = project.openings,

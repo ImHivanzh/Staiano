@@ -323,7 +323,7 @@ export function calculateRoomThermal(project: Project, room: Room) {
   const volumeM3 =
     outsideLinings(room.polygon) -
     (project.pillars ?? [])
-      .filter((p) => p.floorId === room.floorId)
+      .filter((p) => p.floorId === room.floorId && p.kind !== "beam")
       .reduce(
         (sum, pillar) =>
           sum +

@@ -50,7 +50,8 @@ type State = {
   showGrid: boolean;
   showDimensions: boolean;
   presentation: boolean;
-  pillarDialog: boolean;
+  /** `"beam"` apre la finestra già impostata sulla trave. */
+  pillarDialog: boolean | "beam";
   installationPlanId: string | null;
   ductedInstallationId: string | null;
   openInstallationPlan(id: string): void;

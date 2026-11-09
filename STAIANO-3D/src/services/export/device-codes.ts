@@ -16,7 +16,12 @@ export function deviceCodes(project: Project): Map<string, string> {
     s.indoorUnits.forEach((d) => codes.set(d.id, `UI${++indoor}`));
   });
   project.plenums.forEach((pl, i) => codes.set(pl.id, `PL${i + 1}`));
-  project.pillars?.forEach((c, i) => codes.set(c.id, `PIL${i + 1}`));
+  {
+    let pillars = 0,
+      beams = 0;
+    for (const c of project.pillars ?? [])
+      codes.set(c.id, c.kind === "beam" ? `TRV${++beams}` : `PIL${++pillars}`);
+  }
   project.ducts?.forEach((c, i) => codes.set(c.id, `CAN${i + 1}`));
   project.hydronicSystems?.forEach((s, i) => {
     codes.set(s.id, `IDR${i + 1}`);

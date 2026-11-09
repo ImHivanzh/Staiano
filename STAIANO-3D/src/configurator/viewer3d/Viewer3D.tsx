@@ -1333,6 +1333,14 @@ export default function Viewer3D({
                         <EquipmentIcon type="pillar" />
                         Pilastro
                       </button>
+                      <button
+                        onClick={() =>
+                          useProjectStore.setState({ pillarDialog: "beam" })
+                        }
+                      >
+                        <EquipmentIcon type="pillar" />
+                        Trave
+                      </button>
                     </div>
                   </details>
                 </>

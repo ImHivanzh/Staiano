@@ -44,7 +44,12 @@ import {
   machinePlenums,
   missingMachinePlenums,
 } from "./ducted/placement";
-import { pillarFootprint } from "./geometry/pillars";
+import {
+  beamRecessedIds,
+  isBeam,
+  pillarFootprint,
+  pillarSpanM,
+} from "./geometry/pillars";
 import {
   convexFootprintsOverlap,
   footprintCorners,
@@ -1020,6 +1025,9 @@ export function validateProject(p: Project): Check[] {
   }
   for (const pillar of p.pillars ?? []) {
     const footprint = pillarFootprint(pillar);
+    const noun = isBeam(pillar) ? "trave" : "pilastro";
+    const [low, high] = pillarSpanM(p, pillar);
+    const recessed = beamRecessedIds(p, pillar);
     if (
       !p.rooms.some(
         (r) =>
@@ -1031,11 +1039,13 @@ export function validateProject(p: Project): Check[] {
         code: "pillarEnvelope",
         status: "warning",
         entityId: pillar.id,
-        message: `${codes.get(pillar.id)}: pilastro esterno alla geometria utile; verificare posizione e misure.`,
+        message: `${codes.get(pillar.id)}: ${noun} esterno alla geometria utile; verificare posizione e misure.`,
       });
     for (const e of envelopes.filter((e) => e.floorId === pillar.floorId))
       if (
-        e.minZ < pillar.heightMm / 1000 &&
+        e.minZ < high &&
+        e.maxZ > low &&
+        !recessed.includes(e.deviceId) &&
         convexFootprintsOverlap(footprint, e.cornersXY)
       )
         checks.push({
@@ -1049,6 +1059,7 @@ export function validateProject(p: Project): Check[] {
         (other) =>
           other.id !== pillar.id &&
           other.floorId === pillar.floorId &&
+          isBeam(other) === isBeam(pillar) &&
           convexFootprintsOverlap(footprint, pillarFootprint(other)),
       )
     )
@@ -1056,7 +1067,7 @@ export function validateProject(p: Project): Check[] {
         code: "pillarOverlap",
         status: "invalid",
         entityId: pillar.id,
-        message: `${codes.get(pillar.id)}: pilastri sovrapposti; correggere prima di usare area e calcoli.`,
+        message: `${codes.get(pillar.id)}: ${isBeam(pillar) ? "travi" : "pilastri"} sovrapposti; correggere prima di usare area e calcoli.`,
       });
   }
   for (const system of p.hvacSystems.filter((s) => s.type === "ducted"))

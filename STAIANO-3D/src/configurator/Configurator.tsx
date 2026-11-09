@@ -2074,6 +2074,15 @@ export function Configurator() {
                         <Columns aria-hidden="true" />
                         Aggiungi pilastro
                       </button>
+                      <button
+                        className="bottone piccolo tenue strumento-trave"
+                        onClick={() =>
+                          useProjectStore.setState({ pillarDialog: "beam" })
+                        }
+                      >
+                        <Columns aria-hidden="true" />
+                        Aggiungi trave
+                      </button>
                       <h2 className="titolo-menu">Cronologia</h2>
                       <div className="strumenti-cronologia">
                         <button

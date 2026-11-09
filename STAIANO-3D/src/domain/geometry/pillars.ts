@@ -1,7 +1,63 @@
 import type { Pillar, Point, Project } from "@/schemas/project";
 import { newId } from "@/domain/project";
-import { area, cross, lineIntersection, subtract } from "./primitives";
+import { area, cross, lineIntersection, pointInPolygon, subtract } from "./primitives";
+import { roofHeightAt } from "./ceilings";
+import { projectDeviceEnvelopes } from "./device-envelope";
+import { roomCeilingHeightM } from "../air-conditioning/elevation";
 import { footprintCorners } from "./footprint";
+
+export const isBeam = (p: Pillar) => p.kind === "beam";
+
+/** Quote [min, max] del volume: il pilastro parte dal pavimento, la trave pende dal solaio. */
+export function pillarSpanM(project: Project, p: Pillar): [number, number] {
+  if (!isBeam(p)) return [0, p.heightMm / 1000];
+  const room = project.rooms.find(
+    (r) => r.floorId === p.floorId && pointInPolygon(p.position, r.polygon),
+  );
+  const top = room
+    ? roofHeightAt(project, room, p.position)
+    : project.projectSettings.defaultHeightM;
+  return [Math.max(0, top - p.heightMm / 1000), top];
+}
+
+/** Apparecchi (bocchette, plenum, macchine, ventilconvettori, …) con centro dentro la trave, a quota nel suo spessore: sono incassati. */
+export function beamRecessedIds(project: Project, beam: Pillar): string[] {
+  if (!isBeam(beam)) return [];
+  const footprint = pillarFootprint(beam);
+  const [low, high] = pillarSpanM(project, beam);
+  const inside = (position: Point, z: number | null | undefined, floorId: string) =>
+    floorId === beam.floorId &&
+    pointInPolygon(position, footprint) &&
+    (z == null || (z >= low - 1e-9 && z <= high + 1e-9));
+  const roomHeight = (roomId: string) => {
+    const room = project.rooms.find((r) => r.id === roomId);
+    return room ? roomCeilingHeightM(room) : null;
+  };
+  const ids = new Set([
+    ...project.airTerminals
+      .filter((t) => inside(t.position, t.elevationM ?? roomHeight(t.roomId), t.floorId))
+      .map((t) => t.id),
+    ...project.plenums
+      .filter((pl) => inside(pl.position, pl.elevationM, pl.floorId))
+      .map((pl) => pl.id),
+  ]);
+  // Macchine e ogni altro apparecchio: il volume deve toccare la trave e il centro starci dentro.
+  for (const e of projectDeviceEnvelopes(project))
+    if (
+      e.floorId === beam.floorId &&
+      e.minZ < high &&
+      e.maxZ > low &&
+      pointInPolygon(
+        {
+          x: e.cornersXY.reduce((sum, c) => sum + c.x, 0) / e.cornersXY.length,
+          y: e.cornersXY.reduce((sum, c) => sum + c.y, 0) / e.cornersXY.length,
+        },
+        footprint,
+      )
+    )
+      ids.add(e.deviceId);
+  return [...ids];
+}
 
 export const pillarFootprint = (p: Pillar) =>
   footprintCorners(p.position, p.widthMm / 1000, p.depthMm / 1000, p.rotation);

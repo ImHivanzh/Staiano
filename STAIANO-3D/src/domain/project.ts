@@ -205,7 +205,7 @@ export function recomputeProject(project: Project): Project {
       0,
     );
     const occupied = (p.pillars ?? [])
-      .filter((c) => c.floorId === room.floorId)
+      .filter((c) => c.floorId === room.floorId && c.kind !== "beam")
       .reduce((sum, c) => {
         const clipped = clipToConvex(room.polygon, pillarFootprint(c));
         return (

@@ -30,7 +30,9 @@ export function StructuralProperties({
         {plenum
           ? "Plenum dedicato"
           : pillar
-            ? "Pilastro"
+            ? pillar.kind === "beam"
+              ? "Trave"
+              : "Pilastro"
             : "Macchina canalizzata"}
       </h3>
       {system && project.rooms.find((room) => room.id === machine?.roomId) && (

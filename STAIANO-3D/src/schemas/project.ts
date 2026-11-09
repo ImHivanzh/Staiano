@@ -303,9 +303,11 @@ export const plenumSchema = z.object({
     .default(null),
 });
 export type Plenum = z.infer<typeof plenumSchema>;
+/** `beam`: trave sotto il solaio; `heightMm` è lo spessore sotto il solaio. */
 export const pillarSchema = z.object({
   id,
   floorId: id,
+  kind: z.enum(["pillar", "beam"]).optional(),
   position: pointSchema,
   rotation: finite,
   widthMm: finite.positive().max(10000),

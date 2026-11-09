@@ -14,6 +14,7 @@ import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { moveHvacOutdoorUnit } from "@/domain/air-conditioning/outdoor";
 import { moveHydronicOutdoorUnit } from "@/domain/hydronic/apply";
 import { updateFanCoil } from "@/domain/fan-coils/apply";
+import { pillarSpanM } from "@/domain/geometry/pillars";
 
 export type TransformMode = "translate" | "rotate" | "scale";
 
@@ -66,7 +67,7 @@ export function DeviceTransform({
     fanCoil?.elevationM ??
     outdoor?.elevationM ??
     (pillar
-      ? pillar.heightMm / 2000
+      ? (pillarSpanM(project, pillar)[0] + pillarSpanM(project, pillar)[1]) / 2
       : unit && system?.type === "ducted"
         ? (project.rooms.find((r) => r.id === unit.roomId)?.heightM ?? 2.7) -
           unit.heightMm / 2000 -

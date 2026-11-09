@@ -8,6 +8,8 @@ export function PillarDialog() {
   const { project, selection, activeFloorId, commit, pillarDialog } =
     useProjectStore();
   if (!project || !pillarDialog) return null;
+  const beam = pillarDialog === "beam";
+  const noun = beam ? "trave" : "pilastro";
   const room =
     project.rooms.find((r) => r.id === selection[0]?.id) ??
     project.rooms.find((r) => r.floorId === activeFloorId);
@@ -21,10 +23,10 @@ export function PillarDialog() {
         aria-labelledby="pillar-title"
       >
         <div className="testata-dialogo">
-          <h2 id="pillar-title">Aggiungi pilastro</h2>
+          <h2 id="pillar-title">Aggiungi {noun}</h2>
           <button
             className="bottone tenue"
-            aria-label="Chiudi pilastro"
+            aria-label={`Chiudi ${noun}`}
             onClick={close}
           >
             ×
@@ -36,6 +38,7 @@ export function PillarDialog() {
             const d = new FormData(e.currentTarget);
             commit((p) =>
               addPillar(p, activeFloorId, {
+                ...(beam ? { kind: "beam" as const } : {}),
                 position: {
                   x: numberFromForm(d.get("x")),
                   y: numberFromForm(d.get("y")),
@@ -55,16 +58,19 @@ export function PillarDialog() {
           }}
         >
           {[
-            ["width", "Larghezza pilastro (mm)", 300],
-            ["depth", "Profondità pilastro (mm)", 300],
-            [
-              "height",
-              "Altezza pilastro (mm)",
-              (room?.heightM ?? project.projectSettings.defaultHeightM) * 1000,
-            ],
-            ["x", "Posizione X pilastro (m)", room?.centroid.x ?? 0],
-            ["y", "Posizione Y pilastro (m)", room?.centroid.y ?? 0],
-            ["rotation", "Orientamento pilastro (gradi)", 0],
+            ["width", `Larghezza ${noun} (mm)`, 300],
+            ["depth", `Profondità ${noun} (mm)`, beam ? 3000 : 300],
+            beam
+              ? ["height", "Spessore sotto il solaio (mm)", 300]
+              : [
+                  "height",
+                  "Altezza pilastro (mm)",
+                  (room?.heightM ?? project.projectSettings.defaultHeightM) *
+                    1000,
+                ],
+            ["x", `Posizione X ${noun} (m)`, room?.centroid.x ?? 0],
+            ["y", `Posizione Y ${noun} (m)`, room?.centroid.y ?? 0],
+            ["rotation", `Orientamento ${noun} (gradi)`, 0],
           ].map(([name, label, value]) =>
             /\((m|mm|cm)\)$/.test(String(label)) ? (
               <LengthInput
@@ -98,11 +104,12 @@ export function PillarDialog() {
             ),
           )}
           <p className="nota">
-            Ingombro reale in 2D e 3D; superficie occupata sottratta alla
-            superficie interna utile.
+            {beam
+              ? "Trave sotto il solaio: bocchette e plenum al suo interno sono incassati e non generano interferenze."
+              : "Ingombro reale in 2D e 3D; superficie occupata sottratta alla superficie interna utile."}
           </p>
           <button className="bottone" type="submit">
-            Inserisci pilastro
+            Inserisci {noun}
           </button>
         </form>
       </section>
