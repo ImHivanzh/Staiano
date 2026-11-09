@@ -58,7 +58,10 @@ export function sizeFanCoils(
   const suggestions = catalog.products.flatMap((product) => {
     if (
       (options.manufacturer && options.manufacturer !== product.manufacturer) ||
-      (options.family && options.family !== product.family)
+      (options.family && options.family !== product.family) ||
+      // FCZ PO a 2 tubi: si consigliano solo le taglie ...50 (250, 350, 750…);
+      // le ...00 restano selezionabili a mano.
+      (product.family === "FCZ PO" && /00PO$/i.test(product.model))
     )
       return [];
     const pose = initialFanCoilPose(

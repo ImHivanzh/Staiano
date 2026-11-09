@@ -491,6 +491,22 @@ describe("ventilconvettori originali", () => {
     ).toBe(true);
   });
 
+  it("FCZ PO: consiglia solo le taglie ...50 a 2 tubi, tutte le 4 tubi", () => {
+    const p = fixture();
+    const room = { ...p.rooms[0], designLoadW: 1500 };
+    const ids = (pipes: string) =>
+      sizeFanCoils(p, room, {
+        manufacturer: "Aermec",
+        family: "FCZ PO",
+        mounting: "wall",
+      })
+        .filter((item) => item.product.pipes === pipes)
+        .map((item) => item.product.model);
+    expect(ids("2").length).toBeGreaterThan(0);
+    expect(ids("2").every((model) => /50PO$/.test(model))).toBe(true);
+    expect(ids("4").length).toBeGreaterThan(0);
+  });
+
   it("ignora la potenza in freddo: basta quella in riscaldamento", () => {
     const p = fixture(),
       product = structuredClone(
