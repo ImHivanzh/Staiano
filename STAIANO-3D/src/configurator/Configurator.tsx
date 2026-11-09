@@ -465,7 +465,8 @@ export function Configurator() {
         useProjectStore.setState({ planPlacementTool: "select" });
         setRectangleOpen(true);
       }
-      if (e.key === "Delete" || e.key === "Backspace") {
+      // Solo Canc: Backspace senza campo a fuoco (es. clic sull'altezza mostrata) cancellava la stanza.
+      if (e.key === "Delete") {
         e.preventDefault();
         if (!e.repeat) deleteSelection();
       }

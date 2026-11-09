@@ -1440,7 +1440,7 @@ export default function Viewer3D({
                 disabled={selectedDuct.locked || selectedDuctWaypoint === null}
                 onClick={removeDuctBend}
                 title="Rimuovi il punto selezionato (Canc)"
-                aria-keyshortcuts="Delete Backspace"
+                aria-keyshortcuts="Delete"
               >
                 Rimuovi curva
               </button>
