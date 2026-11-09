@@ -25,6 +25,7 @@ import { guidedTerminalPoint } from "../../../tests/guided-fixture";
 import { calculateSupplyPlenum } from "@/domain/ducted/plenum";
 import { connectPlenum, insertPlenum } from "@/domain/ducted/attached-plenums";
 import { addPlenumOnMachine } from "@/domain/ducted/attached-plenums";
+import { comfortFields } from "@/configurator/viewer3d/comfort-fields";
 
 function fixture(): Project {
   let project = createProject("FCZ PO canalizzata");
@@ -106,6 +107,30 @@ describe("ventilconvettore canalizzabile", () => {
     const system = fanCoilAirSystem(created, unit.id)!;
     expect(created.plenums.at(-1)?.systemId).toBe(system.id);
     expect(projectSchema.safeParse(created).success).toBe(true);
+  });
+  it("crea il plenum sulla bocca anche quando la distribuzione aria esiste già", () => {
+    const project = fixture();
+    const unit = project.fanCoils![0];
+    const withAir = ensureFanCoilAirSystem(project, unit.id).project;
+    const created = addPlenumOnMachine(withAir, unit.id);
+    const system = fanCoilAirSystem(created, unit.id)!;
+    const plenum = created.plenums.at(-1)!;
+    expect(plenum.systemId).toBe(system.id);
+    expect(plenum.attachmentId).toBe(system.indoorUnits[0].id);
+    expect(projectSchema.safeParse(created).success).toBe(true);
+  });
+  it("l'aria esce dalle bocchette del ventilconvettore canalizzato, non dal corpo macchina", () => {
+    let project = fixture();
+    const unit = project.fanCoils![0];
+    project = vent(project, project.rooms[1].id);
+    const terminal = project.airTerminals.at(-1)!;
+    const direct = comfortFields(project, unit.floorId, "cool");
+    expect(direct.some((f) => f.deviceId === unit.id)).toBe(true);
+    project = addSupplyPlenum(project, terminal.id);
+    project = connectFanCoilAirOnPlan(project, terminal.id, unit.id);
+    const fields = comfortFields(project, unit.floorId, "cool");
+    expect(fields.some((f) => f.deviceId === unit.id)).toBe(false);
+    expect(fields.some((f) => f.deviceId === terminal.id)).toBe(true);
   });
   it("crea la distribuzione aeraulica dal punto di funzionamento del catalogo", () => {
     const project = fixture();

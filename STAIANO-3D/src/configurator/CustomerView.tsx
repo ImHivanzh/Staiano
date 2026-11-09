@@ -274,75 +274,75 @@ export function CustomerView() {
         </div>
       )}
       {project && !showStoves && !view.social && (
-        <nav className={styles.controls} aria-label="Comandi presentazione">
-          <button
-            type="button"
-            aria-pressed={view.systemOn}
-            onClick={() => change({ systemOn: !view.systemOn })}
-          >
-            <Power aria-hidden="true" />
-            Impianto {view.systemOn ? "acceso" : "spento"}
-          </button>
-          <button
-            type="button"
-            aria-label="Aria fresca o calore"
-            aria-pressed={view.comfort === "heat"}
-            onClick={() =>
-              change({ comfort: view.comfort === "heat" ? "cool" : "heat" })
-            }
-          >
-            <Thermometer aria-hidden="true" />
-            {view.comfort === "heat" ? "Calore" : "Aria fresca"}
-          </button>
-          <button
-            type="button"
-            aria-pressed={view.tour}
-            onClick={() => change({ tour: !view.tour })}
-          >
-            <Path aria-hidden="true" />
-            {view.tour ? "Ferma tour" : "Tour del progetto"}
-          </button>
-          <button
-            type="button"
-            aria-pressed={showPlan}
-            onClick={() => setShowPlan((value) => !value)}
-          >
-            <MapTrifold aria-hidden="true" />
-            Pianta
-          </button>
-          <button
-            type="button"
-            aria-pressed={view.explain}
-            onClick={() => change({ explain: !view.explain })}
-          >
-            <Presentation aria-hidden="true" />
-            Presentazione
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              // Impianto acceso: nel video si vedono anche i flussi d'aria.
-              useCustomerView.setState({ social: true, systemOn: true });
-              setShowPlan(false);
-            }}
-          >
-            <DeviceMobile aria-hidden="true" />
-            Social
-          </button>
-        </nav>
-      )}
-      {project && !showStoves && !view.social && (
-        <footer className={styles.footer}>
-          <span>
-            {project.floors.find((floor) => floor.id === activeFloor)?.name}
-          </span>
-          {project.installations.map((item) => (
-            <span key={item.id}>
-              {item.name} · {installationLabels[item.type]}
+        <div className={styles.bottom}>
+          <nav className={styles.controls} aria-label="Comandi presentazione">
+            <button
+              type="button"
+              aria-pressed={view.systemOn}
+              onClick={() => change({ systemOn: !view.systemOn })}
+            >
+              <Power aria-hidden="true" />
+              Impianto {view.systemOn ? "acceso" : "spento"}
+            </button>
+            <button
+              type="button"
+              aria-label="Aria fresca o calore"
+              aria-pressed={view.comfort === "heat"}
+              onClick={() =>
+                change({ comfort: view.comfort === "heat" ? "cool" : "heat" })
+              }
+            >
+              <Thermometer aria-hidden="true" />
+              {view.comfort === "heat" ? "Calore" : "Aria fresca"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={view.tour}
+              onClick={() => change({ tour: !view.tour })}
+            >
+              <Path aria-hidden="true" />
+              {view.tour ? "Ferma tour" : "Tour del progetto"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={showPlan}
+              onClick={() => setShowPlan((value) => !value)}
+            >
+              <MapTrifold aria-hidden="true" />
+              Pianta
+            </button>
+            <button
+              type="button"
+              aria-pressed={view.explain}
+              onClick={() => change({ explain: !view.explain })}
+            >
+              <Presentation aria-hidden="true" />
+              Presentazione
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                // Impianto acceso: nel video si vedono anche i flussi d'aria.
+                useCustomerView.setState({ social: true, systemOn: true });
+                setShowPlan(false);
+              }}
+            >
+              <DeviceMobile aria-hidden="true" />
+              Social
+            </button>
+          </nav>
+          <footer className={styles.footer}>
+            <span>
+              {project.floors.find((floor) => floor.id === activeFloor)?.name}
             </span>
-          ))}
-          <small>Finiture illustrative · modello di progetto</small>
-        </footer>
+            {project.installations.map((item) => (
+              <span key={item.id}>
+                {item.name} · {installationLabels[item.type]}
+              </span>
+            ))}
+            <small>Finiture illustrative · modello di progetto</small>
+          </footer>
+        </div>
       )}
     </main>
   );

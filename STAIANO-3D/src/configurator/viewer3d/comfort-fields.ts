@@ -80,10 +80,21 @@ export function comfortFields(
       .filter((system) => system.type === "ducted")
       .map((system) => system.id),
   );
+  // Ventilconvettore canalizzato con distribuzione aria: l'aria esce dalle
+  // sue bocchette, non dal corpo macchina.
+  const fanCoilAirSystemIds = new Set<string>();
+  const fanCoilsWithAir = new Set<string>();
+  for (const system of project.hvacSystems)
+    if (system.type === "ducted" && system.fanCoilId) {
+      fanCoilAirSystemIds.add(system.id);
+      fanCoilsWithAir.add(system.fanCoilId);
+    }
   for (const terminal of project.airTerminals.filter(
     (item) =>
       visible(item) &&
-      (includeDucted || !ductedSystemIds.has(item.systemId ?? "")),
+      (includeDucted ||
+        !ductedSystemIds.has(item.systemId ?? "") ||
+        fanCoilAirSystemIds.has(item.systemId ?? "")),
   )) {
     if (!needsTerminalReconfiguration(terminal) && terminal.elevationM !== null)
       air(
@@ -105,7 +116,9 @@ export function comfortFields(
           false,
         );
     }
-  for (const unit of (project.fanCoils ?? []).filter(visible))
+  for (const unit of (project.fanCoils ?? []).filter(
+    (item) => visible(item) && !fanCoilsWithAir.has(item.id),
+  ))
     air(unit, unit.elevationM, unit.mounting === "ceiling");
   if (mode === "heat")
     for (const radiator of project.radiators.filter(visible)) {
