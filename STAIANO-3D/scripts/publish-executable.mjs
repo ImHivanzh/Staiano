@@ -64,7 +64,13 @@ const base = "https://gitlab.com/api/v4/projects/87880568";
 async function request(path, init = {}) {
   return fetch(`${base}${path}`, {
     ...init,
-    headers: { "PRIVATE-TOKEN": token, ...init.headers },
+    headers: {
+      // I token personali (glpat-) usano PRIVATE-TOKEN; quelli OAuth di Git Credential Manager e glab, Bearer.
+      ...(token.startsWith("glpat-")
+        ? { "PRIVATE-TOKEN": token }
+        : { Authorization: `Bearer ${token}` }),
+      ...init.headers,
+    },
     redirect: "error",
     signal: AbortSignal.timeout(300000),
   });
