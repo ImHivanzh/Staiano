@@ -64,9 +64,6 @@ it.each(["wall", "ceiling"] as const)(
       mounting: "ceiling",
       lengthMm: 1000,
     });
-    expect(() =>
-      connectFanCoilAirOnPlan(p, p.airTerminals[0].id, unit.id),
-    ).toThrow(/plenum di mandata/);
     const terminal = p.airTerminals[0];
     const inserted = insertPlenum(p, terminal.roomId, terminal.position);
     p = connectPlenum(inserted, inserted.plenums.at(-1)!.id, terminal.id);

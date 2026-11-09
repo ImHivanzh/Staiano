@@ -4,7 +4,7 @@ import { syncAttachedPlenums } from "../ducted/attached-plenums";
 import { ensureFanCoilAirSystem } from "./air";
 
 /**
- * Collega una bocchetta di mandata solo dopo averle assegnato un plenum fisico.
+ * Collega una bocchetta di mandata al ventilconvettore; il plenum è facoltativo (vincolo dei soli flessibili).
  */
 export function connectFanCoilAirOnPlan(
   project: Project,
@@ -15,7 +15,7 @@ export function connectFanCoilAirOnPlan(
   const fanCoil = project.fanCoils?.find((item) => item.id === fanCoilId);
   if (!terminal)
     throw new Error(
-      "Configura la bocchetta e il suo plenum prima del collegamento.",
+      "Configura la bocchetta prima del collegamento.",
     );
   if (!fanCoil) throw new Error("Ventilconvettore inesistente.");
   if (fanCoil.locked)
@@ -25,15 +25,6 @@ export function connectFanCoilAirOnPlan(
   if (terminal.floorId !== fanCoil.floorId)
     throw new Error(
       "Collega il ventilconvettore a una bocchetta sullo stesso piano.",
-    );
-  if (
-    !project.plenums.some(
-      (plenum) =>
-        plenum.attachmentId === terminal.id && plenum.use === "supply",
-    )
-  )
-    throw new Error(
-      "Aggiungi il plenum di mandata alla bocchetta prima di collegarla al ventilconvettore.",
     );
   const { project: prepared, systemId } = ensureFanCoilAirSystem(
     project,

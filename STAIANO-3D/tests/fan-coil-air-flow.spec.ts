@@ -14,7 +14,7 @@ async function saved(page: import("@playwright/test").Page) {
 }
 
 /** A supply fan-coil outlet must have its own plenum before connection. */
-test("la FCZ non si collega alla bocchetta di mandata senza plenum", async ({
+test("la FCZ non si collega a una bocchetta non ancora configurata", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -69,9 +69,7 @@ test("la FCZ non si collega alla bocchetta di mandata senza plenum", async ({
   await plan.getByRole("button", { name: "Collega", exact: true }).click();
   await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
   await expect(
-    page.getByText(
-      "Configura la bocchetta e il suo plenum prima del collegamento.",
-    ),
+    page.getByText("Configura la bocchetta prima del collegamento."),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(plan.getByTestId("pending-connection")).toHaveCount(0);

@@ -177,10 +177,7 @@ describe("ventilconvettore canalizzabile", () => {
       fanCoilId: unit.id,
       terminalId: terminal.id,
     });
-    expect(() =>
-      connectFanCoilAirOnPlan(project, terminal.id, unit.id),
-    ).toThrow(/plenum di mandata/);
-    project = addSupplyPlenum(project, terminal.id);
+    // Il plenum non è un requisito del collegamento: vale solo per i flessibili.
     project = connectFanCoilAirOnPlan(project, terminal.id, unit.id);
     const system = fanCoilAirSystem(project, unit.id)!;
     const connected = project.airTerminals.find((t) => t.id === terminal.id)!;
