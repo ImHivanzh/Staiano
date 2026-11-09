@@ -45,7 +45,8 @@ export function insertPlenum(
         widthMm: 600,
         heightMm: 200,
         depthMm: 200,
-        elevationM: roomCeilingHeightM(room) + 0.1,
+        // +0.2: il flessibile (raggio ~0,1 m) parte dall'asse del plenum e deve restare sopra il controsoffitto.
+        elevationM: roomCeilingHeightM(room) + 0.2,
         portCount: 1,
         portDiameterMm: 160,
         material: "insulated",
