@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server";
+import { isLicenseAdmin } from "@/server/license-access";
 import { localDwgRequestAllowed } from "@/services/import/dwg-server";
 import {
   planRecognizerRuntime,
@@ -25,7 +27,7 @@ export async function GET(request: Request) {
     headers: { "Cache-Control": "no-store" },
   });
 }
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!localDwgRequestAllowed(request))
     return Response.json(
       { message: "Ricostruzione disponibile solo sul server locale." },
@@ -33,6 +35,14 @@ export async function POST(request: Request) {
     );
   try {
     if (new URL(request.url).searchParams.get("action") === "install-python") {
+      // Lancia winget sul server: solo l'amministratore.
+      if (!(await isLicenseAdmin(request)))
+        return Response.json(
+          {
+            message: "Solo l'amministratore può installare Python sul server.",
+          },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
       installPython312();
       return Response.json(await recognitionAiStatus(false), {
         headers: { "Cache-Control": "no-store" },

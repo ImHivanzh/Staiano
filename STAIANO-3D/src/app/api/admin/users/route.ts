@@ -70,10 +70,18 @@ export async function POST(request: NextRequest) {
       throw new AccountManagementError("Richiesta non valida.");
     }
     const action = form.get("action");
-    if (action !== "create" && action !== "reset")
+    if (
+      action !== "create" &&
+      action !== "reset" &&
+      action !== "disable" &&
+      action !== "enable"
+    )
       throw new AccountManagementError("Operazione non valida.");
     const password = form.get("password") ?? "";
-    if (password !== form.get("confirmPassword"))
+    if (
+      (action === "create" || action === "reset") &&
+      password !== form.get("confirmPassword")
+    )
       throw new AccountManagementError("Le password non coincidono.");
     const updated = await manageUser(user, action, {
       username: form.get("username") ?? "",
@@ -88,7 +96,11 @@ export async function POST(request: NextRequest) {
         message:
           action === "create"
             ? "Utente creato. Cambio password richiesto al primo accesso."
-            : "Password impostata. Le sessioni dell’utente sono state revocate; cambio password richiesto al prossimo accesso.",
+            : action === "disable"
+              ? "Utente disabilitato. Le sue sessioni sono state revocate."
+              : action === "enable"
+                ? "Utente riabilitato."
+                : "Password impostata. Le sessioni dell’utente sono state revocate; cambio password richiesto al prossimo accesso.",
       },
       { status: action === "create" ? 201 : 200, headers },
     );

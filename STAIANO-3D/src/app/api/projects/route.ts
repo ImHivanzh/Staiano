@@ -234,11 +234,13 @@ export async function POST(request: NextRequest) {
             delete records[body.id];
             return { deleted: true };
           }
+          // La revoca resta possibile anche per utenti disabilitati o rimossi.
           if (
-            !managedUsers(config).some(
-              (u) => u.username === body.username && !u.disabled,
-            ) ||
-            body.username === record.owner
+            body.username === record.owner ||
+            (body.action === "share" &&
+              !managedUsers(config).some(
+                (u) => u.username === body.username && !u.disabled,
+              ))
           )
             throw new SharingError("Scegli un altro utente registrato.");
           record.members = record.members.filter(

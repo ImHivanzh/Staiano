@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getAccessConfig,
-  getSessionUser,
-  isSameOrigin,
-  SESSION_COOKIE,
-} from "@/server/auth";
+import { isSameOrigin, requestOrigin } from "@/server/auth";
+import { isLicenseAdmin, publicLicenseStatus } from "@/server/license-access";
 import {
   activateLicense,
   buildInfo,
@@ -18,18 +14,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store" };
-
-async function isAdmin(request: NextRequest): Promise<boolean> {
-  try {
-    const user = getSessionUser(
-      request.cookies.get(SESSION_COOKIE)?.value,
-      await getAccessConfig(),
-    );
-    return user?.role === "admin";
-  } catch {
-    return false;
-  }
-}
 
 async function readRequest(request: NextRequest): Promise<{
   action: string;
@@ -56,17 +40,24 @@ async function readRequest(request: NextRequest): Promise<{
   };
 }
 
-async function view() {
+/** Senza sessione amministratore: niente cliente, licenza, percorsi o URL del server. */
+async function view(admin: boolean) {
+  const [status, setup] = await Promise.all([
+    licenseStatus({ force: true }),
+    licenseSetup(),
+  ]);
   return {
-    status: await licenseStatus({ force: true }),
-    setup: await licenseSetup(),
+    status: admin ? status : publicLicenseStatus(status),
+    setup: admin ? setup : { ...setup, serverUrl: "", filePath: "" },
     build: buildInfo(),
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    return NextResponse.json(await view(), { headers });
+    return NextResponse.json(await view(await isLicenseAdmin(request)), {
+      headers,
+    });
   } catch {
     return NextResponse.json(
       { message: "Stato della licenza non disponibile." },
@@ -82,16 +73,29 @@ export async function POST(request: NextRequest) {
       { status: 400, headers },
     );
   const { action, licenseKey, fromForm } = await readRequest(request);
+  const origin = requestOrigin(request) ?? request.nextUrl.origin;
   const redirect = (query: string) =>
-    NextResponse.redirect(
-      new URL(`/licenza?${query}`, request.nextUrl.origin),
-      303,
-    );
+    NextResponse.redirect(new URL(`/licenza?${query}`, origin), 303);
+  const admin = await isLicenseAdmin(request);
   try {
     if (action === "activate") {
+      // Senza login si attiva solo una postazione senza licenza valida: sostituire una licenza attiva è da amministratore.
+      if (
+        !admin &&
+        !["missing", "revoked", "expired", "invalid"].includes(
+          (await licenseStatus({ force: true })).state,
+        )
+      )
+        return NextResponse.json(
+          {
+            message:
+              "Licenza già presente: la sostituzione è riservata all'amministratore.",
+          },
+          { status: 403, headers },
+        );
       await activateLicense(licenseKey);
       if (fromForm) return redirect("ok=1");
-      return NextResponse.json(await view(), { headers });
+      return NextResponse.json(await view(admin), { headers });
     }
     if (!["refresh", "deactivate"].includes(action)) {
       if (fromForm) return redirect("error=Operazione%20non%20riconosciuta.");
@@ -100,7 +104,7 @@ export async function POST(request: NextRequest) {
         { status: 400, headers },
       );
     }
-    if (!(await isAdmin(request)))
+    if (!admin)
       return NextResponse.json(
         { message: "Operazione riservata all'amministratore." },
         { status: 403, headers },
@@ -108,12 +112,12 @@ export async function POST(request: NextRequest) {
     if (action === "refresh") {
       const status = await licenseStatus({ force: true });
       if (fromForm) return redirect(status.ok ? "ok=1" : "refresh=1");
-      return NextResponse.json(await view(), { headers });
+      return NextResponse.json(await view(admin), { headers });
     }
     if (action === "deactivate") {
       await deactivateLicense();
       if (fromForm) return redirect("released=1");
-      return NextResponse.json(await view(), { headers });
+      return NextResponse.json(await view(admin), { headers });
     }
     if (fromForm) return redirect("error=Operazione%20non%20riconosciuta.");
     return NextResponse.json(

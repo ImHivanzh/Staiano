@@ -51,7 +51,8 @@ export function ProjectSharing({
       if (!repository.isShared(project.id)) return;
       if (repository.isReadOnly(project.id)) {
         void repository
-          .refresh(project.id)
+          .resume(project.id)
+          .then(() => repository.refresh(project.id))
           .then((latest) => {
             if (active) setDetails(latest);
           })

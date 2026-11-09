@@ -131,18 +131,22 @@ export async function licensePublicKey(): Promise<string | null> {
   }
 }
 
+// Il GUID non cambia mentre il processo gira: reg.exe sincrono blocca l'event loop, quindi si legge una volta sola.
+let windowsGuidCache: string | null | undefined;
 function windowsMachineGuid(): string | null {
   if (platform() !== "win32") return null;
+  if (windowsGuidCache !== undefined) return windowsGuidCache;
   try {
     const output = execFileSync(
       "reg.exe",
       ["query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid"],
       { encoding: "utf8", windowsHide: true },
     );
-    return (
-      output.match(/MachineGuid\s+REG_SZ\s+([0-9a-fA-F-]{36})/)?.[1] ?? null
-    );
+    windowsGuidCache =
+      output.match(/MachineGuid\s+REG_SZ\s+([0-9a-fA-F-]{36})/)?.[1] ?? null;
+    return windowsGuidCache;
   } catch {
+    // Il fallimento non si memorizza: al prossimo controllo si riprova.
     return null;
   }
 }
@@ -380,16 +384,18 @@ async function refreshLicense(
         message:
           "Aggiornamento obbligatorio: installare l'ultima versione di Staiano HVAC prima di avviare il programma.",
       };
-    if ([403, 404, 409].includes(response.status)) {
+    // Solo il Worker licenze risponde con un JSON con `message`: un 403/404 di WAF, proxy o routing
+    // (HTML o corpo vuoto) non prova la revoca e non deve cancellare la licenza locale.
+    if (
+      [403, 404, 409].includes(response.status) &&
+      typeof response.body.message === "string"
+    ) {
       const revoked: LicenseStatus = {
         ...status,
         ...info,
         ok: false,
         state: "revoked",
-        message:
-          typeof response.body.message === "string"
-            ? response.body.message
-            : "Licenza disattivata dal server.",
+        message: response.body.message,
       };
       await clearLicenseFile();
       return revoked;
@@ -398,7 +404,7 @@ async function refreshLicense(
       throw new LicenseError(
         typeof response.body.message === "string"
           ? response.body.message
-          : "Verifica della licenza rifiutata.",
+          : "Risposta non riconosciuta dal server licenze: la licenza locale non è stata modificata.",
       );
     const publicKey = await licensePublicKey();
     const token =
@@ -489,7 +495,8 @@ async function evaluate(): Promise<LicenseStatus> {
       ...status,
       ...fileStatus(state, null),
       state: "invalid",
-      message: "Licenza locale non valida per questa postazione.",
+      message:
+        "Licenza locale non valida per questa postazione. Se il computer è stato rinominato, ripristinare il nome precedente o riattivare la licenza.",
     };
   status.machineId = payload.machineId;
   if (payload.licenseId !== state.licenseId)
@@ -519,9 +526,22 @@ async function evaluate(): Promise<LicenseStatus> {
     };
   if (age > licenseToleranceMs())
     return refreshLicense(state, { blocking: true });
-  if (process.env.STAIANO_PACKAGED === "1" && age > licenseCheckMs())
-    return refreshLicense(state, { blocking: true });
-  if (age > licenseCheckMs() && Date.now() - lastRefreshAttemptAt > 60_000) {
+  if (
+    process.env.STAIANO_PACKAGED === "1" &&
+    age > licenseCheckMs() &&
+    Date.now() >= offlineBackoffUntil
+  ) {
+    const refreshed = await refreshLicense(state, { blocking: true });
+    if (refreshed.state !== "unreachable") return refreshed;
+    // Server giù: vale la tolleranza calcolata dal timestamp firmato e per un minuto non si riprova
+    // (altrimenti ogni richiesta aspetterebbe il timeout di rete).
+    offlineBackoffUntil = Date.now() + 60_000;
+  }
+  if (
+    process.env.STAIANO_PACKAGED !== "1" &&
+    age > licenseCheckMs() &&
+    Date.now() - lastRefreshAttemptAt > 60_000
+  ) {
     lastRefreshAttemptAt = Date.now();
     void refreshLicense(state, { blocking: false });
   }
@@ -537,9 +557,11 @@ async function evaluate(): Promise<LicenseStatus> {
 let cached: { at: number; status: LicenseStatus } | null = null;
 let inFlight: Promise<LicenseStatus> | null = null;
 let lastRefreshAttemptAt = 0;
+let offlineBackoffUntil = 0;
 
 export function invalidateLicenseCache(): void {
   cached = null;
+  offlineBackoffUntil = 0;
 }
 
 /** Stato della licenza, con cache breve per non ripetere la verifica a ogni richiesta. */
@@ -637,6 +659,13 @@ export async function activateLicense(value: string): Promise<LicenseStatus> {
     (payload.productId ?? "staiano-hvac") !== "staiano-hvac"
   )
     throw new LicenseError("Risposta del server licenze non valida.");
+  // Sostituendo una licenza diversa si libera il posto della precedente (se il server non risponde, resta da liberare a mano).
+  const previous = await readLicenseFile();
+  if (previous && previous.key !== key)
+    await callServer("/deactivate", {
+      licenseKey: previous.key,
+      machineId: previous.machineId,
+    }).catch(() => undefined);
   const now = Date.now();
   await writeLicenseFile({
     version: 1,

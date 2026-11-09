@@ -65,14 +65,25 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     });
     return this.connection;
   }
+  /** Id dei progetti locali non leggibili nell'ultimo elenco (non vengono cancellati). */
+  unreadable: string[] = [];
   async list() {
     const db = await this.db();
     const raw = await request(
       db.transaction("projects").objectStore("projects").getAll(),
     );
-    return (await Promise.all(raw.map(prepareProject))).toSorted((a, b) =>
-      b.updatedAt.localeCompare(a.updatedAt),
+    // Un progetto illeggibile non deve nascondere tutti gli altri.
+    const settled = await Promise.allSettled(raw.map(prepareProject));
+    this.unreadable = settled.flatMap((result, i) =>
+      result.status === "rejected"
+        ? [String((raw[i] as { id?: unknown })?.id ?? i)]
+        : [],
     );
+    return settled
+      .flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      )
+      .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
   async get(id: string) {
     const db = await this.db();

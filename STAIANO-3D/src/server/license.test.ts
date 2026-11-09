@@ -477,3 +477,75 @@ it("rifiuta un token firmato valido emesso per un altro software", async () => {
     state: "invalid",
   });
 });
+
+describe("errori del server licenze", () => {
+  it("non cancella la licenza per un 403/404 senza JSON del Worker (WAF, proxy)", async () => {
+    await writeToken(await signLicenseToken(payload(), privateKeyPem), {
+      lastVerifiedAt: Date.now() - 60 * 60_000,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(new Response("<html>blocked</html>", { status: 403 })),
+    );
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: false,
+      state: "unreachable",
+    });
+    expect(await readLicenseFile()).not.toBeNull();
+  });
+
+  it("negli EXE il server giù non blocca prima della tolleranza e non ripete il timeout a ogni richiesta", async () => {
+    vi.stubEnv("STAIANO_PACKAGED", "1");
+    await writeToken(
+      await signLicenseToken(
+        payload({ issuedAt: Math.floor(Date.now() / 1000) - 11 * 60 }),
+        privateKeyPem,
+      ),
+      { lastVerifiedAt: Date.now() - 11 * 60_000 },
+    );
+    const offline = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", offline);
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: true,
+      state: "active",
+    });
+    expect(await licenseStatus({ force: true })).toMatchObject({ ok: true });
+    expect(offline).toHaveBeenCalledOnce();
+  });
+
+  it("negli EXE il server giù blocca oltre la tolleranza firmata", async () => {
+    vi.stubEnv("STAIANO_PACKAGED", "1");
+    await writeToken(
+      await signLicenseToken(
+        payload({ issuedAt: Math.floor(Date.now() / 1000) - 31 * 60 }),
+        privateKeyPem,
+      ),
+      { lastVerifiedAt: Date.now() - 31 * 60_000 },
+    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: false,
+      state: "unreachable",
+    });
+  });
+
+  it("sostituendo la licenza libera il posto della precedente", async () => {
+    await writeToken(await signLicenseToken(payload(), privateKeyPem));
+    const token = await signLicenseToken(payload(), privateKeyPem);
+    const call = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: "active", token }));
+    vi.stubGlobal("fetch", call);
+    await activateLicense("STAIANO-23456-789AB-CDEFG-HJKMN");
+    const urls = call.mock.calls.map(([url]) => url as string);
+    expect(urls).toEqual([
+      "https://license.example.workers.dev/activate",
+      "https://license.example.workers.dev/deactivate",
+    ]);
+    expect(
+      JSON.parse(String(call.mock.calls[1][1].body)).licenseKey,
+    ).toBe("0123456789ABCDEFGHJK");
+  });
+});

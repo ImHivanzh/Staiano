@@ -234,6 +234,34 @@ describe("gestione utenti dal profilo admin", () => {
     ).rejects.toThrow("amministratore attivo");
     expect(await readFile(process.env.AUTH_FILE!, "utf8")).toBe(before);
   });
+  it("disabilita e riabilita un utente revocandone le sessioni, mai se stessi", async () => {
+    const initial = await configure(),
+      admin = getSessionUser(createSession(initial), initial)!;
+    const created = await manageUser(admin, "create", createFields("primo"));
+    let current = await getAccessConfig();
+    const userToken = createSession(current, Date.now(), created),
+      adminCookie = `${SESSION_COOKIE}=${createSession(current)}`;
+    const off = await post(adminCookie, {
+      action: "disable",
+      username: "primo",
+    });
+    expect(off.status).toBe(200);
+    current = await getAccessConfig();
+    expect(verifySession(userToken, current)).toBe(false);
+    expect(
+      await authenticateUser("primo", createFields().password, current),
+    ).toBeNull();
+    const on = await post(adminCookie, { action: "enable", username: "primo" });
+    expect(on.status).toBe(200);
+    current = await getAccessConfig();
+    expect(
+      await authenticateUser("primo", createFields().password, current),
+    ).toMatchObject({ username: "primo" });
+    expect(
+      (await post(adminCookie, { action: "disable", username: "admin" }))
+        .status,
+    ).toBe(400);
+  });
 });
 
 describe("password and sessions", () => {

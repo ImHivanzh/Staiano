@@ -162,51 +162,72 @@ export function AdminUsers({ username }: { username: string }) {
                   Cambia la tua password
                 </a>
               ) : (
-                <details>
-                  <summary>
-                    <Key aria-hidden="true" /> Imposta password
-                  </summary>
+                <>
                   <form onSubmit={submit}>
-                    <input type="hidden" name="action" value="reset" />
+                    <input
+                      type="hidden"
+                      name="action"
+                      value={user.disabled ? "enable" : "disable"}
+                    />
                     <input
                       type="hidden"
                       name="username"
                       value={user.username}
                     />
-                    <fieldset disabled={busy || user.disabled}>
-                      <label className="campo">
-                        Nuova password per {user.username}
-                        <input
-                          name="password"
-                          type="password"
-                          required
-                          minLength={12}
-                          maxLength={256}
-                          autoComplete="new-password"
-                        />
-                      </label>
-                      <label className="campo">
-                        Ripeti password per {user.username}
-                        <input
-                          name="confirmPassword"
-                          type="password"
-                          required
-                          minLength={12}
-                          maxLength={256}
-                          autoComplete="new-password"
-                        />
-                      </label>
-                      <p className="nota">
-                        Il reset chiude le sessioni di questo utente e richiede
-                        il cambio password al prossimo accesso.
-                      </p>
-                      <button className="bottone piccolo" type="submit">
-                        <FloppyDisk aria-hidden="true" />
-                        Salva password
-                      </button>
-                    </fieldset>
+                    <button
+                      className="bottone piccolo"
+                      type="submit"
+                      disabled={busy}
+                    >
+                      {user.disabled ? "Riabilita utente" : "Disabilita utente"}
+                    </button>
                   </form>
-                </details>
+                  <details>
+                    <summary>
+                      <Key aria-hidden="true" /> Imposta password
+                    </summary>
+                    <form onSubmit={submit}>
+                      <input type="hidden" name="action" value="reset" />
+                      <input
+                        type="hidden"
+                        name="username"
+                        value={user.username}
+                      />
+                      <fieldset disabled={busy || user.disabled}>
+                        <label className="campo">
+                          Nuova password per {user.username}
+                          <input
+                            name="password"
+                            type="password"
+                            required
+                            minLength={12}
+                            maxLength={256}
+                            autoComplete="new-password"
+                          />
+                        </label>
+                        <label className="campo">
+                          Ripeti password per {user.username}
+                          <input
+                            name="confirmPassword"
+                            type="password"
+                            required
+                            minLength={12}
+                            maxLength={256}
+                            autoComplete="new-password"
+                          />
+                        </label>
+                        <p className="nota">
+                          Il reset chiude le sessioni di questo utente e
+                          richiede il cambio password al prossimo accesso.
+                        </p>
+                        <button className="bottone piccolo" type="submit">
+                          <FloppyDisk aria-hidden="true" />
+                          Salva password
+                        </button>
+                      </fieldset>
+                    </form>
+                  </details>
+                </>
               )}
             </article>
           ))}

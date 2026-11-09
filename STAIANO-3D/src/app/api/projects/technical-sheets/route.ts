@@ -6,7 +6,10 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth";
 import { MAX_PROJECT_BYTES, parseProject } from "@/services/project/format";
-import { technicalSheetsArchive } from "@/server/technical-sheets";
+import {
+  technicalSheetsArchive,
+  TechnicalSheetsError,
+} from "@/server/technical-sheets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,9 +44,17 @@ export async function POST(request: NextRequest) {
       }
       chunks.push(value);
     }
-    const project = parseProject(
-      JSON.parse(Buffer.concat(chunks).toString("utf8")),
-    );
+    let project;
+    try {
+      project = parseProject(
+        JSON.parse(Buffer.concat(chunks).toString("utf8")),
+      );
+    } catch {
+      return Response.json(
+        { message: "Progetto non valido." },
+        { status: 400 },
+      );
+    }
     const result = await technicalSheetsArchive(project);
     const filename = `${project.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 70)}-schede-tecniche.zip`;
     return new Response(new Uint8Array(result.archive), {
@@ -56,14 +67,14 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof TechnicalSheetsError)
+      return Response.json({ message: error.message }, { status: 409 });
+    if (error instanceof Error && error.message === "Progetto assente.")
+      return Response.json({ message: error.message }, { status: 400 });
+    console.error("Schede tecniche:", error);
     return Response.json(
-      {
-        message:
-          error instanceof Error && error.message === "Progetto assente."
-            ? error.message
-            : "Progetto non valido.",
-      },
-      { status: 400 },
+      { message: "Impossibile preparare le schede tecniche. Riprova." },
+      { status: 500 },
     );
   }
 }

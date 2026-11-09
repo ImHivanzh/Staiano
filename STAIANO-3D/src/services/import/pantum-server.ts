@@ -60,11 +60,11 @@ export async function scanPantum(
     if (process.env.STAIANO_PACKAGED !== "1") await run(script);
     else
       // Il .pyc vale solo per la versione di Python della build: con un'altra
-      // (es. 3.14 contro 3.13) python rifiuta il magic number, si usa il sorgente.
+      // (es. 3.14 contro 3.13) python rifiuta il magic number, e se il .pyc manca, si usa il sorgente.
       await run(`${script}c`).catch((error: unknown) => {
         if (
           error instanceof ScannerError &&
-          /bad magic number/i.test(error.message)
+          /bad magic number|can.t open file|no such file/i.test(error.message)
         )
           return run(script);
         throw error;

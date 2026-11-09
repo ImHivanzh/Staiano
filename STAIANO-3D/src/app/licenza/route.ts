@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { dirname, join } from "node:path";
 import { buildInfo, licenseSetup, licenseStatus } from "@/server/license";
+import { isLicenseAdmin } from "@/server/license-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,11 @@ const formatDate = (value: number | null) =>
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams;
-  const [status, setup] = await Promise.all([licenseStatus(), licenseSetup()]);
+  const [status, setup, admin] = await Promise.all([
+    licenseStatus(),
+    licenseSetup(),
+    isLicenseAdmin(request),
+  ]);
   const build = buildInfo();
   const updateRequired = status.state === "update-required";
   const dataDirectory = dirname(dirname(setup.filePath));
@@ -69,14 +74,19 @@ export async function GET(request: NextRequest) {
             stateMessages[status.state] ||
             stateMessages.missing;
   const tone = error || !status.ok ? " error" : " ok";
+  // Pagina pubblica: cliente, licenza e server li vede solo l'amministratore.
   const rows = [
-    ["Cliente", status.customer ?? "—"],
-    ["Piano", status.plan ?? "—"],
-    ["Licenza", status.licenseId ?? "—"],
+    ...(admin
+      ? [
+          ["Cliente", status.customer ?? "—"],
+          ["Piano", status.plan ?? "—"],
+          ["Licenza", status.licenseId ?? "—"],
+        ]
+      : []),
     ["Postazione", status.machineId],
-    ["Ultima verifica", formatDate(status.lastVerifiedAt)],
+    ...(admin ? [["Ultima verifica", formatDate(status.lastVerifiedAt)]] : []),
     ["Versione installata", version],
-    ["Server licenze", setup.serverUrl || "non configurato"],
+    ...(admin ? [["Server licenze", setup.serverUrl || "non configurato"]] : []),
     [
       "Controllo",
       setup.enforced

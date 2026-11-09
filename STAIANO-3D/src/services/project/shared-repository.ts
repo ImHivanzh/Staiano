@@ -185,10 +185,37 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
       this.shared.set(project.id, { ...updated, previous: details.project });
     } catch (error) {
       // Un salvataggio troppo grande non è partito: il progetto resta modificabile.
+      // Ogni altro errore blocca in sola lettura (lo stato del lease è incerto); `resume` lo sblocca.
       if (!(error instanceof PayloadTooLargeError)) {
         this.readonlyIds.add(project.id);
         this.notify();
       }
+      throw error;
+    }
+  }
+  /**
+   * Riprende la modifica dopo un blocco temporaneo, ma solo se nessuno ha salvato nel frattempo:
+   * stessa revisione del server e lease riacquisito. Altrimenti resta in sola lettura.
+   */
+  async resume(id: string) {
+    const local = this.shared.get(id);
+    if (!local || !this.readonlyIds.has(id)) return false;
+    try {
+      const acquired: SharedDetails = await sharedRequest("", {
+        action: "acquire",
+        id,
+        token: this.token,
+      });
+      if (acquired.revision !== local.revision) {
+        await sharedRequest("", { action: "release", id, token: this.token });
+        return false;
+      }
+      this.shared.set(id, { ...acquired, previous: local.previous });
+      this.readonlyIds.delete(id);
+      this.notify();
+      return true;
+    } catch (error) {
+      if (error instanceof ProjectConflictError) return false;
       throw error;
     }
   }

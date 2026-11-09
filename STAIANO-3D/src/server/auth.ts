@@ -402,8 +402,8 @@ async function passwordCredentials(password: string) {
 /** Only an active administrator can create accounts or reset another password. */
 export async function manageUser(
   session: SessionUser,
-  action: "create" | "reset",
-  input: { username: string; displayName?: string; password: string },
+  action: "create" | "reset" | "disable" | "enable",
+  input: { username: string; displayName?: string; password?: string },
 ): Promise<ManagedUser> {
   const username = normalizeUsername(input.username);
   if (!/^[a-z0-9][a-z0-9._-]{1,39}$/.test(username))
@@ -445,30 +445,42 @@ export async function manageUser(
       throw new AccountManagementError("Nome utente già presente.", 409);
     if (action === "create" && users.length >= 100)
       throw new AccountManagementError("Limite di 100 utenti raggiunto.");
-    if (action === "reset" && !existing)
+    if (action !== "create" && !existing)
       throw new AccountManagementError("Utente non trovato.", 404);
-    if (action === "reset" && username === actor.username)
+    if (action !== "create" && username === actor.username)
       throw new AccountManagementError(
-        "Per la tua password usa il cambio password personale.",
+        action === "reset"
+          ? "Per la tua password usa il cambio password personale."
+          : "Non puoi modificare lo stato del tuo account.",
       );
-    const credentials = await passwordCredentials(input.password);
-    const nextUser: AccessUser =
-      action === "create"
-        ? {
-            username,
-            displayName,
-            role: "operator",
-            ...credentials,
-            revision: 1,
-            disabled: false,
-            mustChangePassword: true,
-          }
-        : {
-            ...existing!,
-            ...credentials,
-            revision: existing!.revision + 1,
-            mustChangePassword: true,
-          };
+    let nextUser: AccessUser;
+    if (action === "disable" || action === "enable") {
+      // La revisione cambia: le sessioni già emesse per l'utente smettono di valere.
+      nextUser = {
+        ...existing!,
+        disabled: action === "disable",
+        revision: existing!.revision + 1,
+      };
+    } else {
+      const credentials = await passwordCredentials(input.password ?? "");
+      nextUser =
+        action === "create"
+          ? {
+              username,
+              displayName,
+              role: "operator",
+              ...credentials,
+              revision: 1,
+              disabled: false,
+              mustChangePassword: true,
+            }
+          : {
+              ...existing!,
+              ...credentials,
+              revision: existing!.revision + 1,
+              mustChangePassword: true,
+            };
+    }
     const nextUsers =
       action === "create"
         ? [...users, nextUser]

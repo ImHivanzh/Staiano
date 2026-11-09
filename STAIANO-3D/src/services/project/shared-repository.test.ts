@@ -110,3 +110,33 @@ it("refreshing the audit never advances the expected revision of unsaved local e
   expect(repository.details(project.id)?.revision).toBe(1);
   await expect(repository.save(project)).rejects.toThrow("Versione cambiata");
 });
+it("resume riprende la modifica dopo un errore temporaneo solo se la revisione non è cambiata", async () => {
+  const { project, item } = server();
+  const repository = new SharedProjectRepository(
+    `sharing-resume-${crypto.randomUUID()}`,
+  );
+  await repository.get(project.id);
+  const online = vi.mocked(fetch);
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  await expect(repository.save(project)).rejects.toThrow("offline");
+  expect(repository.isReadOnly(project.id)).toBe(true);
+  vi.stubGlobal("fetch", online);
+  expect(await repository.resume(project.id)).toBe(true);
+  expect(repository.isReadOnly(project.id)).toBe(false);
+  await repository.save({ ...project, name: "Dopo la ripresa" });
+  expect(item.revision).toBe(2);
+});
+it("resume non riprende se un altro ha salvato nel frattempo", async () => {
+  const { project, item } = server();
+  const repository = new SharedProjectRepository(
+    `sharing-resume-stale-${crypto.randomUUID()}`,
+  );
+  await repository.get(project.id);
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  await expect(repository.save(project)).rejects.toThrow("offline");
+  const online = server();
+  online.item.revision = 5;
+  expect(await repository.resume(project.id)).toBe(false);
+  expect(repository.isReadOnly(project.id)).toBe(true);
+  expect(item.revision).toBe(1);
+});

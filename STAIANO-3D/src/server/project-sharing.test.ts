@@ -1,4 +1,12 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -6,6 +14,7 @@ import { createProject } from "@/domain/project";
 import {
   accessible,
   acquireLease,
+  audit,
   requireLease,
   readSharedProjects,
   sharedTransaction,
@@ -100,5 +109,27 @@ it("serializes concurrent transactions and rolls back failed mutations durably",
     expect(JSON.parse(await readFile(file, "utf8")).test.revision).toBe(7);
   } finally {
     await rm(folder, { recursive: true, force: true });
+  }
+});
+it("limita il registro audit alle voci più recenti", () => {
+  const item = record();
+  for (let i = 0; i < 250; i++) audit(item, "admin", `azione ${i}`);
+  expect(item.audit).toHaveLength(200);
+  expect(item.audit.at(-1)?.action).toBe("azione 249");
+});
+it("recupera un lock abbandonato anche se il PID è stato riassegnato a un processo vivo", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "shared-stale-"));
+  const file = join(dir, "shared.json");
+  try {
+    await mkdir(`${file}.lock`);
+    await writeFile(
+      `${file}.lock/owner.json`,
+      JSON.stringify({ pid: process.pid }),
+    );
+    const old = new Date(Date.now() - 10 * 60_000);
+    await utimes(`${file}.lock`, old, old);
+    await expect(sharedTransaction(() => "ok", file)).resolves.toBe("ok");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

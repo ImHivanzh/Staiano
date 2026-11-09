@@ -76,6 +76,8 @@ export function requireLease(
   if (record.revision !== revision)
     throw new SharingError("Versione cambiata. Ricarica il progetto.", 409);
 }
+const MAX_AUDIT_ENTRIES = 200;
+const STALE_LOCK_MS = 60_000;
 export function audit(record: SharedRecord, username: string, action: string) {
   record.audit.push({
     at: new Date().toISOString(),
@@ -83,6 +85,9 @@ export function audit(record: SharedRecord, username: string, action: string) {
     action,
     revision: record.revision,
   });
+  // Il registro viaggia in ogni risposta: tiene solo le voci più recenti.
+  if (record.audit.length > MAX_AUDIT_ENTRIES)
+    record.audit.splice(0, record.audit.length - MAX_AUDIT_ENTRIES);
 }
 // Atomic rename publishes a complete snapshot; readers need no writer lock.
 export async function readSharedProjects(
@@ -128,13 +133,17 @@ export async function sharedTransaction<T>(
           );
           try {
             process.kill(pid, 0);
+            // Il PID può essere stato riassegnato a un altro processo: una transazione dura
+            // millisecondi, quindi un lock molto vecchio è comunque abbandonato.
+            if (Date.now() - (await stat(lock)).mtimeMs > 5 * STALE_LOCK_MS)
+              await rm(lock, { recursive: true, force: true });
           } catch (failure) {
             if ((failure as NodeJS.ErrnoException).code === "ESRCH")
               await rm(lock, { recursive: true, force: true });
           }
         } catch {
           try {
-            if (Date.now() - (await stat(lock)).mtimeMs > 60_000)
+            if (Date.now() - (await stat(lock)).mtimeMs > STALE_LOCK_MS)
               await rm(lock, { recursive: true, force: true });
           } catch {
             /* Another transaction released it. */

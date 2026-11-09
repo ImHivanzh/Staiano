@@ -2,6 +2,7 @@ import { projectSchema, type Project } from "@/schemas/project";
 import { recomputeProject } from "@/domain/project";
 import { refreshDuctedBindings } from "@/domain/ducted/refresh";
 import { refreshSplitBindings } from "@/domain/air-conditioning/refresh";
+import { refreshVrvBindings } from "@/domain/air-conditioning/vrv-refresh";
 import { loadProjectCatalogs } from "./catalogs";
 import {
   MAX_PROJECT_BYTES,
@@ -11,7 +12,9 @@ import {
 } from "./parse";
 export { MAX_PROJECT_BYTES, migrateProject } from "./parse";
 function refreshProject(project: Project): Project {
-  return refreshSplitBindings(refreshDuctedBindings(recomputeProject(project)));
+  return refreshVrvBindings(
+    refreshSplitBindings(refreshDuctedBindings(recomputeProject(project))),
+  );
 }
 export function parseProject(data: unknown): Project {
   return refreshProject(parseProjectData(data));
@@ -28,13 +31,7 @@ export function decodeProjectBuffer(buffer: ArrayBuffer): Project {
   return refreshProject(decodeProjectBufferData(buffer));
 }
 export function encodeProject(p: Project): string {
-  const text = JSON.stringify(
-    projectSchema.parse(
-      refreshSplitBindings(refreshDuctedBindings(recomputeProject(p))),
-    ),
-    null,
-    2,
-  );
+  const text = JSON.stringify(projectSchema.parse(refreshProject(p)), null, 2);
   if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)
     throw new Error(
       "Progetto troppo grande. Limite 128 MB incluso il file originale.",
