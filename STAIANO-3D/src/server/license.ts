@@ -14,7 +14,7 @@ import {
 /**
  * Controllo di licenza locale.
  *
- * La licenza è legata a questa postazione: il server Cloudflare (`license-server/`)
+ * La licenza è legata a questa postazione: il server Cloudflare (progetto separato `staiano-license-server`)
  * rilascia un token firmato Ed25519 che qui viene verificato offline. Il server
  * resta l'unico punto di revoca, quindi ogni `LICENSE_CHECK_MINUTES` il token
  * viene rinnovato: se la licenza viene disattivata l'app si blocca, e se il

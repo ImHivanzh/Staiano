@@ -86,7 +86,7 @@ if (process.argv.includes("--self-test")) {
             "put",
             key,
             "-c",
-            "license-server/wrangler.toml",
+            "../../staiano-license-server/wrangler.toml",
           ],
           { input: value, stdio: ["pipe", "inherit", "inherit"] },
         );

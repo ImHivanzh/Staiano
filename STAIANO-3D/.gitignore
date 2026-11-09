@@ -31,10 +31,7 @@ public/workers/project.worker.js
 public/workers/size.worker.js
 public/catalog-history/
 public/workers/ort-wasm-simd-threaded.asyncify.*
-license-server/.wrangler/
 dossier-guide/.wrangler/
-license-server/.dev.vars
-license-server/public/webauthn.js
 istruzioni apiduck.txt
 native/**/bin/
 native/**/obj/
@@ -62,5 +59,3 @@ output/gree-bim/
 *.blend1
 *.blend.bak
 
-# pacchetti del plugin SketchUp: si generano con npm run plugin:publish nel repo Flessibile-Doccia-3D
-license-server/public/plugin/

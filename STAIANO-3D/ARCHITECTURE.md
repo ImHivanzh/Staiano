@@ -82,7 +82,7 @@ privata resta nel Worker e il repository conserva solo quella pubblica.
 
 Il servizio è **generale** (un Worker per qualsiasi software: cliente, piano,
 posti e funzionalità per licenza) e vive su **https://licenses.ivanbuonocore.dev**
-(zone `ivanbuonocore.dev`, D1 `licenses`, codice in `license-server/`). Il
+(zone `ivanbuonocore.dev`, D1 `licenses`, codice nel progetto separato `Progetti/staiano-license-server` (GitHub ImHivanzh/staiano-license-server)). Il
 controllo è attivo su questa postazione dalla licenza `lic_5a80f428c3c98655`.
 La tolleranza offline è di **un giorno** (`LICENSE_TOLERANCE_MINUTES=1440`; il
 valore predefinito del codice è 30 minuti): una revoca arriva comunque entro
