@@ -63,7 +63,18 @@ export function addFanCoilPlenum(project: Project, fanCoilId: string): Project {
   const unit = project.fanCoils?.find((item) => item.id === fanCoilId);
   if (!unit) throw new Error("Clicca un ventilconvettore configurato.");
   const free = insertPlenum(project, unit.roomId, unit.position);
-  return connectPlenum(free, free.plenums.at(-1)!.id, fanCoilId);
+  const id = free.plenums.at(-1)!.id;
+  // Lo stacco esce dal lato opposto alla macchina: il default ("rear") guarda il ventilconvettore.
+  return connectPlenum(
+    {
+      ...free,
+      plenums: free.plenums.map((p) =>
+        p.id === id ? { ...p, connectionPosition: "front" as const } : p,
+      ),
+    },
+    id,
+    fanCoilId,
+  );
 }
 
 /** Plenum creato cliccando una macchina canalizzata o un ventilconvettore canalizzabile. */

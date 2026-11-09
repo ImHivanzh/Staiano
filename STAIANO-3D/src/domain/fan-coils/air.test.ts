@@ -24,7 +24,10 @@ import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { guidedTerminalPoint } from "../../../tests/guided-fixture";
 import { calculateSupplyPlenum } from "@/domain/ducted/plenum";
 import { connectPlenum, insertPlenum } from "@/domain/ducted/attached-plenums";
-import { addPlenumOnMachine } from "@/domain/ducted/attached-plenums";
+import {
+  addPlenumOnMachine,
+  attachedPlenumPorts,
+} from "@/domain/ducted/attached-plenums";
 import { comfortFields } from "@/configurator/viewer3d/comfort-fields";
 
 function fixture(): Project {
@@ -107,6 +110,16 @@ describe("ventilconvettore canalizzabile", () => {
     const system = fanCoilAirSystem(created, unit.id)!;
     expect(created.plenums.at(-1)?.systemId).toBe(system.id);
     expect(projectSchema.safeParse(created).success).toBe(true);
+  });
+  it("lo stacco del plenum sta sul lato opposto alla macchina", () => {
+    const project = fixture();
+    const unit = project.fanCoils![0];
+    const created = addPlenumOnMachine(project, unit.id);
+    const plenum = created.plenums.at(-1)!;
+    const port = attachedPlenumPorts(created, plenum)[0];
+    const away = (p: { x: number; y: number }) =>
+      Math.hypot(p.x - unit.position.x, p.y - unit.position.y);
+    expect(away(port)).toBeGreaterThan(away(plenum.position));
   });
   it("crea il plenum sulla bocca anche quando la distribuzione aria esiste già", () => {
     const project = fixture();
