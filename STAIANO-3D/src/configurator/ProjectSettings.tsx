@@ -45,9 +45,8 @@ export function ProjectSettings({ project }: { project: Project }) {
     <main className="pagina archivio impostazioni-progetto">
       <h2>Impostazioni progetto</h2>
       <p className="nota">
-        Altezza e spessori predefiniti per i nuovi elementi. Le misure degli
-        elementi già disegnati si modificano dalle loro proprietà, oppure in un
-        solo comando con «Applica spessori a tutti i muri».
+        Valori per i nuovi elementi, aggiornamento dei muri esistenti e piani
+        del progetto.
       </p>
       <form
         key={JSON.stringify(project.projectSettings)}
@@ -78,133 +77,119 @@ export function ProjectSettings({ project }: { project: Project }) {
           commit((p) => ({ ...p, projectSettings: settings }));
         }}
       >
-        <div className="filtri-progetto">
-          <label className="campo">
-            <span id="settings-coefficient-label">
-              Coefficiente termico (W/m³)
-            </span>
-            <input
-              name="coefficientWm3"
-              type="number"
-              min="0"
-              step="any"
+        <section className="scheda-impostazioni">
+          <header>
+            <h3>Valori predefiniti</h3>
+            <p className="nota">Usati per i nuovi ambienti e i nuovi muri.</p>
+          </header>
+          <div className="griglia-impostazioni">
+            <label className="campo">
+              <span id="settings-coefficient-label">
+                Coefficiente termico (W/m³)
+              </span>
+              <input
+                name="coefficientWm3"
+                type="number"
+                min="0"
+                step="any"
+                required
+                defaultValue={project.projectSettings.coefficientWm3}
+                aria-labelledby="settings-coefficient-label"
+                aria-describedby="settings-coefficient-help"
+              />
+            </label>
+            <LengthInput
+              label="Altezza predefinita"
+              name="height"
+              defaultValue={project.projectSettings.defaultHeightM}
+              min={0.1}
+              max={30}
               required
-              defaultValue={project.projectSettings.coefficientWm3}
-              aria-labelledby="settings-coefficient-label"
-              aria-describedby="settings-coefficient-help"
             />
-            <small id="settings-coefficient-help">
-              Ricalcola il fabbisogno di tutti gli ambienti. Gli apparecchi già
-              scelti restano nel progetto.
-            </small>
-          </label>
-          <LengthInput
-            label="Altezza predefinita"
-            name="height"
-            defaultValue={project.projectSettings.defaultHeightM}
-            min={0.1}
-            max={30}
-            required
-          />
-          <LengthInput
-            label="Spessore muri esterni"
-            name="external"
-            baseUnit="m"
-            defaultValue={project.projectSettings.externalWallThicknessM}
-            min={0.01}
-            max={2}
-            required
-          />
-          <LengthInput
-            label="Spessore muri interni"
-            name="internal"
-            baseUnit="m"
-            defaultValue={project.projectSettings.internalWallThicknessM}
-            min={0.01}
-            max={2}
-            required
-          />
-        </div>
-        <WallGrowthSketch />
-        <div className="azioni-progetto azioni-muri">
-          <button className="bottone pieno">Applica impostazioni</button>
-          <div className="azione-muri">
-            <button
-              className="bottone chiara"
-              value="external-walls"
-              disabled={!project.walls.some((wall) => wall.type === "ESTERNO")}
-            >
-              Ingrandisci tutti i muri esterni
-            </button>
-            <small>
-              Porta i muri perimetrali allo spessore «muri esterni» qui sopra.
-              Crescono sempre verso l’esterno: stanze e misure interne non
-              cambiano.
-            </small>
+            <LengthInput
+              label="Spessore muri esterni"
+              name="external"
+              baseUnit="m"
+              defaultValue={project.projectSettings.externalWallThicknessM}
+              min={0.01}
+              max={2}
+              required
+            />
+            <LengthInput
+              label="Spessore muri interni"
+              name="internal"
+              baseUnit="m"
+              defaultValue={project.projectSettings.internalWallThicknessM}
+              min={0.01}
+              max={2}
+              required
+            />
           </div>
-          <div className="azione-muri">
-            <button
-              className="bottone chiara"
-              value="walls"
-              disabled={!project.walls.length}
-            >
-              Applica spessori a tutti i muri
-            </button>
-            <small>
-              Come sopra, e in più porta anche i muri interni al loro spessore:
-              gli ambienti si spostano quanto serve a conservare le misure
-              nette.
+          <footer>
+            <small id="settings-coefficient-help" className="nota">
+              Il coefficiente ricalcola il fabbisogno di tutti gli ambienti; gli
+              apparecchi già scelti restano nel progetto.
             </small>
+            {/* Primo pulsante del modulo: Invio applica solo le impostazioni, mai i muri. */}
+            <button className="bottone pieno">Applica impostazioni</button>
+          </footer>
+        </section>
+        <section className="scheda-impostazioni">
+          <header>
+            <h3>Muri già disegnati</h3>
+            <p className="nota">Portano i muri esistenti agli spessori qui sopra.</p>
+          </header>
+          <div className="muri-esistenti">
+            <WallGrowthSketch />
+            <div className="azioni-muri">
+              <div className="azione-muri">
+                <div>
+                  <strong>Solo muri esterni</strong>
+                  <small>
+                    Muri perimetrali allo spessore «muri esterni». Crescono
+                    verso l’esterno: stanze e misure interne non cambiano.
+                  </small>
+                </div>
+                <button
+                  className="bottone chiara"
+                  value="external-walls"
+                  disabled={
+                    !project.walls.some((wall) => wall.type === "ESTERNO")
+                  }
+                >
+                  Ingrandisci tutti i muri esterni
+                </button>
+              </div>
+              <div className="azione-muri">
+                <div>
+                  <strong>Esterni e interni</strong>
+                  <small>
+                    Anche i muri interni prendono il loro spessore; gli ambienti
+                    si spostano per conservare le misure nette.
+                  </small>
+                </div>
+                <button
+                  className="bottone chiara"
+                  value="walls"
+                  disabled={!project.walls.length}
+                >
+                  Applica spessori a tutti i muri
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </form>
-      <h3>Gestione piani</h3>
-      <form
-        className="gestione-piano"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const name = String(new FormData(form).get("name")).trim();
-          if (!name) return;
-          const id = newId();
-          commit((p) => ({
-            ...p,
-            floors: [
-              ...p.floors,
-              {
-                id,
-                name,
-                elevationM: p.floors.length * 3,
-                scaleVerified: true,
-                background: null,
-                importAnalysis: null,
-              },
-            ],
-          }));
-          setFloor(id);
-          form.reset();
-        }}
-      >
-        <label className="campo">
-          <span>Nuovo piano</span>
-          <input
-            name="name"
-            aria-label="Nome del nuovo piano"
-            placeholder={`es. Piano ${project.floors.length}`}
-            maxLength={100}
-            required
-          />
-        </label>
-        <button className="bottone piccolo">
-          <Plus aria-hidden="true" /> Aggiungi piano
-        </button>
-      </form>
-      <p className="nota">
-        Aggiungi un piano, rinominalo o cambia l’ordine. L’ordine viene usato
-        nella navigazione e nel dossier. Le frecce spostano il piano più in alto
-        o più in basso: in 3D gli altri piani compaiono sopra o sotto quello
-        attivo e si nascondono dal menu Vista 3D.
-      </p>
+      <section className="scheda-impostazioni">
+        <header>
+          <h3>Gestione piani</h3>
+          <p className="nota">
+            L’ordine vale per navigazione e dossier. Le frecce portano un piano
+            più in basso o più in alto: in 3D gli altri piani compaiono sopra o
+            sotto quello attivo (si nascondono dal menu Vista 3D).
+          </p>
+        </header>
+        <div className="elenco-piani">
       {project.floors.map((floor, index) => (
         <form
           className="gestione-piano"
@@ -233,7 +218,7 @@ export function ProjectSettings({ project }: { project: Project }) {
             />
           </label>
           <button className="bottone piccolo">Rinomina piano</button>
-          <span className="nota">Quota {floor.elevationM} m</span>
+          <span className="quota-piano">Quota {floor.elevationM} m</span>
           {[-1, 1].map((direction) => (
             <button
               key={direction}
@@ -279,6 +264,48 @@ export function ProjectSettings({ project }: { project: Project }) {
           ))}
         </form>
       ))}
+        </div>
+      <form
+        className="gestione-piano nuovo-piano"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const name = String(new FormData(form).get("name")).trim();
+          if (!name) return;
+          const id = newId();
+          commit((p) => ({
+            ...p,
+            floors: [
+              ...p.floors,
+              {
+                id,
+                name,
+                elevationM: p.floors.length * 3,
+                scaleVerified: true,
+                background: null,
+                importAnalysis: null,
+              },
+            ],
+          }));
+          setFloor(id);
+          form.reset();
+        }}
+      >
+        <label className="campo">
+          <span>Nuovo piano</span>
+          <input
+            name="name"
+            aria-label="Nome del nuovo piano"
+            placeholder={`es. Piano ${project.floors.length}`}
+            maxLength={100}
+            required
+          />
+        </label>
+        <button className="bottone piccolo">
+          <Plus aria-hidden="true" /> Aggiungi piano
+        </button>
+      </form>
+      </section>
     </main>
   );
 }
