@@ -106,3 +106,19 @@ it("rises in heating and sinks in cooling for real split, ceiling and wall outle
     cool.filter((f) => f.kind === "return"),
   );
 });
+
+it("never blows air from a ducted fan coil body, even before vents are connected", async () => {
+  const { fanCoilCatalog } = await import("@/domain/catalogs/fan-coils");
+  const project = pdfQaFixture();
+  const fcz = fanCoilCatalog.products.find((p) => p.family === "FCZ P")!;
+  project.fanCoils!.push({
+    ...project.fanCoils![0],
+    id: "ducted-fan",
+    productId: fcz.id,
+    catalogVersion: fanCoilCatalog.version,
+    sizePending: true,
+  });
+  const fields = comfortFields(project, project.floors[0].id, "cool");
+  expect(fields.some((f) => f.deviceId === "ducted-fan")).toBe(false);
+  expect(fields.some((f) => f.deviceId === project.fanCoils![0].id)).toBe(true);
+});

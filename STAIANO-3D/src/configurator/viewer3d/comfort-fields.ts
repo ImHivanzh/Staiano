@@ -1,6 +1,10 @@
 import type { Project } from "@/schemas/project";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
+import {
+  fanCoilProductAtVersion,
+  isDuctedFanCoil,
+} from "@/domain/catalogs/fan-coils";
 
 export type ComfortMode = "cool" | "heat";
 export type ComfortField = {
@@ -116,8 +120,15 @@ export function comfortFields(
           false,
         );
     }
+  // Come la macchina canalizzata: il corpo non soffia mai in ambiente, anche
+  // prima di collegare le bocchette.
   for (const unit of (project.fanCoils ?? []).filter(
-    (item) => visible(item) && !fanCoilsWithAir.has(item.id),
+    (item) =>
+      visible(item) &&
+      !fanCoilsWithAir.has(item.id) &&
+      !isDuctedFanCoil(
+        fanCoilProductAtVersion(item.productId, item.catalogVersion),
+      ),
   ))
     air(unit, unit.elevationM, unit.mounting === "ceiling");
   if (mode === "heat")

@@ -207,6 +207,13 @@ export function validateProject(p: Project): Check[] {
       unit.catalogVersion,
     );
     const point = product && fanCoilMaximumPoint(product).point;
+    if (unit.sizePending)
+      checks.push({
+        code: "fanCoilSizePending",
+        status: "invalid",
+        entityId: unit.id,
+        message: `${codes.get(unit.id)}: ventilconvettore canalizzato senza taglia. Collega le bocchette, poi scegli la taglia.`,
+      });
     checks.push({
       code: "fanCoilCatalog",
       status: point ? "valid" : "warning",

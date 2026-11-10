@@ -10,6 +10,8 @@ import {
   pickFace,
   rayOnPlane,
   rayToSegment,
+  solidFaces,
+  topRing,
   type Face,
   type P3,
   type Ray,
@@ -24,6 +26,7 @@ import {
   newSession,
   planeZ,
   repeatPushPull,
+  roomFaceSolids,
   type Hit,
   type Session,
   type ToolName,
@@ -33,19 +36,36 @@ import {
 const to3 = (p: P3): [number, number, number] => [p.x, p.z, p.y];
 const newId = () => crypto.randomUUID();
 
+/** Triangoli di una faccia in coordinate three: lati come quadrilateri, facce orizzontali o inclinate triangolate in pianta. */
+function faceTriangles(face: Face, holes: P3[][] = []): number[] {
+  if (face.kind === "side") {
+    const [a, b, c, d] = face.polygon;
+    return [a, b, c, a, c, d].flatMap(to3);
+  }
+  const all = [...face.polygon, ...holes.flat()];
+  const v2 = (q: P3) => new THREE.Vector2(q.x, q.y);
+  return THREE.ShapeUtils.triangulateShape(
+    face.polygon.map(v2),
+    holes.map((h) => h.map(v2)),
+  ).flatMap((tri) => tri.flatMap((i) => to3(all[i])));
+}
+
 function solidGeometry(solid: Solid) {
-  const shape = new THREE.Shape(
-    solid.profile.map((p) => new THREE.Vector2(p.x, -p.y)),
+  const holes = (z: number) => (solid.holes ?? []).map((h) => h.map((q) => ({ ...q, z })));
+  const positions = solidFaces(solid).flatMap((face) =>
+    faceTriangles(
+      face,
+      face.kind === "side" ? [] : holes(face.kind === "top" ? solid.baseZ + solid.heightM : solid.baseZ),
+    ),
   );
-  for (const hole of solid.holes ?? [])
-    shape.holes.push(new THREE.Path(hole.map((p) => new THREE.Vector2(p.x, -p.y))));
-  return solid.heightM < 1e-6
-    ? new THREE.ShapeGeometry(shape)
-    : new THREE.ExtrudeGeometry(shape, { depth: solid.heightM, bevelEnabled: false });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 function SolidMesh({ solid, selected }: { solid: Solid; selected: boolean }) {
-  const key = JSON.stringify([solid.profile, solid.holes, solid.heightM]);
+  const key = JSON.stringify([solid.profile, solid.holes, solid.heightM, solid.baseZ]);
   const geometry = useMemo(() => solidGeometry(solid), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 25), [geometry]);
   useEffect(
@@ -58,8 +78,6 @@ function SolidMesh({ solid, selected }: { solid: Solid; selected: boolean }) {
   const flat = solid.heightM < 1e-6;
   return (
     <group
-      position={[0, solid.baseZ, 0]}
-      rotation={[-Math.PI / 2, 0, 0]}
       name={`Volume ${solid.id}`}
       userData={{ sketchupGroup: true }}
     >
@@ -83,26 +101,19 @@ function SolidMesh({ solid, selected }: { solid: Solid; selected: boolean }) {
 
 function FaceHighlight({ face, color }: { face: Face; color: string }) {
   const geometry = useMemo(() => {
-    if (face.kind === "side") {
-      const g = new THREE.BufferGeometry();
-      const v = face.polygon.flatMap((p) => to3(p));
-      g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-      g.setIndex([0, 1, 2, 0, 2, 3]);
-      return g;
-    }
-    return new THREE.ShapeGeometry(
-      new THREE.Shape(face.polygon.map((p) => new THREE.Vector2(p.x, -p.y))),
-    );
+    const g = new THREE.BufferGeometry();
+    // Sollevata di 3 mm lungo la normale: resta sopra la faccia che evidenzia.
+    const n = face.normal;
+    const lifted = {
+      ...face,
+      polygon: face.polygon.map((q) => ({ x: q.x + n.x * 0.003, y: q.y + n.y * 0.003, z: q.z + n.z * 0.003 })),
+    };
+    g.setAttribute("position", new THREE.Float32BufferAttribute(faceTriangles(lifted), 3));
+    return g;
   }, [face]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const horizontal = face.kind !== "side";
   return (
-    <mesh
-      geometry={geometry}
-      position={horizontal ? [0, face.z + 0.003, 0] : [0, 0, 0]}
-      rotation={horizontal ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}
-      renderOrder={5}
-    >
+    <mesh geometry={geometry} renderOrder={5}>
       <meshBasicMaterial
         color={color}
         transparent
@@ -159,6 +170,33 @@ const sourcesFor = (project: Project, floorId: string) => {
   return sourcesCache.value;
 };
 
+/** Assi come in SketchUp: rosso (x), verde (y), blu (quota); tratteggiati sul lato negativo. */
+function Axes() {
+  const L = 60;
+  const axis = (dir: P3, color: string) => (
+    <>
+      <Line points={[to3({ x: 0, y: 0, z: 0 }), to3({ x: dir.x * L, y: dir.y * L, z: dir.z * L })]} color={color} lineWidth={1.2} />
+      <Line
+        points={[to3({ x: 0, y: 0, z: 0 }), to3({ x: -dir.x * L, y: -dir.y * L, z: -dir.z * L })]}
+        color={color}
+        lineWidth={1}
+        dashed
+        dashSize={0.25}
+        gapSize={0.2}
+        transparent
+        opacity={0.5}
+      />
+    </>
+  );
+  return (
+    <group name="Assi">
+      {axis({ x: 1, y: 0, z: 0 }, "#d63031")}
+      {axis({ x: 0, y: 1, z: 0 }, "#27ae60")}
+      {axis({ x: 0, y: 0, z: 1 }, "#2d6cdf")}
+    </group>
+  );
+}
+
 const SHORTCUTS: Record<string, ToolName> = {
   " ": "select",
   l: "line",
@@ -168,6 +206,7 @@ const SHORTCUTS: Record<string, ToolName> = {
   f: "offset",
   m: "move",
   q: "rotate",
+  k: "roof",
   e: "erase",
   t: "tape",
   o: "orbit",
@@ -203,7 +242,10 @@ function SketchController() {
         d = raycaster.ray.direction;
       const ray: Ray = { origin: { x: o.x, y: o.z, z: o.y }, dir: { x: d.x, y: d.z, z: d.y } };
       const s = sketch().session;
-      const pick = pickFace(project.solids ?? [], ray, floorId);
+      // Soffitti e falde delle stanze contano solo per Tira/Spingi e Tetto, e solo se non c'è un volume sotto il cursore.
+      const roomFaces = s.tool === "pushpull" || s.tool === "roof" ? roomFaceSolids(project, floorId) : [];
+      // I volumi disegnati vincono: il soffitto della stanza non si vede e non deve coprirli.
+      const pick = pickFace(project.solids ?? [], ray, floorId) ?? pickFace(roomFaces, ray, floorId);
       const z = planeZ(s, pick);
       const onPlane = rayOnPlane(ray, z);
       const horizontalHit = pick && pick.face.kind !== "side" && !s.pts.length;
@@ -234,8 +276,43 @@ function SketchController() {
           }
         }
       }
+      // Sposta: vertice o spigolo della faccia superiore vicino al cursore (vince sul volume).
+      let vertex: P3 | null = null;
+      let edge: [P3, P3] | null = null;
+      if ((s.tool === "move" || s.tool === "select") && !s.pts.length) {
+        let bestVertex = tolerance * 0.8,
+          bestEdge = tolerance * 0.6;
+        for (const solid of project.solids ?? []) {
+          if (solid.floorId !== floorId) continue;
+          const ring = topRing(solid);
+          ring.forEach((a, i) => {
+            const b = ring[(i + 1) % ring.length];
+            const dv = rayToSegment(ray, a, a);
+            if (dv.distance < bestVertex && (!pick || dv.s <= pick.t + 0.05)) {
+              bestVertex = dv.distance;
+              vertex = a;
+            }
+            const de = rayToSegment(ray, a, b);
+            if (de.distance < bestEdge && (!pick || de.s <= pick.t + 0.05)) {
+              bestEdge = de.distance;
+              edge = [a, b];
+            }
+          });
+        }
+        if (vertex) edge = null;
+      }
       sketch().patch({ inference: inference?.kind === "free" ? null : inference });
-      return { ray, cursor: inference?.point ?? raw, pick, lineId };
+      const cursor: P3 = inference?.point ?? raw;
+      const grabbed = edge as [P3, P3] | null;
+      if (grabbed) {
+        // Il punto di presa sta sullo spigolo, così il trascinamento parte da lì.
+        const [a, b] = grabbed;
+        const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+        const l2 = d.x * d.x + d.y * d.y + d.z * d.z || 1;
+        const t = Math.max(0, Math.min(1, ((cursor.x - a.x) * d.x + (cursor.y - a.y) * d.y + (cursor.z - a.z) * d.z) / l2));
+        return { ray, cursor: { x: a.x + d.x * t, y: a.y + d.y * t, z: a.z + d.z * t }, pick, lineId, edge: grabbed, vertex };
+      }
+      return { ray, cursor: vertex ?? cursor, pick, lineId, edge, vertex };
     };
 
     const apply = (outcome: ReturnType<typeof click>) => {
@@ -256,10 +333,15 @@ function SketchController() {
       const session = hover(store.session, hit);
       store.patch({
         session,
-        hoverFace: ["select", "pushpull", "offset", "move", "rotate", "erase"].includes(session.tool) && !session.face
-          ? (hit.pick?.face ?? null)
-          : null,
+        hoverFace:
+          ["select", "pushpull", "offset", "move", "rotate", "erase", "roof"].includes(session.tool) &&
+          !session.face &&
+          !hit.edge &&
+          !hit.vertex
+            ? (hit.pick?.face ?? null)
+            : null,
         hoverLineId: hit.lineId,
+        hoverEdge: hit.vertex ? [hit.vertex] : hit.edge ? [...hit.edge] : null,
       });
       invalidate();
     };
@@ -280,7 +362,7 @@ function SketchController() {
       const { project, floorId } = model();
       if (!hit || !project) return;
       lastHit = hit;
-      apply(click(project, floorId, sketch().session, hit, newId, { copy: event.ctrlKey }));
+      apply(click(project, floorId, sketch().session, hit, newId, { copy: event.ctrlKey, whole: event.shiftKey }));
     };
     const onDouble = (event: MouseEvent) => {
       event.stopPropagation();
@@ -340,6 +422,10 @@ function SketchController() {
         if (out.project) apply(out);
         return handled();
       }
+      if (key === "Tab" && s.tool === "roof") {
+        store.patch({ session: { ...s, roofStyle: s.roofStyle === "gable" ? "hip" : "gable" } });
+        return handled();
+      }
       const lock = { ArrowRight: "x", ArrowLeft: "y", ArrowUp: "z" } as const;
       if (key in lock) {
         const wanted = lock[key as keyof typeof lock];
@@ -348,7 +434,7 @@ function SketchController() {
       }
       // Cifre e unità (cm, mm) vanno alla casella delle misure.
       if (/^[0-9.,;]$/.test(key) || (s.typed && /^[xmc]$/.test(key))) {
-        if (inProgress || ["rect", "circle", "line", "move", "rotate", "pushpull", "offset"].includes(s.tool)) {
+        if (inProgress || ["rect", "circle", "line", "move", "rotate", "pushpull", "offset", "roof"].includes(s.tool)) {
           store.patch({ session: { ...s, typed: s.typed + key } });
           return handled();
         }
@@ -386,6 +472,7 @@ export function SketchScene({ readOnly = false }: { readOnly?: boolean }) {
   const session: Session = useSketchStore((s) => s.session);
   const hoverFace = useSketchStore((s) => s.hoverFace);
   const hoverLineId = useSketchStore((s) => s.hoverLineId);
+  const hoverEdge = useSketchStore((s) => s.hoverEdge);
   const inference = useSketchStore((s) => s.inference);
   const shown = useMemo(() => {
     if (!project) return null;
@@ -413,6 +500,13 @@ export function SketchScene({ readOnly = false }: { readOnly?: boolean }) {
         <FaceHighlight face={hoverFace} color={session.tool === "erase" ? "#d63031" : "#2d6cdf"} />
       )}
       {active && session.face && <FaceHighlight face={session.face} color="#2d6cdf" />}
+      {active && <Axes />}
+      {active && hoverEdge?.length === 2 && (
+        <Line points={hoverEdge.map(to3)} color="#2d6cdf" lineWidth={4} depthTest={false} renderOrder={9} />
+      )}
+      {active && session.targets?.length === 2 && session.pts.length > 0 && (
+        <Line points={session.targets.map(to3)} color="#f39c12" lineWidth={3} dashed dashSize={0.08} gapSize={0.05} depthTest={false} />
+      )}
       {active && axisPoints && (
         <Line
           points={axisPoints}
@@ -422,6 +516,14 @@ export function SketchScene({ readOnly = false }: { readOnly?: boolean }) {
           dashSize={0.1}
           gapSize={0.06}
         />
+      )}
+      {active && hoverEdge?.length === 1 && (
+        <points position={to3(hoverEdge[0])} renderOrder={10}>
+          <bufferGeometry>
+            <bufferAttribute attach="attributes-position" args={[new Float32Array([0, 0, 0]), 3]} />
+          </bufferGeometry>
+          <pointsMaterial color="#2d6cdf" size={13} sizeAttenuation={false} depthTest={false} />
+        </points>
       )}
       {active && inference && (
         <points position={to3(inference.point)} renderOrder={10}>

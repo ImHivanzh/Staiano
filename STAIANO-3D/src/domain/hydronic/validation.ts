@@ -53,8 +53,10 @@ export function validateHydronicSystem(
       product =
         unit && fanCoilProductAtVersion(unit.productId, unit.catalogVersion),
       op = unit && product?.operatingPoints[unit.operatingPointIndex];
+    // Il canalizzato senza taglia ha solo un modello provvisorio: potenza non ancora nota.
     if (
       !unit ||
+      unit.sizePending ||
       !op ||
       !point ||
       !sameTemperature(op.heatingConditions, point.heatingWaterSupplyC) ||

@@ -352,6 +352,14 @@ describe("impianto idronico documentato", () => {
     const matched = validateHydronicSystem(p, system);
     expect(matched.fanCoilHeatingW).toBe(2210);
     expect(matched.fanCoilCoolingW).toBe(2120);
+    const pending = validateHydronicSystem(
+      {
+        ...p,
+        fanCoils: p.fanCoils!.map((u) => ({ ...u, sizePending: true })),
+      },
+      system,
+    );
+    expect(pending.fanCoilHeatingW).toBe(0);
     const unmatched = validateHydronicSystem(p, {
       ...system,
       operatingPointIndex: 0,

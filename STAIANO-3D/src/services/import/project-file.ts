@@ -1,7 +1,13 @@
 import type { Project } from "@/schemas/project";
 import { MAX_PROJECT_BYTES, prepareProject } from "@/services/project/format";
 import { decodeProjectBuffer } from "@/services/project/parse";
+/** Un progetto importato è sempre permanente, anche se esportato da uno temporaneo. */
 export async function importProjectFile(file: File): Promise<Project> {
+  const project = await readProjectFile(file);
+  delete project.temporary;
+  return project;
+}
+async function readProjectFile(file: File): Promise<Project> {
   if (!file.name.toLowerCase().endsWith(".hvacproj"))
     throw new Error("Selezionare un file .hvacproj.");
   if (file.size > MAX_PROJECT_BYTES)

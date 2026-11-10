@@ -7,6 +7,7 @@ import {
 import type { SplitOutdoor } from "@/domain/catalogs/split-schema";
 import { vrvOutdoorAtVersion } from "@/domain/catalogs/vrv";
 import {
+  fitOutdoorUnit,
   initialOutdoorPose,
   outdoorUnitValid,
   type OutdoorUnitLike,
@@ -119,7 +120,7 @@ export function withHvacOutdoorUnit(
       old.depthMm === dimensions.depthMm
     )
       return system;
-    const outdoorUnit = {
+    const resized = {
       ...old,
       widthMm: dimensions.widthMm,
       heightMm: dimensions.heightMm,
@@ -129,9 +130,17 @@ export function withHvacOutdoorUnit(
         Math.max(0, old.elevationM - old.heightMm / 2000) +
         dimensions.heightMm / 2000,
     };
-    if (!outdoorUnitValid(project, outdoorUnit, old.id))
+    // Un'unità bloccata resta dov'è; le altre si spostano dove c'è spazio.
+    const outdoorUnit = old.locked
+      ? outdoorUnitValid(project, resized, old.id)
+        ? resized
+        : null
+      : fitOutdoorUnit(project, resized, old.id);
+    if (!outdoorUnit)
       throw new Error(
-        "Il nuovo modello non entra nella posizione dell’unità esterna. Spostarla in un’area libera prima di cambiare macchina.",
+        old.locked
+          ? "Il nuovo modello non entra nella posizione dell’unità esterna bloccata. Sbloccarla per spostarla automaticamente."
+          : "Il nuovo modello non trova spazio libero all’esterno dell’edificio.",
       );
     return { ...system, outdoorUnit };
   }

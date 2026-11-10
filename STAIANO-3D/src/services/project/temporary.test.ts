@@ -18,3 +18,21 @@ it("cancella i temporanei tranne quello aperto e non tocca gli altri", async () 
   await deleteTemporaryProjects(repository);
   expect(store.map((p) => p.name)).toEqual(["Fisso"]);
 });
+
+it("la copia di un temporaneo (Salva con nome, Duplica) è permanente", async () => {
+  const { duplicateProject } = await import("@/domain/project");
+  const open = { ...createProject("Aperto"), temporary: true };
+  const copy = duplicateProject(open, "Conservato");
+  expect(copy.temporary).toBeUndefined();
+  let store = [open, copy];
+  await deleteTemporaryProjects(
+    {
+      list: async () => store,
+      delete: async (id: string) => {
+        store = store.filter((p) => p.id !== id);
+      },
+    },
+    copy.id,
+  );
+  expect(store.map((p) => p.name)).toEqual(["Conservato"]);
+});

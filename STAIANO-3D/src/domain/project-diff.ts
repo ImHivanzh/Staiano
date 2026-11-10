@@ -15,6 +15,7 @@ const labels: Record<string, string> = {
   openings: "Porte e finestre",
   pillars: "Pilastri",
   solids: "Volumi di modellazione",
+  sketchLines: "Linee di modellazione",
   installations: "Installazioni",
   hvacSystems: "Impianti",
   airTerminals: "Bocchette",

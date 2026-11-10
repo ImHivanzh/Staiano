@@ -1,5 +1,6 @@
 import type { Project } from "@/schemas/project";
-import { solidFaces, solidTopZ, type P2, type P3 } from "./geometry";
+import { solidFaces, solidTopZ, vertexTop, type P2, type P3 } from "./geometry";
+import { roomFaceSolids } from "./tools";
 
 export type SnapKind =
   | "endpoint"
@@ -31,14 +32,17 @@ export const snapLabels: Record<SnapKind, string> = {
 export function snapSources(project: Project, floorId: string): SnapSources {
   const points: Source[] = [];
   const segments: [Source, Source][] = [];
-  const ring = (poly: readonly P2[], z: number) => {
-    const pts = poly.map((p) => ({ ...p, z }));
+  const ring = (poly: readonly P2[], z: number | ((p: P2) => number)) => {
+    const pts = poly.map((p) => ({ x: p.x, y: p.y, z: typeof z === "number" ? z : z(p) }));
     points.push(...pts);
     pts.forEach((p, i) => segments.push([p, pts[(i + 1) % pts.length]]));
   };
+  // Soffitti e falde delle stanze: si disegna e si aggancia anche a quota gronda e colmo.
+  for (const face of roomFaceSolids(project, floorId))
+    ring(face.profile, (p) => vertexTop(face, p));
   for (const solid of project.solids ?? []) {
     if (solid.floorId !== floorId) continue;
-    ring(solid.profile, solidTopZ(solid));
+    ring(solid.profile, (p) => vertexTop(solid, p));
     for (const hole of solid.holes ?? []) ring(hole, solidTopZ(solid));
     if (solid.heightM > 1e-6) {
       ring(solid.profile, solid.baseZ);

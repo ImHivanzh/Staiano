@@ -106,7 +106,10 @@ export function rescaleFloor(
       o.floorId === floorId
         ? {
             ...o,
-            profile: o.profile.map(transform),
+            profile: o.profile.map((p) => ({
+              ...transform(p),
+              ...(p.top === undefined ? {} : { top: p.top * factor }),
+            })),
             holes: o.holes?.map((hole) => hole.map(transform)),
             baseZ: o.baseZ * factor,
             heightM: o.heightM * factor,

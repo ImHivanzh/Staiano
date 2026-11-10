@@ -8,7 +8,7 @@ import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
 /** Ordine delle categorie nel preventivo: macchine, accessori, terminali e plenum, Ecoclima, radiatori, resto. */
 function categoryOrder(mappingKey: string) {
   const prefix = mappingKey.split(":")[0];
-  const order = ["fan-coil", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "plenum", "air", "ecoclima", "rad", "rad-accessorio"];
+  const order = ["fan-coil", "fan-coil-pending", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "plenum", "air", "ecoclima", "rad", "rad-accessorio"];
   const index = order.indexOf(prefix);
   return index < 0 ? order.length : index;
 }
@@ -168,7 +168,7 @@ export function materialsEasyfattXml(project: Project, mappings: EasyfattMapping
   const rows = materialsEasyfattRows(project, mappings).map(({ cells, supplierCode }) => {
     const [code, description, quantity, price] = cells;
     const decimal = (value: number | string) => Number(value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 21 });
-    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description))}</Description>${quantity === null ? "" : `<Qty>${decimal(quantity)}</Qty>`}${price === null ? "" : `<Price>${decimal(price)}</Price>`}</Row>`;
+    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${decimal(quantity)}</Qty>`}${price === null ? "" : `<Price>${decimal(price)}</Price>`}</Row>`;
   }).join("\n");
   // Total is required by Danea's XSD but explicitly ignored on import.
   return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Staiano HVAC"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total><Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;

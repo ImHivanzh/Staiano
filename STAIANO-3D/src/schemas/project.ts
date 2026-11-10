@@ -312,7 +312,11 @@ export type Pillar = z.infer<typeof pillarSchema>;
 export const solidSchema = z.object({
   id,
   floorId: id,
-  profile: z.array(pointSchema).min(3).max(256),
+  // `top`: quota assoluta della faccia superiore sul vertice (falde inclinate del tetto).
+  profile: z
+    .array(pointSchema.extend({ top: finite.min(-100).max(1000).optional() }))
+    .min(3)
+    .max(256),
   holes: z.array(z.array(pointSchema).min(3).max(256)).max(32).optional(),
   baseZ: finite.min(-100).max(1000),
   heightM: finite.min(0).max(1000),
@@ -530,6 +534,8 @@ export const projectSchema = z
             .nullable()
             .default(null),
           coverType: z.enum(["fixed", "adjustable"]).nullable().default(null),
+          /** Canalizzato posato senza taglia: si sceglie dopo aver collegato le bocchette. */
+          sizePending: z.boolean().optional(),
         }),
       )
       .max(2000)

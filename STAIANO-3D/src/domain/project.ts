@@ -374,6 +374,23 @@ export function recomputeProject(project: Project): Project {
     ),
   );
   p.openings = p.openings.filter((o) => p.walls.some((w) => w.id === o.wallId));
+  // Una stanza divisa o unita passa i suoi impianti agli ambienti nati dal suo contorno.
+  const inheritRoomIds = (roomIds: string[]) =>
+    p.rooms
+      .filter(
+        (room) =>
+          roomIds.includes(room.id) ||
+          previousRooms.some(
+            (old) =>
+              roomIds.includes(old.id) &&
+              old.floorId === room.floorId &&
+              (!previousRooms.some((r) => r.id === room.id) ||
+                !p.rooms.some((r) => r.id === old.id)) &&
+              (pointInPolygon(room.centroid, old.polygon) ||
+                overlappingPolygons(old.polygon, room.polygon)),
+          ),
+      )
+      .map((room) => room.id);
   p.hvacSystems = p.hvacSystems
     .map((s) => ({
       ...s,
@@ -381,21 +398,7 @@ export function recomputeProject(project: Project): Project {
       roomIds:
         (s.type === "split" || s.type === "vrv") && s.indoorUnits.length
           ? [...new Set(reassociate(s.indoorUnits).map((u) => u.roomId))]
-          : p.rooms
-              .filter(
-                (room) =>
-                  s.roomIds.includes(room.id) ||
-                  previousRooms.some(
-                    (old) =>
-                      s.roomIds.includes(old.id) &&
-                      old.floorId === room.floorId &&
-                      (!previousRooms.some((r) => r.id === room.id) ||
-                        !p.rooms.some((r) => r.id === old.id)) &&
-                      (pointInPolygon(room.centroid, old.polygon) ||
-                        overlappingPolygons(old.polygon, room.polygon)),
-                  ),
-              )
-              .map((room) => room.id),
+          : inheritRoomIds(s.roomIds),
     }))
     .filter(
       (s) =>
@@ -445,9 +448,9 @@ export function recomputeProject(project: Project): Project {
         )),
   );
   p.hydronicSystems = p.hydronicSystems
-    ?.map((s) => ({
+    ?.map((s) => ({ ...s, roomIds: inheritRoomIds(s.roomIds) }))
+    .map((s) => ({
       ...s,
-      roomIds: s.roomIds.filter((id) => p.rooms.some((r) => r.id === id)),
       fanCoilIds: s.fanCoilIds.filter((id) =>
         p.fanCoils?.some((u) => u.id === id && s.roomIds.includes(u.roomId)),
       ),
@@ -866,6 +869,8 @@ export function duplicateProject(
   const copy = structuredClone(p);
   copy.id = newId();
   copy.name = name;
+  // Una copia salvata col suo nome resta: non eredita la cancellazione del temporaneo.
+  delete copy.temporary;
   copy.createdAt = copy.updatedAt = new Date().toISOString();
   return projectSchema.parse(copy);
 }

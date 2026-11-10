@@ -183,6 +183,33 @@ export function initialOutdoorPose(
   }
   return null;
 }
+/**
+ * Cambio modello: se il nuovo ingombro non entra dov'è, l'unità scivola nella
+ * posizione libera più vicina (stessa rotazione), altrimenti nella posa automatica.
+ * Null solo se all'esterno non c'è proprio spazio.
+ */
+export function fitOutdoorUnit<T extends OutdoorUnitLike>(
+  project: Project,
+  unit: T,
+  ignoreDeviceId = unit.id,
+): T | null {
+  if (outdoorUnitValid(project, unit, ignoreDeviceId)) return unit;
+  // shortcut: griglia di 10 cm entro 3 m; oltre si usa la posa automatica.
+  const offsets: Point[] = [];
+  for (let i = -30; i <= 30; i++)
+    for (let j = -30; j <= 30; j++)
+      if (i * i + j * j <= 900) offsets.push({ x: i / 10, y: j / 10 });
+  offsets.sort((a, b) => a.x * a.x + a.y * a.y - (b.x * b.x + b.y * b.y));
+  for (const o of offsets) {
+    const moved = {
+      ...unit,
+      position: { x: unit.position.x + o.x, y: unit.position.y + o.y },
+    };
+    if (outdoorUnitValid(project, moved, ignoreDeviceId)) return moved;
+  }
+  const pose = initialOutdoorPose(project, unit.floorId, unit);
+  return pose ? { ...unit, ...pose } : null;
+}
 export function initialHydronicOutdoorPose(
   project: Project,
   floorId: string,

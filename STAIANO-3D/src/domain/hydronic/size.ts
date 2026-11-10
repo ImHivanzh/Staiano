@@ -4,7 +4,7 @@ import {
   heatPumpCapacity,
   type HeatPumpProduct,
 } from "../catalogs/heat-pumps";
-import { hydronicOutdoorValid, initialHydronicOutdoorPose } from "./placement";
+import { fitOutdoorUnit, initialHydronicOutdoorPose } from "./placement";
 
 /** Chaffoteaux asks to show and recommend the LITE range before ARIANEXT PLUS. */
 export function heatPumpPreference(product: HeatPumpProduct) {
@@ -53,7 +53,7 @@ export function recommendedHeatPump(
       existing ?? initialHydronicOutdoorPose(project, floorId, product);
     return (
       !!pose &&
-      hydronicOutdoorValid(project, {
+      !!fitOutdoorUnit(project, {
         ...pose,
         position: options.position ?? pose.position,
         id: existing?.id ?? "recommended-pump",

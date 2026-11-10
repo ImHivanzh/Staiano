@@ -186,6 +186,28 @@ describe("Readable complete PDF contract", () => {
       )?.details,
     ).toContain("non verificabile");
   });
+  it("does not order the provisional model of a ducted fan coil without size", () => {
+    const project = pdfQaFixture();
+    const unit = project.fanCoils![0];
+    unit.sizePending = true;
+    const product = fanCoilProductAtVersion(
+      unit.productId,
+      unit.catalogVersion,
+    )!;
+    const data = buildDossier(project);
+    const rows = [...data.materials, ...data.accessories].filter((row) =>
+      row.codes.includes(data.codes.get(unit.id)!),
+    );
+    const body = rows.find((row) =>
+      row.description.includes("taglia da scegliere"),
+    );
+    expect(body?.supplierCode).toBeUndefined();
+    expect(rows.some((row) => row.description.includes(product.model))).toBe(
+      false,
+    );
+    // Il comando scelto resta in distinta.
+    expect(rows.some((row) => row.description.includes("comando"))).toBe(true);
+  });
   it("creates a client summary with real balances and equipment and clean floor plans, keeping warnings in the complete report", async () => {
     const project = pdfQaFixture();
     project.ducts = [];

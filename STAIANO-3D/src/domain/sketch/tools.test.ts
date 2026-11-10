@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createProject } from "@/domain/project";
 import type { Project } from "@/schemas/project";
 import { pickFace, type P3 } from "./geometry";
+import { projectSchema } from "@/schemas/project";
+import { addRectangle } from "@/domain/project";
 import {
   candidate,
   click,
@@ -11,6 +13,7 @@ import {
   parseLength,
   parseTyped,
   repeatPushPull,
+  roomFaceSolids,
   type Hit,
   type Session,
 } from "./tools";
@@ -100,5 +103,89 @@ describe("strumenti di modellazione", () => {
     expect(parseLength("2500 mm")).toBe(2.5);
     expect(parseTyped("3;2")).toEqual([3, 2]);
     expect(parseTyped("abc")).toBeNull();
+  });
+});
+
+describe("tetto come in SketchUp", () => {
+  const box = () => {
+    const { p } = run(base(), "rect", [[0, 0], [6, 4]]);
+    return { ...p, solids: [{ ...p.solids![0], heightM: 3 }] };
+  };
+
+  it("linea da spigolo a spigolo divide la faccia, Sposta ↑ sul colmo crea le due falde", () => {
+    const p = box();
+    const f = floorOf(p);
+    let s = newSession("line");
+    s = click(p, f, s, { ...at(p, 0, 2), cursor: { x: 0, y: 2, z: 3 } }, newId).session;
+    const split = click(p, f, s, { ...at(p, 6, 2), cursor: { x: 6, y: 2, z: 3 } }, newId);
+    expect(split.project!.solids).toHaveLength(2);
+    expect(split.project!.sketchLines ?? []).toHaveLength(0);
+    const edge: [P3, P3] = [
+      { x: 0, y: 2, z: 3 },
+      { x: 6, y: 2, z: 3 },
+    ];
+    let m = newSession("move");
+    m = click(split.project!, f, m, { ...at(split.project!, 3, 2), cursor: { x: 3, y: 2, z: 3 }, edge }, newId).session;
+    expect(m.targets).toHaveLength(2);
+    m = { ...m, lock: "z", cursor: { x: 3, y: 2, z: 4.5 } };
+    const roof = candidate(split.project!, f, m, newId).project;
+    for (const solid of roof.solids!) {
+      const tops = solid.profile.map((q) => q.top);
+      expect(Math.max(...(tops as number[]))).toBeCloseTo(4.5);
+      expect(Math.min(...(tops as number[]))).toBeCloseTo(3);
+      expect(projectSchema.safeParse(roof).success).toBe(true);
+    }
+    // La falda si colpisce col raggio a metà pendenza.
+    const hit = pickFace(roof.solids!, { origin: { x: 3, y: 1, z: 20 }, dir: down });
+    expect(hit?.point.z).toBeCloseTo(3.75);
+  });
+
+  it("strumento Tetto: due falde e padiglione su un rettangolo, quota del colmo digitata", () => {
+    const p = box();
+    const f = floorOf(p);
+    for (const [style, count] of [["gable", 2], ["hip", 4]] as const) {
+      let s = { ...newSession("roof"), roofStyle: style };
+      s = click(p, f, s, at(p, 2, 2), newId).session;
+      expect(s.face?.z).toBeCloseTo(3);
+      s = { ...s, typed: "1.2" };
+      const out = click(p, f, s, at(p, 2, 2), newId);
+      const added = out.project!.solids!.slice(1);
+      expect(added).toHaveLength(count);
+      expect(Math.max(...added.flatMap((x) => x.profile.map((q) => q.top!)))).toBeCloseTo(4.2);
+      expect(added.every((x) => x.baseZ === 3)).toBe(true);
+    }
+  });
+
+  it("Tira/Spingi sul soffitto di una stanza ne cambia l'altezza", () => {
+    let p = base();
+    p = addRectangle(p, p.floors[0].id, { width: 5, length: 4, height: 2.7, name: "Sala" });
+    const f = floorOf(p);
+    const room = p.rooms[0];
+    const faces = roomFaceSolids(p, f);
+    expect(faces).toHaveLength(1);
+    const ray = { origin: { x: 2, y: 2, z: 20 }, dir: down };
+    const pick = pickFace(faces, ray)!;
+    let s = newSession("pushpull");
+    s = click(p, f, s, { ray, cursor: pick.point, pick, lineId: null }, newId).session;
+    s = { ...s, typed: "0.5", value: 1 };
+    const out = click(p, f, s, { ray, cursor: pick.point, pick, lineId: null }, newId);
+    expect(out.project!.rooms[0].heightM).toBeCloseTo(room.heightM + 0.5);
+  });
+
+  it("Tira/Spingi non abbassa il soffitto sotto il controsoffitto", () => {
+    let p = base();
+    p = addRectangle(p, p.floors[0].id, { width: 5, length: 4, height: 2.7, name: "Sala" });
+    p.rooms[0].ceilingHeightM = 2.4;
+    const f = floorOf(p);
+    const [face] = roomFaceSolids(p, f);
+    const ray = { origin: { x: 2, y: 2, z: 20 }, dir: down };
+    const pick = pickFace([face], ray)!;
+    const s = { ...newSession("pushpull"), face: pick.face, pts: [pick.point], value: -0.4 };
+    const out = candidate(p, f, s, newId);
+    expect(out.error).toMatch(/controsoffitto/);
+    expect(out.project).toBe(p);
+    const ok = candidate(p, f, { ...s, value: -0.2 }, newId);
+    expect(ok.error).toBeUndefined();
+    expect(projectSchema.safeParse(ok.project).success).toBe(true);
   });
 });

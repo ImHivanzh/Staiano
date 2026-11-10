@@ -19,7 +19,15 @@ export function installedFanCoilCapacity(project: Project, roomId: string) {
     unknownCount = 0;
   for (const unit of project.fanCoils ?? []) {
     if (unit.roomId !== roomId) continue;
-    const product = fanCoilProductAtVersion(unit.productId, unit.catalogVersion);
+    // Modello provvisorio di un canalizzato senza taglia: la sua potenza non esiste ancora.
+    if (unit.sizePending) {
+      unknownCount++;
+      continue;
+    }
+    const product = fanCoilProductAtVersion(
+      unit.productId,
+      unit.catalogVersion,
+    );
     const point = product && fanCoilMaximumPoint(product).point;
     if (!point) {
       unknownCount++;

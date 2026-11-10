@@ -138,7 +138,7 @@ export function validateSplitSystem(
         heating >= room.designLoadW
         ? "valid"
         : "invalid",
-      `${room.name}: capacità simultanee pubblicate ${cooling ?? "non disponibile"}/${heating ?? "non disponibile"}W; richiesta${room.designLoadW.toFixed(1)}W.`,
+      `${room.name}: capacità simultanee pubblicate ${cooling ?? "non disponibile"}/${heating ?? "non disponibile"}W; richiesta ${room.designLoadW.toFixed(1)} W.`,
       unit.id,
     );
     const wall = project.walls.find((w) => w.id === unit.wallId),

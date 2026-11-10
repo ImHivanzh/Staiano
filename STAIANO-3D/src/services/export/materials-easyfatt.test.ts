@@ -20,6 +20,9 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   expect(exported).toContain("<SupplierCode>FOR&lt;1</SupplierCode>");
   expect(exported).toContain(`<Qty>${row.roomQuantities[0].quantity * 2}</Qty>`);
   expect(exported).not.toContain("<Price>");
+  // Le righe vuote che separano stanze e categorie non portano il testo «null».
+  expect(xml).not.toContain("<Description>null</Description>");
+  expect(xml).toContain("<Row><Description></Description></Row>");
   expect(() => materialsEasyfattXml(project, {}, " ", "2026-10-27")).toThrow();
   // Con il codice cliente il nome non serve e non viene scritto: Easyfatt usa l'anagrafica esistente.
   const coded = materialsEasyfattXml(project, {}, "", "2026-10-27", "125");

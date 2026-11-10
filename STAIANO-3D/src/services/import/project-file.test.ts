@@ -28,3 +28,12 @@ it("trasferisce il buffer del progetto al worker senza clonarlo come stringa", a
   expect(sentBuffer).toBeInstanceOf(ArrayBuffer);
   expect(transfer).toEqual([sentBuffer]);
 });
+
+it("un progetto temporaneo esportato e reimportato diventa permanente", async () => {
+  const project = { ...createProject("Temporaneo"), temporary: true };
+  const imported = await importProjectFile(
+    new File([JSON.stringify(project)], "progetto.hvacproj"),
+  );
+  expect(imported.temporary).toBeUndefined();
+  expect(imported.id).toBe(project.id);
+});

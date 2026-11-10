@@ -403,37 +403,51 @@ export function buildDossier(project: Project) {
     );
     if (unit.mounting === "ceiling" && product?.ceilingInstallation)
       addSource(product.ceilingInstallation.sourceMetadata, "");
-    material(
-      `fan-coil:${unit.productId}:${unit.catalogVersion}:${unit.mounting}`,
-      {
-        description: product
-          ? `${product.manufacturer} ${product.family} ${product.model}`
-          : unit.productId,
-        ...(product?.model ? { supplierCode: product.model } : {}),
-        unit: "pezzi",
-        dimensions: `${unit.widthMm} x ${unit.heightMm} x ${unit.depthMm} mm`,
-        details: `${unit.mounting === "wall" ? "parete" : "soffitto"}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
-      },
-      code,
-    );
-    if (product)
-      for (const accessory of fanCoilInstallationAccessories(
-        product,
-        unit.mounting,
-        unit.panelType ?? fanCoilDefaultPanelType(product, unit.mounting),
-        unit.coverType,
-      ))
-        accessoryMaterial(
-          `fan-coil-accessory:${accessory.code || accessory.description}`,
-          {
-            description: accessory.description,
-            unit: "pezzi",
-            details: accessory.code
-              ? `Codice produttore ${accessory.code}; accessorio da ordinare separatamente; prezzo non presente nei dati di catalogo.`
-              : "Pannello previsto dal manuale per la configurazione a griglie; da realizzare in cantiere, senza codice o prezzo di listino.",
-          },
-          code,
-        );
+    // Taglia non ancora scelta: il modello salvato è solo un ingombro provvisorio, non si ordina.
+    if (unit.sizePending) {
+      material(
+        `fan-coil-pending:${product?.family ?? unit.productId}:${unit.mounting}`,
+        {
+          description: `${product ? `${product.manufacturer} ${product.family}` : "Ventilconvettore canalizzato"} · taglia da scegliere`,
+          unit: "pezzi",
+          details:
+            "Taglia da scegliere dopo il collegamento delle bocchette; modello, potenze e accessori non ancora definiti.",
+        },
+        code,
+      );
+    } else {
+      material(
+        `fan-coil:${unit.productId}:${unit.catalogVersion}:${unit.mounting}`,
+        {
+          description: product
+            ? `${product.manufacturer} ${product.family} ${product.model}`
+            : unit.productId,
+          ...(product?.model ? { supplierCode: product.model } : {}),
+          unit: "pezzi",
+          dimensions: `${unit.widthMm} x ${unit.heightMm} x ${unit.depthMm} mm`,
+          details: `${unit.mounting === "wall" ? "parete" : "soffitto"}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
+        },
+        code,
+      );
+      if (product)
+        for (const accessory of fanCoilInstallationAccessories(
+          product,
+          unit.mounting,
+          unit.panelType ?? fanCoilDefaultPanelType(product, unit.mounting),
+          unit.coverType,
+        ))
+          accessoryMaterial(
+            `fan-coil-accessory:${accessory.code || accessory.description}`,
+            {
+              description: accessory.description,
+              unit: "pezzi",
+              details: accessory.code
+                ? `Codice produttore ${accessory.code}; accessorio da ordinare separatamente; prezzo non presente nei dati di catalogo.`
+                : "Pannello previsto dal manuale per la configurazione a griglie; da realizzare in cantiere, senza codice o prezzo di listino.",
+            },
+            code,
+          );
+    }
     if (unit.controllerId) {
       addSource(
         control?.sourceMetadata,

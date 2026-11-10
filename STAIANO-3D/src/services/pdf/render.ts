@@ -1766,11 +1766,13 @@ export async function renderDossierPdf(
             const expected =
               product && control ? controllerBoardFor(product, control) : null;
             return [
-              `${data.codes.get(unit.id)} - ${product ? `${product.manufacturer} ${product.family} ${product.model}; ${product.pipes} tubi` : unit.productId}; ${unit.mounting === "wall" ? "parete" : "soffitto"}`,
+              `${data.codes.get(unit.id)} - ${product ? `${product.manufacturer} ${product.family} ${unit.sizePending ? "taglia da scegliere" : product.model}; ${product.pipes} tubi` : unit.productId}; ${unit.mounting === "wall" ? "parete" : "soffitto"}`,
               `${n(unit.widthMm)} x ${n(unit.heightMm)} x ${n(unit.depthMm)} mm; quota ${n(unit.elevationM)} m`,
-              point
-                ? `${point.label}; freddo ${n(point.coolingW)} W / caldo ${n(point.heatingW)} W; ${point.noiseDbA === null ? "rumore n.d." : `${n(point.noiseDbA)} dB(A)`}`
-                : "Dati storici non verificabili",
+              unit.sizePending
+                ? "Taglia da scegliere dopo il collegamento delle bocchette"
+                : point
+                  ? `${point.label}; freddo ${n(point.coolingW)} W / caldo ${n(point.heatingW)} W; ${point.noiseDbA === null ? "rumore n.d." : `${n(point.noiseDbA)} dB(A)`}`
+                  : "Dati storici non verificabili",
               unit.controllerId
                 ? `${control ? `${control.manufacturer} ${control.series} ${control.model}` : unit.controllerId}; ${unit.controllerBoard ?? "scheda non scelta"}; ${expected && expected === unit.controllerBoard ? "documentato" : "DA VERIFICARE"}`
                 : "Non scelto",
@@ -1784,7 +1786,7 @@ export async function renderDossierPdf(
             unit.catalogVersion,
           );
           const point = product && fanCoilMaximumPoint(product).point;
-          if (point)
+          if (point && !unit.sizePending)
             paragraph(
               `${data.codes.get(unit.id)} - condizioni freddo: ${point.coolingConditions}; caldo: ${point.heatingConditions}; rumore: ${point.noiseConditions}. ${product?.dimensionNote}`,
               8,

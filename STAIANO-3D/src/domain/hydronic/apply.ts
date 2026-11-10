@@ -41,6 +41,7 @@ import {
   heatPumpProductAtVersion,
 } from "@/domain/catalogs/heat-pumps";
 import {
+  fitOutdoorUnit,
   hydronicOutdoorValid,
   initialHydronicOutdoorPose,
   type HydronicSystem,
@@ -113,7 +114,7 @@ export function applyHydronicSystem(
     throw new Error(
       "Impossibile individuare una posizione esterna con scala e ambienti verificati.",
     );
-  const unit = {
+  const sized = {
     ...pose,
     id: existing?.outdoorUnit.id ?? crypto.randomUUID(),
     floorId,
@@ -123,6 +124,8 @@ export function applyHydronicSystem(
     elevationM: Math.max(pose.elevationM, product.heightMm / 2000),
     locked: false,
   };
+  // Un modello più grande scivola nel posto libero più vicino invece di essere rifiutato.
+  const unit = fitOutdoorUnit(project, sized) ?? sized;
   if (!hydronicOutdoorValid(project, unit))
     throw new Error(
       "L’ingombro della pompa deve essere interamente esterno e libero da muri e ostacoli.",

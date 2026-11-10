@@ -416,6 +416,21 @@ describe("ventilconvettori originali", () => {
     expect(suggestion.point.heatingW).toBeLessThan(p.rooms[0].designLoadW);
   });
 
+  it("non conta il modello provvisorio di un canalizzato senza taglia", () => {
+    let p = fixture();
+    const roomId = p.rooms[0].id;
+    p = applyFanCoil(p, roomId, "aermec-fcz600", { sizePending: true });
+    expect(installedFanCoilCapacity(p, roomId)).toEqual({
+      coolingW: 0,
+      heatingW: 0,
+      unknownCount: 1,
+    });
+    expect(
+      sizeFanCoils(p, p.rooms[0], { manufacturer: "Aermec", mounting: "wall" })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
   it("non consiglia altri apparecchi quando il fabbisogno è già coperto", () => {
     let p = fixture();
     p = applyFanCoil(p, p.rooms[0].id, "aermec-fcz600");

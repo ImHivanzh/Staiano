@@ -128,7 +128,18 @@ export function FanCoilProperties({
     : 1;
   return (
     <div className="corpo-proprieta">
-      <h3>{model?.model ?? unit.productId}</h3>
+      <h3>
+        {unit.sizePending
+          ? `${model?.family ?? "Ventilconvettore"} · taglia da scegliere`
+          : (model?.model ?? unit.productId)}
+      </h3>
+      {unit.sizePending && (
+        <p role="status" className="nota">
+          Canalizzato: collega le bocchette di mandata con Collega in pianta,
+          poi riapri Configura per scegliere la taglia sul carico degli
+          ambienti serviti.
+        </p>
+      )}
       <p>
         {room.name} ·{" "}
         {model?.manufacturer ?? "Catalogo originale non disponibile"}
@@ -143,7 +154,7 @@ export function FanCoilProperties({
           style={{ width: "100%", height: 150, objectFit: "contain" }}
         />
       )}
-      <p className="riepilogo-apparecchio">
+      <p className="riepilogo-apparecchio" hidden={unit.sizePending}>
         {point
           ? `${point.label} · ${formatNumber(point.coolingW / 1000)} kW freddo · ${formatNumber(point.heatingW / 1000)} kW caldo`
           : "Capacità non verificabile"}

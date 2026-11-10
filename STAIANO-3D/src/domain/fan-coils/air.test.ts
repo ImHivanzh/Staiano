@@ -138,7 +138,8 @@ describe("ventilconvettore canalizzabile", () => {
     project = vent(project, project.rooms[1].id);
     const terminal = project.airTerminals.at(-1)!;
     const direct = comfortFields(project, unit.floorId, "cool");
-    expect(direct.some((f) => f.deviceId === unit.id)).toBe(true);
+    // Come la macchina canalizzata: niente aria dal corpo nemmeno prima del collegamento.
+    expect(direct.some((f) => f.deviceId === unit.id)).toBe(false);
     project = addSupplyPlenum(project, terminal.id);
     project = connectFanCoilAirOnPlan(project, terminal.id, unit.id);
     const fields = comfortFields(project, unit.floorId, "cool");

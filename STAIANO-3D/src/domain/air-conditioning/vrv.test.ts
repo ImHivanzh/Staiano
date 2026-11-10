@@ -9,6 +9,7 @@ import { refreshVrvBindings } from "./vrv-refresh";
 import { encodeProject, decodeProject } from "@/services/project/format";
 import { refrigerantRoute } from "./outdoor";
 import { moveHvacOutdoorUnit } from "./outdoor";
+import { outdoorUnitValid } from "@/domain/hydronic/placement";
 
 function fixture() {
   let p = createProject();
@@ -54,7 +55,7 @@ describe("VRV/VRF con dati ufficiali Daikin", () => {
     });
     expect(projectSchema.safeParse(p).success).toBe(true);
   });
-  it("rifiuta un ingombro nuovo che collide senza perdere il sistema salvato", () => {
+  it("sposta nel posto libero più vicino l'unità esterna che col nuovo modello non entra più", () => {
     let p = fixture();
     const ids = p.rooms.map((room) => room.id),
       solutions = sizeVrvSystems(p, ids, vrvCatalog);
@@ -75,9 +76,27 @@ describe("VRV/VRF con dati ufficiali Daikin", () => {
         locked: false,
       },
     ];
+    const moved = applyVrvSystem(p, ids, system.id, large.outdoor.id)
+      .hvacSystems[0].outdoorUnit!;
+    expect(moved).toMatchObject({
+      id: unit.id,
+      rotation: unit.rotation,
+      widthMm: large.outdoor.widthMm,
+    });
+    expect(moved.position).not.toEqual(unit.position);
+    // Vicino, non rimandato alla posa automatica.
+    expect(
+      Math.hypot(
+        moved.position.x - unit.position.x,
+        moved.position.y - unit.position.y,
+      ),
+    ).toBeLessThanOrEqual(3);
+    expect(outdoorUnitValid(p, moved, unit.id)).toBe(true);
+    // Bloccata resta dov'è: il cambio viene rifiutato senza toccare il progetto.
+    p.hvacSystems[0].outdoorUnit!.locked = true;
     const saved = structuredClone(p);
     expect(() => applyVrvSystem(p, ids, system.id, large.outdoor.id)).toThrow(
-      /nuovo modello non entra/,
+      /bloccata/,
     );
     expect(p).toEqual(saved);
   });

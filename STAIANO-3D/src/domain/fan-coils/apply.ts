@@ -53,6 +53,8 @@ export function applyFanCoil(
     installationId?: string;
     /** Unità sostituita: il nuovo modello occupa il suo posto e cresce verso l'interno. */
     replacing?: FanCoilPlacement;
+    /** Canalizzato senza bocchette: modello provvisorio, taglia da scegliere dopo il collegamento. */
+    sizePending?: boolean;
   } = {},
 ): Project {
   project = assignInstallationRooms(
@@ -120,6 +122,8 @@ export function applyFanCoil(
       controllerBoard: null,
       panelType,
       coverType,
+      // undefined esplicito: sovrascrive il flag dell'unità sostituita.
+      sizePending: options.sizePending || undefined,
     },
     options.controllerId ?? null,
   );

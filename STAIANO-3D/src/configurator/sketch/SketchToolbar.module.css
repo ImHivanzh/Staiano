@@ -2,26 +2,59 @@
   position: absolute;
   top: 8px;
   left: 8px;
+  bottom: 56px;
   z-index: 5;
-  display: grid;
-  grid-template-columns: repeat(2, 38px);
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 156px;
   padding: 6px;
+  overflow-y: auto;
   border: 1px solid var(--bordo);
   border-radius: 8px;
   background: var(--carta);
 }
 
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupTitle {
+  padding: 2px 6px 0;
+  color: var(--testo-tenue);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .tool {
   display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--testo);
+  font-size: 0.85rem;
+  text-align: left;
   cursor: pointer;
+}
+
+.tool kbd,
+.help kbd {
+  padding: 0 4px;
+  border: 1px solid var(--bordo);
+  border-radius: 3px;
+  color: var(--testo-tenue);
+  font-size: 0.7rem;
+  font-family: inherit;
 }
 
 .tool:hover {
@@ -31,6 +64,34 @@
 .tool[aria-pressed="true"] {
   border-color: var(--tinta);
   background: var(--tinta-tenue);
+  font-weight: 600;
+}
+
+.help {
+  margin-top: auto;
+  padding: 6px;
+  border-top: 1px solid var(--bordo);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.help summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.help ol {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+.help li + li {
+  margin-top: 4px;
+}
+
+.help p {
+  margin: 0;
+  color: var(--testo-tenue);
 }
 
 .status {
@@ -50,6 +111,10 @@
   font-size: 0.85rem;
 }
 
+.toolName {
+  white-space: nowrap;
+}
+
 .hint {
   flex: 1;
   min-width: 0;
@@ -57,18 +122,65 @@
 }
 
 .error {
+  flex: 1;
   color: #c0392b;
 }
 
+.measureBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.measureBox > span {
+  color: var(--testo-tenue);
+  font-size: 0.78rem;
+}
+
 .measure {
-  min-width: 9ch;
+  min-width: 12ch;
   padding: 3px 8px;
   border: 1px solid var(--bordo);
   border-radius: 4px;
+  background: var(--carta-3);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .snap {
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.snap[data-axis="x"] {
+  color: #d63031;
+}
+
+.snap[data-axis="y"] {
+  color: #27ae60;
+}
+
+.snap[data-axis="z"] {
+  color: #2d6cdf;
+}
+
+@media (max-width: 700px) {
+  .palette {
+    width: auto;
+  }
+
+  .tool {
+    grid-template-columns: 20px;
+  }
+
+  .tool span,
+  .tool kbd,
+  .groupTitle {
+    display: none;
+  }
+
+  .help {
+    display: none;
+  }
 }

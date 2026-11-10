@@ -16,6 +16,7 @@ import {
   fanCoilPanelTypeLabel,
   fanCoilRecessDepthMm,
   isConcealedFanCoil,
+  isDuctedFanCoil,
   isRecessedFanCoil,
   type FanCoilCoverType,
   type FanCoilPanelType,
@@ -31,6 +32,7 @@ import {
   sizeFanCoils,
 } from "@/domain/fan-coils/size";
 import { initialFanCoilPose } from "@/domain/fan-coils/placement";
+import { connectedRoomIds } from "@/domain/ducted/plan-connections";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber } from "@/utils/format";
 import styles from "./SystemConfiguration.module.css";
@@ -96,7 +98,25 @@ export function FanCoilPanel({
   const familyProducts = brandProducts.filter(
     (p) => p.family === family && p.pipes === pipes,
   );
-  const product = familyProducts.find((p) => p.id === productId);
+  // Come la macchina canalizzata: la taglia si sceglie solo dopo aver collegato
+  // le bocchette, sul carico degli ambienti che servono.
+  const servedRoomIds = existingDevice
+    ? connectedRoomIds(project, existingDevice.id)
+    : [];
+  const servedLoadW = project.rooms
+    .filter((r) => servedRoomIds.includes(r.id))
+    .reduce((total, r) => total + r.designLoadW, 0);
+  const sizeLocked = isDuctedFanCoil({ family }) && !servedRoomIds.length;
+  const product = sizeLocked
+    ? // Modello provvisorio (il più piccolo) solo per posare l'ingombro.
+      familyProducts
+        .filter((p) => p.mountings.includes(mounting))
+        .sort(
+          (a, b) =>
+            fanCoilMaximumPoint(a).point.heatingW -
+            fanCoilMaximumPoint(b).point.heatingW,
+        )[0]
+    : familyProducts.find((p) => p.id === productId);
   const point = product ? fanCoilMaximumPoint(product).point : undefined;
   const panelOptions = product ? fanCoilPanelOptions(product, mounting) : [];
   const selectedPanelType = panelOptions.includes(panelType as FanCoilPanelType)
@@ -127,13 +147,17 @@ export function FanCoilPanel({
         ),
       }
     : project;
-  const suggestion = family
-    ? sizeFanCoils(sizingProject, room, {
-        manufacturer,
-        family,
-        mounting,
-      }).find((item) => item.product.pipes === pipes)
-    : undefined;
+  const suggest = (nextFamily: string, nextMounting: "wall" | "ceiling") =>
+    sizeFanCoils(sizingProject, room, {
+      manufacturer,
+      family: nextFamily,
+      mounting: nextMounting,
+      requiredHeatingW:
+        isDuctedFanCoil({ family: nextFamily }) && servedRoomIds.length
+          ? servedLoadW
+          : undefined,
+    }).find((item) => item.product.pipes === pipes);
+  const suggestion = family && !sizeLocked ? suggest(family, mounting) : undefined;
   const mountings = [
     ...new Set(familyProducts.flatMap((item) => item.mountings)),
   ];
@@ -176,13 +200,7 @@ export function FanCoilPanel({
     const nextMounting = nextMountings.includes(mounting)
       ? mounting
       : (nextMountings[0] ?? mounting);
-    const recommended = next
-      ? sizeFanCoils(sizingProject, room, {
-          manufacturer,
-          family: next,
-          mounting: nextMounting,
-        }).find((item) => item.product.pipes === pipes)
-      : undefined;
+    const recommended = next ? suggest(next, nextMounting) : undefined;
     setFamily(next);
     setMounting(nextMounting);
     setControllerId("");
@@ -195,13 +213,7 @@ export function FanCoilPanel({
     setCoverType(null);
   }
   function chooseMounting(next: "wall" | "ceiling") {
-    const recommended = family
-      ? sizeFanCoils(sizingProject, room, {
-          manufacturer,
-          family,
-          mounting: next,
-        }).find((item) => item.product.pipes === pipes)
-      : undefined;
+    const recommended = family ? suggest(family, next) : undefined;
     const kept = familyProducts.find(
       (item) => item.id === productId && item.mountings.includes(next),
     );
@@ -295,8 +307,19 @@ export function FanCoilPanel({
       )}
       <dl className={styles.facts}>
         <div>
-          <dt>Fabbisogno ambiente</dt>
-          <dd>{formatNumber(room.designLoadW / 1000)} kW</dd>
+          <dt>
+            {isDuctedFanCoil({ family }) && servedRoomIds.length
+              ? `Fabbisogno ambienti serviti (${servedRoomIds.length})`
+              : "Fabbisogno ambiente"}
+          </dt>
+          <dd>
+            {formatNumber(
+              (isDuctedFanCoil({ family }) && servedRoomIds.length
+                ? servedLoadW
+                : room.designLoadW) / 1000,
+            )}{" "}
+            kW
+          </dd>
         </div>
         <div>
           <dt>Installato · freddo</dt>
@@ -412,7 +435,20 @@ export function FanCoilPanel({
               </div>
             </fieldset>
           )}
-          {family && (
+          {family && sizeLocked && (
+            <p
+              role="status"
+              className="nota"
+              data-testid="fan-coil-size-pending"
+            >
+              <strong>Taglia dopo il collegamento.</strong> Come la macchina
+              canalizzata, il ventilconvettore canalizzato non soffia
+              nell’ambiente: salva per posizionarlo, collega le bocchette di
+              mandata con Collega in pianta, poi riapri Configura per scegliere
+              la taglia sul carico degli ambienti serviti.
+            </p>
+          )}
+          {family && !sizeLocked && (
             <fieldset>
               <legend>Taglia</legend>
               <div className={choiceStyles.choices}>
@@ -555,7 +591,7 @@ export function FanCoilPanel({
           )}
           {product && point && (
             <>
-              {point.noiseDbA === null ? (
+              {sizeLocked ? null : point.noiseDbA === null ? (
                 <p role="status" className="nota">
                   Rumore non pubblicato per questo punto. Rispetto del limite
                   acustico non verificabile.
@@ -648,7 +684,8 @@ export function FanCoilPanel({
               </button>
             </div>
           ) : (
-            family && (
+            family &&
+            !sizeLocked && (
               <p className="nota">
                 Nessuna taglia di questo modello copre il fabbisogno residuo con
                 lo spazio e la quota disponibili. Per un modello ad incasso
@@ -676,7 +713,11 @@ export function FanCoilPanel({
                   />
                 )}
                 <div>
-                  <h4>{product.model}</h4>
+                  <h4>
+                    {sizeLocked
+                      ? `${product.family} · taglia da scegliere`
+                      : product.model}
+                  </h4>
                   <p>
                     {product.manufacturer} · {product.family}
                   </p>
@@ -706,13 +747,14 @@ export function FanCoilPanel({
                       coverType,
                       installationId,
                       replacing: existingDevice,
+                      sizePending: sizeLocked,
                     }),
                   )
                 }
               >
                 Aggiungi ventilconvettore
               </button>
-              <dl className={styles.facts}>
+              <dl className={styles.facts} hidden={sizeLocked}>
                 <div>
                   <dt>Raffrescamento</dt>
                   <dd>{formatNumber(point.coolingW / 1000)} kW</dd>

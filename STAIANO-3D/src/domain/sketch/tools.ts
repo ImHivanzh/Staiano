@@ -7,20 +7,27 @@ import {
   isSimple,
   lineParameter,
   moveSolid,
+  moveTopVertices,
   offsetFace,
+  offsetPolygon,
   pushPull,
   rayOnPlane,
   rectangle,
+  roofSolids,
   rotateSolid,
   signedDistance,
   solidFaces,
+  splitSolid,
   sub3,
   type Face,
   type P2,
   type P3,
   type PickResult,
   type Ray,
+  type RoofStyle,
 } from "./geometry";
+import { roofHeightAt, roofPlanes } from "../geometry/ceilings";
+import { updateRoom } from "../project";
 
 export type ToolName =
   | "select"
@@ -31,10 +38,102 @@ export type ToolName =
   | "offset"
   | "move"
   | "rotate"
+  | "roof"
   | "erase"
   | "tape"
   | "orbit"
   | "pan";
+
+/** Facce del soffitto (o delle falde) delle stanze: Tira/Spingi e Tetto le usano come facce vere. */
+export const ROOM_FACE = "room:";
+export const isRoomFace = (solidId: string | undefined) =>
+  !!solidId?.startsWith(ROOM_FACE);
+const roomIdOf = (solidId: string) => solidId.slice(ROOM_FACE.length).split("|")[0];
+
+export function roomFaceSolids(project: Project, floorId: string): Solid[] {
+  return project.rooms
+    .filter((room) => room.floorId === floorId && room.geometryStatus === "closed")
+    .flatMap((room) =>
+      room.roof
+        ? roofPlanes(project, room).map((polygon, k) => ({
+            id: `${ROOM_FACE}${room.id}|${k}`,
+            floorId,
+            profile: polygon.map((p) => ({ ...p, top: roofHeightAt(project, room, p) })),
+            baseZ: room.heightM,
+            heightM: 0,
+          }))
+        : [
+            {
+              id: `${ROOM_FACE}${room.id}`,
+              floorId,
+              profile: room.polygon,
+              baseZ: room.heightM,
+              heightM: 0,
+            },
+          ],
+    );
+}
+
+/**
+ * Faccia di appoggio per il tetto sull'intera casa: inviluppo convesso dei muri del piano,
+ * allargato di mezzo spessore (filo esterno), alla quota della stanza più alta.
+ */
+export function houseFace(project: Project, floorId: string): Face | null {
+  const walls = project.walls.filter((w) => w.floorId === floorId);
+  const rooms = project.rooms.filter((r) => r.floorId === floorId);
+  if (walls.length < 3 || !rooms.length) return null;
+  const pts = walls.flatMap((w) => [w.start, w.end]).sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: P2, a: P2, b: P2) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (list: P2[]) => {
+    const out: P2[] = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out.at(-2)!, out.at(-1)!, p) <= 0) out.pop();
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  const hull = [...half(pts), ...half([...pts].reverse())];
+  const thickness = Math.max(...walls.map((w) => w.thickness));
+  const outline = offsetPolygon(hull, thickness / 2) ?? hull;
+  if (outline.length < 3) return null;
+  const z = Math.max(...rooms.map((r) => r.heightM));
+  return {
+    solidId: `${ROOM_FACE}casa`,
+    kind: "top",
+    index: 0,
+    hole: false,
+    normal: { x: 0, y: 0, z: 1 },
+    polygon: outline.map((p) => ({ x: p.x, y: p.y, z })),
+    z,
+  };
+}
+
+/** Tira/Spingi sul soffitto della stanza: cambia l'altezza; sulla falda alza il colmo. */
+function roomPushPull(project: Project, face: Face, d: number): { project: Project; error?: string } {
+  const room = project.rooms.find((r) => r.id === roomIdOf(face.solidId));
+  if (!room) return { project, error: "Stanza inesistente." };
+  if (face.kind !== "top") return { project };
+  if (room.roof) {
+    const ridgeHeightM = room.roof.ridgeHeightM + d;
+    if (ridgeHeightM <= room.heightM + 0.05 || ridgeHeightM > 30)
+      return { project, error: "Il colmo deve restare sopra la gronda e sotto i 30 m." };
+    return { project: updateRoom(project, room.id, { roof: { ...room.roof, ridgeHeightM } }) };
+  }
+  const heightM = room.heightM + d;
+  if (heightM < 1.5 || heightM > 30)
+    return { project, error: "Altezza della stanza fra 1,5 e 30 m." };
+  // Lo schema rifiuta controsoffitti e fasce non sotto il soffitto: meglio dirlo qui.
+  const lowest = Math.max(
+    room.ceilingHeightM ?? 0,
+    ...(room.ceilingBands ?? []).map((b) => b.elevationM),
+  );
+  if (heightM <= lowest)
+    return {
+      project,
+      error: `Il soffitto deve restare sopra il controsoffitto (${lowest.toFixed(2)} m).`,
+    };
+  return { project: updateRoom(project, room.id, { heightM }) };
+}
 
 /** Stato di un gesto in corso: serve anche al disegno provvisorio, calcolato con le stesse funzioni del risultato. */
 export type Session = {
@@ -51,6 +150,9 @@ export type Session = {
   lastDistance: number | null;
   measured: number | null;
   selectedId: string | null;
+  /** Sposta su vertice o spigolo: i punti della faccia superiore da spostare. */
+  targets?: P3[];
+  roofStyle: RoofStyle;
 };
 
 export const newSession = (
@@ -66,9 +168,21 @@ export const newSession = (
   lastDistance: previous?.lastDistance ?? null,
   measured: null,
   selectedId: previous?.selectedId ?? null,
+  roofStyle: previous?.roofStyle ?? "gable",
 });
 
-export type Hit = { ray: Ray; cursor: P3; pick: PickResult | null; lineId: string | null };
+export type Hit = {
+  ray: Ray;
+  cursor: P3;
+  pick: PickResult | null;
+  lineId: string | null;
+  /** Spigolo o vertice della faccia superiore sotto il cursore (Sposta). */
+  edge?: [P3, P3] | null;
+  vertex?: P3 | null;
+};
+/** Il volume colpito, ignorando soffitti e falde delle stanze. */
+const pickedSolid = (hit: Hit) =>
+  isRoomFace(hit.pick?.face.solidId) ? undefined : hit.pick?.face.solidId;
 export type Outcome = {
   session: Session;
   project?: Project;
@@ -83,7 +197,7 @@ const withSolids = (p: Project, solids: Solid[]): Project => ({ ...p, solids });
 /** Piano orizzontale su cui lavora lo strumento: quello del primo punto, o della faccia sotto il cursore. */
 export function planeZ(s: Session, pick: PickResult | null) {
   if (s.pts.length) return s.pts[0].z;
-  if (s.tool === "pushpull" || s.tool === "offset") return s.face?.z ?? 0;
+  if (s.tool === "pushpull" || s.tool === "offset" || s.tool === "roof") return s.face?.z ?? 0;
   if (!pick) return 0;
   return pick.face.kind === "side" ? pick.point.z : pick.face.z;
 }
@@ -162,6 +276,11 @@ export function candidate(
   const cursor = effectiveCursor(s);
   const solids = solidsOf(project);
   const same = { project };
+  if (s.tool === "line" && s.pts.length === 1 && cursor) {
+    // Da spigolo a spigolo della stessa faccia: la divide (base per il tetto a due falde).
+    const split = splitSolid(solids, floorId, s.pts[0], cursor, newId);
+    if (split) return { project: withSolids(project, split) };
+  }
   if (s.tool === "line" && s.pts.length) {
     const pts = [...s.pts];
     if (cursor && dist3(cursor, pts.at(-1)!) > EPS) pts.push(cursor);
@@ -189,6 +308,29 @@ export function candidate(
       return same;
     const face = flatSolid(project, floorId, profile, first.z, newId());
     return face ? { project: withSolids(project, [...solids, face]) } : same;
+  }
+  if (s.tool === "pushpull" && s.face && isRoomFace(s.face.solidId))
+    return roomPushPull(project, s.face, value(s));
+  if (s.tool === "roof" && s.face) {
+    const r = roofSolids(s.face.polygon, s.face.z, value(s), s.roofStyle, floorId, newId);
+    return r.error ? { project, error: r.error } : { project: withSolids(project, [...solids, ...r.solids]) };
+  }
+  if (s.tool === "move" && s.targets && s.pts.length && cursor) {
+    const delta =
+      s.lock === "z"
+        ? { x: 0, y: 0, z: cursor.z - s.pts[0].z }
+        : sub3({ ...cursor, z: s.pts[0].z }, s.pts[0]);
+    const r = moveTopVertices(solids, floorId, s.targets, delta);
+    if (r.error) return { project, error: r.error };
+    // Le linee libere attaccate ai punti spostati li seguono.
+    const moved = (p: P3) =>
+      s.targets!.some((t) => dist3(t, p) < 2e-3) ? { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z } : p;
+    return {
+      project: {
+        ...withSolids(project, r.solids),
+        sketchLines: project.sketchLines?.map((l) => ({ ...l, start: moved(l.start), end: moved(l.end) })),
+      },
+    };
   }
   if (s.tool === "pushpull" && s.face) {
     const r = pushPull(solids, s.face, value(s));
@@ -226,6 +368,8 @@ export function hover(s: Session, hit: Hit): Session {
   const next: Session = { ...s, cursor: hit.cursor };
   if (s.tool === "pushpull" && s.face && s.pts.length)
     next.value = lineParameter(hit.ray, s.pts[0], s.face.normal);
+  else if (s.tool === "roof" && s.face && s.pts.length)
+    next.value = lineParameter(hit.ray, s.pts[0], { x: 0, y: 0, z: 1 });
   else if (s.tool === "offset" && s.face && s.pts.length) {
     const p = rayOnPlane(hit.ray, s.face.z);
     if (p)
@@ -261,6 +405,11 @@ export function readout(s: Session): string {
   if (s.tool === "tape" && c) return m(dist3(c, first));
   if (s.tool === "rect" && c) return `${Math.abs(c.x - first.x).toFixed(2)} ; ${Math.abs(c.y - first.y).toFixed(2)}`;
   if (s.tool === "circle" && c) return m(dist2(c, first));
+  if (s.tool === "roof" && s.face) {
+    const rise = effectiveValue(s);
+    const r = roofSolids(s.face.polygon, s.face.z, rise, s.roofStyle, "", () => "");
+    return `colmo ${m(rise)} · ${r.pitchDeg.toFixed(0)}°`;
+  }
   if (s.tool === "pushpull" || s.tool === "offset") return m(Math.abs(effectiveValue(s))) ;
   if (s.tool === "move" && c) return m(dist3({ ...c, z: s.lock === "z" ? c.z : first.z }, first));
   if (s.tool === "rotate" && s.pts.length >= 2)
@@ -268,34 +417,47 @@ export function readout(s: Session): string {
   return "";
 }
 
+/** Istruzione del passo corrente, con il numero del passo: dice sempre cosa fare adesso. */
 export function hint(s: Session): string {
   switch (s.tool) {
     case "line":
       return s.pts.length
-        ? "Clic per il punto successivo · torna al primo per chiudere la faccia · Invio termina · digita la lunghezza"
-        : "Clic per iniziare la linea";
+        ? "2/2 · Clic sul punto successivo. Da spigolo a spigolo di una faccia la divide in due · torna al primo punto per chiudere · Invio termina · digita la lunghezza"
+        : "1/2 · Clic dove inizia la linea";
     case "rect":
-      return s.pts.length ? "Clic per l'angolo opposto · digita larghezza;profondità" : "Clic sul primo angolo";
+      return s.pts.length ? "2/2 · Clic sull'angolo opposto · digita larghezza;profondità (es. 4;3)" : "1/2 · Clic sul primo angolo (anche sul soffitto di una stanza)";
     case "circle":
-      return s.pts.length ? "Clic per il raggio · digita il raggio" : "Clic sul centro";
+      return s.pts.length ? "2/2 · Clic per il raggio · digita il raggio" : "1/2 · Clic sul centro";
     case "pushpull":
-      return s.face ? "Muovi e clicca · digita la distanza" : "Clicca una faccia · doppio clic ripete l'ultima distanza";
+      return s.face
+        ? isRoomFace(s.face.solidId)
+          ? "2/2 · Muovi in su o in giù e clicca: cambia altezza della stanza o del colmo · digita la distanza"
+          : "2/2 · Muovi e clicca · digita la distanza"
+        : "1/2 · Clicca una faccia, anche il soffitto o la falda di una stanza · doppio clic ripete l'ultima distanza";
     case "offset":
-      return s.face ? "Muovi e clicca · digita la distanza" : "Clicca una faccia orizzontale";
+      return s.face ? "2/2 · Muovi e clicca · digita la distanza" : "1/2 · Clicca una faccia orizzontale";
     case "move":
-      return s.pts.length ? "Clic sul punto di arrivo · ↑ blocca sul verticale · Ctrl copia · digita la distanza" : "Clicca il volume e il punto di partenza";
+      if (s.pts.length)
+        return s.targets
+          ? "2/2 · ↑ asse blu per alzare (colmo) · → rosso · ← verde · clic sul punto di arrivo · digita la distanza"
+          : "2/2 · Clic sul punto di arrivo · ↑ asse blu · Ctrl copia · digita la distanza";
+      return "1/2 · Clicca un volume, uno spigolo o un vertice della faccia superiore";
     case "rotate":
-      return s.pts.length === 0 ? "Clicca il volume e il centro" : s.pts.length === 1 ? "Clic per la direzione di riferimento" : "Clic per l'angolo · digita i gradi";
+      return s.pts.length === 0 ? "1/3 · Clicca il volume e il centro" : s.pts.length === 1 ? "2/3 · Clic per la direzione di riferimento" : "3/3 · Clic per l'angolo · digita i gradi";
+    case "roof":
+      return s.face
+        ? `2/2 · Muovi in su e clicca per l'altezza del colmo · digita i metri · Tab: ${s.roofStyle === "gable" ? "a padiglione" : "a due falde"}`
+        : `1/2 · Clicca una faccia orizzontale o il soffitto di una stanza · Maiusc+clic: tetto su tutta la casa · tetto ${s.roofStyle === "gable" ? "a due falde" : "a padiglione"} (Tab cambia)`;
     case "erase":
       return "Clicca un volume o una linea da cancellare";
     case "tape":
-      return s.pts.length ? "Clic sul secondo punto" : "Clic sul primo punto";
+      return s.pts.length ? "2/2 · Clic sul secondo punto" : "1/2 · Clic sul primo punto";
     case "orbit":
-      return "Trascina per orbitare";
+      return "Trascina per orbitare · rotellina per lo zoom";
     case "pan":
       return "Trascina per spostare la vista";
     default:
-      return "Clicca un volume per selezionarlo · Canc lo elimina";
+      return "Clicca un volume per selezionarlo · Canc lo elimina · scegli uno strumento a sinistra";
   }
 }
 
@@ -326,20 +488,23 @@ export function click(
   s0: Session,
   hit: Hit,
   newId: Make,
-  options: { copy?: boolean } = {},
+  options: { copy?: boolean; whole?: boolean } = {},
 ): Outcome {
   const s = hover(s0, hit);
   const c = effectiveCursor(s);
   const solids = solidsOf(project);
   switch (s.tool) {
     case "select":
-      return { session: { ...s, selectedId: hit.pick?.face.solidId ?? null } };
+      return { session: { ...s, selectedId: pickedSolid(hit) ?? null } };
     case "line": {
       if (!c) return { session: s };
       if (!s.pts.length) return { session: { ...s, pts: [c], typed: "" } };
       if (dist3(c, s.pts.at(-1)!) < EPS) return { session: s };
       const r = candidate(project, floorId, s, newId);
       if (r.error) return { session: s, error: r.error };
+      // Faccia divisa: il gesto finisce qui, come in SketchUp.
+      if (s.pts.length === 1 && solidsOf(r.project).length > solids.length)
+        return { session: reset(s), project: r.project };
       if (s.pts.length >= 3 && dist2(c, s.pts[0]) < 1e-4)
         return { session: reset(s), project: r.project };
       return { session: { ...s, pts: [...s.pts, c], typed: "" } };
@@ -353,11 +518,29 @@ export function click(
         ? { session: s }
         : { session: reset(s), project: r.project };
     }
+    case "roof": {
+      if (!s.face) {
+        const face = options.whole ? houseFace(project, floorId) : hit.pick?.face;
+        const horizontal = face?.kind === "top" && face.polygon.every((p) => Math.abs(p.z - face.z) < 1e-4);
+        if (!face || !horizontal)
+          return {
+            session: s,
+            error: options.whole
+              ? "Servono muri e stanze sul piano per il tetto sull'intera casa."
+              : "Scegli una faccia orizzontale o il soffitto piano di una stanza.",
+          };
+        const anchor = { x: hit.cursor.x, y: hit.cursor.y, z: face.z };
+        return { session: { ...s, face, pts: [anchor], value: 0, typed: "" } };
+      }
+      const r = candidate(project, floorId, s, newId);
+      if (r.error) return { session: s, error: r.error };
+      return { session: reset(s), project: r.project };
+    }
     case "pushpull":
     case "offset": {
       if (!s.face) {
         const face = hit.pick?.face;
-        if (!face || (s.tool === "offset" && face.kind !== "top"))
+        if (!face || (s.tool === "offset" && (face.kind !== "top" || isRoomFace(face.solidId))))
           return { session: s, error: s.tool === "offset" ? "Scegli una faccia orizzontale." : undefined };
         return { session: { ...s, face, pts: [hit.pick!.point], value: 0, typed: "" } };
       }
@@ -372,11 +555,20 @@ export function click(
     }
     case "move": {
       if (!s.pts.length) {
-        const id = s.selectedId ?? hit.pick?.face.solidId;
+        // Vertice o spigolo della faccia superiore: si sposta solo quello (colmo, falde).
+        if (hit.vertex)
+          return { session: { ...s, targets: [hit.vertex], pts: [hit.vertex], typed: "" } };
+        if (hit.edge && c)
+          return { session: { ...s, targets: [...hit.edge], pts: [c], typed: "" } };
+        const id = s.selectedId ?? pickedSolid(hit);
         if (!id || !c) return { session: s };
         return { session: { ...s, solidId: id, pts: [c], typed: "" } };
       }
       const r = candidate(project, floorId, s, newId);
+      if (s.targets)
+        return r.error
+          ? { session: s, error: r.error }
+          : { session: reset(s), project: r.project };
       if (!options.copy) return { session: reset(s, { selectedId: s.solidId ?? null }), project: r.project };
       const source = solids.find((o) => o.id === s.solidId);
       const moved = solidsOf(r.project).find((o) => o.id === s.solidId);
@@ -389,7 +581,7 @@ export function click(
     }
     case "rotate": {
       if (!s.pts.length) {
-        const id = s.selectedId ?? hit.pick?.face.solidId;
+        const id = s.selectedId ?? pickedSolid(hit);
         if (!id || !c) return { session: s };
         return { session: { ...s, solidId: id, pts: [c], typed: "" } };
       }
@@ -406,7 +598,7 @@ export function click(
           session: s,
           project: { ...project, sketchLines: linesOf(project).filter((l) => l.id !== hit.lineId) },
         };
-      const id = hit.pick?.face.solidId;
+      const id = pickedSolid(hit);
       return id
         ? { session: { ...s, selectedId: null }, project: withSolids(project, solids.filter((o) => o.id !== id)) }
         : { session: s };
@@ -424,7 +616,7 @@ export function click(
 /** Doppio clic con Tira/Spingi: ripete l'ultima distanza sulla faccia sotto il cursore. */
 export function repeatPushPull(project: Project, s: Session, hit: Hit): Outcome {
   const face = hit.pick?.face;
-  if (s.tool !== "pushpull" || s.lastDistance === null || !face) return { session: s };
+  if (s.tool !== "pushpull" || s.lastDistance === null || !face || isRoomFace(face.solidId)) return { session: s };
   const r = pushPull(solidsOf(project), face, s.lastDistance);
   return r.error
     ? { session: s, error: r.error }
