@@ -101,9 +101,16 @@ export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
       setLoading(false);
     }
   }
+  const needsPython =
+    status?.state !== "preparing" && /Python 3\.12/.test(status?.message ?? "");
+  const manualNeeded = status?.state === "unavailable" || needsPython;
   return (
-    <details className={styles.analysisOptions}>
+    <details
+      className={styles.aiStatus}
+      data-state={status?.state ?? "checking"}
+    >
       <summary>
+        <span className={styles.dot} aria-hidden="true" />
         Stato AI ·{" "}
         {status?.state === "ready"
           ? "pronta"
@@ -120,6 +127,11 @@ export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
                     : "controllo…"}
       </summary>
       <p className={styles.notice}>
+        L’AI aiuta a riconoscere i muri su immagini e scansioni. Se non è pronta
+        puoi importare lo stesso: l’analisi geometrica propone i muri e li
+        scegli tu.
+      </p>
+      <p className={styles.notice}>
         {notes.some((n) => n.includes("Segmentazione AI locale"))
           ? "Rilevamento nel browser: AI locale in uso."
           : model === true
@@ -133,16 +145,22 @@ export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
           ? "Verifica di Python e dipendenze AI…"
           : (status?.message ?? "Controllo della ricostruzione avanzata…")}
       </p>
-      <button
-        type="button"
-        className="bottone piccolo tenue"
-        disabled={loading}
-        onClick={() => void check()}
-      >
-        Verifica AI
-      </button>
-      {status?.state !== "preparing" &&
-        /Python 3\.12/.test(status?.message ?? "") && (
+      {status?.state === "preparing" && (
+        <p className={styles.notice}>
+          Il server sta scaricando il modello: può richiedere diversi minuti. La
+          pagina si aggiorna da sola.
+        </p>
+      )}
+      <div className={styles.row}>
+        <button
+          type="button"
+          className="bottone piccolo tenue"
+          disabled={loading}
+          onClick={() => void check()}
+        >
+          Verifica AI
+        </button>
+        {needsPython && (
           <button
             type="button"
             className="bottone piccolo"
@@ -152,9 +170,17 @@ export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
             Installa Python 3.12 (winget)
           </button>
         )}
+      </div>
+      {needsPython && (
+        <p className={styles.notice}>
+          Python 3.12 manca sul PC server. Solo l’amministratore può
+          installarlo: il pulsante avvia winget sul server, non su questo
+          dispositivo.
+        </p>
+      )}
       {status?.state !== "preparing" && (
-        <>
-          <h3>Attivazione manuale</h3>
+        <details className={styles.analysisOptions} open={manualNeeded}>
+          <summary>Attivazione manuale (per l’amministratore)</summary>
           <p className={styles.notice}>
             Di norma il server prepara da solo la ricostruzione avanzata e, se
             il modello cambia, sostituisce quello vecchio. Questi passaggi
@@ -198,7 +224,7 @@ export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
                 ? "Seleziona e copia il comando qui sopra"
                 : "Copia comando di attivazione"}
           </button>
-        </>
+        </details>
       )}
     </details>
   );

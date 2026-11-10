@@ -55,7 +55,12 @@ export function PlanWallControls({
   const active = walls.find((w) => w.id === activeId);
   return (
     <section className={styles.wallControls} aria-label="Selezione muri">
-      <h3>Controlla i muri</h3>
+      <h4>Controlla i muri</h4>
+      <p className={styles.notice}>
+        Linea continua blu: muro scelto. Tratteggio: proposta non ancora scelta;
+        tratteggio corto: alternativa. Mostrare una linea non la include
+        nell’importazione.
+      </p>
       <div
         className={styles.selectionTools}
         role="group"
@@ -114,10 +119,6 @@ export function PlanWallControls({
         Mostra alternative da verificare (
         {walls.filter((w) => w.layer === "Contorni da verificare").length})
       </label>
-      <p className={styles.notice}>
-        Linea continua: selezionata. Tratteggio: proposta. Le alternative hanno
-        tratteggio corto. Mostrare una linea non la include nell’importazione.
-      </p>
       <div className={styles.selectionTools}>
         <button
           type="button"

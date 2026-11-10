@@ -1,8 +1,13 @@
 "use client";
 import { Scan } from "@phosphor-icons/react";
-import { NotificationToast } from "../NotificationToast";
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { FullscreenDialog } from "../FullscreenDialog";
 import type { Point } from "@/schemas/project";
 import type {
@@ -25,6 +30,34 @@ import {
 import { PlanWallControls } from "./PlanWallControls";
 import { PlanAiStatus } from "./PlanAiStatus";
 import styles from "./PlanImportWizard.module.css";
+
+function Step({
+  n,
+  title,
+  done,
+  children,
+}: {
+  n: number;
+  title: string;
+  done: boolean;
+  children: ReactNode;
+}) {
+  const id = `import-step-${n}`;
+  return (
+    <section
+      className={styles.stepSection}
+      aria-labelledby={id}
+      data-done={done || undefined}
+    >
+      <h3 id={id}>
+        <span aria-hidden="true">{done ? "✓" : n}</span>
+        {title}
+        <small>{done ? "Fatto" : "Da fare"}</small>
+      </h3>
+      {children}
+    </section>
+  );
+}
 
 export function PlanImportWizard({
   onClose,
@@ -552,12 +585,76 @@ export function PlanImportWizard({
       setError(e instanceof Error ? e.message : "Importazione non riuscita.");
     }
   }
+  const scaleOk = verified && scale > 0,
+    wallsOk =
+      !!plan &&
+      (convert ? axisConfirmed && selected.length > 0 : !!plan.background);
+  // Cosa manca prima di poter importare: stessa condizione di prima, ma detta all'utente.
+  const missing: string[] = [];
+  if (plan) {
+    if (loading) missing.push("attendi la fine dell’analisi");
+    if (!verified) missing.push("verifica la scala (passo 2)");
+    if (convert && selected.length === 0)
+      missing.push("seleziona almeno un muro (passo 3)");
+    if (convert && selected.length > 0 && !axisConfirmed)
+      missing.push("conferma che le linee scelte sono assi dei muri (passo 3)");
+    if (!plan.background && !convert)
+      missing.push("attiva «Converti geometrie selezionate in muri» (passo 3)");
+  }
+  const stepList = [
+    { label: "Scegli file", done: !!plan },
+    { label: "Scala", done: !!plan && scaleOk },
+    { label: "Muri", done: wallsOk },
+    { label: "Importa", done: false },
+  ];
+  const currentStep = stepList.findIndex((step) => !step.done);
+  const fileInput = (
+    <input
+      ref={fileRef}
+      type="file"
+      className={plan ? styles.srOnly : undefined}
+      accept=".dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp"
+      aria-label="File planimetria"
+      disabled={scanning || loading}
+      onChange={(e) => {
+        const next = e.target.files?.[0];
+        if (next) void load(next);
+        e.target.value = "";
+      }}
+    />
+  );
+  const footer = plan ? (
+    <div className={styles.footerBar}>
+      <p id="import-missing" className={styles.footerStatus} role="status">
+        {missing.length
+          ? `Per importare: ${missing.join(" · ")}.`
+          : "Tutto pronto: puoi importare."}
+      </p>
+      <button type="button" className="bottone tenue" onClick={onClose}>
+        Annulla
+      </button>
+      <button
+        type="button"
+        className={`bottone ${styles.primary}`}
+        disabled={missing.length > 0}
+        aria-describedby="import-missing"
+        onClick={finish}
+      >
+        {convert
+          ? plan.analysis?.reconstructed
+            ? "Importa planimetria 2D"
+            : `Importa muri selezionati (${preparedImport?.walls.length ?? selected.length})`
+          : "Importa sfondo calibrato"}
+      </button>
+    </div>
+  ) : undefined;
   return (
     <FullscreenDialog
       open
       title="Importa planimetria"
       closeLabel="Chiudi importazione"
       onClose={onClose}
+      footer={footer}
     >
       <div
         className={styles.dialog}
@@ -577,129 +674,168 @@ export function PlanImportWizard({
           }
         }}
       >
-        {!plan && (
-          <ol className={styles.steps} aria-label="Fasi dell’importazione">
-            {["File", "Geometrie", "Scala", "Verifica manuale"].map(
-              (label, index) => (
-                <li key={label} aria-current={index === 0 ? "step" : undefined}>
-                  <span aria-hidden="true">{index + 1}</span>
-                  {label}
-                </li>
-              ),
-            )}
-          </ol>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".dxf,.dwg,.pdf,.png,.jpg,.jpeg,.webp"
-          aria-label="File planimetria"
-          disabled={scanning || loading}
-          onChange={(e) => {
-            const next = e.target.files?.[0];
-            if (next) void load(next);
-            e.target.value = "";
-          }}
-        />
-        <details open={!plan} className={styles.scanOptions}>
-          <summary>Acquisisci dallo scanner Pantum</summary>
-          <fieldset disabled={scanning || loading}>
-            <legend>Acquisisci dalla Pantum BM4240ADW</legend>
-            <div className={styles.fields}>
-              <label>
-                Sorgente scansione
-                <select
-                  value={scanSource}
-                  onChange={(event) => setScanSource(event.target.value)}
-                >
-                  <option value="adf">Vassoio (ADF)</option>
-                  <option value="piano">Piano scanner</option>
-                </select>
-              </label>
-              <label>
-                Risoluzione scansione
-                <select
-                  value={scanDpi}
-                  onChange={(event) => setScanDpi(Number(event.target.value))}
-                >
-                  <option value={150}>150 DPI</option>
-                  <option value={300}>300 DPI</option>
-                  <option value={600}>600 DPI</option>
-                </select>
-              </label>
-            </div>
-            <p className={styles.notice}>
-              Una pagina A4 in grigio. Inserisci il foglio nel vassoio o
-              posizionalo sul piano scanner.
-            </p>
-            <button
-              type="button"
-              className="bottone chiara"
-              onClick={() => void scan()}
+        <ol className={styles.steps} aria-label="Fasi dell’importazione">
+          {stepList.map((step, index) => (
+            <li
+              key={step.label}
+              aria-current={index === currentStep ? "step" : undefined}
+              data-done={step.done || undefined}
             >
-              <Scan aria-hidden="true" />
-              {scanning ? "Scansione in corso…" : "Scansiona planimetria"}
-            </button>
-          </fieldset>
-        </details>
+              <span aria-hidden="true">{step.done ? "✓" : index + 1}</span>
+              {step.label}
+              {step.done && <em className={styles.srOnly}> (completato)</em>}
+            </li>
+          ))}
+        </ol>
+        {!plan && (
+          <section className={styles.intro} aria-labelledby="import-step-1">
+            <h3 id="import-step-1">1 · Scegli la planimetria</h3>
+            <p>
+              Carica il file della pianta oppure scansiona un foglio. Prima di
+              importare controllerai scala e muri.
+            </p>
+            {fileInput}
+            <ul className={styles.formats} aria-label="Formati accettati">
+              <li>
+                <strong>PDF</strong> pianta vettoriale o scansione
+              </li>
+              <li>
+                <strong>Immagine</strong> PNG, JPG o WebP (max 15 MB)
+              </li>
+              <li>
+                <strong>DWG o DXF</strong> disegno CAD
+              </li>
+            </ul>
+            <p className={styles.notice}>
+              Dimensione massima 32 MB. Il riconoscimento è locale e mostra
+              l’affidabilità di ogni muro: verifica sempre scala, muri e
+              aperture.
+            </p>
+          </section>
+        )}
+        {plan && (
+          <div className={styles.fileBar}>
+            <p className={styles.filename}>
+              <strong>{plan.filename}</strong>
+              {plan.pageCount &&
+                ` · pagina ${plan.pageNumber}/${plan.pageCount}`}
+            </p>
+            {(plan.pageCount ?? 0) > 1 && (
+              <label className={styles.pageSelect}>
+                Pagina PDF{" "}
+                <select
+                  aria-label="Pagina PDF"
+                  value={plan.pageNumber}
+                  onChange={(e) => {
+                    if (file) void load(file, Number(e.target.value));
+                  }}
+                >
+                  {Array.from(
+                    { length: Math.min(plan.pageCount ?? 0, 1000) },
+                    (_, i) => (
+                      <option key={i} value={i + 1}>
+                        {i + 1}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+            )}
+            <label className={`bottone piccolo tenue ${styles.changeFile}`}>
+              Cambia file
+              {fileInput}
+            </label>
+          </div>
+        )}
+        <div className={styles.aux} data-compact={plan ? true : undefined}>
+          <details open={!plan} className={styles.scanOptions}>
+            <summary>Acquisisci dallo scanner Pantum</summary>
+            <fieldset disabled={scanning || loading}>
+              <legend>Acquisisci dalla Pantum BM4240ADW</legend>
+              <div className={styles.fields}>
+                <label>
+                  Sorgente scansione
+                  <select
+                    value={scanSource}
+                    onChange={(event) => setScanSource(event.target.value)}
+                  >
+                    <option value="adf">Vassoio (ADF)</option>
+                    <option value="piano">Piano scanner</option>
+                  </select>
+                </label>
+                <label>
+                  Risoluzione scansione
+                  <select
+                    value={scanDpi}
+                    onChange={(event) => setScanDpi(Number(event.target.value))}
+                  >
+                    <option value={150}>150 DPI</option>
+                    <option value={300}>300 DPI</option>
+                    <option value={600}>600 DPI</option>
+                  </select>
+                </label>
+              </div>
+              <p className={styles.notice}>
+                Una pagina A4 in grigio. Inserisci il foglio nel vassoio o
+                posizionalo sul piano scanner, poi premi Scansiona: la pagina
+                viene caricata come PDF.
+              </p>
+              <button
+                type="button"
+                className="bottone chiara"
+                onClick={() => void scan()}
+              >
+                <Scan aria-hidden="true" />
+                {scanning ? "Scansione in corso…" : "Scansiona planimetria"}
+              </button>
+            </fieldset>
+          </details>
+          <PlanAiStatus notes={plan?.analysis?.notes} />
+        </div>
         {scanning && (
-          <p role="status">
+          <p role="status" className={styles.loading}>
             Acquisizione dalla Pantum in corso. Attendi il caricamento
             dell’anteprima.
           </p>
         )}
-        {!plan && (
-          <p className={styles.notice}>
-            Analisi locale con affidabilità visibile. DXF, DWG, PDF, PNG/JPEG.
-            Verificare sempre scala, muri e aperture. Limite 32 MB; immagini 15
-            MB.
+        {loading && (
+          <p role="status" className={styles.loading}>
+            Lettura e ricostruzione 2D della planimetria… Può richiedere qualche
+            secondo; con scansioni e immagini anche di più.
           </p>
         )}
-        <PlanAiStatus notes={plan?.analysis?.notes} />
-        {loading && (
-          <p role="status">Lettura e ricostruzione 2D della planimetria…</p>
+        {error && (
+          <div className={styles.error}>
+            <p role="alert">{error}</p>
+            {!plan && (
+              <p className={styles.notice}>
+                Prova con un altro file: PDF, immagine, DWG o DXF.
+              </p>
+            )}
+          </div>
         )}
-        {error && <NotificationToast message={error} />}
         {plan && (
           <>
             <div className={styles.body}>
               <div className={styles.planColumn}>
-                <p className={styles.filename}>
-                  <strong>{plan.filename}</strong>
-                  {plan.pageCount &&
-                    ` · pagina ${plan.pageNumber}/${plan.pageCount}`}
-                </p>
-                {(plan.pageCount ?? 0) > 1 && (
-                  <label>
-                    Pagina PDF{" "}
-                    <select
-                      aria-label="Pagina PDF"
-                      value={plan.pageNumber}
-                      onChange={(e) => {
-                        if (file) void load(file, Number(e.target.value));
-                      }}
-                    >
-                      {Array.from(
-                        { length: Math.min(plan.pageCount ?? 0, 1000) },
-                        (_, i) => (
-                          <option key={i} value={i + 1}>
-                            {i + 1}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-                )}
-                <div className={styles.row}>
+                <div
+                  className={styles.toolbar}
+                  role="group"
+                  aria-label="Strumento sull’anteprima"
+                >
                   <button
+                    type="button"
                     className={`bottone piccolo ${mode === "calibrate" ? "" : "tenue"}`}
+                    aria-pressed={mode === "calibrate"}
                     onClick={() => setMode("calibrate")}
                   >
                     Seleziona punti scala
                   </button>
                   {segments.length > 0 && (
                     <button
+                      type="button"
                       className={`bottone piccolo ${mode === "select" ? "" : "tenue"}`}
+                      aria-pressed={mode === "select"}
                       onClick={() => setMode("select")}
                     >
                       Escludi / includi tracciati
@@ -707,7 +843,9 @@ export function PlanImportWizard({
                   )}
                   {plan.background && (
                     <button
+                      type="button"
                       className={`bottone piccolo ${mode === "area" ? "" : "tenue"}`}
+                      aria-pressed={mode === "area"}
                       onClick={() => {
                         setMode("area");
                         setAreaPoints([]);
@@ -717,29 +855,38 @@ export function PlanImportWizard({
                     </button>
                   )}
                 </div>
-                <p className={styles.notice}>
-                  1. Delimita la pianta · 2. Calibra una misura · 3. Riconosci e
-                  controlla i muri · 4. Importa
+                <p className={styles.hint} role="status">
+                  {mode === "calibrate"
+                    ? `Passo 2 · Clicca due estremi di una misura che conosci (una parete, una quota). I punti si agganciano alle estremità delle linee CAD. Punti scelti: ${points.length}/2.`
+                    : mode === "area"
+                      ? "Clicca due angoli opposti della sola pianta: escludi cartiglio, prospetti e altre piante."
+                      : mode === "box"
+                        ? "Passo 3 · Clicca due angoli opposti: saranno trattati i muri completamente contenuti nel rettangolo."
+                        : `Passo 3 · ${selectionAction === "include" ? "Clicca un muro per selezionarlo" : "Clicca un muro per escluderlo"}. Linea continua blu: muro scelto.`}
                 </p>
                 {plan.background && (
-                  <button
-                    type="button"
-                    className="bottone piccolo"
-                    disabled={loading || !verified}
-                    onClick={() => void recognizeArea(areaPoints.length !== 2)}
-                  >
-                    Riconosci con la scala verificata
-                  </button>
-                )}
-                {mode === "area" && (
-                  <p className={styles.notice}>
-                    Clicca due angoli opposti della sola pianta: escludi
-                    cartiglio, prospetti e altre piante.
-                  </p>
+                  <div className={styles.row}>
+                    <button
+                      type="button"
+                      className="bottone piccolo"
+                      disabled={loading || !verified}
+                      onClick={() =>
+                        void recognizeArea(areaPoints.length !== 2)
+                      }
+                    >
+                      Riconosci con la scala verificata
+                    </button>
+                    {!verified && (
+                      <span className={styles.notice}>
+                        Prima verifica la scala (passo 2).
+                      </span>
+                    )}
+                  </div>
                 )}
                 {areaPoints.length === 2 && (
                   <div className={styles.row}>
                     <button
+                      type="button"
                       className="bottone piccolo"
                       disabled={loading}
                       onClick={() => void recognizeArea()}
@@ -747,6 +894,7 @@ export function PlanImportWizard({
                       Riconosci muri nell’area
                     </button>
                     <button
+                      type="button"
                       className="bottone piccolo tenue"
                       disabled={loading}
                       onClick={() => void recognizeArea(true)}
@@ -1028,265 +1176,267 @@ export function PlanImportWizard({
                   ))}
                 </svg>
                 <p className={styles.notice}>
-                  Rotella o +/− per zoomare. Trascina per spostare la vista.{" "}
-                  {mode === "calibrate"
-                    ? "Clicca due estremi di una misura nota. I punti si agganciano alle estremità dei tracciati CAD."
-                    : mode === "area"
-                      ? "Clicca due angoli opposti per delimitare l’area da riconoscere."
-                      : mode === "box"
-                        ? "Clicca due angoli opposti: saranno trattati i muri completamente contenuti nel rettangolo."
-                        : `${selectionAction === "include" ? "Seleziona" : "Escludi"} il muro più vicino al clic. Trascina per spostare la vista.`}
+                  Rotella o +/− per zoomare. Trascina per spostare la vista.
                 </p>
-                <div className={styles.warnings}>
-                  {plan.warnings.map((w) => (
-                    <p key={w}>⚠ {w}</p>
-                  ))}
-                </div>
+                {plan.warnings.length > 0 && (
+                  <div className={styles.warnings} role="status">
+                    {plan.warnings.map((w) => (
+                      <p key={w}>
+                        <span aria-hidden="true">⚠ </span>
+                        {w}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className={styles.sidebar}>
-                {plan.analysis && (
-                  <section
-                    aria-label="Analisi automatica planimetria"
-                    data-auto-count={
-                      plan.analysis.walls.filter(
-                        (w) =>
-                          w.confidence >= 0.9 &&
-                          w.layer !== "Contorni da verificare",
-                      ).length
-                    }
+                <Step n={2} title="Scala" done={scaleOk}>
+                  <p className={styles.notice}>
+                    Serve per avere misure reali. Clicca due punti
+                    dell’anteprima a distanza nota, scrivi la distanza e premi
+                    Calibra. Se il disegno ha già le sue unità puoi sceglierle
+                    qui sotto.
+                  </p>
+                  <label>
+                    <span>
+                      Unità dichiarate: <strong>{plan.unitLabel}</strong>
+                    </span>
+                    <select
+                      aria-label="Unità geometria"
+                      value={
+                        [0.001, 0.01, 0.1, 1, 0.0254, 0.3048].includes(scale)
+                          ? scale
+                          : "custom"
+                      }
+                      onChange={(e) => {
+                        setScale(Number(e.target.value));
+                        setVerified(false);
+                      }}
+                    >
+                      <option value="custom" disabled>
+                        Scala da riferimento / non determinata
+                      </option>
+                      <option value={0.001}>Millimetri</option>
+                      <option value={0.01}>Centimetri</option>
+                      <option value={0.1}>Decimetri</option>
+                      <option value={1}>Metri</option>
+                      <option value={0.0254}>Pollici</option>
+                      <option value={0.3048}>Piedi</option>
+                    </select>
+                  </label>
+                  <label>
+                    Distanza reale tra punti (m)
+                    <input
+                      aria-label="Distanza reale di riferimento"
+                      inputMode="decimal"
+                      value={distance}
+                      onChange={(e) => setDistance(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={`bottone piccolo ${points.length === 2 && !verified ? "" : "tenue"}`}
+                    disabled={points.length !== 2}
+                    onClick={calibrate}
                   >
-                    <strong>
-                      {`${plan.analysis.walls.filter((w) => w.layer !== "Contorni da verificare").length} proposte principali · ${plan.analysis.walls.filter((w) => w.layer === "Contorni da verificare").length} alternative · ${preparedImport?.walls.length ?? selected.length} segmenti selezionati`}
-                    </strong>
+                    Calibra scala
+                  </button>
+                  <p className={styles.notice}>
+                    {scale > 0
+                      ? `1 unità anteprima = ${scale.toPrecision(6)} m`
+                      : "Scala non ancora determinata."}
+                    {points.length === 2 &&
+                      scale > 0 &&
+                      ` Distanza: ${(Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y) * scale).toFixed(3)} m.`}
+                  </p>
+                  <label className={styles.row}>
+                    <input
+                      type="checkbox"
+                      checked={verified}
+                      disabled={scale <= 0}
+                      onChange={(e) => setVerified(e.target.checked)}
+                    />{" "}
+                    Ho verificato la scala su una misura reale
+                  </label>
+                </Step>
+                <Step n={3} title="Muri" done={wallsOk}>
+                  {!segments.length && (
                     <p className={styles.notice}>
-                      {plan.analysis.reconstructed &&
-                        `${plan.analysis.roomsDetected} stanze ricostruite · `}
-                      {plan.analysis.openings.length} aperture da verificare. I
-                      segmenti non corrispondono necessariamente a pareti
-                      distinte.
+                      {plan.background
+                        ? "Nessun muro riconosciuto in automatico. Puoi usare «Seleziona area da riconoscere» oppure importare la planimetria come sfondo calibrato e disegnare i muri nell’editor."
+                        : "Nessuna linea utilizzabile trovata nel file."}
                     </p>
-                    {plan.analysis.reconstructed && (
+                  )}
+                  {plan.analysis && (
+                    <section
+                      aria-label="Analisi automatica planimetria"
+                      data-auto-count={
+                        plan.analysis.walls.filter(
+                          (w) =>
+                            w.confidence >= 0.9 &&
+                            w.layer !== "Contorni da verificare",
+                        ).length
+                      }
+                    >
+                      <strong>
+                        {`${plan.analysis.walls.filter((w) => w.layer !== "Contorni da verificare").length} proposte principali · ${plan.analysis.walls.filter((w) => w.layer === "Contorni da verificare").length} alternative · ${preparedImport?.walls.length ?? selected.length} segmenti selezionati`}
+                      </strong>
                       <p className={styles.notice}>
-                        Conferma una misura reale, poi importa la planimetria
-                        2D. Muri, stanze e aperture restano modificabili.
+                        {plan.analysis.reconstructed &&
+                          `${plan.analysis.roomsDetected} stanze ricostruite · `}
+                        {plan.analysis.openings.length} aperture da verificare.
+                        Un muro può essere formato da più segmenti.
                       </p>
-                    )}
-                    <details className={styles.analysisOptions}>
-                      <summary>
-                        Dettagli del riconoscimento e selezione muri
-                      </summary>
-                      {plan.analysis.notes.map((note) => (
-                        <p className={styles.notice} key={note}>
-                          {note}
+                      {plan.analysis.reconstructed && (
+                        <p className={styles.notice}>
+                          Conferma una misura reale, poi importa la planimetria
+                          2D. Muri, stanze e aperture restano modificabili.
                         </p>
-                      ))}
-                    </details>
-                  </section>
-                )}
-                {!!plan.analysis?.walls.length && (
-                  <PlanWallControls
-                    walls={plan.analysis.walls}
-                    visible={visibleSegments}
-                    selected={new Set(selected.map((s) => s.id))}
-                    scale={scale}
-                    activeId={hoveredId}
-                    action={selectionAction}
-                    onAction={(action) => {
-                      setSelectionAction(action);
-                      setMode("select");
-                      setBoxPoints([]);
-                    }}
-                    onSelect={changeSelection}
-                    onHover={setHoveredId}
-                    showAlternatives={showAlternatives}
-                    onAlternatives={setShowAlternatives}
-                    wholeRun={wholeRun}
-                    onWholeRun={setWholeRun}
-                    onUndo={() => selectionHistory()}
-                    onRedo={() => selectionHistory(true)}
-                    canUndo={past.length > 0}
-                    canRedo={future.length > 0}
-                    onBox={() => {
-                      setMode("box");
-                      setBoxPoints([]);
-                    }}
-                  />
-                )}
-                {segments.length > 0 && (
-                  <>
-                    <label className={styles.row}>
-                      <input
-                        type="checkbox"
-                        checked={convert}
-                        onChange={(e) => setConvert(e.target.checked)}
-                      />{" "}
-                      Converti geometrie selezionate in muri
-                    </label>
-                    <div className={styles.layers}>
-                      {plan.layers.map((layer) => (
-                        <label key={layer.name} className={styles.row}>
-                          <input
-                            type="checkbox"
-                            checked={layers.includes(layer.name)}
-                            onChange={(e) => {
-                              setPast((old) => [
-                                ...old.slice(-49),
-                                {
-                                  layers: [...layers],
-                                  excluded: [...excluded],
-                                },
-                              ]);
-                              setFuture([]);
-                              setLayers((old) =>
-                                e.target.checked
-                                  ? [...old, layer.name]
-                                  : old.filter((n) => n !== layer.name),
-                              );
-                            }}
-                          />
-                          <span>
-                            {layer.name} ({layer.count})
-                            {!layer.visible ? " · nascosto nel CAD" : ""}
-                          </span>
-                        </label>
-                      ))}
+                      )}
+                      <details className={styles.analysisOptions}>
+                        <summary>
+                          Dettagli del riconoscimento e selezione muri
+                        </summary>
+                        {plan.analysis.notes.map((note) => (
+                          <p className={styles.notice} key={note}>
+                            {note}
+                          </p>
+                        ))}
+                      </details>
+                    </section>
+                  )}
+                  {!!plan.analysis?.walls.length && (
+                    <PlanWallControls
+                      walls={plan.analysis.walls}
+                      visible={visibleSegments}
+                      selected={new Set(selected.map((s) => s.id))}
+                      scale={scale}
+                      activeId={hoveredId}
+                      action={selectionAction}
+                      onAction={(action) => {
+                        setSelectionAction(action);
+                        setMode("select");
+                        setBoxPoints([]);
+                      }}
+                      onSelect={changeSelection}
+                      onHover={setHoveredId}
+                      showAlternatives={showAlternatives}
+                      onAlternatives={setShowAlternatives}
+                      wholeRun={wholeRun}
+                      onWholeRun={setWholeRun}
+                      onUndo={() => selectionHistory()}
+                      onRedo={() => selectionHistory(true)}
+                      canUndo={past.length > 0}
+                      canRedo={future.length > 0}
+                      onBox={() => {
+                        setMode("box");
+                        setBoxPoints([]);
+                      }}
+                    />
+                  )}
+                  {segments.length > 0 && (
+                    <>
+                      <label className={styles.row}>
+                        <input
+                          type="checkbox"
+                          checked={convert}
+                          onChange={(e) => setConvert(e.target.checked)}
+                        />{" "}
+                        Converti geometrie selezionate in muri
+                      </label>
+                      <div className={styles.layers}>
+                        {plan.layers.map((layer) => (
+                          <label key={layer.name} className={styles.row}>
+                            <input
+                              type="checkbox"
+                              checked={layers.includes(layer.name)}
+                              onChange={(e) => {
+                                setPast((old) => [
+                                  ...old.slice(-49),
+                                  {
+                                    layers: [...layers],
+                                    excluded: [...excluded],
+                                  },
+                                ]);
+                                setFuture([]);
+                                setLayers((old) =>
+                                  e.target.checked
+                                    ? [...old, layer.name]
+                                    : old.filter((n) => n !== layer.name),
+                                );
+                              }}
+                            />
+                            <span>
+                              {layer.name} ({layer.count})
+                              {!layer.visible ? " · nascosto nel CAD" : ""}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                      <p className={styles.notice}>
+                        {preparedImport?.walls.length ?? selected.length}{" "}
+                        segmenti selezionati. Testi/quote:{" "}
+                        {plan.annotations.length}, conservati come riferimento
+                        nell&apos;anteprima.
+                      </p>
+                    </>
+                  )}
+                  {convert && (
+                    <>
+                      <label>
+                        Spessore muri (m)
+                        <input
+                          aria-label="Spessore muri importati"
+                          inputMode="decimal"
+                          value={thickness}
+                          onChange={(e) => setThickness(e.target.value)}
+                        />
+                      </label>
+                      <label className={styles.row}>
+                        <input
+                          type="checkbox"
+                          checked={axisConfirmed}
+                          onChange={(e) => setAxisConfirmed(e.target.checked)}
+                        />{" "}
+                        Le geometrie selezionate rappresentano assi muro;
+                        eliminerò quote, bordi e doppie linee
+                      </label>
+                      <p className={styles.notice}>
+                        L’asse è la linea al centro del muro. Se vedi quote,
+                        bordi o linee doppie, escludile prima di confermare.
+                      </p>
+                    </>
+                  )}
+                  <details className={styles.analysisOptions}>
+                    <summary>Opzioni avanzate: origine del disegno</summary>
+                    <div className={styles.fields}>
+                      <label>
+                        Origine X (m)
+                        <input
+                          aria-label="Origine importazione X"
+                          inputMode="decimal"
+                          value={originX}
+                          onChange={(e) => setOriginX(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Origine Y (m)
+                        <input
+                          aria-label="Origine importazione Y"
+                          inputMode="decimal"
+                          value={originY}
+                          onChange={(e) => setOriginY(e.target.value)}
+                        />
+                      </label>
                     </div>
-                    <p className={styles.notice}>
-                      {preparedImport?.walls.length ?? selected.length} segmenti
-                      selezionati. Testi/quote: {plan.annotations.length},
-                      conservati come riferimento nell&apos;anteprima.
-                    </p>
-                  </>
-                )}
-                <label>
-                  Unità dichiarate: <strong>{plan.unitLabel}</strong>
-                  <select
-                    aria-label="Unità geometria"
-                    value={
-                      [0.001, 0.01, 0.1, 1, 0.0254, 0.3048].includes(scale)
-                        ? scale
-                        : "custom"
-                    }
-                    onChange={(e) => {
-                      setScale(Number(e.target.value));
-                      setVerified(false);
-                    }}
-                  >
-                    <option value="custom" disabled>
-                      Scala da riferimento / non determinata
-                    </option>
-                    <option value={0.001}>Millimetri</option>
-                    <option value={0.01}>Centimetri</option>
-                    <option value={0.1}>Decimetri</option>
-                    <option value={1}>Metri</option>
-                    <option value={0.0254}>Pollici</option>
-                    <option value={0.3048}>Piedi</option>
-                  </select>
-                </label>
-                <label>
-                  Distanza reale tra punti (m)
-                  <input
-                    aria-label="Distanza reale di riferimento"
-                    inputMode="decimal"
-                    value={distance}
-                    onChange={(e) => setDistance(e.target.value)}
-                  />
-                </label>
-                <button
-                  className="bottone piccolo tenue"
-                  disabled={points.length !== 2}
-                  onClick={calibrate}
-                >
-                  Calibra scala
-                </button>
-                <p className={styles.notice}>
-                  {scale > 0
-                    ? `1 unità anteprima = ${scale.toPrecision(6)} m`
-                    : "Scala non ancora determinata."}
-                  {points.length === 2 &&
-                    scale > 0 &&
-                    ` Distanza: ${(Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y) * scale).toFixed(3)} m.`}
-                </p>
-                <label className={styles.row}>
-                  <input
-                    type="checkbox"
-                    checked={verified}
-                    disabled={scale <= 0}
-                    onChange={(e) => setVerified(e.target.checked)}
-                  />{" "}
-                  Ho verificato la scala su una misura reale
-                </label>
-                {convert && (
-                  <>
-                    <label>
-                      Spessore muri (m)
-                      <input
-                        aria-label="Spessore muri importati"
-                        inputMode="decimal"
-                        value={thickness}
-                        onChange={(e) => setThickness(e.target.value)}
-                      />
-                    </label>
-                    <label className={styles.row}>
-                      <input
-                        type="checkbox"
-                        checked={axisConfirmed}
-                        onChange={(e) => setAxisConfirmed(e.target.checked)}
-                      />{" "}
-                      Le geometrie selezionate rappresentano assi muro;
-                      eliminerò quote, bordi e doppie linee
-                    </label>
-                  </>
-                )}
-                <div className={styles.fields}>
-                  <label>
-                    Origine X (m)
-                    <input
-                      aria-label="Origine importazione X"
-                      inputMode="decimal"
-                      value={originX}
-                      onChange={(e) => setOriginX(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Origine Y (m)
-                    <input
-                      aria-label="Origine importazione Y"
-                      inputMode="decimal"
-                      value={originY}
-                      onChange={(e) => setOriginY(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <p className={styles.notice}>
-                  La conversione aggiunge solo i muri selezionati al piano
-                  attivo. I contorni chiusi generano stanze; correggere
-                  spessori, giunzioni e nomi nell&apos;editor. Controlla gli
-                  assi proposti dalle facce parallele e le aperture prima di
-                  importare.
-                </p>
+                  </details>
+                  <p className={styles.notice}>
+                    Verranno aggiunti al piano attivo solo i muri selezionati.
+                    Le stanze nascono dai contorni chiusi; spessori, giunzioni e
+                    nomi si correggono poi nell&apos;editor.
+                  </p>
+                </Step>
               </div>
-            </div>
-            <div className={styles.actions}>
-              <button className="bottone tenue" onClick={onClose}>
-                Annulla
-              </button>
-              <button
-                className="bottone"
-                disabled={
-                  !verified ||
-                  loading ||
-                  (convert && (!axisConfirmed || selected.length === 0)) ||
-                  (!plan.background && !convert)
-                }
-                onClick={finish}
-              >
-                {convert
-                  ? plan.analysis?.reconstructed
-                    ? "Importa planimetria 2D"
-                    : `Importa muri selezionati (${preparedImport?.walls.length ?? selected.length})`
-                  : "Importa sfondo calibrato"}
-              </button>
             </div>
           </>
         )}
