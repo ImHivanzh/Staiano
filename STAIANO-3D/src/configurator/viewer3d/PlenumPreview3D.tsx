@@ -19,6 +19,7 @@ import { formatNumber } from "@/utils/format";
 import {
   plenumLayout,
   layoutFromMachineGeometry,
+  portRotation,
   type PlenumLayout,
   type PlenumPort,
 } from "./plenum-layout";
@@ -122,7 +123,7 @@ function Camera({
 function Port({ port }: { port: PlenumPort }) {
   const radius = port.diameterM / 2;
   return (
-    <group position={port.position}>
+    <group position={port.position} rotation={portRotation(port)}>
       <mesh
         rotation={[Math.PI / 2, 0, 0]}
         position={[0, 0, port.collarLengthM / 2]}
@@ -172,16 +173,20 @@ function LabelProjection({
     for (const port of layout.ports) {
       const element = elements.current.get(port.branch.id);
       if (!element) continue;
+      const axis = new THREE.Vector3(
+        port.face === "right" ? 1 : port.face === "left" ? -1 : 0,
+        0,
+        port.face === "front" ? 1 : 0,
+      );
+      const center = new THREE.Vector3(...port.position);
       projected
-        .set(
-          port.position[0],
-          port.position[1] + port.diameterM / 2 + 0.035,
-          port.position[2] + port.collarLengthM,
-        )
+        .copy(center)
+        .addScaledVector(axis, port.collarLengthM)
+        .add(new THREE.Vector3(0, port.diameterM / 2 + 0.035, 0))
         .project(camera);
       element.style.transform = `translate(${((projected.x + 1) * size.width) / 2}px,${((1 - projected.y) * size.height) / 2}px) translate(-50%,-100%)`;
       element.style.visibility =
-        camera.position.z <= port.position[2] ||
+        camera.position.clone().sub(center).dot(axis) <= 0 ||
         projected.z < -1 ||
         projected.z > 1 ||
         Math.abs(projected.x) > 1 ||

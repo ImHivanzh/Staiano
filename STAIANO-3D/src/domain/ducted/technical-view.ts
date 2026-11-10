@@ -2,6 +2,7 @@ import type { Project } from "@/schemas/project";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { calculateSupplyPlenum } from "./plenum";
 import { placedPlenumGeometry } from "./placement";
+import { portAxis, portMouthMm } from "./machine-plenum";
 import { ductedMachineElevationM } from "./machine";
 
 type Vertex = [number, number, number];
@@ -149,25 +150,36 @@ export function plenumTechnicalDrawing(
     ...new Set(geometry.ports.map((port) => port.centerMm[1])),
   ].sort((a, b) => b - a);
   for (const port of geometry.ports) {
-    const [x, y, z] = port.centerMm;
-    const ring = (at: number) =>
-      Array.from({ length: 33 }, (_, i): Vertex => [
-        x + (Math.cos((i * Math.PI) / 16) * port.diameterMm) / 2,
-        y + (Math.sin((i * Math.PI) / 16) * port.diameterMm) / 2,
-        at,
-      ]);
-    const back = ring(z),
-      front = ring(z + port.collarLengthMm);
+    const y = port.centerMm[1];
+    const axis = portAxis(port);
+    // Ring in the face plane, offset `along` the collar axis.
+    const ring = (along: number) =>
+      Array.from({ length: 33 }, (_, i): Vertex => {
+        const u = (Math.cos((i * Math.PI) / 16) * port.diameterMm) / 2,
+          v = (Math.sin((i * Math.PI) / 16) * port.diameterMm) / 2;
+        return [
+          port.centerMm[0] + axis[0] * along + (axis[0] ? 0 : u),
+          y + v,
+          port.centerMm[2] + axis[2] * along + (axis[0] ? u : 0),
+        ];
+      });
+    const back = ring(0),
+      front = ring(port.collarLengthMm);
+    const mouth = portMouthMm(port);
     for (let i = 0; i < 32; i += 4)
       polygon([back[i], back[i + 4], front[i + 4], front[i]], "#dce8ec");
     polygon(front, "#eef5f7");
     lines.push(back.map(projectVertex), front.map(projectVertex));
-    const outlet = projectVertex([x, y, z + port.collarLengthMm]);
+    const outlet = projectVertex(mouth);
     // Top projection collapses vertical rows: separate their numbered callouts.
     const labelPoint: XY =
       view === "top"
         ? [outlet[0], outlet[1] - 55 - portRows.indexOf(y) * 45]
-        : projectVertex([x, y, z + port.collarLengthMm + 5]);
+        : projectVertex([
+            mouth[0] + axis[0] * 5,
+            mouth[1],
+            mouth[2] + axis[2] * 5,
+          ]);
     if (view === "top") lines.push([outlet, labelPoint]);
     labels.push({ point: labelPoint, text: String(port.number) });
   }

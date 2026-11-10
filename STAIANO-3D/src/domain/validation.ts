@@ -1007,8 +1007,16 @@ export function validateProject(p: Project): Check[] {
     if (
       geometry?.ports.some(
         (port) =>
-          Math.abs(port.centerMm[0]) + port.diameterMm / 2 >
-            plenum.widthMm / 2 ||
+          (port.face && port.face !== "front"
+            ? Math.abs(
+                port.centerMm[2] -
+                  (geometry.transitionDepthMm ?? 0) -
+                  (geometry.boxDepthMm ?? 0) / 2,
+              ) +
+                port.diameterMm / 2 >
+              (geometry.boxDepthMm ?? 0) / 2
+            : Math.abs(port.centerMm[0]) + port.diameterMm / 2 >
+              plenum.widthMm / 2) ||
           Math.abs(port.centerMm[1]) + port.diameterMm / 2 >
             plenum.heightMm / 2,
       ) ||

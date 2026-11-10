@@ -231,7 +231,18 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
     totalDepthMm: plenum.depthMm,
     ports: calculated.ports.map((port) => ({
       ...port,
-      centerMm: [port.centerMm[0], port.centerMm[1], transition + boxDepth] as [
+      centerMm: (port.face && port.face !== "front"
+        ? // Side collar: same offset from the box middle, on the saved side wall.
+          [
+            ((port.face === "right" ? 1 : -1) * plenum.widthMm) / 2,
+            port.centerMm[1],
+            transition +
+              boxDepth / 2 +
+              port.centerMm[2] -
+              (calculated.transitionDepthMm ?? 0) -
+              (calculated.boxDepthMm ?? 0) / 2,
+          ]
+        : [port.centerMm[0], port.centerMm[1], transition + boxDepth]) as [
         number,
         number,
         number,

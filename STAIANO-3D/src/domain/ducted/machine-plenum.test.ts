@@ -4,7 +4,7 @@ import {
   hvacCatalogAtVersion,
   hvacDischargeConnection,
 } from "@/domain/catalogs/hvac";
-import { machinePlenumGeometry } from "./machine-plenum";
+import { machinePlenumGeometry, portMouthMm } from "./machine-plenum";
 import type { PlenumBranch } from "./plenum";
 function branch(
   id: string,
@@ -86,9 +86,13 @@ describe("raccordi macchina e plenum su misura", () => {
       const g = machinePlenumGeometry(branches, machine);
       expect(g.status).toBe("proposed");
       expect(g.ports).toHaveLength(17);
+      const edge = g.settings.edgeClearanceMm;
+      // Face-plane coordinate across the collar: X on the front, Z on the sides.
+      const across = (p: (typeof g.ports)[number]) =>
+        p.face ? p.centerMm[2] - g.transitionDepthMm! - g.boxDepthMm! / 2 : p.centerMm[0];
       for (const p of g.ports) {
-        expect(Math.abs(p.centerMm[0]) + p.diameterMm / 2).toBeLessThanOrEqual(
-          g.bodyWidthMm! / 2 - g.settings.edgeClearanceMm + 1e-7,
+        expect(Math.abs(across(p)) + p.diameterMm / 2).toBeLessThanOrEqual(
+          (p.face ? g.boxDepthMm! : g.bodyWidthMm!) / 2 - edge + 1e-7,
         );
         expect(Math.abs(p.centerMm[1]) + p.diameterMm / 2).toBeLessThanOrEqual(
           g.bodyHeightMm! / 2 - g.settings.edgeClearanceMm + 1e-7,
@@ -98,9 +102,10 @@ describe("raccordi macchina e plenum su misura", () => {
         for (let j = i + 1; j < g.ports.length; j++) {
           const a = g.ports[i],
             b = g.ports[j];
+          if (a.face !== b.face) continue;
           expect(
             Math.hypot(
-              a.centerMm[0] - b.centerMm[0],
+              across(a) - across(b),
               a.centerMm[1] - b.centerMm[1],
             ),
           ).toBeGreaterThanOrEqual(
@@ -122,12 +127,42 @@ describe("raccordi macchina e plenum su misura", () => {
   it("cambia larghezza e numero file mantenendo diametri dei terminali", () => {
     const m = hvacCatalog.products[0],
       branches = Array.from({ length: 8 }, (_, i) => branch(String(i), 145));
-    const narrow = machinePlenumGeometry(branches, m),
+    const narrow = machinePlenumGeometry(branches, m, { faceWidthMm: 900 }),
       wide = machinePlenumGeometry(branches, m, { faceWidthMm: 1500 });
     expect(narrow.rows).toBeGreaterThan(wide.rows);
+    // Default: stacchi in linea sulla faccia, mai impilati.
+    expect(machinePlenumGeometry(branches, m).rows).toBe(1);
     expect(narrow.ports.map((p) => p.diameterMm)).toEqual(
       wide.ports.map((p) => p.diameterMm),
     );
+  });
+  it("mette gli stacchi in eccesso sui lati, non impilati", () => {
+    const m = hvacCatalog.products[0],
+      branches = Array.from({ length: 4 }, (_, i) => branch(String(i), 300));
+    const g = machinePlenumGeometry(branches, m);
+    expect(g.rows).toBe(1);
+    expect(g.ports.map((p) => p.face ?? "front")).toEqual([
+      "front",
+      "front",
+      "right",
+      "left",
+    ]);
+    const box = [g.transitionDepthMm!, g.transitionDepthMm! + g.boxDepthMm!];
+    for (const port of g.ports.filter((p) => p.face)) {
+      expect(Math.abs(port.centerMm[0])).toBe(g.bodyWidthMm! / 2);
+      expect(port.centerMm[2] - port.diameterMm / 2).toBeGreaterThanOrEqual(box[0]);
+      expect(port.centerMm[2] + port.diameterMm / 2).toBeLessThanOrEqual(box[1]);
+      expect(port.diameterMm).toBeLessThanOrEqual(g.bodyHeightMm!);
+    }
+    expect(portMouthMm(g.ports[2])[0]).toBe(
+      g.bodyWidthMm! / 2 + g.settings.collarLengthMm,
+    );
+    // Larghezza scelta dall'operatore: comportamento a file invariato.
+    expect(
+      machinePlenumGeometry(branches, m, { faceWidthMm: 700 }).ports.every(
+        (p) => !p.face,
+      ),
+    ).toBe(true);
     expect(
       machinePlenumGeometry(branches, m, { faceWidthMm: 300 }).status,
     ).toBe("unavailable");

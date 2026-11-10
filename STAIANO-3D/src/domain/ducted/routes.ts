@@ -38,8 +38,12 @@ import {
   type PlenumConnectionSide,
 } from "./attached-plenums";
 import { connectTerminalOnPlan } from "./graphic-installation";
+import { portMouthMm, type MachinePlenumPort } from "./machine-plenum";
 
 export type RoutePoint = Point & { elevationM: number };
+
+const portMouthM = (port: MachinePlenumPort) =>
+  portMouthMm(port).map((v) => v / 1000) as [number, number, number];
 
 /**
  * Abbina gli stacchi per posizione, non per indice: se i due corpi si guardano
@@ -89,11 +93,7 @@ function machineStarts(
     placedPlenumGeometry(project, plenum)
       ?.ports.filter((p) => p.branch.terminalIds.includes(terminalId))
       .map((port) =>
-        plenumLocalToPlan(plenum, [
-          port.centerMm[0] / 1000,
-          port.centerMm[1] / 1000,
-          (port.centerMm[2] + port.collarLengthMm) / 1000,
-        ]),
+        plenumLocalToPlan(plenum, portMouthM(port)),
       ) ?? []
   );
 }
@@ -159,8 +159,22 @@ function flexibleCollarLeads(
   if (!source || !target) return null;
   // Leave both collars straight before bending, so the hose cannot cut through either body.
   const lead = Math.max(0.1, (leadMultiplier * diameterMm) / 1000);
-  const sourceSide = placedPlenumGeometry(project, source)
-    ? "front"
+  const sourceGeometry = placedPlenumGeometry(project, source);
+  // The hose leaves along the face of the machine-plenum collar it starts from.
+  const sourceSide: PlenumConnectionSide = sourceGeometry
+    ? (sourceGeometry.ports
+        .map((port) => {
+          const mouth = plenumLocalToPlan(source, portMouthM(port));
+          return {
+            face: port.face ?? "front",
+            distance: Math.hypot(
+              mouth.x - start.x,
+              mouth.y - start.y,
+              mouth.elevationM - start.elevationM,
+            ),
+          };
+        })
+        .sort((a, b) => a.distance - b.distance)[0]?.face ?? "front")
     : plenumConnectionSide(project, source, targetPortIndex);
   const targetSide = plenumConnectionSide(project, target, targetPortIndex);
   const from = collarLead(start, source, sourceSide, lead);
@@ -620,11 +634,7 @@ export function ductRoute(
     const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
     const port = geometry?.ports.find((p) => p.branch.id === duct.branchId);
     if (!terminal || !port) return [];
-    const start = plenumLocalToPlan(plenum, [
-      port.centerMm[0] / 1000,
-      port.centerMm[1] / 1000,
-      (port.centerMm[2] + port.collarLengthMm) / 1000,
-    ]);
+    const start = plenumLocalToPlan(plenum, portMouthM(port));
     const terminalBody = terminalPlenum(project, terminal);
     const targetIndex = port.branch.terminalPortIndex ?? 0;
     const end = terminalBody

@@ -40,7 +40,28 @@ export type MachinePlenumPort = {
   collarLengthMm: number;
   /** Origin is centre of machine outlet; +Z follows discharge. */
   centerMm: [number, number, number];
+  /** Faccia del plenum da cui esce il collare; assente = frontale. +X = destra. */
+  face?: "front" | "left" | "right";
 };
+
+/** Asse uscente del collare nelle coordinate locali del plenum. */
+export function portAxis(port: Pick<MachinePlenumPort, "face">) {
+  return port.face === "right"
+    ? ([1, 0, 0] as const)
+    : port.face === "left"
+      ? ([-1, 0, 0] as const)
+      : ([0, 0, 1] as const);
+}
+
+/** Bocca del collare (centro + collare lungo l'asse della faccia), mm locali. */
+export function portMouthMm(
+  port: Pick<MachinePlenumPort, "face" | "centerMm" | "collarLengthMm">,
+): [number, number, number] {
+  const axis = portAxis(port);
+  return port.centerMm.map(
+    (value, i) => value + axis[i] * port.collarLengthMm,
+  ) as [number, number, number];
+}
 export type MachinePlenumGeometry = {
   machineModel: string | null;
   status: "proposed" | "pending" | "unavailable";
@@ -202,22 +223,38 @@ export function machinePlenumGeometry(
     return result;
   }
   const width = roundUp10(settings.faceWidthMm ?? minimumWidth);
+  const fits = (row: typeof valid, diameterMm: number) =>
+    row.reduce((sum, p) => sum + p.diameterMm, 0) +
+      gap * row.length +
+      diameterMm <=
+    width - edge * 2;
   // Pack actual unequal diameters; changing count never silently changes a diameter.
   const rows: (typeof valid)[] = [];
+  // Default: one front row as wide as the machine, overflow alternates right/left
+  // sides. A face width chosen by the operator keeps the stacked rows.
+  const sides: Record<"right" | "left", typeof valid> = { right: [], left: [] };
   for (const port of valid) {
     const row = rows.at(-1);
-    const occupied = row?.reduce((sum, p) => sum + p.diameterMm, 0) ?? 0;
-    if (
-      !row ||
-      occupied + gap * row.length + port.diameterMm > width - edge * 2
-    )
-      rows.push([port]);
+    if (settings.faceWidthMm === null && row && !fits(row, port.diameterMm)) {
+      const overflow = sides.right.length + sides.left.length;
+      sides[overflow % 2 ? "left" : "right"].push(port);
+    } else if (!row || !fits(row, port.diameterMm)) rows.push([port]);
     else row.push(port);
   }
+  const columnLength = (column: typeof valid) =>
+    column.reduce((sum, p) => sum + p.diameterMm, 0) +
+    gap * Math.max(0, column.length - 1) +
+    edge * 2;
   const heights = rows.map((row) => Math.max(...row.map((p) => p.diameterMm)));
   const requiredHeight =
     heights.reduce((a, b) => a + b, 0) + gap * (rows.length - 1) + edge * 2;
-  const height = roundUp10(Math.max(inlet.connectionHeightMm, requiredHeight));
+  const height = roundUp10(
+    Math.max(
+      inlet.connectionHeightMm,
+      requiredHeight,
+      ...[...sides.right, ...sides.left].map((p) => p.diameterMm + edge * 2),
+    ),
+  );
   const transition = roundUp10(
     Math.max(
       (width - inlet.connectionWidthMm) / 2,
@@ -228,6 +265,8 @@ export function machinePlenumGeometry(
     Math.max(
       settings.minimumBoxDepthMm,
       Math.max(...valid.map((p) => p.diameterMm)),
+      columnLength(sides.right),
+      columnLength(sides.left),
     ),
   );
   const packedHeight = requiredHeight - edge * 2;
@@ -247,6 +286,25 @@ export function machinePlenumGeometry(
     }
     top -= heights[index] + gap;
   });
+  for (const face of ["right", "left"] as const) {
+    const column = sides[face];
+    // Side collars sit at mid height, spread along the box from the front back.
+    let z = transition + depth / 2 + (columnLength(column) - edge * 2) / 2;
+    for (const port of column) {
+      result.ports.push({
+        ...port,
+        face,
+        collarLengthMm: settings.collarLengthMm,
+        centerMm: [
+          ((face === "right" ? 1 : -1) * width) / 2,
+          0,
+          z - port.diameterMm / 2,
+        ],
+      });
+      z -= port.diameterMm + gap;
+    }
+  }
+  result.ports.sort((a, b) => a.number - b.number);
   result.bodyWidthMm = width;
   result.bodyHeightMm = height;
   result.transitionDepthMm = transition;

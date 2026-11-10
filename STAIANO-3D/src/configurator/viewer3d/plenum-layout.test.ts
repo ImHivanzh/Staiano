@@ -40,6 +40,7 @@ describe("schema metrico del plenum specifico macchina", () => {
     const l = plenumLayout(
       Array.from({ length: 9 }, (_, i) => branch(String(i), i % 2 ? 198 : 145)),
       machine,
+      { faceWidthMm: 900 },
     );
     expect(l.rows).toBeGreaterThan(1);
     for (const p of l.ports) {

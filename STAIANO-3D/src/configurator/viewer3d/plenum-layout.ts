@@ -11,7 +11,11 @@ export type PlenumPort = {
   diameterM: number;
   collarLengthM: number;
   position: [number, number, number];
+  face: "front" | "left" | "right";
 };
+/** Rotates a collar modelled along +Z onto its plenum face (+X = right). */
+export const portRotation = (port: Pick<PlenumPort, "face">) =>
+  [0, port.face === "right" ? Math.PI / 2 : port.face === "left" ? -Math.PI / 2 : 0, 0] as [number, number, number];
 export type PlenumLayout = {
   ports: PlenumPort[];
   /** Full custom body bounds, including taper; metres. */
@@ -33,6 +37,7 @@ export function layoutFromMachineGeometry(
       diameterM: port.diameterMm / 1000,
       collarLengthM: port.collarLengthMm / 1000,
       position: port.centerMm.map((v) => v / 1000) as [number, number, number],
+      face: port.face ?? "front",
     })),
     body: [
       (geometry.bodyWidthMm ?? 0) / 1000,

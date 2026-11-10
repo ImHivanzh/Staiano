@@ -14,7 +14,7 @@ import {
 import { trapezoidalNeckMm, isTrapezoidalPlenumFamily } from "@/domain/air-terminals/trapezoidal-plenum";
 import { trapezoidalPlenumPieces } from "./trapezoidal-plenum-shell";
 import { plenumTransitionGeometry } from "./plenum-transition";
-import { layoutFromMachineGeometry, type PlenumLayout } from "./plenum-layout";
+import { layoutFromMachineGeometry, portRotation, type PlenumLayout } from "./plenum-layout";
 import { DuctedMachineBody } from "./DuctedMachineBody";
 import { pillarSpanM } from "@/domain/geometry/pillars";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
@@ -69,19 +69,26 @@ function TrapezoidalPlenumShell({ plenum, mounting, neckMm, ports, green, select
 export function MachinePlenumShell({ layout, selected }: { layout: PlenumLayout; selected: boolean }) {
   const [w, h] = layout.body;
   const depth = layout.boxDepthM;
-  const face = useMemo(() => plenumFaceGeometry(w, h, layout.ports.map((port) => ({
+  const face = useMemo(() => plenumFaceGeometry(w, h, layout.ports.filter((port) => port.face === "front").map((port) => ({
     x: port.position[0], y: port.position[1], radius: port.diameterM / 2,
   }))), [w, h, layout.ports]);
-  useEffect(() => () => face.dispose(), [face]);
+  // Side walls: rotated ±90° about Y, so wall-local x runs along the box depth.
+  const walls = useMemo(() => ([-1, 1] as const).map((side) => plenumFaceGeometry(depth, h, layout.ports
+    .filter((port) => port.face === (side > 0 ? "right" : "left"))
+    .map((port) => ({
+      x: -side * (port.position[2] - layout.transitionDepthM - depth / 2),
+      y: port.position[1],
+      radius: port.diameterM / 2,
+    })))), [depth, h, layout.ports, layout.transitionDepthM]);
+  useEffect(() => () => { face.dispose(); for (const wall of walls) wall.dispose(); }, [face, walls]);
   const color = selected ? "#67c8de" : "#aebdc0";
   return <group position={[0, 0, layout.transitionDepthM]}>
     <mesh geometry={face} position={[0, 0, depth]} castShadow receiveShadow>
       <meshStandardMaterial color={color} metalness={.65} roughness={.4} side={THREE.DoubleSide} />
     </mesh>
-    {[-1, 1].map((side) => <group key={side}>
-      <mesh position={[side * w / 2, 0, depth / 2]}>
-        <boxGeometry args={[.0015, h, depth]} />
-        <meshStandardMaterial color={color} metalness={.65} roughness={.4} />
+    {([-1, 1] as const).map((side, i) => <group key={side}>
+      <mesh geometry={walls[i]} position={[side * w / 2, 0, depth / 2]} rotation={[0, side * Math.PI / 2, 0]}>
+        <meshStandardMaterial color={color} metalness={.65} roughness={.4} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, side * h / 2, depth / 2]}>
         <boxGeometry args={[w, .0015, depth]} />
@@ -176,7 +183,7 @@ export function PlenumBody({
       )}
       <MachinePlenumShell layout={layout} selected={selected} />
       {layout.ports.map((port) => (
-        <group key={port.branch.id} position={port.position}>
+        <group key={port.branch.id} position={port.position} rotation={portRotation(port)}>
           <mesh
             position={[0, 0, port.collarLengthM / 2]}
             rotation={[Math.PI / 2, 0, 0]}

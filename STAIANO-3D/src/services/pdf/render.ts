@@ -2310,7 +2310,7 @@ export async function renderDossierPdf(
             "Diametro / collare mm",
           ],
           actualGeometry.ports.map((port) => [
-            `${port.number}`,
+            `${port.number}${port.face === "right" ? " · lato dx" : port.face === "left" ? " · lato sx" : ""}`,
             port.branch.terminalIds
               .map((id) => data.codes.get(id) ?? id)
               .join(", "),
