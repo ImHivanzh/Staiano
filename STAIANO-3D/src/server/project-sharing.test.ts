@@ -82,7 +82,7 @@ it("reads the last committed snapshot during a write without locking or rewritin
   } finally {
     release();
     await writer;
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 it("serializes concurrent transactions and rolls back failed mutations durably", async () => {
@@ -108,7 +108,7 @@ it("serializes concurrent transactions and rolls back failed mutations durably",
     ).rejects.toThrow("abort");
     expect(JSON.parse(await readFile(file, "utf8")).test.revision).toBe(7);
   } finally {
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 it("limita il registro audit alle voci più recenti", () => {
@@ -130,6 +130,6 @@ it("recupera un lock abbandonato anche se il PID è stato riassegnato a un proce
     await utimes(`${file}.lock`, old, old);
     await expect(sharedTransaction(() => "ok", file)).resolves.toBe("ok");
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
