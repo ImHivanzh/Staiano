@@ -26,6 +26,10 @@
   pointer-events: none;
   overflow: hidden;
 }
+/* Con gli strumenti di modellazione attivi i clic arrivano alla scena, non alle etichette. */
+.sceneLabels.sketching .roomLabel {
+  pointer-events: none;
+}
 .sceneLabels .roomLabel {
   position: absolute;
   left: 0;

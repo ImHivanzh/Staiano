@@ -28,6 +28,7 @@ import {
   Eye,
   EyeSlash,
   MagnifyingGlassPlus,
+  Pencil,
   Power,
   PlusCircle,
   ThermometerHot,
@@ -38,6 +39,9 @@ import {
   Stack,
 } from "@phosphor-icons/react";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
+import { SketchScene } from "../sketch/SketchScene";
+import { SketchToolbar } from "../sketch/SketchToolbar";
+import { useSketchStore } from "@/stores/sketch-store";
 import { useProjectStore } from "@/stores/project-store";
 import { EquipmentIcon } from "../EquipmentIcon";
 import { bounds } from "@/domain/geometry/primitives";
@@ -915,6 +919,11 @@ export default function Viewer3D({
     }
   }
   const floorName = p?.floors.find((f) => f.id === activeFloorId)?.name ?? "";
+  const sketchOn = useSketchStore((s) => s.active);
+  const sketchTool = useSketchStore((s) => s.session.tool);
+  const sketchActive = sketchOn && !readOnly && !editFlexible;
+  // Uscendo dalla vista 3D gli strumenti si spengono: il gesto in corso non sopravvive.
+  useEffect(() => () => useSketchStore.getState().setActive(false), []);
   const unknownWindows =
     p?.openings.filter(
       (o) =>
@@ -928,16 +937,24 @@ export default function Viewer3D({
       className={`area-editor vista-3d ${styles.viewer} ${presentation ? styles.presentation : ""} ${readOnly ? styles.customer : ""}`}
       data-testid="viewer-3d"
     >
-      {!walls.length ? (
+      {!walls.length && !(p?.solids?.length || sketchActive) ? (
         <div className={styles.empty}>
           <strong>Il tuo progetto in tre dimensioni</strong>
           <span>
             Disegna i muri o crea una stanza per costruire il modello.
           </span>
           {!readOnly && (
-            <button className="bottone" onClick={() => setView("2d")}>
-              Disegna in 2D
-            </button>
+            <>
+              <button className="bottone" onClick={() => setView("2d")}>
+                Disegna in 2D
+              </button>
+              <button
+                className="bottone"
+                onClick={() => useSketchStore.getState().setActive(true)}
+              >
+                Modella liberamente
+              </button>
+            </>
           )}
         </div>
       ) : (
@@ -973,6 +990,16 @@ export default function Viewer3D({
                     ))}
                   </div>
                 </details>
+              )}
+              {!presentation && (
+                <button
+                  className="bottone"
+                  aria-pressed={sketchActive}
+                  data-testid="sketch-toggle"
+                  onClick={() => useSketchStore.getState().setActive(!sketchActive)}
+                >
+                  <Pencil size={18} aria-hidden="true" /> Modella
+                </button>
               )}
               <details className={styles.settings} name="viewer-menus">
                 <summary>
@@ -1774,7 +1801,9 @@ export default function Viewer3D({
                       gapSize={0.04}
                     />
                   )}
+                <SketchScene readOnly={readOnly || presentation} />
                 <CameraRig
+                  sketch={sketchActive ? sketchTool : undefined}
                   sync={
                     p
                       ? {
@@ -1825,10 +1854,13 @@ export default function Viewer3D({
                 )}
               </Canvas>
             </WebGLError>
+            {sketchActive && !presentation && <SketchToolbar />}
             {dragGuide && (
               <output className={styles.dragGuide}>{dragGuide}</output>
             )}
-            <div className={styles.sceneLabels}>
+            <div
+              className={`${styles.sceneLabels} ${sketchActive ? styles.sketching : ""}`}
+            >
               {labels &&
                 rooms.map((room) => (
                   <button

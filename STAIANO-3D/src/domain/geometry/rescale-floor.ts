@@ -102,6 +102,26 @@ export function rescaleFloor(
     pillars: project.pillars?.map((c) =>
       c.floorId === floorId ? { ...c, position: transform(c.position) } : c,
     ),
+    solids: project.solids?.map((o) =>
+      o.floorId === floorId
+        ? {
+            ...o,
+            profile: o.profile.map(transform),
+            holes: o.holes?.map((hole) => hole.map(transform)),
+            baseZ: o.baseZ * factor,
+            heightM: o.heightM * factor,
+          }
+        : o,
+    ),
+    sketchLines: project.sketchLines?.map((l) =>
+      l.floorId === floorId
+        ? {
+            ...l,
+            start: { ...transform(l.start), z: l.start.z * factor },
+            end: { ...transform(l.end), z: l.end.z * factor },
+          }
+        : l,
+    ),
     plenums: project.plenums.map((pl) =>
       pl.floorId === floorId ? { ...pl, position: transform(pl.position) } : pl,
     ),

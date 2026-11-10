@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   rooms: "Stanze",
   openings: "Porte e finestre",
   pillars: "Pilastri",
+  solids: "Volumi di modellazione",
   installations: "Installazioni",
   hvacSystems: "Impianti",
   airTerminals: "Bocchette",

@@ -38,6 +38,7 @@ export function CameraRig({
   sync,
   interiorRoom,
   preserveView = false,
+  sketch,
 }: {
   frame: SceneFrame;
   top: boolean;
@@ -57,6 +58,8 @@ export function CameraRig({
   sync?: { projectId: string; floorId: string; follow: boolean };
   interiorRoom?: Room;
   preserveView?: boolean;
+  /** Strumento di modellazione attivo: il tasto sinistro è suo, la vista si governa col centrale e il destro. */
+  sketch?: string;
 }) {
   const { camera, size, invalidate } = useThree();
   const controls = useRef<OrbitControlsImpl>(null);
@@ -421,6 +424,15 @@ export function CameraRig({
         interiorRoom || underside || orbit ? Math.PI * 0.85 : Math.PI / 2 - 0.03
       }
       screenSpacePanning
+      mouseButtons={
+        sketch
+          ? {
+              LEFT: sketch === "pan" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+              MIDDLE: THREE.MOUSE.ROTATE,
+              RIGHT: THREE.MOUSE.PAN,
+            }
+          : undefined
+      }
     />
   );
 }

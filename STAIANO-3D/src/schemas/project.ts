@@ -308,6 +308,23 @@ export const pillarSchema = z.object({
   locked: z.boolean().default(false),
 });
 export type Pillar = z.infer<typeof pillarSchema>;
+/** Volume di modellazione libera (strumenti tipo SketchUp): profilo piano estruso da `baseZ`; altezza 0 = faccia piana. */
+export const solidSchema = z.object({
+  id,
+  floorId: id,
+  profile: z.array(pointSchema).min(3).max(256),
+  holes: z.array(z.array(pointSchema).min(3).max(256)).max(32).optional(),
+  baseZ: finite.min(-100).max(1000),
+  heightM: finite.min(0).max(1000),
+});
+export type Solid = z.infer<typeof solidSchema>;
+export const sketchLineSchema = z.object({
+  id,
+  floorId: id,
+  start: pointSchema.extend({ z: finite.min(-100).max(1000) }),
+  end: pointSchema.extend({ z: finite.min(-100).max(1000) }),
+});
+export type SketchLine = z.infer<typeof sketchLineSchema>;
 export const ductSchema = z.object({
   id,
   systemId: id,
@@ -452,6 +469,8 @@ export const projectSchema = z
       .optional(),
     plenums: z.array(plenumSchema).max(1000).default([]),
     pillars: z.array(pillarSchema).max(2000).optional(),
+    solids: z.array(solidSchema).max(5000).optional(),
+    sketchLines: z.array(sketchLineSchema).max(20000).optional(),
     ducts: z.array(ductSchema).max(5000).optional(),
     hydronicSystems: z
       .array(
@@ -602,6 +621,8 @@ export const projectSchema = z
       p.airTerminals,
       p.plenums,
       p.pillars ?? [],
+      p.solids ?? [],
+      p.sketchLines ?? [],
       p.ducts ?? [],
       p.hydronicSystems ?? [],
       p.hydronicSystems?.map((s) => s.outdoorUnit) ?? [],
@@ -717,6 +738,8 @@ export const projectSchema = z
       ...p.airTerminals,
       ...p.plenums,
       ...(p.pillars ?? []),
+      ...(p.solids ?? []),
+      ...(p.sketchLines ?? []),
       ...p.sourceFilesMetadata,
     ])
       if (!floors.has(e.floorId))
