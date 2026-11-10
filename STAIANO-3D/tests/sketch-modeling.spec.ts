@@ -28,10 +28,13 @@ test("modellazione libera: rettangolo, tira/spingi con misura digitata, annulla"
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(project)),
   });
+  // La modellazione vive solo nella vista ibrida, accanto alla pianta con la posa delle macchine.
   await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.getByTestId("sketch-toggle")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ibrida", exact: true }).click();
+  await expect(page.getByTestId("hybrid-view").locator("svg").first()).toBeVisible();
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.waitForTimeout(2000);
-  await page.getByTestId("sketch-toggle").click();
   await page.waitForTimeout(1500);
   await expect(page.getByTestId("sketch-palette")).toBeVisible();
 

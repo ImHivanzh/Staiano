@@ -290,7 +290,9 @@ export function Configurator() {
   const activeProjectKey = s.project?.id;
   useEffect(() => {
     if (ready)
-      void deleteTemporaryProjects(repository, activeProjectKey).catch(() => {});
+      void deleteTemporaryProjects(repository, activeProjectKey).catch(
+        () => {},
+      );
   }, [ready, activeProjectKey]);
   useEffect(() => {
     const unsub = useProjectStore.subscribe((state, previous) => {
@@ -462,7 +464,7 @@ export function Configurator() {
         e.preventDefault();
         store.setTool(tool.id);
       }
-      if (e.key.toLowerCase() === "r" && store.view === "2d") {
+      if (e.key.toLowerCase() === "r" && store.view !== "3d") {
         e.preventDefault();
         store.setTool("select");
         useProjectStore.setState({ planPlacementTool: "select" });
@@ -862,9 +864,12 @@ export function Configurator() {
           )),
     );
   const propertySelection = p ? selectionWithProperties(p, s.selection) : [];
-  const inspectorAvailable =
-    propertySelection.length > 0 && !ductedSelection;
-  const showInspector = inspectorOpen && s.view === "2d" && inspectorAvailable;
+  const inspectorAvailable = propertySelection.length > 0 && !ductedSelection;
+  const closeFlexible = () => {
+    setFlexibleOpen(false);
+    s.select(null);
+  };
+  const showInspector = inspectorOpen && s.view !== "3d" && inspectorAvailable;
   const ActiveDrawingIcon =
     tools.find((tool) => tool.id === s.tool && tool.id !== "select")?.icon ??
     PencilSimple;
@@ -926,6 +931,20 @@ export function Configurator() {
         </button>
       </div>
     </details>
+  );
+  // Stessa pianta con strumenti di posa nella vista 2D e nella vista ibrida.
+  const planView = !p ? null : rooms.length > 0 ? (
+    <GraphicalDuctedConfigurator
+      key={`${p.id}-${s.activeFloorId}`}
+      project={p}
+      room={rooms[0]}
+      mainPlan
+      drawingTools={drawingTools}
+      editFlexible={flexibleOpen}
+      onCloseFlexible={closeFlexible}
+    />
+  ) : (
+    <Editor2D key={`${p.id}-${s.activeFloorId}`} />
   );
   return (
     <div
@@ -1916,7 +1935,7 @@ export function Configurator() {
           <main
             className={`configuratore ${showInspector ? "" : "inspector-chiuso"} ${s.view === "3d" ? "modo-3d" : ""}`}
           >
-            {s.view === "2d" && !s.installationPlanId && rooms.length === 0 && (
+            {s.view !== "3d" && !s.installationPlanId && rooms.length === 0 && (
               <div className="barra-strumenti">{drawingTools}</div>
             )}
             {!s.installationPlanId && (
@@ -1957,9 +1976,11 @@ export function Configurator() {
                   </div>
                   <strong>{floor?.name}</strong>
                   <span>
-                    {s.view === "3d"
-                      ? "Ambienti e impianti"
-                      : "Planimetria in metri"}
+                    {s.view === "ibrida"
+                      ? "Pianta e modello 3D"
+                      : s.view === "3d"
+                        ? "Ambienti e impianti"
+                        : "Planimetria in metri"}
                   </span>
                 </div>
                 <div className="opzioni-vista">
@@ -2123,7 +2144,7 @@ export function Configurator() {
                       </button>
                     </div>
                   </details>
-                  {s.view === "2d" && (
+                  {s.view !== "3d" && (
                     <details className="menu-progetto" name="workspace-menus">
                       <summary className="bottone piccolo">Opzioni 2D</summary>
                       <div className="comandi-progetto">
@@ -2225,8 +2246,17 @@ export function Configurator() {
                       <Cube />
                       3D
                     </button>
+                    <button
+                      aria-pressed={s.view === "ibrida"}
+                      className={s.view === "ibrida" ? "attivo" : ""}
+                      title="Pianta con posa delle macchine accanto al 3D con modellazione libera"
+                      onClick={() => s.setView("ibrida")}
+                    >
+                      <PencilRuler />
+                      Ibrida
+                    </button>
                   </div>
-                  {s.view === "2d" && (
+                  {s.view !== "3d" && (
                     <button
                       className={`bottone piccolo ${showInspector ? "chiara" : "tenue"}`}
                       aria-label="Mostra proprietà"
@@ -2249,30 +2279,21 @@ export function Configurator() {
               </div>
             )}
             <div className="spazio-progetto">
-              {s.view === "2d" ? (
-                rooms.length > 0 ? (
-                  <GraphicalDuctedConfigurator
-                    key={`${p.id}-${s.activeFloorId}`}
-                    project={p}
-                    room={rooms[0]}
-                    mainPlan
-                    drawingTools={drawingTools}
+              {s.view === "ibrida" ? (
+                <div className="vista-ibrida" data-testid="hybrid-view">
+                  {planView}
+                  <Viewer3D
+                    hybrid
                     editFlexible={flexibleOpen}
-                    onCloseFlexible={() => {
-                      setFlexibleOpen(false);
-                      s.select(null);
-                    }}
+                    onCloseFlexible={closeFlexible}
                   />
-                ) : (
-                  <Editor2D key={`${p.id}-${s.activeFloorId}`} />
-                )
+                </div>
+              ) : s.view === "2d" ? (
+                planView
               ) : (
                 <Viewer3D
                   editFlexible={flexibleOpen}
-                  onCloseFlexible={() => {
-                    setFlexibleOpen(false);
-                    s.select(null);
-                  }}
+                  onCloseFlexible={closeFlexible}
                 />
               )}
               <div
@@ -2477,7 +2498,7 @@ export function Configurator() {
           onImport={acceptPlan}
         />
       )}
-      {s.view === "2d" && <PillarDialog />}
+      {s.view !== "3d" && <PillarDialog />}
       {newDialog && (
         <div className="sfondo-dialogo">
           <section
@@ -2506,7 +2527,11 @@ export function Configurator() {
                   ) === "import"
                     ? "import"
                     : "manual";
-                void newProject(mode, String(data.get("name")), data.get("temporary") === "on");
+                void newProject(
+                  mode,
+                  String(data.get("name")),
+                  data.get("temporary") === "on",
+                );
               }}
             >
               <label className="campo">

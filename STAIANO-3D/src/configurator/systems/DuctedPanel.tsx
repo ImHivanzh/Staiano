@@ -22,7 +22,8 @@ export function DuctedPanel({
       <button
         className="bottone pieno"
         onClick={() => {
-          useProjectStore.getState().setView("2d");
+          if (useProjectStore.getState().view === "3d")
+            useProjectStore.getState().setView("2d");
           useProjectStore.getState().setFloor(room.floorId);
           useProjectStore.setState({
             planPlacementTool: "machine",

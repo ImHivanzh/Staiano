@@ -9,7 +9,10 @@ export type ProductToolsProps = {
 };
 export function ProductTools({ type, onClose }: ProductToolsProps) {
   return (
-    <aside className={`${styles.panel} ${styles.insert}`} aria-label="Inserisci apparecchio">
+    <aside
+      className={`${styles.panel} ${styles.insert}`}
+      aria-label="Inserisci apparecchio"
+    >
       <p>
         Inserisci gli apparecchi sulla pianta principale. Ogni macchina crea il
         proprio impianto.
@@ -17,7 +20,8 @@ export function ProductTools({ type, onClose }: ProductToolsProps) {
       <button
         className="bottone pieno"
         onClick={() => {
-          useProjectStore.getState().setView("2d");
+          if (useProjectStore.getState().view === "3d")
+            useProjectStore.getState().setView("2d");
           useProjectStore.setState({
             planPlacementTool: type === "terminal" ? "point" : type,
             tool: "select",

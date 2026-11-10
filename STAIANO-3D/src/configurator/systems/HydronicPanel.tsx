@@ -137,7 +137,8 @@ export function HydronicPanel({
         <button
           className="bottone chiara"
           onClick={() => {
-            useProjectStore.getState().setView("2d");
+            if (useProjectStore.getState().view === "3d")
+              useProjectStore.getState().setView("2d");
             useProjectStore.setState({
               planPlacementTool: "heatPump",
               tool: "select",

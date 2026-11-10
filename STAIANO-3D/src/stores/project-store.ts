@@ -37,7 +37,8 @@ type State = {
   activeFloorId: string;
   selection: Selection[];
   tool: Tool;
-  view: "2d" | "3d";
+  /** "ibrida": pianta con strumenti di posa accanto al 3D con modellazione libera. */
+  view: "2d" | "3d" | "ibrida";
   past: Project[];
   future: Project[];
   revision: number;
@@ -62,7 +63,7 @@ type State = {
   select(s: Selection | null, multiple?: boolean): void;
   setFloor(id: string): void;
   setTool(tool: Tool): void;
-  setView(view: "2d" | "3d"): void;
+  setView(view: State["view"]): void;
   setError(error: string | null): void;
   markSaved(revision: number): void;
 };

@@ -162,10 +162,13 @@ export default function Viewer3D({
   readOnly = false,
   editFlexible = false,
   onCloseFlexible,
+  hybrid = false,
 }: {
   readOnly?: boolean;
   editFlexible?: boolean;
   onCloseFlexible?: () => void;
+  /** Vista ibrida: modellazione libera tipo SketchUp, assente nel 3D semplice. */
+  hybrid?: boolean;
 }) {
   const {
     project: p,
@@ -921,9 +924,12 @@ export default function Viewer3D({
   const floorName = p?.floors.find((f) => f.id === activeFloorId)?.name ?? "";
   const sketchOn = useSketchStore((s) => s.active);
   const sketchTool = useSketchStore((s) => s.session.tool);
-  const sketchActive = sketchOn && !readOnly && !editFlexible;
-  // Uscendo dalla vista 3D gli strumenti si spengono: il gesto in corso non sopravvive.
-  useEffect(() => () => useSketchStore.getState().setActive(false), []);
+  const sketchActive = hybrid && sketchOn && !readOnly && !editFlexible;
+  // La vista ibrida apre già con gli strumenti; uscendo si spengono e il gesto in corso non sopravvive.
+  useEffect(() => {
+    if (hybrid) useSketchStore.getState().setActive(true);
+    return () => useSketchStore.getState().setActive(false);
+  }, [hybrid]);
   const unknownWindows =
     p?.openings.filter(
       (o) =>
@@ -950,7 +956,11 @@ export default function Viewer3D({
               </button>
               <button
                 className="bottone"
-                onClick={() => useSketchStore.getState().setActive(true)}
+                onClick={() =>
+                  hybrid
+                    ? useSketchStore.getState().setActive(true)
+                    : setView("ibrida")
+                }
               >
                 Modella liberamente
               </button>
@@ -991,12 +1001,14 @@ export default function Viewer3D({
                   </div>
                 </details>
               )}
-              {!presentation && (
+              {hybrid && !presentation && (
                 <button
                   className="bottone"
                   aria-pressed={sketchActive}
                   data-testid="sketch-toggle"
-                  onClick={() => useSketchStore.getState().setActive(!sketchActive)}
+                  onClick={() =>
+                    useSketchStore.getState().setActive(!sketchActive)
+                  }
                 >
                   <Pencil size={18} aria-hidden="true" /> Modella
                 </button>

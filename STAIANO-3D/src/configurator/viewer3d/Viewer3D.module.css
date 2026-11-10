@@ -388,6 +388,18 @@
     right: 12px;
     z-index: 8;
   }
+  /* Su telefono i menu della barra si aprono sotto la barra intera: mai fuori dal riquadro. */
+  .toolbar > .settings {
+    position: static;
+  }
+  .toolbar > .settings > .viewBody,
+  .toolbar > .settings > .settingsBody {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+  }
   .group button,
   .group select {
     font-size: 12px;
