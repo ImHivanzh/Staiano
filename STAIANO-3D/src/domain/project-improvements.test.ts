@@ -134,13 +134,16 @@ describe("explicit unconditioned rooms", () => {
   });
 });
 
-it("converts length units without rounding project measurements", () => {
+it("converts length units rounding to three decimals", () => {
   expect(convertLength(4200, "mm", "m")).toBeCloseTo(4.2, 12);
   expect(convertLength(2.75, "m", "cm")).toBe(275);
   expect(convertLength(275, "cm", "mm")).toBe(2750);
-  expect(
-    convertLength(convertLength(0.1234567, "m", "mm"), "mm", "m"),
-  ).toBeCloseTo(0.1234567, 12);
+  expect(convertLength(0.07, "m", "cm")).toBe(7);
+  expect(convertLength(57, "cm", "m")).toBe(0.57);
+  expect(convertLength(2.3, "m", "cm")).toBe(230);
+  expect(convertLength(convertLength(0.1234567, "m", "mm"), "mm", "m")).toBe(
+    0.123,
+  );
 });
 
 it("migrates v3 without data loss, remains idempotent and marks new files as v5", () => {

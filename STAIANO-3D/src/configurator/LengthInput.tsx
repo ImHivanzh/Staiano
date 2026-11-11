@@ -4,7 +4,8 @@ import { useState, type InputHTMLAttributes } from "react";
 export const LENGTH_UNITS = { m: 1, cm: 0.01, mm: 0.001 } as const;
 export type LengthUnit = keyof typeof LENGTH_UNITS;
 export function convertLength(value: number, from: LengthUnit, to: LengthUnit) {
-  return (value * LENGTH_UNITS[from]) / LENGTH_UNITS[to];
+  // Tre decimali: toglie il rumore binario (0,07 m → 7,000000000000001 cm); in metri è il millimetro.
+  return Number(((value * LENGTH_UNITS[from]) / LENGTH_UNITS[to]).toFixed(3));
 }
 
 type Props = Omit<

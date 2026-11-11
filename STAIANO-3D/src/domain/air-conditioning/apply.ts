@@ -18,7 +18,7 @@ export function splitSystemFromSolution(
 ): Project["hvacSystems"][number] {
   const previous = project.hvacSystems.find((s) => s.id === existingId),
     indoorUnits = solution.assignments
-      .sort((a, b) => a.slotIndex - b.slotIndex)
+      .toSorted((a, b) => a.slotIndex - b.slotIndex)
       .map((assignment) => {
         const room = project.rooms.find((r) => r.id === assignment.roomId)!,
           unit = assignment.indoor,

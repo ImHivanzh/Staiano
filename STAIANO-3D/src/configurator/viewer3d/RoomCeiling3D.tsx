@@ -77,7 +77,7 @@ export function RoomCeiling3D({
   showCeiling?: boolean;
 }) {
   const net = useMemo(
-    () => roomNetPolygon(project, room),
+    () => roomNetPolygon({ walls: project.walls, rooms: project.rooms }, room),
     [project.walls, project.rooms, room],
   );
   return (

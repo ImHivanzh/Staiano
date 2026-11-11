@@ -222,7 +222,7 @@ export const useProjectStore = create<State>((set, get) => ({
     if (!p || !s.project) return;
     set({
       project: { ...p, updatedAt: new Date().toISOString() },
-      past: [...s.past, s.project],
+      past: [...s.past.slice(-49), s.project],
       future: s.future.slice(1),
       selection: [],
       dirty: true,

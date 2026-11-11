@@ -236,6 +236,7 @@ export async function POST(request: NextRequest) {
           }
           // La revoca resta possibile anche per utenti disabilitati o rimossi.
           if (
+            typeof body.username !== "string" ||
             body.username === record.owner ||
             (body.action === "share" &&
               !managedUsers(config).some(

@@ -26,13 +26,14 @@ export async function sharedRequest(path = "", body?: object) {
         }
       : {}),
   });
-  const result = await response.json();
-  if (!response.ok) {
+  // Una risposta non JSON (errore del proxy, pagina HTML) non deve mostrare un errore di sintassi.
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
     const error =
       response.status === 409 || response.status === 423
         ? new ProjectConflictError()
         : new Error();
-    error.message = result.message ?? "Archivio condiviso non disponibile.";
+    error.message = result?.message ?? "Archivio condiviso non disponibile.";
     throw error;
   }
   if (result.project) result.project = await prepareProject(result.project);

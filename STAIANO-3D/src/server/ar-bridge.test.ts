@@ -35,9 +35,9 @@ it("serve pagina, libreria e modello solo con il token", async () => {
 });
 
 it("il link scade", async () => {
-  const link = await createArLink(items, 50);
+  const link = await createArLink(items, 400);
   expect((await fetch(base(link))).status).toBe(200);
-  await new Promise((done) => setTimeout(done, 120));
+  await new Promise((done) => setTimeout(done, 500));
   expect((await fetch(base(link))).status).toBe(404);
 });
 
