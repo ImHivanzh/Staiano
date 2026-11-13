@@ -187,6 +187,17 @@ export function removeSelection(
         (system.roomIds.length > 0 ||
           (system.type === "ducted" && system.indoorUnits.length > 0)) &&
         (system.type !== "split" || system.indoorUnits.length > 0),
+    )
+    // Eliminata la macchina canalizzata, l'impianto non deve restare in distinta.
+    .filter(
+      (system) =>
+        !(
+          system.type === "ducted" &&
+          !system.indoorUnits.length &&
+          project.hvacSystems
+            .find((before) => before.id === system.id)
+            ?.indoorUnits.some((unit) => deviceIds.has(unit.id))
+        ),
     );
   const systemIds = new Set(systems.map((system) => system.id));
   return recomputeProject(
@@ -219,6 +230,10 @@ export function removeSelection(
             device.systemId && systemIds.has(device.systemId)
               ? device.systemId
               : null,
+          pendingSystemId:
+            device.pendingSystemId && systemIds.has(device.pendingSystemId)
+              ? device.pendingSystemId
+              : undefined,
         })),
         plenums: project.plenums.filter(
           (pl) =>
@@ -227,7 +242,9 @@ export function removeSelection(
             (!pl.systemId || systemIds.has(pl.systemId)),
         ),
         pillars: project.pillars?.filter((c) => !deviceIds.has(c.id)),
-        ducts: project.ducts?.filter((d) => !deviceIds.has(d.id)),
+        ducts: project.ducts?.filter(
+          (d) => !deviceIds.has(d.id) && (!d.systemId || systemIds.has(d.systemId)),
+        ),
         hvacSystems: systems,
         hydronicSystems: project.hydronicSystems?.filter(
           (s) => !deviceIds.has(s.outdoorUnit.id),
