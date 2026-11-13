@@ -23,6 +23,7 @@ export type PlanPlacementTool =
   | "machine"
   | "point"
   | "connect"
+  | "copyProperties"
   | "move"
   | "plenum"
   | "duct"

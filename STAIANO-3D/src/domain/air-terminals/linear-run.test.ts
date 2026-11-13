@@ -17,6 +17,7 @@ import { airTerminalCatalog } from "../catalogs/air-terminals";
 import { terminalAirflowBalance } from "./airflow-balance";
 import { systemLinearBalances } from "./linear-meters";
 import { movePlacedDevice } from "../geometry/move-device";
+import { footprintInsideRoom } from "../geometry/footprint";
 import {
   duplicateSelection,
   removeSelection,
@@ -205,9 +206,28 @@ describe("composable terminal points", () => {
         manualDimensions: { widthMm: 1000, heightMm: 60, depthMm: 50 },
       }),
     ).toThrow(/Composizione/);
-    expect(() =>
-      movePlacedDevice(project, project.airTerminals[0].id, { x: 0.1, y: 0.1 }),
-    ).toThrow(/non rientra/);
+    const pushed = movePlacedDevice(
+      project,
+      project.airTerminals[0].id,
+      { x: 0.1, y: 0.1 },
+    );
+    const room = pushed.rooms.find(
+      (item) => item.id === pushed.airTerminals[0].roomId,
+    )!;
+    expect(
+      pushed.airTerminals.every((member) =>
+        footprintInsideRoom(
+          room,
+          member.position,
+          member.widthMm / 1000,
+          member.heightMm / 1000,
+          member.rotation,
+        ),
+      ),
+    ).toBe(true);
+    expect(pushed.airTerminals.every((member) => member.position.x !== 0.1)).toBe(
+      true,
+    );
     project.airTerminals[1].locked = true;
     expect(() =>
       movePlacedDevice(project, project.airTerminals[0].id, { x: 4, y: 3 }),

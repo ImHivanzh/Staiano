@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { addRectangle, createProject } from "@/domain/project";
 import { projectSchema, type Project } from "@/schemas/project";
 import { applyFanCoil } from "@/domain/fan-coils/apply";
-import { ensureInstallations } from "@/domain/installations";
+import { createInstallation, ensureInstallations } from "@/domain/installations";
+import {
+  placeDuctedDraft,
+  saveTerminalOnPlan,
+} from "@/domain/ducted/graphic-installation";
 import {
   ensureFanCoilAirSystem,
   fanCoilAirSystem,
@@ -14,6 +18,7 @@ import { connectFanCoilAirOnPlan } from "./connect";
 import { refreshDuctedBindings } from "@/domain/ducted/refresh";
 import {
   configurationBlock,
+  connectedRoomIds,
   connectHydronicOnPlan,
   hydronicRoomIds,
   hydronicTargets,
@@ -166,6 +171,104 @@ describe("ventilconvettore canalizzabile", () => {
     expect(
       created.installations.find((i) => i.id === system.installationId)?.type,
     ).toBe("ducted");
+  });
+
+  it("collega una bocchetta ancora da configurare e la aggancia alla distribuzione", () => {
+    let project = fixture();
+    const unit = project.fanCoils![0];
+    const room = project.rooms[1];
+    project = createInstallation(project, "ducted", room.id);
+    const installationId = project.installations.at(-1)!.id;
+    project = placeDuctedDraft(
+      project,
+      installationId,
+      room.id,
+      room.centroid,
+      "terminal",
+    );
+    const draft = project.ductedDrafts!.at(-1)!;
+    expect(connectionSelection(project, unit.id, draft.id)).toMatchObject({
+      fanCoilId: unit.id,
+      terminalId: draft.id,
+    });
+    project = connectFanCoilAirOnPlan(project, draft.id, unit.id);
+    const system = fanCoilAirSystem(project, unit.id)!;
+    expect(
+      project.ductedDrafts!.find((item) => item.id === draft.id)?.machineId,
+    ).toBe(system.id);
+    expect(connectedRoomIds(project, unit.id)).toEqual([room.id]);
+    expect(configurationBlock(project, draft.id)).toBeNull();
+    project = saveTerminalOnPlan(
+      project,
+      {
+        ...guidedTerminalPoint(),
+        color: "RAL9016",
+        roomId: room.id,
+        installationId: system.installationId,
+        systemId: system.id,
+        use: "supply",
+        mounting: "ceiling",
+        lengthMm: 1000,
+      },
+      draft.position,
+      undefined,
+      draft.id,
+    );
+    expect(project.airTerminals.at(-1)!.systemId).toBe(system.id);
+    expect(project.ductedDrafts).toHaveLength(0);
+    project = refreshDuctedBindings(project);
+    expect(projectSchema.safeParse(project).success).toBe(true);
+  });
+
+  it("collega anche la bocchetta di ripresa, come una macchina canalizzata", () => {
+    let project = fixture();
+    const unit = project.fanCoils![0];
+    const room = project.rooms[1];
+    project = createInstallation(project, "ducted", room.id);
+    const installationId = project.installations.at(-1)!.id;
+    project = placeDuctedDraft(
+      project,
+      installationId,
+      room.id,
+      room.centroid,
+      "terminal",
+      "return",
+    );
+    const draft = project.ductedDrafts!.at(-1)!;
+    expect(connectionSelection(project, unit.id, draft.id)).toMatchObject({
+      fanCoilId: unit.id,
+      terminalId: draft.id,
+    });
+    project = connectFanCoilAirOnPlan(project, draft.id, unit.id);
+    const system = fanCoilAirSystem(project, unit.id)!;
+    expect(
+      project.ductedDrafts!.find((item) => item.id === draft.id)?.machineId,
+    ).toBe(system.id);
+    expect(configurationBlock(project, draft.id)).toBeNull();
+    project = saveTerminalOnPlan(
+      project,
+      {
+        familyCode: "EGQ",
+        variantId: "ecoclima-egq-200x100",
+        operatingPointIndex: 0,
+        color: "RAL9016",
+        roomId: room.id,
+        installationId: system.installationId,
+        systemId: system.id,
+        use: "return",
+        mounting: "ceiling",
+        lengthMm: 200,
+      },
+      draft.position,
+      undefined,
+      draft.id,
+    );
+    const saved = project.airTerminals.at(-1)!;
+    expect(saved.use).toBe("return");
+    expect(saved.systemId).toBe(system.id);
+    expect(project.ductedDrafts).toHaveLength(0);
+    project = refreshDuctedBindings(project);
+    expect(projectSchema.safeParse(project).success).toBe(true);
   });
 
   it("collega la bocchetta al ventilconvettore e la pompa alla stessa unità", () => {

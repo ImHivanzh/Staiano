@@ -26,6 +26,7 @@ import {
 import { drywallSideForRoom } from "@/domain/geometry/drywall-sides";
 import {
   ensureFanCoilAirSystem,
+  fanCoilAirPoint,
   fanCoilAirSystem,
   removeFanCoilAirSystem,
   setFanCoilAirDischarge,
@@ -102,6 +103,7 @@ export function FanCoilProperties({
     : null;
   const datumOffset = unit.mounting === "wall" ? visibleHeightMm / 2000 : 0;
   const point = model ? fanCoilMaximumPoint(model).point : undefined;
+  const airPoint = model ? fanCoilAirPoint(model) : undefined;
   const airSystem = fanCoilAirSystem(project, id);
   const airVents = project.airTerminals.filter(
     (terminal) => terminal.systemId === airSystem?.id,
@@ -133,13 +135,13 @@ export function FanCoilProperties({
           ? `${model?.family ?? "Ventilconvettore"} · taglia da scegliere`
           : (model?.model ?? unit.productId)}
       </h3>
-      {unit.sizePending && (
-        <p role="status" className="nota">
-          Canalizzato: collega le bocchette di mandata con Collega in pianta,
-          poi riapri Configura per scegliere la taglia sul carico degli
-          ambienti serviti.
-        </p>
-      )}
+          {unit.sizePending && (
+            <p role="status" className="nota">
+              Canalizzato: collega le bocchette di mandata e di ripresa con
+              Collega in pianta, poi riapri Configura per scegliere la taglia sul
+              carico degli ambienti serviti.
+            </p>
+          )}
       <p>
         {room.name} ·{" "}
         {model?.manufacturer ?? "Catalogo originale non disponibile"}
@@ -158,6 +160,9 @@ export function FanCoilProperties({
         {point
           ? `${point.label} · ${formatNumber(point.coolingW / 1000)} kW freddo · ${formatNumber(point.heatingW / 1000)} kW caldo`
           : "Capacità non verificabile"}
+        {airPoint?.airflowM3h
+          ? ` · ${formatNumber(airPoint.airflowM3h)} m³/h`
+          : ""}
         <br />
         {point?.noiseDbA == null
           ? "Rumore non pubblicato / non verificabile"
@@ -451,7 +456,7 @@ export function FanCoilProperties({
       </details>
       <details className="azione-inspector">
         <summary>Distribuzione aeraulica · plenum e canali</summary>
-        {!point?.airflowM3h ? (
+        {!airPoint?.airflowM3h ? (
           <p role="status" className="nota">
             La massima velocità non dichiara la portata d’aria: non è possibile
             alimentare canali e bocchette con questo modello.
@@ -460,9 +465,10 @@ export function FanCoilProperties({
           <>
             <p className="nota">
               Questo ventilconvettore è canalizzabile: può alimentare plenum,
-              canali e bocchette. La portata è quella della massima velocità (
-              {formatNumber(point.airflowM3h)} m³/h); prevalenza utile, motore e
-              accessori di canalizzazione vanno verificati sulla scheda Aermec.
+              canali e bocchette di mandata e di ripresa. La portata è quella
+              della massima velocità (
+              {formatNumber(airPoint.airflowM3h)} m³/h); prevalenza utile, motore
+              e accessori di canalizzazione vanno verificati sulla scheda Aermec.
             </p>
             <button
               type="button"

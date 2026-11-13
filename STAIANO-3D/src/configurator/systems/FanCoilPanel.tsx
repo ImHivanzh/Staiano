@@ -281,14 +281,15 @@ export function FanCoilPanel({
                 ? "bocchetta collegata"
                 : "bocchette collegate"}{" "}
               · portata {formatNumber(airPoint.airflowM3h)} m³/h. Usa
-              Collega in pianta per associarne altre; plenum, canali e attacco
-              di mandata sono nella scheda dell’apparecchio (Proprietà).
+              Collega in pianta per associare bocchette di mandata e di ripresa;
+              plenum, canali e attacco di mandata sono nella scheda
+              dell’apparecchio (Proprietà).
             </p>
           ) : (
             <>
               <p className="nota">
-                La FCZ è canalizzabile: alimenta plenum, canali e bocchette con
-                la portata della massima velocità.
+                La FCZ è canalizzabile: alimenta plenum, canali e bocchette di
+                mandata e di ripresa con la portata della massima velocità.
               </p>
               <button
                 type="button"
@@ -444,8 +445,8 @@ export function FanCoilPanel({
               <strong>Taglia dopo il collegamento.</strong> Come la macchina
               canalizzata, il ventilconvettore canalizzato non soffia
               nell’ambiente: salva per posizionarlo, collega le bocchette di
-              mandata con Collega in pianta, poi riapri Configura per scegliere
-              la taglia sul carico degli ambienti serviti.
+              mandata e di ripresa con Collega in pianta, poi riapri Configura
+              per scegliere la taglia sul carico degli ambienti serviti.
             </p>
           )}
           {family && !sizeLocked && (
@@ -454,6 +455,7 @@ export function FanCoilPanel({
               <div className={choiceStyles.choices}>
                 {familyProducts.map((item) => {
                   const maximum = fanCoilMaximumPoint(item).point;
+                  const airflow = fanCoilAirPoint(item).airflowM3h;
                   const recommended = suggestion?.product.id === item.id;
                   return (
                     <button
@@ -468,6 +470,7 @@ export function FanCoilPanel({
                       <small>
                         {formatNumber(maximum.coolingW / 1000)} kW freddo ·{" "}
                         {formatNumber(maximum.heatingW / 1000)} kW caldo
+                        {airflow ? ` · ${formatNumber(airflow)} m³/h` : ""}
                       </small>
                       {recommended && <small>Taglia consigliata</small>}
                     </button>
@@ -728,6 +731,9 @@ export function FanCoilPanel({
                     {point.label} ·{" "}
                     {mounting === "wall" ? "Parete" : "Soffitto"} ·{" "}
                     {product.pipes} tubi
+                    {airPoint?.airflowM3h
+                      ? ` · ${formatNumber(airPoint.airflowM3h)} m³/h`
+                      : ""}
                   </p>
                 </div>
               </div>
@@ -762,6 +768,14 @@ export function FanCoilPanel({
                 <div>
                   <dt>Riscaldamento</dt>
                   <dd>{formatNumber(point.heatingW / 1000)} kW</dd>
+                </div>
+                <div>
+                  <dt>Portata massima</dt>
+                  <dd>
+                    {airPoint?.airflowM3h
+                      ? `${formatNumber(airPoint.airflowM3h)} m³/h`
+                      : "Non dichiarata"}
+                  </dd>
                 </div>
                 <div>
                   <dt>Rumore</dt>

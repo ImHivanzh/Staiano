@@ -23,6 +23,11 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   // Le righe vuote che separano stanze e categorie non portano il testo «null».
   expect(xml).not.toContain("<Description>null</Description>");
   expect(xml).toContain("<Row><Description></Description></Row>");
+  // Unità di misura abbreviata e, senza mappatura, codice fornitore al posto del codice vuoto.
+  expect(xml).toContain("<Um>pz</Um>");
+  expect(xml).not.toContain("<Um>pezzi</Um>");
+  const unmapped = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
+  expect(unmapped).toMatch(/<Row><Code>[^<]+<\/Code><SupplierCode>/);
   expect(() => materialsEasyfattXml(project, {}, " ", "2026-10-27")).toThrow();
   // Con il codice cliente il nome non serve e non viene scritto: Easyfatt usa l'anagrafica esistente.
   const coded = materialsEasyfattXml(project, {}, "", "2026-10-27", "125");

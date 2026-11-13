@@ -13,6 +13,9 @@ function categoryOrder(mappingKey: string) {
   return index < 0 ? order.length : index;
 }
 
+/** Danea vuole l'abbreviazione («pz»), non la parola estesa del dossier. */
+const easyfattUnit = (unit: string) => (/^pezz/i.test(unit) ? "pz" : unit);
+
 function materialsEasyfattRows(
   project: Project,
   mappings: EasyfattMappings = {},
@@ -38,6 +41,7 @@ function materialsEasyfattRows(
         reason: string;
         supplierCode?: string;
         supplier?: string;
+        unit: string;
       }
     >
   >();
@@ -87,6 +91,7 @@ function materialsEasyfattRows(
             .join("; "),
           supplierCode,
           supplier,
+          unit: easyfattUnit(mapping?.quantity === "pieces" ? "pezzi" : row.unit),
         });
       rooms.set(allocation.room, group);
     }
@@ -95,6 +100,7 @@ function materialsEasyfattRows(
     reason: string;
     supplierCode?: string;
     supplier?: string;
+    unit?: string;
   }[] = [];
   const blank = (): (typeof rows)[number] => ({ cells: [null, null, null, null, null], reason: "" });
   for (const [room, entries] of rooms) {
@@ -119,11 +125,11 @@ export function materialsEasyfattXlsx(
   mappings: EasyfattMappings = {},
 ): Uint8Array<ArrayBuffer> {
   const rows = materialsEasyfattRows(project, mappings);
-  const header = ["Cod.", "Descrizione", "Q.tà", "Prezzo", "Codice fornitore"];
+  const header = ["Cod.", "Descrizione", "Q.tà", "Prezzo", "Codice fornitore", "U.m."];
   const sheets = [
     {
       name: "Righe preventivo",
-      rows: [header, ...rows.map((row) => row.cells)],
+      rows: [header, ...rows.map((row) => [...row.cells.slice(0, 5), row.unit ?? null])],
     },
   ];
   const pending = rows.filter((row) => row.reason);
@@ -132,7 +138,7 @@ export function materialsEasyfattXlsx(
       name: "Da completare",
       rows: [
         [...header, "Motivo"],
-        ...pending.map((row) => [...row.cells, row.reason]),
+        ...pending.map((row) => [...row.cells.slice(0, 5), row.unit ?? null, row.reason]),
       ],
     });
   const codedRows = rows.filter((row) =>
@@ -165,10 +171,12 @@ const xmlText = (value: string) => value
 /** Easyfatt-XML creates a new quote; missing prices must be checked in Easyfatt. */
 export function materialsEasyfattXml(project: Project, mappings: EasyfattMappings, customer: string, date: string, customerCode = ""): string {
   if ((!customer.trim() && !customerCode.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Indica cliente (nome o codice) e data del preventivo.");
-  const rows = materialsEasyfattRows(project, mappings).map(({ cells, supplierCode }) => {
-    const [code, description, quantity, price] = cells;
+  const rows = materialsEasyfattRows(project, mappings).map(({ cells, supplierCode, unit }) => {
+    // Senza codice gestionale associato Danea riceve almeno il codice del fornitore.
+    const [description, quantity, price] = cells.slice(1);
+    const code = cells[0] || supplierCode;
     const decimal = (value: number | string) => Number(value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 21 });
-    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${decimal(quantity)}</Qty>`}${price === null ? "" : `<Price>${decimal(price)}</Price>`}</Row>`;
+    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${decimal(quantity)}</Qty>`}${unit ? `<Um>${xmlText(unit)}</Um>` : ""}${price === null ? "" : `<Price>${decimal(price)}</Price>`}</Row>`;
   }).join("\n");
   // Total is required by Danea's XSD but explicitly ignored on import.
   return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Staiano HVAC"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total><Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;

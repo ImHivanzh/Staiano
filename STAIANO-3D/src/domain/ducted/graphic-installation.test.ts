@@ -19,6 +19,7 @@ import {
 import { terminalAirflowBalance } from "../air-terminals/airflow-balance";
 import { decodeProject, encodeProject } from "@/services/project/format";
 import { projectSchema, type Project } from "@/schemas/project";
+import { footprintInsideRoom } from "../geometry/footprint";
 import { addRectangle, addWall } from "../project";
 import { linearRunMembers } from "../air-terminals/linear-run";
 import { duplicateSelection } from "../geometry/selection";
@@ -285,6 +286,49 @@ it("saves wall terminals without any plenum data through edits and export", () =
       ),
     ),
   ).toBe(false);
+});
+
+it("passa una bocchetta da parete a soffitto senza bloccarla sul contorno", () => {
+  const base = fixture();
+  const wallPoint = guidedTerminalPoint("EDLH");
+  let project = saveTerminalOnPlan(
+    base,
+    { ...input(base), ...wallPoint, mounting: "wall" },
+    { x: 4, y: 0 },
+  );
+  const first = project.airTerminals[0];
+  expect(first.mounting).toBe("wall");
+  project = saveTerminalOnPlan(
+    project,
+    {
+      ...input(project),
+      familyCode: first.family,
+      variantId: first.productId,
+      operatingPointIndex: first.operatingPointIndex ?? 0,
+      color: first.color,
+      style: first.style,
+      finish: first.finish,
+      mounting: "ceiling",
+    },
+    first.position,
+    first.id,
+  );
+  const moved = project.airTerminals.find((item) => item.id === first.id)!;
+  const room = project.rooms.find((item) => item.id === moved.roomId)!;
+  expect(moved.mounting).toBe("ceiling");
+  expect(moved.wallId).toBeNull();
+  expect(
+    footprintInsideRoom(
+      room,
+      moved.position,
+      moved.widthMm / 1000,
+      moved.heightMm / 1000,
+      moved.rotation,
+    ),
+  ).toBe(true);
+  expect(projectSchema.safeParse(refreshDuctedBindings(project)).success).toBe(
+    true,
+  );
 });
 
 it("moves legacy terminal plenum options to the separate body without changing its dimensions", () => {
@@ -689,7 +733,7 @@ it("copies a room with pending terminals without linking the copied points to th
   expect(() => projectSchema.parse(copied)).not.toThrow();
 });
 
-it("rejects out-of-room positions, missing dimensions, incompatible machines and locked modules without mutating the original", () => {
+it("rejects invalid requests, recenters out-of-room positions and rejects missing dimensions, incompatible machines and locked modules without mutating the original", () => {
   const project = fixture();
   const snapshot = structuredClone(project);
   expect(() =>
@@ -703,9 +747,27 @@ it("rejects out-of-room positions, missing dimensions, incompatible machines and
       { x: 0, y: 0 },
     ),
   ).toThrow("rientrare");
-  expect(() =>
-    saveTerminalOnPlan(project, input(project, [2000, 1000]), { x: 0.2, y: 2 }),
-  ).toThrow();
+  const pushed = saveTerminalOnPlan(project, input(project, [2000, 1000]), {
+    x: 0.2,
+    y: 2,
+  });
+  const pushedRoom = pushed.rooms.find(
+    (room) => room.id === pushed.airTerminals[0].roomId,
+  )!;
+  expect(
+    pushed.airTerminals.every((terminal) =>
+      footprintInsideRoom(
+        pushedRoom,
+        terminal.position,
+        terminal.widthMm / 1000,
+        terminal.heightMm / 1000,
+        terminal.rotation,
+      ),
+    ),
+  ).toBe(true);
+  expect(pushed.airTerminals.some((terminal) => terminal.position.x === 0.2)).toBe(
+    false,
+  );
   expect(() =>
     saveTerminalOnPlan(project, input(project), { x: NaN, y: 2 }),
   ).toThrow();

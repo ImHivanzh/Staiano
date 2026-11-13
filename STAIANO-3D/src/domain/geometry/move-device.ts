@@ -39,12 +39,33 @@ import {
   layoutLinearRun,
   linearRunMembers,
 } from "@/domain/air-terminals/linear-run";
+
+/**
+ * Posizione richiesta; se l'ingombro non entra, il centro della stessa stanza.
+ * null se non entra nemmeno al centro.
+ */
+function fittingPosition(
+  room: Project["rooms"][number],
+  target: Point,
+  widthM: number,
+  depthM: number,
+  rotation: number,
+): Point | null {
+  if (footprintInsideRoom(room, target, widthM, depthM, rotation))
+    return target;
+  return footprintInsideRoom(room, room.centroid, widthM, depthM, rotation)
+    ? room.centroid
+    : null;
+}
+
 export function movePlacedDevice(
   project: Project,
   deviceId: string,
   target: Point,
   snap?: SnapOptions,
 ): Project {
+  if (!Number.isFinite(target.x) || !Number.isFinite(target.y))
+    throw new Error("Posizione non valida.");
   const equipmentDraft = project.equipmentDrafts?.find(
     (draft) => draft.id === deviceId,
   );
@@ -229,19 +250,23 @@ export function movePlacedDevice(
     };
   }
   if (fanCoil?.mounting === "ceiling") {
-    const room = project.rooms.find(
-      (r) => r.floorId === fanCoil.floorId && pointInPolygon(target, r.polygon),
-    );
-    if (
-      !room ||
-      !footprintInsideRoom(
-        room,
-        target,
-        fanCoil.widthMm / 1000,
-        fanCoil.heightMm / 1000,
-        fanCoil.rotation,
-      )
-    )
+    const room =
+      project.rooms.find(
+        (r) => r.floorId === fanCoil.floorId && pointInPolygon(target, r.polygon),
+      ) ??
+      project.rooms.find(
+        (r) => r.id === fanCoil.roomId && r.floorId === fanCoil.floorId,
+      );
+    const position = room
+      ? fittingPosition(
+          room,
+          target,
+          fanCoil.widthMm / 1000,
+          fanCoil.heightMm / 1000,
+          fanCoil.rotation,
+        )
+      : null;
+    if (!room || !position)
       throw new Error("Il ventilconvettore non rientra nella stanza.");
     const product = fanCoilProductAtVersion(
       fanCoil.productId,
@@ -269,7 +294,7 @@ export function movePlacedDevice(
       project,
       room,
       dimensions,
-      target,
+      position,
       fanCoil.rotation,
       fanCoil.mounting,
       fanCoil.panelType,
@@ -311,7 +336,7 @@ export function movePlacedDevice(
     const moved = {
       ...fanCoil,
       roomId: room.id,
-      position: target,
+      position,
       wallId: null,
       elevationM:
         afterDatum +
@@ -327,20 +352,22 @@ export function movePlacedDevice(
     };
   }
   if (terminal?.mounting === "ceiling") {
-    const room = project.rooms.find(
-      (r) =>
-        r.floorId === terminal.floorId && pointInPolygon(target, r.polygon),
-    );
-    if (
-      !room ||
-      !footprintInsideRoom(
-        room,
-        target,
-        airTerminalFaceWidthMm(terminal) / 1000,
-        terminal.heightMm / 1000,
-        terminal.rotation,
-      )
-    )
+    const room =
+      project.rooms.find(
+        (r) =>
+          r.floorId === terminal.floorId && pointInPolygon(target, r.polygon),
+      ) ??
+      project.rooms.find((r) => r.id === terminal.roomId && r.floorId === terminal.floorId);
+    const position = room
+      ? fittingPosition(
+          room,
+          target,
+          airTerminalFaceWidthMm(terminal) / 1000,
+          terminal.heightMm / 1000,
+          terminal.rotation,
+        )
+      : null;
+    if (!room || !position)
       throw new Error("Il terminale non rientra nel contorno della stanza.");
     if (
       terminal.systemId &&
@@ -361,8 +388,8 @@ export function movePlacedDevice(
           ? {
               ...t,
               roomId: room.id,
-              position: target,
-              elevationM: ceilingHeightAt(project, room, target),
+              position,
+              elevationM: ceilingHeightAt(project, room, position),
               wallId: null,
             }
           : t,
@@ -374,22 +401,45 @@ export function movePlacedDevice(
     .flatMap((system) => system.indoorUnits.map((unit) => ({ system, unit })))
     .find(({ unit }) => unit.id === deviceId && unit.mounting === "ceiling");
   if (ceilingSplit) {
-    const room = project.rooms.find(
-      (r) => r.floorId === ceilingSplit.unit.floorId && pointInPolygon(target, r.polygon),
-    );
+    const room =
+      project.rooms.find(
+        (r) =>
+          r.floorId === ceilingSplit.unit.floorId &&
+          pointInPolygon(target, r.polygon),
+      ) ??
+      project.rooms.find(
+        (r) =>
+          r.id === ceilingSplit.unit.roomId &&
+          ceilingSplit.system.roomIds.includes(r.id),
+      );
+    const position = room
+      ? fittingPosition(
+          room,
+          target,
+          ceilingSplit.unit.widthMm / 1000,
+          ceilingSplit.unit.depthMm / 1000,
+          ceilingSplit.unit.rotation,
+        )
+      : null;
     if (
-      !room || !ceilingSplit.system.roomIds.includes(room.id) ||
-      !indoorUnitFitsBelowCeiling(project, room, { ...ceilingSplit.unit, position: target }) ||
-      !footprintInsideRoom(room, target, ceilingSplit.unit.widthMm / 1000, ceilingSplit.unit.depthMm / 1000, ceilingSplit.unit.rotation)
+      !room ||
+      !position ||
+      !ceilingSplit.system.roomIds.includes(room.id) ||
+      !indoorUnitFitsBelowCeiling(project, room, {
+        ...ceilingSplit.unit,
+        position,
+      })
     )
       throw new Error("La cassetta non rientra nel soffitto della stanza servita.");
     return {
       ...project,
       hvacSystems: project.hvacSystems.map((system) => ({
         ...system,
-        indoorUnits: system.indoorUnits.map((unit) => unit.id === deviceId
-          ? { ...unit, roomId: room.id, wallId: null, position: target }
-          : unit),
+        indoorUnits: system.indoorUnits.map((unit) =>
+          unit.id === deviceId
+            ? { ...unit, roomId: room.id, wallId: null, position }
+            : unit,
+        ),
       })),
     };
   }

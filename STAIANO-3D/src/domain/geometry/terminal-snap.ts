@@ -60,7 +60,13 @@ export function snapTerminalPose(
         }),
     )
     .sort((a, b) => distance(target, a.nearest) - distance(target, b.nearest));
-  const chosen = candidates[0];
+  // A wall grille must stay on the room that holds the cursor: a wall shared
+  // with the next room (or its thickness) would otherwise win on distance and
+  // push the grille to the other side.
+  const chosen =
+    (item.mounting === "wall"
+      ? candidates.find((c) => c.room.id === room.id)
+      : undefined) ?? candidates[0];
   if (
     !chosen ||
     (item.mounting !== "wall" &&

@@ -107,6 +107,9 @@
 .radiatore-pianta {
   fill: var(--tinta-linea);
   stroke: var(--tinta);
+  cursor: pointer;
+}
+.pianta.strumento-muovi .radiatore-pianta {
   cursor: move;
 }
 .radiatore-pianta.scelto {
@@ -665,11 +668,15 @@ input[type="checkbox"] {
 }
 .presa-muro {
   stroke: transparent;
-  cursor: move;
+  cursor: pointer;
 }
 .muro-pianta {
   stroke: #36495c;
   stroke-linecap: square;
+  cursor: pointer;
+}
+.pianta.strumento-muovi .presa-muro,
+.pianta.strumento-muovi .muro-pianta {
   cursor: move;
 }
 .muro-pianta.scelto {
@@ -2209,9 +2216,12 @@ input[type="checkbox"] {
   height: 70px;
 }
 .terminale-pianta {
-  cursor: move;
+  cursor: pointer;
   fill: var(--tinta-tenue);
   stroke: var(--tinta);
+}
+.pianta.strumento-muovi .terminale-pianta {
+  cursor: move;
 }
 .terminale-pianta.return {
   fill: var(--verde-tenue);

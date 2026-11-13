@@ -1,0 +1,61 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "./browser-test";
+import { projectSchema } from "../src/schemas/project";
+import { openDisclosure, pickPlanPoint } from "./ui-helpers";
+
+async function saved(page: import("@playwright/test").Page) {
+  await expect(page.getByTestId("save-status")).toHaveText("Salvato");
+  const downloaded = page.waitForEvent("download");
+  await openDisclosure(page, "File");
+  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  return projectSchema.parse(
+    JSON.parse(readFileSync((await (await downloaded).path())!, "utf8")),
+  );
+}
+
+test("Copia proprietà rende uguale una bocchetta ancora da configurare", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const fixtures = JSON.parse(
+    readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
+  );
+  const source = fixtures.network.airTerminals.at(-1);
+  const originalIds = new Set<string>(
+    fixtures.network.airTerminals.map((item: { id: string }) => item.id),
+  );
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles({
+    name: "copia-bocchette.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(fixtures.network)),
+  });
+  const plan = page.getByRole("region", {
+    name: "Configurazione grafica canalizzato",
+  });
+  await expect(plan).toBeVisible();
+  await expect(plan.getByTestId("terminal-supply")).toHaveCount(3);
+
+  // Punto ancora da configurare: la copia lo trasforma nella stessa bocchetta.
+  await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
+  await pickPlanPoint(plan, 6, 5);
+  await expect(plan.getByTestId("draft-terminal")).toHaveCount(1);
+
+  await plan
+    .getByRole("button", { name: "Copia proprietà", exact: true })
+    .click();
+  await plan.getByTestId("terminal-supply").last().click();
+  await plan.getByTestId("draft-terminal").click();
+  await expect(plan.getByTestId("draft-terminal")).toHaveCount(0);
+  await expect(plan.getByTestId("terminal-supply")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+
+  const result = await saved(page);
+  const added = result.airTerminals.find((item) => !originalIds.has(item.id))!;
+  expect(added).toBeDefined();
+  expect(added.family).toBe(source.family);
+  expect(added.productId).toBe(source.productId);
+  expect(added.use).toBe(source.use);
+  expect(added.position).not.toEqual(source.position);
+});

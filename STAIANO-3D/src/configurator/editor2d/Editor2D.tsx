@@ -737,7 +737,7 @@ export function Editor2D({
       svg.current.releasePointerCapture(e.pointerId);
   }
   function beginDeviceDrag(e: React.PointerEvent, id: string) {
-    if (tool !== "select") return;
+    if (tool !== "select" || !canMove) return;
     e.stopPropagation();
     const prior = useProjectStore.getState().selection;
     const group =
@@ -1030,7 +1030,7 @@ export function Editor2D({
           setRunPreview([]);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`pianta strumento-${tool}`}
+        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}`}
       >
         <defs>
           <pattern

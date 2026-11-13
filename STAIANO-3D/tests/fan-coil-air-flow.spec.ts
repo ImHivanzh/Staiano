@@ -13,8 +13,8 @@ async function saved(page: import("@playwright/test").Page) {
   );
 }
 
-/** A supply fan-coil outlet must have its own plenum before connection. */
-test("la FCZ non si collega a una bocchetta non ancora configurata", async ({
+/** A supply fan-coil outlet can be connected while still to be configured, then shows the airflow. */
+test("la FCZ collega una bocchetta non ancora configurata e mostra la portata", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -48,11 +48,8 @@ test("la FCZ non si collega a una bocchetta non ancora configurata", async ({
   await models
     .getByRole("button", { name: /FCZ PO Ventilconvettori canalizzabili/ })
     .click();
-  await equipment
-    .getByRole("group", { name: "Taglia" })
-    .getByRole("button", { name: /FCZ200PO/ })
-    .click();
-  await page.screenshot({ path: ".cache/fcz-categoria.png" });
+  // Canalizzato senza bocchette: la taglia resta da scegliere dopo il collegamento.
+  await expect(equipment.getByTestId("fan-coil-size-pending")).toBeVisible();
   await equipment
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true })
@@ -63,18 +60,39 @@ test("la FCZ non si collega a una bocchetta non ancora configurata", async ({
   await pickPlanPoint(plan, 4, 2);
   await expect(plan.getByTestId("draft-terminal")).toHaveCount(1);
 
+  // La bocchetta è ancora da configurare: si collega lo stesso e resta agganciata.
   await plan.getByRole("button", { name: "Collega", exact: true }).click();
   await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
-  await expect(
-    page.getByText("Configura la bocchetta prima del collegamento."),
-  ).toBeVisible();
+  await expect(plan.getByTestId("pending-connection")).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(plan.getByTestId("pending-connection")).toHaveCount(0);
+
+  // Anche la ripresa si collega alla stessa unità, come a una macchina canalizzata.
+  await plan
+    .getByRole("group", { name: "Funzione bocchetta" })
+    .getByRole("button", { name: "Ripresa", exact: true })
+    .click();
+  await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
+  await pickPlanPoint(plan, 6, 4);
+  await expect(plan.getByTestId("draft-terminal")).toHaveCount(2);
+  await plan.getByRole("button", { name: "Collega", exact: true }).click();
+  await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
+  await expect(plan.getByTestId("pending-connection")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+
+  // La distribuzione aeraulica esiste: portata visibile nella scheda dell'apparecchio.
+  await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
+  await expect(equipment).toBeVisible();
+  await expect(equipment.getByText(/portata [\d.,]+ m³\/h/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(equipment).toHaveCount(0);
 
   const result = await saved(page);
   const air = result.hvacSystems.find((system) => system.fanCoilId);
-  expect(air).toBeUndefined();
-  expect(
-    result.ductedDrafts?.find((item) => item.kind === "terminal")?.machineId,
-  ).toBeUndefined();
+  expect(air).toBeDefined();
+  expect(air!.airflowM3h).toBeGreaterThan(0);
+  const drafts =
+    result.ductedDrafts?.filter((item) => item.kind === "terminal") ?? [];
+  expect(drafts).toHaveLength(2);
+  expect(drafts.every((item) => item.machineId === air!.id)).toBe(true);
+  expect(drafts.map((item) => item.use).sort()).toEqual(["return", "supply"]);
 });
