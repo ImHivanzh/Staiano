@@ -104,7 +104,7 @@ export type SnapOptions = {
 };
 export function snapPoint(
   p: Point,
-  walls: Wall[],
+  walls: Pick<Wall, "start" | "end">[],
   anchor: Point | null,
   options: SnapOptions,
 ): { point: Point; kind: string } {

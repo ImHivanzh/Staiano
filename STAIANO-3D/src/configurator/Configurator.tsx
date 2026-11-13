@@ -932,7 +932,7 @@ export function Configurator() {
       </div>
     </details>
   );
-  // Stessa pianta con strumenti di posa nella vista 2D e nella vista ibrida.
+  // Pianta con strumenti di posa (vista 2D).
   const planView = !p ? null : rooms.length > 0 ? (
     <GraphicalDuctedConfigurator
       key={`${p.id}-${s.activeFloorId}`}
@@ -1977,7 +1977,7 @@ export function Configurator() {
                   <strong>{floor?.name}</strong>
                   <span>
                     {s.view === "ibrida"
-                      ? "Pianta e modello 3D"
+                      ? "3D con quote e codici della pianta"
                       : s.view === "3d"
                         ? "Ambienti e impianti"
                         : "Planimetria in metri"}
@@ -2249,7 +2249,7 @@ export function Configurator() {
                     <button
                       aria-pressed={s.view === "ibrida"}
                       className={s.view === "ibrida" ? "attivo" : ""}
-                      title="Pianta con posa delle macchine accanto al 3D con modellazione libera"
+                      title="Vista 3D con modellazione libera e gli elementi della pianta (quote, codici, portate) sopra"
                       onClick={() => s.setView("ibrida")}
                     >
                       <PencilRuler />
@@ -2281,7 +2281,6 @@ export function Configurator() {
             <div className="spazio-progetto">
               {s.view === "ibrida" ? (
                 <div className="vista-ibrida" data-testid="hybrid-view">
-                  {planView}
                   <Viewer3D
                     hybrid
                     editFlexible={flexibleOpen}

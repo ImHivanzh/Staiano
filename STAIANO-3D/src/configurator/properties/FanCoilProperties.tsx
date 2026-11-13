@@ -42,6 +42,7 @@ import {
 import { distance, projection } from "@/domain/geometry/primitives";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber, numberFromForm } from "@/utils/format";
+import { AirflowBalanceLines } from "../systems/AirflowBalanceLines";
 
 const formatElevation = (value: number) =>
   value.toLocaleString("it-IT", {
@@ -492,6 +493,7 @@ export function FanCoilProperties({
               {formatNumber((airSystem.capacityW ?? 0) / 1000)} kW freddo. Usa
               Collega per associare altre bocchette.
             </p>
+            <AirflowBalanceLines project={project} systemId={airSystem.id} />
             <form
               key={`${airSystem.id}-${discharge?.connectionWidthMm ?? ""}-${discharge?.connectionHeightMm ?? ""}`}
               onSubmit={(event) => {

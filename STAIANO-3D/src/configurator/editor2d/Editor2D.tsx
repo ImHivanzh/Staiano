@@ -6,6 +6,7 @@ import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { DrywallLayer } from "./DrywallLayer";
 import { useWaypointDelete } from "../useWaypointDelete";
 import {
+  Fragment,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -17,6 +18,10 @@ import {
 import type { Point, Project, Selection } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { addWall, moveWall } from "@/domain/project";
+import {
+  addPillarFromSegment,
+  structuralSnapSegments,
+} from "@/domain/geometry/pillars";
 import { addCurvedWall, curvedWallPoints } from "@/domain/geometry/curved-wall";
 import { RecalibrationDialog } from "../RecalibrationDialog";
 import {
@@ -44,7 +49,7 @@ import {
 } from "@/domain/ducted/routes";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
 import { ductScenePaths, findDuctCollisions } from "@/domain/ducted/collisions";
-import { ductedMaximumAirflow } from "@/domain/ducted/machine";
+import { fanCoilAirSystem } from "@/domain/fan-coils/air";
 import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 import { refrigerantRoute } from "@/domain/air-conditioning/outdoor";
@@ -71,6 +76,54 @@ function readableLabel(rotation: number, centerY: number) {
   return degrees > 90 && degrees <= 270
     ? `rotate(180 0 ${centerY})`
     : undefined;
+}
+/** Portata della macchina canalizzata e residuo da coprire, separati per mandata e ripresa. */
+function MachineAirflowText({
+  project,
+  systemId,
+  rotation,
+  fontSize,
+}: {
+  project: Project;
+  systemId: string;
+  rotation: number;
+  fontSize: number;
+}) {
+  const supply = terminalAirflowBalance(project, systemId, "supply");
+  const returned = terminalAirflowBalance(project, systemId, "return");
+  const available = supply.required > 0;
+  const lines = [
+    ["Mandata", supply],
+    ["Ripresa", returned],
+  ] as const;
+  return (
+    <text
+      data-testid="machine-airflow"
+      data-system-id={systemId}
+      x={0}
+      y={-fontSize * 2.4}
+      transform={readableLabel(rotation, -fontSize * 2.4 + fontSize * 2.2)}
+      textAnchor="middle"
+      fontSize={fontSize}
+      fontWeight={600}
+      fill="var(--testo)"
+      pointerEvents="none"
+      style={{ fontVariantNumeric: "tabular-nums" }}
+    >
+      {lines.map(([label, balance], index) => (
+        <Fragment key={label}>
+          <tspan x={0} dy={index ? fontSize * 1.3 : 0}>
+            {label}:{" "}
+            {available ? `${formatNumber(balance.required)} m³/h` : "n.d."}
+          </tspan>
+          <tspan x={0} dy={fontSize * 1.15}>
+            Da coprire:{" "}
+            {available ? `${formatNumber(balance.remaining)} m³/h` : "n.d."}
+          </tspan>
+        </Fragment>
+      ))}
+    </text>
+  );
 }
 const floorPattern: Partial<Record<ReturnType<typeof roomTone>, string>> = {
   living: "floor-wood",
@@ -222,6 +275,9 @@ export function Editor2D({
     [exact, setExact] = useState("");
   const exactInput = useRef<HTMLInputElement>(null);
   const [wallDirection, setWallDirection] = useState<Point | null>(null);
+  // Lo strumento muro disegna anche travi e pilastri: stesso segmento, stesso snap.
+  const [drawKind, setDrawKind] = useState<"wall" | "beam" | "pillar">("wall");
+  const [sectionMm, setSectionMm] = useState(300);
   const pointer = useRef<Point | null>(null);
   const refreshCursor = useEffectEvent(() => {
     if (pointer.current) setCursor(targetPoint(pointer.current));
@@ -486,13 +542,21 @@ export function Editor2D({
         ),
       );
     }
-    const snapped = snapPoint(constrain(raw), walls, anchor, {
-      ...snap,
-      ...(direction || (tool === "wall-curve" && curveEnd)
-        ? { orthogonal: false, angle45: false, parallel: false }
-        : {}),
-      toleranceM: view.w / 100,
-    });
+    const snapped = snapPoint(
+      constrain(raw),
+      [
+        ...walls,
+        ...(project ? structuralSnapSegments(project, activeFloorId) : []),
+      ],
+      anchor,
+      {
+        ...snap,
+        ...(direction || (tool === "wall-curve" && curveEnd)
+          ? { orthogonal: false, angle45: false, parallel: false }
+          : {}),
+        toleranceM: view.w / 100,
+      },
+    );
     if (direction) {
       snapped.point = constrain(snapped.point);
       snapped.kind = "asse bloccato";
@@ -587,6 +651,18 @@ export function Editor2D({
   }
   function finishWall(end: Point) {
     if (!anchor || distance(anchor, end) < 0.05) return;
+    if (drawKind !== "wall") {
+      commit((p) =>
+        addPillarFromSegment(p, activeFloorId, drawKind, anchor, end, sectionMm),
+      );
+      if (useProjectStore.getState().error) return;
+      // Una trave non è una catena: si riparte dal clic successivo.
+      setAnchor(null);
+      setChainStart(null);
+      setExact("");
+      setWallDirection(null);
+      return;
+    }
     commit((p) => addWall(p, activeFloorId, anchor, end));
     if (useProjectStore.getState().error) return;
     if (chainStart && samePoint(end, chainStart)) {
@@ -871,7 +947,9 @@ export function Editor2D({
             ? "Muro curvo: scegli il punto finale."
             : "Scegli un punto attraversato dalla curva. Esc annulla."
         : tool === "wall"
-          ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto."
+          ? drawKind === "wall"
+            ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto."
+            : `${drawKind === "beam" ? "Trave" : "Pilastro"}: clic sul punto iniziale e su quello finale. Snap su muri, travi e pilastri.`
           : tool === "measure"
             ? "Seleziona due punti per misurare."
             : tool === "calibrate"
@@ -1622,6 +1700,33 @@ export function Editor2D({
                       ? " · Da collegare"
                       : ""}
                 </text>
+                {(() => {
+                  // Macchina cambiata: le bocchette non coprono più la sua portata.
+                  if (!t.systemId) return null;
+                  const balance = terminalAirflowBalance(
+                    project,
+                    t.systemId,
+                    t.use,
+                  );
+                  if (balance.remaining < 1 && balance.excess < 1) return null;
+                  return (
+                    <circle
+                      data-testid="terminal-needs-update"
+                      cx={faceWidth / 2000}
+                      cy={-faceDepth / 2000}
+                      r={u * 5}
+                      fill="#e8890c"
+                      stroke="#fff"
+                      strokeWidth={u}
+                    >
+                      <title>
+                        {balance.remaining >= 1
+                          ? `Mancano ${formatNumber(balance.remaining, 0)} m³/h: aggiorna le bocchette`
+                          : `Eccesso di ${formatNumber(balance.excess, 0)} m³/h: aggiorna le bocchette`}
+                      </title>
+                    </circle>
+                  );
+                })()}
               </g>
             );
           })}
@@ -1635,11 +1740,6 @@ export function Editor2D({
               system.type === "split" &&
               splitIndoorAtVersion(d.productId, d.catalogVersion)?.shape ===
                 "round";
-            const maximum = ductedMaximumAirflow(system);
-            const balance =
-              system.type === "ducted"
-                ? terminalAirflowBalance(project, system.id, "supply")
-                : null;
             const airflowFontSize = Math.min(
               u * 11,
               d.widthMm / 8500,
@@ -1725,38 +1825,13 @@ export function Editor2D({
                     />
                   </>
                 )}
-                {balance && (
-                  <text
-                    data-testid="machine-airflow"
-                    data-system-id={system.id}
-                    x={0}
-                    y={-airflowFontSize * 1.6}
-                    transform={readableLabel(
-                      d.rotation,
-                      -airflowFontSize * 1.6 + airflowFontSize * 1.45,
-                    )}
-                    textAnchor="middle"
+                {system.type === "ducted" && (
+                  <MachineAirflowText
+                    project={project}
+                    systemId={system.id}
+                    rotation={d.rotation}
                     fontSize={airflowFontSize}
-                    fontWeight={600}
-                    fill="var(--testo)"
-                    pointerEvents="none"
-                    style={{ fontVariantNumeric: "tabular-nums" }}
-                  >
-                    <tspan x={0}>Massima:</tspan>
-                    <tspan x={0} dy={airflowFontSize * 1.15}>
-                      {maximum === null
-                        ? "non disponibile"
-                        : `${formatNumber(maximum)} m³/h`}
-                    </tspan>
-                    <tspan x={0} dy={airflowFontSize * 1.15}>
-                      Da coprire:
-                    </tspan>
-                    <tspan x={0} dy={airflowFontSize * 1.15}>
-                      {maximum === null
-                        ? "non disponibile"
-                        : `${formatNumber(balance.remaining)} m³/h`}
-                    </tspan>
-                  </text>
+                  />
                 )}
                 <text
                   x={0}
@@ -1836,6 +1911,21 @@ export function Editor2D({
                 >
                   {codes.get(unit.id)}
                 </text>
+                {(() => {
+                  const airSystem = fanCoilAirSystem(project, unit.id);
+                  return airSystem ? (
+                    <MachineAirflowText
+                      project={project}
+                      systemId={airSystem.id}
+                      rotation={unit.rotation}
+                      fontSize={Math.min(
+                        u * 11,
+                        unit.widthMm / 8500,
+                        depth / 5300,
+                      )}
+                    />
+                  ) : null;
+                })()}
               </g>
             );
           })}
@@ -2505,6 +2595,26 @@ export function Editor2D({
       )}
       {tool === "wall" && (
         <label className="quota-esatta">
+          <select
+            aria-label="Elemento da disegnare"
+            value={drawKind}
+            onChange={(e) => setDrawKind(e.target.value as typeof drawKind)}
+          >
+            <option value="wall">Muro</option>
+            <option value="beam">Trave</option>
+            <option value="pillar">Pilastro</option>
+          </select>
+          {drawKind !== "wall" && (
+            <input
+              aria-label="Sezione (mm)"
+              type="number"
+              min={50}
+              step={10}
+              value={sectionMm}
+              onChange={(e) => setSectionMm(Number(e.target.value))}
+              title="Sezione in mm"
+            />
+          )}
           Lunghezza esatta (m)
           <input
             aria-label="Lunghezza esatta nuovo muro"

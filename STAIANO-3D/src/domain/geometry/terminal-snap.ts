@@ -1,5 +1,7 @@
-import type { Point, Project } from "@/schemas/project";
+import type { Point, Project, Wall } from "@/schemas/project";
+import { footprintCorners } from "./footprint";
 import {
+  add,
   distance,
   pointInPolygon,
   projection,
@@ -40,7 +42,7 @@ export function snapTerminalPose(
   if (!options.enabled && item.mounting !== "wall") return free;
   const depth =
     (item.mounting === "ceiling" ? item.heightMm : (item.depthMm ?? 0)) / 1000;
-  const candidates = project.walls
+  const wallCandidates = project.walls
     .filter((w) => w.floorId === item.floorId)
     .flatMap((wall) =>
       project.rooms
@@ -50,16 +52,41 @@ export function snapTerminalPose(
           return span
             ? [
                 {
-                  wall,
+                  wall: wall as Wall | null,
                   room: r,
                   span,
                   nearest: projection(target, span.start, span.end),
+                  name: "Parete",
                 },
               ]
             : [];
         }),
-    )
-    .sort((a, b) => distance(target, a.nearest) - distance(target, b.nearest));
+    );
+  // Travi e pilastri sono pareti a tutti gli effetti: ogni faccia è un riferimento.
+  // Giro orario, così la normale sinistra (usata per la posizione) esce dal volume.
+  const structuralCandidates = (project.pillars ?? [])
+    .filter((p) => p.floorId === item.floorId)
+    .flatMap((p) => {
+      const c = footprintCorners(
+        p.position,
+        p.widthMm / 1000,
+        p.depthMm / 1000,
+        p.rotation,
+      );
+      return c.map((corner, i) => {
+        const start = c[(i + 1) % c.length];
+        return {
+          wall: null as Wall | null,
+          room,
+          span: { start, end: corner, lengthM: distance(start, corner) },
+          nearest: projection(target, start, corner),
+          name: p.kind === "beam" ? "Trave" : "Pilastro",
+        };
+      });
+    });
+  const candidates = [...wallCandidates, ...structuralCandidates].sort(
+    (a, b) => distance(target, a.nearest) - distance(target, b.nearest),
+  );
   // A wall grille must stay on the room that holds the cursor: a wall shared
   // with the next room (or its thickness) would otherwise win on distance and
   // push the grille to the other side.
@@ -95,7 +122,11 @@ export function snapTerminalPose(
     { offset: safeEnd, label: "Angolo finale" },
   ];
   for (const other of project.airTerminals.filter(
-    (t) => t.id !== id && t.roomId === chosen.room.id && t.wallId === wall.id,
+    (t) =>
+      t.id !== id &&
+      t.roomId === chosen.room.id &&
+      !!wall &&
+      t.wallId === wall.id,
   )) {
     const r = subtract(other.position, span.start);
     const along = r.x * tangent.x + r.y * tangent.y;
@@ -117,7 +148,7 @@ export function snapTerminalPose(
       },
     );
   }
-  let label = "Parete";
+  let label = chosen.name;
   const snapped = reference
     .filter((v) => v.offset >= safeStart && v.offset <= safeEnd)
     .sort(
@@ -134,16 +165,24 @@ export function snapTerminalPose(
     safeStart <= safeEnd
       ? Math.max(safeStart, Math.min(safeEnd, offset))
       : span.lengthM / 2;
-  const position = (
-    item.mounting === "wall" ? positionWallTerminal : positionAlongRoomWall
-  )(chosen.room, wall, offset, depth);
+  const position = wall
+    ? (item.mounting === "wall" ? positionWallTerminal : positionAlongRoomWall)(
+        chosen.room,
+        wall,
+        offset,
+        depth,
+      )
+    : add(
+        add(span.start, scale(tangent, offset)),
+        scale({ x: -tangent.y, y: tangent.x }, depth / 2 + 0.02),
+      );
   return {
     roomId: chosen.room.id,
     ceilingBandId: undefined,
     ceilingEdge: undefined,
     position,
-    wallId: item.mounting === "wall" ? wall.id : null,
+    wallId: item.mounting === "wall" && wall ? wall.id : null,
     rotation: Math.atan2(tangent.y, tangent.x),
-    label: `${label} · ${Math.max(0, offset - half).toFixed(2)} m / ${Math.max(0, span.lengthM - offset - half).toFixed(2)} m dagli angoli`,
+    label: `${wall ? "" : `${chosen.name} · `}${label} ·${Math.max(0, offset - half).toFixed(2)} m / ${Math.max(0, span.lengthM - offset - half).toFixed(2)} m dagli angoli`,
   };
 }

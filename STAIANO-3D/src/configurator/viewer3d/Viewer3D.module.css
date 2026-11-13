@@ -678,3 +678,52 @@
 .group button[aria-pressed="true"] svg {
   color: inherit;
 }
+/* Vista ibrida: elementi della pianta 2D sopra il 3D. */
+.annotation {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  border: 1px solid rgb(24 50 73 / 22%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 88%);
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--testo);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.annotation small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--testo-tenue);
+}
+.annotation_wall {
+  background: rgb(255 255 255 / 70%);
+  border-style: dashed;
+  font-weight: 500;
+}
+.annotation_terminal.annotation_supply {
+  border-color: #00aeef;
+}
+.annotation_terminal.annotation_return {
+  border-color: #7a8966;
+}
+.annotation[aria-pressed="true"] {
+  border-color: var(--tinta);
+  background: var(--tinta-tenue);
+  color: var(--tinta-scura);
+}
+.annotationDot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e8890c;
+  border: 1.5px solid #fff;
+}

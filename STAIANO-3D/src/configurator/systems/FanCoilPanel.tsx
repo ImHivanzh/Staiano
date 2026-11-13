@@ -35,6 +35,7 @@ import { initialFanCoilPose } from "@/domain/fan-coils/placement";
 import { connectedRoomIds } from "@/domain/ducted/plan-connections";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber } from "@/utils/format";
+import { AirflowBalanceLines } from "./AirflowBalanceLines";
 import styles from "./SystemConfiguration.module.css";
 import choiceStyles from "./RadiatorPanel.module.css";
 
@@ -157,7 +158,8 @@ export function FanCoilPanel({
           ? servedLoadW
           : undefined,
     }).find((item) => item.product.pipes === pipes);
-  const suggestion = family && !sizeLocked ? suggest(family, mounting) : undefined;
+  const suggestion =
+    family && !sizeLocked ? suggest(family, mounting) : undefined;
   const mountings = [
     ...new Set(familyProducts.flatMap((item) => item.mountings)),
   ];
@@ -275,16 +277,19 @@ export function FanCoilPanel({
               possibile dimensionare canali e bocchette per questo modello.
             </p>
           ) : airSystem ? (
-            <p className="nota">
-              {airVents.length}{" "}
-              {airVents.length === 1
-                ? "bocchetta collegata"
-                : "bocchette collegate"}{" "}
-              · portata {formatNumber(airPoint.airflowM3h)} m³/h. Usa
-              Collega in pianta per associare bocchette di mandata e di ripresa;
-              plenum, canali e attacco di mandata sono nella scheda
-              dell’apparecchio (Proprietà).
-            </p>
+            <>
+              <p className="nota">
+                {airVents.length}{" "}
+                {airVents.length === 1
+                  ? "bocchetta collegata"
+                  : "bocchette collegate"}{" "}
+                · portata {formatNumber(airPoint.airflowM3h)} m³/h. Usa Collega
+                in pianta per associare bocchette di mandata e di ripresa;
+                plenum, canali e attacco di mandata sono nella scheda
+                dell’apparecchio (Proprietà).
+              </p>
+              <AirflowBalanceLines project={project} systemId={airSystem.id} />
+            </>
           ) : (
             <>
               <p className="nota">
@@ -336,12 +341,12 @@ export function FanCoilPanel({
         </div>
       </dl>
       {installed.length > 0 && remainingHeatingW > 0 && (
-          <p className={styles.remaining} role="status">
-            <strong>Potenza ancora da coprire:</strong>{" "}
-            {formatNumber(remainingHeatingW / 1000)} kW in riscaldamento.
-            Aggiungi un apparecchio o scegli un modello più potente.
-          </p>
-        )}
+        <p className={styles.remaining} role="status">
+          <strong>Potenza ancora da coprire:</strong>{" "}
+          {formatNumber(remainingHeatingW / 1000)} kW in riscaldamento. Aggiungi
+          un apparecchio o scegli un modello più potente.
+        </p>
+      )}
       {totals.unknownCount > 0 && (
         <p role="status" className="nota">
           {totals.unknownCount} apparecchi con dati originali non disponibili:

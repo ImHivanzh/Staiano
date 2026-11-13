@@ -38,7 +38,7 @@ type State = {
   activeFloorId: string;
   selection: Selection[];
   tool: Tool;
-  /** "ibrida": pianta con strumenti di posa accanto al 3D con modellazione libera. */
+  /** "ibrida": 3D con modellazione libera e gli elementi della pianta (quote, codici, portate) sovrapposti. */
   view: "2d" | "3d" | "ibrida";
   past: Project[];
   future: Project[];

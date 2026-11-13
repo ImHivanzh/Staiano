@@ -110,6 +110,8 @@ import {
   type SocialScene,
 } from "./social-copy";
 import { SocialCeiling } from "./SocialCeiling";
+import { PlanAnnotations3D } from "./PlanAnnotations3D";
+import { planAnnotations } from "./plan-annotations";
 
 class WebGLError extends Component<
   { children: React.ReactNode },
@@ -187,6 +189,8 @@ export default function Viewer3D({
   const [isolated, setIsolated] = useState(false);
   const [cutaway, setCutaway] = useState(true);
   const [labels, setLabels] = useState(true);
+  // Vista ibrida: quote, codici e portate della pianta sopra il 3D.
+  const [planLayer, setPlanLayer] = useState(true);
   const [ceilingGuide, setCeilingGuide] = useState(true);
   const [openGrilleIds, setOpenGrilleIds] = useState<Set<string>>(new Set());
   const [interior, setInterior] = useState(false);
@@ -744,6 +748,17 @@ export default function Viewer3D({
     () => (p ? deviceCodes(p) : new Map<string, string>()),
     [p],
   );
+  const annotations = useMemo(
+    () =>
+      hybrid && planLayer && sceneProject
+        ? planAnnotations(
+            sceneProject,
+            activeFloorId,
+            preview ? deviceCodes(sceneProject) : codes,
+          ).filter((item) => !isolatedRoomId || item.kind !== "wall")
+        : [],
+    [hybrid, planLayer, sceneProject, activeFloorId, codes, preview, isolatedRoomId],
+  );
   const focusFrame = useMemo<SceneFrame>(() => {
     if (editFlexible && p && selectedDuct) {
       const points = ductRoute(p, selectedDuct);
@@ -1203,6 +1218,17 @@ export default function Viewer3D({
                     />
                     Nomi ambienti
                   </label>
+                  {hybrid && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        data-testid="plan-layer-toggle"
+                        checked={planLayer}
+                        onChange={(e) => setPlanLayer(e.target.checked)}
+                      />
+                      Elementi della pianta (quote, codici, portate)
+                    </label>
+                  )}
                   <label>
                     <input
                       type="checkbox"
@@ -1754,6 +1780,16 @@ export default function Viewer3D({
                   />
                 )}
                 <RoomLabelProjection rooms={rooms} elements={labelElements} />
+                {annotations.length > 0 && (
+                  <PlanAnnotations3D
+                    items={annotations}
+                    selectedId={selectedId}
+                    interactive={(!sketchActive || sketchTool === "select") && !readOnly}
+                    onSelect={(target) =>
+                      target.kind === "device" ? pickDevice(target) : select(target)
+                    }
+                  />
+                )}
                 {p &&
                   rooms.map((room) => (
                     <RoomCeiling3D

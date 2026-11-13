@@ -1562,7 +1562,13 @@ export function GraphicalDuctedConfigurator({
               </strong>{" "}
               · Mancano{" "}
               <strong>{formatNumber(balance.remaining, 0)} m³/h</strong>.
-              Ripresa: mancano {formatNumber(returnBalance.remaining, 0)} m³/h.
+              Ripresa:{" "}
+              <strong>
+                {formatNumber(returnBalance.installed, 0)} /{" "}
+                {formatNumber(returnBalance.required, 0)} m³/h
+              </strong>{" "}
+              · Mancano{" "}
+              <strong>{formatNumber(returnBalance.remaining, 0)} m³/h</strong>.
               {missingMachinePlenums(project, system.id).map((use) => (
                 <strong key={use} role="alert">
                   {" "}

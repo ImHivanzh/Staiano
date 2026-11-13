@@ -96,6 +96,44 @@ export function clipToConvex(polygon: Point[], clip: Point[]) {
   return output;
 }
 
+/** Facce di travi e pilastri come segmenti: stessi riferimenti di snap dei muri. */
+export const structuralSnapSegments = (project: Project, floorId: string) =>
+  (project.pillars ?? [])
+    .filter((p) => p.floorId === floorId)
+    .flatMap((p) => {
+      const c = pillarFootprint(p);
+      return c.map((a, i) => ({ start: a, end: c[(i + 1) % c.length] }));
+    });
+
+/** Trave o pilastro disegnato con lo strumento muro: il segmento è l'asse lungo, `sectionMm` la larghezza. */
+export function addPillarFromSegment(
+  project: Project,
+  floorId: string,
+  kind: "pillar" | "beam",
+  start: Point,
+  end: Point,
+  sectionMm: number,
+): Project {
+  const lengthMm = Math.round(Math.hypot(end.x - start.x, end.y - start.y) * 1000);
+  if (lengthMm < 50 || lengthMm > 10000)
+    throw new Error("Lunghezza compresa tra 0,05 e 10 m.");
+  const position = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  const room = project.rooms.find(
+    (r) => r.floorId === floorId && pointInPolygon(position, r.polygon),
+  );
+  return addPillar(project, floorId, {
+    ...(kind === "beam" ? { kind: "beam" as const } : {}),
+    position,
+    rotation: Math.atan2(end.y - start.y, end.x - start.x),
+    widthMm: lengthMm,
+    depthMm: sectionMm,
+    heightMm:
+      kind === "beam"
+        ? 300
+        : Math.round((room?.heightM ?? project.projectSettings.defaultHeightM) * 1000),
+  });
+}
+
 export function addPillar(
   project: Project,
   floorId: string,

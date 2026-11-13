@@ -43,6 +43,9 @@ export function SizeButtons({
   );
 }
 
+const openingLabel = (code: string) =>
+  /^D\d$/.test(code) ? `Apertura ${code}` : code;
+
 export function TerminalSolutionChoices({
   solutions,
   value,
@@ -66,6 +69,15 @@ export function TerminalSolutionChoices({
             (other) => other.variant.id === item.variant.id,
           ) === index,
       );
+  // Punti della taglia scelta divisi per apertura (EDSC-C: D0…D7), senza mescolare le portate.
+  const openingGroups: { code: string; items: AirTerminalSolution[] }[] = [];
+  for (const item of solutions) {
+    if (item.variant.id !== value.variant.id) continue;
+    const code = item.operatingPoint.settingCode ?? "";
+    const group = openingGroups.find((entry) => entry.code === code);
+    if (group) group.items.push(item);
+    else openingGroups.push({ code, items: [item] });
+  }
   const rectangular =
     !linear &&
     !circular &&
@@ -153,24 +165,34 @@ export function TerminalSolutionChoices({
         </div>
       )}
       {!linear && (
-        <div
-          className={styles.sizeButtons}
-          role="group"
-          aria-label="Prestazioni della taglia"
-        >
-          {solutions
-            .filter((item) => item.variant.id === value.variant.id)
-            .map((item) => (
-              <button
-                type="button"
-                key={item.variant.operatingPoints.indexOf(item.operatingPoint)}
-                aria-pressed={item === value}
-                onClick={() => onChange(solutions.indexOf(item))}
-              >
-                {item.operatingPoint.airflowM3h} m³/h ·{" "}
-                {item.operatingPoint.noiseLabel} dB(A)
-              </button>
-            ))}
+        <div role="group" aria-label="Prestazioni della taglia">
+          {openingGroups.map(({ code, items }) => (
+            <div
+              key={code}
+              className={styles.sizeChoices}
+              role="group"
+              aria-label={code ? openingLabel(code) : "Prestazioni"}
+            >
+              {code && (
+                <span className={styles.sizeLabel}>{openingLabel(code)}</span>
+              )}
+              <div className={styles.sizeButtons}>
+                {items.map((item) => (
+                  <button
+                    type="button"
+                    key={item.variant.operatingPoints.indexOf(
+                      item.operatingPoint,
+                    )}
+                    aria-pressed={item === value}
+                    onClick={() => onChange(solutions.indexOf(item))}
+                  >
+                    {item.operatingPoint.airflowM3h} m³/h ·{" "}
+                    {item.operatingPoint.noiseLabel} dB(A)
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
