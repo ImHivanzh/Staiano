@@ -50,7 +50,8 @@ function materialsEasyfattRows(
       const mapping =
         mappings[easyfattArticleKey(row)] ?? mappings[row.mappingKey];
       const code = mapping?.code || undefined;
-      const supplierCode = mapping?.supplierCode || row.sku;
+      // Codice prodotto fornitore già caricato nel gestionale: Ecoclima SKU o modello del produttore.
+      const supplierCode = mapping?.supplierCode || row.sku || row.supplierCode;
       const supplier = mapping?.supplier || (row.sku && !mapping?.supplierCode ? "Ecoclima" : "");
       const price = mapping
         ? undefined
@@ -71,10 +72,11 @@ function materialsEasyfattRows(
         group.set(identity, {
           cells: [
             code ?? null,
-            (code
+            // Articoli in maiuscolo, come nei PDF.
+            ((code
               ? row.description
               : `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
-              (push ? "; Chiusura PUSH al posto della vite" : ""),
+              (push ? "; Chiusura PUSH al posto della vite" : "")).toLocaleUpperCase("it-IT"),
             quantity,
             price == null ? null : price / 100,
             supplierCode ?? null,
@@ -179,5 +181,5 @@ export function materialsEasyfattXml(project: Project, mappings: EasyfattMapping
     return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${decimal(quantity)}</Qty>`}${unit ? `<Um>${xmlText(unit)}</Um>` : ""}${price === null ? "" : `<Price>${decimal(price)}</Price>`}</Row>`;
   }).join("\n");
   // Total is required by Danea's XSD but explicitly ignored on import.
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Staiano HVAC"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total><Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Staiano HVAC"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total>${project.name.trim() ? `<InternalComment>${xmlText(`Progetto Staiano HVAC: ${project.name.trim()}`)}</InternalComment>` : ""}<Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;
 }

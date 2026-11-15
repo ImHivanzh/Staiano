@@ -36,6 +36,20 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   expect(materialsEasyfattXml(project, {}, "Rossi", "2026-10-27", "125")).not.toContain("<CustomerName>");
 });
 
+it("reuses catalogue supplier codes, writes uppercase articles and names the project for the operator", () => {
+  const project = dossierFixture();
+  const dossier = buildDossier(project);
+  const coded = [...dossier.materials, ...dossier.accessories].filter((row) => row.supplierCode && !row.sku);
+  // Radiatori, ventilconvettori e macchine portano il codice del produttore già caricato in Danea.
+  expect(coded.length).toBeGreaterThan(0);
+  const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
+  for (const row of coded) expect(xml).toContain(`<SupplierCode>${row.supplierCode}</SupplierCode>`);
+  const descriptions = [...xml.matchAll(/<Description>([^<]*)<\/Description>/g)].map((entry) => entry[1]);
+  expect(descriptions.some(Boolean)).toBe(true);
+  for (const text of descriptions) expect(text).toBe(text.toLocaleUpperCase("it-IT"));
+  expect(xml).toContain(`<InternalComment>Progetto Staiano HVAC: ${project.name}</InternalComment>`);
+});
+
 it("exports shared codes and radiator element quantities without carrying a manufacturer price", () => {
   const project = dossierFixture();
   const radiator = project.radiators[0];
@@ -110,7 +124,7 @@ it("exports the selected PUSH closure at the standard EGA6 price", () => {
   const files = unzipSync(materialsEasyfattXlsx(next));
   const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
   const row = [...sheet.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)].find(
-    (entry) => entry[2].includes("Chiusura PUSH"),
+    (entry) => entry[2].includes("CHIUSURA PUSH"),
   )!;
   expect(row).toBeDefined();
   expect(row[2]).toContain(
@@ -150,7 +164,7 @@ it("exports all manufacturers with real quantities and preserves absent prices a
   expect(sheet.match(/<row /g)!.length).toBeGreaterThan(
     dossier.materials.length + dossier.accessories.length + 1,
   );
-  expect(sheet).toContain("Cordivari");
+  expect(sheet).toContain("CORDIVARI");
   expect(sheet).toContain("**STANZA: SOGGIORNO**");
   expect(sheet).toContain("**STANZA: CAMERA MATRIMONIALE**");
   expect(sheet).toContain('<c r="D2"/>');
@@ -178,11 +192,11 @@ it("keeps descriptive room rows empty of quantity/price and includes items witho
   expect(description[2]).toContain(`<c r="D${description[1]}"/>`);
   const material = rows.find(
     (entry) =>
-      entry[2].includes("Cordivari") &&
-      !entry[2].includes("Staffe") &&
-      !entry[2].includes("Valvola") &&
-      !entry[2].includes("Detentore") &&
-      !entry[2].includes("Kit"),
+      entry[2].includes("CORDIVARI") &&
+      !entry[2].includes("STAFFE") &&
+      !entry[2].includes("VALVOLA") &&
+      !entry[2].includes("DETENTORE") &&
+      !entry[2].includes("KIT"),
   )!;
   expect(material[2]).toContain(`<c r="A${material[1]}"/>`);
   expect(material[2]).toContain(

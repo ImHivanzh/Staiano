@@ -77,6 +77,10 @@ function readableLabel(rotation: number, centerY: number) {
     ? `rotate(180 0 ${centerY})`
     : undefined;
 }
+/** Corpo carattere che tiene le 4 righe di portata dentro il box della macchina. */
+function airflowFontSize(u: number, widthMm: number, depthMm: number) {
+  return Math.min(u * 11, widthMm / 14000, depthMm / 5200);
+}
 /** Portata della macchina canalizzata e residuo da coprire, separati per mandata e ripresa. */
 function MachineAirflowText({
   project,
@@ -101,8 +105,8 @@ function MachineAirflowText({
       data-testid="machine-airflow"
       data-system-id={systemId}
       x={0}
-      y={-fontSize * 2.4}
-      transform={readableLabel(rotation, -fontSize * 2.4 + fontSize * 2.2)}
+      y={-fontSize * 1.5}
+      transform={readableLabel(rotation, 0)}
       textAnchor="middle"
       fontSize={fontSize}
       fontWeight={600}
@@ -1740,11 +1744,7 @@ export function Editor2D({
               system.type === "split" &&
               splitIndoorAtVersion(d.productId, d.catalogVersion)?.shape ===
                 "round";
-            const airflowFontSize = Math.min(
-              u * 11,
-              d.widthMm / 8500,
-              d.depthMm / 5300,
-            );
+            const airflowSize = airflowFontSize(u, d.widthMm, d.depthMm);
             return (
               <g
                 key={d.id}
@@ -1830,7 +1830,7 @@ export function Editor2D({
                     project={project}
                     systemId={system.id}
                     rotation={d.rotation}
-                    fontSize={airflowFontSize}
+                    fontSize={airflowSize}
                   />
                 )}
                 <text
@@ -1918,11 +1918,7 @@ export function Editor2D({
                       project={project}
                       systemId={airSystem.id}
                       rotation={unit.rotation}
-                      fontSize={Math.min(
-                        u * 11,
-                        unit.widthMm / 8500,
-                        depth / 5300,
-                      )}
+                      fontSize={airflowFontSize(u, unit.widthMm, depth)}
                     />
                   ) : null;
                 })()}

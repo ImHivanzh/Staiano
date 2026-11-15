@@ -116,7 +116,7 @@ export async function renderMaterialsPdf(
     let state = addPage(room);
     for (const entry of rows) {
       const cells = [
-        `${entry.row.description}${entry.row.sku ? `\nCodice articolo: ${entry.row.sku}` : ""}\nRif. progetto: ${entry.codes.join(", ")}`,
+        `${entry.row.description.toLocaleUpperCase("it-IT")}${entry.row.sku ? `\nCodice articolo: ${entry.row.sku}` : ""}\nRif. progetto: ${entry.codes.join(", ")}`,
         quantity({
           ...entry.row,
           quantity: entry.quantity,

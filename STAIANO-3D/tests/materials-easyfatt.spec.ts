@@ -39,11 +39,11 @@ test("Easyfatt exports every material grouped by room, including items without c
     ...sheet.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g),
   ].find(
     (entry) =>
-      entry[2].includes("Cordivari") &&
-      !entry[2].includes("Staffe") &&
-      !entry[2].includes("Valvola") &&
-      !entry[2].includes("Detentore") &&
-      !entry[2].includes("Kit"),
+      entry[2].includes("CORDIVARI") &&
+      !entry[2].includes("STAFFE") &&
+      !entry[2].includes("VALVOLA") &&
+      !entry[2].includes("DETENTORE") &&
+      !entry[2].includes("KIT"),
   )!;
   expect(radiator).toBeDefined();
   expect(radiator[2]).toContain(`<c r="A${radiator[1]}"/>`);

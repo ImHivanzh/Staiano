@@ -1442,7 +1442,7 @@ export async function renderDossierPdf(
       table(
         ["Descrizione / codici", "Quantità", "Dimensioni", "Caratteristiche"],
         [...data.materials, ...data.accessories].map((row) => [
-          `${row.description}${row.sku ? `; Codice articolo ${row.sku}` : ""}; ${row.codes.join(", ")}`,
+          `${row.description.toLocaleUpperCase("it-IT")}${row.sku ? `; Codice articolo ${row.sku}` : ""}; ${row.codes.join(", ")}`,
           quantityText(row),
           clientFacts(row.dimensions ?? ""),
           clientFacts(row.details),
@@ -2138,7 +2138,7 @@ export async function renderDossierPdf(
         "Locali",
       ],
       [...data.materials, ...data.accessories].map((m) => [
-        `${m.description}${m.sku ? `; Codice articolo ${m.sku}` : ""}`,
+        `${m.description.toLocaleUpperCase("it-IT")}${m.sku ? `; Codice articolo ${m.sku}` : ""}`,
         m.codes.join(", "),
         quantityText(m),
         m.dimensions ?? "",
@@ -2547,7 +2547,7 @@ export async function renderDossierPdf(
     table(
       ["Articolo / modello", "Dimensioni", "Quantità", "Listino", "Importo"],
       bill.lines.map((line) => [
-        `${line.label}${line.sku ? ` (${line.sku})` : ""}${line.reason ? ` - ${line.reason}` : ""}`,
+        `${line.label.toLocaleUpperCase("it-IT")}${line.sku ? ` (${line.sku})` : ""}${line.reason ? ` - ${line.reason}` : ""}`,
         line.dimensions ?? "Da verificare",
         line.quantity === null ? "Da verificare" : String(line.quantity),
         line.unitPriceCents === null

@@ -20,3 +20,21 @@ it("eliminata la macchina canalizzata, l'impianto sparisce dalla distinta", () =
   expect(removed.hvacSystems).toHaveLength(0);
   expect(hvacRows(removed)).toHaveLength(0);
 });
+
+it("macchina canalizzata non in pianta (anche da progetto vecchio): fuori dalla distinta", () => {
+  let project = ensureInstallations(guidedProjectFixture());
+  const system = project.hvacSystems[0];
+  const rows = (p: typeof project) =>
+    buildDossier(p).materials.filter((row) => /^(hvac|indoor):/.test(row.mappingKey));
+  expect(rows(project)).toHaveLength(0);
+  project = placeMachineOnPlan(project, system.id, system.roomIds[0], {
+    x: 2,
+    y: 2,
+  });
+  expect(rows(project).length).toBeGreaterThan(0);
+  const legacy = {
+    ...project,
+    hvacSystems: project.hvacSystems.map((s) => ({ ...s, indoorUnits: [] })),
+  };
+  expect(rows(legacy)).toHaveLength(0);
+});

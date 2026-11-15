@@ -261,7 +261,7 @@ describe("Readable complete PDF contract", () => {
       expect(text).toContain("Vista frontale - tutti gli attacchi");
       expect(text).toContain("4 attacchi richiesti / 4 disegnabili");
       expect(text).toContain("M7");
-      expect(text).toContain("Chaffoteaux");
+      expect(text).toContain("CHAFFOTEAUX");
       expect(text).toContain("X -2, Y -1, quota 0,15 m");
       expect(floorPlans).toBeGreaterThan(0);
       for (const floor of project.floors)
@@ -339,10 +339,10 @@ describe("Readable complete PDF contract", () => {
       await renderDossierPdf(project, { variant: "summary" }),
     );
     for (const noun of [
-      "Staffe di sostegno",
-      "Valvola",
-      "Detentore",
-      "Kit copritubo",
+      "STAFFE DI SOSTEGNO",
+      "VALVOLA",
+      "DETENTORE",
+      "KIT COPRITUBO",
     ])
       expect(summary.text).toContain(noun);
     expect(summary.text).toContain("Distinta materiali");

@@ -395,8 +395,22 @@ export function editOperatorTerminal(
       throw new Error(
         "Per il punto composto scegli moduli dello stesso modello e misure compatibili con il kit.",
       );
+    // Un punto composto è un solo corpo: colore, finitura e stile valgono per tutti i moduli.
+    const uniform = (t: (typeof members)[number]) => ({
+      ...t,
+      color: updated.color,
+      finish: updated.finish,
+      style: updated.style,
+      commercialOptions: t.commercialOptions && {
+        ...t.commercialOptions,
+        colorCode: updated.commercialOptions?.colorCode,
+        ...(updated.family === "EDLS"
+          ? { profileCode: updated.commercialOptions?.profileCode }
+          : {}),
+      },
+    });
     const arranged = layoutLinearRun(
-      members,
+      members.map((t) => (t.id === id ? t : uniform(t))),
       updated,
       members.findIndex((t) => t.id === id),
     );

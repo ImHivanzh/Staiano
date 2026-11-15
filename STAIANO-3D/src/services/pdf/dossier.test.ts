@@ -430,7 +430,10 @@ describe("Dossier tecnico locale", () => {
     expect(d.sources.length).toBeGreaterThanOrEqual(4);
     expect(d.unresolved).toEqual([]);
     expect(d.materials.reduce((sum, m) => sum + m.pieces, 0)).toBe(
-      p.radiators.length + p.airTerminals.length + p.hvacSystems.length,
+      p.radiators.length +
+        p.airTerminals.length +
+        p.hvacSystems.length +
+        p.hvacSystems.flatMap((system) => system.indoorUnits).length,
     );
     expect(TECHNICAL_NOTE).toContain("Non sostituisce");
     expect(TECHNICAL_NOTE).toContain(

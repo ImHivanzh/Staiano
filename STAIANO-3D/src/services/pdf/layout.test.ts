@@ -49,7 +49,7 @@ it("centres cover measurements and their labels, aligns numeric table columns an
           .map((i) => ("str" in i ? i.str : ""))
           .join(" "),
       );
-    expect(texts.join(" ")).not.toMatch(/\bMACCHINA\b/);
+    expect(texts.join(" ")).not.toMatch(/(?<!MANDATA )\bMACCHINA\b/);
     for (const text of texts.filter((t) =>
       t.includes("Plenum - viste tecniche"),
     ))

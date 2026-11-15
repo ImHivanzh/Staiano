@@ -1,5 +1,6 @@
 import { createProject, addRectangle } from "@/domain/project";
 import { applyDuctedSystem } from "@/domain/ducted/apply";
+import { placeDuctedMachine } from "@/domain/ducted/placement";
 import { applyAirTerminalSolution } from "@/domain/air-terminals/apply";
 import { sizeAirTerminal } from "@/domain/air-terminals/size";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
@@ -31,6 +32,8 @@ export function dossierFixture() {
     ),
   };
   p = applyDuctedSystem(p, [living.id], "Mitsubishi Electric", null);
+  // Senza macchina in pianta l'impianto non entra in distinta.
+  p = placeDuctedMachine(p, p.hvacSystems[0].id, living.id);
   const system = p.hvacSystems[0];
   for (const [code, use, points] of [
     ["EDLS", "supply", 2],

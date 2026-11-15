@@ -305,7 +305,15 @@ export function buildDossier(project: Project) {
       )
       .flatMap((line) => line.terminalIds),
   );
+  // Una macchina canalizzata non posizionata in pianta (anche eliminata in progetti
+  // vecchi, che ne hanno lasciato l'impianto) non si ordina: fuori con i suoi plenum.
+  const withoutMachine = new Set(
+    p.hvacSystems
+      .filter((s) => s.type === "ducted" && !s.fanCoilId && !s.indoorUnits.length)
+      .map((s) => s.id),
+  );
   for (const plenum of p.plenums) {
+    if (plenum.systemId && withoutMachine.has(plenum.systemId)) continue;
     if (
       plenum.attachmentId &&
       commercialPlenumTerminals.has(plenum.attachmentId)
@@ -326,7 +334,7 @@ export function buildDossier(project: Project) {
   for (const s of p.hvacSystems) {
     // La macchina è già nella riga del ventilconvettore; plenum, percorsi e
     // bilanci hanno sezioni dedicate nel PDF.
-    if (s.fanCoilId) continue;
+    if (s.fanCoilId || withoutMachine.has(s.id)) continue;
     const outdoorDimensions = hvacOutdoorDimensions(s);
     const product = hvacProductAtVersion(s.productId, s.catalogVersion);
     const combination =
@@ -357,6 +365,10 @@ export function buildDossier(project: Project) {
       `hvac:${s.productId}`,
       {
         description: `${s.manufacturer} ${s.genericMachine?.model ?? (vrvOutdoor ? vrvOutdoor.model : combination ? combination.outdoorModel : (product?.indoorModel ?? s.productId))}`,
+        // Il modello del produttore è il «codice prodotto fornitore» del gestionale; le unità interne hanno righe proprie.
+        ...((s.genericMachine?.model ?? vrvOutdoor?.model ?? combination?.outdoorModel ?? product?.outdoorModel)
+          ? { supplierCode: (s.genericMachine?.model ?? vrvOutdoor?.model ?? combination?.outdoorModel ?? product?.outdoorModel)! }
+          : {}),
         unit: "sistemi",
         dimensions: s.outdoorUnit
           ? `Unità esterna L × H × P: ${s.outdoorUnit.widthMm} × ${s.outdoorUnit.heightMm} × ${s.outdoorUnit.depthMm} mm`
@@ -379,6 +391,9 @@ export function buildDossier(project: Project) {
         `indoor:${d.productId}`,
         {
           description: `${s.manufacturer} ${indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model ?? d.productId} - unità interna`,
+          ...((indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model)
+            ? { supplierCode: indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model }
+            : {}),
           unit: "pezzi",
           dimensions: `${d.widthMm} x ${d.heightMm} x ${d.depthMm} mm`,
           details: `Inclusa nel sistema ${codes.get(s.id)}`,
@@ -440,6 +455,7 @@ export function buildDossier(project: Project) {
             `fan-coil-accessory:${accessory.code || accessory.description}`,
             {
               description: accessory.description,
+              ...(accessory.code ? { supplierCode: accessory.code } : {}),
               unit: "pezzi",
               details: accessory.code
                 ? `Codice produttore ${accessory.code}; accessorio da ordinare separatamente; prezzo non presente nei dati di catalogo.`
@@ -461,6 +477,7 @@ export function buildDossier(project: Project) {
           description: control
             ? `${control.manufacturer} ${control.series} ${control.model} - comando originale`
             : `Comando ${unit.controllerId}`,
+          ...(control?.model ? { supplierCode: control.model } : {}),
           unit: "pezzi",
           details: `Associato a ${code}; scheda salvata ${unit.controllerBoard ?? "non scelta"}; ${expectedBoard && unit.controllerBoard === expectedBoard ? "abbinamento documentato" : "abbinamento da verificare"}`,
         },
@@ -471,6 +488,7 @@ export function buildDossier(project: Project) {
           `fan-coil-board:${expectedBoard}`,
           {
             description: `Scheda interfaccia comando Innova ${expectedBoard}`,
+            supplierCode: expectedBoard,
             unit: "pezzi",
             details: `Scheda richiesta per il comando ${control?.model ?? unit.controllerId}; codice produttore ${expectedBoard}; verificare inclusione nella fornitura prima dell'ordine.`,
           },

@@ -58,7 +58,7 @@ it("writes a real Excel workbook with numeric money and quantities, preserving t
   );
   expect(sheet).toContain('<c r="C2"><v>1.5</v></c>');
   expect(sheet).toContain('<c r="D2" s="1"><v>82.3</v></c>');
-  expect(sheet).toContain("Bocchetta &lt;bianca&gt; &amp; &quot;acciaio&quot;");
+  expect(sheet).toContain("BOCCHETTA &lt;BIANCA&gt; &amp; &quot;ACCIAIO&quot;");
   expect(sheet.match(/<row /g)).toHaveLength(2);
   expect(strFromU8(files["xl/workbook.xml"])).toContain('name="Da completare"');
   const pending = strFromU8(files["xl/worksheets/sheet2.xml"]);

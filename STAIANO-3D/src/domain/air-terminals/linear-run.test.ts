@@ -176,6 +176,20 @@ describe("composable terminal points", () => {
     ).toBe(4);
   });
 
+  it("il colore cambiato su un modulo vale per tutto il punto composto", () => {
+    const original = guidedProjectFixture(3);
+    let project = addOperatorTerminal(original, input(original, [2000, 1000]));
+    project = editOperatorTerminal(project, project.airTerminals[1].id, {
+      color: "RAL9005",
+    });
+    expect(new Set(project.airTerminals.map((t) => t.color))).toEqual(
+      new Set(["RAL9005"]),
+    );
+    expect(
+      new Set(project.airTerminals.map((t) => t.commercialOptions?.colorCode)).size,
+    ).toBe(1);
+  });
+
   it("rejects unsupported modules, invalid lengths, locked members and points outside the room", () => {
     const original = guidedProjectFixture(3);
     for (const lengths of [
