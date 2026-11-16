@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { activateLicense, licenseStatus } from "@/server/license";
 import { isLicenseAdmin } from "@/server/license-access";
+import { startUpdateTask } from "@/server/host-maintenance";
 import { GET, POST } from "./route";
 
 vi.mock("@/server/license", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/server/license", () => ({
   })),
   licenseStatus: vi.fn(),
 }));
+vi.mock("@/server/host-maintenance", () => ({ startUpdateTask: vi.fn() }));
 vi.mock("@/server/license-access", async (original) => ({
   ...(await original<typeof import("@/server/license-access")>()),
   isLicenseAdmin: vi.fn(),
@@ -110,4 +112,16 @@ it("l'amministratore può sostituire una licenza attiva", async () => {
   });
   expect(response.status).toBe(200);
   expect(activateLicense).toHaveBeenCalledOnce();
+});
+
+it("avvia l'aggiornamento senza login solo con build obsoleta", async () => {
+  vi.mocked(startUpdateTask).mockClear();
+  vi.mocked(licenseStatus).mockResolvedValue(
+    status("update-required", false) as never,
+  );
+  expect((await post({ action: "update" })).status).toBe(202);
+  expect(startUpdateTask).toHaveBeenCalledTimes(1);
+  vi.mocked(licenseStatus).mockResolvedValue(status("active", true) as never);
+  expect((await post({ action: "update" })).status).toBe(409);
+  expect(startUpdateTask).toHaveBeenCalledTimes(1);
 });

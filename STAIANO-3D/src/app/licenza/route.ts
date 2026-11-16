@@ -44,6 +44,13 @@ export async function GET(request: NextRequest) {
     isLicenseAdmin(request),
   ]);
   const build = buildInfo();
+  const updating = !!query.get("aggiornamento");
+  // Aggiornamento concluso: la licenza torna valida e si rientra nel configuratore.
+  if (updating && status.ok)
+    return new Response(null, {
+      status: 303,
+      headers: { Location: "/", "Cache-Control": "private, no-store" },
+    });
   const updateRequired = status.state === "update-required";
   const dataDirectory = dirname(dirname(setup.filePath));
   const powershellLiteral = (value: string) => `'${value.replace(/'/g, "''")}'`;
@@ -53,6 +60,7 @@ export async function GET(request: NextRequest) {
     ? `${build.buildId} · ${build.commit.slice(0, 12)}`
     : build.buildId;
   const error = query.get("error") ?? "";
+  const updatingNow = updating && updateRequired && !error;
   const notice = query.get("ok")
     ? status.ok
       ? "Licenza attiva su questa postazione."
@@ -64,7 +72,9 @@ export async function GET(request: NextRequest) {
         : "";
   const message = error
     ? error
-    : updateRequired
+    : updatingNow
+      ? "Aggiornamento avviato: la pagina si ricarica da sola. Se il server si riavvia e la pagina non risponde, ricaricala dopo qualche secondo."
+      : updateRequired
       ? stateMessages["update-required"]
       : notice
         ? notice
@@ -73,7 +83,7 @@ export async function GET(request: NextRequest) {
           : status.message ||
             stateMessages[status.state] ||
             stateMessages.missing;
-  const tone = error || !status.ok ? " error" : " ok";
+  const tone = updatingNow ? "" : error || !status.ok ? " error" : " ok";
   // Pagina pubblica: cliente, licenza e server li vede solo l'amministratore.
   const rows = [
     ...(admin
@@ -100,7 +110,7 @@ export async function GET(request: NextRequest) {
     )
     .join("");
   const html = `<!doctype html>
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Licenza — Staiano</title>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">${updatingNow ? '<meta http-equiv="refresh" content="4;url=/licenza?aggiornamento=1">' : ""}<title>Licenza — Staiano</title>
 <style>
 @font-face{font-family:Inter;src:url("/fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
@@ -162,7 +172,8 @@ button:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
         ? `<section class="update-help" aria-label="Come aggiornare Staiano HVAC">
   ${
     build.packaged
-      ? `<p>Salva il progetto prima di procedere: l’aggiornamento riavvia Staiano. Sul computer che esegue StaianoHVAC.exe, apri PowerShell come amministratore e incolla questo comando. Funziona anche senza l’attività «Staiano HVAC Update».</p>
+      ? `<form method="post" action="/api/license"><input type="hidden" name="action" value="update"><button type="submit"${updatingNow ? " disabled" : ""}>${updatingNow ? "Aggiornamento in corso…" : "Forza aggiornamento"}</button></form>
+  <p>Salva il progetto prima di procedere: l’aggiornamento riavvia Staiano. Il pulsante avvia subito il controllo. Se non basta, sul computer che esegue StaianoHVAC.exe apri PowerShell come amministratore e incolla questo comando. Funziona anche senza l’attività «Staiano HVAC Update».</p>
   <pre role="region" tabindex="0" aria-label="Comando PowerShell di aggiornamento"><code>${escapeHtml(updateCommand)}</code></pre>
   <p>Se non trovi active.json o manca anche l’attività «Staiano HVAC», richiedi all’assistenza il pacchetto d’installazione aggiornato.</p>`
       : `<p>Chiedi all’amministratore di aggiornare e riavviare il server Staiano. Se usi il browser da un altro computer, l’aggiornamento va eseguito sul server.</p>`

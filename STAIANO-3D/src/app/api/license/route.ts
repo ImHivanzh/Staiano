@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOrigin, requestOrigin } from "@/server/auth";
 import { isLicenseAdmin, publicLicenseStatus } from "@/server/license-access";
+import { startUpdateTask } from "@/server/host-maintenance";
 import {
   activateLicense,
   buildInfo,
@@ -96,6 +97,19 @@ export async function POST(request: NextRequest) {
       await activateLicense(licenseKey);
       if (fromForm) return redirect("ok=1");
       return NextResponse.json(await view(admin), { headers });
+    }
+    if (action === "update") {
+      // Solo a build obsoleta: avvia lo stesso controllo aggiornamenti del ciclo di 5 minuti.
+      if ((await licenseStatus({ force: true })).state !== "update-required") {
+        if (fromForm) return redirect("refresh=1");
+        return NextResponse.json(
+          { message: "Nessun aggiornamento obbligatorio." },
+          { status: 409, headers },
+        );
+      }
+      startUpdateTask();
+      if (fromForm) return redirect("aggiornamento=1");
+      return NextResponse.json({ started: true }, { status: 202, headers });
     }
     if (!["refresh", "deactivate"].includes(action)) {
       if (fromForm) return redirect("error=Operazione%20non%20riconosciuta.");

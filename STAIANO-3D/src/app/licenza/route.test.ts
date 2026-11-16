@@ -108,3 +108,28 @@ it("con una licenza attiva apre il configuratore anche da un vecchio link di blo
   expect(html).not.toContain("Aggiornamento obbligatorio");
   expect(html).not.toContain('name="licenseKey"');
 });
+
+it("offre il pulsante Forza aggiornamento che invia l'azione update senza script", async () => {
+  const html = await (await page()).text();
+  expect(html).toContain('action="/api/license"');
+  expect(html).toContain('name="action" value="update"');
+  expect(html).toContain("Forza aggiornamento");
+  expect(html).not.toContain("<script");
+  expect(html).not.toContain('http-equiv="refresh"');
+});
+
+it("dopo l'avvio mostra l'attesa con ricarica automatica e a licenza valida rientra nel configuratore", async () => {
+  const html = await (await page("?aggiornamento=1")).text();
+  expect(html).toContain("Aggiornamento avviato");
+  expect(html).toContain('http-equiv="refresh"');
+  expect(html).toContain("Aggiornamento in corso");
+  const status = await licenseStatus();
+  vi.mocked(licenseStatus).mockResolvedValue({
+    ...status,
+    ok: true,
+    state: "active",
+  });
+  const done = await page("?aggiornamento=1");
+  expect(done.status).toBe(303);
+  expect(done.headers.get("Location")).toBe("/");
+});
