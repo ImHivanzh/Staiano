@@ -353,6 +353,7 @@ export function SystemMeshes({
   onSelect,
   isolatedRoomId,
   hideDuctedMachines = false,
+  ghostBeams = false,
 }: {
   project: Project;
   activeFloorId: string;
@@ -360,6 +361,7 @@ export function SystemMeshes({
   onSelect: (s: Selection) => void;
   isolatedRoomId?: string;
   hideDuctedMachines?: boolean;
+  ghostBeams?: boolean;
 }) {
   const chosen = (id: string) => selection.some((s) => s.id === id);
   const { gl } = useThree();
@@ -406,6 +408,9 @@ export function SystemMeshes({
             <meshStandardMaterial
               color={chosen(c.id) ? "#8fbbc4" : c.kind === "beam" ? "#b9b2a6" : "#adb4ad"}
               roughness={0.85}
+              transparent={ghostBeams && c.kind === "beam"}
+              opacity={ghostBeams && c.kind === "beam" ? 0.22 : 1}
+              depthWrite={!(ghostBeams && c.kind === "beam")}
             />
           </mesh>
         ))}

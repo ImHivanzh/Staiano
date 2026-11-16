@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Project } from "@/schemas/project";
 import { addRectangle, createProject } from "@/domain/project";
 import { projectPanoramaViews } from "./panorama-views";
 
@@ -29,16 +30,31 @@ function twoFloorProject() {
 }
 
 describe("render 3D del dossier", () => {
-  it("keeps floor panoramas and adds one room view per room across floors", () => {
+  it("keeps floor panoramas and adds no room view for rooms without equipment", () => {
     const project = twoFloorProject(),
       views = projectPanoramaViews(project, { includeRooms: true });
-    expect(views).toHaveLength(4);
+    expect(views).toHaveLength(2);
     expect(
       views.filter((view) => !view.room).map((view) => view.floorId),
     ).toEqual(project.floors.map((floor) => floor.id));
-    expect(
-      views.filter((view) => view.room).map((view) => view.room!.name),
-    ).toEqual(["Ingresso", "Camera"]);
+    expect(views.filter((view) => view.room)).toEqual([]);
+  });
+
+  it("skips rooms without any equipment in the room views", () => {
+    const project = twoFloorProject(),
+      radiator = {
+        id: "rad-1",
+        floorId: project.rooms[1].floorId,
+        roomId: project.rooms[1].id,
+      } as unknown as Project["radiators"][number],
+      views = projectPanoramaViews(
+        { ...project, radiators: [radiator] },
+        { includeRooms: true },
+      );
+    expect(views.filter((view) => view.room).map((view) => view.room!.name)).toEqual([
+      "Camera",
+    ]);
+    expect(views.filter((view) => !view.room)).toHaveLength(2);
   });
 
   it("keeps the room filter for a single selected-room render", () => {

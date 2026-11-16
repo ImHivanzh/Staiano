@@ -12,6 +12,22 @@ export type PanoramaView = {
   room?: Room;
 };
 
+/** Ambiente con almeno un apparecchio: bocchette, macchine, radiatori, plenum o impianto collegato. */
+export function roomHasEquipment(project: Project, room: Room): boolean {
+  const here = (item: { roomId: string | null }) => item.roomId === room.id;
+  return (
+    project.airTerminals.some(here) ||
+    project.radiators.some(here) ||
+    project.plenums.some(here) ||
+    (project.fanCoils ?? []).some(here) ||
+    project.hvacSystems.some(
+      (system) =>
+        system.roomIds.includes(room.id) ||
+        system.indoorUnits.some(here),
+    )
+  );
+}
+
 /** Select floor and room renders without requiring a browser or WebGL. */
 export function projectPanoramaViews(
   project: Project,
@@ -45,7 +61,9 @@ export function projectPanoramaViews(
     ? [selectedRoom]
     : options.includeRooms
       ? project.rooms.filter(
-          (room) => !requestedFloor || room.floorId === requestedFloor,
+          (room) =>
+            (!requestedFloor || room.floorId === requestedFloor) &&
+            roomHasEquipment(project, room),
         )
       : [];
   views.push(

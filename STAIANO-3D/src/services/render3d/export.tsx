@@ -20,6 +20,7 @@ import { SceneLighting } from "@/configurator/viewer3d/SceneLighting";
 import { SceneEffects } from "@/configurator/viewer3d/SceneEffects";
 import { CameraRig } from "@/configurator/viewer3d/CameraRig";
 import { CeilingReference } from "@/configurator/viewer3d/CeilingReference";
+import { EquipmentHalo } from "@/configurator/viewer3d/EquipmentHalo";
 import { sceneFrame } from "@/configurator/viewer3d/scene-layout";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
 
@@ -209,7 +210,9 @@ function PanoramaScene({
           selection={[]}
           isolatedRoomId={room?.id}
           onSelect={noSelection}
+          ghostBeams
         />
+        <EquipmentHalo project={project} floorId={floorId} roomId={room?.id} />
         {rooms.map((r) => (
           <RoomCeiling3D key={r.id} project={project} room={r} transparent />
         ))}

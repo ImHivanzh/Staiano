@@ -665,6 +665,8 @@ export type DeviceMeshesProps = {
   systemRunning?: boolean;
   hideDuctedMachines?: boolean;
   openGrilleIds?: ReadonlySet<string>;
+  /** Render: le travi diventano vetro, così non coprono apparecchi e bocchette. */
+  ghostBeams?: boolean;
 };
 
 /** Local axes are width X, height Y, depth Z. Project plan Y maps to world Z. */
@@ -678,6 +680,7 @@ export function DeviceMeshes({
   systemRunning = false,
   hideDuctedMachines = false,
   openGrilleIds,
+  ghostBeams = false,
 }: DeviceMeshesProps) {
   const visible = (item: { floorId: string; roomId: string }) =>
     item.floorId === activeFloorId &&
@@ -697,6 +700,7 @@ export function DeviceMeshes({
         isolatedRoomId={isolatedRoomId}
         onSelect={onSelect}
         hideDuctedMachines={hideDuctedMachines}
+        ghostBeams={ghostBeams}
       />
       <FanCoilMeshes
         project={project}
