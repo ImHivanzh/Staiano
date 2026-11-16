@@ -96,13 +96,30 @@ export function clipToConvex(polygon: Point[], clip: Point[]) {
   return output;
 }
 
-/** Facce di travi e pilastri come segmenti: stessi riferimenti di snap dei muri. */
+/**
+ * Facce di travi e pilastri come segmenti: stessi riferimenti di snap dei muri.
+ * Ogni trave aggiunge anche il suo asse (con lo spessore della sezione), così
+ * gli estremi e la linea d'asse attirano come quelli di un muro.
+ */
 export const structuralSnapSegments = (project: Project, floorId: string) =>
   (project.pillars ?? [])
     .filter((p) => p.floorId === floorId)
     .flatMap((p) => {
       const c = pillarFootprint(p);
-      return c.map((a, i) => ({ start: a, end: c[(i + 1) % c.length] }));
+      const faces: { start: Point; end: Point; thickness?: number }[] = c.map(
+        (a, i) => ({ start: a, end: c[(i + 1) % c.length] }),
+      );
+      if (p.kind === "beam") {
+        const half = p.widthMm / 2000;
+        const dx = Math.cos(p.rotation) * half,
+          dy = Math.sin(p.rotation) * half;
+        faces.push({
+          start: { x: p.position.x - dx, y: p.position.y - dy },
+          end: { x: p.position.x + dx, y: p.position.y + dy },
+          thickness: p.depthMm / 1000,
+        });
+      }
+      return faces;
     });
 
 /** Trave o pilastro disegnato con lo strumento muro: il segmento è l'asse lungo, `sectionMm` la larghezza. */

@@ -11,6 +11,7 @@ import {
 } from "@/domain/catalogs/air-terminals";
 import { ductedRoomAllocation } from "@/domain/ducted/apply";
 import { applyAirTerminalSolution } from "./apply";
+import { wallTerminalElevationM, type WallLevel } from "./wall-level";
 import { acousticUpperBound } from "./size";
 import { newId } from "@/domain/project";
 import { resolveTerminalAccessorySpecification } from "./commercial-bom";
@@ -31,6 +32,8 @@ export type OperatorTerminalInput = {
   operatingPointIndex: number;
   use: "supply" | "return";
   mounting: "wall" | "ceiling";
+  /** Solo a parete: griglia in alto (sotto il soffitto) o in basso (vicino al pavimento). */
+  wallLevel?: WallLevel;
   lengthMm: number;
   customLength?: boolean;
   moduleLengthsMm?: number[];
@@ -193,6 +196,15 @@ export function addOperatorTerminal(
       ...existing,
       {
         ...added,
+        ...(input.mounting === "wall" && input.wallLevel
+          ? {
+              elevationM: wallTerminalElevationM(
+                project.rooms.find((r) => r.id === input.roomId)!,
+                added.heightMm,
+                input.wallLevel,
+              ),
+            }
+          : {}),
         installationId:
           input.installationId ?? allocation?.system.installationId,
         decisionOrigin: "manual",

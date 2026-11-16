@@ -9,6 +9,10 @@ import { linearRunMembers } from "@/domain/air-terminals/linear-run";
 import type { AirTerminalFamily } from "@/domain/catalogs/air-terminal-schema";
 import type { AirTerminalSolution } from "@/domain/air-terminals/size";
 import { useProjectStore } from "@/stores/project-store";
+import {
+  wallLevelOf,
+  type WallLevel,
+} from "@/domain/air-terminals/wall-level";
 import { type OperatorTerminalInput } from "@/domain/air-terminals/operator";
 import styles from "./RoomAirTerminals.module.css";
 import visual from "./OperatorTerminalControls.module.css";
@@ -143,6 +147,11 @@ export function OperatorTerminalControls({
     originalSize ? members.slice(1).map((item) => item.widthMm.toString()) : [],
   );
   const [activeModule, setActiveModule] = useState(0);
+  const [wallLevel, setWallLevel] = useState<WallLevel>(
+    existing?.mounting === "wall"
+      ? wallLevelOf(existing.elevationM, existing.heightMm)
+      : "high",
+  );
   const [style, setStyle] = useState(
     existing?.style ??
       (family.familyCode === "EGA6" ? "Chiusura Push (a richiesta)" : ""),
@@ -638,6 +647,27 @@ export function OperatorTerminalControls({
             />
           </label>
         )}
+        {mounting === "wall" && (
+          <div role="group" aria-label="Altezza a parete" className="campo">
+            <span>Altezza a parete</span>
+            {(
+              [
+                ["high", "In alto"],
+                ["low", "In basso"],
+              ] as [WallLevel, string][]
+            ).map(([level, label]) => (
+              <button
+                key={level}
+                type="button"
+                className="bottone piccolo tenue"
+                aria-pressed={wallLevel === level}
+                onClick={() => setWallLevel(level)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <details open={!compact}>
           <summary>Aspetto e finiture facoltativi</summary>
           {family.familyCode !== "EGA6" && (
@@ -676,6 +706,7 @@ export function OperatorTerminalControls({
               operatingPointIndex: opIndex,
               use,
               mounting,
+              ...(mounting === "wall" ? { wallLevel } : {}),
               lengthMm: family.isLinearPerMeter
                 ? totalLengthMm
                 : (faceDimensions.widthMm ?? numberFromForm(manualWidth)),

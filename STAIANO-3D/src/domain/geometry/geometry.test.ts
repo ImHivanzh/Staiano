@@ -354,3 +354,11 @@ describe("geometria e creazione manuale", () => {
     ).toHaveLength(1);
   });
 });
+
+it("il muro spesso si aggancia su tutto il corpo anche con tolleranza stretta", async () => {
+  const { snapPoint } = await import("./primitives");
+  const wall = { start: { x: 0, y: 0 }, end: { x: 5, y: 0 }, thickness: 0.3 };
+  const options = { enabled: false, orthogonal: false, angle45: false, grid: false, parallel: false, stepM: 0.1, toleranceM: 0.05 };
+  expect(snapPoint({ x: 2, y: 0.14 }, [wall], null, options)).toEqual({ point: { x: 2, y: 0 }, kind: "segmento" });
+  expect(snapPoint({ x: 2, y: 0.2 }, [wall], null, options).kind).toBe("libero");
+});

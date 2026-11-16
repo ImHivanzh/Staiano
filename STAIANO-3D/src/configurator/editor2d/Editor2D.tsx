@@ -660,9 +660,13 @@ export function Editor2D({
         addPillarFromSegment(p, activeFloorId, drawKind, anchor, end, sectionMm),
       );
       if (useProjectStore.getState().error) return;
-      // Una trave non è una catena: si riparte dal clic successivo.
-      setAnchor(null);
-      setChainStart(null);
+      // Le travi si concatenano come i muri; il pilastro riparte dal clic successivo.
+      if (drawKind === "beam" && !(chainStart && samePoint(end, chainStart)))
+        setAnchor(end);
+      else {
+        setAnchor(null);
+        setChainStart(null);
+      }
       setExact("");
       setWallDirection(null);
       return;
@@ -953,7 +957,7 @@ export function Editor2D({
         : tool === "wall"
           ? drawKind === "wall"
             ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto."
-            : `${drawKind === "beam" ? "Trave" : "Pilastro"}: clic sul punto iniziale e su quello finale. Snap su muri, travi e pilastri.`
+            : `${drawKind === "beam" ? "Trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Snap su muri, travi e pilastri.`
           : tool === "measure"
             ? "Seleziona due punti per misurare."
             : tool === "calibrate"

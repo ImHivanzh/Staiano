@@ -104,7 +104,7 @@ export type SnapOptions = {
 };
 export function snapPoint(
   p: Point,
-  walls: Pick<Wall, "start" | "end">[],
+  walls: (Pick<Wall, "start" | "end"> & { thickness?: number })[],
   anchor: Point | null,
   options: SnapOptions,
 ): { point: Point; kind: string } {
@@ -118,11 +118,16 @@ export function snapPoint(
   )[0];
   if (closest && distance(closest, p) <= options.toleranceM)
     return { point: { ...closest }, kind: "estremo" };
+  // Un muro spesso si aggancia su tutto il suo corpo, non solo vicino all'asse:
+  // con lo zoom stretto la tolleranza in metri sarebbe minore di metà spessore.
   const segments = walls
-    .map((w) => projection(p, w.start, w.end))
-    .toSorted((a, b) => distance(a, p) - distance(b, p));
-  if (segments[0] && distance(segments[0], p) <= options.toleranceM)
-    return { point: segments[0], kind: "segmento" };
+    .map((w) => ({
+      point: projection(p, w.start, w.end),
+      reach: Math.max(options.toleranceM, (w.thickness ?? 0) / 2),
+    }))
+    .filter((s) => distance(s.point, p) <= s.reach)
+    .toSorted((a, b) => distance(a.point, p) - distance(b.point, p));
+  if (segments[0]) return { point: segments[0].point, kind: "segmento" };
   if (!options.enabled) return { point: p, kind: "libero" };
   if (anchor && (options.orthogonal || options.angle45 || options.parallel)) {
     const r = distance(anchor, p),

@@ -319,7 +319,7 @@ export function CameraRig({
       camera instanceof THREE.PerspectiveCamera
     ) {
       const keys = pressed.current;
-      const speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 3.2 : 0.8;
+      const speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 7 : 2.5;
       const offset = cameraMoveVector(
         camera,
         controls.current.target,
@@ -418,6 +418,8 @@ export function CameraRig({
       enabled={!follow && !orbit}
       enableDamping
       dampingFactor={0.12}
+      rotateSpeed={0.45}
+      panSpeed={0.55}
       minDistance={0.2}
       maxDistance={2000}
       maxPolarAngle={

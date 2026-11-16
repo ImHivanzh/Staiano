@@ -16,7 +16,6 @@ import {
 } from "@phosphor-icons/react";
 import { projectSchema } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
-import { installationLabels } from "@/domain/installations";
 import styles from "./CustomerView.module.css";
 import { clipFormat } from "./viewer3d/SocialRecorder";
 import { SOCIAL_CLIP_SECONDS } from "./viewer3d/social-shots";
@@ -335,11 +334,6 @@ export function CustomerView() {
             <span>
               {project.floors.find((floor) => floor.id === activeFloor)?.name}
             </span>
-            {project.installations.map((item) => (
-              <span key={item.id}>
-                {item.name} · {installationLabels[item.type]}
-              </span>
-            ))}
             <small>Finiture illustrative · modello di progetto</small>
           </footer>
         </div>

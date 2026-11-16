@@ -43,7 +43,8 @@ it("explains each installation and groups its terminals per room", () => {
     { label: "Ambienti", value: "1" },
     { label: "Impianti", value: "1" },
   ]);
-  expect(step.title).toBe("Impianto 1 · Canalizzato");
+  expect(step.title).toBe("Canalizzato");
+  expect(step.facts[0].label).toBe("Macchina");
   expect(step.facts[0].value).toBe("Daikin · 5 kW · 900 m³/h");
   expect(step.terminals.map((t) => `${t.room}: ${t.label}`)).toEqual([
     "Soggiorno: 1 griglia di ripresa",

@@ -80,7 +80,11 @@ import {
 } from "@/domain/ducted/plan-connections";
 import { connectionSelection } from "../viewer3d/connection-selection";
 import { connectFanCoilAirOnPlan } from "@/domain/fan-coils/connect";
-import { copyTerminalConfiguration } from "@/domain/air-terminals/copy-configuration";
+import {
+  copyCategory,
+  copyCategoryLabels,
+  copyDeviceProperties,
+} from "@/domain/copy-properties";
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
@@ -269,9 +273,7 @@ export function GraphicalDuctedConfigurator({
     (item) => item.outdoorUnit.id === selectedId,
   );
   const selectedTerminal = terminals.find((item) => item.id === selectedId);
-  const copySource = project.airTerminals.find(
-    (item) => item.id === copySourceId,
-  );
+  const copySourceCategory = copyCategory(project, copySourceId);
   const selectedEquipmentDraft = project.equipmentDrafts?.find(
     (item) => item.id === selectedId,
   );
@@ -408,9 +410,9 @@ export function GraphicalDuctedConfigurator({
                   : mode === "move"
                     ? "Trascina l’oggetto nella nuova posizione e rilascia per confermare. Escape termina."
                     : mode === "copyProperties"
-                      ? copySource
-                        ? `Modello ${copySource.family}: clicca le bocchette da rendere uguali. Escape termina.`
-                        : "Copia proprietà: clicca la bocchetta già configurata da usare come modello. Escape annulla."
+                      ? copySourceCategory
+                        ? `Modello scelto: clicca ${copyCategoryLabels[copySourceCategory]} da rendere uguali. Escape termina.`
+                        : "Copia proprietà: clicca l’apparecchio già configurato da usare come modello. Escape annulla."
                       : selectedTerminal
                       ? `Bocchetta ${selectedTerminal.family} selezionata. Trascina per spostarla; usa Ruota 90° a soffitto. A parete si orienta spostandola su un’altra parete.`
                       : selectedMachine
@@ -681,43 +683,41 @@ export function GraphicalDuctedConfigurator({
     }
     if (mode === "copyProperties") {
       const id = deviceId ?? draftId;
-      const terminal = id
-        ? project.airTerminals.find((item) => item.id === id)
-        : undefined;
+      const category = copyCategory(project, id);
       const draft = id
         ? drafts.find((item) => item.id === id && item.kind === "terminal")
         : undefined;
-      if (!id || (!terminal && !draft)) {
-        setNotice("Clicca una bocchetta o un punto bocchetta, non una macchina.");
+      if (!id || (!category && !draft)) {
+        setNotice(
+          "Clicca una bocchetta, un radiatore o un ventilconvettore, non una macchina.",
+        );
         return;
       }
       if (!copySourceId) {
-        if (!terminal || needsTerminalReconfiguration(terminal)) {
+        const terminal = project.airTerminals.find((item) => item.id === id);
+        if (!category || (terminal && needsTerminalReconfiguration(terminal))) {
           setNotice(
-            "Scegli come modello una bocchetta già configurata: clicca quella da copiare.",
+            "Scegli come modello un apparecchio già configurato: clicca quello da copiare.",
           );
           return;
         }
-        setCopySourceId(terminal.id);
-        setSelectedId(terminal.id);
-        if (mainPlan)
-          useProjectStore.getState().select({ kind: "device", id: terminal.id });
+        setCopySourceId(id);
+        setSelectedId(id);
+        if (mainPlan) useProjectStore.getState().select({ kind: "device", id });
         setNotice(
-          "Bocchetta modello scelta: clicca le altre bocchette per copiarne modello, taglia e finitura.",
+          `Modello scelto: clicca ${copyCategoryLabels[category]} da rendere uguali (modello, taglia, finitura e opzioni).`,
         );
         return;
       }
       if (id === copySourceId) {
         setCopySourceId(null);
-        setNotice("Modello deselezionato: scegli un'altra bocchetta modello.");
+        setNotice("Modello deselezionato: scegli un altro modello.");
         return;
       }
-      commit((current) =>
-        copyTerminalConfiguration(current, copySourceId, id),
-      );
+      commit((current) => copyDeviceProperties(current, copySourceId, id));
       if (!useProjectStore.getState().error)
         setNotice(
-          "Configurazione copiata. Continua con un'altra bocchetta o Escape per finire.",
+          "Configurazione copiata. Continua con un altro apparecchio o Escape per finire.",
         );
       return;
     }
@@ -1381,7 +1381,7 @@ export function GraphicalDuctedConfigurator({
             <button
               className={`bottone chiara ${styles.iconButton}`}
               aria-label="Copia proprietà"
-              title="Copia proprietà: rendi uguali le bocchette"
+              title="Copia proprietà: rendi uguali gli apparecchi della stessa categoria"
               aria-pressed={mode === "copyProperties"}
               onClick={() => start("copyProperties")}
             >
@@ -1443,23 +1443,24 @@ export function GraphicalDuctedConfigurator({
                   <DotsThree size={22} aria-hidden="true" />
                 </summary>
                 <div className={styles.actionMenu}>
-                  {selectedTerminal &&
-                    !needsTerminalReconfiguration(selectedTerminal) && (
+                  {copyCategory(project, selectedId) &&
+                    !(
+                      selectedTerminal &&
+                      needsTerminalReconfiguration(selectedTerminal)
+                    ) && (
                       <button
                         className="bottone"
                         onClick={() => {
+                          if (!selectedId) return;
+                          const category = copyCategory(project, selectedId)!;
                           start("copyProperties");
-                          setCopySourceId(selectedTerminal.id);
-                          setSelectedId(selectedTerminal.id);
+                          setCopySourceId(selectedId);
                           if (mainPlan)
                             useProjectStore
                               .getState()
-                              .select({
-                                kind: "device",
-                                id: selectedTerminal.id,
-                              });
+                              .select({ kind: "device", id: selectedId });
                           setNotice(
-                            "Bocchetta modello scelta: clicca le altre bocchette per copiarne modello, taglia e finitura.",
+                            `Modello scelto: clicca ${copyCategoryLabels[category]} da rendere uguali (modello, taglia, finitura e opzioni).`,
                           );
                         }}
                       >

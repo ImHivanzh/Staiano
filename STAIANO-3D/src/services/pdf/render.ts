@@ -1101,19 +1101,15 @@ export async function renderDossierPdf(
       table(
         [
           "Muro",
-          "Origine asse x/y m",
-          "Fine asse x/y m",
           "Interna utile m",
           "Spessore m",
         ],
         walls.map((w) => [
           `W${p.walls.findIndex((v) => v.id === w.id) + 1}`,
-          `${n(w.start.x)} / ${n(w.start.y)}`,
-          `${n(w.end.x)} / ${n(w.end.y)}`,
           n(wallMeasuredLength(p, w, "internal")),
           n(w.thickness),
         ]),
-        [0.12, 0.23, 0.23, 0.24, 0.18],
+        [0.2, 0.4, 0.4],
       );
     }
   };
@@ -1461,7 +1457,7 @@ export async function renderDossierPdf(
       const capacity = point && heatPumpCapacity(point);
       heading(`Pompa di calore ${data.codes.get(system.id)} - ${system.name}`);
       paragraph(
-        `Unita esterna ${data.codes.get(outdoor.id)}: piano ${p.floors.find((floor) => floor.id === outdoor.floorId)?.name}; X ${n(outdoor.position.x)}, Y ${n(outdoor.position.y)}, quota ${n(outdoor.elevationM)} m. Ventilconvettori collegati: ${system.fanCoilIds.map((id) => data.codes.get(id) ?? id).join(", ") || "nessuno"}.`,
+        `Unita esterna ${data.codes.get(outdoor.id)}: piano ${p.floors.find((floor) => floor.id === outdoor.floorId)?.name}, quota ${n(outdoor.elevationM)} m. Ventilconvettori collegati: ${system.fanCoilIds.map((id) => data.codes.get(id) ?? id).join(", ") || "nessuno"}.`,
         9,
       );
       paragraph(
@@ -1530,7 +1526,7 @@ export async function renderDossierPdf(
         `${data.codes.get(system.id)} - plenum ${placed ? data.codes.get(placed.id) : "proposto"}`,
       );
       paragraph(
-        `Macchina ${machineName}; ${plenum.branches.length} attacchi richiesti / ${geometry?.ports.length ?? 0} disegnabili. ${placed ? `Dimensioni scelte ${n(placed.widthMm)} x ${n(placed.heightMm)} x ${n(placed.depthMm)} mm; X ${n(placed.position.x)}, Y ${n(placed.position.y)}, quota ${n(placed.elevationM ?? 0)} m.` : "Plenum proposto."}`,
+        `Macchina ${machineName}; ${plenum.branches.length} attacchi richiesti / ${geometry?.ports.length ?? 0} disegnabili. ${placed ? `Dimensioni scelte ${n(placed.widthMm)} x ${n(placed.heightMm)} x ${n(placed.depthMm)} mm; quota ${n(placed.elevationM ?? 0)} m.` : "Plenum proposto."}`,
         9,
       );
       const inlet = geometry?.inlet;
@@ -1856,7 +1852,7 @@ export async function renderDossierPdf(
           `${data.codes.get(t.id)} - ${p.rooms.find((r) => r.id === t.roomId)?.name}; ${t.family} / ${t.productId}`,
           `${n(t.widthMm, 0)} mm; ${t.mounting === "wall" ? "parete" : t.mounting === "ceiling" ? "soffitto" : "da verificare"}; ${t.decisionOrigin}`,
           `${t.style || "non scelto"}; ${t.color || "non scelto"}; ${t.finish || "non scelta"}${t.productCode ? `; codice ${t.productCode}` : ""}`,
-          `X ${n(t.position.x)}, Y ${n(t.position.y)} m; quota ${t.elevationM === null ? "n.d." : n(t.elevationM)} m; ${n((t.rotation * 180) / Math.PI, 0)} gradi; ${t.plenumId ? data.codes.get(t.plenumId) : "plenum non collegato"}`,
+          `quota ${t.elevationM === null ? "n.d." : n(t.elevationM)} m; ${n((t.rotation * 180) / Math.PI, 0)} gradi; ${t.plenumId ? data.codes.get(t.plenumId) : "plenum non collegato"}`,
         ]),
         [0.31, 0.2, 0.24, 0.25],
       );
@@ -2097,7 +2093,7 @@ export async function renderDossierPdf(
         );
         const outdoor = system.outdoorUnit;
         paragraph(
-          `Unita esterna ${data.codes.get(outdoor.id)}: piano ${p.floors.find((floor) => floor.id === outdoor.floorId)?.name}; X ${n(outdoor.position.x)}, Y ${n(outdoor.position.y)}, quota ${n(outdoor.elevationM)} m; rotazione ${n((outdoor.rotation * 180) / Math.PI, 0)} gradi; ingombro ${n(outdoor.widthMm)} x ${n(outdoor.heightMm)} x ${n(outdoor.depthMm)} mm.`,
+          `Unita esterna ${data.codes.get(outdoor.id)}: piano ${p.floors.find((floor) => floor.id === outdoor.floorId)?.name}, quota ${n(outdoor.elevationM)} m; rotazione ${n((outdoor.rotation * 180) / Math.PI, 0)} gradi; ingombro ${n(outdoor.widthMm)} x ${n(outdoor.heightMm)} x ${n(outdoor.depthMm)} mm.`,
           9,
         );
         paragraph(
@@ -2114,17 +2110,6 @@ export async function renderDossierPdf(
           8,
           muted,
         );
-        if (system.pipeWaypoints?.length)
-          table(
-            ["Ventilconvettore", "Percorso salvato X / Y m"],
-            system.pipeWaypoints.map((route) => [
-              data.codes.get(route.fanCoilId) ?? route.fanCoilId,
-              route.points
-                .map((position) => `${n(position.x)} / ${n(position.y)}`)
-                .join("; "),
-            ]),
-            [0.25, 0.75],
-          );
       }
     }
     newPage("Distinta materiali - senza prezzi");
@@ -2287,7 +2272,7 @@ export async function renderDossierPdf(
       const machine = system.indoorUnits[0];
       paragraph(
         placed
-          ? `Plenum ${data.codes.get(placed.id)} - ${placed.model ?? "su misura"}; dimensioni scelte ${n(placed.widthMm, 0)} x ${n(placed.heightMm, 0)} x ${n(placed.depthMm, 0)} mm. Posizione X ${n(placed.position.x)}, Y ${n(placed.position.y)}, quota ${n(placed.elevationM ?? 0)} m, orientamento ${n((placed.rotation * 180) / Math.PI, 0)} gradi. Macchina dedicata ${data.codes.get(system.id)}${machine ? `; posizione X ${n(machine.position.x)}, Y ${n(machine.position.y)} m` : "; posizione macchina da inserire"}.`
+          ? `Plenum ${data.codes.get(placed.id)} - ${placed.model ?? "su misura"}; dimensioni scelte ${n(placed.widthMm, 0)} x ${n(placed.heightMm, 0)} x ${n(placed.depthMm, 0)} mm. Quota ${n(placed.elevationM ?? 0)} m, orientamento ${n((placed.rotation * 180) / Math.PI, 0)} gradi. Macchina dedicata ${data.codes.get(system.id)}${machine ? "" : "; posizione macchina da inserire"}.`
           : "Plenum non ancora posizionato: vista della proposta geometrica, da confermare dall'operatore.",
         9,
       );
@@ -2306,7 +2291,6 @@ export async function renderDossierPdf(
           [
             "Attacco",
             "Bocchette collegate",
-            "Centro X / H / Z mm",
             "Diametro / collare mm",
           ],
           actualGeometry.ports.map((port) => [
@@ -2314,13 +2298,12 @@ export async function renderDossierPdf(
             port.branch.terminalIds
               .map((id) => data.codes.get(id) ?? id)
               .join(", "),
-            port.centerMm.map((value) => n(value, 0)).join(" / "),
             `${n(port.diameterMm, 0)} / ${n(port.collarLengthMm, 0)}`,
           ]),
-          [0.12, 0.29, 0.34, 0.25],
+          [0.15, 0.55, 0.3],
         );
         paragraph(
-          "Coordinate attacchi relative al centro del raccordo macchina: X orizzontale, H verticale, Z nel verso della mandata. Diametri nominali; diametro interno effettivo da confermare sul componente ordinato.",
+          "Diametri nominali; diametro interno effettivo da confermare sul componente ordinato.",
           8,
           muted,
         );

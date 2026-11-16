@@ -26,7 +26,14 @@ it("la trave disegnata da un segmento ha lunghezza e sezione del segmento", () =
     position: { x: 4, y: 2 },
     rotation: 0,
   });
-  expect(structuralSnapSegments(next, project.floors[0].id)).toHaveLength(4);
+  // Quattro facce + l'asse della trave (estremi e linea d'asse attirano come un muro).
+  const segments = structuralSnapSegments(next, project.floors[0].id);
+  expect(segments).toHaveLength(5);
+  expect(segments[4]).toMatchObject({
+    start: { x: 3, y: 2 },
+    end: { x: 5, y: 2 },
+    thickness: 0.3,
+  });
   expect(() =>
     addPillarFromSegment(project, project.floors[0].id, "beam", { x: 0, y: 0 }, { x: 11, y: 0 }, 300),
   ).toThrow();

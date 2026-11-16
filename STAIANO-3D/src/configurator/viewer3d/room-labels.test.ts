@@ -63,3 +63,44 @@ it("projects labels once while stationary and updates them after camera movement
   callbacks.frame!({ camera, size: { width: 1200, height: 500 } });
   expect(writes).toHaveBeenCalledTimes(6);
 });
+
+it("nasconde l'etichetta più lontana quando due si sovrappongono sullo schermo", () => {
+  const room = (id: string, x: number) =>
+    ({
+      id,
+      centroid: { x, y: 2 },
+      polygon: [
+        { x: x - 1, y: 0 },
+        { x: x + 1, y: 0 },
+        { x: x + 1, y: 4 },
+        { x: x - 1, y: 4 },
+      ],
+    }) as Room;
+  const make = () =>
+    ({
+      style: { transform: "", visibility: "" },
+      offsetWidth: 120,
+      offsetHeight: 40,
+      getAttribute: () => null,
+    }) as unknown as HTMLButtonElement;
+  const near = make(),
+    far = make();
+  RoomLabelProjection({
+    rooms: [room("near", 0), room("far", 0.05)],
+    elements: {
+      current: new Map([
+        ["near", near],
+        ["far", far],
+      ]),
+    },
+  });
+  const camera = new PerspectiveCamera(40, 2, 0.01, 100);
+  camera.position.set(0, 8, 10);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  callbacks.frame!({ camera, size: { width: 1000, height: 500 } });
+  expect([near.style.visibility, far.style.visibility].sort()).toEqual([
+    "hidden",
+    "visible",
+  ]);
+});

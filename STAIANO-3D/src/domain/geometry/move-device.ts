@@ -467,7 +467,12 @@ export function movePlacedDevice(
       nearest: projection(target, c.span!.start, c.span!.end),
     }))
     .sort((a, b) => distance(target, a.nearest) - distance(target, b.nearest));
-  const chosen = candidates[0];
+  // Il muro condiviso va alla stanza che contiene il cursore, non a quella accanto.
+  const cursorRoom = project.rooms.find(
+    (r) => r.floorId === item.floorId && pointInPolygon(target, r.polygon),
+  );
+  const chosen =
+    candidates.find((c) => c.room.id === cursorRoom?.id) ?? candidates[0];
   if (!chosen)
     throw new Error(
       recessedFanCoil

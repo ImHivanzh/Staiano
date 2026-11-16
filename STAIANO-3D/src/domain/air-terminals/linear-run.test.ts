@@ -13,6 +13,7 @@ import {
   calculateEcoclimaBom,
   continuityModuleLengths,
 } from "./commercial-bom";
+import { addTerminalPlenum } from "../ducted/attached-plenums";
 import { airTerminalCatalog } from "../catalogs/air-terminals";
 import { terminalAirflowBalance } from "./airflow-balance";
 import { systemLinearBalances } from "./linear-meters";
@@ -47,6 +48,19 @@ function kits(project: Project) {
 }
 
 describe("composable terminal points", () => {
+  it("il plenum messo su un modulo si crea su tutti i moduli, ciascuno della sua misura", () => {
+    const project = guidedProjectFixture(3);
+    const joined = addOperatorTerminal(project, input(project, [2000, 1000]));
+    const run = joined.airTerminals.slice(-2);
+    const withPlenum = addTerminalPlenum(joined, run[0].id);
+    for (const module of run) {
+      const plenum = withPlenum.plenums.find(
+        (item) => item.attachmentId === module.id,
+      );
+      expect(plenum).toBeDefined();
+      expect(plenum!.widthMm).toBe(module.widthMm);
+    }
+  });
   it.each(["EDFL-20", "EDFLB-20", "EDFLNA-20", "EDFLBNA-20"])(
     "offers and joins official modules for %s",
     (familyCode) => {

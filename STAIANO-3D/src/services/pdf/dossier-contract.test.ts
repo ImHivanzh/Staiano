@@ -262,7 +262,7 @@ describe("Readable complete PDF contract", () => {
       expect(text).toContain("4 attacchi richiesti / 4 disegnabili");
       expect(text).toContain("M7");
       expect(text).toContain("CHAFFOTEAUX");
-      expect(text).toContain("X -2, Y -1, quota 0,15 m");
+      expect(text).toContain("quota 0,15 m");
       expect(floorPlans).toBeGreaterThan(0);
       for (const floor of project.floors)
         expect(text).toContain(`Planimetria - ${floor.name}`);

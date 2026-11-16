@@ -341,9 +341,7 @@ test("guided return offers EGA 6 Push and all sizes, disabling supply-only famil
     "true",
     { timeout: 30000 },
   );
-  await expect(customer.locator("footer")).toContainText(
-    "Impianto 1 · Canalizzato",
-  );
+  await expect(customer.locator("footer")).not.toContainText("Impianto 1");
   await expect(customer.locator("canvas")).toHaveAttribute(
     "data-cut-walls",
     /^[1-9]\d*$/,

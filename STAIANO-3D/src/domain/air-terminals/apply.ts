@@ -1,3 +1,4 @@
+import { wallTerminalElevationM } from "./wall-level";
 import {
   airTerminalFaceWidthMm,
   terminalBodyDepthMm,
@@ -151,10 +152,7 @@ export function applyAirTerminalSolution(
     }
   }
   // Sotto il cartongesso: con controsoffitto la quota finita sostituisce la struttura.
-  const wallElevationM = Math.min(
-    2.2,
-    (room.ceilingHeightM ?? room.heightM) - heightMm / 2000 - 0.05,
-  );
+  const wallElevationM = wallTerminalElevationM(room, heightMm, "high");
   if (mounting === "wall" && wallElevationM <= heightMm / 2000)
     throw new Error("Altezza stanza insufficiente per il terminale.");
   for (let pointIndex = 0; pointIndex < solution.numberOfPoints; pointIndex++)

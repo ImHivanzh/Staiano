@@ -13,6 +13,11 @@ import {
   duplicateSelection,
   removeSelection,
 } from "@/domain/geometry/selection";
+import {
+  wallLevelOf,
+  wallTerminalElevationM,
+  type WallLevel,
+} from "@/domain/air-terminals/wall-level";
 import { numberFromForm } from "@/utils/format";
 import { useProjectStore } from "@/stores/project-store";
 import { LinearSummary } from "@/configurator/systems/OperatorTerminalControls";
@@ -40,6 +45,34 @@ export function TerminalEditForm({
         . La metratura richiesta resta distinta dai pezzi installati.
       </p>
       <TerminalCeilingFront project={project} id={id} />
+      {t.mounting === "wall" && (
+        <div role="group" aria-label="Altezza a parete" className="campo">
+          <span>Altezza a parete</span>
+          {(
+            [
+              ["high", "In alto"],
+              ["low", "In basso"],
+            ] as [WallLevel, string][]
+          ).map(([level, label]) => (
+            <button
+              key={level}
+              type="button"
+              className="bottone piccolo tenue"
+              disabled={t.locked}
+              aria-pressed={wallLevelOf(t.elevationM, t.heightMm) === level}
+              onClick={() =>
+                commit((p) =>
+                  editOperatorTerminal(p, id, {
+                    elevationM: wallTerminalElevationM(room, t.heightMm, level),
+                  }),
+                )
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         key={`${id}-${t.widthMm}-${t.heightMm}-${t.position.x}-${t.position.y}-${t.rotation}-${t.elevationM}`}
         onSubmit={(e) => {

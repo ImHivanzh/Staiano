@@ -1,3 +1,4 @@
+import { wallLevelOf } from "@/domain/air-terminals/wall-level";
 import type { Point, Project } from "@/schemas/project";
 import { placeDuctedMachine } from "./placement";
 import { movePlacedDevice } from "../geometry/move-device";
@@ -276,7 +277,12 @@ export function saveTerminalOnPlan(
       ceilingEdge:
         before?.mounting === terminal.mounting ? before.ceilingEdge : undefined,
       elevationM:
-        before?.mounting === terminal.mounting
+        before?.mounting === terminal.mounting &&
+        !(
+          input.wallLevel &&
+          terminal.mounting === "wall" &&
+          wallLevelOf(before.elevationM, before.heightMm) !== input.wallLevel
+        )
           ? before.elevationM
           : terminal.elevationM,
       commercialOptions:

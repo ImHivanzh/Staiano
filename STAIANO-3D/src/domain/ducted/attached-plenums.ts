@@ -1,4 +1,5 @@
 import type { Plenum, Point, Project } from "@/schemas/project";
+import { linearRunMembers } from "../air-terminals/linear-run";
 import { newId } from "../project";
 import { roomCeilingHeightM } from "../air-conditioning/elevation";
 import { roofHeightAt } from "../geometry/ceilings";
@@ -111,17 +112,26 @@ export function addTerminalPlenum(
     throw new Error("Sblocca la bocchetta prima di aggiungere il plenum.");
   if (project.plenums.some((p) => p.attachmentId === terminal.id))
     throw new Error("La bocchetta ha già un plenum collegato.");
-  const body = catalogueTerminalPlenum(project, terminal);
-  if (!body)
-    throw new Error(
-      "La bocchetta non ha un plenum di catalogo: verifica famiglia e misura nella scheda Bocchetta.",
-    );
-  const plenum: Plenum = { ...body, id: newId(), status: "proposed" };
+  // Bocchetta modulare: ogni pezzo del modulo riceve il suo plenum, come se fosse singolo.
+  const targets = linearRunMembers(project, terminal).filter(
+    (t) =>
+      t.id === terminal.id ||
+      (!t.locked && !project.plenums.some((p) => p.attachmentId === t.id)),
+  );
+  const created = new Map<string, Plenum>();
+  for (const target of targets) {
+    const body = catalogueTerminalPlenum(project, target);
+    if (!body)
+      throw new Error(
+        "La bocchetta non ha un plenum di catalogo: verifica famiglia e misura nella scheda Bocchetta.",
+      );
+    created.set(target.id, { ...body, id: newId(), status: "proposed" });
+  }
   return syncAttachedPlenums({
     ...project,
-    plenums: [...project.plenums, plenum],
+    plenums: [...project.plenums, ...created.values()],
     airTerminals: project.airTerminals.map((t) =>
-      t.id === terminal.id ? { ...t, plenumId: plenum.id } : t,
+      created.has(t.id) ? { ...t, plenumId: created.get(t.id)!.id } : t,
     ),
   });
 }

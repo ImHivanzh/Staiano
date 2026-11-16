@@ -74,7 +74,7 @@ export function presentationSteps(project: Project): PresentationStep[] {
     );
     for (const system of systems) {
       facts.push({
-        label: system.name || system.manufacturer,
+        label: "Macchina",
         value: [
           system.manufacturer,
           system.capacityW ? kw(system.capacityW) : null,
@@ -112,7 +112,8 @@ export function presentationSteps(project: Project): PresentationStep[] {
     }
     steps.push({
       id: installation.id,
-      title: `${installation.name} · ${installationLabels[installation.type]}`,
+      // Al cliente non si mostrano i nomi interni degli impianti, solo il tipo.
+      title: installationLabels[installation.type],
       intro: explanations[installation.type],
       rooms: installation.roomIds.map(roomName),
       facts,
