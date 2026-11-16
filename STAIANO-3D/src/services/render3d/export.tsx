@@ -20,6 +20,7 @@ import { SceneLighting } from "@/configurator/viewer3d/SceneLighting";
 import { SceneEffects } from "@/configurator/viewer3d/SceneEffects";
 import { CameraRig } from "@/configurator/viewer3d/CameraRig";
 import { CeilingReference } from "@/configurator/viewer3d/CeilingReference";
+import { ComfortFlows } from "@/configurator/viewer3d/ComfortFlows";
 import { EquipmentOutline } from "@/configurator/viewer3d/EquipmentOutline";
 import { sceneFrame } from "@/configurator/viewer3d/scene-layout";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
@@ -172,6 +173,13 @@ function PanoramaScene({
         ),
       }
     : fullFrame;
+  // Solo radiatori: il render mostra il calore, altrimenti l'aria trattata.
+  const flowMode =
+    project.radiators.length > 0 &&
+    !project.airTerminals.length &&
+    !project.hvacSystems.some((system) => system.indoorUnits.length)
+      ? "heat"
+      : "cool";
   const [cutWallIds, setCutWallIds] = useState(new Set<string>());
   const [materialsReady, setMaterialsReady] = useState(false);
   const onArchitectureReady = useCallback(() => setMaterialsReady(true), []);
@@ -211,6 +219,13 @@ function PanoramaScene({
           isolatedRoomId={room?.id}
           onSelect={noSelection}
           ghostBeams
+        />
+        <ComfortFlows
+          project={project}
+          floorId={floorId}
+          mode={flowMode}
+          roomId={room?.id}
+          includeDucted
         />
         <EquipmentOutline />
         {rooms.map((r) => (
