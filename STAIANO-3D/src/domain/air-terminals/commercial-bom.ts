@@ -438,10 +438,10 @@ function uniquePrice(candidates: EcoclimaPrice[]) {
   );
   return keys.size === 1 ? candidates[0] : null;
 }
-export function resolveTerminalAccessorySpecification(
+function matchingAccessorySpecifications(
   terminal: InstalledTerminal,
-  catalog: EcoclimaPriceCatalog = ecoclimaPriceCatalog,
-): TerminalAccessorySpecification | null {
+  catalog: EcoclimaPriceCatalog,
+) {
   const dimensions = terminalCommercialDimensions(terminal);
   const family = airTerminalFamilyAtVersion(
     terminal.family,
@@ -459,13 +459,34 @@ export function resolveTerminalAccessorySpecification(
           heightMm: original.H1,
         }
       : null;
-  const matches = catalog.accessorySpecifications.filter(
+  return catalog.accessorySpecifications.filter(
     (item) =>
       familyMatches(item.familyCode, terminal.family) &&
       (dimensionsMatch(item.dimensions, dimensions) ||
         (alternate && dimensionsMatch(item.dimensions, alternate))),
   );
+}
+export function resolveTerminalAccessorySpecification(
+  terminal: InstalledTerminal,
+  catalog: EcoclimaPriceCatalog = ecoclimaPriceCatalog,
+): TerminalAccessorySpecification | null {
+  const matches = matchingAccessorySpecifications(terminal, catalog);
   return matches.length === 1 ? matches[0] : null;
+}
+/**
+ * Plenum alla creazione: se il catalogo ne pubblica più d'uno per la stessa misura
+ * (stacco superiore o laterale, es. EBLS 400x200) si parte dal primo; lo stacco si
+ * cambia poi nel plenum.
+ */
+export function defaultTerminalPlenumSpecification(
+  terminal: InstalledTerminal,
+  catalog: EcoclimaPriceCatalog = ecoclimaPriceCatalog,
+) {
+  return (
+    matchingAccessorySpecifications(terminal, catalog).find(
+      (item) => item.plenum,
+    )?.plenum ?? null
+  );
 }
 function priceLine(
   terminal: InstalledTerminal,

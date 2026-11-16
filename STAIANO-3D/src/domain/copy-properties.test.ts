@@ -38,8 +38,8 @@ it("la bocchetta a parete si mette in alto o in basso e la quota segue la scelta
     low = make("low");
   expect(wallLevelOf(high.elevationM, high.heightMm)).toBe("high");
   expect(wallLevelOf(low.elevationM, low.heightMm)).toBe("low");
-  expect(low.elevationM! - low.heightMm / 2000).toBeCloseTo(0.3, 5);
-  expect(make().elevationM).toBe(high.elevationM);
+  expect(low.elevationM! - low.heightMm / 2000).toBeCloseTo(0.1, 5);
+  expect(make().elevationM).toBe(low.elevationM);
   expect(
     wallTerminalElevationM({ heightM: 2.7, ceilingHeightM: 2.7 }, 200, "high"),
   ).toBeCloseTo(2.2);

@@ -10,6 +10,7 @@ import type { AirTerminalFamily } from "@/domain/catalogs/air-terminal-schema";
 import type { AirTerminalSolution } from "@/domain/air-terminals/size";
 import { useProjectStore } from "@/stores/project-store";
 import {
+  defaultWallLevel,
   wallLevelOf,
   type WallLevel,
 } from "@/domain/air-terminals/wall-level";
@@ -150,7 +151,7 @@ export function OperatorTerminalControls({
   const [wallLevel, setWallLevel] = useState<WallLevel>(
     existing?.mounting === "wall"
       ? wallLevelOf(existing.elevationM, existing.heightMm)
-      : "high",
+      : defaultWallLevel(use),
   );
   const [style, setStyle] = useState(
     existing?.style ??

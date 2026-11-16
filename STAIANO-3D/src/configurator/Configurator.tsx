@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { UpdateControl } from "./UpdateControl";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
 import { terminalPlenum } from "@/domain/ducted/attached-plenums";
@@ -1176,6 +1177,7 @@ export function Configurator() {
             </p>
           </div>
           <div className="azioni-testata">
+            <UpdateControl />
             {p && identity && (
               <ProjectSharing
                 key={p.id}

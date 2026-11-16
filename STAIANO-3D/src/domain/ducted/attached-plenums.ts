@@ -4,6 +4,7 @@ import { newId } from "../project";
 import { roomCeilingHeightM } from "../air-conditioning/elevation";
 import { roofHeightAt } from "../geometry/ceilings";
 import {
+  defaultTerminalPlenumSpecification,
   resolveTerminalAccessorySpecification,
   terminalPlenumBody,
 } from "../air-terminals/commercial-bom";
@@ -718,7 +719,9 @@ function catalogueTerminalPlenum(
   project: Project,
   terminal: Project["airTerminals"][number],
 ): Plenum | null {
-  const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
+  const spec =
+    resolveTerminalAccessorySpecification(terminal)?.plenum ??
+    defaultTerminalPlenumSpecification(terminal);
   if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return null;
   return attachedPlenumPose(project, {
     id: `terminal-plenum:${terminal.id}`,

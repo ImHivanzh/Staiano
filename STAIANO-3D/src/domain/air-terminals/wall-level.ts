@@ -2,8 +2,13 @@ import type { Room } from "@/schemas/project";
 
 export type WallLevel = "high" | "low";
 
-/** Bordo inferiore della griglia a parete quando è «in basso»: 30 cm dal pavimento. */
-export const LOW_WALL_BOTTOM_M = 0.3;
+/** Bordo inferiore della griglia a parete quando è «in basso»: a terra, 10 cm dal pavimento (battiscopa). */
+export const LOW_WALL_BOTTOM_M = 0.1;
+
+/** La ripresa sta a terra per default, la mandata in alto. */
+export function defaultWallLevel(use: "supply" | "return"): WallLevel {
+  return use === "return" ? "low" : "high";
+}
 
 /** Quota del centro di una bocchetta a parete: in alto sotto il soffitto (max 2,2 m) o in basso vicino al pavimento. */
 export function wallTerminalElevationM(

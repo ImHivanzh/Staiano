@@ -197,6 +197,14 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+.aggiornamento-versione {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aggiornamento-versione small {
+  color: var(--muted, inherit);
+}
 .stato-salvataggio {
   color: var(--verde);
   font-size: 12px;
