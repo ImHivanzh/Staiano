@@ -16,8 +16,6 @@ export type PlanAnnotation = {
   /** Pallino «da aggiornare» (come nel 2D) e suo messaggio. */
   alert?: string;
   use?: "supply" | "return";
-  /** Ambiente dell'apparecchio, quando ne ha uno. */
-  roomId?: string | null;
 };
 
 function airflowLines(project: Project, systemId: string): string[] {
@@ -40,7 +38,6 @@ export function planAnnotations(
   project: Project,
   floorId: string,
   codes: ReadonlyMap<string, string>,
-  keepUnlabeled = false,
 ): PlanAnnotation[] {
   const defaultHeight = project.projectSettings.defaultHeightM;
   const out: PlanAnnotation[] = [];
@@ -84,7 +81,6 @@ export function planAnnotations(
       text: `${codes.get(t.id) ?? ""}${suffix}`,
       alert,
       use: t.use,
-      roomId: t.roomId,
     });
   }
   for (const system of project.hvacSystems) {
@@ -103,7 +99,6 @@ export function planAnnotations(
           unit.position.y,
         ],
         text: codes.get(unit.id) ?? "",
-        roomId: unit.roomId,
         lines:
           system.type === "ducted"
             ? airflowLines(project, system.id)
@@ -131,7 +126,6 @@ export function planAnnotations(
       kind: "machine",
       at: [unit.position.x, unit.elevationM, unit.position.y],
       text: codes.get(unit.id) ?? "",
-      roomId: unit.roomId,
       lines: airSystem ? airflowLines(project, airSystem.id) : undefined,
     });
   }
@@ -156,7 +150,6 @@ export function planAnnotations(
         radiator.position.y,
       ],
       text: codes.get(radiator.id) ?? "",
-      roomId: radiator.roomId,
     });
   }
   for (const plenum of project.plenums) {
@@ -166,7 +159,6 @@ export function planAnnotations(
       kind: "plenum",
       at: [plenum.position.x, plenum.elevationM ?? defaultHeight - 0.3, plenum.position.y],
       text: codes.get(plenum.id) ?? "",
-      roomId: plenum.roomId,
     });
   }
   for (const pillar of project.pillars ?? []) {
@@ -178,5 +170,5 @@ export function planAnnotations(
       text: codes.get(pillar.id) ?? "",
     });
   }
-  return keepUnlabeled ? out : out.filter((item) => item.text || item.lines);
+  return out.filter((item) => item.text || item.lines);
 }
