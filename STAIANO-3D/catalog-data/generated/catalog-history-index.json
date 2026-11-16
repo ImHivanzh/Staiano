@@ -49,6 +49,10 @@
       "2026-10-04-zehnder-e733aa3cf142": {
         "file": "2132d7405a3f990b18a092230039479db38910e9bb22302783b824d4cc67bd09.json",
         "sha256": "2132d7405a3f990b18a092230039479db38910e9bb22302783b824d4cc67bd09"
+      },
+      "2026-10-04-cordivari-comfort-36b769fc6b0c": {
+        "file": "27238cdcf233d2910c904138b08179bc3b5a85e5909a46db0b9c24fb1fa8adaa.json",
+        "sha256": "27238cdcf233d2910c904138b08179bc3b5a85e5909a46db0b9c24fb1fa8adaa"
       }
     },
     "airTerminals": {
