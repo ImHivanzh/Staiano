@@ -441,6 +441,7 @@ function uniquePrice(candidates: EcoclimaPrice[]) {
 function matchingAccessorySpecifications(
   terminal: InstalledTerminal,
   catalog: EcoclimaPriceCatalog,
+  rotated = false,
 ) {
   const dimensions = terminalCommercialDimensions(terminal);
   const family = airTerminalFamilyAtVersion(
@@ -459,6 +460,18 @@ function matchingAccessorySpecifications(
           heightMm: original.H1,
         }
       : null;
+  // Il catalogo pubblica i plenum solo con lato maggiore in larghezza (es. 400x300): una
+  // griglia 300x400 usa lo stesso plenum ruotato di 90°.
+  if (rotated && dimensions)
+    return catalog.accessorySpecifications.filter(
+      (item) =>
+        familyMatches(item.familyCode, terminal.family) &&
+        dimensionsMatch(item.dimensions, {
+          ...dimensions,
+          widthMm: dimensions.heightMm,
+          heightMm: dimensions.widthMm,
+        }),
+    );
   return catalog.accessorySpecifications.filter(
     (item) =>
       familyMatches(item.familyCode, terminal.family) &&
@@ -476,16 +489,17 @@ export function resolveTerminalAccessorySpecification(
 /**
  * Plenum alla creazione: se il catalogo ne pubblica più d'uno per la stessa misura
  * (stacco superiore o laterale, es. EBLS 400x200) si parte dal primo; lo stacco si
- * cambia poi nel plenum.
+ * cambia poi nel plenum. Senza misura diretta si prova quella ruotata (EGA6 300x400).
  */
 export function defaultTerminalPlenumSpecification(
   terminal: InstalledTerminal,
   catalog: EcoclimaPriceCatalog = ecoclimaPriceCatalog,
 ) {
   return (
-    matchingAccessorySpecifications(terminal, catalog).find(
-      (item) => item.plenum,
-    )?.plenum ?? null
+    [
+      ...matchingAccessorySpecifications(terminal, catalog),
+      ...matchingAccessorySpecifications(terminal, catalog, true),
+    ].find((item) => item.plenum)?.plenum ?? null
   );
 }
 function priceLine(
