@@ -29,8 +29,26 @@ async function forceReload() {
   window.location.replace(url.toString());
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Chiede al server di controllare subito gli aggiornamenti e aspetta (max 3 min) che cambi build. */
+async function updateServerNow(before: string | null) {
+  await fetch("/api/version", { method: "POST" }).catch(() => {});
+  for (let i = 0; i < 60; i++) {
+    await sleep(3000);
+    try {
+      const response = await fetch("/api/version", { cache: "no-store" });
+      const { buildId } = (await response.json()) as { buildId: string };
+      if (before !== null && buildId !== before) return;
+    } catch {
+      // Il server si riavvia durante l'aggiornamento: si riprova.
+    }
+  }
+}
+
 export function UpdateControl() {
   const [server, setServer] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const check = useCallback(async () => {
     try {
       const response = await fetch("/api/version", { cache: "no-store" });
@@ -64,17 +82,23 @@ export function UpdateControl() {
       <button
         className={stale ? "bottone" : "bottone tenue piccolo"}
         type="button"
-        title="Svuota la cache del browser e ricarica la pagina. Salva il progetto prima."
+        disabled={busy}
+        title="Controlla subito se il server ha una versione nuova, la installa e ricarica la pagina. Salva il progetto prima."
         onClick={() => {
           if (
-            window.confirm(
-              "La pagina si ricarica con l’ultima versione: salva prima le modifiche. Continuare?",
+            !window.confirm(
+              "Controllo aggiornamenti e ricarica della pagina: salva prima le modifiche. Continuare?",
             )
           )
-            void forceReload();
+            return;
+          setBusy(true);
+          // Se la pagina è già vecchia basta ricaricare; altrimenti prima si aggiorna il server.
+          void (stale ? Promise.resolve() : updateServerNow(server)).then(
+            forceReload,
+          );
         }}
       >
-        {stale ? "Aggiorna ora" : "Forza aggiornamento"}
+        {busy ? "Aggiornamento…" : stale ? "Aggiorna ora" : "Forza aggiornamento"}
       </button>
     </div>
   );

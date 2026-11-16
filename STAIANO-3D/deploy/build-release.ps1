@@ -148,6 +148,19 @@ if ($skipPublish) {
   Invoke-Native $node @('scripts/publish-executable.mjs')
 }
 
+# 8b. Aggiornamento immediato di questa postazione: non si aspetta il ciclo di 5 minuti.
+if (-not $skipPublish -and -not $install -and (Get-ScheduledTask -TaskName 'Staiano HVAC Update' -ErrorAction SilentlyContinue)) {
+  Write-Step 'Aggiornamento di questa postazione'
+  Start-ScheduledTask -TaskName 'Staiano HVAC Update'
+  $live = ''
+  for ($i = 0; $i -lt 60 -and $live -ne $release.buildId; $i++) {
+    Start-Sleep -Seconds 3
+    try { $live = (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:3015/accedi' -TimeoutSec 5).Headers['X-Staiano-Build'] } catch { }
+  }
+  if ($live -eq $release.buildId) { Write-Host "postazione aggiornata alla build $live" }
+  else { Write-Host "la postazione non e ancora sulla build $($release.buildId): si aggiornera col prossimo ciclo (5 minuti)." -ForegroundColor Yellow }
+}
+
 # 9. Installazione facoltativa su questa postazione.
 if ($install) {
   Write-Step 'Installazione su questa postazione'

@@ -23,7 +23,11 @@ export async function requestHostAction(action: HostAction, by: string) {
     requestFile(),
     JSON.stringify({ action, by, requestedAt: new Date().toISOString() }),
   );
-  // Avvio immediato; se l'attività manca o è occupata si aspetta il ciclo di 5 minuti.
+  startUpdateTask();
+}
+
+/** Avvio immediato; se l'attività manca o è occupata si aspetta il ciclo di 5 minuti. */
+export function startUpdateTask() {
   if (process.platform === "win32")
     execFile(
       "schtasks.exe",
