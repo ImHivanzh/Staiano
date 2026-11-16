@@ -21,6 +21,9 @@ SOURCES = {
     "cordivari-lisa22": ("https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-22-BIANCO-9010_R44.2025.pdf", "R44.2025", "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lisa-22-white/"),
     "cordivari-claudia": ("https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Claudia_05-2025.pdf", "05-2025", "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-claudia/"),
     "cordivari-tamara": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Vertical_N-8-2025.pdf", "N-8-2025", "https://www.cordivari.it/en/prodotto/tamara-vertical/"),
+    "cordivari-tamara-tandem-vertical": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Vertical_N-8-202.pdf", "N-8-202", "https://www.cordivari.it/en/prodotto/tamara-tandem-vertical/"),
+    "cordivari-tamara-tandem-horizontal": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Horizontal_N-8-202.pdf", "N-8-202", "https://www.cordivari.it/en/prodotto/tamara-tandem-horizontal/"),
+    "cordivari-arianna-tandem": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Arianna-Tandem-R-24-2026.pdf", "R-24-2026", "https://www.cordivari.it/en/prodotto/arianna-tandem/"),
     "zehnder-charleston": ("https://www.zehnder.it/download/e80c0bebc9654d1ea2faa5304a36fc4c", "Listino 06/2026", "https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-charleston-funzionamento-ad-acqua-calda"),
     "zehnder-nova": ("https://www.zehnder.it/download/95c6f47bc56841ea875caa1cd429643e", "Listino 06/2026", "https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-nova-funzionamento-ad-acqua-calda"),
     **{f"zehnder-{name}": (f"https://www.zehnder.it/download/{token}", "Listino Tecnico 06/2026", "https://www.climanext.net/brand/zehnder/") for name, token in {
@@ -44,6 +47,9 @@ PHOTOS = {
     "cordivari-lisa22": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-LISA-22-WHITE.jpg",
     "cordivari-claudia": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-18-claudia.jpg",
     "cordivari-tamara": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-127-tamara-vt.jpg",
+    "cordivari-tamara-tandem-vertical": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-140.jpg",
+    "cordivari-tamara-tandem-horizontal": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-142.jpg",
+    "cordivari-arianna-tandem": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-133.jpg",
     "zehnder-charleston": "https://www.zehnder.it/fileadmin/_processed_/f/8/csm_6720_59683d6eef.png",
     "zehnder-nova": "https://www.zehnder.it/download/8e2be592419148e9987df35bdfc875b9",
     # Gamma images published by Climanext for the Zehnder series (same technical sheets as the PDFs).

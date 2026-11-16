@@ -306,10 +306,17 @@ export function radiatorDetail(
   const charleston =
     variant?.manufacturer === "Zehnder" &&
     variant.family.startsWith("Charleston ");
-  const tamara = variant?.family.startsWith("Tamara") ?? false;
+  const tandem = variant?.family.includes("Tandem") ?? false;
+  const tamara = (variant?.family.startsWith("Tamara") ?? false) && !tandem;
   const tubular = ardesia || variant?.visualShape === "tubular";
   // A missing historic column count is never inferred from the product identifier.
-  const columns = tubular ? variant?.columns : null;
+  // Tandem verticali: due file di tubi in profondità (lo schizzo precede il modello Blender).
+  const columns =
+    tandem && variant?.construction === "sectional"
+      ? 2
+      : tubular
+        ? variant?.columns
+        : null;
   // Schede Cordivari Ardesia 2–6 colonne, p.1: tubi Ø25 mm.
   const radius = Math.min(
     (ardesia && radiator.manufacturer === "Cordivari") || charleston
@@ -324,7 +331,7 @@ export function radiatorDetail(
     (ardesia || charleston) && variant
       ? variant.interaxisMm / 2000
       : h / 2 - headerRadius;
-  for (const y of tamara ? [] : [-headerY, headerY])
+  for (const y of tamara || tandem ? [] : [-headerY, headerY])
     result.headers.push({
       position: [0, y, 0],
       scale: [headerRadius, w, Math.min(d / 2, headerRadius * 1.5)],
@@ -335,7 +342,7 @@ export function radiatorDetail(
     ardesia && variant
       ? Math.min((count * pitch) / 2, w / 2 - headerRadius / 4)
       : w / 2 - headerRadius / 4;
-  for (const x of tamara ? [] : [-plugX, plugX])
+  for (const x of tamara || tandem ? [] : [-plugX, plugX])
     result.plugs.push({
       position: [x, headerY, 0],
       scale: [headerRadius * 0.7, headerRadius / 2, headerRadius * 0.7],

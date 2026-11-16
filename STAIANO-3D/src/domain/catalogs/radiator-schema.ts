@@ -36,12 +36,12 @@ export const radiatorVariantSchema = z
     interaxisMm: z.number().positive(),
     depthMm: z.number().positive(),
     pitchMm: z.number().positive(),
-    widthAdditionMm: z.number().nonnegative(),
+    widthAdditionMm: z.number(),
     widthNote: z.string(),
     commercialElementCounts: z
       .array(z.number().int().positive().max(500))
       .min(1),
-    elementOutputW: z.number().positive().max(3000),
+    elementOutputW: z.number().positive().max(4000),
     referenceDeltaTK: z.number().positive(),
     elementOutput30W: z.number().positive().nullable(),
     exponentN: z.number().positive().max(3).nullable(),

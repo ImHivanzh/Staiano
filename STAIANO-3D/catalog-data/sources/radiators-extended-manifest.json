@@ -45,6 +45,51 @@
     }
   },
   {
+    "name": "cordivari-tamara-tandem-vertical",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Vertical_N-8-202.pdf",
+    "publisherPage": "https://www.cordivari.it/en/prodotto/tamara-tandem-vertical/",
+    "documentRevision": "N-8-202",
+    "retrievedAt": "2026-11-16T10:35:19.243102+00:00",
+    "sha256": "f55709d678699a72ded69d01bcc10aace037237204c23032529a7b4ca8a8c5e3",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-tamara-tandem-vertical.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-140.jpg",
+      "sha256": "9ce6b720b1cfa816007dc88f0869e3707a77e998372786ad24a4f0cc2daf5164",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-tamara-tandem-horizontal",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Horizontal_N-8-202.pdf",
+    "publisherPage": "https://www.cordivari.it/en/prodotto/tamara-tandem-horizontal/",
+    "documentRevision": "N-8-202",
+    "retrievedAt": "2026-11-16T10:35:21.183194+00:00",
+    "sha256": "7ca4a8cc8768b923fd83da92816b7382c397e514cb20cf3840eb556e121bff51",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-tamara-tandem-horizontal.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-142.jpg",
+      "sha256": "aaf721709638a765067703d347b51d448813f83e668d517491fde73002269536",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-arianna-tandem",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Arianna-Tandem-R-24-2026.pdf",
+    "publisherPage": "https://www.cordivari.it/en/prodotto/arianna-tandem/",
+    "documentRevision": "R-24-2026",
+    "retrievedAt": "2026-11-16T10:45:22.893226+00:00",
+    "sha256": "56ebc164e427bbdc86fdafb5424dee1772e428a8ce39e491ad8da0c07ce2af36",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-arianna-tandem.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-133.jpg",
+      "sha256": "c073e0feee7dba95672747f8bb5b493f2aeb1912825f2bddcbcaa006fb9b2773",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
     "name": "zehnder-charleston",
     "sourceUrl": "https://www.zehnder.it/download/e80c0bebc9654d1ea2faa5304a36fc4c",
     "publisherPage": "https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-charleston-funzionamento-ad-acqua-calda",

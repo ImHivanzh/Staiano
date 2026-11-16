@@ -1,11 +1,14 @@
 {
-  "imported": 61,
-  "added": 0,
+  "imported": 137,
+  "added": 76,
   "removed": [],
   "families": [
     "Lisa 22",
     "Claudia",
-    "Tamara verticale"
+    "Tamara verticale",
+    "Tamara Tandem verticale",
+    "Tamara Tandem orizzontale",
+    "Arianna Tandem"
   ],
   "errors": 0
 }

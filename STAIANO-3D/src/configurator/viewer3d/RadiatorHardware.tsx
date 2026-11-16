@@ -7,7 +7,7 @@ import { radiatorProductAtVersion } from "@/domain/catalogs/radiators";
 import { globalSectionFor } from "@/domain/catalogs/global-sections";
 import { radiatorConnectionXs } from "./device-detail";
 
-/** Decorative installation details; colour choices remain independent of thermal sizing. */
+/** Decorative installation details; colour choices remain independent of thermal sizing. Nessun tubo o supporto scende fino a terra. */
 export function RadiatorHardware({
   item,
 }: {
@@ -46,7 +46,6 @@ export function RadiatorHardware({
         depth={depth}
         connectionY={-h / 2 + globalSection.connectionAboveBottomM}
         materials={materials}
-        hasPipeCover={Boolean(finishes[2])}
       />
     );
   const connections = radiatorConnectionXs(item, variant);
@@ -81,11 +80,6 @@ export function RadiatorHardware({
             >
               <cylinderGeometry args={[0.011, 0.011, 0.035, 12]} />
             </mesh>
-            {finishes[2] && (
-              <mesh position={[0, -0.05, 0]} material={materials[2]} castShadow>
-                <cylinderGeometry args={[0.012, 0.012, 0.1, 20]} />
-              </mesh>
-            )}
           </group>
         );
       })}
@@ -100,14 +94,12 @@ function GlobalHardware({
   depth,
   connectionY,
   materials,
-  hasPipeCover,
 }: {
   width: number;
   height: number;
   depth: number;
   connectionY: number;
   materials: THREE.Material[];
-  hasPipeCover: boolean;
 }) {
   const z = Math.min(depth / 2 - 0.0325, 0.04);
   return (
@@ -129,11 +121,6 @@ function GlobalHardware({
               <cylinderGeometry args={[radius, radius, length, 24]} />
             </mesh>
           ))}
-          {hasPipeCover && (
-            <mesh position={[side * 0.027, -0.045, 0]} material={materials[2]} castShadow>
-              <cylinderGeometry args={[0.011, 0.011, 0.09, 20]} />
-            </mesh>
-          )}
         </group>
       ))}
       <mesh position={[width / 2 - 0.04, height / 2 + 0.004, 0]} material={materials[0]}>

@@ -208,7 +208,7 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
   });
   it("draws Cordivari Tamara as separate oval tubes without round collectors, as in the photo", () => {
     const variants = radiatorProducts.filter((p) =>
-      p.family.startsWith("Tamara"),
+      p.family === "Tamara verticale",
     );
     expect(variants.length).toBeGreaterThan(0);
     for (const variant of variants) {

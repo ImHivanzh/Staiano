@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-04T09:17:18.698Z",
+  "generatedAt": "2026-11-16T11:03:57.109Z",
   "documents": [
     {
       "sha256": "1ec5da0080c1d57539bc778b29531a481e33430524426f0854770f4359333927",
@@ -81,6 +81,12 @@
       "page": 2
     },
     {
+      "sha256": "56ebc164e427bbdc86fdafb5424dee1772e428a8ce39e491ad8da0c07ce2af36",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Arianna-Tandem-R-24-2026.pdf",
+      "page": 1
+    },
+    {
       "sha256": "5d84795b452ef5ddcf0c625b96c23841c2ec65d8ffe1c28cbb198415a713d316",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Vertical_N-8-2025.pdf",
@@ -97,6 +103,12 @@
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-tubolare-Ardesia-4-colonne_05-2025.pdf",
       "page": 1
+    },
+    {
+      "sha256": "7ca4a8cc8768b923fd83da92816b7382c397e514cb20cf3840eb556e121bff51",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Horizontal_N-8-202.pdf",
+      "page": 4
     },
     {
       "sha256": "ad81d5b2c626eebb10dc6ec7b7fdfa35dafbd8dca1f3fabbf6766b261fac6663",
@@ -120,6 +132,12 @@
       "sha256": "ed71d7c17578e14a29e8c8066aacdddebb1bd6a572adc7f9682ead30f3c0df46",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-tubolare-Ardesia-6-colonne_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "f55709d678699a72ded69d01bcc10aace037237204c23032529a7b4ca8a8c5e3",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Vertical_N-8-202.pdf",
       "page": 1
     },
     {

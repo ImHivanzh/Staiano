@@ -17,9 +17,9 @@ import {
 const product = (id: string) => radiatorProducts.find((p) => p.id === id)!;
 
 describe("cataloghi radiatori aggiuntivi su schede originali", () => {
-  it("mantiene cataloghi storici e integra 753 varianti documentate", () => {
+  it("mantiene cataloghi storici e integra 829 varianti documentate", () => {
     expect(radiatorCatalogs.map((c) => c.products.length)).toEqual([
-      135, 19, 61, 473, 629, 63,
+      135, 19, 137, 473, 629, 63,
     ]);
     for (const name of ["cordivari", "global"]) {
       const legacy = radiatorCatalogSchema.parse(
@@ -91,6 +91,32 @@ describe("cataloghi radiatori aggiuntivi su schede originali", () => {
     expect(chrome.elementOutputW).toBe(544);
     expect(chrome.commercialElementCounts).toEqual([1]);
     expect(chrome.geometryAccuracy).toBe("schematic");
+  });
+
+  it("Tamara Tandem e Arianna Tandem: larghezza per elemento, rese e prodotti completi", () => {
+    const vertical = product("cordivari-tamara-tandem-verticale-1800");
+    expect([vertical.pitchMm, vertical.elementOutputW, vertical.elementOutput30W]).toEqual([60, 188, 96.6]);
+    expect([vertical.commercialElementCounts[0], vertical.commercialElementCounts.at(-1)]).toEqual([5, 19]);
+    expect(radiatorWidth(vertical, 10)).toBe(600);
+    // 634 mm è una misura di ricambio non catalogata.
+    expect(radiatorProducts.some((p) => p.id === "cordivari-tamara-tandem-verticale-634")).toBe(false);
+
+    const horizontal = product("cordivari-tamara-tandem-orizzontale-1000x360");
+    expect(horizontal.construction).toBe("fixed");
+    expect([horizontal.heightMm, horizontal.pitchMm, horizontal.elementOutputW, horizontal.elementOutput30W]).toEqual([360, 1000, 629, 348]);
+    expect(horizontal.commercialElementCounts).toEqual([1]);
+    expect(radiatorWidth(horizontal, 1)).toBe(1000);
+    expect(horizontal.weightKg).toBe(14.5);
+    // Peso troncato nella scheda per n = 10: vale quello per elemento.
+    expect(product("cordivari-tamara-tandem-orizzontale-1000x600").weightKg).toBe(24.15);
+
+    const arianna = product("cordivari-arianna-tandem-1830");
+    expect([arianna.heightMm, arianna.interaxisMm, arianna.depthMm]).toEqual([1830, 1800, 71]);
+    expect(arianna.widthAdditionMm).toBe(-18);
+    expect(radiatorWidth(arianna, 6)).toBe(318);
+    expect(radiatorWidth(arianna, 30)).toBe(1662);
+    expect(arianna.elementOutputW).toBe(195.5);
+    expect(arianna.commercialElementCounts[0]).toBe(6);
   });
 
   it("ogni nuova variante risolve nello snapshot; foto locali con hash verificato", () => {

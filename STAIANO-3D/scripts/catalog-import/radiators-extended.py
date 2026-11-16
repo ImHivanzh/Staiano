@@ -94,6 +94,10 @@ for i,height in enumerate(heights):
                 widthNote="L = elementi × 60 mm. Assemblaggio di fabbrica da 5 a 30 elementi. Interasse verticale H−34 per V03/V04; valvole escluse. Scheda p.1–2.")
     products.append(item)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cordivari_tandem import import_tandem
+import_tandem(products, base, pages, numbers)
+
 name="zehnder-charleston"
 source_pages=pages(name)
 for columns,page in zip(range(2,7),[6,12,18,24,28]):

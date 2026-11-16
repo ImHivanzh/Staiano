@@ -27,8 +27,10 @@ import { Parts } from "./Parts";
 import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import { radiatorSectionFor } from "@/domain/catalogs/radiator-sections";
 import { globalSectionFor } from "@/domain/catalogs/global-sections";
+import { tandemSectionFor } from "@/domain/catalogs/tandem-sections";
 const ArdesiaBody = lazy(() => import("./ArdesiaBody"));
 const GlobalBody = lazy(() => import("./GlobalBody"));
+const TandemBody = lazy(() => import("./TandemBody"));
 import { SystemMeshes } from "./SystemMeshes";
 import { FanCoilMeshes } from "./FanCoilMeshes";
 import { HydronicMeshes } from "./HydronicMeshes";
@@ -168,6 +170,10 @@ function RadiatorMesh({
     item,
     radiatorProductAtVersion(item.productId, item.catalogVersion),
   );
+  const tandemSection = tandemSectionFor(
+    item,
+    radiatorProductAtVersion(item.productId, item.catalogVersion),
+  );
   const sketchBody = (
     <>
       <Parts parts={detail.tubes} geometry={cylinder} material={bodyMaterial} />
@@ -222,6 +228,12 @@ function RadiatorMesh({
               elements={item.elements}
               material={bodyMaterial}
             />
+          </Suspense>
+        </ModelAssetBoundary>
+      ) : tandemSection ? (
+        <ModelAssetBoundary key={tandemSection.url} fallback={sketchBody}>
+          <Suspense fallback={sketchBody}>
+            <TandemBody section={tandemSection} material={bodyMaterial} />
           </Suspense>
         </ModelAssetBoundary>
       ) : (
