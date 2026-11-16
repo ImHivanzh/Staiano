@@ -904,7 +904,16 @@ export async function renderDossierPdf(
       });
       deviceLabels.forEach((draw) => draw());
       const scale = (1000 * 72) / 25.4 / ratio;
-      for (const w of walls) {
+      const drawWallLabels = () => {
+      // Dal muro più lungo: con le sovrapposizioni vince la quota più utile.
+      const wallOrder = isSummary
+        ? [...walls].sort(
+            (x, y) =>
+              Math.hypot(y.end.x - y.start.x, y.end.y - y.start.y) -
+              Math.hypot(x.end.x - x.start.x, x.end.y - x.start.y),
+          )
+        : walls;
+      for (const w of wallOrder) {
         const a = px(w.start),
           b = px(w.end),
           len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -917,13 +926,31 @@ export async function renderDossierPdf(
           0
             ? 1
             : -1;
-        const label = `W${p.walls.findIndex((v) => v.id === w.id) + 1} / ${n(wallMeasuredLength(p, w, "internal"))} m interni`,
+        // Sintetico: solo la quota, senza codice muro (la riga dice già che sono quote interne).
+        const length = n(wallMeasuredLength(p, w, "internal")),
+          label = isSummary
+            ? `${length} m`
+            : `W${p.walls.findIndex((v) => v.id === w.id) + 1} / ${length} m interni`,
           tw = font.widthOfTextAtSize(label, 8) + 8;
         const x =
             mid.x +
             normal.x * direction * ((w.thickness * ratio) / 2 + 15) -
             tw / 2,
           yy = mid.y + normal.y * direction * ((w.thickness * ratio) / 2 + 15);
+        const wallBox = { x, y: yy - 3, w: tw, h: 13 };
+        // Una quota che coprirebbe un codice o un'altra quota si omette; le misure complete sono nelle tabelle.
+        if (
+          isSummary &&
+          labelBoxes.some(
+            (b) =>
+              wallBox.x < b.x + b.w &&
+              wallBox.x + wallBox.w > b.x &&
+              wallBox.y < b.y + b.h &&
+              wallBox.y + wallBox.h > b.y,
+          )
+        )
+          continue;
+        labelBoxes.push(wallBox);
         page.drawRectangle({
           x,
           y: yy - 3,
@@ -933,6 +960,9 @@ export async function renderDossierPdf(
         });
         txt(label, x + 4, yy, 8);
       }
+      };
+      // Tecnico: i codici muro restano sotto i nomi dei locali; sintetico: i nomi hanno la precedenza e le quote che li coprirebbero si omettono.
+      if (!isSummary) drawWallLabels();
       for (const r of rooms) {
         const at = px(roomLabelPoint(r.polygon)),
           code = `A${p.rooms.findIndex((v) => v.id === r.id) + 1}`;
@@ -955,14 +985,22 @@ export async function renderDossierPdf(
               ]
             : []),
         ];
+        const labelWidth = Math.max(
+          ...labelLines.map((line, i) =>
+            (i < labelLines.length - 1 ? bold : font).widthOfTextAtSize(
+              safe(line),
+              i === 0 ? 11 : 10,
+            ),
+          ),
+        );
         let yy = at.y - 25;
         for (let attempt = 0; attempt < 12; attempt++) {
           const candidate = at.y - 25 - attempt * 16;
           if (
             !labelBoxes.some(
               (b) =>
-                at.x - 90 < b.x + b.w &&
-                at.x + 90 > b.x &&
+                at.x - labelWidth / 2 - 3 < b.x + b.w &&
+                at.x + labelWidth / 2 + 3 > b.x &&
                 candidate - labelLines.length * 13 < b.y + b.h &&
                 candidate + 12 > b.y,
             )
@@ -971,6 +1009,13 @@ export async function renderDossierPdf(
             break;
           }
         }
+        // I nomi dei locali hanno la precedenza sulle quote dei muri.
+        labelBoxes.push({
+          x: at.x - labelWidth / 2 - 3,
+          y: yy - (labelLines.length - 1) * 14 - 3,
+          w: labelWidth + 6,
+          h: labelLines.length * 14,
+        });
         labelLines.forEach((line, i) => {
           const size = i === 0 ? 11 : 10,
             tw = (i < labelLines.length - 1 ? bold : font).widthOfTextAtSize(
@@ -994,6 +1039,7 @@ export async function renderDossierPdf(
           );
         });
       }
+      if (isSummary) drawWallLabels();
       txt(
         `Scala grafica 1:${n(scale, 1)} su A3 - stampa al 100%`,
         56,
