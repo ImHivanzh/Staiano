@@ -32,6 +32,8 @@ export type ArchitectureMeshesProps = {
   /** Only foreground walls get clipped; rear walls retain true height. */
   cutWallIds?: ReadonlySet<string>;
   cutHeightM?: number;
+  /** Parete tagliata che regge una macchina: resta alta fino a questa quota (m), in trasparenza. */
+  cutKeepM?: ReadonlyMap<string, number>;
   isolatedRoom?: Room;
   floorFinish?: "oak" | "stone";
   onReady?: () => void;
@@ -372,6 +374,7 @@ function ArchitecturalWall({
   chosen,
   cut,
   cutHeightM,
+  cutKeepM,
   isolatedRoom,
   textures,
   onSelect,
@@ -388,6 +391,7 @@ function ArchitecturalWall({
   chosen: boolean;
   cut: boolean;
   cutHeightM: number;
+  cutKeepM?: ReadonlyMap<string, number>;
   isolatedRoom?: Room;
   textures: ReturnType<typeof useSurfaceMaterials>;
   onSelect: ArchitectureMeshesProps["onSelect"];
@@ -398,7 +402,11 @@ function ArchitecturalWall({
   doors?: boolean;
 }) {
   const trueHeight = architecturalWallHeight(wall, rooms, defaultHeightM);
-  const height = cut ? Math.min(cutHeightM, trueHeight) : trueHeight;
+  const keep = cut ? cutKeepM?.get(wall.id) : undefined;
+  const height = cut
+    ? Math.min(Math.max(cutHeightM, keep ?? 0), trueHeight)
+    : trueHeight;
+  const ghost = keep !== undefined && keep > cutHeightM;
   const length = distance(wall.start, wall.end);
   const span = roomWallSpan(wall, isolatedRoom);
   const extension = useMemo(() => {
@@ -505,21 +513,23 @@ function ArchitecturalWall({
     >
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshStandardMaterial
+          key={`m0-${transparent || ghost}`}
           attach="material-0"
           map={textures.plaster}
           color={lining ? "#e8e1d1" : "#f4f1e9"}
           roughness={0.91}
-          transparent={transparent}
-          opacity={transparent ? 0.18 : 1}
-          depthWrite={!transparent}
+          transparent={transparent || ghost}
+          opacity={transparent ? 0.18 : ghost ? 0.18 : 1}
+          depthWrite={!(transparent || ghost)}
         />
         <meshStandardMaterial
+          key={`m1-${transparent || ghost}`}
           attach="material-1"
           color={lining ? "#ded6c6" : cut ? "#cbc3b4" : "#e5e0d4"}
           roughness={0.9}
-          transparent={transparent}
-          opacity={transparent ? 0.18 : 1}
-          depthWrite={!transparent}
+          transparent={transparent || ghost}
+          opacity={transparent ? 0.18 : ghost ? 0.18 : 1}
+          depthWrite={!(transparent || ghost)}
         />
       </mesh>
       <mesh geometry={baseboard} receiveShadow>
@@ -597,6 +607,7 @@ export function ArchitectureMeshes({
   onSelect,
   cutWallIds,
   cutHeightM = 0.74,
+  cutKeepM,
   isolatedRoom,
   floorFinish,
   onReady,
@@ -692,6 +703,7 @@ export function ArchitectureMeshes({
             chosen={selected.has(wall.id)}
             cut={cutWallIds?.has(wall.id) ?? false}
             cutHeightM={cutHeightM}
+            cutKeepM={cutKeepM}
             isolatedRoom={isolatedRoom}
             textures={textures}
             onSelect={onSelect}

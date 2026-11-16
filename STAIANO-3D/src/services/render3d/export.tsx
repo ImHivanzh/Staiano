@@ -22,6 +22,7 @@ import { CameraRig } from "@/configurator/viewer3d/CameraRig";
 import { CeilingReference } from "@/configurator/viewer3d/CeilingReference";
 import { ComfortFlows } from "@/configurator/viewer3d/ComfortFlows";
 import { EquipmentOutline } from "@/configurator/viewer3d/EquipmentOutline";
+import { wallMachineTops } from "@/configurator/viewer3d/wall-equipment";
 import { sceneFrame } from "@/configurator/viewer3d/scene-layout";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
 
@@ -208,6 +209,7 @@ function PanoramaScene({
           selection={[]}
           onSelect={noSelection}
           cutWallIds={cutWallIds}
+          cutKeepM={wallMachineTops(project, floorId)}
           isolatedRoom={room}
           floorFinish={floorFinish}
           onReady={onArchitectureReady}
