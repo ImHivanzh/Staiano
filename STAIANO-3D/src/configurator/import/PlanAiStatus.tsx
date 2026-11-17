@@ -3,7 +3,41 @@ import styles from "./PlanImportWizard.module.css";
 
 const activation =
   '$staianoPython312 = py -3.12 -c "import sys; print(sys.executable)"\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\\deploy\\setup-plan-recognizer.ps1" -Python $staianoPython312';
-export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
+export function PlanAiStatus({
+  notes = [],
+  enabled = true,
+  onToggle,
+}: {
+  notes?: string[];
+  enabled?: boolean;
+  onToggle?: (enabled: boolean) => void;
+}) {
+  if (!enabled)
+    return (
+      <div className={styles.aiOff} role="group" aria-label="AI planimetria">
+        <p className={styles.notice} role="status">
+          <strong>AI spenta.</strong> Immagini e PDF non vengono analizzati:
+          dopo la scala importi lo sfondo calibrato e segni i muri a mano.
+        </p>
+        <button
+          type="button"
+          className="bottone piccolo"
+          onClick={() => onToggle?.(true)}
+        >
+          Accendi AI
+        </button>
+      </div>
+    );
+  return <PlanAiStatusOn notes={notes} onToggle={onToggle} />;
+}
+
+function PlanAiStatusOn({
+  notes,
+  onToggle,
+}: {
+  notes: string[];
+  onToggle?: (enabled: boolean) => void;
+}) {
   const [status, setStatus] = useState<{
       state: string;
       message: string;
@@ -105,127 +139,140 @@ export function PlanAiStatus({ notes = [] }: { notes?: string[] }) {
     status?.state !== "preparing" && /Python 3\.12/.test(status?.message ?? "");
   const manualNeeded = status?.state === "unavailable" || needsPython;
   return (
-    <details
-      className={styles.aiStatus}
-      data-state={status?.state ?? "checking"}
-    >
-      <summary>
-        <span className={styles.dot} aria-hidden="true" />
-        Stato AI ·{" "}
-        {status?.state === "ready"
-          ? "pronta"
-          : status?.state === "preparing"
-            ? "in preparazione"
-            : status?.state === "installed"
-              ? "installata"
-              : status?.state === "busy"
-                ? "in uso"
-                : status?.state === "error"
-                  ? "verifica non riuscita"
-                  : status
-                    ? "da attivare"
-                    : "controllo…"}
-      </summary>
-      <p className={styles.notice}>
-        L’AI aiuta a riconoscere i muri su immagini e scansioni. Se non è pronta
-        puoi importare lo stesso: l’analisi geometrica propone i muri e li
-        scegli tu.
-      </p>
-      <p className={styles.notice}>
-        {notes.some((n) => n.includes("Segmentazione AI locale"))
-          ? "Rilevamento nel browser: AI locale in uso."
-          : model === true
-            ? "Rilevamento nel browser: modello AI locale disponibile."
-            : model === false
-              ? "Rilevamento nel browser: analisi geometrica disponibile; modello AI locale non raggiungibile."
-              : "Controllo del modello locale…"}
-      </p>
-      <p className={styles.notice} role="status">
-        {loading
-          ? "Verifica di Python e dipendenze AI…"
-          : (status?.message ?? "Controllo della ricostruzione avanzata…")}
-      </p>
-      {status?.state === "preparing" && (
-        <p className={styles.notice}>
-          Il server sta scaricando il modello: può richiedere diversi minuti. La
-          pagina si aggiorna da sola.
-        </p>
-      )}
-      <div className={styles.row}>
-        <button
-          type="button"
-          className="bottone piccolo tenue"
-          disabled={loading}
-          onClick={() => void check()}
-        >
-          Verifica AI
-        </button>
-        {needsPython && (
-          <button
-            type="button"
-            className="bottone piccolo"
-            disabled={loading}
-            onClick={() => void installPython()}
-          >
-            Installa Python 3.12 (winget)
-          </button>
-        )}
-      </div>
-      {needsPython && (
-        <p className={styles.notice}>
-          Python 3.12 manca sul PC server. Solo l’amministratore può
-          installarlo: il pulsante avvia winget sul server, non su questo
-          dispositivo.
-        </p>
-      )}
-      {status?.state !== "preparing" && (
-        <details className={styles.analysisOptions} open={manualNeeded}>
-          <summary>Attivazione manuale (per l’amministratore)</summary>
-          <p className={styles.notice}>
-            Di norma il server prepara da solo la ricostruzione avanzata e, se
-            il modello cambia, sostituisce quello vecchio. Questi passaggi
-            servono solo se la preparazione automatica non riesce.
-          </p>
-          <ol className={styles.notice}>
-            <li>
-              Sul PC che esegue Staiano installa Python 3.12. Su iPad il
-              riconoscitore avanzato usa quel PC.
-            </li>
-            <li>
-              Apri PowerShell nella cartella del server contenente{" "}
-              <code>deploy</code> ed esegui il comando seguente. La procedura
-              prepara il runtime e scarica modello e dipendenze locali (diversi
-              GB). Con il programma EXE, la cartella è <code>runtime</code>{" "}
-              accanto all’eseguibile.
-            </li>
-            <li>
-              Torna qui e premi Verifica AI. Il riconoscitore parte su
-              richiesta: non occorre avviare un servizio Windows separato.
-            </li>
-          </ol>
-          <pre className={styles.aiCommand}>{activation}</pre>
+    <>
+      {onToggle && (
+        <div className={styles.row}>
           <button
             type="button"
             className="bottone piccolo tenue"
-            onClick={() => {
-              void (async () => {
-                try {
-                  await navigator.clipboard.writeText(activation);
-                  setCopied("copied");
-                } catch {
-                  setCopied("manual");
-                }
-              })();
-            }}
+            onClick={() => onToggle(false)}
           >
-            {copied === "copied"
-              ? "Comando copiato"
-              : copied === "manual"
-                ? "Seleziona e copia il comando qui sopra"
-                : "Copia comando di attivazione"}
+            Spegni AI (segno i muri a mano)
           </button>
-        </details>
+        </div>
       )}
-    </details>
+      <details
+        className={styles.aiStatus}
+        data-state={status?.state ?? "checking"}
+      >
+        <summary>
+          <span className={styles.dot} aria-hidden="true" />
+          Stato AI ·{" "}
+          {status?.state === "ready"
+            ? "pronta"
+            : status?.state === "preparing"
+              ? "in preparazione"
+              : status?.state === "installed"
+                ? "installata"
+                : status?.state === "busy"
+                  ? "in uso"
+                  : status?.state === "error"
+                    ? "verifica non riuscita"
+                    : status
+                      ? "da attivare"
+                      : "controllo…"}
+        </summary>
+        <p className={styles.notice}>
+          L’AI aiuta a riconoscere i muri su immagini e scansioni. Se non è
+          pronta puoi importare lo stesso: l’analisi geometrica propone i muri e
+          li scegli tu.
+        </p>
+        <p className={styles.notice}>
+          {notes.some((n) => n.includes("Segmentazione AI locale"))
+            ? "Rilevamento nel browser: AI locale in uso."
+            : model === true
+              ? "Rilevamento nel browser: modello AI locale disponibile."
+              : model === false
+                ? "Rilevamento nel browser: analisi geometrica disponibile; modello AI locale non raggiungibile."
+                : "Controllo del modello locale…"}
+        </p>
+        <p className={styles.notice} role="status">
+          {loading
+            ? "Verifica di Python e dipendenze AI…"
+            : (status?.message ?? "Controllo della ricostruzione avanzata…")}
+        </p>
+        {status?.state === "preparing" && (
+          <p className={styles.notice}>
+            Il server sta scaricando il modello: può richiedere diversi minuti.
+            La pagina si aggiorna da sola.
+          </p>
+        )}
+        <div className={styles.row}>
+          <button
+            type="button"
+            className="bottone piccolo tenue"
+            disabled={loading}
+            onClick={() => void check()}
+          >
+            Verifica AI
+          </button>
+          {needsPython && (
+            <button
+              type="button"
+              className="bottone piccolo"
+              disabled={loading}
+              onClick={() => void installPython()}
+            >
+              Installa Python 3.12 (winget)
+            </button>
+          )}
+        </div>
+        {needsPython && (
+          <p className={styles.notice}>
+            Python 3.12 manca sul PC server. Solo l’amministratore può
+            installarlo: il pulsante avvia winget sul server, non su questo
+            dispositivo.
+          </p>
+        )}
+        {status?.state !== "preparing" && (
+          <details className={styles.analysisOptions} open={manualNeeded}>
+            <summary>Attivazione manuale (per l’amministratore)</summary>
+            <p className={styles.notice}>
+              Di norma il server prepara da solo la ricostruzione avanzata e, se
+              il modello cambia, sostituisce quello vecchio. Questi passaggi
+              servono solo se la preparazione automatica non riesce.
+            </p>
+            <ol className={styles.notice}>
+              <li>
+                Sul PC che esegue Staiano installa Python 3.12. Su iPad il
+                riconoscitore avanzato usa quel PC.
+              </li>
+              <li>
+                Apri PowerShell nella cartella del server contenente{" "}
+                <code>deploy</code> ed esegui il comando seguente. La procedura
+                prepara il runtime e scarica modello e dipendenze locali
+                (diversi GB). Con il programma EXE, la cartella è{" "}
+                <code>runtime</code> accanto all’eseguibile.
+              </li>
+              <li>
+                Torna qui e premi Verifica AI. Il riconoscitore parte su
+                richiesta: non occorre avviare un servizio Windows separato.
+              </li>
+            </ol>
+            <pre className={styles.aiCommand}>{activation}</pre>
+            <button
+              type="button"
+              className="bottone piccolo tenue"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    await navigator.clipboard.writeText(activation);
+                    setCopied("copied");
+                  } catch {
+                    setCopied("manual");
+                  }
+                })();
+              }}
+            >
+              {copied === "copied"
+                ? "Comando copiato"
+                : copied === "manual"
+                  ? "Seleziona e copia il comando qui sopra"
+                  : "Copia comando di attivazione"}
+            </button>
+          </details>
+        )}
+      </details>
+    </>
   );
 }

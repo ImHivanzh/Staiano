@@ -29,7 +29,11 @@ import {
 } from "@/domain/geometry/plan-candidates";
 import { PlanWallControls } from "./PlanWallControls";
 import { PlanAiStatus } from "./PlanAiStatus";
+import { readPlanAiEnabled, writePlanAiEnabled } from "./plan-ai-preference";
 import styles from "./PlanImportWizard.module.css";
+
+const isImagePlan = (p: ParsedPlan) =>
+  !!p.background && (p.sourceType === "pdf" || p.sourceType === "raster");
 
 function Step({
   n,
@@ -113,6 +117,7 @@ export function PlanImportWizard({
     [originX, setOriginX] = useState("0"),
     [originY, setOriginY] = useState("0");
   const [areaPoints, setAreaPoints] = useState<Point[]>([]);
+  const [aiEnabled, setAiEnabled] = useState(readPlanAiEnabled);
   const [scanning, setScanning] = useState(false);
   const [scanSource, setScanSource] = useState("adf");
   const [scanDpi, setScanDpi] = useState(600);
@@ -216,12 +221,15 @@ export function PlanImportWizard({
       const parsed = await readPlanFile(next, page);
       if (token !== generation.current) return;
       try {
-        parsed.analysis = await analyzePlan(
-          parsed,
-          undefined,
-          controller.signal,
-        );
-        applyAnalysis(parsed);
+        // AI spenta: immagini e PDF non vengono analizzati, i muri si segnano a mano.
+        if (aiEnabled || !isImagePlan(parsed)) {
+          parsed.analysis = await analyzePlan(
+            parsed,
+            undefined,
+            controller.signal,
+          );
+          applyAnalysis(parsed);
+        }
       } catch (error) {
         parsed.warnings.push(
           error instanceof Error
@@ -256,7 +264,7 @@ export function PlanImportWizard({
     }
   }
   async function recognizeArea(reset = false) {
-    if (!plan || (!reset && areaPoints.length !== 2)) return;
+    if (!plan || !aiEnabled || (!reset && areaPoints.length !== 2)) return;
     analysisController.current?.abort();
     const controller = new AbortController();
     analysisController.current = controller;
@@ -790,7 +798,18 @@ export function PlanImportWizard({
               </button>
             </fieldset>
           </details>
-          <PlanAiStatus notes={plan?.analysis?.notes} />
+          <PlanAiStatus
+            notes={plan?.analysis?.notes}
+            enabled={aiEnabled}
+            onToggle={(next) => {
+              writePlanAiEnabled(next);
+              setAiEnabled(next);
+              if (!next) {
+                setMode((m) => (m === "area" ? "calibrate" : m));
+                setAreaPoints([]);
+              }
+            }}
+          />
         </div>
         {scanning && (
           <p role="status" className={styles.loading}>
@@ -841,7 +860,7 @@ export function PlanImportWizard({
                       Escludi / includi tracciati
                     </button>
                   )}
-                  {plan.background && (
+                  {plan.background && aiEnabled && (
                     <button
                       type="button"
                       className={`bottone piccolo ${mode === "area" ? "" : "tenue"}`}
@@ -864,7 +883,14 @@ export function PlanImportWizard({
                         ? "Passo 3 · Clicca due angoli opposti: saranno trattati i muri completamente contenuti nel rettangolo."
                         : `Passo 3 · ${selectionAction === "include" ? "Clicca un muro per selezionarlo" : "Clicca un muro per escluderlo"}. Linea continua blu: muro scelto.`}
                 </p>
-                {plan.background && (
+                {plan.background && !aiEnabled && (
+                  <p className={styles.notice} role="status">
+                    AI spenta: nessun riconoscimento automatico. Calibra la
+                    scala, importa lo sfondo calibrato e disegna i muri a mano
+                    nell’editor.
+                  </p>
+                )}
+                {plan.background && aiEnabled && (
                   <div className={styles.row}>
                     <button
                       type="button"

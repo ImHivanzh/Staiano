@@ -330,6 +330,18 @@
   clip-path: inset(50%);
 }
 
+.aiOff {
+  max-width: 760px;
+  margin-block: 12px;
+  padding: 10px 14px;
+  border: 1px solid #b3261e;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 /* Stato dell'AI: una riga, i dettagli solo su richiesta. */
 .aiStatus {
   max-width: 760px;

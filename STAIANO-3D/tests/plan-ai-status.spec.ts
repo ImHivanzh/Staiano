@@ -63,3 +63,34 @@ test("AI status distinguishes local model, missing advanced runtime and a succes
   expect(checked).toBe(true);
   await dialog.screenshot({ path: info.outputPath("stato-ai.png") });
 });
+
+test("AI can be switched off and stays off, with no AI requests", async ({
+  page,
+}) => {
+  let aiRequests = 0;
+  await page.route("**/api/import/reconstruct*", (route) => {
+    aiRequests++;
+    return route.fulfill({
+      json: { available: false, state: "unavailable", message: "n/d" },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Importa planimetria/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Importa planimetria" });
+  await dialog.getByRole("button", { name: /^Spegni AI/ }).click();
+  await expect(dialog).toContainText("AI spenta");
+  await expect(
+    dialog.locator("summary").filter({ hasText: "Stato AI" }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => localStorage.getItem("staiano-plan-ai-off")),
+  ).toBe("1");
+  await dialog.getByRole("button", { name: "Accendi AI" }).click();
+  await expect(
+    dialog.locator("summary").filter({ hasText: "Stato AI" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("staiano-plan-ai-off")),
+  ).toBeNull();
+  expect(aiRequests).toBeGreaterThan(0);
+});

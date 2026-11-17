@@ -6,9 +6,21 @@ $taskVersion = & $taskPython -c 'import sys; print("%d.%d" % sys.version_info[:2
 if ($taskVersion -ne '3.12') { throw 'Il riconoscitore richiede Python 3.12.' }
 $taskCache = Join-Path $taskRoot '.cache\floorplan-ai'
 New-Item -ItemType Directory -Path $taskCache -Force | Out-Null
+# Windows PowerShell 5.1: TLS 1.2 non è sempre attivo e la barra di avanzamento rende i download enormi lentissimi.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
 function Get-VerifiedAsset([string]$Url, [string]$File, [string]$Sha256) {
-    if (-not (Test-Path -LiteralPath $File)) { Invoke-WebRequest -Uri $Url -OutFile $File }
-    if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Sha256) { throw ('Hash non valido: ' + $File) }
+    # Un file rimasto a metà (rete caduta) non deve bloccare per sempre i tentativi successivi.
+    if ((Test-Path -LiteralPath $File) -and (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Sha256) { Remove-Item -LiteralPath $File -Force }
+    if (-not (Test-Path -LiteralPath $File)) {
+        $partial = $File + '.part'
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try { Invoke-WebRequest -Uri $Url -OutFile $partial -UseBasicParsing; break }
+            catch { if ($attempt -eq 3) { throw ('Download non riuscito (' + $Url + '): ' + $_.Exception.Message) }; Start-Sleep -Seconds (5 * $attempt) }
+        }
+        Move-Item -LiteralPath $partial -Destination $File -Force
+    }
+    if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Sha256) { Remove-Item -LiteralPath $File -Force; throw ('Hash non valido: ' + $File) }
 }
 $taskArchive = Join-Path $taskCache 'official.zip'
 Get-VerifiedAsset 'https://codeload.github.com/Cornell-VAILab/Raster2Seq/zip/a6c4e27a68d11d7a459f6e4a2601fd887227dd1a' $taskArchive 'DB85D416BEF1379AB2CAE3969EBB8DB4C2524FCC01C69D15F961098AECF3C672'
