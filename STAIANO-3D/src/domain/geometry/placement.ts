@@ -6,20 +6,39 @@ export function roomWallSpan(
   room: Room,
   wall: Wall,
 ): { start: Point; end: Point; lengthM: number } | null {
-  const segments = room.polygon
-    .map((a, i) => ({
-      start: a,
-      end: room.polygon[(i + 1) % room.polygon.length],
-    }))
-    .filter((e) =>
-      [e.start, e.end].every(
-        (p) =>
-          Math.abs(
-            distance(p, projection(p, wall.start, wall.end)) -
-              wall.thickness / 2,
-          ) < 1e-4,
-      ),
-    );
+  const edges = room.polygon.map((a, i) => ({
+    start: a,
+    end: room.polygon[(i + 1) % room.polygon.length],
+  }));
+  const half = wall.thickness / 2;
+  const exact = edges.filter((e) =>
+    [e.start, e.end].every(
+      (p) =>
+        Math.abs(distance(p, projection(p, wall.start, wall.end)) - half) <
+        1e-4,
+    ),
+  );
+  // Muri non ortogonali o più corti del lato stanza: l'angolo del contorno cade
+  // oltre la fine del muro e la distanza dal segmento sbaglia. Vale la distanza
+  // dalla retta, purché il lato stia sul muro (metà lato dentro l'estensione).
+  const wallLength = distance(wall.start, wall.end);
+  const lineDistance = (p: Point) =>
+    wallLength < 1e-9
+      ? Infinity
+      : Math.abs(
+          (wall.end.x - wall.start.x) * (p.y - wall.start.y) -
+            (wall.end.y - wall.start.y) * (p.x - wall.start.x),
+        ) / wallLength;
+  const segments = exact.length
+    ? exact
+    : edges.filter((e) => {
+        const mid = { x: (e.start.x + e.end.x) / 2, y: (e.start.y + e.end.y) / 2 };
+        return (
+          [e.start, e.end].every((p) => Math.abs(lineDistance(p) - half) < 1e-3) &&
+          Math.abs(distance(mid, projection(mid, wall.start, wall.end)) - half) <
+            1e-3
+        );
+      });
   const span =
     segments
       .map((e) => ({ ...e, lengthM: distance(e.start, e.end) }))
