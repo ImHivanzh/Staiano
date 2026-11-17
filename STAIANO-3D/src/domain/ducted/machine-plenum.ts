@@ -114,10 +114,15 @@ export function machinePlenumGeometry(
   allowBareInlet = false,
 ): MachinePlenumGeometry {
   const settings = { ...DEFAULT_MACHINE_PLENUM_DESIGN, ...override };
+  const returnDeclared = manual?.returnConnection ?? returnConnection;
+  // Ripresa senza quote dichiarate: attacco provvisorio uguale alla mandata, così
+  // il plenum si può posare subito; le quote reali si inseriscono dopo.
+  const provisional = use === "return" && !returnDeclared && allowBareInlet;
   const declared =
     use === "supply"
       ? manual?.dischargeConnection
-      : (manual?.returnConnection ?? returnConnection);
+      : (returnDeclared ??
+        (provisional ? manual?.dischargeConnection : undefined));
   const inlet: PlenumInlet | null = declared
     ? {
         connectionWidthMm: declared.connectionWidthMm,
@@ -142,13 +147,16 @@ export function machinePlenumGeometry(
               verticalPitchMm: declared.holePattern.verticalPitchMm ?? null,
             }
           : null,
-        drawingReference: "Quote inserite dall’operatore",
-        conditions:
-          "Attacco dichiarato manualmente; verificare sul disegno della macchina.",
+        drawingReference: provisional
+          ? "Provvisorio: uguale alla mandata"
+          : "Quote inserite dall’operatore",
+        conditions: provisional
+          ? "Attacco di ripresa non dichiarato: uguale alla mandata finché non si inseriscono le quote reali."
+          : "Attacco dichiarato manualmente; verificare sul disegno della macchina.",
         sourceMetadata: null,
-        declaredManually: true,
+        declaredManually: !provisional,
       }
-    : use === "supply"
+    : use === "supply" || provisional
       ? hvacDischargeConnection(machine)
       : null;
   const result: MachinePlenumGeometry = {
@@ -185,6 +193,10 @@ export function machinePlenumGeometry(
       ? [{ branch, number: index + 1, diameterMm: branch.diameterMm }]
       : [],
   );
+  if (provisional)
+    result.issues.push(
+      "Attacco di ripresa provvisorio, uguale alla mandata: inserisci le quote reali.",
+    );
   if (!valid.length) {
     if (allowBareInlet && inlet) {
       const width = roundUp10(inlet.connectionWidthMm);
@@ -197,7 +209,7 @@ export function machinePlenumGeometry(
         settings.minimumBoxDepthMm + settings.collarLengthMm;
       result.status = "pending";
       result.issues.push(
-        "Nessuno stacco di ripresa con diametro pubblicato: plenum quotato sul solo raccordo macchina. Diametri degli stacchi da verificare prima della fabbricazione.",
+        `Nessuno stacco ${use === "supply" ? "di mandata" : "di ripresa"} con diametro pubblicato: plenum quotato sul solo raccordo macchina. Diametri degli stacchi da verificare prima della fabbricazione.`,
       );
       return result;
     }

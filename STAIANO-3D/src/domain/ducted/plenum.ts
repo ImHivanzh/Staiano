@@ -506,7 +506,8 @@ export function calculatePlenum(
     system.genericMachine,
     use,
     system.returnConnection,
-    use === "return",
+    // Senza stacchi verificati il plenum si quota comunque sul solo attacco macchina.
+    true,
   );
   const groupedDiameters = new Map<number, number>();
   for (const branch of result.branches)

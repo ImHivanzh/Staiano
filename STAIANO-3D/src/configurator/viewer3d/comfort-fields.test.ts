@@ -91,9 +91,22 @@ it("rises in heating and sinks in cooling for real split, ceiling and wall outle
     const heating = heat.filter((f) => f.deviceId === outlet.id);
     expect(cooling).toHaveLength(3);
     expect(heating).toHaveLength(3);
+    // A pavimento o a parete il ventilconvettore soffia dalla griglia superiore:
+    // l'aria sale un po' prima di piegarsi verso il basso.
+    const topOutlet =
+      project.fanCoils!.some((unit) => unit.id === outlet.id) &&
+      (outlet as { mounting?: string }).mounting !== "ceiling";
     for (const field of cooling) {
       expect(field.end[1]).toBeLessThan(field.control[1]);
-      expect(field.control[1]).toBeLessThan(field.start[1]);
+      if (topOutlet) {
+        const unit = outlet as { elevationM: number; heightMm: number };
+        expect(field.start[1]).toBeCloseTo(
+          Math.min(unit.elevationM + unit.heightMm / 2000, room.heightM - 0.08),
+          3,
+        );
+        expect(field.control[1]).toBeGreaterThan(field.start[1]);
+        expect(field.end[1]).toBeLessThan(field.start[1]);
+      } else expect(field.control[1]).toBeLessThan(field.start[1]);
       expect(field.end[1]).toBeGreaterThan(0);
     }
     for (const field of heating) {

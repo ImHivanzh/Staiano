@@ -26,8 +26,15 @@ function blockedProject() {
     p.hvacSystems[0].id,
   ).project;
   const path = ductScenePaths(p).find((item) => item.flexible)!;
-  // Metà del tratto lungo, lontano dagli attacchi.
-  const [a, b] = [path.points[3], path.points[4]];
+  // Metà del tratto più lungo, lontano dagli attacchi.
+  const [a, b] = path.points
+    .slice(1)
+    .map((point, i) => [path.points[i], point] as const)
+    .sort(
+      ([p1, p2], [p3, p4]) =>
+        Math.hypot(p4.x - p3.x, p4.y - p3.y) -
+        Math.hypot(p2.x - p1.x, p2.y - p1.y),
+    )[0];
   const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   p.pillars = [
     {

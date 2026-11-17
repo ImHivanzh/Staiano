@@ -38,8 +38,9 @@ export function placeDuctedDraft(
   if (
     !room ||
     installation?.type !== "ducted" ||
-    !installation.roomIds.includes(roomId) ||
-    room.conditioningExclusion ||
+    // La macchina può stare anche in una stanza non servita o non climatizzata.
+    (kind === "terminal" &&
+      (!installation.roomIds.includes(roomId) || room.conditioningExclusion)) ||
     room.geometryStatus !== "closed" ||
     !Number.isFinite(point.x) ||
     !Number.isFinite(point.y) ||
@@ -81,7 +82,7 @@ export function moveDuctedDraft(
   const room = project.rooms.find(
     (item) =>
       item.floorId === draft.floorId &&
-      !item.conditioningExclusion &&
+      (draft.kind === "machine" || !item.conditioningExclusion) &&
       item.geometryStatus === "closed" &&
       pointInPolygon(point, item.polygon) &&
       project.floors.find((floor) => floor.id === item.floorId)?.scaleVerified,
@@ -90,9 +91,13 @@ export function moveDuctedDraft(
     throw new Error(
       "Scegli un punto in un ambiente valido dell’impianto con scala verificata.",
     );
-  const assigned = project.installations.some(
-    (item) => item.id === draft.installationId && item.type === "ducted",
-  )
+  // Solo le bocchette portano la stanza nell'impianto: la macchina no, la sua
+  // stanza può essere diversa da quelle climatizzate.
+  const assigned =
+    draft.kind === "terminal" &&
+    project.installations.some(
+      (item) => item.id === draft.installationId && item.type === "ducted",
+    )
     ? assignInstallationRooms(project, draft.installationId, "ducted", [
         room.id,
       ])
@@ -126,7 +131,7 @@ export function placeMachineOnPlan(
       unit.rotation,
     )
   )
-    throw new Error("La macchina deve rientrare nell’ambiente servito.");
+    throw new Error("La macchina deve rientrare nella stanza scelta.");
   return movePlacedDevice(next, unit.id, point);
 }
 

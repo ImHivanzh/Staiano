@@ -265,11 +265,21 @@ export function SupplyPlenumPanel({
               value={machineRoomId}
               onChange={(e) => setMachineRoomId(e.target.value)}
             >
+              {/* Anche una stanza non servita: la macchina può stare in un locale tecnico. */}
               {project.rooms
-                .filter((r) => system?.roomIds.includes(r.id))
+                .filter(
+                  (r) =>
+                    r.geometryStatus === "closed" &&
+                    project.rooms.some(
+                      (served) =>
+                        system?.roomIds.includes(served.id) &&
+                        served.floorId === r.floorId,
+                    ),
+                )
                 .map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
+                    {system?.roomIds.includes(r.id) ? "" : " (non servita)"}
                   </option>
                 ))}
             </select>

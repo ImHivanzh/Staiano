@@ -329,8 +329,11 @@ function flexibleConnectionRoute(
       (targetSide === "left" || targetSide === "right" ? Math.PI / 2 : 0);
     const candidates: { points: RoutePoint[]; length: number }[] = [];
     const clean: typeof candidates = [];
-    for (const sourceOffset of [0, -2 * lead, 2 * lead]) {
+    // Si prova prima il percorso diretto (nessuno spostamento laterale): se è pulito è
+    // anche il più corto, e si evitano le altre otto combinazioni di curve.
+    offsets: for (const sourceOffset of [0, -2 * lead, 2 * lead]) {
       for (const targetOffset of [0, -2 * lead, 2 * lead]) {
+        if (clean.length && (sourceOffset || targetOffset)) break offsets;
         const a = {
           x: from.x + Math.cos(sourceAngle) * sourceOffset,
           y: from.y + Math.sin(sourceAngle) * sourceOffset,
@@ -346,7 +349,7 @@ function flexibleConnectionRoute(
         ];
         for (const route of routes) {
           if (route.length < 2) continue;
-          const points = [
+          const points = withoutRepeats([
             start,
             from,
             ...route.map((point, i) => ({
@@ -357,7 +360,7 @@ function flexibleConnectionRoute(
             })),
             to,
             end,
-          ];
+          ]);
           const rounded = flexibleDuctCurve(
             points,
             diameterMm,
@@ -444,6 +447,19 @@ function flexibleConnectionRoute(
     if (best && (!fallback || best.length < fallback.length)) fallback = best;
   }
   return fallback?.points ?? [];
+}
+
+/** Toglie i punti consecutivi coincidenti: lasciano tratti di lunghezza nulla nel tubo. */
+function withoutRepeats(points: RoutePoint[]): RoutePoint[] {
+  return points.filter(
+    (point, i) =>
+      i === 0 ||
+      Math.hypot(
+        point.x - points[i - 1].x,
+        point.y - points[i - 1].y,
+        point.elevationM - points[i - 1].elevationM,
+      ) > 1e-6,
+  );
 }
 
 /** Sezione rettangolare equivalente allo stacco circolare, con proporzione 2:1. */

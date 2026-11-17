@@ -877,7 +877,7 @@ it("moves a terminal to the independent installation of its new machine", () => 
   ).toBe(installationId);
 });
 
-it("moves an incomplete machine to another room, registering the room without duplicating it", () => {
+it("moves an incomplete machine to another room without making it a served room", () => {
   let project = ensureInstallations(guidedProjectFixture());
   project = addRectangle(project, project.floors[0].id, {
     width: 20,
@@ -911,7 +911,7 @@ it("moves an incomplete machine to another room, registering the room without du
   });
   expect(
     moved.installations.find((item) => item.id === installationId)!.roomIds,
-  ).toEqual([project.rooms[0].id, target.id]);
+  ).toEqual([project.rooms[0].id]);
   expect(() => projectSchema.parse(moved)).not.toThrow();
   expect(() => moveDuctedDraft(project, draftId, { x: -5, y: -5 })).toThrow(
     "Scegli un punto in un ambiente valido",

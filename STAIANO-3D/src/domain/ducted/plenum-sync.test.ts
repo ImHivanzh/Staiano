@@ -35,7 +35,10 @@ it("creates a connected machine plenum only for a configured unlocked machine", 
   expect(next.plenums[0].systemId).toBe(p.hvacSystems[0].id);
   expect(next.plenums[0].position).not.toEqual(machine.position);
   expect(projectSchema.safeParse(next).success).toBe(true);
-  expect(() => addMachinePlenum(next, machine.id)).toThrow(/ripresa/i);
+  // Ripresa senza quote dichiarate: nasce provvisoria; il terzo plenum non si crea.
+  const both = addMachinePlenum(next, machine.id);
+  expect(both.plenums.map((pl) => pl.use).sort()).toEqual(["return", "supply"]);
+  expect(() => addMachinePlenum(both, machine.id)).toThrow(/già i plenum/);
   machine.locked = true;
   expect(() => addMachinePlenum(p, machine.id)).toThrow(/Sblocca/);
 });

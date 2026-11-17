@@ -38,6 +38,8 @@ export function comfortFields(
     elevation: number,
     ceiling: boolean,
     returned = false,
+    /** Dove esce davvero l'aria: avanti rispetto al centro del corpo e quanto sale prima di scendere. */
+    outlet: { frontM?: number; liftM?: number } = {},
   ) => {
     const room = project.rooms.find((r) => r.id === item.roomId);
     if (!room || room.geometryStatus !== "closed") return;
@@ -52,8 +54,11 @@ export function comfortFields(
       : Math.max(0.04, startHeight - (ceiling ? 1.1 : 0.55));
     for (let i = 0; i < 3; i++) {
       const across = (i - 1) * width * 0.28;
-      const x = item.position.x + across * Math.cos(item.rotation);
-      const z = item.position.y + across * Math.sin(item.rotation);
+      const front = outlet.frontM ?? 0;
+      const x =
+        item.position.x + across * Math.cos(item.rotation) + forward.x * front;
+      const z =
+        item.position.y + across * Math.sin(item.rotation) + forward.y * front;
       const distance =
         ceiling && !rising
           ? 0.3
@@ -67,7 +72,10 @@ export function comfortFields(
       ];
       const control: ComfortField["control"] = [
         x + forward.x * distance * 0.6,
-        startHeight + (endHeight - startHeight) * 0.25,
+        Math.min(
+          room.heightM - 0.02,
+          startHeight + (endHeight - startHeight) * 0.25 + (outlet.liftM ?? 0),
+        ),
         z + forward.y * distance * 0.6,
       ];
       fields.push({
@@ -118,6 +126,9 @@ export function comfortFields(
           unit,
           splitCenterElevationM(room, unit, project) - unit.heightMm / 3000,
           false,
+          false,
+          // Le feritoie sono sul fronte, non al centro del corpo.
+          { frontM: unit.depthMm / 2000 },
         );
     }
   // Come la macchina canalizzata: il corpo non soffia mai in ambiente, anche
@@ -130,7 +141,12 @@ export function comfortFields(
         fanCoilProductAtVersion(item.productId, item.catalogVersion),
       ),
   ))
-    air(unit, unit.elevationM, unit.mounting === "ceiling");
+    unit.mounting === "ceiling"
+      ? air(unit, unit.elevationM, true)
+      : // A pavimento o a parete la mandata è sulla griglia superiore: l'aria sale e poi si piega verso la stanza.
+        air(unit, unit.elevationM + unit.heightMm / 2000, false, false, {
+          liftM: 0.3,
+        });
   if (mode === "heat")
     for (const radiator of project.radiators.filter(visible)) {
       const room = project.rooms.find((r) => r.id === radiator.roomId);

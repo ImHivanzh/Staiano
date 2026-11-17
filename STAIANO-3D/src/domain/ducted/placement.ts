@@ -16,10 +16,11 @@ export function placeDuctedMachine(
   const room = project.rooms.find(
     (r) => r.id === (roomId ?? system?.roomIds[0]),
   );
+  // La macchina può stare in una stanza che non climatizza (locale tecnico,
+  // ripostiglio): conta solo che il contorno sia chiuso e la scala verificata.
   if (
     !system ||
     !room ||
-    room.conditioningExclusion ||
     room.geometryStatus !== "closed" ||
     !project.floors.find((floor) => floor.id === room.floorId)?.scaleVerified
   )
@@ -113,8 +114,8 @@ export function placePlenum(
   if (!proposed)
     throw new Error(
       use === "supply"
-        ? "Attacco macchina e stacchi verificati necessari. Nessuna geometria del plenum inventata."
-        : "Raccordo di ripresa della macchina non dichiarato: inserisci larghezza e altezza dell’attacco prima di creare il plenum.",
+        ? "Attacco di mandata della macchina non disponibile: dichiaralo nella scheda macchina prima di creare il plenum."
+        : "Raccordo di ripresa della macchina non dichiarato e nessun attacco di mandata da cui partire: inserisci larghezza e altezza dell’attacco.",
     );
   const plenum = { ...proposed, id: newId() };
   // Il plenum macchina è un corpo a sé: non riassegna la bocchetta.
@@ -170,10 +171,7 @@ export function moveSystemObject(
       ),
     };
   const room = project.rooms.find(
-    (r) =>
-      r.floorId === item.floorId &&
-      !r.conditioningExclusion &&
-      pointInPolygon(position, r.polygon),
+    (r) => r.floorId === item.floorId && pointInPolygon(position, r.polygon),
   );
   return {
     ...project,

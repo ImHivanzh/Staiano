@@ -183,14 +183,26 @@ describe("plenum di mandata e plenum di ripresa", () => {
     );
   });
 
-  it("senza raccordo di ripresa dichiarato non inventa la geometria", () => {
+  it("senza raccordo di ripresa dichiarato il plenum nasce provvisorio, sull'attacco di mandata", () => {
     const p = fixture();
     const system = p.hvacSystems[0];
-    expect(() => placePlenum(p, system.id, "return")).toThrow(
-      /raccordo di ripresa/i,
-    );
-    expect(
-      calculatePlenum(p, system.id, "return").machineGeometry?.bodyWidthMm,
-    ).toBeNull();
+    const geometry = calculatePlenum(p, system.id, "return").machineGeometry;
+    expect(geometry?.bodyWidthMm).toBeGreaterThan(0);
+    expect(geometry?.status).toBe("pending");
+    expect(geometry?.inlet?.declaredManually).not.toBe(true);
+    expect(geometry?.issues.join(" ")).toMatch(/provvisorio/i);
+    expect(placePlenum(p, system.id, "return").plenums).toHaveLength(1);
+  });
+
+  it("il plenum di mandata si crea anche senza bocchette collegate", () => {
+    let p = createProject();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4.2,
+      length: 3.8,
+      height: 2.7,
+      name: "Camera",
+    });
+    p = applyDuctedSystem(p, [p.rooms[0].id], "Mitsubishi Electric", null);
+    expect(placeSupplyPlenum(p, p.hvacSystems[0].id).plenums).toHaveLength(1);
   });
 });

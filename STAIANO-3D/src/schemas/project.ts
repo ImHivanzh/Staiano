@@ -674,7 +674,9 @@ export const projectSchema = z
       const installation = installations.get(draft.installationId);
       if (
         installation?.type !== "ducted" ||
-        !installation.roomIds.includes(draft.roomId) ||
+        // La macchina può stare in una stanza non servita dall'impianto.
+        (draft.kind !== "machine" &&
+          !installation.roomIds.includes(draft.roomId)) ||
         rooms.get(draft.roomId)?.floorId !== draft.floorId
       )
         ctx.addIssue({

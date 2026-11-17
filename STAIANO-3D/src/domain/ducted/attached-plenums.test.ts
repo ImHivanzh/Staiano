@@ -219,8 +219,9 @@ it("keeps the terminal plenum when reconnecting and supports a return plenum on 
   p = connectPlenum(p, id, p.hvacSystems[0].indoorUnits[0].id);
   const plenum = p.plenums.find((pl) => pl.id === id)!;
   expect(plenum.use).toBe("return");
-  expect(plenum.widthMm).toBe(p.hvacSystems[0].indoorUnits[0].widthMm);
-  expect(plenum.heightMm).toBe(p.hvacSystems[0].indoorUnits[0].heightMm);
+  // Ripresa senza quote dichiarate: attacco provvisorio uguale alla mandata (700 × 200).
+  expect(plenum.widthMm).toBe(700);
+  expect(plenum.heightMm).toBe(200);
   // Secondo lato: un altro plenum della stessa macchina prende la mandata.
   p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 1 });
   const supplyId = p.plenums.at(-1)!.id;
