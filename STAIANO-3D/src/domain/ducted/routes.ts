@@ -39,6 +39,7 @@ import {
 } from "./attached-plenums";
 import { connectTerminalOnPlan } from "./graphic-installation";
 import { portMouthMm, type MachinePlenumPort } from "./machine-plenum";
+import { segmentDistance } from "../geometry/segment-distance";
 
 export type RoutePoint = Point & { elevationM: number };
 
@@ -54,10 +55,13 @@ const portMouthM = (port: MachinePlenumPort) =>
 export function uncrossedPairs(
   starts: RoutePoint[],
   ends: RoutePoint[],
+  /** Direzione (in pianta) con cui i tubi escono dagli stacchi: con essa si cerca l'abbinamento a minor incrocio. */
+  exit?: Point,
 ): number[] {
   const k = Math.min(starts.length, ends.length);
   const identity = Array.from({ length: k }, (_, i) => i);
   if (k < 2) return identity;
+  if (exit && k <= 7) return fewestCrossings(starts, ends, exit, k);
   const mean = (list: RoutePoint[], axis: "x" | "y") =>
     list.slice(0, k).reduce((sum, p) => sum + p[axis], 0) / k;
   const dx = mean(ends, "x") - mean(starts, "x");
@@ -73,6 +77,62 @@ export function uncrossedPairs(
   const pairs = [...identity];
   from.forEach((start, rank) => (pairs[start] = to[rank]));
   return pairs;
+}
+
+/** Prova ogni abbinamento: tubo = stacco → tratto d'uscita → arrivo in linea retta; vince il minimo di incroci, poi la lunghezza. */
+function fewestCrossings(
+  starts: RoutePoint[],
+  ends: RoutePoint[],
+  exit: Point,
+  k: number,
+): number[] {
+  const lead = 0.3;
+  const crosses = (a: Point, b: Point, c: Point, d: Point) => {
+    const side = (p: Point, q: Point, r: Point) =>
+      Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+    return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+  };
+  const legs = (i: number, j: number): [Point, Point, Point] => [
+    starts[i],
+    { x: starts[i].x + exit.x * lead, y: starts[i].y + exit.y * lead },
+    ends[j],
+  ];
+  let best: number[] = Array.from({ length: k }, (_, i) => i);
+  let bestCost = Infinity;
+  const used = new Array<boolean>(k).fill(false);
+  const pick: number[] = [];
+  const search = () => {
+    if (pick.length === k) {
+      let crossings = 0,
+        length = 0;
+      for (let i = 0; i < k; i++) {
+        const [s, m, e] = legs(i, pick[i]);
+        length += Math.hypot(m.x - s.x, m.y - s.y) + Math.hypot(e.x - m.x, e.y - m.y);
+        for (let j = i + 1; j < k; j++) {
+          const [s2, m2, e2] = legs(j, pick[j]);
+          for (const [a, b] of [[s, m], [m, e]] as const)
+            for (const [c, d] of [[s2, m2], [m2, e2]] as const)
+              if (crosses(a, b, c, d)) crossings++;
+        }
+      }
+      const cost = crossings * 1000 + length;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = [...pick];
+      }
+      return;
+    }
+    for (let j = 0; j < k; j++) {
+      if (used[j]) continue;
+      used[j] = true;
+      pick.push(j);
+      search();
+      pick.pop();
+      used[j] = false;
+    }
+  };
+  search();
+  return best;
 }
 
 function machineStarts(
@@ -126,7 +186,10 @@ function sharedMachineStart(
     });
   const index = ends.findIndex((e) => e.key === `${terminal.id}:${portIndex}`);
   if (index < 0) return undefined;
-  const paired = uncrossedPairs(starts, ends).indexOf(index);
+  const side = plenumConnectionSide(project, plenum, 0);
+  const direction = collarLead({ x: 0, y: 0, elevationM: 0 }, plenum, side, 1);
+  const exit = Math.hypot(direction.x, direction.y) > 0.5 ? direction : undefined;
+  const paired = uncrossedPairs(starts, ends, exit).indexOf(index);
   return starts[paired >= 0 ? paired : index % starts.length];
 }
 
@@ -296,6 +359,75 @@ function manualFlexibleRoute(
   return leads ? [start, leads.from, ...duct.waypoints, leads.to, end] : [];
 }
 
+/** Asse campionato di un tubo già tracciato: i flessibili successivi lo evitano. */
+type HoseTrace = { points: Vector3[]; radius: number; bounds: Box3 };
+
+function hoseTrace(
+  points: RoutePoint[],
+  diameterMm: number,
+  flexibleProductId?: string,
+): HoseTrace | null {
+  const rounded = flexibleDuctCurve(points, diameterMm, flexibleProductId);
+  if (!rounded) return null;
+  const radius = flexibleDuctOuterRadiusM(diameterMm, flexibleProductId);
+  const samples = rounded.curve.getSpacedPoints(
+    Math.max(8, Math.ceil(rounded.curve.getLength() / 0.04)),
+  );
+  return {
+    points: samples,
+    radius,
+    bounds: new Box3().setFromPoints(samples).expandByScalar(radius),
+  };
+}
+
+/** Stessa regola dei controlli: collide se gli assi distano meno del raggio maggiore. */
+function crossesHoses(
+  samples: Vector3[],
+  radius: number,
+  prior: HoseTrace[],
+) {
+  if (!prior.length) return false;
+  const bounds = new Box3().setFromPoints(samples).expandByScalar(radius);
+  for (const other of prior) {
+    if (!bounds.intersectsBox(other.bounds)) continue;
+    // Margine: le corde campionate stanno poco dentro le curve.
+    const limit = (Math.max(radius, other.radius) + 0.004) ** 2;
+    for (let i = 1; i < samples.length; i++)
+      for (let j = 1; j < other.points.length; j++)
+        if (segmentDistance(samples[i - 1], samples[i], other.points[j - 1], other.points[j]) < limit)
+          return true;
+  }
+  return false;
+}
+
+/**
+ * Sposta di lato i vertici interni del percorso (gli estremi restano sui collari):
+ * serve a far correre in corsie parallele più tubi che seguono lo stesso corridoio.
+ */
+function laneShifted(route: Point[], offset: number): Point[] | null {
+  if (route.length < 3) return null;
+  const normal = (p: Point, q: Point) => {
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    return length > 1e-9
+      ? { x: -(q.y - p.y) / length, y: (q.x - p.x) / length }
+      : null;
+  };
+  const result = [route[0]];
+  for (let i = 1; i < route.length - 1; i++) {
+    const before = normal(route[i - 1], route[i]);
+    const after = normal(route[i], route[i + 1]);
+    if (!before || !after) return null;
+    const miter = 1 + before.x * after.x + before.y * after.y;
+    if (miter < 0.3) return null;
+    result.push({
+      x: route[i].x + ((before.x + after.x) * offset) / miter,
+      y: route[i].y + ((before.y + after.y) * offset) / miter,
+    });
+  }
+  result.push(route.at(-1)!);
+  return result;
+}
+
 function flexibleConnectionRoute(
   project: Project,
   systemId: string,
@@ -305,8 +437,11 @@ function flexibleConnectionRoute(
   diameterMm: number,
   targetPortIndex = 0,
   flexibleProductId?: string,
+  prior: HoseTrace[] = [],
 ) {
   let fallback: { points: RoutePoint[]; length: number } | undefined;
+  // Libero da corpi ma a contatto con un altro tubo: meglio di un percorso che attraversa un muro.
+  let hoseTouching: { points: RoutePoint[]; length: number } | undefined;
   const volumes = [
     ...routingBodies(project, terminal.floorId),
     ...ceilingSurfaces(project, terminal.floorId),
@@ -384,6 +519,13 @@ function flexibleConnectionRoute(
           indoorRoute(project, terminal.floorId, b, a, polygons).reverse(),
           [a, b],
         ].sort((x, y) => planLength(x) - planLength(y));
+        // Con altri tubi già tracciati si provano anche corsie parallele.
+        if (prior.length)
+          for (const shift of [0.2, -0.2, 0.4, -0.4])
+            for (const base of routes.slice(0, 2)) {
+              const lane = laneShifted(base, shift);
+              if (lane) routes.push(lane);
+            }
         for (const route of routes) {
           if (route.length < 2) continue;
           const points = withoutRepeats([
@@ -474,8 +616,20 @@ function flexibleConnectionRoute(
           );
           // Fra due curve di pari lunghezza vince quella che non attraversa un
           // corpo: il percorso proposto non nasce già in collisione.
-          if (!crossesBody(trace, radius, volumes, startIds, endIds))
-            clean.unshift(candidate);
+          if (!crossesBody(trace, radius, volumes, startIds, endIds)) {
+            if (
+              !crossesHoses(
+                rounded.curve.getSpacedPoints(
+                  Math.max(8, Math.ceil(candidate.length / 0.04)),
+                ),
+                radius,
+                prior,
+              )
+            )
+              clean.unshift(candidate);
+            else if (!hoseTouching || candidate.length < hoseTouching.length)
+              hoseTouching = candidate;
+          }
         }
       }
     }
@@ -485,7 +639,7 @@ function flexibleConnectionRoute(
     if (clean.length) return best.points;
     if (best && (!fallback || best.length < fallback.length)) fallback = best;
   }
-  return fallback?.points ?? [];
+  return (hoseTouching ?? fallback)?.points ?? [];
 }
 
 /** Toglie i punti consecutivi coincidenti: lasciano tratti di lunghezza nulla nel tubo. */
@@ -574,6 +728,8 @@ export function routeBelowTerminals(
 }
 
 export function airConnectionRoutes(project: Project, floorId: string) {
+  // I tubi salvati e quelli già proposti sono ostacoli per i successivi.
+  const prior = priorHoses(project, floorId);
   return project.airTerminals.flatMap((terminal) => {
     if (
       terminal.floorId !== floorId ||
@@ -601,6 +757,8 @@ export function airConnectionRoutes(project: Project, floorId: string) {
         end,
         end.diameterMm,
         index,
+        undefined,
+        prior,
       );
       const below = routeBelowTerminals(
         project,
@@ -609,6 +767,8 @@ export function airConnectionRoutes(project: Project, floorId: string) {
         [terminal.id],
         flexibleDuctOuterRadiusM(end.diameterMm),
       );
+      const trace = hoseTrace(below, end.diameterMm);
+      if (trace) prior.push(trace);
       return [
         {
           terminalId: terminal.id,
@@ -639,8 +799,46 @@ export function plenumLocalToPlan(
   };
 }
 
+const routeCache = new WeakMap<Project, WeakMap<Duct, RoutePoint[]>>();
+
+/** Tubi flessibili salvati che precedono quello indicato (o tutti): sono ostacoli per il suo percorso. */
+function priorHoses(
+  project: Project,
+  floorId: string,
+  beforeDuctId?: string,
+): HoseTrace[] {
+  const list: HoseTrace[] = [];
+  for (const other of project.ducts ?? []) {
+    if (other.id === beforeDuctId) break;
+    if (other.kind !== "flexible" || !other.terminalId) continue;
+    if (project.plenums.find((p) => p.id === other.plenumId)?.floorId !== floorId)
+      continue;
+    const trace = hoseTrace(
+      ductRoute(project, other),
+      other.diameterMm ?? 160,
+      other.flexibleProductId,
+    );
+    if (trace) list.push(trace);
+  }
+  return list;
+}
+
 /** Endpoints derive from the shared objects; only operator waypoints are saved. */
 export function ductRoute(
+  project: Project,
+  duct: Duct,
+  suppliedGeometry?: ReturnType<typeof placedPlenumGeometry>,
+): RoutePoint[] {
+  if (suppliedGeometry !== undefined || duct.kind !== "flexible")
+    return computeDuctRoute(project, duct, suppliedGeometry);
+  let perDuct = routeCache.get(project);
+  if (!perDuct) routeCache.set(project, (perDuct = new WeakMap()));
+  let route = perDuct.get(duct);
+  if (!route) perDuct.set(duct, (route = computeDuctRoute(project, duct)));
+  return [...route];
+}
+
+function computeDuctRoute(
   project: Project,
   duct: Duct,
   suppliedGeometry?: ReturnType<typeof placedPlenumGeometry>,
@@ -679,6 +877,7 @@ export function ductRoute(
       duct.diameterMm ?? 160,
       index,
       duct.flexibleProductId,
+      priorHoses(project, plenum.floorId, duct.id),
     );
   }
   const geometry =
@@ -715,6 +914,7 @@ export function ductRoute(
         duct.diameterMm ?? 160,
         targetIndex,
         duct.flexibleProductId,
+        priorHoses(project, plenum.floorId, duct.id),
       );
     const automatic =
       duct.routing === "manual"
