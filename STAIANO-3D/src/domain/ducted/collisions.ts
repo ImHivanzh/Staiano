@@ -353,7 +353,20 @@ export function findDuctCollisions(
     const names = [
       ...new Set(value.withIds.map((id) => (labels.get(id) ?? id).trim())),
     ];
-    value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. Sposta il percorso.`;
+    // Tubo che tocca il controsoffitto: il percorso da solo non lo risolve, serve alzare l'asse.
+    const path = paths.find((item) => item.entityId === value.entityId);
+    const room = project.rooms.find((r) =>
+      value.withIds.includes(`ceiling:${r.id}`),
+    );
+    const clearance =
+      path && room && room.ceilingHeightM !== null
+        ? value.point.elevationM - path.radiusM - room.ceilingHeightM
+        : 0;
+    const hint =
+      path && room && room.ceilingHeightM !== null && clearance < 0
+        ? `Il flessibile (ingombro ${Math.round(path.radiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(2)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(2)} m: serve un asse ad almeno ${(room.ceilingHeightM + path.radiusM).toFixed(2)} m (alza il plenum o scegli un tubo più piccolo).`
+        : "Sposta il percorso.";
+    value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
   }
   return result;
 }
