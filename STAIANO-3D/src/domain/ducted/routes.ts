@@ -99,6 +99,38 @@ function machineStarts(
 }
 
 /**
+ * Più bocchette sulla stessa macchina: ogni ramo parte dal proprio stacco del
+ * plenum macchina (abbinamento per posizione, senza incroci) invece di
+ * sovrapporsi tutti sul primo. Solo per il plenum agganciato alla macchina.
+ */
+function sharedMachineStart(
+  project: Project,
+  systemId: string,
+  terminal: Project["airTerminals"][number],
+  portIndex: number,
+  starts: RoutePoint[],
+): RoutePoint | undefined {
+  const plenum = machinePlenum(project, systemId, terminal.use);
+  if (!plenum?.attachmentId || starts.length < 2 || placedPlenumGeometry(project, plenum))
+    return undefined;
+  const ends = project.airTerminals
+    .filter((t) => t.systemId === systemId && t.use === terminal.use)
+    .flatMap((t) => {
+      const body = terminalPlenum(project, t);
+      return body
+        ? attachedPlenumPorts(project, body).map((port, i) => ({
+            ...port,
+            key: `${t.id}:${i}`,
+          }))
+        : [];
+    });
+  const index = ends.findIndex((e) => e.key === `${terminal.id}:${portIndex}`);
+  if (index < 0) return undefined;
+  const paired = uncrossedPairs(starts, ends).indexOf(index);
+  return starts[paired >= 0 ? paired : index % starts.length];
+}
+
+/**
  * Start on a real outlet of the machine plenum, never on the machine casing.
  * `portIndex` è lo stacco del plenum della bocchetta: parte dallo stacco
  * macchina che gli sta di fronte, senza incroci.
@@ -111,6 +143,8 @@ function machineDuctStart(
 ): RoutePoint | null {
   const starts = machineStarts(project, systemId, terminalId);
   const terminal = project.airTerminals.find((t) => t.id === terminalId);
+  const shared = terminal && sharedMachineStart(project, systemId, terminal, portIndex, starts);
+  if (shared) return shared;
   const body = terminal && terminalPlenum(project, terminal);
   const paired = uncrossedPairs(
     starts,

@@ -41,6 +41,7 @@ import { systemLinearBalances } from "./air-terminals/linear-meters";
 import { calculatePlenum } from "./ducted/plenum";
 import {
   placedPlenumGeometry,
+  machinePlenum,
   machinePlenums,
   missingMachinePlenums,
 } from "./ducted/placement";
@@ -147,6 +148,21 @@ export function filterProjectChecks(
     })
     .toSorted((a, b) => rank[a.status] - rank[b.status]);
 }
+/** Perché un canale non ha percorso: la sola "rigenerazione" non risolve i casi di geometria o di stacchi. */
+function ductMissingRouteReason(
+  p: Project,
+  duct: NonNullable<Project["ducts"]>[number],
+) {
+  const terminal = p.airTerminals.find((t) => t.id === duct.terminalId);
+  const source = terminal && machinePlenum(p, duct.systemId, terminal.use);
+  const branch = Number(duct.branchId?.split(":").at(-1) ?? 0);
+  if (source?.attachmentId && branch >= (source.portCount ?? 1))
+    return `il plenum della macchina ha ${source.portCount ?? 1} stacchi ma il ramo ${branch + 1} ne richiede uno in più: aumenta il numero stacchi del plenum macchina.`;
+  if (terminal && p.plenums.some((pl) => pl.attachmentId === terminal.id))
+    return "nessun percorso flessibile possibile fra i due plenum (poco spazio sopra il controsoffitto o curve troppo strette): cambia il lato dello stacco, sposta un plenum o traccia il percorso a mano.";
+  return "attacco o collegamento non disponibile; rigenerare la proposta.";
+}
+
 export function validateProject(p: Project): Check[] {
   const checks: Check[] = [];
   const codes = deviceCodes(p);
@@ -380,7 +396,14 @@ export function validateProject(p: Project): Check[] {
       r.systemType === "radiator"
         ? radiators.length > 0
         : r.systemType === "fanCoil"
-          ? !!p.fanCoils?.some((unit) => unit.roomId === r.id)
+          ? !!p.fanCoils?.some((unit) => unit.roomId === r.id) ||
+            // Stanza servita dalla rete aeraulica di un ventilconvettore canalizzato posto altrove.
+            p.hvacSystems.some(
+              (system) =>
+                system.type === "ducted" &&
+                system.roomIds.includes(r.id) &&
+                system.indoorUnits.length > 0,
+            )
           : p.hvacSystems.some(
               (system) =>
                 system.type === r.systemType &&
@@ -1084,7 +1107,12 @@ export function validateProject(p: Project): Check[] {
         code: "machinePlenumMissing",
         status: "warning",
         entityId: system.indoorUnits[0]?.id ?? system.id,
-        message: `${system.name}: manca il plenum di ${use === "supply" ? "mandata" : "ripresa"} davanti alla macchina; i flessibili risultano agganciati in aria. Usa lo strumento Plenum sulla macchina.`,
+        message: `${system.name}${(() => {
+          const room = p.rooms.find(
+            (r) => r.id === system.indoorUnits[0]?.roomId,
+          );
+          return room ? " (" + room.name + ")" : "";
+        })()}: manca il plenum di ${use === "supply" ? "mandata" : "ripresa"} davanti alla macchina; i flessibili risultano agganciati in aria. Usa lo strumento Plenum sulla macchina.`,
       });
   for (const duct of p.ducts ?? []) {
     if (duct.kind === "flexible") {
@@ -1129,7 +1157,7 @@ export function validateProject(p: Project): Check[] {
         code: "ductConnection",
         status: "warning",
         entityId: duct.id,
-        message: `${codes.get(duct.id)}: attacco o collegamento non disponibile; rigenerare la proposta.`,
+        message: `${codes.get(duct.id)}: ${ductMissingRouteReason(p, duct)}`,
       });
     const floorId = p.plenums.find((pl) => pl.id === duct.plenumId)?.floorId;
     const terminal = p.airTerminals.find((t) => t.id === duct.terminalId);

@@ -407,6 +407,32 @@ export function syncAttachedPlenums(
     if (plenum.attachmentId === undefined && plenum.systemId)
       plenums[i] = machinePlenum(posed, plenum.systemId, plenum.use) ?? plenum;
   }
+  // Un tubo per ogni stacco: il plenum della macchina cresce fino a tanti stacchi
+  // quanti sono i rami, nei limiti della sua larghezza. Non si riduce mai.
+  for (let i = 0; i < plenums.length; i++) {
+    const body = plenums[i];
+    if (
+      !body.attachmentId ||
+      body.locked ||
+      !body.systemId ||
+      project.airTerminals.some((t) => t.id === body.attachmentId)
+    )
+      continue;
+    const branches = plenums
+      .filter(
+        (pl) =>
+          pl.systemId === body.systemId &&
+          pl.use === body.use &&
+          project.airTerminals.some((t) => t.id === pl.attachmentId),
+      )
+      .reduce((sum, pl) => sum + (pl.portCount ?? 1), 0);
+    const capacity = Math.max(
+      1,
+      Math.floor(body.widthMm / ((body.portDiameterMm ?? 160) + 30)),
+    );
+    const wanted = Math.min(branches, capacity);
+    if (wanted > (body.portCount ?? 1)) plenums[i] = { ...body, portCount: wanted };
+  }
   const ducts = (project.ducts ?? [])
     .filter((d) => {
       const terminal = project.airTerminals.find((t) => t.id === d.terminalId);

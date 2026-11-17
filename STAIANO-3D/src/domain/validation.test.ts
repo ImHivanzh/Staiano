@@ -109,6 +109,26 @@ describe("project completeness", () => {
         .every((check) => check.status === "valid"),
     ).toBe(true);
   });
+
+  it("treats a fan-coil room served by a ducted fan coil placed elsewhere as configured", () => {
+    const base = guidedProjectFixture();
+    const project = placeDuctedMachine(base, base.hvacSystems[0].id);
+    const room = project.rooms[0];
+    room.systemType = "fanCoil";
+    project.fanCoils = [];
+    const check = validateProject(project).find(
+      (item) =>
+        item.code === "systemConfiguration" && item.entityId === room.id,
+    );
+    expect(check?.status).toBe("valid");
+    project.hvacSystems[0].roomIds = [];
+    expect(
+      validateProject(project).find(
+        (item) =>
+          item.code === "systemConfiguration" && item.entityId === room.id,
+      )?.status,
+    ).toBe("warning");
+  });
 });
 
 describe("check navigation", () => {

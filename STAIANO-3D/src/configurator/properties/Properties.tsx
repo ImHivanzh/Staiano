@@ -257,7 +257,12 @@ export function Properties() {
             {r.conditioningExclusion
               ? "Escluso dalla climatizzazione"
               : r.systemType === "fanCoil"
-                ? `${p.fanCoils?.filter((unit) => unit.roomId === r.id).length ?? 0} ventilconvettori nella stanza`
+                ? p.fanCoils?.some((unit) => unit.roomId === r.id) ||
+                  !p.hvacSystems.some(
+                    (s) => s.type === "ducted" && s.roomIds.includes(r.id),
+                  )
+                  ? `${p.fanCoils?.filter((unit) => unit.roomId === r.id).length ?? 0} ventilconvettori nella stanza`
+                  : "Servita da ventilconvettore canalizzato in un’altra stanza"
                 : r.systemType === "none"
                   ? "Impianto da configurare"
                   : r.systemType === "radiator"
