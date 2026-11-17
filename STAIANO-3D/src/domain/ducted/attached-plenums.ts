@@ -603,6 +603,27 @@ export function plenumConnectionSide(
   // (profondità = P, lato lungo = "laterale"). A parete il corpo è girato:
   // lo stacco laterale esce dal lato lungo (alto) e quello superiore dal retro.
   const wall = terminal && terminal.mounting !== "ceiling" && !chosen;
+  // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
+  const room = project.rooms.find((r) => r.id === plenum.roomId);
+  // Vale solo per la posizione di catalogo: una scelta dell'operatore (o del plenum macchina) resta.
+  const catalogPosition = terminal
+    ? (
+        resolveTerminalAccessorySpecification(terminal)?.plenum ??
+        defaultTerminalPlenumSpecification(terminal)
+      )?.connectionPosition
+    : undefined;
+  if (
+    !chosen &&
+    terminal &&
+    (!plenum.connectionPosition || plenum.connectionPosition === catalogPosition) &&
+    position === "upper" &&
+    !wall &&
+    room &&
+    roofHeightAt(project, room, plenum.position) -
+      ((plenum.elevationM ?? 2) + plenum.heightMm / 2000 + ATTACHED_PLENUM_COLLAR_LENGTH_M) <
+      0.28
+  )
+    return normalizedSide("lateral");
   return normalizedSide(
     wall && position === "lateral"
       ? "upper"

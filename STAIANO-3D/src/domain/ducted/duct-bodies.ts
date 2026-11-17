@@ -32,6 +32,8 @@ export function bodies(
   labels: Map<string, string>,
 ): Body[] {
   const result: Body[] = [];
+  // Codici originali: `add` riscrive le etichette e il prefisso si accumulerebbe a ogni pannello.
+  const codes = new Map(labels);
   const add = (
     id: string,
     floorId: string,
@@ -163,6 +165,36 @@ export function bodies(
     if (result.length > before && isBeam(p))
       result[before].recessedIds = beamRecessedIds(project, p);
   }
+  // I muri non hanno codice: li nomina la stanza che li costeggia.
+  const wallRooms = (wall: Project["walls"][number]) => {
+    const mid = {
+      x: (wall.start.x + wall.end.x) / 2,
+      y: (wall.start.y + wall.end.y) / 2,
+    };
+    const names = project.rooms
+      .filter(
+        (room) =>
+          room.floorId === wall.floorId &&
+          room.polygon.some((a, i) => {
+            const b = room.polygon[(i + 1) % room.polygon.length];
+            const dx = b.x - a.x,
+              dy = b.y - a.y,
+              length2 = dx * dx + dy * dy;
+            const t = length2
+              ? Math.max(
+                  0,
+                  Math.min(1, ((mid.x - a.x) * dx + (mid.y - a.y) * dy) / length2),
+                )
+              : 0;
+            return (
+              Math.hypot(a.x + dx * t - mid.x, a.y + dy * t - mid.y) <
+              wall.thickness / 2 + 0.15
+            );
+          }),
+      )
+      .map((room) => room.name);
+    return names.length ? `di ${names.join("/")}` : "";
+  };
   const wallBody = (
     wall: Project["walls"][number],
     openings = project.openings,
@@ -196,7 +228,7 @@ export function bodies(
         ),
         panel.bottom,
         panel.top,
-        `parete ${labels.get(wall.id) ?? ""}`,
+        `parete ${codes.get(wall.id) || wallRooms(wall)}`,
       );
     }
   };

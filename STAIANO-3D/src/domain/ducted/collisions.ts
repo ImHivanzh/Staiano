@@ -348,11 +348,12 @@ export function findDuctCollisions(
         }
     }
   for (const value of result.values())
-    value.message = `Collisione con ${value.withIds
-      .slice(0, 3)
-      .map((id) => labels.get(id) ?? id)
-      .join(
-        ", ",
-      )}${value.withIds.length > 3 ? ` e altri ${value.withIds.length - 3} elementi` : ""}. Sposta il percorso.`;
+  {
+    // Più pannelli dello stesso muro hanno la stessa etichetta: si elencano una volta.
+    const names = [
+      ...new Set(value.withIds.map((id) => (labels.get(id) ?? id).trim())),
+    ];
+    value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. Sposta il percorso.`;
+  }
   return result;
 }
