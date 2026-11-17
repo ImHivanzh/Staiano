@@ -342,11 +342,14 @@ function flexibleConnectionRoute(
           x: to.x + Math.cos(lateralAngle) * targetOffset,
           y: to.y + Math.sin(lateralAngle) * targetOffset,
         };
+        // Dalla più corta: trovata una variante pulita, le più lunghe non possono batterla.
+        const planLength = (route: Point[]) =>
+          route.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - route[i].x, q.y - route[i].y), 0);
         const routes = [
           indoorRoute(project, terminal.floorId, a, b, polygons),
           indoorRoute(project, terminal.floorId, b, a, polygons).reverse(),
           [a, b],
-        ];
+        ].sort((x, y) => planLength(x) - planLength(y));
         for (const route of routes) {
           if (route.length < 2) continue;
           const points = withoutRepeats([
@@ -367,6 +370,8 @@ function flexibleConnectionRoute(
             flexibleProductId,
           );
           if (!rounded) continue;
+          if (clean.length && rounded.curve.getLength() >= clean[0].length)
+            continue;
           const samples = rounded.curve.getSpacedPoints(
             Math.max(24, Math.ceil(rounded.curve.getLength() / 0.05)),
           );
@@ -436,7 +441,7 @@ function flexibleConnectionRoute(
           // Fra due curve di pari lunghezza vince quella che non attraversa un
           // corpo: il percorso proposto non nasce già in collisione.
           if (!crossesBody(trace, radius, volumes, startIds, endIds))
-            clean.push(candidate);
+            clean.unshift(candidate);
         }
       }
     }

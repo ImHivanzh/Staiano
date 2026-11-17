@@ -157,11 +157,10 @@ export function connectPlenum(
   if (
     !plenum ||
     !owner ||
-    owner.floorId !== plenum.floorId ||
-    (terminal && terminal.use !== "supply")
+    owner.floorId !== plenum.floorId
   )
     throw new Error(
-      "Collega il plenum a una bocchetta di mandata o a una macchina di ripresa sullo stesso piano.",
+      "Collega il plenum a una bocchetta o a una macchina sullo stesso piano.",
     );
   if (plenum.locked || owner.locked || machine?.locked)
     throw new Error("Sblocca gli elementi prima di collegarli.");
@@ -173,7 +172,7 @@ export function connectPlenum(
   // La macchina ha al massimo due plenum, uno per lato: anche un plenum
   // storico (senza attachmentId) occupa il proprio lato. La ripresa non è
   // obbligatoria, ma il terzo plenum non si crea.
-  let use = terminal ? ("supply" as const) : plenum.use;
+  let use = terminal ? terminal.use : plenum.use;
   if (!terminal) {
     const existing = machinePlenums(project, system!.id).filter(
       (item) => item.id !== plenumId,

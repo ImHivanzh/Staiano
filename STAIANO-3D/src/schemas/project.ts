@@ -926,9 +926,7 @@ export const projectSchema = z
           !owner ||
           owner.floorId !== pl.floorId ||
           ("use" in owner
-            ? owner.use !== "supply" ||
-              pl.use !== "supply" ||
-              owner.systemId !== pl.systemId
+            ? owner.use !== pl.use || owner.systemId !== pl.systemId
             : // La macchina ha un plenum per lato: mandata o ripresa.
               !system?.indoorUnits.some((u) => u.id === owner.id))
         )

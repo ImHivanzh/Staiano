@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { guidedProjectFixture } from "../../../tests/guided-fixture";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
+import { projectSchema } from "@/schemas/project";
 import { addTerminalPlenum } from "./attached-plenums";
 
 it("EBLS 400x200: due stacchi di catalogo per la stessa misura, il plenum si crea comunque", () => {
@@ -48,5 +49,9 @@ it("EGA6 300x400: il catalogo pubblica solo 400x300, il plenum si crea ruotato",
     lengthMm: 300,
   });
   const terminal = project.airTerminals.at(-1)!;
-  expect(addTerminalPlenum(project, terminal.id).plenums).toHaveLength(1);
+  const withPlenum = addTerminalPlenum(project, terminal.id);
+  expect(withPlenum.plenums).toHaveLength(1);
+  // Il plenum di una bocchetta di ripresa è valido anche per lo schema (progetto Flash).
+  expect(withPlenum.plenums[0].use).toBe("return");
+  expect(projectSchema.safeParse(withPlenum).success).toBe(true);
 });
