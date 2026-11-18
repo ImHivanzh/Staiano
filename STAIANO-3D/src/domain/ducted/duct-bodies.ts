@@ -30,6 +30,8 @@ export function bodies(
   project: Project,
   floors: Set<string>,
   labels: Map<string, string>,
+  /** Fra due stanze il vuoto sopra il controsoffitto è unico: i muri divisori si fermano alla sua quota. */
+  voidPartitions = false,
 ): Body[] {
   const result: Body[] = [];
   // Codici originali: `add` riscrive le etichette e il prefisso si accumulerebbe a ogni pannello.
@@ -165,34 +167,34 @@ export function bodies(
     if (result.length > before && isBeam(p))
       result[before].recessedIds = beamRecessedIds(project, p);
   }
+  // Stanze che costeggiano il muro intorno a un punto (il muro sta nello spazio fra i loro poligoni).
+  const roomsNear = (wall: Project["walls"][number], mid: Point) =>
+    project.rooms.filter(
+      (room) =>
+        room.floorId === wall.floorId &&
+        room.polygon.some((a, i) => {
+          const b = room.polygon[(i + 1) % room.polygon.length];
+          const dx = b.x - a.x,
+            dy = b.y - a.y,
+            length2 = dx * dx + dy * dy;
+          const t = length2
+            ? Math.max(
+                0,
+                Math.min(1, ((mid.x - a.x) * dx + (mid.y - a.y) * dy) / length2),
+              )
+            : 0;
+          return (
+            Math.hypot(a.x + dx * t - mid.x, a.y + dy * t - mid.y) <
+            wall.thickness / 2 + 0.15
+          );
+        }),
+    );
   // I muri non hanno codice: li nomina la stanza che li costeggia.
   const wallRooms = (wall: Project["walls"][number]) => {
-    const mid = {
+    const names = roomsNear(wall, {
       x: (wall.start.x + wall.end.x) / 2,
       y: (wall.start.y + wall.end.y) / 2,
-    };
-    const names = project.rooms
-      .filter(
-        (room) =>
-          room.floorId === wall.floorId &&
-          room.polygon.some((a, i) => {
-            const b = room.polygon[(i + 1) % room.polygon.length];
-            const dx = b.x - a.x,
-              dy = b.y - a.y,
-              length2 = dx * dx + dy * dy;
-            const t = length2
-              ? Math.max(
-                  0,
-                  Math.min(1, ((mid.x - a.x) * dx + (mid.y - a.y) * dy) / length2),
-                )
-              : 0;
-            return (
-              Math.hypot(a.x + dx * t - mid.x, a.y + dy * t - mid.y) <
-              wall.thickness / 2 + 0.15
-            );
-          }),
-      )
-      .map((room) => room.name);
+    }).map((room) => room.name);
     return names.length ? `di ${names.join("/")}` : "";
   };
   const wallBody = (
@@ -214,6 +216,18 @@ export function bodies(
       measuredOpenings(wall, openings, height),
     )) {
       const along = (panel.left + panel.right) / 2;
+      // Fra due stanze il vuoto sopra il controsoffitto è unico: il muro divisorio si ferma alla quota del controsoffitto.
+      const ceilings = roomsNear(wall, {
+        x: wall.start.x + (dx * along) / length,
+        y: wall.start.y + (dy * along) / length,
+      });
+      const falseCeilings = ceilings
+        .map((room) => room.ceilingHeightM)
+        .filter((value): value is number => value !== null && value !== undefined);
+      const top =
+        voidPartitions && ceilings.length >= 2 && falseCeilings.length
+          ? Math.min(panel.top, ...falseCeilings)
+          : panel.top;
       add(
         wall.id,
         wall.floorId,
@@ -227,7 +241,7 @@ export function bodies(
           Math.atan2(dy, dx),
         ),
         panel.bottom,
-        panel.top,
+        top,
         `parete ${codes.get(wall.id) || wallRooms(wall)}`,
       );
     }

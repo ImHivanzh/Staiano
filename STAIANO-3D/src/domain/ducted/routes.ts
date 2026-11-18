@@ -281,14 +281,19 @@ function flexibleCollarLeads(
 
 /** Corpi del piano, riusati fra le proposte della stessa modifica del progetto. */
 const floorBodyCache = new WeakMap<Project, Map<string, Body[]>>();
-function routingBodies(project: Project, floorId: string): Body[] {
+function routingBodies(
+  project: Project,
+  floorId: string,
+  voidPartitions = false,
+): Body[] {
   let floors = floorBodyCache.get(project);
   if (!floors) floorBodyCache.set(project, (floors = new Map()));
-  let volumes = floors.get(floorId);
+  const key = `${floorId}:${voidPartitions}`;
+  let volumes = floors.get(key);
   if (!volumes)
     floors.set(
-      floorId,
-      (volumes = bodies(project, new Set([floorId]), new Map())),
+      key,
+      (volumes = bodies(project, new Set([floorId]), new Map(), voidPartitions)),
     );
   return volumes;
 }
@@ -429,6 +434,10 @@ function laneShifted(route: Point[], offset: number): Point[] | null {
   return result;
 }
 
+/**
+ * Prima il percorso che non scavalca i muri; se non ce n'è uno pulito, il vuoto sopra il
+ * controsoffitto è unico fra le stanze e il tubo può passare sopra i muri divisori.
+ */
 function flexibleConnectionRoute(
   project: Project,
   systemId: string,
@@ -439,12 +448,33 @@ function flexibleConnectionRoute(
   targetPortIndex = 0,
   flexibleProductId?: string,
   prior: HoseTrace[] = [],
-) {
+): RoutePoint[] {
+  const attempt = (voidPartitions: boolean) =>
+    flexibleRouteTier(project, systemId, terminal, start, end, diameterMm, targetPortIndex, flexibleProductId, prior, voidPartitions);
+  const strict = attempt(false);
+  // Un percorso libero da corpi ma a contatto con altri tubi non si cambia scavalcando i muri.
+  if (strict.clean || strict.bodyClear) return strict.points;
+  const relaxed = attempt(true);
+  return relaxed.clean ? relaxed.points : strict.points;
+}
+
+function flexibleRouteTier(
+  project: Project,
+  systemId: string,
+  terminal: Project["airTerminals"][number],
+  start: RoutePoint,
+  end: RoutePoint,
+  diameterMm: number,
+  targetPortIndex: number,
+  flexibleProductId: string | undefined,
+  prior: HoseTrace[],
+  voidPartitions: boolean,
+): { points: RoutePoint[]; clean: boolean; bodyClear: boolean } {
   let fallback: { points: RoutePoint[]; length: number } | undefined;
   // Libero da corpi ma a contatto con un altro tubo: meglio di un percorso che attraversa un muro.
   let hoseTouching: { points: RoutePoint[]; length: number } | undefined;
   const volumes = [
-    ...routingBodies(project, terminal.floorId),
+    ...routingBodies(project, terminal.floorId, voidPartitions),
     ...ceilingSurfaces(project, terminal.floorId),
   ];
   for (const leadMultiplier of [3, 2, 1.1]) {
@@ -458,7 +488,7 @@ function flexibleConnectionRoute(
       leadMultiplier,
       targetPortIndex,
     );
-    if (!leads) return [];
+    if (!leads) return { points: [], clean: false, bodyClear: false };
     const { source, target, from, to, lead, sourceSide, targetSide } = leads;
     const cavityGeometry = wallCavityGeometry(project, terminal);
     const cavity = cavityGeometry?.polygon;
@@ -499,25 +529,60 @@ function flexibleConnectionRoute(
       (targetSide === "left" || targetSide === "right" ? Math.PI / 2 : 0);
     // Fra i collari il tubo corre nel vuoto sopra il controsoffitto, senza bucarlo né toccare il solaio.
     const hoseRadius = flexibleDuctOuterRadiusM(diameterMm, flexibleProductId);
-    const voidRoom = project.rooms.find((room) => room.id === terminal.roomId);
-    const floorOfVoid =
-      terminal.mounting === "ceiling" && voidRoom?.ceilingHeightM != null
-        ? voidRoom.ceilingHeightM
-        : -Infinity;
-    const roofOfVoid = voidRoom
-      ? roofHeightAt(project, voidRoom, terminal.position)
-      : Infinity;
-    // Margine verso i bordi del vuoto: la discesa verso i collari non deve sfiorare il controsoffitto.
-    const margin = Math.min(0.02, Math.max(0.002, (roofOfVoid - floorOfVoid - 2 * hoseRadius) / 2));
-    const lowest = floorOfVoid + hoseRadius + margin;
-    const highest = roofOfVoid - hoseRadius - margin;
-    const inVoid = (elevation: number) =>
-      lowest <= highest ? Math.min(highest, Math.max(lowest, elevation)) : elevation;
+    // Quota minima e massima dell'asse in un punto: sopra il controsoffitto di ogni stanza che lo contiene
+    // (per la stanza della bocchetta solo se è a soffitto) e sotto il solaio. Il margine tiene la discesa
+    // verso i collari lontana dal controsoffitto.
+    const floorRooms = project.rooms.filter((room) => room.floorId === terminal.floorId);
+    const spanAt = (point: Point): [number, number] => {
+      let low = -Infinity,
+        high = Infinity;
+      const here = floorRooms.filter((room) => pointInPolygon(point, room.polygon));
+      for (const room of here.length ? here : floorRooms.filter((room) => room.id === terminal.roomId)) {
+        const roof = roofHeightAt(project, room, point);
+        const ceiling =
+          room.ceilingHeightM != null &&
+          (room.id !== terminal.roomId || terminal.mounting === "ceiling")
+            ? room.ceilingHeightM
+            : -Infinity;
+        const margin = Math.min(0.02, Math.max(0.002, (roof - ceiling - 2 * hoseRadius) / 2));
+        low = Math.max(low, ceiling + hoseRadius + margin);
+        high = Math.min(high, roof - hoseRadius - margin);
+      }
+      return [low, high];
+    };
+    const inVoid = (elevation: number, point: Point) => {
+      const [low, high] = spanAt(point);
+      return low <= high ? Math.min(high, Math.max(low, elevation)) : elevation;
+    };
     // Gli stacchi dall'alto o dal basso restano verticali; quelli laterali si alzano nel vuoto.
     const leadInVoid = (point: RoutePoint, side: PlenumConnectionSide): RoutePoint =>
       side === "top" || side === "bottom"
         ? point
-        : { ...point, elevationM: inVoid(point.elevationM) };
+        : { ...point, elevationM: inVoid(point.elevationM, point) };
+    // Se la bocchetta sta molto più in basso, il tubo resta alla quota del vuoto e scende solo sull'ultimo tratto.
+    const descends = to.elevationM < from.elevationM - 0.05;
+    const profiles: Array<"late" | "linear"> = descends ? ["late", "linear"] : ["linear"];
+    const lateDescent = (route: Point[]): RoutePoint[] => {
+      const high = Math.max(from.elevationM, to.elevationM);
+      const count = route.length;
+      const result = route.map((point, i) => ({
+        ...point,
+        elevationM: inVoid(i === count - 1 ? to.elevationM : high, point),
+      }));
+      const last = route[count - 1],
+        before = route[count - 2],
+        length = Math.hypot(before.x - last.x, before.y - last.y),
+        drop = result[count - 2].elevationM - result[count - 1].elevationM;
+      // Pendenza di discesa mite: il flessibile non deve piegare troppo stretto.
+      const run = Math.min(length * 0.9, Math.max(0, drop) * 1.7);
+      if (run > 0.05)
+        result.splice(count - 1, 0, {
+          x: last.x + ((before.x - last.x) * run) / length,
+          y: last.y + ((before.y - last.y) * run) / length,
+          elevationM: result[count - 2].elevationM,
+        });
+      return result;
+    };
     const candidates: { points: RoutePoint[]; length: number }[] = [];
     const clean: typeof candidates = [];
     // Si prova prima il percorso diretto (nessuno spostamento laterale): se è pulito è
@@ -548,18 +613,23 @@ function flexibleConnectionRoute(
               const lane = laneShifted(base, shift);
               if (lane) routes.push(lane);
             }
-        for (const route of routes) {
+        for (const { route, profile } of routes.flatMap((item) =>
+          profiles.map((kind) => ({ route: item, profile: kind })),
+        )) {
           if (route.length < 2) continue;
           const points = withoutRepeats([
             start,
             leadInVoid(from, sourceSide),
-            ...route.map((point, i) => ({
-              ...point,
-              elevationM: inVoid(
-                from.elevationM +
-                  ((to.elevationM - from.elevationM) * i) / (route.length - 1),
-              ),
-            })),
+            ...(profile === "late"
+              ? lateDescent(route)
+              : route.map((point, i) => ({
+                  ...point,
+                  elevationM: inVoid(
+                    from.elevationM +
+                      ((to.elevationM - from.elevationM) * i) / (route.length - 1),
+                    point,
+                  ),
+                }))),
             leadInVoid(to, targetSide),
             end,
           ]);
@@ -659,10 +729,14 @@ function flexibleConnectionRoute(
     const best = (clean.length ? clean : candidates).sort(
       (a, b) => a.length - b.length,
     )[0];
-    if (clean.length) return best.points;
+    if (clean.length) return { points: best.points, clean: true, bodyClear: true };
     if (best && (!fallback || best.length < fallback.length)) fallback = best;
   }
-  return (hoseTouching ?? fallback)?.points ?? [];
+  return {
+    points: (hoseTouching ?? fallback)?.points ?? [],
+    clean: false,
+    bodyClear: !!hoseTouching,
+  };
 }
 
 /** Toglie i punti consecutivi coincidenti: lasciano tratti di lunghezza nulla nel tubo. */

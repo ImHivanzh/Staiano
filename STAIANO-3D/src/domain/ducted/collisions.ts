@@ -145,7 +145,7 @@ export function findDuctCollisions(
     labels = deviceCodes(project);
   const floors = new Set(paths.map((p) => p.floorId));
   const volumes: Array<Body | CeilingSurface> = [
-    ...bodies(project, floors, labels),
+    ...bodies(project, floors, labels, true),
     ...[...floors].flatMap((floor) => ceilingSurfaces(project, floor)),
   ];
   const traces = paths.flatMap((path) => {
