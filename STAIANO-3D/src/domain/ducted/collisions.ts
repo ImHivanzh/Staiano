@@ -270,9 +270,16 @@ export function findDuctCollisions(
         let lo = lengths[i - 1],
           hi = lengths[i];
         // Ignora soltanto il contatto del collare, mai il resto del corpo collegato.
-        if (path.startIds.includes(body.deviceId))
+        // Anche il controsoffitto: il collare poggia sulla sua quota, il tubo si stacca subito dopo.
+        if (
+          path.startIds.includes(body.deviceId) ||
+          body.deviceId.startsWith("ceiling:")
+        )
           lo = Math.max(lo, radius + 0.065);
-        if (path.endIds.includes(body.deviceId))
+        if (
+          path.endIds.includes(body.deviceId) ||
+          body.deviceId.startsWith("ceiling:")
+        )
           hi = Math.min(hi, total - radius - 0.065);
         if (hi <= lo) continue;
         const span = lengths[i] - lengths[i - 1];

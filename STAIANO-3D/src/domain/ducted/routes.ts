@@ -315,8 +315,9 @@ function crossesBody(
     for (let i = 1; i < samples.length; i++) {
       let lo = lengths[i - 1],
         hi = lengths[i];
-      if (startIds.includes(body.deviceId)) lo = Math.max(lo, radius + 0.065);
-      if (endIds.includes(body.deviceId))
+      if (startIds.includes(body.deviceId) || body.deviceId.startsWith("ceiling:"))
+        lo = Math.max(lo, radius + 0.065);
+      if (endIds.includes(body.deviceId) || body.deviceId.startsWith("ceiling:"))
         hi = Math.min(hi, total - radius - 0.065);
       if (hi <= lo) continue;
       const span = lengths[i] - lengths[i - 1];
@@ -496,6 +497,27 @@ function flexibleConnectionRoute(
     const lateralAngle =
       target.rotation +
       (targetSide === "left" || targetSide === "right" ? Math.PI / 2 : 0);
+    // Fra i collari il tubo corre nel vuoto sopra il controsoffitto, senza bucarlo né toccare il solaio.
+    const hoseRadius = flexibleDuctOuterRadiusM(diameterMm, flexibleProductId);
+    const voidRoom = project.rooms.find((room) => room.id === terminal.roomId);
+    const floorOfVoid =
+      terminal.mounting === "ceiling" && voidRoom?.ceilingHeightM != null
+        ? voidRoom.ceilingHeightM
+        : -Infinity;
+    const roofOfVoid = voidRoom
+      ? roofHeightAt(project, voidRoom, terminal.position)
+      : Infinity;
+    // Margine verso i bordi del vuoto: la discesa verso i collari non deve sfiorare il controsoffitto.
+    const margin = Math.min(0.02, Math.max(0.002, (roofOfVoid - floorOfVoid - 2 * hoseRadius) / 2));
+    const lowest = floorOfVoid + hoseRadius + margin;
+    const highest = roofOfVoid - hoseRadius - margin;
+    const inVoid = (elevation: number) =>
+      lowest <= highest ? Math.min(highest, Math.max(lowest, elevation)) : elevation;
+    // Gli stacchi dall'alto o dal basso restano verticali; quelli laterali si alzano nel vuoto.
+    const leadInVoid = (point: RoutePoint, side: PlenumConnectionSide): RoutePoint =>
+      side === "top" || side === "bottom"
+        ? point
+        : { ...point, elevationM: inVoid(point.elevationM) };
     const candidates: { points: RoutePoint[]; length: number }[] = [];
     const clean: typeof candidates = [];
     // Si prova prima il percorso diretto (nessuno spostamento laterale): se è pulito è
@@ -530,14 +552,15 @@ function flexibleConnectionRoute(
           if (route.length < 2) continue;
           const points = withoutRepeats([
             start,
-            from,
+            leadInVoid(from, sourceSide),
             ...route.map((point, i) => ({
               ...point,
-              elevationM:
+              elevationM: inVoid(
                 from.elevationM +
-                ((to.elevationM - from.elevationM) * i) / (route.length - 1),
+                  ((to.elevationM - from.elevationM) * i) / (route.length - 1),
+              ),
             })),
-            to,
+            leadInVoid(to, targetSide),
             end,
           ]);
           const rounded = flexibleDuctCurve(
