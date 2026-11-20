@@ -280,7 +280,12 @@ export function Editor2D({
   const exactInput = useRef<HTMLInputElement>(null);
   const [wallDirection, setWallDirection] = useState<Point | null>(null);
   // Lo strumento muro disegna anche travi e pilastri: stesso segmento, stesso snap.
-  const [drawKind, setDrawKind] = useState<"wall" | "beam" | "pillar">("wall");
+  const [drawChoice, setDrawChoice] = useState<"wall" | "beam" | "pillar">(
+    "wall",
+  );
+  // Lo strumento Trave (menu Disegno) è lo stesso gesto con il tipo già scelto.
+  const drawKind = tool === "beam" ? "beam" : drawChoice;
+  const drawing = tool === "wall" || tool === "beam";
   const [sectionMm, setSectionMm] = useState(300);
   const pointer = useRef<Point | null>(null);
   const refreshCursor = useEffectEvent(() => {
@@ -291,7 +296,7 @@ export function Editor2D({
   }, [wallDirection, exact, anchor]);
   const finishExactWall = useEffectEvent((end: Point) => finishWall(end));
   useEffect(() => {
-    if (tool !== "wall" || readOnly || presentation) return;
+    if (!drawing || readOnly || presentation) return;
     const handle = (event: KeyboardEvent) => {
       if (
         event.ctrlKey ||
@@ -534,7 +539,7 @@ export function Editor2D({
   function targetPoint(raw: Point) {
     if (tool === "calibrate" || tool === "pan")
       return { point: raw, kind: "libero" };
-    const direction = tool === "wall" && anchor ? wallDirection : null;
+    const direction = drawing && anchor ? wallDirection : null;
     function constrain(point: Point) {
       if (!anchor || !direction) return point;
       const delta = subtract(point, anchor);
@@ -570,7 +575,7 @@ export function Editor2D({
       anchor &&
       length >= 0.05 &&
       length <= 100 &&
-      tool === "wall" &&
+      drawing &&
       (direction || distance(anchor, snapped.point) > 0.001)
     )
       return {
@@ -628,7 +633,7 @@ export function Editor2D({
         setChainStart(null);
       } else setAnchor(curveEnd);
       setCurveEnd(null);
-    } else if (tool === "wall") {
+    } else if (drawing) {
       const end =
         chainStart &&
         !exact.trim() &&
@@ -954,7 +959,7 @@ export function Editor2D({
           : !curveEnd
             ? "Muro curvo: scegli il punto finale."
             : "Scegli un punto attraversato dalla curva. Esc annulla."
-        : tool === "wall"
+        : drawing
           ? drawKind === "wall"
             ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto."
             : `${drawKind === "beam" ? "Trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Snap su muri, travi e pilastri.`
@@ -2593,17 +2598,21 @@ export function Editor2D({
           onClose={() => setCalibrationDistance(null)}
         />
       )}
-      {tool === "wall" && (
+      {drawing && (
         <label className="quota-esatta">
-          <select
-            aria-label="Elemento da disegnare"
-            value={drawKind}
-            onChange={(e) => setDrawKind(e.target.value as typeof drawKind)}
-          >
-            <option value="wall">Muro</option>
-            <option value="beam">Trave</option>
-            <option value="pillar">Pilastro</option>
-          </select>
+          {tool === "wall" && (
+            <select
+              aria-label="Elemento da disegnare"
+              value={drawChoice}
+              onChange={(e) =>
+                setDrawChoice(e.target.value as typeof drawChoice)
+              }
+            >
+              <option value="wall">Muro</option>
+              <option value="beam">Trave</option>
+              <option value="pillar">Pilastro</option>
+            </select>
+          )}
           {drawKind !== "wall" && (
             <input
               aria-label="Sezione (mm)"

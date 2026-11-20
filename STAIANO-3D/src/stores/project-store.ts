@@ -17,7 +17,7 @@ import {
 } from "@/domain/project-commands";
 
 export type Tool =
-  "select" | "wall" | "wall-curve" | "measure" | "pan" | "calibrate";
+  "select" | "wall" | "beam" | "wall-curve" | "measure" | "pan" | "calibrate";
 export type PlanPlacementTool =
   | "select"
   | "machine"

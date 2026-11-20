@@ -15,9 +15,10 @@
 .customer .hint {
   display: none;
 }
+/* La scena arriva al bordo: didascalia e guida le coprono, nessuna fascia vuota sotto. */
 .scene {
   position: absolute;
-  inset: 64px 0 54px;
+  inset: 64px 0 0;
 }
 .sceneLabels {
   position: absolute;
@@ -486,7 +487,7 @@
 }
 .channelConfig {
   position: absolute;
-  bottom: 60px;
+  bottom: 100px; /* sopra la guida dei comandi (.hint), che occupa gli ultimi ~84 px */
   right: 20px;
   z-index: 3;
   padding: 8px 14px;

@@ -143,6 +143,7 @@ const tools: {
 }[] = [
   { id: "select", label: "Seleziona", shortcut: "Spazio", icon: Cursor },
   { id: "wall", label: "Disegna muro", shortcut: "L", icon: LineSegment },
+  { id: "beam", label: "Disegna trave", shortcut: "G", icon: Columns },
   { id: "wall-curve", label: "Muro curvo", shortcut: "U", icon: BezierCurve },
   { id: "measure", label: "Misura", shortcut: "T", icon: Ruler },
   { id: "pan", label: "Sposta vista", shortcut: "H", icon: Hand },
