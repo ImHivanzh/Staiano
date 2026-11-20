@@ -24,6 +24,35 @@ const TANDEM_SECTIONS = {
     fixedEndMm: 30,
     horizontal: false,
   },
+  // scripts/blender/cordivari-rosy.py: lame 50×10 a passo 56, collettori Ø38 a 29 mm dagli estremi.
+  "Rosy verticale": {
+    url: "/models/hvac/cordivari-rosy-element.glb",
+    pitchMm: 56,
+    referenceMm: 1800,
+    fixedEndMm: 50,
+    horizontal: false,
+  },
+  "Rosy orizzontale": {
+    url: "/models/hvac/cordivari-rosy-element.glb",
+    pitchMm: 56,
+    referenceMm: 1800,
+    fixedEndMm: 50,
+    horizontal: true,
+  },
+  "Rosy Tandem verticale": {
+    url: "/models/hvac/cordivari-rosy-tandem-element.glb",
+    pitchMm: 56,
+    referenceMm: 1800,
+    fixedEndMm: 50,
+    horizontal: false,
+  },
+  "Rosy Tandem orizzontale": {
+    url: "/models/hvac/cordivari-rosy-tandem-element.glb",
+    pitchMm: 56,
+    referenceMm: 1800,
+    fixedEndMm: 50,
+    horizontal: true,
+  },
 } as const;
 
 export type TandemSection = {

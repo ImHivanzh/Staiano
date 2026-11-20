@@ -36,6 +36,22 @@ describe("modelli Blender Tandem", () => {
     expect([section.count, section.lengthMm, section.horizontal]).toEqual([8, 1000, true]);
   });
 
+  it("Rosy e Rosy Tandem: lame a passo 56, verticali e orizzontali", () => {
+    const rosy = tandemSectionFor(
+      asItem("cordivari-rosy-verticale-1500", 12),
+      product("cordivari-rosy-verticale-1500"),
+    )!;
+    expect([rosy.count, rosy.lengthMm, rosy.horizontal, rosy.pitchMm]).toEqual([12, 1500, false, 56]);
+    const tandem = tandemSectionFor(
+      asItem("cordivari-rosy-tandem-verticale-1000", 10),
+      product("cordivari-rosy-tandem-verticale-1000"),
+    )!;
+    expect([tandem.count, tandem.lengthMm, tandem.url]).toEqual([10, 1000, "/models/hvac/cordivari-rosy-tandem-element.glb"]);
+    const id = "cordivari-rosy-orizzontale-1000x392";
+    const horizontal = tandemSectionFor(asItem(id, 1), product(id))!;
+    expect([horizontal.count, horizontal.lengthMm, horizontal.horizontal]).toEqual([7, 1000, true]);
+  });
+
   it("misure fuori catalogo non usano il modello", () => {
     const id = "cordivari-tamara-tandem-verticale-1800";
     const item = { ...asItem(id, 8), widthMm: 500 };

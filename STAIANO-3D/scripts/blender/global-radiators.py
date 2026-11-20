@@ -1,15 +1,25 @@
-"""Global Radiatori VIP and OSCAR: one die-cast element, sized for the Staiano viewer.
+"""Global Radiatori VIP and OSCAR: one element, sized for the Staiano viewer.
+
+Shapes follow the manufacturer's photos and technical sheets (no hollow cut into the
+top: that recess does not exist on the real radiators):
+
+  VIP    flat rectangular front plate, flush top edge, closed top/bottom collector
+         blocks behind it and a thin rear wall, one centre rib.
+  OSCAR  (not OSCAR TONDO: the front plate is flat) flat front plate stopping short of
+         the ends, a round tubular collector on top and one at the bottom, joined to the
+         plate by two thin cast gussets at the element ends.
 
 The viewer tiles the element (pitch 80 mm), stretches only the plain middle of the
-front panel to the catalogue height and adds valves, lockshield, pipe covers and
+front plate to the catalogue height and adds valves, lockshield, pipe covers and
 air vent itself (finishes come from the project). The exported GLB therefore holds a
 single bare element, centred on the origin, front towards +Z, depth 95 mm like the
 catalogue. The .blend adds a ten-element review assembly with the same hardware.
 
 Reference heights are the catalogue overall heights (VIP 600 = 690 mm, OSCAR 1200 =
-1246 mm). Keep BOTTOM_FIXED / TOP_FIXED equal to src/domain/catalogs/global-sections.ts.
+1246 mm). Keep BOTTOM_FIXED / TOP_FIXED equal to src/domain/catalogs/global-sections.ts:
+every feature other than the front plate and the VIP rear wall/rib must stay inside them.
 
-Run:  blender -b --python scripts/blender/global-radiators.py -- vip|oscar
+Run:  blender -b --factory-startup --python scripts/blender/global-radiators.py -- vip|oscar
 """
 from pathlib import Path
 import math
@@ -23,6 +33,7 @@ MODEL = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "vip"
 PITCH, GAP, DEPTH = 0.080, 0.002, 0.095
 ELEMENT_W = PITCH - GAP
 FRONT, BACK = -DEPTH / 2.0, DEPTH / 2.0
+PLATE_T = 0.012  # front plate thickness
 BOTTOM_FIXED, TOP_FIXED = 0.055, 0.085  # untouched end zones, metres
 SPEC = {
     "vip": {"height": 0.690, "interaxis": 0.600, "title": "Global VIP 600"},
@@ -31,42 +42,8 @@ SPEC = {
 HEIGHT = SPEC["height"]
 
 
-def profile():
-    """Outer silhouette (y, z) of one element; the pocket is cut afterwards."""
-    h = HEIGHT
-    soft = MODEL == "oscar"
-    return [
-        (FRONT, 0.0520),
-        (FRONT, h - 0.0520),
-        (FRONT + (0.0070 if soft else 0.0090), h - 0.0440),
-        (FRONT + (0.0095 if soft else 0.0090), h - 0.0100),
-        (FRONT + (0.0030 if soft else 0.0025), h - 0.0015),
-        (-0.0120, h),
-        (0.0400, h),
-        (0.0460, h - 0.0050),
-        (BACK, h - 0.0150),
-        (BACK, 0.0520),
-        (0.0460, 0.0100),
-        (0.0410, 0.0020),
-        (0.0370, 0.0000),
-        (-0.0370, 0.0000),
-        (-0.0410, 0.0020),
-        (-0.0460, 0.0100),
-    ]
-
-
-def trough():
-    """Closed cutter of the top pocket, open on top: flat-bottomed (VIP) or V (OSCAR)."""
-    h = HEIGHT
-    if MODEL == "oscar":
-        return [(-0.0270, h + 0.0200), (-0.0270, h), (-0.0060, h - 0.0720),
-                (0.0140, h), (0.0140, h + 0.0200)]
-    return [(-0.0220, h - 0.0640), (-0.0220, h - 0.0150), (-0.0160, h - 0.0110),
-            (-0.0160, h + 0.0200), (0.0160, h + 0.0200), (0.0160, h - 0.0630),
-            (0.0120, h - 0.0660), (-0.0180, h - 0.0660)]
-
-
 def prism(name, points, x0, x1):
+    """Closed (y, z) polygon extruded along X from x0 to x1."""
     bm = bmesh.new()
     face = bm.faces.new([bm.verts.new((x0, y, z)) for y, z in points])
     moved = [g for g in bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
@@ -81,6 +58,17 @@ def prism(name, points, x0, x1):
     return obj
 
 
+def box(name, y0, y1, z0, z1, x0, x1):
+    return prism(name, [(y0, z0), (y1, z0), (y1, z1), (y0, z1)], x0, x1)
+
+
+def tube(name, y, z, radius, x0, x1, segments=48):
+    """Round collector along X."""
+    pts = [(y + radius * math.cos(a), z + radius * math.sin(a))
+           for a in (2 * math.pi * i / segments for i in range(segments))]
+    return prism(name, pts, x0, x1)
+
+
 def bevel(obj, width, segments=2, angle=35.0):
     mod = obj.modifiers.new("Raggi", "BEVEL")
     mod.width, mod.segments = width, segments
@@ -89,7 +77,6 @@ def bevel(obj, width, segments=2, angle=35.0):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    bpy.ops.object.shade_auto_smooth(angle=math.radians(20))
     obj.select_set(False)
 
 
@@ -112,6 +99,55 @@ def material(name, color, roughness, metallic=0.0):
     return mat
 
 
+def vip_parts(x0, x1):
+    h, t = HEIGHT, PLATE_T
+    plate = prism("Piastra", [(FRONT, 0.034), (FRONT + 0.003, 0.030), (FRONT + t, 0.030),
+                              (FRONT + t, h), (FRONT + 0.004, h), (FRONT, h - 0.004)], x0, x1)
+    xi0, xi1 = x0 + 0.001, x1 - 0.001
+    top = box("Collettore alto", FRONT + t - 0.001, BACK, h - 0.040, h - 0.002, xi0, xi1)
+    bottom = box("Collettore basso", FRONT + t - 0.001, BACK, 0.0, 0.034, xi0, xi1)
+    rear = box("Parete posteriore", BACK - 0.004, BACK, 0.0, h - 0.002, xi0, xi1)
+    rib = box("Nervatura", FRONT + t - 0.001, BACK - 0.003, 0.030, h - 0.040, -0.0015, 0.0015)
+    return [plate, top, bottom, rear, rib]
+
+
+def oscar_parts(x0, x1):
+    h, t, r = HEIGHT, PLATE_T, 0.0235
+    plate = prism("Piastra", [(FRONT, 0.050), (FRONT + 0.003, 0.045), (FRONT + t, 0.045),
+                              (FRONT + t, h - 0.045), (FRONT + 0.004, h - 0.045),
+                              (FRONT, h - 0.050)], x0, x1)
+    yc = FRONT + t + r - 0.001
+    parts = [plate,
+             tube("Collettore alto", yc, h - r, r, x0 + 0.0025, x1 - 0.0025),
+             tube("Collettore basso", yc, r, r, x0 + 0.0025, x1 - 0.0025)]
+    # cast gusset: rises from the plate top round the collector and slopes to the back
+    top = [(FRONT, h - 0.058), (FRONT + 0.010, h - 0.032), (FRONT + 0.024, h - 0.006),
+           (yc, h), (yc + 0.026, h - 0.007), (BACK, h - 0.022), (BACK, h - 0.070),
+           (FRONT + t, h - 0.070), (FRONT + t, h - 0.058)]
+    # same gusset upside down, squeezed to stay inside the 55 mm bottom end zone
+    bottom = [(y, (HEIGHT - z) * 0.052 / 0.070) for y, z in top]
+    for side, (a, b) in (("sx", (x0, x0 + 0.0025)), ("dx", (x1 - 0.0025, x1))):
+        parts.append(prism(f"Pinna alta {side}", top, a, b))
+        parts.append(prism(f"Pinna bassa {side}", bottom, a, b))
+    return parts
+
+
+def element(x0, x1):
+    parts = (oscar_parts if MODEL == "oscar" else vip_parts)(x0, x1)
+    for part in parts:
+        bevel(part, 0.0006, segments=2, angle=40.0)
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    obj = bpy.context.object
+    obj.name = "Elemento"
+    obj.data.materials.append(white)
+    bpy.ops.object.shade_auto_smooth(angle=math.radians(30))
+    return obj
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.name = SPEC["title"]
@@ -122,24 +158,13 @@ chrome = material("Cromo", (0.80, 0.81, 0.82), 0.07, 1.0)
 brass = material("Ottone", (0.72, 0.55, 0.28), 0.28, 1.0)
 
 # --- one element, centred on the origin, exported alone --------------------------
-element = prism("Elemento", profile(), -ELEMENT_W / 2.0, ELEMENT_W / 2.0)
-bevel(element, 0.0008)
-cutter = prism("_tasca", trough(), -ELEMENT_W / 2.0 + 0.0035, ELEMENT_W / 2.0 - 0.0035)
-bevel(cutter, 0.0008, segments=2, angle=25)
-mod = element.modifiers.new("Tasca", "BOOLEAN")
-mod.operation, mod.solver, mod.object = "DIFFERENCE", "EXACT", cutter
-bpy.context.view_layer.objects.active = element
-bpy.ops.object.modifier_apply(modifier=mod.name)
-bpy.data.objects.remove(cutter, do_unlink=True)
-bevel(element, 0.00025, segments=2, angle=30)
-element.data.materials.append(white)
-for vertex in element.data.vertices:
+single = element(-ELEMENT_W / 2.0, ELEMENT_W / 2.0)
+for vertex in single.data.vertices:
     vertex.co.z -= HEIGHT / 2.0
-element.location = (0, 0, 0)
 
 bpy.ops.object.select_all(action="DESELECT")
-element.select_set(True)
-bpy.context.view_layer.objects.active = element
+single.select_set(True)
+bpy.context.view_layer.objects.active = single
 bpy.ops.export_scene.gltf(filepath=str(ROOT / f"public/models/hvac/global-{MODEL}-section.glb"),
                           export_format="GLB", use_selection=True, use_active_scene=True)
 
@@ -148,12 +173,12 @@ ELEMENTS = 10
 review = bpy.data.collections.new("Anteprima 10 elementi")
 scene.collection.children.link(review)
 for i in range(ELEMENTS):
-    copy = element.copy()
-    copy.data = element.data
+    copy = single.copy()
+    copy.data = single.data
     copy.name = f"Elemento {i + 1:02d}"
     copy.location = ((i - (ELEMENTS - 1) / 2.0) * PITCH, 0, 0)
     review.objects.link(copy)
-element.hide_render = element.hide_viewport = True
+single.hide_render = single.hide_viewport = True
 width = ELEMENTS * PITCH
 conn_z, conn_y = -SPEC["interaxis"] / 2.0, DEPTH / 2.0 - 0.0325  # glTF +Z is Blender -Y
 for side in (-1, 1):  # bottom valve and lockshield, side connection, brass body, white wheel
