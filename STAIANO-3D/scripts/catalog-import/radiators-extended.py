@@ -97,6 +97,20 @@ for i,height in enumerate(heights):
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cordivari_tandem import import_tandem
 import_tandem(products, base, pages, numbers)
+from cordivari_rosy import import_rosy
+rosy_rejected = import_rosy(products, base, pages, numbers)
+print("Rosy: detail table disagrees with the published yield table (vertical H1200/H1500 kept from the per-element + yield tables, horizontal row skipped):", len(rosy_rejected), rosy_rejected)
+
+from cordivari_towel import import_towel, register_finishes
+towel_rejected, towel_added = import_towel(products, base, pages, numbers)
+print("Scaldasalviette Cordivari importati:", towel_added, "- tabelle scartate:", towel_rejected)
+
+from cordivari_living import import_living, register_living_finishes
+living_before = len(products)
+living_rejected = import_living(products, base, pages, numbers)
+print("Radiatori living Cordivari importati:", len(products) - living_before, "- righe scartate (dati incoerenti o illeggibili nel PDF):", len(living_rejected))
+for row in living_rejected:
+    print("   ", row)
 
 name="zehnder-charleston"
 source_pages=pages(name)
@@ -204,4 +218,6 @@ for filename,manufacturer in [("cordivari-comfort","Cordivari"),("zehnder","Zehn
         target.write_text(json.dumps(final,ensure_ascii=False,indent=2),encoding="utf8")
     print(filename,len(selected),"models;",len(report["families"]),"families")
 if "--apply" in sys.argv:
+    register_finishes(OUTPUT/"radiator-finishes.json")
+    register_living_finishes(OUTPUT/"radiator-finishes.json")
     history_file.write_text(json.dumps(history,ensure_ascii=False,separators=(",", ":"))+"\n",encoding="utf8")

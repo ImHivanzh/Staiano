@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-16T11:03:57.109Z",
+  "generatedAt": "2026-11-20T09:30:49.797Z",
   "documents": [
     {
       "sha256": "1ec5da0080c1d57539bc778b29531a481e33430524426f0854770f4359333927",
@@ -69,10 +69,76 @@
       "page": 5
     },
     {
+      "sha256": "00b01c2c108b68d89f038d081c01429ddb75c520b7cd8689e62d6ad1418f749d",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Mirror_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "01bc79c68614cdbfb2efab873a46ae8da7a342765e7369ad38d7c3ec395cb985",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Alessandra-CL-70_05.2026.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "06196dcbdb33bf4918c82a2bf86fba85f472d6dd58688da348384f9931993976",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-22-inox-lucido_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "0cad2b81f889cefba687483cdd4390c1e45d1fcb07dbfedd907b11cf9c06678c",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-lucido-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "0e188eb4bb05ee6360dfb85d84dae0986f2ab07890d6d3afd74a81896a807b0b",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Alessandra-inox-satinato_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "0feeb229691fe6c828e38bc06e83096c3aaf5e57240108087e092a0512d1ef38",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-18-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "131647e7a30d81ab3935b2516679a98a497b8a7971fb31f2dfb6d2d7059c2466",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-25-BIANCO-9010_R44.2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "15f8e2a689c6623bfdec7970c4953eea3917ec6667e2057d16f3ebd0ae73f266",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-satinato-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "1d608e570f722590f9f50e6a620986463a0fee8067c8c724865016735e263fa4",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "1e6c2e20ce20e443ff8e1aef2edd48f04a03c73d3d74bc5067209b6d28610859",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
       "sha256": "23a5c7777399c7b721165ca91962ed972193c58454cd7c0f51af100cc299279d",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf",
       "page": 107
+    },
+    {
+      "sha256": "255631b918b1d268d86c2bdfeceecc496b97e73b09655d7e502184836ecb054e",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Rosy-70-orizzontale_05.2026.pdf",
+      "page": 2
     },
     {
       "sha256": "2f085757d054a2f4b156f1cc39d68599a55d879b660f0987d19079080aa04962",
@@ -81,9 +147,93 @@
       "page": 2
     },
     {
+      "sha256": "302e0e1c3cdcbc1c015a7cf52d1ac97240777d3d7f2d4fffd6da40c54982ef6d",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-BELEN_7.2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "30710dd4cf2eb968872f381e5b9fb8cccc800188f07a51baedacfb1b76f52813",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari-Scheda-radiatore-Rosy-70-tandem-verticale-R-47-2026.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "327464c967ce804c0c6c9330d82058f07f024ecbd10df02586321ad519e8c246",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-22-inox-satinato_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "3415a08e629a4d827db985103c33d1869cc1556452ec0ecd4219fccf25d15fad",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Alessandra-inox-lucido_05-2025-1.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "414e01acfdd417062a5b2bd133bd808bdefa810db577224a525d5b10ec7cff7c",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-Alice-18-Tandem-VT-_R-04-2026.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "440567e8f2b15832d0529fce8db5b844b710fcd356f813e9095099d19370b115",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Laura-CL-22_05.2026.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "44604d050c02fa68cf7eb9d80782fde4a5487e3ff68460ef47dab46dbc83574c",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Laura-inox-lucido_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "4737a94a007c2d03d38ff5d1b28df684b62dd587721837a728800fcd24cbf6fa",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Alessandra-CL-50_05.2026.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "4e29f1d0b1a6168ca232fbc31498afa7f7b755d36c6776cf8b0fcc388f2f51b0",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Karin-VX-orizzontale_05-2025-1.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "50612f7393783941c72425d3b6117f429eb0931b09e77a1bf0d6f4ce9b16433f",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-22-CROMATO_7.2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "5594072a7976d2c6d64290a9b2da1f0f9765c8b43ed35b3bafdd4c892e564e96",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_Scheda-tecnica-KARIN-VX-TANDEM-VT_R26.2026.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "561f820b42ccd3cc686f7be3fe8bc5d9f8e7cc5b45876ba7b97f3cb8119e9de1",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-18-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
       "sha256": "56ebc164e427bbdc86fdafb5424dee1772e428a8ce39e491ad8da0c07ce2af36",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Arianna-Tandem-R-24-2026.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "5aaaf1ea90ffd9ff127160f6c2679ff30b547d8765038508059b8e6509e73293",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Lucy-25-Plus_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "5c9875c55df2d73c06e72512598647e368e08a5e64b42c9675c3b23944725fe7",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Keira-Tandem-verticale_05-2025.pdf",
       "page": 1
     },
     {
@@ -93,10 +243,58 @@
       "page": 1
     },
     {
+      "sha256": "6198b33d96e995cf0679b4d1af658bd1968391794f31aebff9aa25c08721484c",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-Alice-18-Tandem-OR_R-04-2026.pdf",
+      "page": 4
+    },
+    {
       "sha256": "6857de58843b680d1b7fc7580e21e1145143b1139c6f5e880e99831985b4ba47",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-tubolare-Ardesia-5-colonne_05-2025.pdf",
       "page": 1
+    },
+    {
+      "sha256": "7008d1072bc4bfece1598bb53e967dc806d4ab5f33307f9e87a89fd8f7d146a5",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-Tandem-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "7024ccca15cc0e787d593163ef8010603b918f2feb835015ed385f0757faa4d2",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Tamara-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "72b92c94cfb390689d78d5ac349d4feb734d00975f523ceebd00b345609a4f12",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Keira-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "772e893797be81b8183811cd9fe43f2f39d4efa277dbfc4acbb7a4e4e362f3ec",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Karin-VX-Tandem-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "7798c878d151dcd2e9aedad1128190173b0f65e1222a9608fbed3195b96d30e6",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-18-inox-satinato_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "77eb5cace6b64ef57a0813466a80125e7f3a40dd9a51ed618b84405c6c844f41",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-Tandem-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "78562ccec70bc6f76ebb3e790fc3171a38780ceccf6d399986752670a2bc4a17",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Tandem-orizzontale_05-2025.pdf",
+      "page": 4
     },
     {
       "sha256": "79ba2a220ce18b04895e6fbefc307fde0192c1ab20a56c98368250b8621fa2fc",
@@ -111,15 +309,171 @@
       "page": 4
     },
     {
+      "sha256": "7d5d1463bb13674115a87c41ad8efed7d86b766efd44969a8296866316e76a32",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Katia-VXn-Plus_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "7f7bc354d680ee9eab7ead50490af9cee0ce762d638df00bf5dbb0bfeca6fd9f",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Gloria-22-Cromato_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "8298059469bad673f74d26dff83dbe5ed52a83f54745990edecd0b7118f136bb",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Doriana-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "852a206938b9f76b305e7c8d2d7ec1d5b9907f2ef494c2af33bd0de12683c38b",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Laura-inox-satinato_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "8d4dcfa2f8ac5a8eb3df3e9f85d3c671796a018065a23513fb6d494a8d1e9016",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-lucido-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "9027204d8b2897162537e0286a1da287ee9362ada7fcc0a5bc171c47675f24af",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-18-inox-lucido_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "92cbbcdb998b4808c03fa7d1d8bd27b36fa6133209126d92c5ae0675282e7224",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Sandy-inox-lucido_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "992ab84566ee8465b97890615b103428221dd1aa990e4c919f1306d871b83752",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-Tandem-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "9e4c04f6cde3be5c4253082218d3993a8777fe55643ab49a1281052c2c9ec670",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Max-R-24-2026.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "a08dbb4c5b0c7cd98e1090f103b0ec3f892208aed20f3022ec94182eb5e99aa0",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-25-CURVO-WHITE_7.2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "a0c46881926f9bd51112e29d44b1e7f5da1af558e64f7d394337924b95cc2436",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Doriana-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "aa610ba63a3ad04db8f22456a33fd4d3c969082822d583c63be4d98d81353db0",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Karin-VX-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "aadedc07b16ba192ffb82b6e01670c9f3050ed93b9dd1f1e39fb83fc77788fb0",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
       "sha256": "ad81d5b2c626eebb10dc6ec7b7fdfa35dafbd8dca1f3fabbf6766b261fac6663",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-tubolare-Ardesia-3-colonne_05-2025.pdf",
       "page": 1
     },
     {
+      "sha256": "b2ee37103aaf42433865d963af3b633c3741f7c48cf5759a1b17472f597803cb",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-25-CROMATO_7.2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "b3c43137c6c3a8ee2edad7b9546de0e59248049181a33f7378d15bea26ef66f8",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-22-CURVO-WHITE_7.2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "b711010d4a5b1573d0a53b60b41381fa44e81bb26b40efc9701e067d2a039675",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-satinato-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "b80c06f43db22a52e3b1a9548b3d4fd053d60e62d0f157734aac2e6c08dd12fd",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-Tandem-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "b9bf22f5975999c19f54040f25905c7137845bede1a61c58f9242041c19ff44a",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Leila-inox-lucido_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "bae6e7cb580e940690f8fd3bd0325aa9f1491e839917ef6e144e4e9a85941e34",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "bbaa56fae106a93b336cf5489665ed2ef47e51c40eb5b1956d0eb5b5de572e65",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-ROBERTA_7.2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "c100a2734f3d0e80c18c704f20504df9a0e430b33971bcbf7f4a7c63c8eb4a3a",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Tandem-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Federica_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "c975dad5d4713167178e65ae0bcc3876ad3fdd3c8c57319578e21402a7df5663",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Gloria-22-Plus_05-2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "cd2bd1a7962cf373db6900ecb37b076a3f76f8b88550e2d5e25ee46bbee10f19",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Laura-ottone-e-rame-antico-05-2025-R-31-2025.pdf",
+      "page": 2
+    },
+    {
       "sha256": "d182144be8d86028fb5c3995cb79b83bdfc3cc9dddcc7e353ff5c9fab7c12168",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-22-BIANCO-9010_R44.2025.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "dba0915501d03e69911c7268c8a273db43d99cb8aeaaf7477a4c4f16601bc5c7",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-verticale_05-2025.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "dc8581b4303497f6179a6635d24c3d6bd9cf4c222372394b812c494a85f595ba",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-18-Wide-inox-lucido_05-2025.pdf",
       "page": 2
     },
     {
@@ -129,10 +483,40 @@
       "page": 1
     },
     {
+      "sha256": "e0da472b2930013686cc95061fb2e1122674dc419fa509975dc5d4f2874868bc",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-orizzontale_05-2025.pdf",
+      "page": 4
+    },
+    {
+      "sha256": "e2618dda7a4ad11c07295dff384874a1789f82e4938aab5daa2f3f2cd54d4c5f",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari-Scheda-radiatore-Rosy-70-verticale-R-47-2026.pdf",
+      "page": 1
+    },
+    {
+      "sha256": "e4b6065b5cc765a30ff478258da2d3c78377bdb241358b7245a99ee63f121be3",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Rosy-70-tandem-orizzontale_05.2026.pdf",
+      "page": 2
+    },
+    {
+      "sha256": "ea310de7bde9d2307e6138608e4a4f0c45f86ca5d85e9e81a3819992363c6811",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Lucy-18-Plus_05-2025.pdf",
+      "page": 2
+    },
+    {
       "sha256": "ed71d7c17578e14a29e8c8066aacdddebb1bd6a572adc7f9682ead30f3c0df46",
       "manufacturer": "Cordivari",
       "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-tubolare-Ardesia-6-colonne_05-2025.pdf",
       "page": 1
+    },
+    {
+      "sha256": "f3230fe7d7155d216a2f4c193274f8f98dc33cda3283b4918458816fa488895f",
+      "manufacturer": "Cordivari",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Fabiana_05-2025.pdf",
+      "page": 2
     },
     {
       "sha256": "f55709d678699a72ded69d01bcc10aace037237204c23032529a7b4ca8a8c5e3",

@@ -41,7 +41,7 @@ export const radiatorVariantSchema = z
     commercialElementCounts: z
       .array(z.number().int().positive().max(500))
       .min(1),
-    elementOutputW: z.number().positive().max(4000),
+    elementOutputW: z.number().positive().max(6000),
     referenceDeltaTK: z.number().positive(),
     elementOutput30W: z.number().positive().nullable(),
     exponentN: z.number().positive().max(3).nullable(),

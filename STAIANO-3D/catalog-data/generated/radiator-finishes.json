@@ -55,7 +55,16 @@
         "Katia VX Wide",
         "Samira",
         "Samira centrale 50 mm",
-        "Samira Wide"
+        "Samira Wide",
+        "Alessandra CL 50",
+        "Alessandra CL 70",
+        "Laura CL 22",
+        "Fabiana",
+        "Federica",
+        "Gloria 22 Plus",
+        "Katia VXn Plus",
+        "Lucy 18 Plus",
+        "Lucy 25 Plus"
       ],
       "defaultFinishIds": {
         "body": "cordivari-r01",
@@ -110,11 +119,58 @@
       "note": ""
     },
     {
+      "id": "cordivari-rosy",
+      "manufacturer": "Cordivari",
+      "aliases": [
+        "Rosy verticale",
+        "Rosy orizzontale",
+        "Rosy Tandem verticale",
+        "Rosy Tandem orizzontale",
+        "Alice 18 Tandem orizzontale",
+        "Alice 18 Tandem verticale",
+        "Alice 18 orizzontale",
+        "Alice 18 verticale",
+        "Alice 22 Tandem orizzontale",
+        "Alice 22 Tandem verticale",
+        "Alice 22 orizzontale",
+        "Alice 22 verticale",
+        "Alice 25 Tandem orizzontale",
+        "Alice 25 Tandem verticale",
+        "Alice 25 orizzontale",
+        "Alice 25 verticale",
+        "Doriana orizzontale",
+        "Doriana verticale",
+        "Karin VX Tandem orizzontale",
+        "Karin VX Tandem verticale",
+        "Karin VX orizzontale",
+        "Karin VX verticale",
+        "Keira Tandem verticale",
+        "Keira verticale",
+        "Rosy 70 Tandem orizzontale",
+        "Rosy 70 Tandem verticale",
+        "Rosy 70 orizzontale",
+        "Rosy 70 verticale",
+        "Rosy Max verticale",
+        "Rosy Mirror",
+        "Tamara orizzontale"
+      ],
+      "defaultFinishIds": {
+        "body": "cordivari-r01",
+        "valve": "cordivari-r01",
+        "lockshield": "cordivari-r01",
+        "pipeCover": "cordivari-pipe-white"
+      },
+      "note": ""
+    },
+    {
       "id": "cordivari-lisa22",
       "manufacturer": "Cordivari",
       "aliases": [
         "Lisa 22",
-        "Lisa22"
+        "Lisa22",
+        "Lisa 25",
+        "Lisa 22 Curvo",
+        "Lisa 25 Curvo"
       ],
       "defaultFinishIds": {
         "body": "cordivari-r01",
@@ -316,7 +372,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
@@ -324,7 +381,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -332,7 +390,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -362,7 +421,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
@@ -370,7 +430,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -378,7 +439,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -407,21 +469,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -450,21 +515,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -492,21 +560,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -534,21 +605,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -577,21 +651,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -619,21 +696,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -662,21 +742,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -705,21 +788,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -747,21 +833,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -789,21 +878,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -831,21 +923,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -874,21 +969,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -916,21 +1014,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -959,21 +1060,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1002,21 +1106,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1045,21 +1152,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1087,21 +1197,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1129,21 +1242,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1171,21 +1287,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1213,21 +1332,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1256,21 +1378,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1298,21 +1423,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1340,21 +1468,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1382,21 +1513,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1424,21 +1558,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1466,21 +1603,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1509,21 +1649,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1551,21 +1694,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1593,21 +1739,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1635,21 +1784,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1677,21 +1829,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1719,21 +1874,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1761,21 +1919,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1803,21 +1964,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1845,21 +2009,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1887,21 +2054,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1929,21 +2099,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -1971,21 +2144,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2013,21 +2189,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2055,21 +2234,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2097,21 +2279,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2139,21 +2324,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2181,21 +2369,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2223,21 +2414,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2265,21 +2459,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2307,21 +2504,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2349,21 +2549,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2391,21 +2594,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2433,21 +2639,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2475,21 +2684,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2517,21 +2729,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2559,21 +2774,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2601,21 +2819,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2643,21 +2864,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2685,21 +2909,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2727,21 +2954,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2769,21 +2999,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2811,21 +3044,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2853,21 +3089,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2895,21 +3134,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2937,21 +3179,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -2979,21 +3224,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3021,21 +3269,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3063,21 +3314,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3105,21 +3359,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3147,21 +3404,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3189,21 +3449,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3231,21 +3494,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3273,21 +3539,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3315,21 +3584,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3357,21 +3629,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3399,21 +3674,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3441,21 +3719,24 @@
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "valve": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-colours",
@@ -3504,7 +3785,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3531,7 +3813,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3558,7 +3841,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3585,7 +3869,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3612,7 +3897,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3640,7 +3926,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -3648,7 +3935,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3676,7 +3964,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -3684,7 +3973,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3712,7 +4002,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -3720,7 +4011,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3748,7 +4040,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -3756,7 +4049,8 @@
           "cordivari-tamara",
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
-          "cordivari-arianna-tandem"
+          "cordivari-arianna-tandem",
+          "cordivari-rosy"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",

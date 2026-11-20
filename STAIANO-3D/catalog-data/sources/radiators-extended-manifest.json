@@ -90,6 +90,66 @@
     }
   },
   {
+    "name": "cordivari-rosy-vertical",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-rosy-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T08:23:40.334805+00:00",
+    "sha256": "bae6e7cb580e940690f8fd3bd0325aa9f1491e839917ef6e144e4e9a85941e34",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-vertical.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-99-rosy-vt.jpg",
+      "sha256": "b5d7477a3c4f1b6e750a46c34d34ce733d684f093ebd6c43a5696b57f346f342",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-horizontal",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-rosy-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T08:23:43.072338+00:00",
+    "sha256": "aadedc07b16ba192ffb82b6e01670c9f3050ed93b9dd1f1e39fb83fc77788fb0",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-horizontal.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-100-rosy-or.jpg",
+      "sha256": "44a9f014b12d851e138ec8610ab24cf539dc308ed33d5a62371583a81825aca1",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-tandem-vertical",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Tandem-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-rosy-tandem-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T08:23:46.102479+00:00",
+    "sha256": "c100a2734f3d0e80c18c704f20504df9a0e430b33971bcbf7f4a7c63c8eb4a3a",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-tandem-vertical.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-101-rosy-tandem-vt.jpg",
+      "sha256": "61efbcd4fba073caac4914500ea2ab45c4c516dc036bbfb46fe672a94b390d40",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-tandem-horizontal",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Tandem-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-rosy-tandem-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T08:23:48.478742+00:00",
+    "sha256": "78562ccec70bc6f76ebb3e790fc3171a38780ceccf6d399986752670a2bc4a17",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-tandem-horizontal.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-gallery-RADIATORI-Rosy-tandem-or.jpg",
+      "sha256": "7876e8bd46f569b53f172f9c92939896901013241a50c14bae2adcb0b3d16014",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
     "name": "zehnder-charleston",
     "sourceUrl": "https://www.zehnder.it/download/e80c0bebc9654d1ea2faa5304a36fc4c",
     "publisherPage": "https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-charleston-funzionamento-ad-acqua-calda",
@@ -641,6 +701,906 @@
       "localPath": "/catalog-assets/radiators/lazzarini-empoli.jpg",
       "sourceUrl": "https://docga.plateforme-services.com/api/download/variant_documents_8101ed7b-720e-4de1-b70c-f82628f27d21/i9j4Xef8em2500zJDfUxx-8YCi0v24OZ",
       "sha256": "e7a18361ba25cd272a82579ff71314f50025238d12c5590077b57d49df73c6e7",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-belen",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-BELEN_7.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-belen/",
+    "documentRevision": "7.2025",
+    "retrievedAt": "2026-11-20T09:05:11.478164+00:00",
+    "sha256": "302e0e1c3cdcbc1c015a7cf52d1ac97240777d3d7f2d4fffd6da40c54982ef6d",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-belen.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-BELEN-WHITE.jpg",
+      "sha256": "a3eae093eab05a70596b4ae6943573f4cc4f5164bdd56a870e8942b07d20e47c",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-roberta",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-ROBERTA_7.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-roberta/",
+    "documentRevision": "7.2025",
+    "retrievedAt": "2026-11-20T09:05:12.296318+00:00",
+    "sha256": "bbaa56fae106a93b336cf5489665ed2ef47e51c40eb5b1956d0eb5b5de572e65",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-roberta.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-ROBERTA-WHITE.jpg",
+      "sha256": "23b9e5b562b75cd116f83d035c57038977df017eb5de5244739c09ef7c86bb77",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lisa25",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-25-BIANCO-9010_R44.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lisa-25-white/",
+    "documentRevision": "R44.2025",
+    "retrievedAt": "2026-11-20T09:05:13.583799+00:00",
+    "sha256": "131647e7a30d81ab3935b2516679a98a497b8a7971fb31f2dfb6d2d7059c2466",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lisa25.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-LISA-25-WHITE.jpg",
+      "sha256": "f0e37d9186e7f0f471aa99deb256ea96ee4614a109b0dcca7e68b69580e7d37b",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lisa22-curvo",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-22-CURVO-WHITE_7.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lisa-22-curvo-white/",
+    "documentRevision": "7.2025",
+    "retrievedAt": "2026-11-20T09:05:15.042661+00:00",
+    "sha256": "b3c43137c6c3a8ee2edad7b9546de0e59248049181a33f7378d15bea26ef66f8",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lisa22-curvo.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-LISA-22-CURVO-WHITE.jpg",
+      "sha256": "09d200475152cdb2cc1dd0a851a4c1ffe4e8b87630d18602d658f868e1b2961a",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lisa25-curvo",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-25-CURVO-WHITE_7.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lisa-25-curvo-white/",
+    "documentRevision": "7.2025",
+    "retrievedAt": "2026-11-20T09:05:17.066757+00:00",
+    "sha256": "a08dbb4c5b0c7cd98e1090f103b0ec3f892208aed20f3022ec94182eb5e99aa0",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lisa25-curvo.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-LISA-25-CURVO-WHITE.jpg",
+      "sha256": "ba5a043c0dc7c4bb82c00fc43ef4030a82d33683095a3195f14e692f3ac5b331",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lisa22-cromato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-22-CROMATO_7.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lisa-22-cromato/",
+    "documentRevision": "7.2025",
+    "retrievedAt": "2026-11-20T09:05:17.996882+00:00",
+    "sha256": "50612f7393783941c72425d3b6117f429eb0931b09e77a1bf0d6f4ce9b16433f",
+    "pageCount": 1,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lisa22-cromato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-LISA-22-CROMATO.jpg",
+      "sha256": "4b204a6eb812cfb0798f3e9452803a3ad76a92ebce98fa52e09f5011ae5656ec",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lisa25-cromato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-LISA-25-CROMATO_7.2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lisa-25-cromato/",
+    "documentRevision": "7.2025",
+    "retrievedAt": "2026-11-20T09:05:19.107474+00:00",
+    "sha256": "b2ee37103aaf42433865d963af3b633c3741f7c48cf5759a1b17472f597803cb",
+    "pageCount": 1,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lisa25-cromato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-COMFORT-LISA-25-CROMATO.jpg",
+      "sha256": "c2c6af4367bfe9748830608f6a5236b7f6c0f70564ba454dc05d5101bbf57720",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alessandra-cl-50",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Alessandra-CL-50_05.2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/scaldasalviette-alessandra-cl-50/",
+    "documentRevision": "05.2026",
+    "retrievedAt": "2026-11-20T09:05:20.121012+00:00",
+    "sha256": "4737a94a007c2d03d38ff5d1b28df684b62dd587721837a728800fcd24cbf6fa",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alessandra-cl-50.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-ALESSANDRA-CL-50.jpg",
+      "sha256": "403514a023fece8781fd08d19124e34bd8654c9ce84ebaca76153f9b5f9c2ab5",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alessandra-cl-70",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Alessandra-CL-70_05.2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/scaldasalviette-alessandra-cl-70/",
+    "documentRevision": "05.2026",
+    "retrievedAt": "2026-11-20T09:05:21.662276+00:00",
+    "sha256": "01bc79c68614cdbfb2efab873a46ae8da7a342765e7369ad38d7c3ec395cb985",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alessandra-cl-70.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-ALESSANDRA-CL-70.jpg",
+      "sha256": "ae72ba584d875d8fcaebca8559f567c62977e33d62aabf7cabf063607924d8e5",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-laura-cl-22",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Laura-CL-22_05.2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/scaldasalviette-laura-cl-22/",
+    "documentRevision": "05.2026",
+    "retrievedAt": "2026-11-20T09:05:22.631880+00:00",
+    "sha256": "440567e8f2b15832d0529fce8db5b844b710fcd356f813e9095099d19370b115",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-laura-cl-22.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-LAURA-CL-22.jpg",
+      "sha256": "e5f51abcca9fd76e0700af3bc65031665598d86da9b2b9fde6882c0c12620986",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alessandra-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Alessandra-inox-lucido_05-2025-1.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/alessandra-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:23.307302+00:00",
+    "sha256": "3415a08e629a4d827db985103c33d1869cc1556452ec0ecd4219fccf25d15fad",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alessandra-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-Alessandro-lucido.jpg",
+      "sha256": "5e4107e66c2d560c81c22a749e21cffa379b269da068a2ee3dfa4ad0d097fcc3",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alessandra-inox-satinato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Alessandra-inox-satinato_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/alessandra-inox-satinato/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:24.082866+00:00",
+    "sha256": "0e188eb4bb05ee6360dfb85d84dae0986f2ab07890d6d3afd74a81896a807b0b",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alessandra-inox-satinato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/06/47339d77-f45f-4f8c-9b23-9a4f66d8e4b6.jpg",
+      "sha256": "166ca35c0f1de54e24a2a994b15a20bedde1558ea6567855d31341e8f703b9ef",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-elen18-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-18-inox-lucido_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-elen-18-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:25.454087+00:00",
+    "sha256": "9027204d8b2897162537e0286a1da287ee9362ada7fcc0a5bc171c47675f24af",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-elen18-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-63-elen-18-lucido.jpg",
+      "sha256": "eacf23d3a882d29b4050e262c23d9aaf46a4a26e6a2c9de04efe6d484b88e92b",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-elen18-inox-satinato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-18-inox-satinato_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-elen-18-inox-satinato/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:26.880923+00:00",
+    "sha256": "7798c878d151dcd2e9aedad1128190173b0f65e1222a9608fbed3195b96d30e6",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-elen18-inox-satinato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-64-elen-18-satinato.jpg",
+      "sha256": "42d3cb91509d0402a7cb16d9ed058e7bd1ea6155e8365172166f32388d842058",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-elen18-wide-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-18-Wide-inox-lucido_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-elen-18-wide-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:27.638467+00:00",
+    "sha256": "dc8581b4303497f6179a6635d24c3d6bd9cf4c222372394b812c494a85f595ba",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-elen18-wide-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-Elen-18-wide.jpg",
+      "sha256": "94cd34fdcc0b87f23e7ef7a2652c32a9c2532c66da011dda761a9577c844fbc9",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-elen22-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-22-inox-lucido_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-elen-22-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:28.885663+00:00",
+    "sha256": "06196dcbdb33bf4918c82a2bf86fba85f472d6dd58688da348384f9931993976",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-elen22-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-68-elen-22-lucido.jpg",
+      "sha256": "163b130b1096f269209b4e5c342be880b9e962b80afd5cd5a1e37b5a32f25982",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-elen22-inox-satinato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Elen-22-inox-satinato_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-elen-22-inox-satinato/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:30.030894+00:00",
+    "sha256": "327464c967ce804c0c6c9330d82058f07f024ecbd10df02586321ad519e8c246",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-elen22-inox-satinato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-67-elen-22-satinato-1.jpg",
+      "sha256": "a5c07a9b7a4835e3cbc736e1e0ea0393a493d148d890fdc62b9513e36c384fa4",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-fabiana",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Fabiana_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/fabiana/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:31.053684+00:00",
+    "sha256": "f3230fe7d7155d216a2f4c193274f8f98dc33cda3283b4918458816fa488895f",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-fabiana.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/900x900-lista-RADIATORI-Fabiana.jpg",
+      "sha256": "a53348b2040e952bcabb4009fab94ca4f5861da3df3afeda11d003ab2ed3fa10",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-federica",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Federica_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-federica/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:32.308298+00:00",
+    "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-federica.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-federica-2.jpg",
+      "sha256": "fb39ada2933e1d761464f67ae5d72761c2193369ec9de3acb782c50604a78484",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-gloria22-cromato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Gloria-22-Cromato_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/gloria-22-cromato/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:33.184060+00:00",
+    "sha256": "7f7bc354d680ee9eab7ead50490af9cee0ce762d638df00bf5dbb0bfeca6fd9f",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-gloria22-cromato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-39-gloria-22-cromato.jpg",
+      "sha256": "40b3f7cc532c66a538368db7296e8adaeb895ae2a09b5ff8071ee3c42010c2d7",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-gloria22-plus",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Gloria-22-Plus_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-gloria-22-plus/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:34.332907+00:00",
+    "sha256": "c975dad5d4713167178e65ae0bcc3876ad3fdd3c8c57319578e21402a7df5663",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-gloria22-plus.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-38-gloria-22-plus.jpg",
+      "sha256": "cc112c21c8984111b205f8f0d871b2c791cecc3865c3148a5b6ec91b3943c8ce",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-katia-vxn-plus",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Katia-VXn-Plus_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/katia-vxn-plus/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:36.507526+00:00",
+    "sha256": "7d5d1463bb13674115a87c41ad8efed7d86b766efd44969a8296866316e76a32",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-katia-vxn-plus.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/900x900-lista-RADIATORI-Katia-VXn-Plus.jpg",
+      "sha256": "68e5f1a7ea05b0b15c7b28f3b454fc589f24811b4323ca5a1be1a63e72cef66b",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-laura-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Laura-inox-lucido_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-laura-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:37.706200+00:00",
+    "sha256": "44604d050c02fa68cf7eb9d80782fde4a5487e3ff68460ef47dab46dbc83574c",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-laura-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-80-laura-lucido-1.jpg",
+      "sha256": "94f8e3a3cd1cd57a009785a02f582f3f53d84c1c94af48fdd515afef1c87694f",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-laura-inox-satinato",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Laura-inox-satinato_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/laura-inox-lucido-satinato/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:38.448361+00:00",
+    "sha256": "852a206938b9f76b305e7c8d2d7ec1d5b9907f2ef494c2af33bd0de12683c38b",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-laura-inox-satinato.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/06/900x900-lista-RADIATORI-Laura-satinato.jpg",
+      "sha256": "cb930172ee6e5f20462c36c2e057f3ce77a067d4623dc3beb99e351d6bf6d1ef",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-laura-ottone-rame",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Laura-ottone-e-rame-antico-05-2025-R-31-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/laura-ottone/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:39.211803+00:00",
+    "sha256": "cd2bd1a7962cf373db6900ecb37b076a3f76f8b88550e2d5e25ee46bbee10f19",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-laura-ottone-rame.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2025/05/900x900-lista-RADIATORI-Laura-OTTONE_.jpg",
+      "sha256": "42e752b6a5498184192d35ca62cd013a202710925ac8a9cb7d57a3ede669464a",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-leila-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Leila-inox-lucido_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-leila-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:40.197403+00:00",
+    "sha256": "b9bf22f5975999c19f54040f25905c7137845bede1a61c58f9242041c19ff44a",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-leila-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-71-leila-lucido.jpg",
+      "sha256": "dbec669c751a11a4b9395460354e1ff0254d477dcc17d8b409b4ffcc670ee30a",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lucy18-plus",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Lucy-18-Plus_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lucy-18-plus/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:41.586133+00:00",
+    "sha256": "ea310de7bde9d2307e6138608e4a4f0c45f86ca5d85e9e81a3819992363c6811",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lucy18-plus.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-30-lucy-18-plus.jpg",
+      "sha256": "30a51efecf9cc370f7201b0983581a13c1c306650516540707ff2adb29295ce9",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-lucy25-plus",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Lucy-25-Plus_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-lucy-25-plus/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:42.589268+00:00",
+    "sha256": "5aaaf1ea90ffd9ff127160f6c2679ff30b547d8765038508059b8e6509e73293",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-lucy25-plus.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-34-lucy-25-plus.jpg",
+      "sha256": "b946b005976b93bf7935a08455bb71057ba251106416f295e7d7acaf205cb127",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-sandy-inox-lucido",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-scaldasalviette-Sandy-inox-lucido_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-scaldasalviette-sandy-inox-lucido/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:05:43.652545+00:00",
+    "sha256": "92cbbcdb998b4808c03fa7d1d8bd27b36fa6133209126d92c5ae0675282e7224",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-sandy-inox-lucido.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-Sandy.jpg",
+      "sha256": "7a98ce178c5f1b19b14e76271875732a15db4341ffdedd3893c4d94bf0d6224a",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-18-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-18-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-18-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:07.960800+00:00",
+    "sha256": "561f820b42ccd3cc686f7be3fe8bc5d9f8e7cc5b45876ba7b97f3cb8119e9de1",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-18-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-107-alice-18-or.jpg",
+      "sha256": "0d7ef244fe7be6ec7953fbccf03d170d396a03ff9985b77ad158cd165048d61c",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-18-tandem-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-Alice-18-Tandem-OR_R-04-2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-18-tandem-orizzontale/",
+    "documentRevision": "R-04-2026",
+    "retrievedAt": "2026-11-20T09:29:10.709305+00:00",
+    "sha256": "6198b33d96e995cf0679b4d1af658bd1968391794f31aebff9aa25c08721484c",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-18-tandem-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-110-alice-18-tandem-or.jpg",
+      "sha256": "00cac337219d72ce415937f3656fa799a21d904ff415abd0af0ae30a2beef309",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-18-tandem-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-Alice-18-Tandem-VT-_R-04-2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-18-tandem-verticale/",
+    "documentRevision": "R-04-2026",
+    "retrievedAt": "2026-11-20T09:29:14.103892+00:00",
+    "sha256": "414e01acfdd417062a5b2bd133bd808bdefa810db577224a525d5b10ec7cff7c",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-18-tandem-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-108-alice-18-tandem-vt.jpg",
+      "sha256": "7effd09d088c368b43812f16bfa9cb727136e444fa1a35ae69f8fbbead374aa2",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-18-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-18-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-18-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:17.324768+00:00",
+    "sha256": "0feeb229691fe6c828e38bc06e83096c3aaf5e57240108087e092a0512d1ef38",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-18-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-106-alice-18-vt.jpg",
+      "sha256": "da30ba695710d613429883cd8578af7e8b7978393461660f2011e82e8e0d045d",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-22-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-22-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:20.037047+00:00",
+    "sha256": "e0da472b2930013686cc95061fb2e1122674dc419fa509975dc5d4f2874868bc",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-22-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-112-alice-22-or.jpg",
+      "sha256": "d477223e3b52438da628629b57a9f7aa43e4145a4700ce96765804f668167a1f",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-22-tandem-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-Tandem-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-22-tandem-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:22.847436+00:00",
+    "sha256": "992ab84566ee8465b97890615b103428221dd1aa990e4c919f1306d871b83752",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-22-tandem-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-115-alice-22-tandem-or.jpg",
+      "sha256": "c48f3905ee20827d065be62176781f9ca0256d3270f598e141008e56a85e6c45",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-22-tandem-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-Tandem-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-22-tandem-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:26.137609+00:00",
+    "sha256": "77eb5cace6b64ef57a0813466a80125e7f3a40dd9a51ed618b84405c6c844f41",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-22-tandem-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-114-alice-22-tandem-vt.jpg",
+      "sha256": "6a323ac67347903f7e6d87d741dce904729a3f7af594ba5fb3adaffeb59048ec",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-22-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-22-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-22-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:29.923795+00:00",
+    "sha256": "1d608e570f722590f9f50e6a620986463a0fee8067c8c724865016735e263fa4",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-22-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-111-alice-22-vt.jpg",
+      "sha256": "a2b925e3f16776c367a27398382e8a6d55582ffc6af3c7031cbe29cc92138439",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-25-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-25-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:33.076451+00:00",
+    "sha256": "1e6c2e20ce20e443ff8e1aef2edd48f04a03c73d3d74bc5067209b6d28610859",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-25-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-117-alice-25-or-1.jpg",
+      "sha256": "ed328e532fc8ad48e5e2b65263a790ab49192a989ea6481668bc8572dcc168d5",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-25-tandem-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-Tandem-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-25-tandem-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:35.978552+00:00",
+    "sha256": "b80c06f43db22a52e3b1a9548b3d4fd053d60e62d0f157734aac2e6c08dd12fd",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-25-tandem-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-120-alice-25-tandem-or.jpg",
+      "sha256": "1b2ed437c99230c728c081a2c8c867e4f174a01016a9e6af89a9f97281cca8ef",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-25-tandem-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-Tandem-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-25-tandem-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:39.862533+00:00",
+    "sha256": "7008d1072bc4bfece1598bb53e967dc806d4ab5f33307f9e87a89fd8f7d146a5",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-25-tandem-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-118-alice-25-tandem-vt.jpg",
+      "sha256": "b5e9a642efa59e749c3741eb9f4ebe1f9ed6154f848484f5cc593506c42b70f9",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-alice-25-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Alice-25-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-alice-25-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:43.229386+00:00",
+    "sha256": "dba0915501d03e69911c7268c8a273db43d99cb8aeaaf7477a4c4f16601bc5c7",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-alice-25-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-116-alice-25-vt.jpg",
+      "sha256": "a7a41637db4a43f534b9db4b630f336fd22f4c88dbe55c6c19d29114d1e41868",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-doriana-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Doriana-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-doriana-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:45.587396+00:00",
+    "sha256": "a0c46881926f9bd51112e29d44b1e7f5da1af558e64f7d394337924b95cc2436",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-doriana-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-126-doriana-or.jpg",
+      "sha256": "42f82d43224408acbbb936526913c70006fe1a87e5bee973a8e0986667550b43",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-doriana-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Doriana-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-doriana-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:48.682824+00:00",
+    "sha256": "8298059469bad673f74d26dff83dbe5ed52a83f54745990edecd0b7118f136bb",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-doriana-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-125-doriana-vt.jpg",
+      "sha256": "0f3363362c2e9b7e0d627ed159ef7318a01c1e946b6d863cb943c8f5893daed2",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-giada-18-inox-lucido-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-lucido-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-giada-18-inox-lucido-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:50.641391+00:00",
+    "sha256": "0cad2b81f889cefba687483cdd4390c1e45d1fcb07dbfedd907b11cf9c06678c",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-giada-18-inox-lucido-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-84-giada-18-lucido-or.jpg",
+      "sha256": "b8781270b833670eb28e7a097aa781d4e399d6395222357267a926d1b53c46db",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-giada-18-inox-lucido-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-lucido-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-giada-18-inox-lucido-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:53.182050+00:00",
+    "sha256": "8d4dcfa2f8ac5a8eb3df3e9f85d3c671796a018065a23513fb6d494a8d1e9016",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-giada-18-inox-lucido-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-82-giada-18-lucido-vt.jpg",
+      "sha256": "b4cc07148a6bf6eae2a1b70e6afeac118989e2da5847868f081fcf23ecc5a19e",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-giada-18-inox-satinato-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-satinato-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-giada-18-inox-satinato-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:55.172787+00:00",
+    "sha256": "b711010d4a5b1573d0a53b60b41381fa44e81bb26b40efc9701e067d2a039675",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-giada-18-inox-satinato-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-85-giada-18-satinato-or.jpg",
+      "sha256": "da79e82a4c09b447638dd3b00c6e9f0f71e647593839516cb443ccabeef938c2",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-giada-18-inox-satinato-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Giada-18-inox-satinato-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-giada-18-inox-satinato-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:57.118089+00:00",
+    "sha256": "15f8e2a689c6623bfdec7970c4953eea3917ec6667e2057d16f3ebd0ae73f266",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-giada-18-inox-satinato-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-Giada-18-sat-vt.jpg",
+      "sha256": "18983e127e05822b4fc840499c57284ef6758f44ae85c5a655a3dc910c3e5e73",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-karin-vx-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Karin-VX-orizzontale_05-2025-1.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-karin-vx-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:29:59.246136+00:00",
+    "sha256": "4e29f1d0b1a6168ca232fbc31498afa7f7b755d36c6776cf8b0fcc388f2f51b0",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-karin-vx-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-102-karin-vx-or.jpg",
+      "sha256": "01a5333875276ad339a8be3dfe7974b6969ffce4086bfd8ae88814f69cb3ab2f",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-karin-vx-tandem-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Karin-VX-Tandem-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-karin-vx-tandem-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:30:01.755033+00:00",
+    "sha256": "772e893797be81b8183811cd9fe43f2f39d4efa277dbfc4acbb7a4e4e362f3ec",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-karin-vx-tandem-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-105-karin-tandem-or.jpg",
+      "sha256": "a378bdf4fa71de46db603ca29d3a3dd8abdde23d1df41a54591873adfafd688c",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-karin-vx-tandem-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_Scheda-tecnica-KARIN-VX-TANDEM-VT_R26.2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-karin-vx-tandem-verticale/",
+    "documentRevision": "R26.2026",
+    "retrievedAt": "2026-11-20T09:30:04.798152+00:00",
+    "sha256": "5594072a7976d2c6d64290a9b2da1f0f9765c8b43ed35b3bafdd4c892e564e96",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-karin-vx-tandem-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-103-karin-tandem-vt.jpg",
+      "sha256": "53df8718377d2544a284b4b03f94cb90b013517b6e6617808e48e1aa1be92445",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-karin-vx-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Karin-VX-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-karin-vx-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:30:08.226113+00:00",
+    "sha256": "aa610ba63a3ad04db8f22456a33fd4d3c969082822d583c63be4d98d81353db0",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-karin-vx-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-Karin-Vx.jpg",
+      "sha256": "d927decd360e1f267aeaaed12e8c73c67be8fabf62b347f780c48657d389b710",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-keira-tandem-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Keira-Tandem-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-keira-tandem-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:30:10.557888+00:00",
+    "sha256": "5c9875c55df2d73c06e72512598647e368e08a5e64b42c9675c3b23944725fe7",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-keira-tandem-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-99-keira-tandem.jpg",
+      "sha256": "4dc9e844a35e43ff58b1601697d5296019dc27481b3773d1436686414e8f3020",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-keira-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Keira-verticale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-keira-verticale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:30:13.098821+00:00",
+    "sha256": "72b92c94cfb390689d78d5ac349d4feb734d00975f523ceebd00b345609a4f12",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-keira-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-97-keira-vt.jpg",
+      "sha256": "68a64c78e6240b0f7c1778d2b5a0ea6a355a2544c0d47c75e8e6d99a71f88f0f",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-max",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Max-R-24-2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-rosy-max/",
+    "documentRevision": "R-24-2026",
+    "retrievedAt": "2026-11-20T09:30:14.696898+00:00",
+    "sha256": "9e4c04f6cde3be5c4253082218d3993a8777fe55643ab49a1281052c2c9ec670",
+    "pageCount": 3,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-max.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-92-rosy-max.jpg",
+      "sha256": "dbc1b9dfaa27a0a792664fca70d5577e7c5bc028883a002bb57f02bc4956263a",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-mirror",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Mirror_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-rosy-mirror/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:30:15.703489+00:00",
+    "sha256": "00b01c2c108b68d89f038d081c01429ddb75c520b7cd8689e62d6ad1418f749d",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-mirror.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-96-rosy-mirror.jpg",
+      "sha256": "1c7966b3e80ecc11cd59e19aebd1353b327b4dff7b480a79edb12c4724c386a3",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-tamara-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Tamara-orizzontale_05-2025.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-living-tamara-orizzontale/",
+    "documentRevision": "05-2025",
+    "retrievedAt": "2026-11-20T09:30:17.154394+00:00",
+    "sha256": "7024ccca15cc0e787d593163ef8010603b918f2feb835015ed385f0757faa4d2",
+    "pageCount": 4,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-tamara-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2022/10/900x900-lista-RADIATORI-129-tamara-or.jpg",
+      "sha256": "515e5443442fb1884b5b92163730d9e94f0f22b33067416a29a0e8aa04d7d60a",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-70-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Rosy-70-orizzontale_05.2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-rosy-70-orizzontale/",
+    "documentRevision": "05.2026",
+    "retrievedAt": "2026-11-20T09:30:18.677397+00:00",
+    "sha256": "255631b918b1d268d86c2bdfeceecc496b97e73b09655d7e502184836ecb054e",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-70-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-ROSY-70-OR.jpg",
+      "sha256": "ca17f31f163275c846acf1ac34c813cd4f0ffa7180908af769621163dfb53e12",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-70-tandem-orizzontale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari_TEC_Scheda-radiatore-Rosy-70-tandem-orizzontale_05.2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-rosy-70-tandem-orizzontale/",
+    "documentRevision": "05.2026",
+    "retrievedAt": "2026-11-20T09:30:20.050830+00:00",
+    "sha256": "e4b6065b5cc765a30ff478258da2d3c78377bdb241358b7245a99ee63f121be3",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-70-tandem-orizzontale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-ROSY-TANDEM-70-OR.jpg",
+      "sha256": "43bc3194a293ffafe670dbd4f1d2c2e9c62ce8233cc3c7ba2830d87beb407711",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-70-tandem-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari-Scheda-radiatore-Rosy-70-tandem-verticale-R-47-2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-rosy-70-tandem-verticale/",
+    "documentRevision": "R-47-2026",
+    "retrievedAt": "2026-11-20T09:30:21.172147+00:00",
+    "sha256": "30710dd4cf2eb968872f381e5b9fb8cccc800188f07a51baedacfb1b76f52813",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-70-tandem-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-ROSY-TANDEM-70-VT.jpg",
+      "sha256": "a6356777ae49341db299730ae43c967b4658dffc2cfdf62aafd979f7927066f9",
+      "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
+    }
+  },
+  {
+    "name": "cordivari-rosy-70-verticale",
+    "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/IT-Cordivari-Scheda-radiatore-Rosy-70-verticale-R-47-2026.pdf",
+    "publisherPage": "https://www.cordivari.it/prodotto/radiatore-rosy-70-verticale/",
+    "documentRevision": "R-47-2026",
+    "retrievedAt": "2026-11-20T09:30:22.457134+00:00",
+    "sha256": "e2618dda7a4ad11c07295dff384874a1789f82e4938aab5daa2f3f2cd54d4c5f",
+    "pageCount": 2,
+    "productPhoto": {
+      "localPath": "/catalog-assets/radiators/cordivari-rosy-70-verticale.jpg",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2026/06/900x900-lista-RDT-new-2026-ROSY-70-VT.jpg",
+      "sha256": "f1e784c040dc67c699197e2b69dcdef98128adfc5e30ce18419ae4d4b66f2237",
       "caption": "Fotografia ufficiale di famiglia; dimensioni, finitura e allacciamenti dipendono dal modello selezionato."
     }
   }

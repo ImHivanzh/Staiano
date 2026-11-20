@@ -17,9 +17,9 @@ import {
 const product = (id: string) => radiatorProducts.find((p) => p.id === id)!;
 
 describe("cataloghi radiatori aggiuntivi su schede originali", () => {
-  it("mantiene cataloghi storici e integra 829 varianti documentate", () => {
+  it("mantiene cataloghi storici e integra le varianti documentate", () => {
     expect(radiatorCatalogs.map((c) => c.products.length)).toEqual([
-      135, 19, 137, 473, 629, 63,
+      135, 19, 2776, 473, 629, 63,
     ]);
     for (const name of ["cordivari", "global"]) {
       const legacy = radiatorCatalogSchema.parse(
@@ -117,6 +117,60 @@ describe("cataloghi radiatori aggiuntivi su schede originali", () => {
     expect(radiatorWidth(arianna, 30)).toBe(1662);
     expect(arianna.elementOutputW).toBe(195.5);
     expect(arianna.commercialElementCounts[0]).toBe(6);
+  });
+
+  it("Rosy e Rosy Tandem: righe per elemento, conteggi e righe scartate della scheda", () => {
+    const rosy = product("cordivari-rosy-verticale-1500");
+    expect([rosy.pitchMm, rosy.elementOutputW, rosy.elementOutput30W, rosy.interaxisMm, rosy.depthMm]).toEqual([56, 96.5, 50.1, 1442, 55]);
+    expect([rosy.commercialElementCounts[0], rosy.commercialElementCounts.at(-1)]).toEqual([4, 32]);
+    expect(radiatorWidth(rosy, 12)).toBe(672);
+    const tandem = product("cordivari-rosy-tandem-verticale-1000");
+    expect([tandem.elementOutputW, tandem.depthMm, tandem.commercialElementCounts.at(-1)]).toEqual([99.7, 84, 18]);
+    expect(radiatorProducts.some((p) => p.id === "cordivari-rosy-tandem-verticale-558")).toBe(true);
+
+    const horizontal = product("cordivari-rosy-orizzontale-1000x392");
+    expect(horizontal.construction).toBe("fixed");
+    expect([horizontal.heightMm, horizontal.pitchMm, horizontal.elementOutputW, horizontal.elementOutput30W]).toEqual([392, 1000, 467, 248]);
+    expect(radiatorWidth(horizontal, 1)).toBe(1000);
+    // Rosy Tandem orizzontale 504×1800: la scheda stampa 1978 W nella tabella dettagliata e 1809 W in quella di resa, riga non importata.
+    expect(radiatorProducts.some((p) => p.id === "cordivari-rosy-tandem-orizzontale-1800x504")).toBe(false);
+    expect(radiatorProducts.some((p) => p.id === "cordivari-rosy-tandem-orizzontale-1900x504")).toBe(true);
+  });
+
+  it("scaldasalviette Cordivari a misura fissa: resa dell'intero radiatore, altezza per gruppo di righe", () => {
+    const belen = product("cordivari-belen-3551650000100");
+    expect([belen.heightMm, belen.pitchMm, belen.interaxisMm, belen.elementOutputW, belen.elementOutput30W, belen.exponentN]).toEqual([700, 400, 350, 258, 140, 1.1841]);
+    expect(belen.construction).toBe("fixed");
+    expect(belen.commercialElementCounts).toEqual([1]);
+    expect(radiatorWidth(belen, 1)).toBe(400);
+    // Elen 18 Wide: la larghezza (1200) precede l'altezza, stampata a parte nella cella unita.
+    const wide = product("cordivari-elen18-wide-inox-lucido-3551440130205");
+    expect([wide.heightMm, wide.pitchMm, wide.interaxisMm, wide.elementOutputW]).toEqual([400, 1200, 1170, 387]);
+    // Ottone e rame antico condividono i numeri ma sono due tabelle, quindi due famiglie.
+    expect(product("cordivari-laura-ottone-rame-3551570400007").family).toBe("Laura ottone");
+    expect(product("cordivari-laura-ottone-rame-3551570400013").family).toBe("Laura rame antico");
+    // Le varianti colore di Lisa 22/25 hanno la stessa tabella del bianco: nessun prodotto duplicato.
+    expect(radiatorProducts.filter((p) => p.family === "Lisa 25").length).toBe(42);
+    // Schede senza tabella leggibile (Kelly 5010, allacci centrali) non sono importate.
+    expect(radiatorProducts.some((p) => p.family.startsWith("Kelly 5010"))).toBe(false);
+    for (const p of radiatorProducts.filter((p) => p.id.startsWith("cordivari-") && p.geometryAccuracy === "schematic" && p.geometryNote?.includes("La scheda non riporta la profondità")))
+      expect(p.depthMm).toBeGreaterThan(0);
+  });
+
+  it("radiatori living Cordivari: offset di larghezza, orizzontali a misura fissa, righe incoerenti scartate", () => {
+    const alice = product("cordivari-alice-25-verticale-1000");
+    expect([alice.pitchMm, alice.widthAdditionMm, alice.interaxisMm, alice.elementOutputW, alice.depthMm]).toEqual([37, -9, 970, 49.9, 65]);
+    expect(radiatorWidth(alice, 10)).toBe(361);
+    expect(product("cordivari-doriana-verticale-1600").widthAdditionMm).toBe(9);
+    const rosy70 = product("cordivari-rosy-70-orizzontale-1500x912");
+    expect([rosy70.construction, rosy70.pitchMm, rosy70.heightMm, rosy70.elementOutputW, rosy70.elementOutput30W]).toEqual(["fixed", 1500, 912, 1444, null]);
+    expect(product("cordivari-tamara-orizzontale-1200x480").elementOutput30W).toBe(348);
+    expect(radiatorProducts.some((p) => p.id === "cordivari-rosy-mirror-1800x560")).toBe(true);
+    // Righe con valori contraddittori nella scheda (cifra in più nella resa, altezza assente dalla tabella) non importate.
+    expect(radiatorProducts.some((p) => p.id.startsWith("cordivari-alice-22-orizzontale-420x2500"))).toBe(false);
+    expect(radiatorProducts.some((p) => p.id === "cordivari-karin-vx-verticale-1000")).toBe(false);
+    // Rosy Picture, Pro/Frame/Baden (ventilati) e Kelly 5010 non fanno parte del catalogo idronico.
+    expect(radiatorProducts.some((p) => /rosy-picture|rosy-pro|frame-pro|baden|kelly/.test(p.id))).toBe(false);
   });
 
   it("ogni nuova variante risolve nello snapshot; foto locali con hash verificato", () => {

@@ -24,7 +24,11 @@ SOURCES = {
     "cordivari-tamara-tandem-vertical": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Vertical_N-8-202.pdf", "N-8-202", "https://www.cordivari.it/en/prodotto/tamara-tandem-vertical/"),
     "cordivari-tamara-tandem-horizontal": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Scheda-Tamara-Tandem-Horizontal_N-8-202.pdf", "N-8-202", "https://www.cordivari.it/en/prodotto/tamara-tandem-horizontal/"),
     "cordivari-arianna-tandem": ("https://www.cordivari.it/wp-content/uploads/2023/10/EN-Cordivari_TEC-Arianna-Tandem-R-24-2026.pdf", "R-24-2026", "https://www.cordivari.it/en/prodotto/arianna-tandem/"),
-    "zehnder-charleston": ("https://www.zehnder.it/download/e80c0bebc9654d1ea2faa5304a36fc4c", "Listino 06/2026", "https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-charleston-funzionamento-ad-acqua-calda"),
+    "cordivari-rosy-vertical": ("https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-verticale_05-2025.pdf", "05-2025", "https://www.cordivari.it/prodotto/radiatore-living-rosy-verticale/"),
+    "cordivari-rosy-horizontal": ("https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-orizzontale_05-2025.pdf", "05-2025", "https://www.cordivari.it/prodotto/radiatore-living-rosy-orizzontale/"),
+    "cordivari-rosy-tandem-vertical": ("https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Tandem-verticale_05-2025.pdf", "05-2025", "https://www.cordivari.it/prodotto/radiatore-living-rosy-tandem-verticale/"),
+    "cordivari-rosy-tandem-horizontal": ("https://www.cordivari.it/wp-content/uploads/2023/10/IT-Cordivari_TEC_Scheda-tecnica-radiatore-Rosy-Tandem-orizzontale_05-2025.pdf", "05-2025", "https://www.cordivari.it/prodotto/radiatore-living-rosy-tandem-orizzontale/"),
+    "zehnder-charleston": ("https://www.zehnder.it/download/e80c0bebc9654d1ea2faa5304a36fc4c", "Listino 06/2026","https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-charleston-funzionamento-ad-acqua-calda"),
     "zehnder-nova": ("https://www.zehnder.it/download/95c6f47bc56841ea875caa1cd429643e", "Listino 06/2026", "https://www.zehnder.it/it/radiatori-decorativi/radiatori/radiatori-idronici/zehnder-nova-funzionamento-ad-acqua-calda"),
     **{f"zehnder-{name}": (f"https://www.zehnder.it/download/{token}", "Listino Tecnico 06/2026", "https://www.climanext.net/brand/zehnder/") for name, token in {
         "kleo": "2add8fa6f23d4ca3aa0f01f67f70c8a1", "orbis": "40793b245fd84b70a3555976f7939880", "ax": "be80108b6d9845f1809d765587bc1254",
@@ -50,6 +54,10 @@ PHOTOS = {
     "cordivari-tamara-tandem-vertical": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-140.jpg",
     "cordivari-tamara-tandem-horizontal": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-142.jpg",
     "cordivari-arianna-tandem": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-133.jpg",
+    "cordivari-rosy-vertical": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-99-rosy-vt.jpg",
+    "cordivari-rosy-horizontal": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-100-rosy-or.jpg",
+    "cordivari-rosy-tandem-vertical": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-RADIATORI-101-rosy-tandem-vt.jpg",
+    "cordivari-rosy-tandem-horizontal": "https://www.cordivari.it/wp-content/uploads/2022/10/1280x900-gallery-RADIATORI-Rosy-tandem-or.jpg",
     "zehnder-charleston": "https://www.zehnder.it/fileadmin/_processed_/f/8/csm_6720_59683d6eef.png",
     "zehnder-nova": "https://www.zehnder.it/download/8e2be592419148e9987df35bdfc875b9",
     # Gamma images published by Climanext for the Zehnder series (same technical sheets as the PDFs).
@@ -57,6 +65,13 @@ PHOTOS = {
         "kleo": "kleo", "orbis": "orbis", "ax": "ax", "jetx": "jet-x", "arteplano": "arteplano", "metropolitan": "metropolitan",
         "toga": "toga", "excelsior": "excelsior"}.items()},
 }
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cordivari_towel_specs import SPECS
+from cordivari_living_specs import LIVING
+for spec in SPECS + LIVING:
+    SOURCES[spec["name"]] = (spec["sheet"], spec["revision"], spec["page"])
+    PHOTOS[spec["name"]] = spec["photo"]
 
 def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": "StaianoHVAC-CatalogImporter/0.1"})
