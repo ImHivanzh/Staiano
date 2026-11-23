@@ -27,6 +27,7 @@ try
         }
         finally { SU.SUTypedValueRelease(ref unitValue); }
         var totalFaces = 0;
+        var hiddenEdges = 0;
         var walls = 0;
         var wallChildGroups = 0;
         var logicalGroups = input.Meshes
@@ -70,6 +71,7 @@ try
                         offset += (nuint)(mesh.Vertices.Length / 3);
                     }
                     SU.Check(SU.SUEntitiesFill(entities, geometry, true));
+                    hiddenEdges += SU.HideCoplanarEdges(entities);
                 }
                 finally { SU.SUGeometryInputRelease(ref geometry); }
             }
@@ -102,6 +104,7 @@ try
                         finally { if (loop.Ptr != IntPtr.Zero) SU.SULoopInputRelease(ref loop); }
                     }
                     SU.Check(SU.SUEntitiesFill(targetEntities, geometry, true));
+                    hiddenEdges += SU.HideCoplanarEdges(targetEntities);
                 }
                 finally { SU.SUGeometryInputRelease(ref geometry); }
                 var material = MaterialFactory.Create(model, mesh.Color);
@@ -145,7 +148,7 @@ try
             SU.Check(SU.SUEntitiesGetNumGroups(entities, out var groups));
             SU.Check(SU.SUEntitiesGetNumImages(entities, out var images));
             if (groups != (nuint)logicalGroups.Length || images != (nuint)(input.Background == null ? 0 : 1)) throw new Exception("Verifica del modello SKP non superata.");
-            File.WriteAllText(args[2] + ".info.json", JsonSerializer.Serialize(new { groups = (ulong)groups, images = (ulong)images, faces = totalFaces, walls, wallChildGroups }));
+            File.WriteAllText(args[2] + ".info.json", JsonSerializer.Serialize(new { groups = (ulong)groups, images = (ulong)images, faces = totalFaces, hiddenEdges, walls, wallChildGroups }));
         }
         finally { if (verified.Ptr != IntPtr.Zero) SU.SUModelRelease(ref verified); }
     }
@@ -179,6 +182,39 @@ static class MaterialFactory
 static class SU
 {
     public static void Check(int result) { if (result != 0) throw new Exception("SketchUp API: " + result); }
+    [DllImport("SketchUpAPI")] public static extern int SUEntitiesGetNumEdges(Ref entities, [MarshalAs(UnmanagedType.I1)] bool standaloneOnly, out nuint count);
+    [DllImport("SketchUpAPI")] public static extern int SUEntitiesGetEdges(Ref entities, [MarshalAs(UnmanagedType.I1)] bool standaloneOnly, nuint len, [Out] Ref[] edges, out nuint count);
+    [DllImport("SketchUpAPI")] public static extern int SUEdgeGetNumFaces(Ref edge, out nuint count);
+    [DllImport("SketchUpAPI")] public static extern int SUEdgeGetFaces(Ref edge, nuint len, [Out] Ref[] faces, out nuint count);
+    [DllImport("SketchUpAPI")] public static extern int SUFaceGetNormal(Ref face, out Point normal);
+    [DllImport("SketchUpAPI")] public static extern int SUEdgeSetSoft(Ref edge, [MarshalAs(UnmanagedType.I1)] bool soft);
+    [DllImport("SketchUpAPI")] public static extern int SUEdgeSetSmooth(Ref edge, [MarshalAs(UnmanagedType.I1)] bool smooth);
+    [DllImport("SketchUpAPI")] public static extern Ref SUEdgeToDrawingElement(Ref edge);
+    [DllImport("SketchUpAPI")] public static extern int SUDrawingElementSetHidden(Ref element, [MarshalAs(UnmanagedType.I1)] bool hidden);
+    /// <summary>Le facce sono triangoli: la diagonale tra due triangoli complanari diventa un bordo morbido e nascosto, così il muro resta una superficie unica.</summary>
+    public static int HideCoplanarEdges(Ref entities)
+    {
+        Check(SUEntitiesGetNumEdges(entities, false, out var count));
+        if (count == 0) return 0;
+        var edges = new Ref[count];
+        Check(SUEntitiesGetEdges(entities, false, count, edges, out count));
+        var faces = new Ref[2];
+        var hidden = 0;
+        for (nuint i = 0; i < count; i++)
+        {
+            Check(SUEdgeGetNumFaces(edges[i], out var faceCount));
+            if (faceCount != 2) continue;
+            Check(SUEdgeGetFaces(edges[i], 2, faces, out _));
+            Check(SUFaceGetNormal(faces[0], out var a));
+            Check(SUFaceGetNormal(faces[1], out var b));
+            if (a.X * b.X + a.Y * b.Y + a.Z * b.Z < 0.999999) continue;
+            Check(SUEdgeSetSoft(edges[i], true));
+            Check(SUEdgeSetSmooth(edges[i], true));
+            Check(SUDrawingElementSetHidden(SUEdgeToDrawingElement(edges[i]), true));
+            hidden++;
+        }
+        return hidden;
+    }
     [DllImport("SketchUpAPI")] public static extern void SUInitialize();
     [DllImport("SketchUpAPI")] public static extern void SUTerminate();
     [DllImport("SketchUpAPI")] public static extern int SUModelCreate(ref Ref model);
