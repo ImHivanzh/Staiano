@@ -3,7 +3,7 @@ import { distance } from "./primitives";
 
 export type OpeningMeasurements = Pick<
   Project["openings"][number],
-  "type" | "offsetM" | "widthM" | "heightM" | "sillHeightM"
+  "type" | "offsetM" | "widthM" | "heightM" | "sillHeightM" | "hinge" | "swing"
 >;
 
 /** A measured opening; cosmetic render details do not change these dimensions. */
@@ -62,6 +62,9 @@ export function saveOpening(
     wallId,
     floorId: wall.floorId,
     sillHeightM: measurements.type === "door" ? 0 : base,
+    ...(measurements.type === "door"
+      ? {}
+      : { hinge: undefined, swing: undefined }),
   };
   return {
     ...project,

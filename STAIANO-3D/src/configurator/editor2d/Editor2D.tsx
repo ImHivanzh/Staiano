@@ -1521,7 +1521,9 @@ export function Editor2D({
                     />
                   </>
                 ) : (
-                  <>
+                  <g
+                    transform={`translate(${opening.hinge === "end" ? width : 0} 0) scale(${opening.hinge === "end" ? -1 : 1} ${opening.swing === "left" ? -1 : 1})`}
+                  >
                     <path
                       d={`M 0 0 L ${width} 0 A ${width} ${width} 0 0 1 0 ${width} Z`}
                       className="battente-pianta"
@@ -1536,7 +1538,7 @@ export function Editor2D({
                       strokeWidth={u * 2.2}
                       strokeLinecap="round"
                     />
-                  </>
+                  </g>
                 )}
               </g>
             );

@@ -395,6 +395,9 @@ export const projectSchema = z
           heightM: finite.positive(),
           type: z.enum(["door", "window"]),
           sillHeightM: finite.nonnegative().max(30).nullable().default(null),
+          /** Porte: lato della cerniera e verso di apertura guardando dall'inizio alla fine della parete. */
+          hinge: z.enum(["start", "end"]).optional(),
+          swing: z.enum(["left", "right"]).optional(),
         }),
       )
       .max(2000),

@@ -147,6 +147,8 @@ export function WallOpenings({
                   heightM: numberFromForm(form.get("height")),
                   sillHeightM:
                     type === "window" ? numberFromForm(form.get("sill")) : 0,
+                  hinge: form.get("hinge") === "end" ? "end" : "start",
+                  swing: form.get("swing") === "left" ? "left" : "right",
                 },
                 editing,
               ),
@@ -214,6 +216,34 @@ export function WallOpenings({
               required
               defaultValue={opening?.sillHeightM ?? 0.9}
             />
+          )}
+          {type === "door" && (
+            <>
+              <label className="campo">
+                <span>Cerniera</span>
+                <select
+                  key={`hinge-${formKey}`}
+                  aria-label="Lato cerniera porta"
+                  name="hinge"
+                  defaultValue={opening?.hinge ?? "start"}
+                >
+                  <option value="start">Inizio parete</option>
+                  <option value="end">Fine parete</option>
+                </select>
+              </label>
+              <label className="campo">
+                <span>Apertura verso</span>
+                <select
+                  key={`swing-${formKey}`}
+                  aria-label="Verso apertura porta"
+                  name="swing"
+                  defaultValue={opening?.swing ?? "right"}
+                >
+                  <option value="right">Destra (dall’inizio alla fine)</option>
+                  <option value="left">Sinistra (dall’inizio alla fine)</option>
+                </select>
+              </label>
+            </>
           )}
           <p className="nota">
             Misure iniziali suggerite: verifica prima di aggiungere.
