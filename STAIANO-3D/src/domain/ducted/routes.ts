@@ -2,7 +2,7 @@ import type { Duct, Plenum, Point, Project } from "@/schemas/project";
 import { Box3, Vector3 } from "three";
 import { newId } from "@/domain/project";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
-import { bodies, segmentBodyDistance, type Body } from "./duct-bodies";
+import { bodies, segmentBodyDistance, SOFT_HOSE_CONTACT_M, type Body } from "./duct-bodies";
 import {
   ceilingSurfaces,
   segmentHitsCeilingSurface,
@@ -335,7 +335,8 @@ function crossesBody(
       if (
         "triangles" in body
           ? segmentHitsCeilingSurface(a, b, radius, body)
-          : segmentBodyDistance(a, b, body) < (radius - 1e-5) ** 2
+          : segmentBodyDistance(a, b, body) <
+            (radius - 1e-5 - (endIds.includes(body.deviceId) ? SOFT_HOSE_CONTACT_M : 0)) ** 2
       )
         return true;
     }
@@ -561,7 +562,16 @@ function flexibleRouteTier(
         : { ...point, elevationM: inVoid(point.elevationM, point) };
     // Se la bocchetta sta molto più in basso, il tubo resta alla quota del vuoto e scende solo sull'ultimo tratto.
     const descends = to.elevationM < from.elevationM - 0.05;
-    const profiles: Array<"late" | "linear"> = descends ? ["late", "linear"] : ["linear"];
+    // Bocchetta a parete con controparete in una stanza con controsoffitto: il tubo poggia sul
+    // controsoffitto e scende solo nell'intercapedine, dove il controsoffitto non c'è.
+    const terminalRoom = floorRooms.find((room) => room.id === terminal.roomId);
+    const restLevel =
+      cavity && terminal.mounting === "wall" && terminalRoom?.ceilingHeightM != null
+        ? terminalRoom.ceilingHeightM + hoseRadius + 0.005
+        : null;
+    // Quote d'appoggio dalla più bassa: la curva che scende nell'intercapedine sfiora il bordo del pannello.
+    const restProfiles = restLevel === null ? [] : [0, 0.025, 0.05, 0.08].map((extra) => `rest:${restLevel + extra}`);
+    const profiles: string[] = descends ? [...restProfiles, "late", "linear"] : ["linear"];
     const lateDescent = (route: Point[]): RoutePoint[] => {
       const high = Math.max(from.elevationM, to.elevationM);
       const count = route.length;
@@ -622,7 +632,15 @@ function flexibleRouteTier(
             leadInVoid(from, sourceSide),
             ...(profile === "late"
               ? lateDescent(route)
-              : route.map((point, i) => ({
+              : profile.startsWith("rest:")
+                ? route.map((point) => ({
+                    ...point,
+                    elevationM: inVoid(
+                      Math.max(Number(profile.slice(5)), from.elevationM),
+                      point,
+                    ),
+                  }))
+                : route.map((point, i) => ({
                   ...point,
                   elevationM: inVoid(
                     from.elevationM +

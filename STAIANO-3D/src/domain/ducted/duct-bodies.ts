@@ -324,6 +324,9 @@ export function bodies(
   return result;
 }
 
+/** Il flessibile è morbido: contro la parete della bocchetta può schiacciarsi di questo tanto (pannello in cartongesso da 12,5 mm). */
+export const SOFT_HOSE_CONTACT_M = 0.015;
+
 /** Exact segment-to-box distance: minimise each quadratic interval between face crossings. */
 export function segmentBodyDistance(a: Vector3, b: Vector3, body: Body) {
   const { half } = body;

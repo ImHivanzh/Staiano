@@ -683,3 +683,31 @@ it("accepts soft hoses that touch or press against each other, but not one whose
   b.points = [point(1, 2.05), point(9, 2.05)];
   expect(findDuctCollisions(p, [a, b]).get(a.id)?.withIds).toContain(b.id);
 });
+
+it("lascia schiacciare il flessibile di 1,5 cm contro la parete della propria bocchetta, non oltre", () => {
+  const p = fixture(),
+    wall = p.walls[0];
+  wall.drywall = { roomId: p.rooms[0].id, offsetM: 0.3 };
+  const cavity = drywallGeometry(p, wall)!;
+  const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  });
+  const start = mid(cavity.front.start, cavity.back.start),
+    end = mid(cavity.front.end, cavity.back.end);
+  const hitAt = (shift: number, ownWall: boolean) => {
+    const path = hose(p, "hose", [
+      point(start.x + cavity.normal.x * shift + (end.x - start.x) * 0.2, start.y + cavity.normal.y * shift + (end.y - start.y) * 0.2, 1.2),
+      point(start.x + cavity.normal.x * shift + (end.x - start.x) * 0.8, start.y + cavity.normal.y * shift + (end.y - start.y) * 0.8, 1.2),
+    ]);
+    path.radiusM = 0.05;
+    path.diameterMm = 100;
+    path.endIds = ownWall ? [wall.id] : [];
+    return findDuctCollisions(p, [path]).size > 0;
+  };
+  let first = 0;
+  while (!hitAt(first, false) && first < 0.4) first += 0.001;
+  expect(first).toBeLessThan(0.4);
+  expect(hitAt(first + 0.01, true)).toBe(false);
+  expect(hitAt(first + 0.03, true)).toBe(true);
+});

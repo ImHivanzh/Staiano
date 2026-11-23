@@ -2,7 +2,12 @@ import { Box3, Quaternion, Vector3 } from "three";
 import type { Duct, Project } from "@/schemas/project";
 import { airConnectionRoutes, ductRoute, type RoutePoint } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
-import { bodies, segmentBodyDistance, segmentDistance } from "./duct-bodies";
+import {
+  bodies,
+  segmentBodyDistance,
+  segmentDistance,
+  SOFT_HOSE_CONTACT_M,
+} from "./duct-bodies";
 import { machinePlenum } from "./placement";
 import { terminalPlenum } from "./attached-plenums";
 import { pointInPolygon } from "../geometry/primitives";
@@ -292,7 +297,11 @@ export function findDuctCollisions(
         if (
           "triangles" in body
             ? segmentHitsCeilingSurface(a, b, radius, body)
-            : segmentBodyDistance(a, b, body) < (radius - 1e-5) ** 2
+            : segmentBodyDistance(a, b, body) <
+              (radius -
+                1e-5 -
+                (path.endIds.includes(body.deviceId) ? SOFT_HOSE_CONTACT_M : 0)) **
+                2
         ) {
           hit(path, body.deviceId, a, body.label);
           break;
