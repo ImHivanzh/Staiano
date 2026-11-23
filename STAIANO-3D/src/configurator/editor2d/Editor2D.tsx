@@ -17,7 +17,7 @@ import {
 } from "react";
 import type { Point, Project, Selection } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
-import { addWall, moveWall } from "@/domain/project";
+import { addWall, moveWall, offsetClosedChainOutward } from "@/domain/project";
 import {
   addPillarFromSegment,
   structuralSnapSegments,
@@ -269,7 +269,8 @@ export function Editor2D({
     drag = useRef<Drag | null>(null);
   const [view, setView] = useState<View>({ x: -2, y: -2, w: 14, h: 10 });
   const [anchor, setAnchor] = useState<Point | null>(null),
-    [chainStart, setChainStart] = useState<Point | null>(null);
+    [chainStart, setChainStart] = useState<Point | null>(null),
+    chainWallIds = useRef<string[]>([]);
   const [curveEnd, setCurveEnd] = useState<Point | null>(null);
   const [cursor, setCursor] = useState<{ point: Point; kind: string } | null>(
       null,
@@ -612,6 +613,7 @@ export function Editor2D({
     }
     const hit = target(e).point;
     if (!anchor) {
+      chainWallIds.current = [];
       setAnchor(hit);
       setChainStart(hit);
       setMeasure(null);
@@ -662,7 +664,14 @@ export function Editor2D({
     if (!anchor || distance(anchor, end) < 0.05) return;
     if (drawKind !== "wall") {
       commit((p) =>
-        addPillarFromSegment(p, activeFloorId, drawKind, anchor, end, sectionMm),
+        addPillarFromSegment(
+          p,
+          activeFloorId,
+          drawKind,
+          anchor,
+          end,
+          sectionMm,
+        ),
       );
       if (useProjectStore.getState().error) return;
       // Le travi si concatenano come i muri; il pilastro riparte dal clic successivo.
@@ -678,7 +687,13 @@ export function Editor2D({
     }
     commit((p) => addWall(p, activeFloorId, anchor, end));
     if (useProjectStore.getState().error) return;
+    const added = useProjectStore.getState().project?.walls.at(-1)?.id;
+    if (added) chainWallIds.current.push(added);
     if (chainStart && samePoint(end, chainStart)) {
+      // La linea tracciata è la faccia interna: a catena chiusa il muro cresce verso l'esterno.
+      const ids = chainWallIds.current;
+      chainWallIds.current = [];
+      commit((p) => offsetClosedChainOutward(p, ids));
       setAnchor(null);
       setChainStart(null);
     } else setAnchor(end);

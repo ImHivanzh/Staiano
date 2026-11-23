@@ -3,6 +3,7 @@ import type { Point } from "@/schemas/project";
 import type { PlanAnalysis } from "@/domain/geometry/plan-analysis";
 import { reconstructionSchema } from "./reconstruction-schema";
 import { reconstructPlan2D } from "@/domain/geometry/automatic-plan";
+import { withMeasuredThickness } from "@/domain/geometry/ink-thickness";
 import {
   clipPlanSegment,
   consolidateWallCandidates,
@@ -269,7 +270,12 @@ export async function analyzePlan(
       const output = await response.json();
       if (!response.ok)
         throw Error(output.message ?? "Ricostruzione 2D non riuscita.");
-      result = reconstructPlan2D(reconstructionSchema.parse(output), result);
+      result = withMeasuredThickness(
+        reconstructPlan2D(reconstructionSchema.parse(output), result),
+        context.getImageData(0, 0, canvas.width, canvas.height).data,
+        canvas.width,
+        canvas.height,
+      );
     }
   } catch {
     signal?.throwIfAborted();

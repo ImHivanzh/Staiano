@@ -577,7 +577,7 @@ export function PlanImportWizard({
       setError(e instanceof Error ? e.message : "Misura non valida.");
     }
   }
-  function finish() {
+  function finish(backgroundOnly = false) {
     if (!plan) return;
     try {
       const result = preparePlanImport(plan, {
@@ -585,7 +585,7 @@ export function PlanImportWizard({
         excludedIds: excluded,
         metersPerUnit: scale,
         thicknessM: numberFromForm(thickness),
-        convertGeometry: convert,
+        convertGeometry: convert && !backgroundOnly,
         origin: { x: numberFromForm(originX), y: numberFromForm(originY) },
       });
       onImport(result);
@@ -605,7 +605,7 @@ export function PlanImportWizard({
     if (convert && selected.length === 0)
       missing.push("seleziona almeno un muro (passo 3)");
     if (convert && selected.length > 0 && !axisConfirmed)
-      missing.push("conferma che le linee scelte sono assi dei muri (passo 3)");
+      missing.push("conferma che le linee scelte sono muri");
     if (!plan.background && !convert)
       missing.push("attiva «Converti geometrie selezionate in muri» (passo 3)");
   }
@@ -638,6 +638,25 @@ export function PlanImportWizard({
           ? `Per importare: ${missing.join(" · ")}.`
           : "Tutto pronto: puoi importare."}
       </p>
+      {convert && selected.length > 0 && !axisConfirmed && (
+        <button
+          type="button"
+          className="bottone"
+          onClick={() => setAxisConfirmed(true)}
+        >
+          Confermo: sono muri
+        </button>
+      )}
+      {convert && plan.background && scaleOk && !loading && (
+        <button
+          type="button"
+          className="bottone"
+          title="Scarta muri e stanze riconosciuti e importa solo l’immagine in scala"
+          onClick={() => finish(true)}
+        >
+          Solo planimetria calibrata
+        </button>
+      )}
       <button type="button" className="bottone tenue" onClick={onClose}>
         Annulla
       </button>
@@ -646,7 +665,7 @@ export function PlanImportWizard({
         className={`bottone ${styles.primary}`}
         disabled={missing.length > 0}
         aria-describedby="import-missing"
-        onClick={finish}
+        onClick={() => finish()}
       >
         {convert
           ? plan.analysis?.reconstructed
