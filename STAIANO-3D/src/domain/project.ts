@@ -1,3 +1,4 @@
+import { weldWalls } from "./geometry/weld-walls";
 import type { Point, Project, Room, Wall } from "@/schemas/project";
 import { projectSchema, CURRENT_SCHEMA_VERSION } from "@/schemas/project";
 import {
@@ -120,7 +121,7 @@ export function clearProjectSystems(project: Project): Project {
   };
 }
 export function recomputeProject(project: Project): Project {
-  const p = structuredClone(project);
+  const p = structuredClone(weldWalls(project));
   // Ogni ventilconvettore lavora al punto di massima potenza pubblicata, anche
   // se il progetto salvato ricordava una velocità inferiore.
   for (const unit of p.fanCoils ?? []) {

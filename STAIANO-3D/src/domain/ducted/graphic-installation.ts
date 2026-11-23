@@ -35,21 +35,31 @@ export function placeDuctedDraft(
   const installation = project.installations.find(
     (item) => item.id === installationId,
   );
+  const generic =
+    "Scegli un punto in un ambiente valido dell’impianto con scala verificata.";
+  if (!room || installation?.type !== "ducted") throw new Error(generic);
+  // Dice quale condizione manca: il messaggio unico non permetteva di capirlo.
+  if (room.geometryStatus !== "closed")
+    throw new Error(
+      `${room.name || "L’ambiente"} non è chiuso: richiudi i muri del perimetro prima di posizionare gli apparecchi.`,
+    );
+  if (!project.floors.find((item) => item.id === room.floorId)?.scaleVerified)
+    throw new Error(
+      "Verifica la scala della planimetria prima di posizionare gli apparecchi.",
+    );
   if (
-    !room ||
-    installation?.type !== "ducted" ||
-    // La macchina può stare anche in una stanza non servita o non climatizzata.
-    (kind === "terminal" &&
-      (!installation.roomIds.includes(roomId) || room.conditioningExclusion)) ||
-    room.geometryStatus !== "closed" ||
-    !Number.isFinite(point.x) ||
-    !Number.isFinite(point.y) ||
-    !pointInPolygon(point, room.polygon) ||
-    !project.floors.find((item) => item.id === room.floorId)?.scaleVerified
+    kind === "terminal" &&
+    (!installation.roomIds.includes(roomId) || room.conditioningExclusion)
   )
     throw new Error(
-      "Scegli un punto in un ambiente valido dell’impianto con scala verificata.",
+      `${room.name || "L’ambiente"} non è servito da questo impianto: aggiungilo alle stanze servite o escludilo dalla climatizzazione.`,
     );
+  if (
+    !Number.isFinite(point.x) ||
+    !Number.isFinite(point.y) ||
+    !pointInPolygon(point, room.polygon)
+  )
+    throw new Error(generic);
   return {
     ...project,
     ductedDrafts: [
@@ -98,10 +108,10 @@ export function moveDuctedDraft(
     project.installations.some(
       (item) => item.id === draft.installationId && item.type === "ducted",
     )
-    ? assignInstallationRooms(project, draft.installationId, "ducted", [
-        room.id,
-      ])
-    : project;
+      ? assignInstallationRooms(project, draft.installationId, "ducted", [
+          room.id,
+        ])
+      : project;
   return {
     ...assigned,
     ductedDrafts: assigned.ductedDrafts?.map((item) =>
