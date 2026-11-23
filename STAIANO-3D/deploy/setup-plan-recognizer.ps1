@@ -2,8 +2,9 @@ param([Parameter(Mandatory=$true)][string]$Python)
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 $taskPython = (Get-Command $Python).Source
-$taskVersion = & $taskPython -c 'import sys; print("%d.%d" % sys.version_info[:2])'
-if ($taskVersion -ne '3.12') { throw 'Il riconoscitore richiede Python 3.12.' }
+# Nessuna virgoletta doppia nel codice Python: Windows PowerShell 5.1 le toglie passando gli argomenti a un exe nativo.
+$taskVersion = & $taskPython -c 'import sys; print(sys.version_info[0] * 100 + sys.version_info[1])'
+if ("$taskVersion".Trim() -ne '312') { throw 'Il riconoscitore richiede Python 3.12.' }
 $taskCache = Join-Path $taskRoot '.cache\floorplan-ai'
 New-Item -ItemType Directory -Path $taskCache -Force | Out-Null
 # Windows PowerShell 5.1: TLS 1.2 non è sempre attivo e la barra di avanzamento rende i download enormi lentissimi.

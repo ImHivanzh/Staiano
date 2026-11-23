@@ -54,3 +54,11 @@ it.skipIf(process.platform !== "win32")(
     });
   },
 );
+
+it("lo script non passa virgolette doppie a python -c (Windows PowerShell 5.1 le toglie)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile("deploy/setup-plan-recognizer.ps1", "utf8");
+  const calls = script.split(/\r?\n/).filter((line) => /\s-c\s/.test(line));
+  expect(calls.length).toBeGreaterThan(0);
+  for (const line of calls) expect(line).not.toMatch(/-c\s+'[^']*"/);
+});

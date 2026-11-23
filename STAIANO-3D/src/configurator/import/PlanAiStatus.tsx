@@ -41,6 +41,7 @@ function PlanAiStatusOn({
   const [status, setStatus] = useState<{
       state: string;
       message: string;
+      pythonMissing?: boolean;
     } | null>(null),
     [model, setModel] = useState<boolean | null>(null),
     [loading, setLoading] = useState(false),
@@ -136,7 +137,7 @@ function PlanAiStatusOn({
     }
   }
   const needsPython =
-    status?.state !== "preparing" && /Python 3\.12/.test(status?.message ?? "");
+    status?.state !== "preparing" && status?.pythonMissing === true;
   const manualNeeded = status?.state === "unavailable" || needsPython;
   return (
     <>

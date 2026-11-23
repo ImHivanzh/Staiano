@@ -66,6 +66,8 @@ type Setup = {
   message: string;
   since: number;
   phase?: "python";
+  /** Vero solo se `py -3.12` non trova davvero Python 3.12 (non per un errore qualsiasi dello script). */
+  pythonMissing?: boolean;
 };
 let setup: Setup | null = null;
 export const setupState = () => setup;
@@ -106,7 +108,12 @@ export function installPython312() {
   child.stdout.on("data", collect);
   child.stderr.on("data", collect);
   const fail = (message: string) =>
-    (setup = { state: "error", since: Date.now(), message });
+    (setup = {
+      state: "error",
+      since: Date.now(),
+      message,
+      pythonMissing: true,
+    });
   child.once("error", () =>
     fail(
       "winget non è disponibile sul server: installa Python 3.12 a mano da python.org e premi Verifica AI.",
@@ -178,6 +185,7 @@ export async function prepareRecognizer(
     setup = {
       state: "error",
       since: Date.now(),
+      pythonMissing: true,
       message:
         "Python 3.12 non trovato sul server: installalo con «winget install -e --id Python.Python.3.12» e premi Verifica AI, la preparazione parte da sola.",
     };

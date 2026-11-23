@@ -29,6 +29,7 @@ type AiStatus = {
     | "error";
   message: string;
   device?: "cuda" | "cpu";
+  pythonMissing?: boolean;
 };
 let checking: Promise<AiStatus> | null = null;
 function stopRecognizer(child: ChildProcess) {
@@ -65,6 +66,7 @@ export async function recognitionAiStatus(check = false): Promise<AiStatus> {
       message:
         setup?.message ??
         "Ricostruzione avanzata non configurata su questo server. Il riconoscimento nel browser resta disponibile.",
+      pythonMissing: setup?.pythonMissing === true,
     };
   if (busy)
     return {
