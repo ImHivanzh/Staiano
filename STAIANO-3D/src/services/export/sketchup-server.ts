@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { nativeDwgRuntime } from "@/services/import/dwg-native";
+import { mergeCoplanarTriangles } from "./sketchup-faces";
 import { MAX_SKETCHUP_BYTES, sketchupModelSchema } from "./sketchup-schema";
 
 let busy = false;
@@ -122,7 +123,14 @@ export async function exportSketchup(input: unknown) {
       output = path.join(work, "model.skp");
     await writeFile(
       source,
-      JSON.stringify({ name: model.name, meshes: model.meshes, background }),
+      JSON.stringify({
+        name: model.name,
+        meshes: model.meshes.map(({ vertices, ...mesh }) => ({
+          ...mesh,
+          ...mergeCoplanarTriangles(vertices),
+        })),
+        background,
+      }),
     );
     await new Promise<void>((resolve, reject) => {
       const child = spawn(

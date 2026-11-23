@@ -27,7 +27,6 @@ try
         }
         finally { SU.SUTypedValueRelease(ref unitValue); }
         var totalFaces = 0;
-        var hiddenEdges = 0;
         var walls = 0;
         var wallChildGroups = 0;
         var logicalGroups = input.Meshes
@@ -46,32 +45,15 @@ try
                 var geometry = new Ref(); SU.Check(SU.SUGeometryInputCreate(ref geometry));
                 try
                 {
-                    var points = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Vertices.Length / 3)
-                        .Select(i => new Point(mesh.Vertices[i * 3] / 0.0254, mesh.Vertices[i * 3 + 1] / 0.0254, mesh.Vertices[i * 3 + 2] / 0.0254)))
-                        .ToArray();
+                    var points = meshes.SelectMany(mesh => SU.ToPoints(mesh.Points)).ToArray();
                     SU.Check(SU.SUGeometryInputSetVertices(geometry, (nuint)points.Length, points));
                     nuint offset = 0;
                     foreach (var mesh in meshes)
                     {
-                        var material = MaterialFactory.Create(model, mesh.Color);
-                        for (nuint i = 0; i < (nuint)(mesh.Vertices.Length / 3); i += 3)
-                        {
-                            var loop = new Ref(); SU.Check(SU.SULoopInputCreate(ref loop));
-                            try
-                            {
-                                for (nuint j = 0; j < 3; j++) SU.Check(SU.SULoopInputAddVertexIndex(loop, offset + i + j));
-                                SU.Check(SU.SUGeometryInputAddFace(geometry, ref loop, out var face));
-                                var materialInput = new MaterialInput { Material = material };
-                                SU.Check(SU.SUGeometryInputFaceSetFrontMaterial(geometry, face, ref materialInput));
-                                SU.Check(SU.SUGeometryInputFaceSetBackMaterial(geometry, face, ref materialInput));
-                                totalFaces++;
-                            }
-                            finally { if (loop.Ptr != IntPtr.Zero) SU.SULoopInputRelease(ref loop); }
-                        }
-                        offset += (nuint)(mesh.Vertices.Length / 3);
+                        totalFaces += SU.AddFaces(geometry, mesh, offset, MaterialFactory.Create(model, mesh.Color));
+                        offset += (nuint)(mesh.Points.Length / 3);
                     }
                     SU.Check(SU.SUEntitiesFill(entities, geometry, true));
-                    hiddenEdges += SU.HideCoplanarEdges(entities);
                 }
                 finally { SU.SUGeometryInputRelease(ref geometry); }
             }
@@ -90,21 +72,10 @@ try
                 var geometry = new Ref(); SU.Check(SU.SUGeometryInputCreate(ref geometry));
                 try
                 {
-                    var points = Enumerable.Range(0, mesh.Vertices.Length / 3).Select(i => new Point(mesh.Vertices[i * 3] / 0.0254, mesh.Vertices[i * 3 + 1] / 0.0254, mesh.Vertices[i * 3 + 2] / 0.0254)).ToArray();
+                    var points = SU.ToPoints(mesh.Points);
                     SU.Check(SU.SUGeometryInputSetVertices(geometry, (nuint)points.Length, points));
-                    for (nuint i = 0; i < (nuint)points.Length; i += 3)
-                    {
-                        var loop = new Ref(); SU.Check(SU.SULoopInputCreate(ref loop));
-                        try
-                        {
-                            for (nuint j = 0; j < 3; j++) SU.Check(SU.SULoopInputAddVertexIndex(loop, i + j));
-                            SU.Check(SU.SUGeometryInputAddFace(geometry, ref loop, out _));
-                            totalFaces++;
-                        }
-                        finally { if (loop.Ptr != IntPtr.Zero) SU.SULoopInputRelease(ref loop); }
-                    }
+                    totalFaces += SU.AddFaces(geometry, mesh, 0, null);
                     SU.Check(SU.SUEntitiesFill(targetEntities, geometry, true));
-                    hiddenEdges += SU.HideCoplanarEdges(targetEntities);
                 }
                 finally { SU.SUGeometryInputRelease(ref geometry); }
                 var material = MaterialFactory.Create(model, mesh.Color);
@@ -148,7 +119,7 @@ try
             SU.Check(SU.SUEntitiesGetNumGroups(entities, out var groups));
             SU.Check(SU.SUEntitiesGetNumImages(entities, out var images));
             if (groups != (nuint)logicalGroups.Length || images != (nuint)(input.Background == null ? 0 : 1)) throw new Exception("Verifica del modello SKP non superata.");
-            File.WriteAllText(args[2] + ".info.json", JsonSerializer.Serialize(new { groups = (ulong)groups, images = (ulong)images, faces = totalFaces, hiddenEdges, walls, wallChildGroups }));
+            File.WriteAllText(args[2] + ".info.json", JsonSerializer.Serialize(new { groups = (ulong)groups, images = (ulong)images, faces = totalFaces, savedFaces = SU.CountFaces(entities), walls, wallChildGroups }));
         }
         finally { if (verified.Ptr != IntPtr.Zero) SU.SUModelRelease(ref verified); }
     }
@@ -158,7 +129,8 @@ try
 catch (Exception error) { Console.Error.WriteLine("Esportazione SketchUp non riuscita: " + error.Message); return 1; }
 
 record ModelData(string Name, MeshData[] Meshes, BackgroundData? Background);
-record MeshData(string Name, double[] Vertices, int[] Color, string? GroupId = null);
+/// <summary>Faces: ogni faccia è un elenco di anelli (il primo è il contorno, gli altri fori) di indici in Points (metri, xyz).</summary>
+record MeshData(string Name, double[] Points, int[][][] Faces, int[] Color, string? GroupId = null);
 record BackgroundData(string File, double WidthM, double HeightM, double X, double Y);
 [StructLayout(LayoutKind.Sequential)] struct Ref { public IntPtr Ptr; }
 [StructLayout(LayoutKind.Sequential)] struct Point(double x, double y, double z) { public double X = x, Y = y, Z = z; }
@@ -182,39 +154,47 @@ static class MaterialFactory
 static class SU
 {
     public static void Check(int result) { if (result != 0) throw new Exception("SketchUp API: " + result); }
-    [DllImport("SketchUpAPI")] public static extern int SUEntitiesGetNumEdges(Ref entities, [MarshalAs(UnmanagedType.I1)] bool standaloneOnly, out nuint count);
-    [DllImport("SketchUpAPI")] public static extern int SUEntitiesGetEdges(Ref entities, [MarshalAs(UnmanagedType.I1)] bool standaloneOnly, nuint len, [Out] Ref[] edges, out nuint count);
-    [DllImport("SketchUpAPI")] public static extern int SUEdgeGetNumFaces(Ref edge, out nuint count);
-    [DllImport("SketchUpAPI")] public static extern int SUEdgeGetFaces(Ref edge, nuint len, [Out] Ref[] faces, out nuint count);
-    [DllImport("SketchUpAPI")] public static extern int SUFaceGetNormal(Ref face, out Point normal);
-    [DllImport("SketchUpAPI")] public static extern int SUEdgeSetSoft(Ref edge, [MarshalAs(UnmanagedType.I1)] bool soft);
-    [DllImport("SketchUpAPI")] public static extern int SUEdgeSetSmooth(Ref edge, [MarshalAs(UnmanagedType.I1)] bool smooth);
-    [DllImport("SketchUpAPI")] public static extern Ref SUEdgeToDrawingElement(Ref edge);
-    [DllImport("SketchUpAPI")] public static extern int SUDrawingElementSetHidden(Ref element, [MarshalAs(UnmanagedType.I1)] bool hidden);
-    /// <summary>Le facce sono triangoli: la diagonale tra due triangoli complanari diventa un bordo morbido e nascosto, così il muro resta una superficie unica.</summary>
-    public static int HideCoplanarEdges(Ref entities)
+    public static Point[] ToPoints(double[] meters) => Enumerable.Range(0, meters.Length / 3).Select(i => new Point(meters[i * 3] / 0.0254, meters[i * 3 + 1] / 0.0254, meters[i * 3 + 2] / 0.0254)).ToArray();
+    static Ref Loop(int[] indices, nuint offset)
     {
-        Check(SUEntitiesGetNumEdges(entities, false, out var count));
-        if (count == 0) return 0;
-        var edges = new Ref[count];
-        Check(SUEntitiesGetEdges(entities, false, count, edges, out count));
-        var faces = new Ref[2];
-        var hidden = 0;
-        for (nuint i = 0; i < count; i++)
-        {
-            Check(SUEdgeGetNumFaces(edges[i], out var faceCount));
-            if (faceCount != 2) continue;
-            Check(SUEdgeGetFaces(edges[i], 2, faces, out _));
-            Check(SUFaceGetNormal(faces[0], out var a));
-            Check(SUFaceGetNormal(faces[1], out var b));
-            if (a.X * b.X + a.Y * b.Y + a.Z * b.Z < 0.999999) continue;
-            Check(SUEdgeSetSoft(edges[i], true));
-            Check(SUEdgeSetSmooth(edges[i], true));
-            Check(SUDrawingElementSetHidden(SUEdgeToDrawingElement(edges[i]), true));
-            hidden++;
-        }
-        return hidden;
+        var loop = new Ref(); Check(SULoopInputCreate(ref loop));
+        foreach (var index in indices) Check(SULoopInputAddVertexIndex(loop, offset + (nuint)index));
+        return loop;
     }
+    /// <summary>Aggiunge facce piane vere (contorno + fori): niente bordi lisci o morbidi, altrimenti SketchUp le tratta da superfici curve e blocca Push/Pull.</summary>
+    public static int AddFaces(Ref geometry, MeshData mesh, nuint offset, Ref? material)
+    {
+        foreach (var face in mesh.Faces)
+        {
+            var outer = Loop(face[0], offset);
+            Check(SUGeometryInputAddFace(geometry, ref outer, out var index));
+            foreach (var hole in face.Skip(1))
+            {
+                var inner = Loop(hole, offset);
+                Check(SUGeometryInputFaceAddInnerLoop(geometry, index, ref inner));
+            }
+            if (material is not { } m) continue;
+            var input = new MaterialInput { Material = m };
+            Check(SUGeometryInputFaceSetFrontMaterial(geometry, index, ref input));
+            Check(SUGeometryInputFaceSetBackMaterial(geometry, index, ref input));
+        }
+        return mesh.Faces.Length;
+    }
+    /// <summary>Facce realmente presenti nel modello salvato (gruppi inclusi): se SketchUp scarta una faccia non piana, il numero è inferiore a quello inviato.</summary>
+    public static int CountFaces(Ref entities)
+    {
+        Check(SUEntitiesGetNumFaces(entities, out var faces));
+        Check(SUEntitiesGetNumGroups(entities, out var count));
+        var total = (int)faces;
+        if (count == 0) return total;
+        var groups = new Ref[count];
+        Check(SUEntitiesGetGroups(entities, count, groups, out count));
+        foreach (var group in groups) { Check(SUGroupGetEntities(group, out var inner)); total += CountFaces(inner); }
+        return total;
+    }
+    [DllImport("SketchUpAPI")] public static extern int SUEntitiesGetNumFaces(Ref entities, out nuint count);
+    [DllImport("SketchUpAPI")] public static extern int SUEntitiesGetGroups(Ref entities, nuint len, [Out] Ref[] groups, out nuint count);
+    [DllImport("SketchUpAPI")] public static extern int SUGeometryInputFaceAddInnerLoop(Ref geometry, nuint face, ref Ref loop);
     [DllImport("SketchUpAPI")] public static extern void SUInitialize();
     [DllImport("SketchUpAPI")] public static extern void SUTerminate();
     [DllImport("SketchUpAPI")] public static extern int SUModelCreate(ref Ref model);
