@@ -36,6 +36,7 @@ import { connectedRoomIds } from "@/domain/ducted/plan-connections";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber } from "@/utils/format";
 import { AirflowBalanceLines } from "./AirflowBalanceLines";
+import { BrandLogo } from "./BrandLogo";
 import styles from "./SystemConfiguration.module.css";
 import choiceStyles from "./RadiatorPanel.module.css";
 
@@ -373,7 +374,7 @@ export function FanCoilPanel({
                   aria-pressed={manufacturer === brand}
                   onClick={() => chooseManufacturer(brand)}
                 >
-                  <strong>{brand}</strong>
+                  <BrandLogo brand={brand} />
                   <small aria-hidden="true">
                     {
                       new Set(

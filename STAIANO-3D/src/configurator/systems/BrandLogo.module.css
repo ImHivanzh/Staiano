@@ -1,0 +1,7 @@
+/* Specificità doppia: vince su `.choice img` (altezza 86px) dei pulsanti scelta. */
+.logo.logo {
+  width: 100%;
+  max-width: 120px;
+  height: 40px;
+  object-fit: contain;
+}

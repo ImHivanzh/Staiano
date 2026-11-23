@@ -16,6 +16,7 @@ import { sizeRadiatorsInWorker } from "@/domain/radiators/size-client";
 import { applyRadiatorSolution } from "@/domain/radiators/apply";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber, numberFromForm } from "@/utils/format";
+import { BrandLogo } from "./BrandLogo";
 import styles from "./SystemConfiguration.module.css";
 import radiatorStyles from "./RadiatorPanel.module.css";
 import {
@@ -350,7 +351,7 @@ export function RadiatorPanel({
                       })
                     }
                   >
-                    {brand || "Tutte le marche"}
+                    {brand ? <BrandLogo brand={brand} /> : "Tutte le marche"}
                   </button>
                 ))}
             </div>

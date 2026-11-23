@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { BrandLogo } from "./BrandLogo";
 import styles from "./RadiatorPanel.module.css";
 
 export type PickerOption = {
@@ -19,7 +20,9 @@ function Group({
   value,
   onSelect,
   badge,
+  isBrand,
 }: {
+  isBrand?: boolean;
   legend: string;
   label: string;
   options: PickerOption[];
@@ -50,7 +53,11 @@ function Group({
                 height={90}
               />
             )}
-            <strong>{option.title}</strong>
+            {isBrand ? (
+              <BrandLogo brand={option.title} />
+            ) : (
+              <strong>{option.title}</strong>
+            )}
             {option.detail && <small>{option.detail}</small>}
             {option.warning && <small>{option.warning}</small>}
             {option.recommended && <small>{badge}</small>}
@@ -98,6 +105,7 @@ export function BrandModelSize({
         value={brand}
         onSelect={onBrand}
         badge="Marca consigliata"
+        isBrand
       />
       {models.length > 0 && (
         <Group
