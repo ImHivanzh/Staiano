@@ -1522,7 +1522,7 @@ input[type="checkbox"] {
   flex: 1 1 100%;
   margin-top: 4px;
   padding: 8px 12px;
-  border-left: 3px solid var(--tinta);
+  border: 1px solid var(--bordo);
   background: var(--tinta-tenue);
   border-radius: var(--r-p);
 }
@@ -1620,12 +1620,12 @@ input[type="checkbox"] {
   flex-direction: column;
   gap: 4px;
   padding: 8px 10px;
-  border-left: 3px solid #c98b00;
+  border: 1px solid #ecd9a0;
   background: #fff9e8;
   border-radius: var(--r-p);
 }
 .problema-canale.invalid {
-  border-left-color: #c8372d;
+  border-color: #f1c4c0;
   background: #fdf1f0;
 }
 .problema-canale ol {
@@ -2846,4 +2846,14 @@ input[type="checkbox"] {
   padding-inline: 12px;
   gap: 10px;
   font-size: 13px;
+}
+
+.campo.campo-spunta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.campo.campo-spunta > span {
+  margin-bottom: 0;
+  font-weight: 500;
 }

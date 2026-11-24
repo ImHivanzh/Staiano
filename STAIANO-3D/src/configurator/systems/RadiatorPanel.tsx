@@ -889,7 +889,11 @@ export function RadiatorPanel({
           ))}
           {!!installed.length && (
             <div className={styles.installed}>
-              {installed.length} radiatori posizionati ·{" "}
+              {installed.length}{" "}
+              {installed.length === 1
+                ? "radiatore posizionato"
+                : "radiatori posizionati"}{" "}
+              ·{" "}
               {formatNumber(
                 installed.reduce((sum, r) => sum + r.outputW, 0) / 1000,
               )}{" "}
