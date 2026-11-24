@@ -73,6 +73,14 @@ export async function chooseFanCoilModel(
     .getByText(options.model ?? "FCZ", { exact: true })
     .click();
   const taglia = scope.getByRole("group", { name: "Taglia" });
+  const pending = scope.getByTestId("fan-coil-size-pending");
+  // Canalizzato (FCZ): la taglia si sceglie dopo il collegamento, nessun gruppo da cliccare.
+  await taglia.or(pending).first().waitFor();
+  if (await pending.count()) {
+    if (options.taglia)
+      throw new Error(`${options.model ?? "FCZ"}: taglia scelta solo dopo il collegamento`);
+    return;
+  }
   if (options.taglia) {
     await taglia.locator(`[data-product-id="${options.taglia}"]`).click();
     return;
