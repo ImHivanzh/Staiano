@@ -283,6 +283,10 @@
   gap: 10px;
   pointer-events: none;
 }
+/* Con la palette di modellazione aperta la barra di stato SketchUp ha già i suggerimenti. */
+.bottomSketch {
+  display: none;
+}
 .caption,
 .hint {
   background: rgb(255 255 255 / 86%);

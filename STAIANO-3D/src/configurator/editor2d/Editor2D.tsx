@@ -1339,7 +1339,14 @@ export function Editor2D({
                     0,
                   ),
                 };
-            } else if (run && run.walls[0].id === w.id && project) {
+            } else if (
+              run &&
+              run.walls[0].id === w.id &&
+              project &&
+              // I divisori interni attraversano le stanze: la quota coprirebbe
+              // etichette e apparecchi, quindi compare solo con il muro selezionato.
+              (w.type !== "INTERNO" || chosen)
+            ) {
               const from = previewPoint(run.start),
                 to = previewPoint(run.end);
               // La quota sta sul lato esterno del muro: su un muro verticale

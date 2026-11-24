@@ -1897,13 +1897,12 @@ export function Configurator() {
                   </span>
                   <div>
                     <strong>{c.message}</strong>
-                    <small>
+                    <small title={`Codice controllo: ${c.code}`}>
                       {c.status === "valid"
                         ? "Valido"
                         : c.status === "warning"
                           ? "Attenzione"
-                          : "Errore"}{" "}
-                      · {c.code}
+                          : "Errore"}
                     </small>
                   </div>
                   {p &&
@@ -1919,8 +1918,7 @@ export function Configurator() {
                   {c.status !== "valid" && (
                     <details
                       className="soluzione-controllo"
-                      open={c.status === "invalid" || undefined}
-                    >
+>
                       <summary>Cosa significa e come risolvere</summary>
                       <p>{(checkHelp[c.code] ?? genericHelp).meaning}</p>
                       <ol>

@@ -51,22 +51,21 @@ export function EasyfattXmlExport({
     }
   }
   return (
-    <div style={{ minWidth: 0 }}>
-      <label style={{ display: "block" }}>
+    <details className="easyfatt-xml">
+      <summary>Preventivo Easyfatt · XML</summary>
+      <label>
         Codice cliente Easyfatt{" "}
         <input
-          style={{ width: "100%", boxSizing: "border-box" }}
           value={customerCode}
           maxLength={100}
           placeholder="es. 125 (dall’anagrafica Easyfatt)"
           onChange={(event) => setCustomerCode(event.target.value)}
         />
       </label>
-      <label style={{ display: "block" }}>
+      <label>
         Cliente per preventivo XML{" "}
         {customerCode.trim() && "(non serve con il codice)"}
         <input
-          style={{ width: "100%", boxSizing: "border-box" }}
           value={customer}
           disabled={!!customerCode.trim()}
           maxLength={150}
@@ -83,13 +82,13 @@ export function EasyfattXmlExport({
         Materiali per Danea Easyfatt · XML
       </button>
       {error && <p role="alert">{error}</p>}
-      <p className="nota" style={{ overflowWrap: "anywhere" }}>
+      <p className="nota">
         L’XML crea un nuovo preventivo. In Easyfatt usa Documenti → Utilità →
         Importa documenti Easyfatt-XML; verifica cliente, prezzi e IVA. Il
         codice cliente è il numero dell’anagrafica Easyfatt: se lo inserisci il
         nome non serve e il preventivo si collega a quel cliente già esistente; se lo lasci vuoto
         Easyfatt potrebbe proporre una nuova anagrafica.
       </p>
-    </div>
+    </details>
   );
 }

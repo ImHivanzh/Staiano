@@ -202,8 +202,25 @@
   align-items: center;
   gap: 8px;
 }
+.aggiornamento-versione {
+  gap: 2px;
+}
 .aggiornamento-versione small {
-  color: var(--muted, inherit);
+  color: var(--testo-fioco);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.aggiornamento-versione small[data-stale="true"] {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--ambra-tenue);
+  color: var(--ambra);
+  font-weight: 600;
+}
+.aggiornamento-versione .aggiorna-icona {
+  width: 30px;
+  padding: 0;
+  gap: 0;
 }
 .stato-salvataggio {
   color: var(--verde);
@@ -2123,6 +2140,50 @@ input[type="checkbox"] {
 .catalogo-scheda .titolo-archivio {
   margin-bottom: 12px;
 }
+.catalogo-marca {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--bordo);
+}
+.catalogo-marca > h4 {
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+.catalogo-serie-griglia {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+.catalogo-serie {
+  padding: 14px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-p);
+  background: var(--carta);
+}
+.catalogo-serie > img {
+  display: block;
+  width: 100%;
+  height: 160px;
+  margin-bottom: 10px;
+  border-radius: var(--r-c, 6px);
+}
+.catalogo-serie > h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.catalogo-serie > p {
+  margin: 0 0 6px;
+}
+.catalogo-serie > details {
+  margin-top: 8px;
+}
+.catalogo-serie > details > summary {
+  cursor: pointer;
+  color: var(--tinta);
+  font-weight: 600;
+}
 .calcolatore-terminali {
   margin-top: 30px;
 }
@@ -2573,12 +2634,12 @@ input[type="checkbox"] {
 
 .notifica-toast {
   position: fixed;
-  /* Sotto la testata: i comandi (Salva, File) stanno in alto a destra. */
-  inset: 84px 20px auto auto;
+  /* In basso al centro, sopra la barra di stato: non copre mai 2D/3D, File o Salva. */
+  inset: auto 0 64px 0;
   width: min(460px, calc(100vw - 32px));
-  max-height: calc(100dvh - 104px);
+  max-height: calc(100dvh - 160px);
   overflow-y: auto;
-  margin: 0;
+  margin: 0 auto;
   padding: 16px;
   display: flex;
   align-items: flex-start;
@@ -2610,10 +2671,8 @@ input[type="checkbox"] {
 }
 @media (max-width: 600px) {
   .notifica-toast {
-    top: max(84px, calc(env(safe-area-inset-top) + 76px));
-    right: 16px;
-    bottom: auto;
-    max-height: calc(100dvh - 120px);
+    bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px));
+    max-height: calc(100dvh - 140px);
   }
 }
 .scelta-apparecchio {
@@ -2736,4 +2795,55 @@ input[type="checkbox"] {
 .vista-ibrida > * {
   min-height: 0;
   height: 100%;
+}
+
+/* Menu File/Modifica: voci allineate a sinistra, tutte con lo stesso peso. */
+.menu-progetto .comandi-progetto > .bottone:not(.pieno):not(.chiara):not(.pericolo) {
+  justify-content: flex-start;
+  border-color: transparent;
+  background: transparent;
+  color: var(--testo);
+}
+.menu-progetto .comandi-progetto > .bottone:not(.pieno):not(.chiara):not(.pericolo):hover:not(:disabled) {
+  border-color: var(--bordo);
+  background: var(--carta-3);
+}
+.easyfatt-xml {
+  display: grid;
+  gap: 8px;
+  padding: 0 4px;
+}
+.easyfatt-xml > summary {
+  margin: 0 -4px;
+  padding: 6px 8px;
+  border-radius: var(--r-c, 6px);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.easyfatt-xml > summary:hover {
+  background: var(--carta-3);
+}
+.easyfatt-xml[open] > summary {
+  margin-bottom: 8px;
+}
+.easyfatt-xml label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--testo-tenue);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.easyfatt-xml label input {
+  font-weight: 400;
+}
+.easyfatt-xml .bottone {
+  justify-content: flex-start;
+}
+.menu-progetto .comandi-progetto > .bottone {
+  height: 34px;
+  padding-inline: 12px;
+  gap: 10px;
+  font-size: 13px;
 }

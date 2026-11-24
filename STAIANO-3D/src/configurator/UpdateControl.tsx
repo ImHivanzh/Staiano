@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { ArrowsClockwise } from "@phosphor-icons/react";
 
 /** Build inclusa in questo bundle: identica a quella del server solo se la pagina è aggiornata. */
 const CLIENT_BUILD = process.env.NEXT_PUBLIC_STAIANO_BUILD ?? "development";
@@ -72,6 +73,7 @@ export function UpdateControl() {
   return (
     <div className="aggiornamento-versione" role="group" aria-label="Versione">
       <small
+        data-stale={stale ? "true" : undefined}
         title={`Questa pagina: ${CLIENT_BUILD}\nServer: ${server ?? "non raggiungibile"}`}
         aria-live="polite"
       >
@@ -80,9 +82,10 @@ export function UpdateControl() {
           : `Versione ${short(CLIENT_BUILD)}${server === null ? "" : " · aggiornata"}`}
       </small>
       <button
-        className={stale ? "bottone" : "bottone tenue piccolo"}
+        className={stale ? "bottone piccolo" : "bottone tenue piccolo aggiorna-icona"}
         type="button"
         disabled={busy}
+        aria-label={stale ? "Aggiorna ora" : "Forza aggiornamento"}
         title="Controlla subito se il server ha una versione nuova, la installa e ricarica la pagina. Salva il progetto prima."
         onClick={() => {
           if (
@@ -98,7 +101,8 @@ export function UpdateControl() {
           );
         }}
       >
-        {busy ? "Aggiornamento…" : stale ? "Aggiorna ora" : "Forza aggiornamento"}
+        <ArrowsClockwise size={15} aria-hidden="true" />
+        {stale ? (busy ? "Aggiornamento…" : "Aggiorna ora") : null}
       </button>
     </div>
   );

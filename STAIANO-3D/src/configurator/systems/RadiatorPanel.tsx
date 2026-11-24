@@ -49,6 +49,15 @@ export function RadiatorPanel({
       (!installationId || radiator.installationId === installationId),
   );
   const [selectedSolution, setSelectedSolution] = useState(0);
+  // Più radiatori nella stanza: ognuno copre 1/N del fabbisogno (N include quello in corso).
+  const roomRadiators = project.radiators.filter(
+    (radiator) => radiator.roomId === room.id,
+  );
+  const pointCount =
+    roomRadiators.length +
+    (roomRadiators.some((radiator) => radiator.id === existingDeviceId)
+      ? 0
+      : 1);
   const existingDevice = project.radiators.find(
     (item) => item.id === existingDeviceId,
   );
@@ -557,19 +566,14 @@ export function RadiatorPanel({
                     step="1"
                     defaultValue={Math.max(
                       1,
-                      existingDevice?.outputW ??
-                        Math.ceil(
-                          room.designLoadW -
-                            installed.reduce(
-                              (sum, device) => sum + device.outputW,
-                              0,
-                            ),
-                        ),
+                      Math.ceil(room.designLoadW / pointCount),
                     )}
                     required
                   />
                   <small className="nota">
-                    Quota di fabbisogno di questo punto.
+                    {pointCount > 1
+                      ? `Quota di fabbisogno di questo punto: 1/${pointCount} del totale della stanza.`
+                      : "Quota di fabbisogno di questo punto."}
                   </small>
                 </label>
               ) : (

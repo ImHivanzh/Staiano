@@ -1939,7 +1939,9 @@ export default function Viewer3D({
                 ))}
             </div>
           </div>
-          <div className={styles.bottom}>
+          <div
+            className={`${styles.bottom} ${sketchActive ? styles.bottomSketch : ""}`}
+          >
             {chosenTerminal &&
               ["EGF-PUSH", "EGFR-PUSH"].includes(chosenTerminal.family) && (
                 <button

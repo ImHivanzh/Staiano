@@ -182,6 +182,14 @@ export const checkHelp: Record<string, CheckHelp> = {
     meaning: "La bocchetta non basta per la portata richiesta dalla stanza.",
     fix: ["Aumenta il numero o la taglia delle bocchette."],
   },
+  supplyAirflow: {
+    meaning:
+      "La portata di mandata delle bocchette collegate non coincide con quella della macchina.",
+    fix: [
+      "Premi «Mostra nel progetto» per aprire la macchina.",
+      "Collega le bocchette mancanti con «Collega» oppure aggiungi metri o moduli.",
+    ],
+  },
   returnAirflow: {
     meaning: "La portata di ripresa non è coerente con quella di mandata.",
     fix: ["Aggiungi o ingrandisci le bocchette di ripresa."],

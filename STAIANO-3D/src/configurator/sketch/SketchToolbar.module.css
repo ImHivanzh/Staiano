@@ -2,12 +2,12 @@
   position: absolute;
   top: 8px;
   left: 8px;
-  bottom: 56px;
+  bottom: 60px;
   z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 156px;
+  width: 188px;
   padding: 6px;
   overflow-y: auto;
   border: 1px solid var(--bordo);
@@ -44,6 +44,7 @@
   color: var(--testo);
   font-size: 0.85rem;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -55,6 +56,7 @@
   color: var(--testo-tenue);
   font-size: 0.7rem;
   font-family: inherit;
+  white-space: nowrap;
 }
 
 .tool:hover {

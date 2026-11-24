@@ -1,13 +1,12 @@
 """Global Radiatori VIP and OSCAR: one element, sized for the Staiano viewer.
 
-Shapes follow the manufacturer's photos and technical sheets (no hollow cut into the
-top: that recess does not exist on the real radiators):
+Shapes follow the manufacturer's photos (the top of every element is open: a window
+through the cast head, seen between neighbouring elements):
 
-  VIP    flat rectangular front plate, flush top edge, closed top/bottom collector
-         blocks behind it and a thin rear wall, one centre rib.
-  OSCAR  (not OSCAR TONDO: the front plate is flat) flat front plate stopping short of
-         the ends, a round tubular collector on top and one at the bottom, joined to the
-         plate by two thin cast gussets at the element ends.
+  VIP    flat rectangular front plate, lower than the cast head behind it; the head has a
+         rectangular window with vertical inner walls. Thin rear wall, one centre rib.
+  OSCAR  (not OSCAR TONDO: the front plate is flat) flat front plate, a low front rim and
+         a raised cast head with a window whose far wall slopes; closed bottom block.
 
 The viewer tiles the element (pitch 80 mm), stretches only the plain middle of the
 front plate to the catalogue height and adds valves, lockshield, pipe covers and
@@ -99,36 +98,59 @@ def material(name, color, roughness, metallic=0.0):
     return mat
 
 
+WALL_X = 0.009  # side wall of the open collector head, seen between neighbouring elements
+
+
+def open_head(name, profile, x0, x1):
+    """Collector head with a window in the top face: solid side walls plus a profile
+    (y, z polygon, window already notched into it) between them."""
+    return [prism(f"{name} nucleo", profile, x0 + 0.001 + WALL_X, x1 - 0.001 - WALL_X),
+            prism(f"{name} fianco sx", [(p[0], p[1]) for p in profile_outline(profile)],
+                  x0 + 0.001, x0 + 0.001 + WALL_X),
+            prism(f"{name} fianco dx", [(p[0], p[1]) for p in profile_outline(profile)],
+                  x1 - 0.001 - WALL_X, x1 - 0.001)]
+
+
+def profile_outline(profile):
+    """Side wall silhouette = the profile without the window notch (its outer hull)."""
+    ys = [p[0] for p in profile]
+    zs = [p[1] for p in profile]
+    y0, y1, z0, z1 = min(ys), max(ys), min(zs), max(zs)
+    return [(y0, z0), (y1, z0), (y1, z1), (y0, z1)]
+
+
 def vip_parts(x0, x1):
+    """Flat front plate, lower than the cast head behind it; the head has a rectangular
+    window in its top face with vertical inner walls (manufacturer photo)."""
     h, t = HEIGHT, PLATE_T
     plate = prism("Piastra", [(FRONT, 0.034), (FRONT + 0.003, 0.030), (FRONT + t, 0.030),
-                              (FRONT + t, h), (FRONT + 0.004, h), (FRONT, h - 0.004)], x0, x1)
+                              (FRONT + t, h - 0.022), (FRONT + 0.004, h - 0.022),
+                              (FRONT, h - 0.026)], x0, x1)
+    f, b = FRONT + t - 0.001, BACK
+    head = [(f, h - 0.062), (b, h - 0.062), (b, h), (b - 0.012, h), (b - 0.012, h - 0.046),
+            (f + 0.015, h - 0.046), (f + 0.015, h), (f, h)]
+    parts = [plate] + open_head("Testata alta", head, x0, x1)
     xi0, xi1 = x0 + 0.001, x1 - 0.001
-    top = box("Collettore alto", FRONT + t - 0.001, BACK, h - 0.040, h - 0.002, xi0, xi1)
-    bottom = box("Collettore basso", FRONT + t - 0.001, BACK, 0.0, 0.034, xi0, xi1)
-    rear = box("Parete posteriore", BACK - 0.004, BACK, 0.0, h - 0.002, xi0, xi1)
-    rib = box("Nervatura", FRONT + t - 0.001, BACK - 0.003, 0.030, h - 0.040, -0.0015, 0.0015)
-    return [plate, top, bottom, rear, rib]
+    parts.append(box("Collettore basso", f, BACK, 0.0, 0.034, xi0, xi1))
+    parts.append(box("Parete posteriore", BACK - 0.004, BACK, 0.0, h - 0.002, xi0, xi1))
+    parts.append(box("Nervatura", f, BACK - 0.003, 0.030, h - 0.062, -0.0015, 0.0015))
+    return parts
 
 
 def oscar_parts(x0, x1):
-    h, t, r = HEIGHT, PLATE_T, 0.0235
+    """Flat front plate, a low front rim, then a raised cast head whose top window has a
+    sloped far wall (manufacturer photo); closed block at the bottom."""
+    h, t = HEIGHT, PLATE_T
     plate = prism("Piastra", [(FRONT, 0.050), (FRONT + 0.003, 0.045), (FRONT + t, 0.045),
-                              (FRONT + t, h - 0.045), (FRONT + 0.004, h - 0.045),
-                              (FRONT, h - 0.050)], x0, x1)
-    yc = FRONT + t + r - 0.001
-    parts = [plate,
-             tube("Collettore alto", yc, h - r, r, x0 + 0.0025, x1 - 0.0025),
-             tube("Collettore basso", yc, r, r, x0 + 0.0025, x1 - 0.0025)]
-    # cast gusset: rises from the plate top round the collector and slopes to the back
-    top = [(FRONT, h - 0.058), (FRONT + 0.010, h - 0.032), (FRONT + 0.024, h - 0.006),
-           (yc, h), (yc + 0.026, h - 0.007), (BACK, h - 0.022), (BACK, h - 0.070),
-           (FRONT + t, h - 0.070), (FRONT + t, h - 0.058)]
-    # same gusset upside down, squeezed to stay inside the 55 mm bottom end zone
-    bottom = [(y, (HEIGHT - z) * 0.052 / 0.070) for y, z in top]
-    for side, (a, b) in (("sx", (x0, x0 + 0.0025)), ("dx", (x1 - 0.0025, x1))):
-        parts.append(prism(f"Pinna alta {side}", top, a, b))
-        parts.append(prism(f"Pinna bassa {side}", bottom, a, b))
+                              (FRONT + t, h - 0.032), (FRONT + 0.004, h - 0.032),
+                              (FRONT, h - 0.036)], x0, x1)
+    f = FRONT + t - 0.001
+    rim, step = f + 0.017, h - 0.012
+    head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h),
+            (BACK - 0.030, h - 0.050), (rim + 0.012, h - 0.050), (rim + 0.004, h),
+            (rim, h), (rim, step), (f, step)]
+    parts = [plate] + open_head("Testata alta", head, x0, x1)
+    parts.append(box("Collettore basso", f, BACK, 0.0, 0.052, x0 + 0.001, x1 - 0.001))
     return parts
 
 

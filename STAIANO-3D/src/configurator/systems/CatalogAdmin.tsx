@@ -82,7 +82,7 @@ export function CatalogAdmin() {
               ).values(),
             ];
             return (
-              <div key={brand}>
+              <div key={brand} className="catalogo-marca">
                 <h4>{brand}</h4>
                 <p className="nota">
                   {units.length} modelli split ·{" "}
@@ -105,6 +105,7 @@ export function CatalogAdmin() {
                       : "Data acquisizione non registrata"}
                   </p>
                 ))}
+                <div className="catalogo-serie-griglia">
                 {splitSeriesPresentations
                   .filter((series) => series.manufacturer === brand)
                   .sort((a, b) => a.tier - b.tier)
@@ -200,6 +201,7 @@ export function CatalogAdmin() {
                       </article>
                     );
                   })}
+                </div>
               </div>
             );
           })}
