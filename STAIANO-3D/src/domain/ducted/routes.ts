@@ -530,9 +530,10 @@ function flexibleRouteTier(
       (targetSide === "left" || targetSide === "right" ? Math.PI / 2 : 0);
     // Fra i collari il tubo corre nel vuoto sopra il controsoffitto, senza bucarlo né toccare il solaio.
     const hoseRadius = flexibleDuctOuterRadiusM(diameterMm, flexibleProductId);
-    // Quota minima e massima dell'asse in un punto: sopra il controsoffitto di ogni stanza che lo contiene
-    // (per la stanza della bocchetta solo se è a soffitto) e sotto il solaio. Il margine tiene la discesa
-    // verso i collari lontana dal controsoffitto.
+    // Quota minima e massima dell'asse in un punto: sopra il controsoffitto di
+    // ogni stanza che lo contiene e sotto il solaio. Anche la stanza della
+    // bocchetta, di qualunque tipo: mandata e ripresa corrono nel vuoto e
+    // scendono solo sul collare. Il margine tiene la discesa lontana dal pannello.
     const floorRooms = project.rooms.filter((room) => room.floorId === terminal.floorId);
     const spanAt = (point: Point): [number, number] => {
       let low = -Infinity,
@@ -540,11 +541,7 @@ function flexibleRouteTier(
       const here = floorRooms.filter((room) => pointInPolygon(point, room.polygon));
       for (const room of here.length ? here : floorRooms.filter((room) => room.id === terminal.roomId)) {
         const roof = roofHeightAt(project, room, point);
-        const ceiling =
-          room.ceilingHeightM != null &&
-          (room.id !== terminal.roomId || terminal.mounting === "ceiling")
-            ? room.ceilingHeightM
-            : -Infinity;
+        const ceiling = room.ceilingHeightM ?? -Infinity;
         const margin = Math.min(0.02, Math.max(0.002, (roof - ceiling - 2 * hoseRadius) / 2));
         low = Math.max(low, ceiling + hoseRadius + margin);
         high = Math.min(high, roof - hoseRadius - margin);
@@ -571,7 +568,20 @@ function flexibleRouteTier(
         : null;
     // Quote d'appoggio dalla più bassa: la curva che scende nell'intercapedine sfiora il bordo del pannello.
     const restProfiles = restLevel === null ? [] : [0, 0.025, 0.05, 0.08].map((extra) => `rest:${restLevel + extra}`);
-    const profiles: string[] = descends ? [...restProfiles, "late", "linear"] : ["linear"];
+    // Bocchetta a parete su muro pieno: il tubo resta nel vuoto fino a sopra il
+    // collare e scende in verticale. La discesa dolce del flessibile non serve,
+    // e con un salto alto le due corse parallele si toccherebbero.
+    const wallDrop =
+      !cavity &&
+      terminal.mounting === "wall" &&
+      (targetSide === "top" || targetSide === "bottom");
+    const profiles: string[] = descends
+      ? [
+          ...restProfiles,
+          ...(wallDrop ? [`rest:${from.elevationM}`] : ["late"]),
+          "linear",
+        ]
+      : ["linear"];
     const lateDescent = (route: Point[]): RoutePoint[] => {
       const high = Math.max(from.elevationM, to.elevationM);
       const count = route.length;

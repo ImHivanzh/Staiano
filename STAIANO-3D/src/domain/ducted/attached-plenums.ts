@@ -618,8 +618,9 @@ export function plenumConnectionSide(
       : undefined) ??
     (terminal?.mounting === "ceiling" ? "upper" : "lateral");
   // Le posizioni di catalogo sono date col plenum sopra il controsoffitto
-  // (profondità = P, lato lungo = "laterale"). A parete il corpo è girato:
-  // lo stacco laterale esce dal lato lungo (alto) e quello superiore dal retro.
+  // (profondità = P, lato lungo = "laterale"). A parete il corpo è girato, ma
+  // il collo resta sul lato corto verso l'alto: mandata e ripresa scendono nel
+  // vuoto sopra il controsoffitto e non sfondano il muro verso l'esterno.
   const wall = terminal && terminal.mounting !== "ceiling" && !chosen;
   // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
   const room = project.rooms.find((r) => r.id === plenum.roomId);
@@ -643,11 +644,7 @@ export function plenumConnectionSide(
   )
     return normalizedSide("lateral");
   return normalizedSide(
-    wall && position === "lateral"
-      ? "upper"
-      : wall && position === "upper"
-        ? "rear"
-        : position,
+    wall && position === "lateral" ? "upper" : position,
   );
 }
 
