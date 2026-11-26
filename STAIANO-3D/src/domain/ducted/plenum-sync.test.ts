@@ -14,7 +14,10 @@ import {
 } from "./attached-plenums";
 import { airConnectionRoutes, generateDuctRoutes } from "./routes";
 import { editOperatorTerminal } from "../air-terminals/operator";
-import { calculateEcoclimaBom } from "../air-terminals/commercial-bom";
+import {
+  calculateEcoclimaBom,
+  resolveTerminalAccessorySpecification,
+} from "../air-terminals/commercial-bom";
 import { useProjectStore } from "@/stores/project-store";
 import { projectSchema } from "@/schemas/project";
 
@@ -130,7 +133,7 @@ it("keeps a connected plenum and its flexible branch through a terminal edit", (
   expect(smaller.ducts![0].waypoints).toEqual([waypoint]);
 });
 
-it("keeps the separate plenum where it is when the terminal changes", () => {
+it("il plenum di catalogo si ricalcola quando la bocchetta cambia misura", () => {
   let p = fixture();
   p = addTerminalPlenum(p, p.airTerminals[0].id);
   p = addMachinePlenum(p, p.hvacSystems[0].indoorUnits[0].id);
@@ -148,10 +151,16 @@ it("keeps the separate plenum where it is when the terminal changes", () => {
   const bodyAfter = next.plenums.find(
     (pl) => pl.attachmentId === next.airTerminals[0].id,
   )!;
-  // Due corpi separati: il plenum non si ridimensiona con la bocchetta.
-  expect(bodyAfter.widthMm).toBe(bodyBefore.widthMm);
-  expect(bodyAfter.portCount).toBe(bodyBefore.portCount);
-  expect(bodyAfter.model).toBe(bodyBefore.model);
+  const spec = resolveTerminalAccessorySpecification(
+    next.airTerminals[0],
+  )!.plenum!;
+  // Corpo del catalogo: segue la faccia del diffusore, la canna e gli stacchi.
+  expect(bodyAfter.widthMm).toBe(2000);
+  expect(bodyAfter.widthMm).not.toBe(bodyBefore.widthMm);
+  expect(bodyAfter.model).toBe(spec.modelCode);
+  expect(bodyAfter.portCount).toBe(spec.portCount);
+  expect(bodyAfter.portDiameterMm).toBe(spec.portDiameterMm);
+  // I percorsi tracciati a mano non si perdono.
   expect(next.ducts!.find((d) => d.id === first.id)!.waypoints).toEqual(
     first.waypoints,
   );

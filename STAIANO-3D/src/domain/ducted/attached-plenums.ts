@@ -410,7 +410,8 @@ export function syncAttachedPlenums(
         : [];
     }
     // Gli stacchi scelti per la vecchia posa non valgono nella nuova: si torna a
-    // quelli di catalogo (a parete «sopra», a soffitto «dietro»).
+    // quelli di catalogo (a parete «sopra», a soffitto «dietro»). Le misure
+    // dichiarate dall'operatore restano invece sue.
     const placed = attachedPlenumPose(
       project,
       mountingChanged
@@ -418,7 +419,6 @@ export function syncAttachedPlenums(
             ...plenum,
             connectionPosition: undefined,
             connectionPositions: undefined,
-            status: "proposed" as const,
           }
         : plenum,
     );
@@ -623,24 +623,43 @@ function normalizedSide(
             : "rear";
 }
 
-/** Lato del corpo su cui arriva lo stacco numero portIndex. */
+/**
+ * Lato del corpo su cui arrivano gli stacchi: uno solo per tutto il plenum.
+ * La scelta dell'operatore (o la scheda) vale per ogni stacco, così i flessibili
+ * escono tutti dalla stessa faccia. `portIndex` resta per compatibilità: non
+ * esistono più lati diversi sullo stesso plenum.
+ */
 export function plenumConnectionSide(
   project: Project,
   plenum: Plenum,
-  portIndex = 0,
+  _portIndex = 0,
 ): PlenumConnectionSide {
   const terminal = project.airTerminals.find(
     (t) => t.id === plenum.attachmentId,
   );
-  const chosen = plenum.connectionPositions?.[portIndex];
+  // La scelta dell'operatore è un lato diverso da quello di scheda: solo quella
+  // blocca i ripieghi (es. stacco superiore senza spazio sotto il solaio).
+  const catalogueSide = terminal
+    ? (
+        resolveTerminalAccessorySpecification(terminal)?.plenum ??
+        defaultTerminalPlenumSpecification(terminal)
+      )?.connectionPosition
+    : undefined;
+  const stored =
+    plenum.connectionPosition ?? plenum.connectionPositions?.at(0) ?? undefined;
+  // Un lato diverso da quello di scheda è una scelta: vale per tutto il corpo.
+  // Un vecchio progetto può averla salvata solo nel primo stacco.
+  const explicit = (value?: string) =>
+    value && value !== catalogueSide ? value : undefined;
+  const chosen =
+    explicit(plenum.connectionPosition) ??
+    explicit(plenum.connectionPositions?.at(0)) ??
+    explicit(stored);
   const position =
     chosen ??
-    plenum.connectionPosition ??
-    (terminal
-      ? resolveTerminalAccessorySpecification(terminal)?.plenum
-          ?.connectionPosition
-      : undefined) ??
-    (terminal?.mounting === "ceiling" ? "upper" : "lateral");
+    catalogueSide ??
+    // Plenum della macchina: gli stacchi guardano la stanza, non la macchina.
+    (terminal ? (terminal.mounting === "ceiling" ? "upper" : "lateral") : "front");
   // Le posizioni di catalogo sono date col plenum sopra il controsoffitto
   // (profondità = P, lato lungo = "laterale"). A parete il corpo è girato, ma
   // il collo resta sul lato corto verso l'alto: mandata e ripresa scendono nel
@@ -648,17 +667,10 @@ export function plenumConnectionSide(
   const wall = terminal && terminal.mounting !== "ceiling" && !chosen;
   // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
   const room = project.rooms.find((r) => r.id === plenum.roomId);
-  // Vale solo per la posizione di catalogo: una scelta dell'operatore (o del plenum macchina) resta.
-  const catalogPosition = terminal
-    ? (
-        resolveTerminalAccessorySpecification(terminal)?.plenum ??
-        defaultTerminalPlenumSpecification(terminal)
-      )?.connectionPosition
-    : undefined;
+  // Vale solo per la posizione di catalogo: una scelta dell'operatore resta.
   if (
     !chosen &&
     terminal &&
-    (!plenum.connectionPosition || plenum.connectionPosition === catalogPosition) &&
     position === "upper" &&
     !wall &&
     room &&
@@ -668,7 +680,9 @@ export function plenumConnectionSide(
   )
     return normalizedSide("lateral");
   return normalizedSide(
-    wall && position === "lateral" ? "upper" : position,
+    (wall && position === "lateral" ? "upper" : position) as Parameters<
+      typeof normalizedSide
+    >[0],
   );
 }
 
@@ -731,35 +745,58 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
   );
   if (!terminal) return plenum;
   const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
-  if (
-    !spec?.lengthMm ||
-    !spec.widthMm ||
-    !spec.heightMm ||
-    plenum.model !== spec.modelCode
-  )
-    return plenum;
+  if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return plenum;
   const sizes = {
     lengthMm: spec.lengthMm,
     widthMm: spec.widthMm,
     heightMm: spec.heightMm,
   };
-  // Il corpo di catalogo si riconosce in qualunque orientamento: cambiando la
-  // posa (soffitto ↔ parete) le stesse misure di tabella sono ruotate, non un
-  // plenum su misura, e vanno sostituite con quelle della posa nuova.
-  const catalogue = [false, true]
-    .flatMap((legacy) => [
-      terminalPlenumBody(terminal, sizes, legacy),
-      terminalPlenumBody({ ...terminal, mounting: "ceiling" }, sizes, legacy),
-      terminalPlenumBody({ ...terminal, mounting: "wall" }, sizes, legacy),
-    ])
-    .some(
-      (body) =>
-        plenum.widthMm === body.widthMm &&
-        plenum.heightMm === body.heightMm &&
-        plenum.depthMm === body.depthMm,
-    );
+  // Il corpo di catalogo si riconosce dalle misure, in qualunque orientamento:
+  // cambiando la posa (soffitto ↔ parete) le stesse misure di tabella sono
+  // ruotate, non un plenum su misura. Un plenum ancora in proposta è per
+  // definizione quello del catalogo, anche quando la bocchetta ha già cambiato
+  // modello o lunghezza: le misure salvate sono quelle di *prima* e vanno
+  // riportate alla scheda corrente insieme a stacchi e canna.
+  const provisional = plenum.status === "proposed";
+  const catalogue =
+    provisional ||
+    [false, true]
+      .flatMap((legacy) => [
+        terminalPlenumBody(terminal, sizes, legacy),
+        terminalPlenumBody({ ...terminal, mounting: "ceiling" }, sizes, legacy),
+        terminalPlenumBody({ ...terminal, mounting: "wall" }, sizes, legacy),
+      ])
+      .some(
+        (candidate) =>
+          plenum.widthMm === candidate.widthMm &&
+          plenum.heightMm === candidate.heightMm &&
+          plenum.depthMm === candidate.depthMm,
+      );
   if (!catalogue) return plenum;
-  return { ...plenum, ...terminalPlenumBody(terminal, sizes) };
+  const body = terminalPlenumBody(terminal, sizes);
+  const changed =
+    plenum.widthMm !== body.widthMm ||
+    plenum.heightMm !== body.heightMm ||
+    plenum.depthMm !== body.depthMm;
+  if (!changed)
+    return {
+      ...plenum,
+      ...(plenum.model === spec.modelCode ? {} : { model: spec.modelCode }),
+      ...(plenum.portCount === spec.portCount
+        ? {}
+        : { portCount: spec.portCount }),
+      ...(plenum.portDiameterMm === spec.portDiameterMm
+        ? {}
+        : { portDiameterMm: spec.portDiameterMm }),
+    };
+  // Bocchetta cambiata (modello, moduli o lunghezza): il plenum segue la scheda.
+  return {
+    ...plenum,
+    ...body,
+    model: spec.modelCode,
+    portCount: spec.portCount,
+    portDiameterMm: spec.portDiameterMm,
+  };
 }
 
 export function attachedPlenumPorts(project: Project, plenum: Plenum) {

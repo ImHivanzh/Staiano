@@ -133,7 +133,7 @@ it("un plenum su misura non viene riscritto dal cambio di posa", () => {
     ...project,
     plenums: project.plenums.map((plenum) =>
       plenum.attachmentId === terminalId
-        ? { ...plenum, widthMm: plenum.widthMm - 100 }
+        ? { ...plenum, widthMm: plenum.widthMm - 100, status: "manual" as const }
         : plenum,
     ),
   };
