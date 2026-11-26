@@ -1410,7 +1410,7 @@ export function Configurator() {
                       onClick={() => setBillOpen(true)}
                     >
                       <Receipt aria-hidden="true" />
-                      Listino materiali
+                      Preventivo materiali
                     </button>
                     {pdfBusy && (
                       <>
@@ -1495,8 +1495,8 @@ export function Configurator() {
         {billOpen && p && (
           <FullscreenDialog
             open
-            title="Listino materiali Ecoclima"
-            closeLabel="Chiudi listino"
+            title="Preventivo materiali"
+            closeLabel="Chiudi preventivo"
             onClose={() => setBillOpen(false)}
           >
             <EcoclimaBill project={p} />

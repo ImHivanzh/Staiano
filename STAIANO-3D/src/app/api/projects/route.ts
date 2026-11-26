@@ -186,10 +186,16 @@ export async function POST(request: NextRequest) {
               )
             ) {
               const oldItems = new Map(
-                before.map((entry) => [entry.id, JSON.stringify(entry)]),
+                before.map((entry) => [
+                  (entry as { id: string }).id,
+                  JSON.stringify(entry),
+                ]),
               );
               const newItems = new Map(
-                after.map((entry) => [entry.id, JSON.stringify(entry)]),
+                after.map((entry) => [
+                  (entry as { id: string }).id,
+                  JSON.stringify(entry),
+                ]),
               );
               const added = [...newItems.keys()].filter(
                 (id) => !oldItems.has(id),

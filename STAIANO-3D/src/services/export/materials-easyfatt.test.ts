@@ -212,3 +212,24 @@ it("descrive le bocchette in forma compatta per Danea, con modello e feritoie", 
 
 
 
+it("usa prezzi e descrizioni quotati a mano nell'export Danea", () => {
+  const project = dossierFixture();
+  const row = buildDossier(project).materials.find((item) => item.sku)!;
+  const xml = materialsEasyfattXml(
+    {
+      ...project,
+      quoteLines: [
+        {
+          key: row.mappingKey,
+          description: "VOCE QUOTATA A MANO",
+          unitPriceCents: 12345,
+        },
+      ],
+    },
+    {},
+    "Rossi",
+    "2026-10-27",
+  );
+  expect(xml).toContain("<Description>VOCE QUOTATA A MANO</Description>");
+  expect(xml).toContain("<Price>123.45</Price>");
+});

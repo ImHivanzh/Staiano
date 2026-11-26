@@ -1,66 +1,244 @@
 "use client";
 import type { Project } from "@/schemas/project";
 import { calculateEcoclimaBom } from "@/domain/air-terminals/commercial-bom";
+import { quoteLineFor, withoutQuoteLine, withQuoteLine } from "@/domain/quote/lines";
+import { buildDossier, type MaterialRow } from "@/services/pdf/dossier";
 import { ecoclimaBomCsv } from "@/services/export/ecoclima-csv";
 import { materialsEasyfattXlsx } from "@/services/export/materials-easyfatt";
 import { downloadFile } from "@/services/project/format";
 import { loadEasyfattMappings } from "@/services/export/easyfatt-mappings";
+import { useProjectStore } from "@/stores/project-store";
 import { EasyfattMappingsEditor } from "./EasyfattMappings";
 import { EasyfattXmlExport } from "./EasyfattXmlExport";
 import { useState } from "react";
+
 const money = (cents: number) =>
   (cents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+
+/** Prezzi di listino Ecoclima per SKU, come nell'export Danea. */
+function cataloguePrices(project: Project) {
+  const prices = new Map<string, number | null>();
+  for (const line of calculateEcoclimaBom(project).lines) {
+    if (!line.sku || line.unitPriceCents === null) continue;
+    prices.set(
+      line.sku,
+      prices.has(line.sku) && prices.get(line.sku) !== line.unitPriceCents
+        ? null
+        : line.unitPriceCents,
+    );
+  }
+  return prices;
+}
+
+function centsFromText(text: string): number | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.includes(",")
+    ? trimmed.replace(/\./g, "").replace(",", ".")
+    : trimmed;
+  const value = Number(normalized);
+  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
+}
+
+function centsToText(cents: number | null) {
+  return cents === null ? "" : (cents / 100).toFixed(2);
+}
+
+function QuoteRow({
+  row,
+  project,
+  catalogue,
+}: {
+  row: MaterialRow;
+  project: Project;
+  catalogue: number | null;
+}) {
+  const commit = useProjectStore((state) => state.commit);
+  const quoted = quoteLineFor(project, row.mappingKey);
+  const defaultDescription = row.compactDescription ?? row.description;
+  const effectiveCents =
+    quoted?.unitPriceCents !== undefined ? quoted.unitPriceCents : catalogue;
+  const [description, setDescription] = useState(
+    quoted?.description ?? defaultDescription,
+  );
+  const [price, setPrice] = useState(centsToText(effectiveCents));
+  const parsed = centsFromText(price);
+  const unitCents = parsed;
+  const total = unitCents === null ? null : unitCents * row.quantity;
+  const dirty = !!quoted;
+  const save = () =>
+    commit((p) =>
+      withQuoteLine(p, row.mappingKey, {
+        description:
+          description.trim() === defaultDescription ? undefined : description,
+        unitPriceCents: parsed === effectiveCents ? undefined : parsed,
+      }),
+    );
+  return (
+    <tr>
+      <td>{row.sku ?? row.supplierCode ?? ""}</td>
+      <td>
+        <input
+          className="preventivo-descrizione"
+          aria-label={`Descrizione ${row.description}`}
+          value={description}
+          maxLength={500}
+          onChange={(event) => setDescription(event.target.value)}
+          onBlur={save}
+        />
+      </td>
+      <td>{row.quantity}</td>
+      <td>{row.unit}</td>
+      <td>
+        <input
+          className="preventivo-prezzo"
+          aria-label={`Prezzo unitario ${row.description}`}
+          inputMode="decimal"
+          value={price}
+          placeholder={catalogue === null ? "da quotare" : undefined}
+          onChange={(event) => setPrice(event.target.value)}
+          onBlur={save}
+        />
+      </td>
+      <td>{total === null ? "—" : money(total)}</td>
+      <td>
+        {dirty && (
+          <button
+            type="button"
+            className="bottone piccolo tenue"
+            onClick={() => {
+              setDescription(defaultDescription);
+              setPrice(centsToText(catalogue));
+              commit((p) => withoutQuoteLine(p, row.mappingKey));
+            }}
+          >
+            Ripristina
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 export function EcoclimaBill({ project }: { project: Project }) {
   const [exportError, setExportError] = useState("");
   const bill = calculateEcoclimaBom(project);
+  let rows: MaterialRow[] = [];
+  let dossierError = "";
+  try {
+    const dossier = buildDossier(project);
+    rows = [...dossier.materials, ...dossier.accessories];
+  } catch (error) {
+    dossierError =
+      error instanceof Error
+        ? error.message
+        : "Distinta materiali non disponibile.";
+  }
+  const prices = cataloguePrices(project);
+  let total = 0;
+  let missing = 0;
+  for (const row of rows) {
+    const quoted = quoteLineFor(project, row.mappingKey)?.unitPriceCents;
+    const unit =
+      quoted !== undefined
+        ? quoted
+        : row.sku
+          ? (prices.get(row.sku) ?? null)
+          : null;
+    if (unit === null) missing++;
+    else total += Math.round(unit * row.quantity);
+  }
   const name =
     project.name.replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 100) ||
     "progetto";
   return (
-    <section aria-label="Listino materiali Ecoclima">
-      <h3>Listino materiali Ecoclima</h3>
-      <button
-        className="bottone piccolo"
-        onClick={() => {
-          downloadFile(
-            `${name}-distinta-ecoclima.csv`,
-            new Blob([ecoclimaBomCsv(bill)], {
-              type: "text/csv;charset=utf-8",
-            }),
-          );
-        }}
-      >
-        Esporta distinta CSV
-      </button>
-      <button
-        type="button"
-        className="bottone piccolo"
-        onClick={async () => {
-          try {
-            const mappings = await loadEasyfattMappings();
+    <section aria-label="Preventivo materiali">
+      <h3>Preventivo materiali</h3>
+      <p className="nota">
+        Quota il prezzo unitario e la descrizione che andranno in Danea: la
+        modifica resta nel progetto. Le righe senza prezzo restano “da quotare”
+        e il totale è parziale.
+      </p>
+      {dossierError && <p role="alert">{dossierError}</p>}
+      {!rows.length && !dossierError && (
+        <p className="nota">Nessun materiale da quotare nel progetto.</p>
+      )}
+      <div className="tabella-listino preventivo">
+        <table>
+          <thead>
+            <tr>
+              <th>Codice</th>
+              <th>Articolo</th>
+              <th>Q.tà</th>
+              <th>U.M.</th>
+              <th>Prezzo unitario</th>
+              <th>Totale</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <QuoteRow
+                key={row.mappingKey}
+                row={row}
+                project={project}
+                catalogue={row.sku ? (prices.get(row.sku) ?? null) : null}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Totale preventivo: {money(total)}</strong>
+        {missing > 0 && (
+          <span className="nota"> · {missing} voci da quotare</span>
+        )}
+      </p>
+      <div className="azioni-preventivo">
+        <button
+          type="button"
+          className="bottone piccolo"
+          onClick={() => {
             downloadFile(
-              `${name}-preventivo-easyfatt.xlsx`,
-              new Blob([materialsEasyfattXlsx(project, mappings)], {
-                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              `${name}-distinta-ecoclima.csv`,
+              new Blob([ecoclimaBomCsv(bill)], {
+                type: "text/csv;charset=utf-8",
               }),
             );
-            setExportError("");
-          } catch {
-            setExportError(
-              "Esportazione non riuscita: codici condivisi non disponibili.",
-            );
-          }
-        }}
-      >
-        Esporta Excel per Easyfatt
-      </button>
+          }}
+        >
+          Esporta distinta CSV
+        </button>
+        <button
+          type="button"
+          className="bottone piccolo"
+          onClick={async () => {
+            try {
+              const mappings = await loadEasyfattMappings();
+              downloadFile(
+                `${name}-preventivo-easyfatt.xlsx`,
+                new Blob([materialsEasyfattXlsx(project, mappings)], {
+                  type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                }),
+              );
+              setExportError("");
+            } catch {
+              setExportError(
+                "Esportazione non riuscita: codici condivisi non disponibili.",
+              );
+            }
+          }}
+        >
+          Esporta Excel per Easyfatt
+        </button>
+      </div>
       {exportError && <p role="alert">{exportError}</p>}
       <EasyfattXmlExport project={project} />
       <EasyfattMappingsEditor project={project} />
       <p className="nota">
-        Excel: tutti i materiali del progetto, cumulativi per stanza, anche
-        senza codice. Codici e prezzi assenti restano vuoti; il foglio “Da
-        completare” li riepiloga. IVA da impostare in Easyfatt.
+        Excel e XML per Danea usano i prezzi e le descrizioni quotati qui. I
+        codici gestionali associati restano quelli del pannello sotto; i prezzi
+        quotati vincono sul listino. IVA da impostare in Easyfatt.
       </p>
       <details>
         <summary>Come importare il preventivo in Easyfatt</summary>
@@ -88,68 +266,9 @@ export function EcoclimaBill({ project }: { project: Project }) {
           Guida ufficiale Danea
         </a>
       </details>
-      <p>
-        <strong>
-          {bill.complete && bill.totalCents !== null
-            ? `Totale ${money(bill.totalCents)}`
-            : `Articoli con prezzo: ${money(bill.knownSubtotalCents)}`}
-        </strong>
-      </p>
-      {!bill.complete && (
-        <p className="nota">
-          {bill.missingLineCount} voci da completare. Il totale completo non è
-          ancora disponibile.
-        </p>
-      )}
-      <div className="tabella-listino">
-        <table>
-          <thead>
-            <tr>
-              <th>Articolo</th>
-              <th>Quantità</th>
-              <th>Listino</th>
-              <th>Importo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bill.lines.map((line) => (
-              <tr key={line.id}>
-                <td>
-                  {line.sku && <strong>{line.sku} · </strong>}
-                  {line.label}
-                  {line.reason && <small>{line.reason}</small>}
-                  {line.sourceMetadata && (
-                    <a
-                      href={line.sourceMetadata.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {" "}
-                      Fonte
-                    </a>
-                  )}
-                </td>
-                <td>{line.quantity ?? "Da verificare"}</td>
-                <td>
-                  {line.unitPriceCents === null
-                    ? "Da quotare"
-                    : money(line.unitPriceCents)}
-                </td>
-                <td>
-                  {line.extendedPriceCents === null
-                    ? "Da completare"
-                    : money(line.extendedPriceCents)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       <p className="nota">
-        Prezzi pubblicati dal produttore, senza sconti.{" "}
-        {bill.revision
-          ? `Listino ${bill.revision}.`
-          : "Revisione non indicata."}{" "}
+        Prezzi di catalogo pubblicati dal produttore, senza sconti.{" "}
+        {bill.revision ? `Listino ${bill.revision}.` : "Revisione non indicata."}{" "}
         Trattamento IVA da confermare sulla fonte.
       </p>
     </section>

@@ -4,6 +4,7 @@ import { calculateEcoclimaBom } from "@/domain/air-terminals/commercial-bom";
 import { easyfattWorkbook } from "./ecoclima-easyfatt";
 import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
+import { quoteLineFor } from "@/domain/quote/lines";
 
 /** Ordine delle categorie nel preventivo: macchine, accessori, terminali e plenum, Ecoclima, radiatori, resto. */
 function categoryOrder(mappingKey: string) {
@@ -49,15 +50,20 @@ function materialsEasyfattRows(
     for (const allocation of row.roomQuantities) {
       const mapping =
         mappings[easyfattArticleKey(row)] ?? mappings[row.mappingKey];
+      const quoted = quoteLineFor(project, row.mappingKey);
       const code = mapping?.code || undefined;
       // Codice prodotto fornitore già caricato nel gestionale: Ecoclima SKU o modello del produttore.
       const supplierCode = mapping?.supplierCode || row.sku || row.supplierCode;
       const supplier = mapping?.supplier || (row.sku && !mapping?.supplierCode ? "Ecoclima" : "");
-      const price = mapping
-        ? undefined
-        : row.sku
-          ? prices.get(row.sku)
-          : undefined;
+      // Il prezzo quotato a mano vince su listino e codice gestionale.
+      const price =
+        quoted?.unitPriceCents !== undefined
+          ? quoted.unitPriceCents
+          : mapping
+            ? undefined
+            : row.sku
+              ? prices.get(row.sku)
+              : undefined;
       const quantity = mapping
         ? (mapping.quantity === "pieces"
             ? allocation.pieces
@@ -73,10 +79,12 @@ function materialsEasyfattRows(
           cells: [
             code ?? null,
             // Articoli in maiuscolo, come nei PDF.
-            ((code
-              ? row.compactDescription ?? row.description
-              : row.compactDescription ??
-                `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
+            ((quoted?.description
+              ? quoted.description
+              : code
+                ? row.compactDescription ?? row.description
+                : row.compactDescription ??
+                  `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
               (push && !row.compactDescription
                 ? "; Chiusura PUSH al posto della vite"
                 : "")).toLocaleUpperCase("it-IT"),

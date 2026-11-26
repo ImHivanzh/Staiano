@@ -479,6 +479,27 @@ export const projectSchema = z
     solids: z.array(solidSchema).max(5000).optional(),
     sketchLines: z.array(sketchLineSchema).max(20000).optional(),
     ducts: z.array(ductSchema).max(5000).optional(),
+    /**
+     * Prezzi quotati a mano sulla distinta materiali (chiave = mappingKey della
+     * riga). Descrizione e prezzo unitario sostituiscono catalogo e codice
+     * gestionale nell'export Danea.
+     */
+    quoteLines: z
+      .array(
+        z.object({
+          key: z.string().min(1).max(500),
+          description: z.string().max(500).optional(),
+          unitPriceCents: z
+            .number()
+            .int()
+            .nonnegative()
+            .max(100_000_000)
+            .nullable()
+            .optional(),
+        }),
+      )
+      .max(5000)
+      .optional(),
     hydronicSystems: z
       .array(
         z.object({

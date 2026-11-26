@@ -1709,6 +1709,29 @@ input[type="checkbox"] {
   font-size: 11px;
   color: var(--testo-tenue);
 }
+.tabella-listino.preventivo input {
+  width: 100%;
+  min-width: 90px;
+  padding: 6px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.tabella-listino.preventivo .preventivo-descrizione {
+  min-width: 260px;
+}
+.tabella-listino.preventivo .preventivo-prezzo {
+  max-width: 120px;
+  text-align: right;
+}
+.azioni-preventivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+}
 .apertura-parete {
   display: grid;
   gap: 6px;
