@@ -311,16 +311,21 @@ export function syncAttachedPlenums(
       project.airTerminals.some((t) => t.id === plenum.attachmentId);
     // Un plenum a soffitto centrato sulla bocchetta è in posa automatica: si
     // riallinea anche se l'operatore ne ha modificato quote o stacchi (status
-    // manual). Un corpo spostato altrove resta invece dov'è.
+    // manual). Per EDSC-C anche la vecchia posa di fianco è automatica: il
+    // diffusore entra nel plenum, quindi va sempre riportato sopra. Un corpo
+    // spostato altrove resta invece dov'è.
+    const terminalOwnerBody = terminalOwner
+      ? project.airTerminals.find((t) => t.id === plenum.attachmentId)
+      : undefined;
     const autoCeilingPose =
-      terminalOwner &&
-      owner &&
-      project.airTerminals.find((t) => t.id === plenum.attachmentId)
-        ?.mounting === "ceiling" &&
-      Math.hypot(
-        plenum.position.x - owner.position.x,
-        plenum.position.y - owner.position.y,
-      ) < 0.05;
+      !!terminalOwnerBody &&
+      !!owner &&
+      terminalOwnerBody.mounting === "ceiling" &&
+      (terminalOwnerBody.family === "EDSC-C" ||
+        Math.hypot(
+          plenum.position.x - owner.position.x,
+          plenum.position.y - owner.position.y,
+        ) < 0.05);
     // Agganciato come il plenum della macchina: conserva il distacco scelto,
     // ma segue spostamenti e rotazioni del titolare. La sola proposta iniziale
     // usa la posa di catalogo calcolata qui sotto.
@@ -878,14 +883,17 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
   const face = terminal?.elevationM ?? roomCeilingHeightM(room);
   const roof = roofHeightAt(project, room, owner.position);
   const height = plenum.heightMm / 1000;
-  // Senza alcun vuoto (solaio a filo della faccia) il corpo resta di fianco.
-  // Se il vuoto non basta a contenere collo e corpo, anche: sopra attraverserebbe
-  // il solaio e il flessibile non troverebbe spazio per le curve.
-  const plenumAboveM =
-    Math.max(
-      (terminal?.depthMm ?? 0) / 1000,
-      ATTACHED_PLENUM_COLLAR_LENGTH_M,
-    ) + height;
+  // EDSC-C: il plenum si appoggia al bordo del corpo del diffusore, non sopra
+  // tutta la profondità: le tavole danno 49/48/32 mm sopra il controsoffitto
+  // (il collo del diffusore entra nel plenum). 50 mm copre i tre modelli.
+  const bodyAboveM =
+    terminal?.family === "EDSC-C"
+      ? 0.05
+      : Math.max(
+          (terminal?.depthMm ?? 0) / 1000,
+          ATTACHED_PLENUM_COLLAR_LENGTH_M,
+        );
+  const plenumAboveM = bodyAboveM + height;
   const aboveCeiling =
     ceiling && !!terminal && roof - face > 1e-6 && roof - face >= plenumAboveM;
   const gap =
@@ -914,12 +922,7 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
     elevationM: terminal
       ? ceiling
         ? aboveCeiling
-          ? face +
-            Math.max(
-              (terminal.depthMm ?? 0) / 1000,
-              ATTACHED_PLENUM_COLLAR_LENGTH_M,
-            ) +
-            height / 2
+          ? face + bodyAboveM + height / 2
           : roof - height / 2
         : face - shift
       : room.heightM - owner.heightMm / 2000 - 0.05,

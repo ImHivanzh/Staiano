@@ -532,6 +532,14 @@ function SplitMesh({
   );
 }
 
+function terminalRenderDepthMm(t: Project["airTerminals"][number]) {
+  // EDSC-C: il corpo che sporge dal controsoffitto è ~50 mm; il resto è il
+  // collo che entra nel plenum. Evita corpo e plenum sovrapposti o staccati.
+  return t.family === "EDSC-C" && t.plenumId
+    ? Math.min(t.depthMm ?? 0, 50)
+    : (t.depthMm ?? 0);
+}
+
 function TerminalMesh({
   item,
   selected,
@@ -545,7 +553,10 @@ function TerminalMesh({
     h = item.heightMm / 1000;
   const family = airTerminalFamilyAtVersion(item.family, item.catalogVersion);
   const variant = family?.variants.find((v) => v.id === item.productId);
-  const d = (item.depthMm ?? terminalBodyDepthMm(family, variant) ?? 0) / 1000;
+  const d =
+    (terminalRenderDepthMm(item) ||
+      terminalBodyDepthMm(family, variant) ||
+      0) / 1000;
   const faceMaterial = useMemo(() => {
     const material = whiteFace.clone();
     if (/^#[0-9a-f]{6}$/i.test(item.color)) material.color.set(item.color);
@@ -857,7 +868,9 @@ export function DeviceMeshes({
             position={[
               item.position.x,
               item.elevationM! +
-                (item.mounting === "ceiling" ? (item.depthMm ?? 0) / 2000 : 0),
+                (item.mounting === "ceiling"
+                  ? terminalRenderDepthMm(item) / 2000
+                  : 0),
               item.position.y,
             ]}
             rotation={

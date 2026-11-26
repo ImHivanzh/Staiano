@@ -657,7 +657,12 @@ it.each(["EDSC-C", "EDLS"] as const)(
     const face = terminal.elevationM!;
     const bottom =
       face +
-      Math.max((terminal.depthMm ?? 0) / 1000, ATTACHED_PLENUM_COLLAR_LENGTH_M);
+      (family === "EDSC-C"
+        ? 0.05
+        : Math.max(
+            (terminal.depthMm ?? 0) / 1000,
+            ATTACHED_PLENUM_COLLAR_LENGTH_M,
+          ));
     expect(plenum.elevationM! - plenum.heightMm / 2000).toBeGreaterThanOrEqual(
       bottom - 1e-9,
     );
@@ -716,9 +721,51 @@ it("EDSC-C 160 con 30 cm: il corpo non attraversa il solaio", () => {
   p = addTerminalPlenum(p, p.airTerminals.at(-1)!.id);
   const terminal = p.airTerminals.at(-1)!;
   const plenum = terminalPlenum(p, terminal)!;
-  // 250 mm di plenum + 92 mm di diffusore non entrano in 300 mm: resta di fianco.
+  // EDSC-C: il corpo del diffusore entra nel plenum; 50 + 250 = 300 mm.
   expect(plenum.elevationM! + plenum.heightMm / 2000).toBeLessThanOrEqual(
     2.7 + 1e-9,
   );
-  expect(plenum.position).not.toEqual(terminal.position);
+  expect(plenum.position).toEqual(terminal.position);
+});
+
+it("riporta sopra il plenum EDSC-C rimasto di fianco con 30 cm di vuoto", () => {
+  let p = guidedProjectFixture();
+  p.rooms[0].heightM = 2.7;
+  p.rooms[0].ceilingHeightM = 2.4;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EDSC-C")!
+    .variants.find((v) => v.id === "ecoclima-edsc-c-160")!;
+  p = addOperatorTerminal(p, {
+    familyCode: "EDSC-C",
+    variantId: variant.id,
+    operatingPointIndex: variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "supply"),
+    ),
+    roomId: p.rooms[0].id,
+    systemId: p.hvacSystems[0].id,
+    use: "supply",
+    mounting: "ceiling",
+    lengthMm: 298,
+    position: p.rooms[0].centroid,
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  p = addTerminalPlenum(p, p.airTerminals.at(-1)!.id);
+  const terminal = p.airTerminals.at(-1)!;
+  const plenum = p.plenums.at(-1)!;
+  // Posa della release precedente: di fianco, a cavallo del soffitto.
+  const gap = (terminal.heightMm + plenum.depthMm) / 2000;
+  p = {
+    ...p,
+    plenums: p.plenums.map((pl) => ({
+      ...pl,
+      status: "manual" as const,
+      position: { x: terminal.position.x + gap, y: terminal.position.y },
+      elevationM: 2.7 - pl.heightMm / 2000,
+    })),
+  };
+  const healed = syncAttachedPlenums(p, p);
+  expect(healed.plenums[0].position).toEqual(terminal.position);
+  expect(
+    healed.plenums[0].elevationM! + healed.plenums[0].heightMm / 2000,
+  ).toBeLessThanOrEqual(2.7 + 1e-9);
 });
