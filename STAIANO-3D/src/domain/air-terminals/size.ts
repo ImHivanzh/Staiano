@@ -115,8 +115,15 @@ export function sizeAirTerminal(
       solution.theoreticalLengthM = null;
       solution.log = [];
     }
+  // EDLS/EDLH: la tabella Ecoclima si legge sempre alla riga 37 dB(A), la
+  // condizione di progetto del diffusore lineare. Fra le soluzioni valide si
+  // sceglie quindi la prima a 37 dB, poi fra quelle la più corta.
+  const atLimit = (solution: AirTerminalSolution) =>
+    family.isLinearPerMeter &&
+    acousticUpperBound(solution.operatingPoint) === MAX_NOISE_DBA;
   return solutions.sort(
     (a, b) =>
+      Number(atLimit(b)) - Number(atLimit(a)) ||
       (a.commercialLengthM === null
         ? a.quantityPerPoint
         : a.commercialLengthM * a.quantityPerPoint) -

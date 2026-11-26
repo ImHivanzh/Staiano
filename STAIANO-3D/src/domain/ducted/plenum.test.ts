@@ -83,14 +83,20 @@ describe("plenum di mandata indipendente e verificabile", () => {
       expect(sizeCircularBranch(100, value)).toBeNull();
     }
   });
-  it("due mandata EDLS hanno quattro stacchi Ø198 da scheda, a 210 m³/h; ripresa separata", () => {
+  it("due mandata EDLS a 37 dB(A) hanno quattro stacchi Ø145 da scheda, a 210 m³/h; ripresa separata", () => {
     const p = fixture(),
       system = p.hvacSystems[0];
+    // I diffusori lineari si leggono alla riga 37 dB: il plenum è il P240 Ø145.
+    expect(
+      p.airTerminals
+        .filter((terminal) => terminal.use === "supply")
+        .map((terminal) => terminal.noiseLabel),
+    ).toEqual(["37", "37"]);
     const result = calculateSupplyPlenum(p, system.id);
     expect(result.status).toBe("ready");
     expect(result.machineAirflowM3h).toBe(840);
     expect(result.branches).toHaveLength(4);
-    expect(result.groupedDiameters).toEqual([{ diameterMm: 198, quantity: 4 }]);
+    expect(result.groupedDiameters).toEqual([{ diameterMm: 145, quantity: 4 }]);
     expect(
       result.branches.every(
         (b) =>
@@ -119,7 +125,7 @@ describe("plenum di mandata indipendente e verificabile", () => {
     expect(result.supplyComplete).toBe(true);
     expect(result.returnComplete).toBe(false);
     expect(result.pendingReturnPoints).toHaveLength(1);
-    expect(result.groupedDiameters).toEqual([{ diameterMm: 198, quantity: 4 }]);
+    expect(result.groupedDiameters).toEqual([{ diameterMm: 145, quantity: 4 }]);
   });
   it("una velocità proposta diversa modifica solo il minimo teorico, mai gli attacchi reali", () => {
     const p = fixture();
@@ -272,7 +278,8 @@ describe("plenum di mandata indipendente e verificabile", () => {
   it("variazione domanda aggiorna la macchina automatica e richiede conferma terminali insufficienti", () => {
     let p = fixture();
     p.hvacSystems[0].decisionOrigin = "calculated";
-    p = refreshDuctedBindings(updateRoom(p, p.rooms[0].id, { heightM: 8 }));
+    // A 12 m la macchina cresce oltre la portata dei diffusori a 37 dB.
+    p = refreshDuctedBindings(updateRoom(p, p.rooms[0].id, { heightM: 12 }));
     const result = calculateSupplyPlenum(p, p.hvacSystems[0].id);
     expect(result.machineAirflowM3h).toBeGreaterThan(840);
     expect(result.supplyAirflowM3h).toBeCloseTo(result.machineAirflowM3h!);
