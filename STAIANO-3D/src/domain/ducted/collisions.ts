@@ -141,6 +141,25 @@ export function ductScenePaths(
   return [...saved, ...proposed];
 }
 
+/** Canali che servono un ambiente: quelli delle sue bocchette (o del suo plenum). */
+export function ductPathsForRoom(
+  paths: readonly DuctScenePath[],
+  project: Project,
+  roomId?: string,
+): DuctScenePath[] {
+  if (!roomId) return [...paths];
+  return paths.filter((path) => {
+    const terminal = path.terminalId
+      ? project.airTerminals.find((t) => t.id === path.terminalId)
+      : undefined;
+    if (terminal) return terminal.roomId === roomId;
+    const plenum = path.duct?.plenumId
+      ? project.plenums.find((p) => p.id === path.duct!.plenumId)
+      : undefined;
+    return plenum?.roomId === roomId;
+  });
+}
+
 export function findDuctCollisions(
   project: Project,
   paths: DuctScenePath[],

@@ -236,23 +236,13 @@ it.each([0, Math.PI / 2, Math.PI].flatMap((rotation) =>
 ))("mates the hose exactly to both visible mouths: $position, rotation $rotation", ({ rotation, position }) => {
   let p = fixture();
   const terminal = p.airTerminals[0];
-  // Il plenum a soffitto è solidale alla bocchetta: la rotazione si prova sul titolare.
-  p = {
-    ...p,
-    airTerminals: p.airTerminals.map((t) =>
-      t.id === terminal.id ? { ...t, rotation } : t,
-    ),
-    plenums: p.plenums.map((body) =>
-      body.attachmentId === terminal.id
-        ? { ...body, status: "manual" as const, connectionPosition: position }
-        : body,
-    ),
-  };
+  p = { ...p, plenums: p.plenums.map((body) => body.attachmentId === terminal.id
+    ? { ...body, status: "manual" as const, rotation, position: { x: 5, y: 3 }, connectionPosition: position }
+    : { ...body, rotation }) };
   const result = createDuctFromEndpoints(p, terminal.id, p.hvacSystems[0].id);
   const source = machinePlenum(result.project, terminal.systemId!, "supply")!;
-  const turned = result.project.airTerminals.find((t) => t.id === terminal.id)!;
-  const target = terminalPlenum(result.project, turned)!;
-  expect(target.position).toEqual(turned.position);
+  const target = terminalPlenum(result.project, terminal)!;
+  expect(target.position).toEqual({ x: 5, y: 3 });
   expect(target.rotation).toBeCloseTo(rotation);
   const side = plenumConnectionSide(result.project, target);
   const half = ATTACHED_PLENUM_COLLAR_LENGTH_M / 2;

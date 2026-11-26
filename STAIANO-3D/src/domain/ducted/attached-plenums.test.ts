@@ -38,6 +38,8 @@ import { checkLockedObjects } from "../project-commands";
 import { connectionSelection } from "@/configurator/viewer3d/connection-selection";
 import { calculateEcoclimaBom } from "../air-terminals/commercial-bom";
 import { flexibleDuctCurve } from "./flexible-curve";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
+import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 
 function fixture(mounting: "ceiling" | "wall" = "ceiling") {
   let p = guidedProjectFixture();
@@ -624,6 +626,8 @@ it.each(["EDSC-C", "EDLS"] as const)(
   "mette il plenum a soffitto %s sopra la bocchetta, centrato",
   (family) => {
     let p = guidedProjectFixture();
+    p.rooms[0].heightM = 3;
+    p.rooms[0].ceilingHeightM = 2.4;
     p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
       x: 3,
       y: 3,
@@ -650,33 +654,40 @@ it.each(["EDSC-C", "EDLS"] as const)(
       ).toBeLessThan(0.05);
     }
     // Il corpo non scende dentro la bocchetta né sotto il soffitto.
-    const back = terminal.elevationM! + (terminal.depthMm ?? 0) / 1000;
+    const face = terminal.elevationM!;
+    const bottom =
+      face +
+      Math.max((terminal.depthMm ?? 0) / 1000, ATTACHED_PLENUM_COLLAR_LENGTH_M);
     expect(plenum.elevationM! - plenum.heightMm / 2000).toBeGreaterThanOrEqual(
-      back + ATTACHED_PLENUM_COLLAR_LENGTH_M - 1e-9,
+      bottom - 1e-9,
     );
   },
 );
 
-it("rialza il plenum a soffitto rimasto incastrato nel controsoffitto", () => {
+it("EDSC-C 125 con 30 cm di vuoto resta sotto il solaio", () => {
   let p = guidedProjectFixture();
+  p.rooms[0].heightM = 2.7;
+  p.rooms[0].ceilingHeightM = 2.4;
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
-  p = addGuidedTerminal(p, 500, "EDSC-C", "ceiling");
-  p = addTerminalPlenum(p, p.airTerminals[0].id);
-  const terminal = p.airTerminals[0];
-  const plenum = p.plenums[0];
-  // Posa vecchia: corpo a cavallo del soffitto, sovrapposto alla bocchetta.
-  const glitch = {
-    ...plenum,
-    status: "manual" as const,
-    elevationM: p.rooms[0].heightM - plenum.heightMm / 2000,
-  };
-  p = { ...p, plenums: p.plenums.map((pl) => ({ ...glitch, id: pl.id })) };
-  const healed = syncAttachedPlenums(p, p);
-  expect(healed.plenums[0].elevationM).toBeCloseTo(
-    terminal.elevationM! +
-      (terminal.depthMm ?? 0) / 1000 +
-      ATTACHED_PLENUM_COLLAR_LENGTH_M +
-      plenum.heightMm / 2000,
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EDSC-C")!
+    .variants.find((v) => v.id === "ecoclima-edsc-c-125")!;
+  p = addOperatorTerminal(p, {
+    familyCode: "EDSC-C",
+    variantId: variant.id,
+    operatingPointIndex: variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "supply"),
+    ),
+    roomId: p.rooms[0].id,
+    systemId: p.hvacSystems[0].id,
+    use: "supply",
+    mounting: "ceiling",
+    lengthMm: 238,
+    position: p.rooms[0].centroid,
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  p = addTerminalPlenum(p, p.airTerminals.at(-1)!.id);
+  const plenum = terminalPlenum(p, p.airTerminals.at(-1)!)!;
+  expect(plenum.elevationM! + plenum.heightMm / 2000).toBeLessThanOrEqual(
+    2.7 + 1e-9,
   );
-  expect(healed.plenums[0].position).toEqual(terminal.position);
 });

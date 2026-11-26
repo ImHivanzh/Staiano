@@ -237,6 +237,7 @@ function PanoramaScene({
         <DuctMeshes
           project={project}
           activeFloorId={floorId}
+          roomId={room?.id}
           editable={false}
           flowMode={flowMode}
         />

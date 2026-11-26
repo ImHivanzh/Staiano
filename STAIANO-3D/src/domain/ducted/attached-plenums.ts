@@ -309,12 +309,18 @@ export function syncAttachedPlenums(
     const terminalOwner =
       !!plenum.attachmentId &&
       project.airTerminals.some((t) => t.id === plenum.attachmentId);
-    // A soffitto il plenum è solidale alla bocchetta: la posa si ricalcola
-    // sempre, anche dopo una modifica alle quote o agli stacchi.
-    const ceilingTerminalOwner =
+    // Un plenum a soffitto centrato sulla bocchetta è in posa automatica: si
+    // riallinea anche se l'operatore ne ha modificato quote o stacchi (status
+    // manual). Un corpo spostato altrove resta invece dov'è.
+    const autoCeilingPose =
       terminalOwner &&
+      owner &&
       project.airTerminals.find((t) => t.id === plenum.attachmentId)
-        ?.mounting === "ceiling";
+        ?.mounting === "ceiling" &&
+      Math.hypot(
+        plenum.position.x - owner.position.x,
+        plenum.position.y - owner.position.y,
+      ) < 0.05;
     // Agganciato come il plenum della macchina: conserva il distacco scelto,
     // ma segue spostamenti e rotazioni del titolare. La sola proposta iniziale
     // usa la posa di catalogo calcolata qui sotto.
@@ -322,7 +328,7 @@ export function syncAttachedPlenums(
       saved &&
       oldOwner &&
       owner &&
-      !ceilingTerminalOwner &&
+      !autoCeilingPose &&
       (plenum.attachmentId === undefined ||
         !terminalOwner ||
         plenum.status !== "proposed")
@@ -365,7 +371,7 @@ export function syncAttachedPlenums(
       return [];
     // Senza la posa precedente il plenum gia posizionato resta dov'e:
     // aggiorna solo il legame con il titolare.
-    if (plenum.status !== "proposed" && !ceilingTerminalOwner) {
+    if (plenum.status !== "proposed" && !autoCeilingPose) {
       const terminal = project.airTerminals.find(
         (t) => t.id === plenum.attachmentId,
       );
@@ -762,8 +768,7 @@ export function terminalPlenum(
   if (!saved) return null;
   // La proposta usa la posa di catalogo calcolata; una volta spostato, il
   // plenum salva il distacco dal titolare e syncAttachedPlenums lo aggiorna.
-  // A soffitto il corpo resta solidale alla bocchetta: posa sempre ricalcolata.
-  return saved.status === "proposed" || terminal.mounting === "ceiling"
+  return saved.status === "proposed"
     ? (attachedPlenumPose(project, saved) ?? saved)
     : saved;
 }
@@ -871,7 +876,12 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
     };
   }
   const face = terminal?.elevationM ?? roomCeilingHeightM(room);
+  const roof = roofHeightAt(project, room, owner.position);
   const height = plenum.heightMm / 1000;
+  // Senza alcun vuoto (solaio a filo della faccia) il corpo resta di fianco:
+  // attraverserebbe il solaio e nessun flessibile potrebbe uscirne. Appena c'è
+  // vuoto, invece, sta sempre sopra la bocchetta.
+  const aboveCeiling = ceiling && !!terminal && roof - face > 1e-6;
   const gap =
     (ceiling ? (terminal?.heightMm ?? 0) : (owner.depthMm ?? 0)) / 2000 +
     plenum.depthMm / 2000;
@@ -883,9 +893,10 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
     floorId: owner.floorId,
     rotation: owner.rotation,
     ...(!terminal ? { widthMm: owner.widthMm, heightMm: owner.heightMm } : {}),
-    // A soffitto il corpo sta sopra la bocchetta, centrato: il collo del
-    // plenum copre lo stacco fra corpo e bocchetta.
-    position: ceiling
+    // A soffitto il corpo sta sopra la bocchetta, centrato. Il collo entra nel
+    // corpo del diffusore quando è profondo; su una bocchetta senza corpo
+    // (EBLS) resta lui a coprire i 60 mm fra plenum e faccia.
+    position: aboveCeiling
       ? {
           x: owner.position.x - Math.sin(owner.rotation) * shift,
           y: owner.position.y + Math.cos(owner.rotation) * shift,
@@ -896,10 +907,14 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
         },
     elevationM: terminal
       ? ceiling
-        ? face +
-          (terminal.depthMm ?? 0) / 1000 +
-          ATTACHED_PLENUM_COLLAR_LENGTH_M +
-          height / 2
+        ? aboveCeiling
+          ? face +
+            Math.max(
+              (terminal.depthMm ?? 0) / 1000,
+              ATTACHED_PLENUM_COLLAR_LENGTH_M,
+            ) +
+            height / 2
+          : roof - height / 2
         : face - shift
       : room.heightM - owner.heightMm / 2000 - 0.05,
   };

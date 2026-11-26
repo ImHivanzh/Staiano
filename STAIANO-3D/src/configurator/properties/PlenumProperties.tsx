@@ -77,6 +77,19 @@ export function PlenumProperties({
         Modificare quote o facce degli stacchi dichiara un plenum su misura. Una
         connessione diversa dalla fonte OEM richiede una quotazione separata.
       </p>
+      {terminal && (
+        <button
+          type="button"
+          className="bottone chiara"
+          onClick={() =>
+            useProjectStore
+              .getState()
+              .select({ kind: "device", id: terminal.id })
+          }
+        >
+          Apri la bocchetta {codes.get(terminal.id) ?? ""}
+        </button>
+      )}
       <PlenumSketch
         positions={sketchSides}
         size={{ widthMm: plenum.widthMm, depthMm: plenum.depthMm }}

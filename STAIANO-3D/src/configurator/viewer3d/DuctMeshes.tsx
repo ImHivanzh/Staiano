@@ -11,7 +11,11 @@ import {
 import { FlexibleDuct } from "./FlexibleDuct";
 import { useProjectStore } from "@/stores/project-store";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
-import { ductScenePaths, findDuctCollisions } from "@/domain/ducted/collisions";
+import {
+  ductPathsForRoom,
+  ductScenePaths,
+  findDuctCollisions,
+} from "@/domain/ducted/collisions";
 
 export function FlowParticles({
   points,
@@ -159,6 +163,7 @@ const FLEX_DUCT_COLOR = "#bdc3c4";
 export function DuctMeshes({
   project,
   activeFloorId,
+  roomId,
   animated = false,
   flowMode = "cool",
   onAddWaypoint,
@@ -166,6 +171,8 @@ export function DuctMeshes({
 }: {
   project: Project;
   activeFloorId: string;
+  /** Solo i canali che servono questo ambiente (render di dettaglio). */
+  roomId?: string;
   animated?: boolean;
   flowMode?: "cool" | "heat";
   editable?: boolean;
@@ -178,15 +185,19 @@ export function DuctMeshes({
     () => ductScenePaths(project, activeFloorId),
     [project, activeFloorId],
   );
+  const visiblePaths = useMemo(
+    () => ductPathsForRoom(paths, project, roomId),
+    [paths, project, roomId],
+  );
   const reducedMotion =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const collisions = useMemo(
-    () => findDuctCollisions(project, paths),
-    [project, paths],
+    () => findDuctCollisions(project, visiblePaths),
+    [project, visiblePaths],
   );
-  const connections = paths.filter((path) => !path.duct);
-  const ducts = paths.flatMap((path) =>
+  const connections = visiblePaths.filter((path) => !path.duct);
+  const ducts = visiblePaths.flatMap((path) =>
     path.duct ? [{ duct: path.duct, points: path.points }] : [],
   );
   const systems = project.hvacSystems.filter((s) => s.type === "ducted");

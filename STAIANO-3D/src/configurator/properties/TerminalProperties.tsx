@@ -10,6 +10,7 @@ import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { Info } from "@phosphor-icons/react";
 import { TerminalEditForm } from "./TerminalEditForm";
 import { terminalDataQuality } from "@/domain/air-terminals/data-quality";
+import { deviceCodes } from "@/services/export/device-codes";
 export function TerminalProperties({
   project,
   id,
@@ -20,6 +21,8 @@ export function TerminalProperties({
   const t = project.airTerminals.find((t) => t.id === id),
     { select } = useProjectStore();
   if (!t) return null;
+  const codes = deviceCodes(project);
+  const plenum = project.plenums.find((p) => p.id === t.plenumId);
   const quality = terminalDataQuality(project, t);
   const room = project.rooms.find((r) => r.id === t.roomId),
     family = airTerminalFamilyAtVersion(t.family, t.catalogVersion),
@@ -46,6 +49,14 @@ export function TerminalProperties({
         )}
       </p>
       <p>{room?.name}</p>
+      {plenum && (
+        <button
+          className="bottone chiara"
+          onClick={() => select({ kind: "device", id: plenum.id })}
+        >
+          Apri il plenum {codes.get(plenum.id) ?? ""}
+        </button>
+      )}
       <dl className="dati-secondari" aria-label="Stato dei dati del terminale">
         <div>
           <dt>Prestazioni</dt>
