@@ -9,6 +9,12 @@ import {
   type RoutePoint,
 } from "@/domain/ducted/routes";
 import { FlexibleDuct } from "./FlexibleDuct";
+import {
+  COLLIDING_DUCT_COLOR,
+  ductColor,
+  ductUse,
+  FLEX_DUCT_COLOR,
+} from "./duct-colors";
 import { useProjectStore } from "@/stores/project-store";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
 import {
@@ -157,9 +163,6 @@ function DuctSegment({
   );
 }
 
-// Generic insulated foil follows the supplied photo; the selected ETF10 retains its published black finish.
-const FLEX_DUCT_COLOR = "#bdc3c4";
-
 export function DuctMeshes({
   project,
   activeFloorId,
@@ -249,7 +252,15 @@ export function DuctMeshes({
             <FlexibleDuct
               points={points}
               diameterMm={diameterMm}
-              color={editable && collisions.has(id) ? "#dc2626" : FLEX_DUCT_COLOR}
+              color={ductColor(
+                project,
+                { terminalId },
+                {
+                  collisions: editable && collisions.has(id),
+                  selected: false,
+                  flexible: true,
+                },
+              )}
               collision={collisions.get(id)}
               warnings={editable}
               fallbackPoint={fallbackPoint}
@@ -267,10 +278,11 @@ export function DuctMeshes({
         const terminal = project.airTerminals.find(
           (t) => t.id === duct.terminalId,
         );
-        const color =
-          systems.findIndex((s) => s.id === duct.systemId) % 2 === 0
-            ? "#20a8cd"
-            : "#dcad65";
+        const color = ductColor(project, duct, {
+          collisions: editable && collisions.has(duct.id),
+          selected: selectedId === duct.id,
+          flexible: false,
+        });
         return (
           <group
             key={duct.id}
@@ -299,13 +311,11 @@ export function DuctMeshes({
                 points={points}
                 diameterMm={duct.diameterMm ?? 160}
                 flexibleProductId={duct.flexibleProductId}
-                color={
-                  editable && collisions.has(duct.id)
-                    ? "#dc2626"
-                    : selectedId === duct.id
-                      ? "#50c7df"
-                      : duct.flexibleProductId === "ecoclima-etf10" ? "#33373a" : FLEX_DUCT_COLOR
-                }
+                color={ductColor(project, duct, {
+                  collisions: editable && collisions.has(duct.id),
+                  selected: selectedId === duct.id,
+                  flexible: true,
+                })}
                 collision={collisions.get(duct.id)}
                 warnings={editable}
                 fallbackPoint={
