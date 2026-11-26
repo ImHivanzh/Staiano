@@ -1060,13 +1060,15 @@ function computeDuctRoute(
   const machine = project.hvacSystems.find((s) => s.id === duct.systemId)
     ?.indoorUnits[0];
   if (!machine) return [];
+  // Mandata davanti alla macchina, ripresa dietro: stesso percorso, lato giusto.
+  const rear = plenum.use === "return";
   const start = {
     x:
-      machine.position.x -
-      (Math.sin(machine.rotation) * machine.depthMm) / 2000,
+      machine.position.x +
+      ((rear ? 1 : -1) * Math.sin(machine.rotation) * machine.depthMm) / 2000,
     y:
-      machine.position.y +
-      (Math.cos(machine.rotation) * machine.depthMm) / 2000,
+      machine.position.y -
+      ((rear ? 1 : -1) * Math.cos(machine.rotation) * machine.depthMm) / 2000,
     elevationM:
       project.rooms.find((r) => r.id === machine.roomId)!.heightM -
       machine.heightMm / 2000 -
@@ -1103,58 +1105,71 @@ export function generateDuctRoutes(
 ): Project {
   if (project.plenums.some((p) => p.systemId === systemId && p.attachmentId))
     return syncAttachedPlenums(project);
-  const plenum = project.plenums.find(
-    (pl) => pl.systemId === systemId && pl.use === "supply",
-  );
-  if (!plenum)
-    throw new Error(
-      "Posizionare il plenum dedicato alla macchina prima di generare i canali.",
-    );
-  const geometry = placedPlenumGeometry(project, plenum);
-  if (!geometry?.inlet) throw new Error("Attacco macchina non disponibile.");
+  const machine = project.hvacSystems.find((s) => s.id === systemId)
+    ?.indoorUnits[0];
+  if (!machine) throw new Error("Macchina canalizzata non disponibile.");
   const preserved = (project.ducts ?? []).filter(
     (d) => d.systemId !== systemId || d.decisionOrigin === "manual" || d.locked,
   );
   const ducts: Duct[] = [];
-  const add = (
-    branchId: string | null,
-    terminalId: string | null,
-    diameterMm: number | null,
-  ) => {
-    if (
-      preserved.some(
-        (d) =>
-          d.systemId === systemId &&
-          d.branchId === branchId &&
-          d.terminalId === terminalId,
-      )
-    )
-      return;
-    ducts.push({
-      id: newId(),
-      systemId,
-      plenumId: plenum.id,
-      terminalId,
-      branchId,
-      kind: terminalId ? "flexible" : "rigid",
-      diameterMm,
-      shape: terminalId ? "circle" : "rectangle",
-      widthMm: terminalId ? null : geometry.inlet!.connectionWidthMm,
-      heightMm: terminalId ? null : geometry.inlet!.connectionHeightMm,
-      routing: "orthogonal",
-      waypoints: [],
-      decisionOrigin: "suggested",
-      locked: false,
-    });
-  };
-  add(null, null, null);
-  for (const port of geometry.ports)
-    for (const terminalId of port.branch.terminalIds) {
-      const terminal = project.airTerminals.find(
-        (t) => t.id === terminalId && t.plenumId === plenum.id,
-      );
-      if (terminal) add(port.branch.id, terminalId, port.diameterMm);
+  // Mandata e ripresa con lo stesso algoritmo: un tronco macchina e un ramo
+  // per ogni stacco del plenum di quel lato.
+  for (const use of ["supply", "return"] as const) {
+    const plenum = project.plenums.find(
+      (pl) =>
+        pl.systemId === systemId &&
+        pl.use === use &&
+        (pl.attachmentId === undefined || pl.attachmentId === machine.id),
+    );
+    if (!plenum) {
+      if (use === "supply")
+        throw new Error(
+          "Posizionare il plenum dedicato alla macchina prima di generare i canali.",
+        );
+      continue;
     }
+    const geometry = placedPlenumGeometry(project, plenum);
+    if (!geometry?.inlet) throw new Error("Attacco macchina non disponibile.");
+    const add = (
+      branchId: string | null,
+      terminalId: string | null,
+      diameterMm: number | null,
+    ) => {
+      if (
+        preserved.some(
+          (d) =>
+            d.systemId === systemId &&
+            d.branchId === branchId &&
+            d.terminalId === terminalId,
+        )
+      )
+        return;
+      ducts.push({
+        id: newId(),
+        systemId,
+        plenumId: plenum.id,
+        terminalId,
+        branchId,
+        kind: terminalId ? "flexible" : "rigid",
+        diameterMm,
+        shape: terminalId ? "circle" : "rectangle",
+        widthMm: terminalId ? null : geometry.inlet!.connectionWidthMm,
+        heightMm: terminalId ? null : geometry.inlet!.connectionHeightMm,
+        routing: "orthogonal",
+        waypoints: [],
+        decisionOrigin: "suggested",
+        locked: false,
+      });
+    };
+    add(null, null, null);
+    for (const port of geometry.ports)
+      for (const terminalId of port.branch.terminalIds) {
+        const terminal = project.airTerminals.find(
+          (t) => t.id === terminalId && t.plenumId === plenum.id,
+        );
+        if (terminal) add(port.branch.id, terminalId, port.diameterMm);
+      }
+  }
   return { ...project, ducts: [...preserved, ...ducts] };
 }
 

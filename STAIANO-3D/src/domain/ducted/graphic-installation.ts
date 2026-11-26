@@ -337,7 +337,7 @@ export function saveTerminalOnPlan(
     old?.systemId ??
     project.ductedDrafts?.find((draft) => draft.id === draftId)?.machineId ??
     null;
-  const plenumId = input.use === "supply" ? (old?.plenumId ?? null) : null;
+  const plenumId = old?.plenumId ?? null;
   const addedIds = new Set(arranged.map((terminal) => terminal.id));
   const savedTerminals = positioned.airTerminals.map((terminal) =>
     addedIds.has(terminal.id)
