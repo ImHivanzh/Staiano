@@ -878,10 +878,16 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
   const face = terminal?.elevationM ?? roomCeilingHeightM(room);
   const roof = roofHeightAt(project, room, owner.position);
   const height = plenum.heightMm / 1000;
-  // Senza alcun vuoto (solaio a filo della faccia) il corpo resta di fianco:
-  // attraverserebbe il solaio e nessun flessibile potrebbe uscirne. Appena c'è
-  // vuoto, invece, sta sempre sopra la bocchetta.
-  const aboveCeiling = ceiling && !!terminal && roof - face > 1e-6;
+  // Senza alcun vuoto (solaio a filo della faccia) il corpo resta di fianco.
+  // Se il vuoto non basta a contenere collo e corpo, anche: sopra attraverserebbe
+  // il solaio e il flessibile non troverebbe spazio per le curve.
+  const plenumAboveM =
+    Math.max(
+      (terminal?.depthMm ?? 0) / 1000,
+      ATTACHED_PLENUM_COLLAR_LENGTH_M,
+    ) + height;
+  const aboveCeiling =
+    ceiling && !!terminal && roof - face > 1e-6 && roof - face >= plenumAboveM;
   const gap =
     (ceiling ? (terminal?.heightMm ?? 0) : (owner.depthMm ?? 0)) / 2000 +
     plenum.depthMm / 2000;

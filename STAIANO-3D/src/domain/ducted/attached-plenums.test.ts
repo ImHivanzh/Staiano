@@ -691,3 +691,34 @@ it("EDSC-C 125 con 30 cm di vuoto resta sotto il solaio", () => {
     2.7 + 1e-9,
   );
 });
+
+it("EDSC-C 160 con 30 cm: il corpo non attraversa il solaio", () => {
+  let p = guidedProjectFixture();
+  p.rooms[0].heightM = 2.7;
+  p.rooms[0].ceilingHeightM = 2.4;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EDSC-C")!
+    .variants.find((v) => v.id === "ecoclima-edsc-c-160")!;
+  p = addOperatorTerminal(p, {
+    familyCode: "EDSC-C",
+    variantId: variant.id,
+    operatingPointIndex: variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "supply"),
+    ),
+    roomId: p.rooms[0].id,
+    systemId: p.hvacSystems[0].id,
+    use: "supply",
+    mounting: "ceiling",
+    lengthMm: 298,
+    position: p.rooms[0].centroid,
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  p = addTerminalPlenum(p, p.airTerminals.at(-1)!.id);
+  const terminal = p.airTerminals.at(-1)!;
+  const plenum = terminalPlenum(p, terminal)!;
+  // 250 mm di plenum + 92 mm di diffusore non entrano in 300 mm: resta di fianco.
+  expect(plenum.elevationM! + plenum.heightMm / 2000).toBeLessThanOrEqual(
+    2.7 + 1e-9,
+  );
+  expect(plenum.position).not.toEqual(terminal.position);
+});
