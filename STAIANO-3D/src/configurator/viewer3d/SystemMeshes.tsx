@@ -17,6 +17,7 @@ import { plenumTransitionGeometry } from "./plenum-transition";
 import { layoutFromMachineGeometry, portRotation, type PlenumLayout } from "./plenum-layout";
 import { DuctedMachineBody } from "./DuctedMachineBody";
 import { pillarSpanM } from "@/domain/geometry/pillars";
+import { plenumMaterial } from "@/domain/ducted/plenum-material";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 
@@ -282,7 +283,7 @@ function PlenumMesh({
     const renderPorts = inlet && "radius" in inlet
       ? [...ports, { side: inlet.side, ...plenumPortLocal(plenum, inlet.side, 0, 1, ATTACHED_PLENUM_COLLAR_LENGTH_M / 2), radius: inlet.radius }]
       : ports;
-    const green = plenum.material === "insulated";
+    const green = plenumMaterial(plenum) === "insulated";
     return (
       <group>
         {terminal && isTrapezoidalPlenumFamily(terminal.family) && plenum.model && plenum.depthMm === (terminal.mounting === "ceiling" ? 149 : 240) && plenum.heightMm === (terminal.mounting === "ceiling" ? 240 : 149)

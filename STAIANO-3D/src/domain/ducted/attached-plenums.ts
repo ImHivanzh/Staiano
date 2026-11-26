@@ -20,6 +20,7 @@ import {
   placedPlenumGeometry,
 } from "./placement";
 import { calculatePlenum } from "./plenum";
+import { defaultPlenumMaterial } from "./plenum-material";
 import { ductedMachineElevationM, ductedMachineForDevice } from "./machine";
 import { ensureFanCoilAirSystem } from "../fan-coils/air";
 import { fanCoilProductAtVersion, isDuctedFanCoil } from "../catalogs/fan-coils";
@@ -51,7 +52,7 @@ export function insertPlenum(
         elevationM: roomCeilingHeightM(room) + 0.2,
         portCount: 1,
         portDiameterMm: 160,
-        material: "insulated",
+        material: defaultPlenumMaterial("supply"),
         status: "manual",
         locked: false,
         designSettings: null,
@@ -836,6 +837,18 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
  * Si paga solo quando c'è davvero qualcosa da correggere: il controllo è un
  * confronto di misure, la posa si ricalcola solo per i plenum rimasti indietro.
  */
+/**
+ * Il materiale di serie è un dato del corpo di catalogo: finché il plenum è
+ * ancora in proposta segue il lato (ripresa zincata), senza toccare la scelta
+ * fatta dall'operatore su un corpo suo.
+ */
+function outdatedPlenumMaterial(plenum: Plenum) {
+  return (
+    plenum.status === "proposed" &&
+    plenum.material !== defaultPlenumMaterial(plenum.use)
+  );
+}
+
 export function healProposedPlenums(project: Project): Project {
   const stale = (plenum: Plenum) => {
     if (plenum.status !== "proposed" || !plenum.attachmentId) return false;
@@ -856,12 +869,22 @@ export function healProposedPlenums(project: Project): Project {
       plenum.depthMm !== expected.depthMm
     );
   };
-  if (!project.plenums.some(stale)) return project;
+  if (
+    !project.plenums.some(
+      (plenum) => stale(plenum) || outdatedPlenumMaterial(plenum),
+    )
+  )
+    return project;
   return {
     ...project,
-    plenums: project.plenums.map((plenum) =>
-      stale(plenum) ? (attachedPlenumPose(project, plenum) ?? plenum) : plenum,
-    ),
+    plenums: project.plenums.map((saved) => {
+      const plenum = stale(saved)
+        ? (attachedPlenumPose(project, saved) ?? saved)
+        : saved;
+      return outdatedPlenumMaterial(plenum)
+        ? { ...plenum, material: defaultPlenumMaterial(plenum.use) }
+        : plenum;
+    }),
   };
 }
 
@@ -909,7 +932,8 @@ function catalogueTerminalPlenum(
     portCount: spec.portCount,
     portDiameterMm: spec.portDiameterMm,
     model: spec.modelCode,
-    material: "insulated",
+    // La ripresa nasce in lamiera zincata, la mandata isolata.
+    material: defaultPlenumMaterial(terminal.use),
     connectionPosition: spec.connectionPosition,
     shape: "rectangular",
     status: "proposed",

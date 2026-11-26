@@ -8,6 +8,10 @@ import { removeSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import { plenumConnectionSide } from "@/domain/ducted/attached-plenums";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
+import {
+  defaultPlenumMaterial,
+  plenumMaterial,
+} from "@/domain/ducted/plenum-material";
 
 export function PlenumProperties({
   project,
@@ -238,7 +242,20 @@ export function PlenumProperties({
           {!terminal && (
             <label className="campo">
               <span>Lato impianto</span>
-              <select name="use" defaultValue={plenum.use}>
+              <select
+                name="use"
+                defaultValue={plenum.use}
+                onChange={(event) => {
+                  // Il materiale segue il lato: la ripresa nasce zincata, la mandata isolata.
+                  const material = event.currentTarget.form?.elements.namedItem(
+                    "material",
+                  );
+                  if (material instanceof HTMLSelectElement)
+                    material.value = defaultPlenumMaterial(
+                      event.target.value === "return" ? "return" : "supply",
+                    );
+                }}
+              >
                 <option value="supply">Mandata</option>
                 <option value="return">Ripresa</option>
               </select>
@@ -285,11 +302,15 @@ export function PlenumProperties({
             <span>Materiale</span>
             <select
               name="material"
-              defaultValue={plenum.material ?? "insulated"}
+              defaultValue={plenumMaterial(plenum)}
             >
               <option value="insulated">Isolato</option>
               <option value="galvanized">Lamiera zincata</option>
             </select>
+            <small>
+              Di serie: lamiera zincata per la ripresa, isolato per la mandata.
+              Il materiale descrive il corpo e non cambia l’articolo di listino.
+            </small>
           </label>
           <label className="campo">
             <span>Forma</span>

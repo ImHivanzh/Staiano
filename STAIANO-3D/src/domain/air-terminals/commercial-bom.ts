@@ -96,7 +96,8 @@ function savedPlenumIsCatalogue(
     ) &&
     (plenum.portCount ?? 1) === spec.portCount &&
     (plenum.portDiameterMm ?? 160) === spec.portDiameterMm &&
-    (plenum.material ?? "insulated") === "insulated" &&
+    // Il materiale non cambia l'articolo: il plenum di listino è lo stesso corpo
+    // anche quando la ripresa nasce in lamiera zincata, senza isolamento.
     (!plenum.shape || plenum.shape === "rectangular")
   );
 }

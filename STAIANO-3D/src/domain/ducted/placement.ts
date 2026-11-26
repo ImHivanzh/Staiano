@@ -3,6 +3,7 @@ import { newId } from "@/domain/project";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 import { calculatePlenum } from "./plenum";
+import { defaultPlenumMaterial } from "./plenum-material";
 import { ductedMachineElevationM, ductedMachineForDevice } from "./machine";
 
 export function placeDuctedMachine(
@@ -325,6 +326,7 @@ export function machinePlenum(
     depthMm: geometry.totalDepthMm,
     elevationM: ductedMachineElevationM(project, system!, machine),
     model: `${use === "supply" ? "Mandata" : "Ripresa"} su misura / ${result.machineModel ?? system.productId}`,
+    material: defaultPlenumMaterial(use),
     status: "proposed",
     locked: false,
     designSettings: geometry.settings,
