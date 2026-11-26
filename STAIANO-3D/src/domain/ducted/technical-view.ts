@@ -149,6 +149,22 @@ export function plenumTechnicalDrawing(
   const portRows = [
     ...new Set(geometry.ports.map((port) => port.centerMm[1])),
   ].sort((a, b) => b - a);
+  // Numeri sovrapposti non si leggono: la vista frontale schiaccia la profondità
+  // e stacchi a quota uguale ma a profondità diverse finiscono sullo stesso punto.
+  const taken: XY[] = [];
+  const freePoint = (point: XY): XY => {
+    let candidate: XY = [point[0], point[1]];
+    for (let guard = 0; guard < 24; guard++) {
+      const clash = taken.some(
+        (other) =>
+          Math.hypot(other[0] - candidate[0], other[1] - candidate[1]) < 26,
+      );
+      if (!clash) break;
+      candidate = [candidate[0], candidate[1] - 45];
+    }
+    taken.push(candidate);
+    return candidate;
+  };
   for (const port of geometry.ports) {
     const y = port.centerMm[1];
     const axis = portAxis(port);
@@ -172,7 +188,7 @@ export function plenumTechnicalDrawing(
     lines.push(back.map(projectVertex), front.map(projectVertex));
     const outlet = projectVertex(mouth);
     // Top projection collapses vertical rows: separate their numbered callouts.
-    const labelPoint: XY =
+    const callout: XY =
       view === "top"
         ? [outlet[0], outlet[1] - 55 - portRows.indexOf(y) * 45]
         : projectVertex([
@@ -180,6 +196,7 @@ export function plenumTechnicalDrawing(
             mouth[1],
             mouth[2] + axis[2] * 5,
           ]);
+    const labelPoint = freePoint(callout);
     if (view === "top") lines.push([outlet, labelPoint]);
     labels.push({ point: labelPoint, text: String(port.number) });
   }

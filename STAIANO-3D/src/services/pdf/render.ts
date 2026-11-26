@@ -2342,7 +2342,7 @@ export async function renderDossierPdf(
           continue;
         }
         const blockHeight = view === "isometric" ? 230 : 170;
-        ensure(blockHeight + 65, "Plenum - viste tecniche");
+        ensure(blockHeight + 65, `Plenum - viste tecniche · ${machineName}`);
         heading(
           view === "isometric"
             ? "Vista 3D isometrica del plenum"
