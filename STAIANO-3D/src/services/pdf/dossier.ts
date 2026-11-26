@@ -8,6 +8,7 @@ import {
 } from "@/domain/catalogs/radiator-finishes";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { compactTerminalDescription } from "@/domain/air-terminals/article-description";
+import { terminalFinishSpecification } from "@/domain/air-terminals/finishes";
 import {
   hvacProductAtVersion,
   hvacDischargeConnection,
@@ -265,6 +266,7 @@ export function buildDossier(project: Project) {
           commercial?.description ??
           compactTerminalDescription({
             familyCode: d.family,
+            familyName: family?.name,
             use: d.use,
             modelCode:
               d.commercialOptions?.profileCode ?? variant?.modelCode ?? null,
@@ -274,6 +276,12 @@ export function buildDossier(project: Project) {
             widthMm: variant?.widthMm,
             heightMm: variant?.heightMm,
             diameterMm: variant?.nominalDiameterMm,
+            circular: family?.shape === "circle",
+            color:
+              d.color ||
+              d.commercialOptions?.colorCode ||
+              terminalFinishSpecification(d.family)?.standardFinish,
+            push: d.family === "EGA6" && /push/i.test(d.style),
           }),
         ...(commercial?.sku ? { sku: commercial.sku } : {}),
         unit: "pezzi",

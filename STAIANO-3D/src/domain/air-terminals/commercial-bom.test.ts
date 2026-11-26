@@ -158,7 +158,15 @@ describe("official Ecoclima list-price BOM", () => {
     const push = quote([{ ...item, style: "Chiusura PUSH (a richiesta)" }]);
     const price = screw.lines.find((line) => line.kind === "terminal")!;
     expect(price.unitPriceCents).toBeGreaterThan(0);
-    expect(push.lines).toEqual(screw.lines);
+    expect(push.lines.map((line) => line.unitPriceCents)).toEqual(
+      screw.lines.map((line) => line.unitPriceCents),
+    );
+    expect(
+      push.lines.find((line) => line.kind === "terminal")!.description,
+    ).toContain("CHIUSURA PUSH");
+    expect(
+      screw.lines.find((line) => line.kind === "terminal")!.description,
+    ).not.toContain("CHIUSURA PUSH");
     expect(push.knownSubtotalCents).toBe(screw.knownSubtotalCents);
     expect(push.missingLineCount).toBe(screw.missingLineCount);
   });
@@ -508,7 +516,7 @@ it("scrive la descrizione compatta del modello nella riga di preventivo", () => 
     (item) => item.kind === "terminal",
   )!;
   expect(line.description).toBe(
-    "ECOCLIMA EDLS20-FA BOCCHETTA DI MANDATA FER.1 20MM L.2000",
+    "ECOCLIMA EDLS20-FA BOCCHETTA A SCOMPARSA DI MANDATA FER.1 20MM L.2000 NERO RAL9005",
   );
   const returned = terminal(1000, 1, 20);
   returned.use = "return";
@@ -519,5 +527,7 @@ it("scrive la descrizione compatta del modello nella riga di preventivo", () => 
   expect(
     quote([returned]).lines.find((item) => item.kind === "terminal")!
       .description,
-  ).toBe("ECOCLIMA EDLS10-FA BOCCHETTA DI RIPRESA FER.1 20MM L.1000");
+  ).toBe("ECOCLIMA EDLS10-FA BOCCHETTA A SCOMPARSA DI RIPRESA FER.1 20MM L.1000 NERO RAL9005");
 });
+
+

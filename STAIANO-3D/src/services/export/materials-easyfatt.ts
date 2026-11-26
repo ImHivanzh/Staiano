@@ -77,7 +77,9 @@ function materialsEasyfattRows(
               ? row.compactDescription ?? row.description
               : row.compactDescription ??
                 `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
-              (push ? "; Chiusura PUSH al posto della vite" : "")).toLocaleUpperCase("it-IT"),
+              (push && !row.compactDescription
+                ? "; Chiusura PUSH al posto della vite"
+                : "")).toLocaleUpperCase("it-IT"),
             quantity,
             price == null ? null : price / 100,
             supplierCode ?? null,

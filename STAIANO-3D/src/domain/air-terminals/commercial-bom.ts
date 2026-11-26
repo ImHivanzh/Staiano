@@ -2,7 +2,7 @@ import type { Project } from "@/schemas/project";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { ecoclimaPriceCatalog } from "@/domain/catalogs/ecoclima-prices";
 import officialArticles from "../../../catalog-data/generated/ecoclima-articles.json" with { type: "json" };
-import { terminalFinishPrice, terminalFinishLabel } from "./finishes";
+import { terminalFinishPrice, terminalFinishLabel, terminalFinishSpecification } from "./finishes";
 import { compactTerminalDescription } from "./article-description";
 import { airTerminalFaceWidthMm } from "./geometry";
 import {
@@ -580,6 +580,7 @@ function priceLine(
       kind === "terminal"
         ? compactTerminalDescription({
             familyCode: terminal.family,
+            familyName: familyModel?.name,
             use: terminal.use,
             modelCode:
               price?.modelCode ?? terminal.commercialOptions?.profileCode,
@@ -589,6 +590,13 @@ function priceLine(
             widthMm: commercial?.widthMm,
             heightMm: commercial?.heightMm,
             diameterMm: commercial?.diameterMm,
+            circular: familyModel?.shape === "circle",
+            color:
+              terminal.color ||
+              terminal.commercialOptions?.colorCode ||
+              price?.colorCode ||
+              terminalFinishSpecification(terminal.family)?.standardFinish,
+            push: terminal.family === "EGA6" && /push/i.test(terminal.style),
           })
         : null,
     dimensions:
