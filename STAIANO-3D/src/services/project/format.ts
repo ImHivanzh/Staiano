@@ -1,6 +1,7 @@
 import { projectSchema, type Project } from "@/schemas/project";
 import { recomputeProject } from "@/domain/project";
 import { refreshDuctedBindings } from "@/domain/ducted/refresh";
+import { healProposedPlenums } from "@/domain/ducted/attached-plenums";
 import { refreshSplitBindings } from "@/domain/air-conditioning/refresh";
 import { refreshVrvBindings } from "@/domain/air-conditioning/vrv-refresh";
 import { loadProjectCatalogs } from "./catalogs";
@@ -12,8 +13,10 @@ import {
 } from "./parse";
 export { MAX_PROJECT_BYTES, migrateProject } from "./parse";
 function refreshProject(project: Project): Project {
-  return refreshVrvBindings(
-    refreshSplitBindings(refreshDuctedBindings(recomputeProject(project))),
+  return healProposedPlenums(
+    refreshVrvBindings(
+      refreshSplitBindings(refreshDuctedBindings(recomputeProject(project))),
+    ),
   );
 }
 export function parseProject(data: unknown): Project {

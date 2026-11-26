@@ -306,6 +306,17 @@ export function syncAttachedPlenums(
     const saved = previous?.plenums.find((p) => p.id === plenum.id);
     const oldOwner = saved ? attachmentOwner(previous!, saved) : undefined;
     const owner = attachmentOwner(project, plenum);
+    // Bocchetta portata da soffitto a parete (o viceversa): il corpo si rifà
+    // nella posa nuova e si riavvicina alla faccia. Il distacco scelto per la
+    // vecchia posa non vale più: resta solo quello della posa nuova.
+    const mountingOf = (owner: AttachmentOwner | undefined) =>
+      (owner as (AttachmentOwner & { mounting?: string }) | undefined)
+        ?.mounting;
+    const mountingChanged =
+      !!oldOwner &&
+      !!owner &&
+      mountingOf(owner) !== undefined &&
+      mountingOf(oldOwner) !== mountingOf(owner);
     const terminalOwner =
       !!plenum.attachmentId &&
       project.airTerminals.some((t) => t.id === plenum.attachmentId);
@@ -333,6 +344,7 @@ export function syncAttachedPlenums(
       saved &&
       oldOwner &&
       owner &&
+      !mountingChanged &&
       !autoCeilingPose &&
       (plenum.attachmentId === undefined ||
         !terminalOwner ||
@@ -376,7 +388,7 @@ export function syncAttachedPlenums(
       return [];
     // Senza la posa precedente il plenum gia posizionato resta dov'e:
     // aggiorna solo il legame con il titolare.
-    if (plenum.status !== "proposed" && !autoCeilingPose) {
+    if (plenum.status !== "proposed" && !autoCeilingPose && !mountingChanged) {
       const terminal = project.airTerminals.find(
         (t) => t.id === plenum.attachmentId,
       );
@@ -397,7 +409,19 @@ export function syncAttachedPlenums(
           ]
         : [];
     }
-    const placed = attachedPlenumPose(project, plenum);
+    // Gli stacchi scelti per la vecchia posa non valgono nella nuova: si torna a
+    // quelli di catalogo (a parete «sopra», a soffitto «dietro»).
+    const placed = attachedPlenumPose(
+      project,
+      mountingChanged
+        ? {
+            ...plenum,
+            connectionPosition: undefined,
+            connectionPositions: undefined,
+            status: "proposed" as const,
+          }
+        : plenum,
+    );
     return placed ? [placed] : [];
   }).map((plenum) => {
     // Un distacco scelto resta, ma il corpo non si stacca mai in verticale
@@ -719,13 +743,22 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
     widthMm: spec.widthMm,
     heightMm: spec.heightMm,
   };
-  const old = terminalPlenumBody(terminal, sizes, true);
-  if (
-    plenum.widthMm !== old.widthMm ||
-    plenum.heightMm !== old.heightMm ||
-    plenum.depthMm !== old.depthMm
-  )
-    return plenum;
+  // Il corpo di catalogo si riconosce in qualunque orientamento: cambiando la
+  // posa (soffitto ↔ parete) le stesse misure di tabella sono ruotate, non un
+  // plenum su misura, e vanno sostituite con quelle della posa nuova.
+  const catalogue = [false, true]
+    .flatMap((legacy) => [
+      terminalPlenumBody(terminal, sizes, legacy),
+      terminalPlenumBody({ ...terminal, mounting: "ceiling" }, sizes, legacy),
+      terminalPlenumBody({ ...terminal, mounting: "wall" }, sizes, legacy),
+    ])
+    .some(
+      (body) =>
+        plenum.widthMm === body.widthMm &&
+        plenum.heightMm === body.heightMm &&
+        plenum.depthMm === body.depthMm,
+    );
+  if (!catalogue) return plenum;
   return { ...plenum, ...terminalPlenumBody(terminal, sizes) };
 }
 
@@ -756,6 +789,25 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
       diameterMm: diameter,
     };
   });
+}
+
+/**
+ * Plenum automatici rimasti nella posa sbagliata: un progetto salvato prima che
+ * il corpo seguisse la bocchetta (o importato da un'altra macchina) si riapre
+ * con il plenum ancora a soffitto su una bocchetta a parete. Si riallineano
+ * alla posa del titolare quando il progetto viene letto o salvato.
+ */
+export function healProposedPlenums(project: Project): Project {
+  if (!project.plenums.some((plenum) => plenum.status === "proposed"))
+    return project;
+  return {
+    ...project,
+    plenums: project.plenums.map((plenum) =>
+      plenum.status === "proposed" && plenum.attachmentId
+        ? (attachedPlenumPose(project, plenum) ?? plenum)
+        : plenum,
+    ),
+  };
 }
 
 /**
