@@ -435,6 +435,20 @@ function laneShifted(route: Point[], offset: number): Point[] | null {
   return result;
 }
 
+/** Corsia parallela per un tratto rettilineo, senza vertici interni da spostare. */
+function straightLane(route: Point[], offset: number): Point[] | null {
+  if (route.length !== 2) return null;
+  const [from, to] = route,
+    length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (length < 1e-6) return null;
+  const nx = -(to.y - from.y) / length,
+    ny = (to.x - from.x) / length;
+  return [
+    { x: from.x + nx * offset, y: from.y + ny * offset },
+    { x: to.x + nx * offset, y: to.y + ny * offset },
+  ];
+}
+
 /**
  * Prima il percorso che non scavalca i muri; se non ce n'è uno pulito, il vuoto sopra il
  * controsoffitto è unico fra le stanze e il tubo può passare sopra i muri divisori.
@@ -628,9 +642,9 @@ function flexibleRouteTier(
         ].sort((x, y) => planLength(x) - planLength(y));
         // Con altri tubi già tracciati si provano anche corsie parallele.
         if (prior.length)
-          for (const shift of [0.2, -0.2, 0.4, -0.4])
+          for (const shift of [0.15, -0.15, 0.3, -0.3, 0.45, -0.45])
             for (const base of routes.slice(0, 2)) {
-              const lane = laneShifted(base, shift);
+              const lane = laneShifted(base, shift) ?? straightLane(base, shift);
               if (lane) routes.push(lane);
             }
         for (const { route, profile } of routes.flatMap((item) =>

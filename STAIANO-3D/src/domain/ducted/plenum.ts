@@ -497,12 +497,42 @@ export function calculatePlenum(
       });
     });
   }
+  // Gli stacchi seguono la posizione delle bocchette lungo la larghezza del
+  // plenum: ogni tubo parte dallo stacco più vicino e non incrocia gli altri.
+  // Prima contava solo l'ordine di creazione delle bocchette.
+  const machineBody = project.plenums.find(
+    (pl) =>
+      pl.systemId === systemId &&
+      pl.use === use &&
+      (pl.attachmentId == null ||
+        system.indoorUnits.some((u) => u.id === pl.attachmentId)),
+  );
+  const plenumRotation =
+    machineBody?.rotation ??
+    (system.indoorUnits[0]?.rotation ?? 0) +
+      (use === "return" ? Math.PI : 0);
+  const widthAxis = {
+    x: Math.cos(plenumRotation),
+    y: Math.sin(plenumRotation),
+  };
+  const terminalById = new Map(terminals.map((t) => [t.id, t]));
+  const across = (branch: PlenumBranch) => {
+    const terminal = terminalById.get(branch.terminalIds[0]);
+    return terminal
+      ? terminal.position.x * widthAxis.x + terminal.position.y * widthAxis.y
+      : 0;
+  };
+  sourceBranches.sort(
+    (a, b) =>
+      across(a) - across(b) ||
+      (a.terminalPortIndex ?? 0) - (b.terminalPortIndex ?? 0) ||
+      a.id.localeCompare(b.id),
+  );
   result.branches = sourceBranches;
   result.machineGeometry = machinePlenumGeometry(
     result.branches,
     machine,
-    project.plenums.find((pl) => pl.systemId === systemId && pl.use === use)
-      ?.designSettings ?? undefined,
+    machineBody?.designSettings ?? undefined,
     system.genericMachine,
     use,
     system.returnConnection,

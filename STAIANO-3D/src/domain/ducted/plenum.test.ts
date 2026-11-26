@@ -106,8 +106,9 @@ describe("plenum di mandata indipendente e verificabile", () => {
     const supplyIds = p.airTerminals
       .filter((t) => t.use === "supply")
       .map((t) => t.id);
-    expect([...new Set(result.branches.flatMap((b) => b.terminalIds))]).toEqual(
-      supplyIds,
+    // Gli stacchi sono ordinati per posizione: contano gli stessi terminali.
+    expect(new Set(result.branches.flatMap((b) => b.terminalIds))).toEqual(
+      new Set(supplyIds),
     );
     expect(result.issues).toEqual([]);
   });
