@@ -486,6 +486,10 @@ function flexibleRouteTier(
   voidPartitions: boolean,
 ): { points: RoutePoint[]; clean: boolean; bodyClear: boolean } {
   let fallback: { points: RoutePoint[]; length: number } | undefined;
+  // Corpo sfiorato ma nessun altro tubo incrociato: meglio del percorso più corto.
+  let fallbackHoseFree: { points: RoutePoint[]; length: number } | undefined;
+  // Ultima risorsa: cappio sul collare (nessuna alternativa valida).
+  let fallbackTurn: { points: RoutePoint[]; length: number } | undefined;
   // Libero da corpi ma a contatto con un altro tubo: meglio di un percorso che attraversa un muro.
   let hoseTouching: { points: RoutePoint[]; length: number } | undefined;
   const volumes = [
@@ -619,6 +623,7 @@ function flexibleRouteTier(
     };
     const candidates: { points: RoutePoint[]; length: number }[] = [];
     const clean: typeof candidates = [];
+    const cleanTurn: typeof candidates = [];
     // Si prova prima il percorso diretto (nessuno spostamento laterale): se è pulito è
     // anche il più corto, e si evitano le altre otto combinazioni di curve.
     offsets: for (const sourceOffset of [0, -2 * lead, 2 * lead]) {
@@ -739,7 +744,6 @@ function flexibleRouteTier(
           )
             continue;
           const candidate = { points, length: rounded.curve.getLength() };
-          candidates.push(candidate);
           const trace = rounded.curve.getSpacedPoints(
             Math.min(
               4096,
@@ -751,20 +755,43 @@ function flexibleRouteTier(
           );
           // Fra due curve di pari lunghezza vince quella che non attraversa un
           // corpo: il percorso proposto non nasce già in collisione.
-          if (!crossesBody(trace, radius, volumes, startIds, endIds)) {
-            if (
-              !crossesHoses(
-                rounded.curve.getSpacedPoints(
-                  Math.max(8, Math.ceil(candidate.length / 0.04)),
-                ),
-                radius,
-                prior,
-              )
-            )
-              clean.unshift(candidate);
+          const bodyHit = crossesBody(trace, radius, volumes, startIds, endIds);
+          const hoseHit = crossesHoses(
+            rounded.curve.getSpacedPoints(
+              Math.max(8, Math.ceil(candidate.length / 0.04)),
+            ),
+            radius,
+            prior,
+          );
+          // Cappio: l'ultimo tratto punta oltre il collare e poi torna indietro.
+          // Solo come ultima risorsa; un percorso pulito resta comunque valido.
+          const last = route.at(-1),
+            before = route.at(-2);
+          const turnsBack =
+            !!last &&
+            !!before &&
+            (last.x - before.x) * (to.x - last.x) +
+              (last.y - before.y) * (to.y - last.y) <
+              -1e-6;
+          if (turnsBack) {
+            // Un cappio senza collisioni resta valido, ma solo dopo i percorsi diritti.
+            if (!bodyHit && !hoseHit) cleanTurn.unshift(candidate);
+            else if (!fallbackTurn || candidate.length < fallbackTurn.length)
+              fallbackTurn = candidate;
+            continue;
+          }
+          candidates.push(candidate);
+          if (!bodyHit) {
+            if (!hoseHit) clean.unshift(candidate);
             else if (!hoseTouching || candidate.length < hoseTouching.length)
               hoseTouching = candidate;
-          }
+          } else if (
+            // Anche senza un percorso pulito il tubo non deve intrecciarsi
+            // con gli altri: meglio un corpo sfiorato che due canali incrociati.
+            !hoseHit &&
+            (!fallbackHoseFree || candidate.length < fallbackHoseFree.length)
+          )
+            fallbackHoseFree = candidate;
         }
       }
     }
@@ -772,12 +799,20 @@ function flexibleRouteTier(
       (a, b) => a.length - b.length,
     )[0];
     if (clean.length) return { points: best.points, clean: true, bodyClear: true };
+    if (cleanTurn.length)
+      return {
+        points: cleanTurn.sort((a, b) => a.length - b.length)[0].points,
+        clean: true,
+        bodyClear: true,
+      };
     if (best && (!fallback || best.length < fallback.length)) fallback = best;
   }
+  // Senza un percorso pulito: prima si evitano gli incroci fra tubi, poi i corpi.
+  const chosen = fallbackHoseFree ?? hoseTouching ?? fallback ?? fallbackTurn;
   return {
-    points: (hoseTouching ?? fallback)?.points ?? [],
+    points: chosen?.points ?? [],
     clean: false,
-    bodyClear: !!hoseTouching,
+    bodyClear: chosen === hoseTouching,
   };
 }
 
