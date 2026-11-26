@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 11,
+  "id": "e00186c5-b7e9-40df-aeb4-e74adb475ff6",
+  "name": "Staiano — accettazione configurazione guidata",
+  "createdAt": "2026-11-26T14:13:53.106Z",
+  "updatedAt": "2026-11-26T14:13:53.106Z",
+  "floors": [
+    {
+      "id": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "name": "Piano terra",
+      "elevationM": 0,
+      "scaleVerified": true,
+      "background": null,
+      "importAnalysis": null
+    }
+  ],
+  "walls": [
+    {
+      "id": "193bf0a9-9607-4afa-a45e-875c3a1fed99",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "start": {
+        "x": 0,
+        "y": 0
+      },
+      "end": {
+        "x": 8.3,
+        "y": 0
+      },
+      "thickness": 0.3,
+      "type": "ESTERNO",
+      "height": null,
+      "locked": false
+    },
+    {
+      "id": "75c1145c-1453-4af5-9fdb-2980f9b89a7f",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "start": {
+        "x": 8.3,
+        "y": 0
+      },
+      "end": {
+        "x": 8.3,
+        "y": 6.3
+      },
+      "thickness": 0.3,
+      "type": "ESTERNO",
+      "height": null,
+      "locked": false
+    },
+    {
+      "id": "fa418c7b-d502-4767-8632-8f71d0b21d9a",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "start": {
+        "x": 8.3,
+        "y": 6.3
+      },
+      "end": {
+        "x": 0,
+        "y": 6.3
+      },
+      "thickness": 0.3,
+      "type": "ESTERNO",
+      "height": null,
+      "locked": false
+    },
+    {
+      "id": "f73b307b-885b-4c5f-aaf5-09f736d875d2",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "start": {
+        "x": 0,
+        "y": 6.3
+      },
+      "end": {
+        "x": 0,
+        "y": 0
+      },
+      "thickness": 0.3,
+      "type": "ESTERNO",
+      "height": null,
+      "locked": false
+    }
+  ],
+  "rooms": [
+    {
+      "id": "b3a93c37-6dec-4073-91ec-bebeb7098718",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "name": "Soggiorno",
+      "polygon": [
+        {
+          "x": 0.15,
+          "y": 0.15000000000000124
+        },
+        {
+          "x": 8.15,
+          "y": 0.15
+        },
+        {
+          "x": 8.15,
+          "y": 6.149999999999999
+        },
+        {
+          "x": 0.15000000000000036,
+          "y": 6.1499999999999995
+        }
+      ],
+      "wallIds": [
+        "193bf0a9-9607-4afa-a45e-875c3a1fed99",
+        "75c1145c-1453-4af5-9fdb-2980f9b89a7f",
+        "fa418c7b-d502-4767-8632-8f71d0b21d9a",
+        "f73b307b-885b-4c5f-aaf5-09f736d875d2"
+      ],
+      "geometryStatus": "closed",
+      "netAreaM2": 47.999999999999986,
+      "perimeterM": 28,
+      "centroid": {
+        "x": 4.150000000000001,
+        "y": 3.1500000000000004
+      },
+      "heightM": 2.7,
+      "ceilingHeightM": 2.4000000000000004,
+      "volumeM3": 115.19999999999999,
+      "designLoadW": 4031.9999999999995,
+      "systemType": "ducted",
+      "supplyPoints": 1,
+      "returnPoints": 1,
+      "usage": ""
+    }
+  ],
+  "installations": [
+    {
+      "id": "installation-9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "name": "Impianto 1",
+      "type": "ducted",
+      "roomIds": [
+        "b3a93c37-6dec-4073-91ec-bebeb7098718"
+      ]
+    }
+  ],
+  "openings": [],
+  "hvacSystems": [
+    {
+      "id": "9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "type": "ducted",
+      "installationId": "installation-9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "manufacturer": "Macchina manuale di verifica",
+      "productId": "manual-9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "roomIds": [
+        "b3a93c37-6dec-4073-91ec-bebeb7098718"
+      ],
+      "capacityW": null,
+      "genericMachine": {
+        "manufacturer": "Macchina manuale di verifica",
+        "model": "Portata dichiarata 4,2 metri",
+        "maxAirflowM3h": 294,
+        "widthMm": 900,
+        "heightMm": 250,
+        "depthMm": 700,
+        "dischargeConnection": {
+          "connectionWidthMm": 700,
+          "connectionHeightMm": 200,
+          "dimensionBasis": "ductOpening"
+        }
+      },
+      "dataOrigin": "manual",
+      "airflowM3h": 294,
+      "catalogVersion": "manual",
+      "indoorUnits": [
+        {
+          "id": "acddb18b-0811-423d-958d-fdab41c73343",
+          "roomId": "b3a93c37-6dec-4073-91ec-bebeb7098718",
+          "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+          "wallId": null,
+          "position": {
+            "x": 1.5,
+            "y": 1.5
+          },
+          "rotation": 0,
+          "widthMm": 900,
+          "heightMm": 250,
+          "depthMm": 700,
+          "productId": "manual-9988b606-b6b4-49d5-bbef-c541299d4a80",
+          "catalogVersion": "manual",
+          "locked": false
+        }
+      ],
+      "outdoorUnit": null,
+      "compatibilityStatus": "unverifiable",
+      "linearPlan": {
+        "updatedAt": "2026-11-26T14:13:53.113Z",
+        "airflowM3h": 294,
+        "familyCode": "EDLS",
+        "catalogVersion": "2026-10-26-ecoclima-1eafdbe37091",
+        "supplyVariantId": "ecoclima-edls-1f-20",
+        "supplyOperatingPointIndex": 0,
+        "operatingPointLabel": "<20",
+        "airflowPerMeterM3h": 70,
+        "returnFamilyCode": null,
+        "returnOperatingPointLabel": null,
+        "returnAirflowPerMeterM3h": null,
+        "requiredSupplyM": 4.2,
+        "requiredReturnM": 0,
+        "distribution": [
+          {
+            "roomId": "b3a93c37-6dec-4073-91ec-bebeb7098718",
+            "use": "supply",
+            "suggestedM": 4.2,
+            "airflowM3h": 294
+          }
+        ],
+        "status": "modified"
+      },
+      "decisionOrigin": "manual"
+    }
+  ],
+  "equipmentDrafts": [],
+  "heatPumpDrafts": [],
+  "ductedDrafts": [],
+  "plenums": [
+    {
+      "id": "13fcb03e-a383-461f-b833-dee3ef7db559",
+      "systemId": "9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "use": "supply",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "roomId": "b3a93c37-6dec-4073-91ec-bebeb7098718",
+      "position": {
+        "x": 1.5,
+        "y": 2.0300000000000002
+      },
+      "rotation": 0,
+      "widthMm": 700,
+      "heightMm": 200,
+      "depthMm": 360,
+      "status": "proposed",
+      "elevationM": 2.5250000000000004,
+      "model": "Mandata su misura / Portata dichiarata 4,2 metri",
+      "locked": false,
+      "designSettings": {
+        "edgeClearanceMm": 25,
+        "portClearanceMm": 30,
+        "collarLengthMm": 60,
+        "minimumBoxDepthMm": 300,
+        "expansionHalfAngleDeg": 7.5,
+        "faceWidthMm": null
+      }
+    },
+    {
+      "id": "6a10febc-944f-4a30-b7ac-dccf0b2bf89b",
+      "systemId": "9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "attachmentId": "c6ed30c1-5b22-49e6-a502-52a99273b232",
+      "portCount": 1,
+      "portDiameterMm": 100,
+      "material": "insulated",
+      "connectionPosition": "lateral",
+      "shape": "rectangular",
+      "use": "supply",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "roomId": "b3a93c37-6dec-4073-91ec-bebeb7098718",
+      "position": {
+        "x": 4.150000000000001,
+        "y": 3.1500000000000004
+      },
+      "rotation": -1.5612511283791264e-16,
+      "widthMm": 500,
+      "heightMm": 200,
+      "depthMm": 500,
+      "status": "proposed",
+      "elevationM": 2.5500000000000003,
+      "model": "EPI-DC",
+      "locked": false,
+      "designSettings": null
+    }
+  ],
+  "pillars": [],
+  "ducts": [
+    {
+      "id": "9a749c2c-8a37-4b0e-b008-63f2fa307d93",
+      "systemId": "9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "plenumId": "6a10febc-944f-4a30-b7ac-dccf0b2bf89b",
+      "terminalId": "c6ed30c1-5b22-49e6-a502-52a99273b232",
+      "branchId": "6a10febc-944f-4a30-b7ac-dccf0b2bf89b:0",
+      "kind": "flexible",
+      "shape": "circle",
+      "diameterMm": 100,
+      "widthMm": null,
+      "heightMm": null,
+      "routing": "orthogonal",
+      "waypoints": [],
+      "decisionOrigin": "suggested",
+      "locked": false
+    }
+  ],
+  "hydronicSystems": [],
+  "radiators": [],
+  "fanCoils": [],
+  "airTerminals": [
+    {
+      "id": "c6ed30c1-5b22-49e6-a502-52a99273b232",
+      "roomId": "b3a93c37-6dec-4073-91ec-bebeb7098718",
+      "floorId": "fab5a46c-8e8a-42b4-97e7-b46d8166cfef",
+      "wallId": null,
+      "mounting": "ceiling",
+      "position": {
+        "x": 4.150000000000001,
+        "y": 3.1500000000000004
+      },
+      "rotation": -1.5612511283791264e-16,
+      "widthMm": 500,
+      "heightMm": 500,
+      "depthMm": 200,
+      "productId": "ecoclima-edsc-c-100",
+      "catalogVersion": "2026-10-26-ecoclima-1eafdbe37091",
+      "locked": false,
+      "use": "supply",
+      "requiredAirflowM3h": 294,
+      "availableAirflowM3h": 72,
+      "noiseDbA": 20,
+      "theoreticalLengthM": null,
+      "family": "EDSC-C",
+      "systemId": "9988b606-b6b4-49d5-bbef-c541299d4a80",
+      "shape": "circle",
+      "elevationM": 2.4000000000000004,
+      "operatingPointIndex": 0,
+      "noiseUpperBoundDbA": null,
+      "noiseLabel": "20",
+      "pressureDropPa": 15,
+      "throwM": null,
+      "openingMm": null,
+      "pointIndex": null,
+      "unitIndex": null,
+      "legacyUnverified": false,
+      "decisionOrigin": "manual",
+      "style": "",
+      "color": "",
+      "finish": "",
+      "productCode": "",
+      "plenumId": "6a10febc-944f-4a30-b7ac-dccf0b2bf89b",
+      "manualDimensions": true
+    }
+  ],
+  "projectSettings": {
+    "radiatorDeltaTK": 50,
+    "defaultHeightM": 3,
+    "internalWallThicknessM": 0.1,
+    "externalWallThicknessM": 0.3,
+    "coefficientWm3": 35,
+    "maxNoiseDbA": 37,
+    "dimensionMode": "internal"
+  },
+  "catalogVersions": {
+    "Ecoclima": "2026-10-26-ecoclima-1eafdbe37091"
+  },
+  "sourceFilesMetadata": []
+}

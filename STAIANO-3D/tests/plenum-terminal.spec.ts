@@ -157,3 +157,53 @@ test("il plenum agganciato segue la bocchetta e conserva il distacco scelto", as
     ),
   ).toBeCloseTo(Math.hypot(offset.x, offset.y), 2);
 });
+
+test("l'EDSC-C si seleziona dalla pianta anche se il plenum ha la stessa impronta", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles(
+    "tests/fixtures/edsc-plenum.hvacproj",
+  );
+  const plan = page.getByRole("region", {
+    name: "Configurazione grafica canalizzato",
+  });
+  // Il plenum della bocchetta ha la stessa impronta della faccia dell'EDSC-C,
+  // e la copriva: la bocchetta non si poteva più scegliere dalla pianta.
+  const fixture = JSON.parse(
+    readFileSync("tests/fixtures/edsc-plenum.hvacproj", "utf8"),
+  );
+  const terminalId = fixture.airTerminals[0].id as string;
+  const plenumId = (
+    fixture.plenums as { id: string; attachmentId: string }[]
+  ).find((item) => item.attachmentId === terminalId)!.id;
+  const terminal = plan.locator(`[data-device-id="${terminalId}"]`);
+  const plenum = plan.locator(`[data-device-id="${plenumId}"]`);
+  await expect(terminal).toHaveCount(1);
+  await expect(plenum).toHaveCount(1);
+  // Il plenum si disegna sotto la bocchetta: è il corpo che in opera sta sopra il pannello.
+  expect(
+    await plan.evaluate(
+      (node, ids) => {
+        const body = node.querySelector(`[data-device-id="${ids.plenum}"]`)!;
+        const face = node.querySelector(`[data-device-id="${ids.terminal}"]`)!;
+        return !!(
+          body.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      },
+      { terminal: terminalId, plenum: plenumId },
+    ),
+  ).toBe(true);
+  // Cliccando la faccia si modifica la bocchetta.
+  const box = (await terminal.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(terminal.locator("circle, rect").first()).toHaveClass(/scelto/);
+  await expect(
+    page.getByRole("dialog", { name: "Configura bocchetta", exact: true }),
+  ).toBeVisible();
+  // Il plenum resta raggiungibile: la scheda della bocchetta lo apre.
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(/Apri il plenum PL\d/).first()).toBeAttached();
+});

@@ -998,6 +998,71 @@ export function Editor2D({
       group.push(wall);
       curveGroups.set(wall.curveId, group);
     }
+  // Plenum agganciati a una bocchetta: si disegnano sotto la faccia, altrimenti
+  // la coprono e la bocchetta non si può più selezionare dalla pianta (succedeva
+  // con gli EDSC-C, plenum della stessa misura). Restano sopra i plenum della
+  // macchina, che il loro corpo non copre e che si scelgono dalla pianta.
+  const attachedPlenumIds = new Set(
+    (project?.plenums ?? [])
+      .filter(
+        (plenum) =>
+          !!plenum.attachmentId &&
+          !!project?.airTerminals.some((t) => t.id === plenum.attachmentId),
+      )
+      .map((plenum) => plenum.id),
+  );
+  const plenumOutline = (
+    o: Project["plenums"][number] | NonNullable<Project["pillars"]>[number],
+  ) => {
+    const followed = followedPlenums.get(o.id);
+    const position =
+      followed?.position ??
+      previewDevice({
+        ...o,
+        roomId:
+          "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
+        wallId: null,
+      });
+    const rotation = followed?.rotation ?? o.rotation;
+    const plenum = "systemId" in o;
+    return (
+      <g
+        key={o.id}
+        data-testid={plenum ? "plenum-2d" : "pillar-2d"}
+        data-device-id={o.id}
+        role="button"
+        tabIndex={0}
+        aria-label={`${plenum ? "Plenum" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
+        onKeyDown={(e) => {
+          if (configuration && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            configuration.onPick(o.position, o.id);
+          }
+        }}
+        transform={`translate(${position.x} ${position.y}) rotate(${(rotation * 180) / Math.PI})`}
+        onPointerDown={(e) => beginDeviceDrag(e, o.id)}
+      >
+        <rect
+          x={-o.widthMm / 2000}
+          y={-o.depthMm / 2000}
+          width={o.widthMm / 1000}
+          height={o.depthMm / 1000}
+          fill={plenum ? "#d2f0f4" : "#929b9b"}
+          stroke={selection.some((s) => s.id === o.id) ? "#00aeef" : "#43656e"}
+          strokeWidth={u * 2}
+        />
+        <text
+          fontSize={u * 11}
+          textAnchor="middle"
+          dominantBaseline="central"
+          y={0}
+          transform={`rotate(${(-rotation * 180) / Math.PI} 0 0)`}
+        >
+          {codes.get(o.id)}
+        </text>
+      </g>
+    );
+  };
   return (
     <div className="area-editor">
       <svg
@@ -1666,6 +1731,13 @@ export function Editor2D({
               </g>
             );
           })}
+        {project?.plenums
+          .filter(
+            (plenum) =>
+              plenum.floorId === activeFloorId &&
+              attachedPlenumIds.has(plenum.id),
+          )
+          .map(plenumOutline)}
         {project?.airTerminals
           .filter((t) => t.floorId === activeFloorId)
           .map((t) => {
@@ -2133,60 +2205,14 @@ export function Editor2D({
               </g>
             );
           })}
-        {[...(project?.plenums ?? []), ...(project?.pillars ?? [])]
+        {[
+          ...(project?.plenums ?? []).filter(
+            (plenum) => !attachedPlenumIds.has(plenum.id),
+          ),
+          ...(project?.pillars ?? []),
+        ]
           .filter((o) => o.floorId === activeFloorId)
-          .map((o) => {
-            const followed = followedPlenums.get(o.id);
-            const position =
-              followed?.position ??
-              previewDevice({
-                ...o,
-                roomId:
-                  "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
-                wallId: null,
-              });
-            const rotation = followed?.rotation ?? o.rotation;
-            const plenum = "systemId" in o;
-            return (
-              <g
-                key={o.id}
-                data-testid={plenum ? "plenum-2d" : "pillar-2d"}
-                data-device-id={o.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`${plenum ? "Plenum" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
-                onKeyDown={(e) => {
-                  if (configuration && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    configuration.onPick(o.position, o.id);
-                  }
-                }}
-                transform={`translate(${position.x} ${position.y}) rotate(${(rotation * 180) / Math.PI})`}
-                onPointerDown={(e) => beginDeviceDrag(e, o.id)}
-              >
-                <rect
-                  x={-o.widthMm / 2000}
-                  y={-o.depthMm / 2000}
-                  width={o.widthMm / 1000}
-                  height={o.depthMm / 1000}
-                  fill={plenum ? "#d2f0f4" : "#929b9b"}
-                  stroke={
-                    selection.some((s) => s.id === o.id) ? "#00aeef" : "#43656e"
-                  }
-                  strokeWidth={u * 2}
-                />
-                <text
-                  fontSize={u * 11}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  y={0}
-                  transform={`rotate(${(-rotation * 180) / Math.PI} 0 0)`}
-                >
-                  {codes.get(o.id)}
-                </text>
-              </g>
-            );
-          })}
+          .map(plenumOutline)}
         {curvePreview.length > 0 && (
           <polyline
             data-testid="curve-preview"
