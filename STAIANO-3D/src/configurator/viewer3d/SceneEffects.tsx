@@ -9,10 +9,16 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import * as THREE from "three";
 
+/** Quanto a lungo dopo l'ultimo gesto la scena resta nella versione veloce. */
+const BUSY_MS = 260;
+
 /**
  * Occlusione ambientale per il contatto fra volumi. Costa due passaggi in più
- * della scena per fotogramma: la Vista Cliente, che deve scorrere fluida sulla
- * TV, la spegne e disegna direttamente sul canvas (con l'antialiasing MSAA).
+ * della scena per fotogramma: la Vista Cliente la spegne e disegna direttamente
+ * sul canvas, mentre il configuratore la usa solo quando la scena è ferma.
+ * Durante trascinamenti, orbite e zoom la scena passa alla resa diretta (senza
+ * occlusione) e la riprende appena il gesto finisce: l'interazione resta fluida
+ * senza rinunciare al look fermo.
  */
 export function SceneEffects({
   enabled,
@@ -23,6 +29,8 @@ export function SceneEffects({
 }) {
   const { gl, scene, camera, size, invalidate } = useThree();
   const composer = useRef<EffectComposer>(null);
+  const busyUntil = useRef(0);
+  const resume = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!enabled || !ao || size.width < 1 || size.height < 1) return;
     const renderer = new EffectComposer(gl);
@@ -54,8 +62,32 @@ export function SceneEffects({
       invalidate();
     };
   }, [gl, scene, camera, size.width, size.height, enabled, ao, invalidate]);
+  useEffect(() => {
+    if (!enabled) return;
+    const busy = () => {
+      busyUntil.current = performance.now() + BUSY_MS;
+      // Un fotogramma veloce subito, poi uno con l'occlusione a gesto finito.
+      invalidate();
+      if (resume.current) clearTimeout(resume.current);
+      resume.current = setTimeout(() => {
+        resume.current = null;
+        invalidate();
+      }, BUSY_MS + 30);
+    };
+    const options = { passive: true } as const;
+    for (const type of ["pointerdown", "pointermove", "wheel", "keydown"])
+      window.addEventListener(type, busy, options);
+    return () => {
+      for (const type of ["pointerdown", "pointermove", "wheel", "keydown"])
+        window.removeEventListener(type, busy);
+      if (resume.current) clearTimeout(resume.current);
+      resume.current = null;
+    };
+  }, [enabled, invalidate]);
   useFrame(({ gl, scene, camera }, delta) => {
-    if (composer.current) composer.current.render(delta);
+    // A gesto in corso la scena si disegna senza occlusione: due passaggi in meno.
+    if (composer.current && performance.now() >= busyUntil.current)
+      composer.current.render(delta);
     else gl.render(scene, camera);
   }, 1);
   return null;

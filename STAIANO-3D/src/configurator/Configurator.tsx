@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { UpdateControl } from "./UpdateControl";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
@@ -297,10 +303,17 @@ export function Configurator() {
       );
   }, [ready, activeProjectKey]);
   useEffect(() => {
+    // Un salvataggio ogni 300 ms al massimo, sempre con lo stato più recente:
+    // ogni revisione salvata subito costava 15-20 ms di serializzazione a ogni
+    // modifica (e una richiesta HTTP intera per i progetti condivisi).
+    let pending: ReturnType<typeof setTimeout> | null = null;
     const unsub = useProjectStore.subscribe((state, previous) => {
       if (!state.dirty || state.revision === previous.revision) return;
-      // Queue every committed snapshot. A reload cannot skip the previous version.
-      void saveCurrent().catch(() => {});
+      if (pending) return;
+      pending = setTimeout(() => {
+        pending = null;
+        void saveCurrent().catch(() => {});
+      }, 300);
     });
     const beforeUnload = (e: BeforeUnloadEvent) => {
       if (useProjectStore.getState().dirty) {
@@ -310,6 +323,7 @@ export function Configurator() {
     window.addEventListener("beforeunload", beforeUnload);
     return () => {
       unsub();
+      if (pending) clearTimeout(pending);
       window.removeEventListener("beforeunload", beforeUnload);
     };
   }, []);
@@ -788,10 +802,24 @@ export function Configurator() {
       setInspectorOpen(true);
     }
   }
-  const checks = p ? validateProject(p) : [],
-    errors = checks.filter((c) => c.status === "invalid"),
-    warnings = checks.filter((c) => c.status === "warning");
-  const progress = p ? projectProgress(p, checks) : null;
+  // I controlli costano decine di millisecondi: seguono il progetto con calma,
+  // così trascinare o digitare non aspetta la verifica completa a ogni modifica.
+  const checkedProject = useDeferredValue(p);
+  const checks = useMemo(
+    () => (checkedProject ? validateProject(checkedProject) : []),
+    [checkedProject],
+  ),
+    errors = useMemo(
+      () => checks.filter((c) => c.status === "invalid"),
+      [checks],
+    ),
+    warnings = useMemo(
+      () => checks.filter((c) => c.status === "warning"),
+      [checks],
+    );
+  const progress = checkedProject
+    ? projectProgress(checkedProject, checks)
+    : null;
   const effectiveCheckFloor = p?.floors.some((item) => item.id === checkFloor)
     ? checkFloor
     : "";

@@ -796,16 +796,34 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
  * il corpo seguisse la bocchetta (o importato da un'altra macchina) si riapre
  * con il plenum ancora a soffitto su una bocchetta a parete. Si riallineano
  * alla posa del titolare quando il progetto viene letto o salvato.
+ * Si paga solo quando c'è davvero qualcosa da correggere: il controllo è un
+ * confronto di misure, la posa si ricalcola solo per i plenum rimasti indietro.
  */
 export function healProposedPlenums(project: Project): Project {
-  if (!project.plenums.some((plenum) => plenum.status === "proposed"))
-    return project;
+  const stale = (plenum: Plenum) => {
+    if (plenum.status !== "proposed" || !plenum.attachmentId) return false;
+    const terminal = project.airTerminals.find(
+      (t) => t.id === plenum.attachmentId,
+    );
+    if (!terminal) return false;
+    const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
+    if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return false;
+    const expected = terminalPlenumBody(terminal, {
+      lengthMm: spec.lengthMm,
+      widthMm: spec.widthMm,
+      heightMm: spec.heightMm,
+    });
+    return (
+      plenum.widthMm !== expected.widthMm ||
+      plenum.heightMm !== expected.heightMm ||
+      plenum.depthMm !== expected.depthMm
+    );
+  };
+  if (!project.plenums.some(stale)) return project;
   return {
     ...project,
     plenums: project.plenums.map((plenum) =>
-      plenum.status === "proposed" && plenum.attachmentId
-        ? (attachedPlenumPose(project, plenum) ?? plenum)
-        : plenum,
+      stale(plenum) ? (attachedPlenumPose(project, plenum) ?? plenum) : plenum,
     ),
   };
 }
