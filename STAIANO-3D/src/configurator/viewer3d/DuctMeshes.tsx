@@ -13,7 +13,6 @@ import {
   COLLIDING_DUCT_COLOR,
   ductColor,
   ductUse,
-  FLEX_DUCT_COLOR,
 } from "./duct-colors";
 import { useProjectStore } from "@/stores/project-store";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";

@@ -5,10 +5,10 @@ import {
   COLLIDING_DUCT_COLOR,
   ductColor,
   ductUse,
-  FLEX_DUCT_COLOR,
   RETURN_DUCT_COLOR,
   RETURN_RIGID_COLOR,
   SELECTED_DUCT_COLOR,
+  SUPPLY_DUCT_COLOR,
   SUPPLY_RIGID_COLOR,
 } from "./duct-colors";
 
@@ -45,7 +45,7 @@ it("riconosce mandata e ripresa dal terminale, o dal plenum per i tubi senza boc
   expect(ductUse(project, {})).toBe("supply");
 });
 
-it("colora la ripresa in modo diverso dalla mandata, anche nei flessibili", () => {
+it("colora la mandata in blu e la ripresa in ambra, anche nei flessibili", () => {
   const { project, returnTerminal } = fixture();
   const supplyTerminal = project.airTerminals.find(
     (terminal) => terminal.use === "supply",
@@ -56,7 +56,7 @@ it("colora la ripresa in modo diverso dalla mandata, anche nei flessibili", () =
       ...state,
       flexible: true,
     }),
-  ).toBe(FLEX_DUCT_COLOR);
+  ).toBe(SUPPLY_DUCT_COLOR);
   expect(
     ductColor(project, { terminalId: supplyTerminal.id }, {
       ...state,
@@ -77,6 +77,27 @@ it("colora la ripresa in modo diverso dalla mandata, anche nei flessibili", () =
       }),
     ).toBe(RETURN_RIGID_COLOR);
   }
+});
+
+it("la mandata è blu in ogni forma, anche per il flessibile nero di catalogo", () => {
+  const { project } = fixture();
+  const supplyTerminal = project.airTerminals.find(
+    (terminal) => terminal.use === "supply",
+  )!;
+  for (const color of [SUPPLY_DUCT_COLOR, SUPPLY_RIGID_COLOR]) {
+    const [r, g, b] = [1, 3, 5].map((index) =>
+      Number.parseInt(color.slice(index, index + 2), 16),
+    );
+    expect(b).toBeGreaterThan(r + 40);
+    expect(b).toBeGreaterThan(g + 20);
+  }
+  expect(
+    ductColor(
+      project,
+      { terminalId: supplyTerminal.id, flexibleProductId: "ecoclima-etf10" },
+      { collisions: false, selected: false, flexible: true },
+    ),
+  ).toBe(SUPPLY_DUCT_COLOR);
 });
 
 it("collisione e selezione restano più urgenti del colore di mandata", () => {

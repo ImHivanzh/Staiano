@@ -1,19 +1,17 @@
 import type { Project } from "@/schemas/project";
 
-/** Isolamento in alluminio (foto di riferimento); il flessibile scelto ETF10 resta nero. */
-export const FLEX_DUCT_COLOR = "#bdc3c4";
-/** La ripresa si distingue a colpo d'occhio dalla mandata. */
+/** Mandata blu, ripresa ambra: il lato si legge a colpo d'occhio. */
+export const SUPPLY_DUCT_COLOR = "#3b7fd4";
+export const SUPPLY_RIGID_COLOR = "#2568cf";
 export const RETURN_DUCT_COLOR = "#c29a52";
-export const SUPPLY_RIGID_COLOR = "#20a8cd";
 export const RETURN_RIGID_COLOR = "#dcad65";
 export const SELECTED_DUCT_COLOR = "#50c7df";
 export const COLLIDING_DUCT_COLOR = "#dc2626";
-export const BLACK_FLEX_PRODUCT = "ecoclima-etf10";
-export const BLACK_FLEX_COLOR = "#33373a";
 
 type DuctLike = {
   terminalId?: string | null;
   plenumId?: string | null;
+  /** Solo descrittivo: il colore lo decide il lato, non il prodotto. */
   flexibleProductId?: string | null;
 };
 
@@ -43,7 +41,5 @@ export function ductColor(
   const returned = ductUse(project, duct) === "return";
   if (!state.flexible)
     return returned ? RETURN_RIGID_COLOR : SUPPLY_RIGID_COLOR;
-  if (duct.flexibleProductId === BLACK_FLEX_PRODUCT && !returned)
-    return BLACK_FLEX_COLOR;
-  return returned ? RETURN_DUCT_COLOR : FLEX_DUCT_COLOR;
+  return returned ? RETURN_DUCT_COLOR : SUPPLY_DUCT_COLOR;
 }
