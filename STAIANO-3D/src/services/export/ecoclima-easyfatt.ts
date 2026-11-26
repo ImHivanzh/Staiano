@@ -36,7 +36,7 @@ export function ecoclimaEasyfattXlsx(
         ["Cod.", "Descrizione", "Q.tà", "Prezzo"],
         ...ready.map((line) => [
           line.sku,
-          line.label.toLocaleUpperCase("it-IT"),
+          (line.description ?? line.label).toLocaleUpperCase("it-IT"),
           line.quantity,
           line.unitPriceCents! / 100,
         ]),
@@ -50,7 +50,7 @@ export function ecoclimaEasyfattXlsx(
         ["Codice", "Descrizione", "Quantità", "Prezzo EUR", "Motivo"],
         ...pending.map((line) => [
           line.sku,
-          line.label.toLocaleUpperCase("it-IT"),
+          (line.description ?? line.label).toLocaleUpperCase("it-IT"),
           line.quantity,
           line.unitPriceCents === null ? null : line.unitPriceCents / 100,
           line.reason ??

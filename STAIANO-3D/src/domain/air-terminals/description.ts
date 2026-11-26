@@ -9,8 +9,10 @@ export function airTerminalModelDescription(
 ): string {
   const variant = family?.variants.find((item) => item.id === productId);
   if (!family || !variant) return "Modello non verificabile nello snapshot";
+  // Serie EDLS/EDLH: EDLS10/30 = ripresa senza deflettori, EDLS20/40 = mandata.
+  // Il codice articolo scelto è l'unica fonte della serie, non si deduce.
   if (variant.slotCount)
-    return `${family.familyCode} · ${variant.slotCount} ${variant.slotCount === 1 ? "feritoia" : "feritoie"}${variant.slotWidthMm ? ` da ${variant.slotWidthMm} mm` : ""}`;
+    return `${family.familyCode}${modelCode ? ` · modello ${modelCode}` : ""} · ${variant.slotCount} ${variant.slotCount === 1 ? "feritoia" : "feritoie"}${variant.slotWidthMm ? ` da ${variant.slotWidthMm} mm` : ""}`;
   const diameter =
     variant.nominalDiameterMm ??
     (family.shape === "circle" ? (variant.widthMm ?? variant.heightMm) : null);

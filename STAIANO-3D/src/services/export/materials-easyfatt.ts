@@ -74,8 +74,9 @@ function materialsEasyfattRows(
             code ?? null,
             // Articoli in maiuscolo, come nei PDF.
             ((code
-              ? row.description
-              : `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
+              ? row.compactDescription ?? row.description
+              : row.compactDescription ??
+                `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
               (push ? "; Chiusura PUSH al posto della vite" : "")).toLocaleUpperCase("it-IT"),
             quantity,
             price == null ? null : price / 100,

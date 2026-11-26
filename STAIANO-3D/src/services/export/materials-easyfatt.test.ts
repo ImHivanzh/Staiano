@@ -203,3 +203,11 @@ it("keeps descriptive room rows empty of quantity/price and includes items witho
     `<c r="C${material[1]}"><v>${row.quantity}</v></c>`,
   );
 });
+it("descrive le bocchette in forma compatta per Danea, con modello e feritoie", () => {
+  const xml = materialsEasyfattXml(dossierFixture(), {}, "Rossi", "2026-10-27");
+  expect(xml).toMatch(
+    /ECOCLIMA EDLSB20-F[AB] BOCCHETTA DI MANDATA FER\.\d+ \d+MM L\.\d+/,
+  );
+});
+
+

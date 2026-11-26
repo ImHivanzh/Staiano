@@ -40,6 +40,11 @@ it("prefers white EDLSB series 20 with the selected FA or FB slot width", () => 
   expect(preferredEdlsProfile(20, "RAL9005")).toBe("EDLS20-FA");
 });
 
+it("per la ripresa sceglie la serie 10 senza deflettori, come a listino", () => {
+  expect(preferredEdlsProfile(20, "RAL9005", "return")).toBe("EDLS10-FA");
+  expect(preferredEdlsProfile(30, "RAL9016", "return")).toBe("EDLSB10-FB");
+});
+
 it("persists white EDLSB20 defaults and follows slot/colour edits", () => {
   const project = threeRoomTerminalFixture();
   const family = airTerminalCatalog.families.find(

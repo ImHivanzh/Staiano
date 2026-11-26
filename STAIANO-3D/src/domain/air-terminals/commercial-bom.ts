@@ -3,6 +3,7 @@ import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { ecoclimaPriceCatalog } from "@/domain/catalogs/ecoclima-prices";
 import officialArticles from "../../../catalog-data/generated/ecoclima-articles.json" with { type: "json" };
 import { terminalFinishPrice, terminalFinishLabel } from "./finishes";
+import { compactTerminalDescription } from "./article-description";
 import { airTerminalFaceWidthMm } from "./geometry";
 import {
   usesTrapezoidalDrawing,
@@ -106,6 +107,8 @@ export type EcoclimaBomLine = {
   familyCode: string;
   kind: EcoclimaPrice["kind"] | "machine-plenum";
   label: string;
+  /** Descrizione compatta per i gestionali (`ECOCLIMA EDLSB20-FB BOCCHETTA ...`). */
+  description?: string | null;
   /** Dimensioni nominali di catalogo (L x H x P, diametro o feritoie). */
   dimensions: string | null;
   sku: string | null;
@@ -550,6 +553,14 @@ function priceLine(
     unitPrice !== null && quantity !== null ? unitPrice * quantity : null;
   if (extended !== null && !Number.isSafeInteger(extended))
     throw new Error("Importo commerciale fuori intervallo sicuro.");
+  const commercial = terminalCommercialDimensions(terminal);
+  const familyModel = airTerminalFamilyAtVersion(
+    terminal.family,
+    terminal.catalogVersion,
+  );
+  const variant = familyModel?.variants.find(
+    (item) => item.id === terminal.productId,
+  );
   return {
     id: `${terminal.id}:${kind}`,
     terminalIds: [terminal.id],
@@ -565,6 +576,21 @@ function priceLine(
         (kind === "terminal" && terminal.color
           ? ` · ${terminalFinishLabel(terminal.color)}`
           : ""),
+    description:
+      kind === "terminal"
+        ? compactTerminalDescription({
+            familyCode: terminal.family,
+            use: terminal.use,
+            modelCode:
+              price?.modelCode ?? terminal.commercialOptions?.profileCode,
+            slotCount: variant?.slotCount,
+            slotWidthMm: variant?.slotWidthMm,
+            lengthMm: commercial?.lengthMm,
+            widthMm: commercial?.widthMm,
+            heightMm: commercial?.heightMm,
+            diameterMm: commercial?.diameterMm,
+          })
+        : null,
     dimensions:
       kind === "terminal"
         ? terminalDimensionsText(terminal)

@@ -49,6 +49,14 @@ it("preserves published model sizes instead of silently ordering by face envelop
   expect(airTerminalModelDescription(linear, "ecoclima-edls-3f-30")).toContain(
     "3 feritoie da 30 mm",
   );
+  // Sul sito Ecoclima la ripresa è la serie 10/30 (senza deflettori), la
+  // mandata la 20/40: il codice articolo va riportato, non dedotto.
+  expect(
+    airTerminalModelDescription(linear, "ecoclima-edls-3f-30", "EDLS10-FB"),
+  ).toContain("modello EDLS10-FB · 3 feritoie da 30 mm");
+  expect(
+    airTerminalModelDescription(linear, "ecoclima-edls-3f-30", "EDLS20-FB"),
+  ).toContain("modello EDLS20-FB");
   expect(airTerminalModelDescription(null, "missing")).toContain(
     "non verificabile",
   );

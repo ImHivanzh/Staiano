@@ -67,6 +67,24 @@ it("writes a real Excel workbook with numeric money and quantities, preserving t
   expect(sheet).not.toContain("Totale");
 });
 
+it("usa la descrizione compatta nella colonna Descrizione dei gestionali", () => {
+  const files = unzipSync(
+    ecoclimaEasyfattXlsx({
+      ...bill,
+      lines: [
+        {
+          ...line,
+          description:
+            "ECOCLIMA EDLS10-FA BOCCHETTA DI RIPRESA FER.1 20MM L.1000",
+        },
+      ],
+    }),
+  );
+  expect(strFromU8(files["xl/worksheets/sheet1.xml"])).toContain(
+    "ECOCLIMA EDLS10-FA BOCCHETTA DI RIPRESA FER.1 20MM L.1000",
+  );
+});
+
 it("keeps formulas as plain strings and does not invent zero amounts for missing prices", () => {
   const files = unzipSync(
     ecoclimaEasyfattXlsx({

@@ -7,6 +7,7 @@ import {
   isRadiatorFinishSupported,
 } from "@/domain/catalogs/radiator-finishes";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
+import { compactTerminalDescription } from "@/domain/air-terminals/article-description";
 import {
   hvacProductAtVersion,
   hvacDischargeConnection,
@@ -52,6 +53,8 @@ const display = (value: number) =>
 export type MaterialRow = {
   mappingKey: string;
   description: string;
+  /** Descrizione compatta per Danea/Easyfatt (`ECOCLIMA EDLSB20-FB BOCCHETTA ...`). */
+  compactDescription?: string;
   sku?: string;
   supplierCode?: string;
   quantity: number;
@@ -258,6 +261,20 @@ export function buildDossier(project: Project) {
         description: commercial?.sku
           ? commercial.label
           : `Ecoclima ${airTerminalModelDescription(family, d.productId, d.commercialOptions?.profileCode)} - ${d.use === "supply" ? "mandata" : "ripresa"}`,
+        compactDescription:
+          commercial?.description ??
+          compactTerminalDescription({
+            familyCode: d.family,
+            use: d.use,
+            modelCode:
+              d.commercialOptions?.profileCode ?? variant?.modelCode ?? null,
+            slotCount: variant?.slotCount,
+            slotWidthMm: variant?.slotWidthMm,
+            lengthMm: family?.isLinearPerMeter ? d.widthMm : variant?.lengthMm,
+            widthMm: variant?.widthMm,
+            heightMm: variant?.heightMm,
+            diameterMm: variant?.nominalDiameterMm,
+          }),
         ...(commercial?.sku ? { sku: commercial.sku } : {}),
         unit: "pezzi",
         dimensions: [

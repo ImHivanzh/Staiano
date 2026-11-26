@@ -502,3 +502,22 @@ describe("official Ecoclima list-price BOM", () => {
     );
   });
 });
+
+it("scrive la descrizione compatta del modello nella riga di preventivo", () => {
+  const line = quote([terminal(2000, 1, 20)]).lines.find(
+    (item) => item.kind === "terminal",
+  )!;
+  expect(line.description).toBe(
+    "ECOCLIMA EDLS20-FA BOCCHETTA DI MANDATA FER.1 20MM L.2000",
+  );
+  const returned = terminal(1000, 1, 20);
+  returned.use = "return";
+  returned.commercialOptions = {
+    ...returned.commercialOptions!,
+    profileCode: "EDLS10-FA",
+  };
+  expect(
+    quote([returned]).lines.find((item) => item.kind === "terminal")!
+      .description,
+  ).toBe("ECOCLIMA EDLS10-FA BOCCHETTA DI RIPRESA FER.1 20MM L.1000");
+});

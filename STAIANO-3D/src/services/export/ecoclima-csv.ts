@@ -24,7 +24,7 @@ export function ecoclimaBomCsv(bill: EcoclimaBom): string {
     ],
     ...bill.lines.map((line) => [
       line.sku ?? "Da verificare",
-      line.label,
+      line.description ?? line.label,
       line.quantity === null
         ? "Da verificare"
         : String(line.quantity).replace(".", ","),

@@ -66,6 +66,24 @@ it("exports Italian Excel CSV without replacing missing prices or quantities wit
   expect(text).toContain('"Da confermare sulla fonte"');
 });
 
+it("usa la descrizione compatta per i gestionali quando è presente", () => {
+  const text = ecoclimaBomCsv({
+    ...bill,
+    lines: [
+      {
+        ...bill.lines[0],
+        description:
+          "ECOCLIMA EDLSB20-FB BOCCHETTA DI MANDATA FER.1 20MM L.2000",
+      },
+      bill.lines[1],
+    ],
+  });
+  expect(text).toContain(
+    '"ECOCLIMA EDLSB20-FB BOCCHETTA DI MANDATA FER.1 20MM L.2000"',
+  );
+  expect(text).not.toContain('"Bocchetta ""bianca""; quantità"');
+});
+
 it("neutralizes spreadsheet formulas in text cells", () => {
   for (const label of [
     "=1+1",
