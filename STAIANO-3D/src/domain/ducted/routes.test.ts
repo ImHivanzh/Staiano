@@ -266,7 +266,7 @@ it.each([0, Math.PI / 2, Math.PI].flatMap((rotation) =>
   expect(result.ductIds.length).toBeGreaterThan(0);
 });
 
-it("uses a different side for each collar of the same plenum", () => {
+it("porta tutti gli stacchi dello stesso plenum dallo stesso lato", () => {
   let p = fixture();
   p = {
     ...p,
@@ -275,6 +275,7 @@ it("uses a different side for each collar of the same plenum", () => {
         ? {
             ...plenum,
             portCount: 2,
+            // Progetto vecchio con uno stacco per lato: ora comanda il primo.
             connectionPositions: ["left", "right"] as ("left" | "right")[],
           }
         : plenum,
@@ -295,7 +296,8 @@ it("uses a different side for each collar of the same plenum", () => {
   });
   expect(Math.abs(tangents[0].x)).toBeGreaterThan(0.99);
   expect(Math.abs(tangents[1].x)).toBeGreaterThan(0.99);
-  expect(Math.sign(tangents[0].x)).toBe(-Math.sign(tangents[1].x));
+  // I due flessibili escono dalla stessa faccia, non da lati opposti.
+  expect(Math.sign(tangents[0].x)).toBe(Math.sign(tangents[1].x));
 });
 
 it.each(["upper", "lower", "left", "right", "rear", "front"] as const)(

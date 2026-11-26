@@ -485,7 +485,7 @@ it.each([
   },
 );
 
-it("puts each flexible collar on its own side of the same plenum", () => {
+it("tutti gli stacchi escono dallo stesso lato, anche se il progetto ne salvava due", () => {
   const p = fixture();
   const plenum = {
     ...p.plenums[0],
@@ -496,13 +496,15 @@ it("puts each flexible collar on its own side of the same plenum", () => {
     depthMm: 200,
     heightMm: 300,
     portCount: 2,
+    // Progetto vecchio: uno stacco per lato. Ora vale il primo per tutto il corpo.
     connectionPositions: ["left", "right"] as ("left" | "right")[],
   };
-  const [left, right] = attachedPlenumPorts(p, plenum);
-  expect(left.x).toBeCloseTo(2 - 0.36);
-  expect(left.y).toBeCloseTo(2);
-  expect(right.x).toBeCloseTo(2 + 0.36);
-  expect(right.y).toBeCloseTo(2);
+  const [first, second] = attachedPlenumPorts(p, plenum);
+  // Entrambi sulla faccia sinistra, distribuiti lungo il lato del corpo.
+  expect(first.x).toBeCloseTo(2 - 0.36);
+  expect(second.x).toBeCloseTo(2 - 0.36);
+  expect(first.y).toBeLessThan(2);
+  expect(second.y).toBeGreaterThan(2);
 });
 
 it("turns a machine plenum together with its machine", () => {

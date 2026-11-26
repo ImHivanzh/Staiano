@@ -34,16 +34,22 @@ export function PlenumProperties({
     : placedPlenumGeometry(project, plenum);
   const machinePorts = machineGeometry?.ports ?? [];
   const portCount = Math.max(1, plenum.portCount ?? 1, machinePorts.length);
-  const connectionPositions = Array.from({ length: portCount }, (_, i) => {
+  // Uno stacco solo, per tutti: il lato è unico per il corpo.
+  const sideOf = (index: number): PlenumPortSide => {
     if (machinePorts.length) {
-      const chosen = plenum.connectionPositions?.[i];
+      const chosen = plenum.connectionPosition ?? plenum.connectionPositions?.[index];
       return chosen === "front" || chosen === "left" || chosen === "right"
         ? chosen
-        : (machinePorts[i]?.face ?? "front");
+        : (machinePorts[0]?.face ?? "front");
     }
-    const side = plenumConnectionSide(project, plenum, i);
+    const side = plenumConnectionSide(project, plenum, index);
     return side === "top" ? "upper" : side === "bottom" ? "lower" : side;
-  }) as PlenumPortSide[];
+  };
+  const staccoSide = sideOf(0);
+  const connectionPositions = Array.from(
+    { length: portCount },
+    () => staccoSide,
+  ) as PlenumPortSide[];
   // Lato rivolto alla macchina: vettore plenum→macchina nel riferimento del plenum.
   const machine = project.hvacSystems
     .find((s) => s.id === plenum.systemId)
@@ -100,15 +106,12 @@ export function PlenumProperties({
         onChange={(event) => {
           const data = new FormData(event.currentTarget);
           const count = Math.max(1, Number(data.get("ports")) || 1);
+          const side = (data.get("port-position") ??
+            staccoSide ??
+            "rear") as PlenumPortSide;
           setDraft({
             id,
-            sides: Array.from(
-              { length: Math.min(count, 24) },
-              (_, i) =>
-                (data.get(`port-position-${i}`) ??
-                  connectionPositions[i] ??
-                  "rear") as PlenumPortSide,
-            ),
+            sides: Array.from({ length: Math.min(count, 24) }, () => side),
           });
         }}
         onSubmit={(e) => {
@@ -142,22 +145,21 @@ export function PlenumProperties({
             }
           }
           const nextPortCount = Math.max(1, numberFromForm(data.get("ports")));
+          // Un lato per tutto il corpo: gli stacchi escono dalla stessa faccia.
+          const side = String(
+            data.get("port-position") ?? staccoSide ?? "rear",
+          ) as
+            | "lateral"
+            | "upper"
+            | "lower"
+            | "rear"
+            | "front"
+            | "left"
+            | "right"
+            | "custom";
           const positions = Array.from(
             { length: nextPortCount },
-            (_, i) =>
-              String(
-                data.get(`port-position-${i}`) ??
-                  connectionPositions[i] ??
-                  "rear",
-              ) as
-                | "lateral"
-                | "upper"
-                | "lower"
-                | "rear"
-                | "front"
-                | "left"
-                | "right"
-                | "custom",
+            () => side,
           );
           commit((p) => ({
             ...p,
@@ -189,58 +191,50 @@ export function PlenumProperties({
         }}
       >
         <fieldset disabled={plenum.locked}>
-          {plenum.attachmentId !== undefined &&
-            !placedPlenumGeometry(project, plenum) && (
+          {(() => {
+            // Un solo lato per tutto il corpo: gli stacchi escono dalla stessa faccia.
+            const machineFaces = machinePorts.length > 0;
+            return (
               <>
-                {connectionPositions.map((position, i) => (
-                  <label className="campo" key={i}>
-                    <span>
-                      {portCount > 1 ? `Stacco ${i + 1}` : "Direzione stacchi"}
-                    </span>
-                    <select name={`port-position-${i}`} defaultValue={position}>
-                      <option value="rear">Dietro · orizzontali</option>
-                      <option value="front">Davanti</option>
-                      <option value="upper">Sopra · verso l’alto</option>
-                      <option value="lower">Sotto · verso il basso</option>
-                      <option value="left">Sinistra</option>
-                      <option value="right">Destra</option>
-                    </select>
-                  </label>
-                ))}
-                <small>
-                  Ogni stacco può arrivare da un lato diverso. Dato del plenum,
-                  non della bocchetta: non modifica le quote dichiarate.
-                </small>
                 <label className="campo">
-                  <span>Nota stacchi</span>
-                  <input
-                    name="connection-note"
-                    maxLength={200}
-                    defaultValue={plenum.connectionNote ?? ""}
-                  />
-                </label>
-              </>
-            )}
-          {machinePorts.length > 0 && (
-            <>
-              {connectionPositions.map((position, i) => (
-                <label className="campo" key={i}>
-                  <span>
-                    {portCount > 1 ? `Stacco ${i + 1}` : "Direzione stacchi"}
-                  </span>
-                  <select name={`port-position-${i}`} defaultValue={position}>
-                    <option value="front">Davanti · verso la macchina</option>
-                    <option value="left">Sinistra</option>
-                    <option value="right">Destra</option>
+                  <span>Direzione stacchi</span>
+                  <select name="port-position" defaultValue={staccoSide}>
+                    {machineFaces ? (
+                      <>
+                        <option value="front">Davanti · verso le bocchette</option>
+                        <option value="left">Sinistra</option>
+                        <option value="right">Destra</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="rear">Dietro · orizzontali</option>
+                        <option value="front">Davanti</option>
+                        <option value="upper">Sopra · verso l’alto</option>
+                        <option value="lower">Sotto · verso il basso</option>
+                        <option value="left">Sinistra</option>
+                        <option value="right">Destra</option>
+                      </>
+                    )}
                   </select>
+                  <small>
+                    Tutti gli stacchi escono dallo stesso lato del corpo. È un
+                    dato del plenum, non della bocchetta: non modifica le quote
+                    dichiarate.
+                  </small>
                 </label>
-              ))}
-              <small>
-                Ogni stacco può uscire dalla faccia frontale o da un lato del
-                corpo: uno a destra e uno a sinistra sono ammessi.
-              </small>
-            </>
-          )}
+                {!machineFaces && (
+                  <label className="campo">
+                    <span>Nota stacchi</span>
+                    <input
+                      name="connection-note"
+                      maxLength={200}
+                      defaultValue={plenum.connectionNote ?? ""}
+                    />
+                  </label>
+                )}
+              </>
+            );
+          })()}
           {!terminal && (
             <label className="campo">
               <span>Lato impianto</span>
