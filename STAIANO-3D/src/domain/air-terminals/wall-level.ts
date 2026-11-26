@@ -28,3 +28,12 @@ export function wallTerminalElevationM(
 export function wallLevelOf(elevationM: number | null, heightMm: number): WallLevel {
   return elevationM !== null && elevationM - heightMm / 2000 < 1 ? "low" : "high";
 }
+
+/** Estensione verticale della griglia: in verticale è la lunghezza, non l'altezza del profilo. */
+export function wallTerminalExtentMm(t: {
+  widthMm: number;
+  heightMm: number;
+  wallVertical?: boolean;
+}) {
+  return t.wallVertical ? t.widthMm : t.heightMm;
+}

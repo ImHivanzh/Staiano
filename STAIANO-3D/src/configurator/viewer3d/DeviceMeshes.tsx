@@ -876,7 +876,7 @@ export function DeviceMeshes({
             rotation={
               item.mounting === "ceiling"
                 ? [Math.PI / 2, 0, item.rotation]
-                : [0, -item.rotation, 0]
+                : [0, -item.rotation, item.wallVertical ? Math.PI / 2 : 0]
             }
             onClick={choose(item.id)}
           >

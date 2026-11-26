@@ -557,6 +557,8 @@ export const projectSchema = z
           pendingSystemId: id.optional(),
           pendingMachineId: id.optional(),
           mounting: z.enum(["wall", "ceiling", "unknown"]),
+          /** A parete con la lunghezza in verticale (feritoie verticali). */
+          wallVertical: z.boolean().optional(),
           ceilingBandId: id.optional(),
           ceilingEdge: z.number().int().min(0).max(3).optional(),
           shape: z.enum(["rectangle", "circle", "unknown"]),

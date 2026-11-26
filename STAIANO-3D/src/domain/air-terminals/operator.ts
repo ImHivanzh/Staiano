@@ -267,6 +267,7 @@ export function editOperatorTerminal(
       | "heightMm"
       | "elevationM"
       | "wallId"
+      | "wallVertical"
       | "style"
       | "color"
       | "finish"

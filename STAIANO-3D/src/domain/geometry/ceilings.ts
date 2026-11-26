@@ -14,6 +14,7 @@ import { roomWallSpan } from "./placement";
 import { drywallGeometry } from "./drywall";
 import { drywallSideForRoom } from "./drywall-sides";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
+import { wallTerminalExtentMm } from "@/domain/air-terminals/wall-level";
 
 export function ceilingBandPolygon(
   project: Project,
@@ -262,7 +263,12 @@ export function syncCeilingTerminals(project: Project): Project {
             ...t,
             elevationM: Math.min(
               t.elevationM,
-              wallTerminalMaxElevationM(project, room, t.position, t.heightMm),
+              wallTerminalMaxElevationM(
+                project,
+                room,
+                t.position,
+                wallTerminalExtentMm(t),
+              ),
             ),
           }
         : t;

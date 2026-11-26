@@ -1671,7 +1671,10 @@ export function Editor2D({
           .map((t) => {
             const runPose = runPreview.find((item) => item.id === t.id);
             const pos = runPose?.position ?? previewDevice(t),
-              faceWidth = airTerminalFaceWidthMm(t),
+              faceWidth =
+                t.mounting === "wall" && t.wallVertical
+                  ? t.heightMm
+                  : airTerminalFaceWidthMm(t),
               faceDepth =
                 t.mounting === "ceiling" ? t.heightMm : (t.depthMm ?? 0),
               code = codes.get(t.id);

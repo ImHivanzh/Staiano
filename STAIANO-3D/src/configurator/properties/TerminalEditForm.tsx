@@ -16,6 +16,7 @@ import {
 import {
   wallLevelOf,
   wallTerminalElevationM,
+  wallTerminalExtentMm,
   type WallLevel,
 } from "@/domain/air-terminals/wall-level";
 import { numberFromForm } from "@/utils/format";
@@ -59,14 +60,53 @@ export function TerminalEditForm({
               type="button"
               className="bottone piccolo tenue"
               disabled={t.locked}
-              aria-pressed={wallLevelOf(t.elevationM, t.heightMm) === level}
+              aria-pressed={wallLevelOf(t.elevationM, wallTerminalExtentMm(t)) === level}
               onClick={() =>
                 commit((p) =>
                   editOperatorTerminal(p, id, {
-                    elevationM: wallTerminalElevationM(room, t.heightMm, level),
+                    elevationM: wallTerminalElevationM(
+                      room,
+                      wallTerminalExtentMm(t),
+                      level,
+                    ),
                   }),
                 )
               }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {t.mounting === "wall" && (
+        <div role="group" aria-label="Orientamento a parete" className="campo">
+          <span>Orientamento</span>
+          {(
+            [
+              [false, "Orizzontale"],
+              [true, "Verticale"],
+            ] as [boolean, string][]
+          ).map(([vertical, label]) => (
+            <button
+              key={label}
+              type="button"
+              className="bottone piccolo tenue"
+              disabled={t.locked}
+              aria-pressed={!!t.wallVertical === vertical}
+              onClick={() => {
+                if (!!t.wallVertical === vertical) return;
+                const level = wallLevelOf(t.elevationM, wallTerminalExtentMm(t));
+                commit((p) =>
+                  editOperatorTerminal(p, id, {
+                    wallVertical: vertical,
+                    elevationM: wallTerminalElevationM(
+                      room,
+                      vertical ? t.widthMm : t.heightMm,
+                      level,
+                    ),
+                  }),
+                );
+              }}
             >
               {label}
             </button>

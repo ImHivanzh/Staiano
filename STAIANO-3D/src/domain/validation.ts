@@ -38,6 +38,7 @@ import {
 } from "./geometry/device-envelope";
 import { deviceCodes } from "@/services/export/device-codes";
 import { systemLinearBalances } from "./air-terminals/linear-meters";
+import { wallTerminalExtentMm } from "./air-terminals/wall-level";
 import { calculatePlenum } from "./ducted/plenum";
 import {
   placedPlenumGeometry,
@@ -880,8 +881,9 @@ export function validateProject(p: Project): Check[] {
           )
             continue;
           const bottom = opening.type === "door" ? 0 : opening.sillHeightM;
-          const low = (t.elevationM ?? 0) - t.heightMm / 2000,
-            high = (t.elevationM ?? 0) + t.heightMm / 2000;
+          const extentMm = wallTerminalExtentMm(t);
+          const low = (t.elevationM ?? 0) - extentMm / 2000,
+            high = (t.elevationM ?? 0) + extentMm / 2000;
           if (
             bottom === null ||
             Math.min(high, bottom + opening.heightM) > Math.max(low, bottom)
