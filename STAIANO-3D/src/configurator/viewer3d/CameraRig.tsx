@@ -10,6 +10,10 @@ import { useCustomerCamera } from "./customer-camera";
 import { bounds, pointInPolygon } from "@/domain/geometry/primitives";
 import { cameraMoveVector } from "./camera-move";
 import {
+  rememberViewerCameraPose,
+  viewerCameraPose,
+} from "./viewer-camera-state";
+import {
   restartSocialClock,
   sampleSocialStops,
   socialCaption,
@@ -64,7 +68,9 @@ export function CameraRig({
   const { camera, size, invalidate } = useThree();
   const controls = useRef<OrbitControlsImpl>(null);
   const previous = useRef("");
-  const lastBroadcast = useRef({ time: 0, value: "" });
+  const lastBroadcast = useRef("");
+  /** Inquadratura richiesta dalla scena attuale: la vista salvata vale solo per lei. */
+  const fitRequest = useRef("");
   const follow = sync?.follow ?? false;
   const director = useRef<{
     home: SocialHome;
@@ -181,9 +187,27 @@ export function CameraRig({
     const selectedView = preserveView
       ? ""
       : `${viewRotation ?? ""}|${underside ?? false}|${interiorRoom?.id ?? ""}`;
-    const fitRequest = `${sync?.projectId ?? ""}|${fitKey}|${top}|${selectedView}|${size.width}|${size.height}`;
-    if (initialized.current && lastFitRequest.current === fitRequest) return;
-    lastFitRequest.current = fitRequest;
+    const request = `${sync?.projectId ?? ""}|${fitKey}|${top}|${selectedView}|${size.width}|${size.height}`;
+    if (initialized.current && lastFitRequest.current === request) return;
+    lastFitRequest.current = request;
+    fitRequest.current = request;
+    // Passando da 3D a 2D la vista 3D viene smontata: qui si riprende dal punto in
+    // cui la si era lasciata invece di rifare l'inquadratura d'insieme.
+    const saved = viewerCameraPose(request);
+    if (saved) {
+      initialized.current = true;
+      camera.position.fromArray(saved.position);
+      camera.fov = saved.fov;
+      camera.updateProjectionMatrix();
+      camera.lookAt(new THREE.Vector3().fromArray(saved.target));
+      if (controls.current) {
+        controls.current.target.fromArray(saved.target);
+        controls.current.update();
+      }
+      lastBroadcast.current = "";
+      invalidate();
+      return;
+    }
     const base = frame.base ?? 0;
     const target = new THREE.Vector3(
       (frame.minX + frame.maxX) / 2,
@@ -354,41 +378,45 @@ export function CameraRig({
         controls.current.enabled = true;
       }
     }
-    if (
-      sync &&
-      !follow &&
-      controls.current &&
-      camera instanceof THREE.PerspectiveCamera
-    ) {
-      const now = performance.now();
-      const position = camera.position.toArray();
-      const target = controls.current.target.toArray();
-      const value = [
-        sync.projectId,
-        sync.floorId,
-        ...position.map((n) => n.toFixed(5)),
-        ...target.map((n) => n.toFixed(5)),
-        camera.fov,
-        top,
-      ].join("|");
-      if (
-        now - lastBroadcast.current.time >= 33 &&
-        value !== lastBroadcast.current.value
-      ) {
-        lastBroadcast.current = { time: now, value };
-        useCustomerCamera.setState({
-          camera: {
-            projectId: sync.projectId,
-            floorId: sync.floorId,
-            position,
-            target,
-            fov: camera.fov,
-            top,
-          },
+    if (controls.current && camera instanceof THREE.PerspectiveCamera) {
+      const position = camera.position.toArray() as [number, number, number];
+      const target = controls.current.target.toArray() as [
+        number,
+        number,
+        number,
+      ];
+      // La vista 3D sopravvive al passaggio in 2D e torna esattamente com'era.
+      if (!follow)
+        rememberViewerCameraPose({
+          key: fitRequest.current,
+          position,
+          target,
+          fov: camera.fov,
         });
-      } else if (value !== lastBroadcast.current.value) {
-        // Demand rendering must flush the final camera position after throttling.
-        invalidate();
+      // Ogni fotogramma, senza limiti: la Vista Cliente segue alla stessa
+      // frequenza dello schermo dell'operatore, non a 30 fotogrammi al secondo.
+      if (sync && !follow) {
+        const value = [
+          sync.projectId,
+          sync.floorId,
+          ...position.map((n) => n.toFixed(5)),
+          ...target.map((n) => n.toFixed(5)),
+          camera.fov,
+          top,
+        ].join("|");
+        if (value !== lastBroadcast.current) {
+          lastBroadcast.current = value;
+          useCustomerCamera.setState({
+            camera: {
+              projectId: sync.projectId,
+              floorId: sync.floorId,
+              position,
+              target,
+              fov: camera.fov,
+              top,
+            },
+          });
+        }
       }
     }
     if (

@@ -1895,7 +1895,7 @@ export default function Viewer3D({
                     ).length ?? 0
                   }
                 />
-                <SceneEffects enabled={walls.length < 150} />
+                <SceneEffects enabled={walls.length < 150} ao={!readOnly} />
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />
                 {readOnly && social && (
                   <SocialRecorder invite={socialPlan.invite} />

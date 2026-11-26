@@ -430,3 +430,36 @@ test("measured window creation, sill edit, save/reload and removal update real 3
   await expect(page.getByTestId("opening-2d")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("la vista 3D riprende dal punto lasciato dopo il passaggio in 2D", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  const canvas = await openMeasuredHouse(page);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.55);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.72, box.y + box.height * 0.62, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  // L'orbita ha inerzia: si aspetta la camera ferma, come quando l'operatore stacca il mouse.
+  await expect
+    .poll(async () => {
+      const first = await canvas.getAttribute("data-camera-position");
+      await page.waitForTimeout(150);
+      return (await canvas.getAttribute("data-camera-position")) === first;
+    })
+    .toBe(true);
+  const left = await canvas.getAttribute("data-camera-position");
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await expect(page.getByTestId("viewer-3d")).toHaveCount(0);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(canvas).toHaveAttribute("data-rendered", "true");
+  await expect(canvas).toHaveAttribute("data-camera-position", left!);
+  // Un'altra scelta di inquadratura (Adatta vista) resta possibile.
+  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
+  await page.getByRole("button", { name: "Adatta vista", exact: true }).click();
+  await expect(canvas).not.toHaveAttribute("data-camera-position", left!);
+});
