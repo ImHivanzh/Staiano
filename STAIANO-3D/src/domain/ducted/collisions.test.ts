@@ -286,10 +286,10 @@ it("permits hoses above a suspended ceiling but reports penetration of it and th
   );
 });
 
-it("keeps a flush ceiling plenum under the slab and connects it without collisions", () => {
+it("keeps a ceiling plenum above the grille in the void and connects it without collisions", () => {
   let p = guidedProjectFixture();
-  p.rooms[0].heightM = 2.7;
-  p.rooms[0].ceilingHeightM = null;
+  p.rooms[0].heightM = 3;
+  p.rooms[0].ceilingHeightM = 2.4;
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
   p = addGuidedTerminal(p, 1000);
   p = placeSupplyPlenum(p, p.hvacSystems[0].id);
@@ -301,12 +301,17 @@ it("keeps a flush ceiling plenum under the slab and connects it without collisio
   ).project;
   const terminal = p.airTerminals[0];
   const plenum = p.plenums.find((pl) => pl.attachmentId === terminal.id)!;
-  // Senza controsoffitto il plenum non ha vuoto: resta sotto il solaio e di
-  // fianco alla bocchetta, così si vede e il tubo non attraversa il soffitto.
-  expect(plenum.elevationM! + plenum.heightMm / 2000).toBeLessThanOrEqual(
-    p.rooms[0].heightM + 1e-9,
+  // Il plenum sta sopra la bocchetta (il collo la collega), non di fianco:
+  // il corpo non si sovrappone alla bocchetta.
+  expect(plenum.elevationM! - plenum.heightMm / 2000).toBeGreaterThanOrEqual(
+    terminal.elevationM! + (terminal.depthMm ?? 0) / 1000,
   );
-  expect(plenum.position).not.toEqual(terminal.position);
+  expect(
+    Math.hypot(
+      plenum.position.x - terminal.position.x,
+      plenum.position.y - terminal.position.y,
+    ),
+  ).toBeLessThan(0.05);
   expect(findDuctCollisions(p, ductScenePaths(p)).size).toBe(0);
 });
 

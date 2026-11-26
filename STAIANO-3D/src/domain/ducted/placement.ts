@@ -220,6 +220,15 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   );
   const collar = calculated.settings.collarLengthMm;
   const boxDepth = Math.max(0, plenum.depthMm - transition - collar);
+  const frontZ = transition + boxDepth;
+  const sideZ = transition + boxDepth / 2;
+  // Il lato scelto dall'operatore prevale sulla disposizione automatica.
+  const chosenSide = (index: number) => {
+    const chosen = plenum.connectionPositions?.[index];
+    return chosen === "front" || chosen === "left" || chosen === "right"
+      ? chosen
+      : undefined;
+  };
   return {
     ...calculated,
     bodyWidthMm: plenum.widthMm,
@@ -227,25 +236,41 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
     transitionDepthMm: transition,
     boxDepthMm: boxDepth,
     totalDepthMm: plenum.depthMm,
-    ports: calculated.ports.map((port) => ({
-      ...port,
-      centerMm: (port.face && port.face !== "front"
-        ? // Side collar: same offset from the box middle, on the saved side wall.
-          [
-            ((port.face === "right" ? 1 : -1) * plenum.widthMm) / 2,
-            port.centerMm[1],
-            transition +
-              boxDepth / 2 +
-              port.centerMm[2] -
-              (calculated.transitionDepthMm ?? 0) -
-              (calculated.boxDepthMm ?? 0) / 2,
-          ]
-        : [port.centerMm[0], port.centerMm[1], transition + boxDepth]) as [
-        number,
-        number,
-        number,
-      ],
-    })),
+    ports: calculated.ports.map((port, index) => {
+      const chosen = chosenSide(index);
+      // Un collare laterale non può restare alla vecchia ascissa frontale.
+      const frontX = port.face ? 0 : port.centerMm[0];
+      const centerMm: [number, number, number] =
+        chosen === "left" || chosen === "right"
+          ? [
+              ((chosen === "right" ? 1 : -1) * plenum.widthMm) / 2,
+              port.centerMm[1],
+              sideZ,
+            ]
+          : chosen === "front"
+            ? [frontX, port.centerMm[1], frontZ]
+            : port.face && port.face !== "front"
+              ? // Side collar: same offset from the box middle, on the saved side wall.
+                [
+                  ((port.face === "right" ? 1 : -1) * plenum.widthMm) / 2,
+                  port.centerMm[1],
+                  transition +
+                    boxDepth / 2 +
+                    port.centerMm[2] -
+                    (calculated.transitionDepthMm ?? 0) -
+                    (calculated.boxDepthMm ?? 0) / 2,
+                ]
+              : [port.centerMm[0], port.centerMm[1], frontZ];
+      return {
+        ...port,
+        ...(chosen === "left" || chosen === "right"
+          ? { face: chosen }
+          : chosen === "front"
+            ? { face: undefined }
+            : {}),
+        centerMm,
+      };
+    }),
   };
 }
 

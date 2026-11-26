@@ -29,8 +29,18 @@ export function PlenumProperties({
     );
   // Lo stacco è un dato del corpo: se manca, si parte dalla scheda di catalogo.
   // I valori storici senza geometria propria ricadono sul lato posteriore.
-  const portCount = Math.max(1, plenum.portCount ?? 1);
+  const machineGeometry = terminal
+    ? null
+    : placedPlenumGeometry(project, plenum);
+  const machinePorts = machineGeometry?.ports ?? [];
+  const portCount = Math.max(1, plenum.portCount ?? 1, machinePorts.length);
   const connectionPositions = Array.from({ length: portCount }, (_, i) => {
+    if (machinePorts.length) {
+      const chosen = plenum.connectionPositions?.[i];
+      return chosen === "front" || chosen === "left" || chosen === "right"
+        ? chosen
+        : (machinePorts[i]?.face ?? "front");
+    }
     const side = plenumConnectionSide(project, plenum, i);
     return side === "top" ? "upper" : side === "bottom" ? "lower" : side;
   }) as PlenumPortSide[];
@@ -198,6 +208,26 @@ export function PlenumProperties({
                 </label>
               </>
             )}
+          {machinePorts.length > 0 && (
+            <>
+              {connectionPositions.map((position, i) => (
+                <label className="campo" key={i}>
+                  <span>
+                    {portCount > 1 ? `Stacco ${i + 1}` : "Direzione stacchi"}
+                  </span>
+                  <select name={`port-position-${i}`} defaultValue={position}>
+                    <option value="front">Davanti · verso la macchina</option>
+                    <option value="left">Sinistra</option>
+                    <option value="right">Destra</option>
+                  </select>
+                </label>
+              ))}
+              <small>
+                Ogni stacco può uscire dalla faccia frontale o da un lato del
+                corpo: uno a destra e uno a sinistra sono ammessi.
+              </small>
+            </>
+          )}
           {!terminal && (
             <label className="campo">
               <span>Lato impianto</span>
@@ -220,7 +250,7 @@ export function PlenumProperties({
               ["width", "Larghezza (mm)", plenum.widthMm],
               ["height", "Altezza (mm)", plenum.heightMm],
               ["depth", "Profondità (mm)", plenum.depthMm],
-              ["ports", "Numero stacchi", plenum.portCount ?? 1],
+              ["ports", "Numero stacchi", portCount],
               [
                 "diameter",
                 "Diametro stacchi (mm)",

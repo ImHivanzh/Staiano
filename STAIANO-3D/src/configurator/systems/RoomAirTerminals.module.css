@@ -343,6 +343,12 @@
   font-size: 13px;
   font-weight: 600;
 }
+.sizeChoices summary {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
 .sizeButtons {
   display: flex;
   flex-wrap: wrap;

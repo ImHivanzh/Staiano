@@ -26,6 +26,8 @@ export async function generateDossier(
     floorId: undefined,
     roomId: undefined,
     includeRooms: true,
+    // Nel dossier la casa è ambientata in strada, non sul prato della vista 3D.
+    ground: "paved",
   });
   if (!renderImages.length)
     throw new Error(

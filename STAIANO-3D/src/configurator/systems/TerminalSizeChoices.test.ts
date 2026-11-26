@@ -12,25 +12,44 @@ const solution = (settingCode: string, noiseLabel: string, airflowM3h: number) =
   return { variant, operatingPoint } as unknown as AirTerminalSolution;
 };
 
-it("le portate EDSC-C sono divise per apertura, non in un elenco unico", () => {
-  const solutions = [
-    solution("D0", "30", 40),
-    solution("D0", "35", 55),
-    solution("D3", "30", 31),
-    solution("D3", "35", 42),
-  ];
-  const html = renderToStaticMarkup(
+const solutions = [
+  solution("D0", "30", 40),
+  solution("D0", "35", 55),
+  solution("D3", "30", 31),
+  solution("D3", "35", 42),
+];
+
+const render = (value: AirTerminalSolution) =>
+  renderToStaticMarkup(
     createElement(TerminalSolutionChoices, {
       solutions,
-      value: solutions[0],
+      value,
       onChange: () => {},
       linear: false,
       circular: true,
     }),
   );
+
+it("le portate EDSC-C sono divise per apertura, non in un elenco unico", () => {
+  const html = render(solutions[0]);
   const split = html.indexOf('aria-label="Apertura D3"');
   expect(html).toContain('aria-label="Apertura D0"');
   expect(split).toBeGreaterThan(0);
   expect(html.slice(split)).toContain("42 m³/h");
   expect(html.slice(0, split)).not.toContain("42 m³/h");
+});
+
+it("in evidenza solo D0; le altre aperture stanno dentro «Altre aperture»", () => {
+  const html = render(solutions[0]);
+  const details = html.indexOf("<details");
+  expect(details).toBeGreaterThan(0);
+  expect(html.indexOf('aria-label="Apertura D0"')).toBeLessThan(details);
+  expect(html.indexOf('aria-label="Apertura D3"')).toBeGreaterThan(details);
+  expect(html).toContain("<summary>Altre aperture</summary>");
+});
+
+it("il punto scelto resta visibile anche se non è D0", () => {
+  const html = render(solutions[2]);
+  expect(html).toContain('aria-label="Apertura D3"');
+  expect(html).not.toContain("<summary>Altre aperture</summary>");
 });

@@ -9,7 +9,8 @@
       "type": "linear",
       "mountingType": "Soffitto in cartongesso",
       "use": [
-        "supply"
+        "supply",
+        "return"
       ],
       "isLinearPerMeter": true,
       "image": "/catalog/edls.png",

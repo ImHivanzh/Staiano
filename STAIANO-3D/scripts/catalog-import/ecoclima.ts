@@ -118,7 +118,7 @@ const catalog = airTerminalCatalogSchema.parse({
         "Profilo in alluminio, una, due o tre feritoie da 20 o 30 mm; deflettori regolabili. EDLS nero e EDLSB bianco.",
       type: "linear",
       mountingType: "Soffitto in cartongesso",
-      use: ["supply"],
+      use: ["supply", "return"],
       isLinearPerMeter: true,
       image: null,
       operatingConditions:

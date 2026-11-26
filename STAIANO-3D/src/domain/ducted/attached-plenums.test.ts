@@ -14,6 +14,7 @@ import {
   syncAttachedPlenums,
   terminalPlenum,
   attachedPlenumPorts,
+  ATTACHED_PLENUM_COLLAR_LENGTH_M,
 } from "./attached-plenums";
 import {
   machinePlenum,
@@ -515,11 +516,16 @@ it("turns a machine plenum together with its machine", () => {
   // Collegato, il plenum fitta sulla bocca: a contatto con la macchina, non dov'era.
   const gap = (machine.depthMm! + p.plenums[0].depthMm) / 2000;
   const distance = (plenum: (typeof p.plenums)[number], unit: typeof machine) =>
-    Math.hypot(plenum.position.x - unit.position.x, plenum.position.y - unit.position.y);
+    Math.hypot(
+      plenum.position.x - unit.position.x,
+      plenum.position.y - unit.position.y,
+    );
   expect(distance(p.plenums[0], machine)).toBeCloseTo(gap);
   const turned = rotateDevice90(p, machine.id);
   const turnedMachine = turned.hvacSystems[0].indoorUnits[0];
-  expect(turned.plenums[0].rotation).toBeCloseTo(p.plenums[0].rotation + Math.PI / 2);
+  expect(turned.plenums[0].rotation).toBeCloseTo(
+    p.plenums[0].rotation + Math.PI / 2,
+  );
   expect(distance(turned.plenums[0], turnedMachine)).toBeCloseTo(gap);
 });
 
@@ -599,7 +605,10 @@ it("attaches every plenum with the grille footprint, trapezoidal or not", () => 
     ["EDLH", 1000, "wall"],
   ] as const) {
     let p = guidedProjectFixture();
-    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
+      x: 3,
+      y: 3,
+    });
     p = addGuidedTerminal(p, length, family, mounting);
     const grille = p.airTerminals[0];
     const [plenum] = addTerminalPlenum(p, grille.id).plenums;
@@ -609,4 +618,65 @@ it("attaches every plenum with the grille footprint, trapezoidal or not", () => 
     const across = mounting === "ceiling" ? plenum.depthMm : plenum.heightMm;
     expect(across).toBe(family === "EDSC-C" ? grille.heightMm : 149);
   }
+});
+
+it.each(["EDSC-C", "EDLS"] as const)(
+  "mette il plenum a soffitto %s sopra la bocchetta, centrato",
+  (family) => {
+    let p = guidedProjectFixture();
+    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
+      x: 3,
+      y: 3,
+    });
+    p = addGuidedTerminal(
+      p,
+      family === "EDSC-C" ? 500 : 1000,
+      family,
+      "ceiling",
+    );
+    p = addTerminalPlenum(p, p.airTerminals[0].id);
+    const terminal = p.airTerminals[0];
+    const plenum = terminalPlenum(p, terminal)!;
+    if (family === "EDSC-C") {
+      expect(plenum.position.x).toBeCloseTo(terminal.position.x);
+      expect(plenum.position.y).toBeCloseTo(terminal.position.y);
+    } else {
+      // Il trapezio sposta il corpo solo lungo il lato della bocchetta.
+      expect(
+        Math.hypot(
+          plenum.position.x - terminal.position.x,
+          plenum.position.y - terminal.position.y,
+        ),
+      ).toBeLessThan(0.05);
+    }
+    // Il corpo non scende dentro la bocchetta né sotto il soffitto.
+    const back = terminal.elevationM! + (terminal.depthMm ?? 0) / 1000;
+    expect(plenum.elevationM! - plenum.heightMm / 2000).toBeGreaterThanOrEqual(
+      back + ATTACHED_PLENUM_COLLAR_LENGTH_M - 1e-9,
+    );
+  },
+);
+
+it("rialza il plenum a soffitto rimasto incastrato nel controsoffitto", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 500, "EDSC-C", "ceiling");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const terminal = p.airTerminals[0];
+  const plenum = p.plenums[0];
+  // Posa vecchia: corpo a cavallo del soffitto, sovrapposto alla bocchetta.
+  const glitch = {
+    ...plenum,
+    status: "manual" as const,
+    elevationM: p.rooms[0].heightM - plenum.heightMm / 2000,
+  };
+  p = { ...p, plenums: p.plenums.map((pl) => ({ ...glitch, id: pl.id })) };
+  const healed = syncAttachedPlenums(p, p);
+  expect(healed.plenums[0].elevationM).toBeCloseTo(
+    terminal.elevationM! +
+      (terminal.depthMm ?? 0) / 1000 +
+      ATTACHED_PLENUM_COLLAR_LENGTH_M +
+      plenum.heightMm / 2000,
+  );
+  expect(healed.plenums[0].position).toEqual(terminal.position);
 });

@@ -16,6 +16,7 @@ import type { Project, Room } from "@/schemas/project";
 import { projectPanoramaViews, type PanoramaSelection } from "./panorama-views";
 import { ArchitectureMeshes } from "@/configurator/viewer3d/ArchitectureMeshes";
 import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
+import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
 import { SceneLighting } from "@/configurator/viewer3d/SceneLighting";
 import { SceneEffects } from "@/configurator/viewer3d/SceneEffects";
 import { CameraRig } from "@/configurator/viewer3d/CameraRig";
@@ -24,6 +25,7 @@ import { ComfortFlows } from "@/configurator/viewer3d/ComfortFlows";
 import { EquipmentOutline } from "@/configurator/viewer3d/EquipmentOutline";
 import { wallMachineTops } from "@/configurator/viewer3d/wall-equipment";
 import { sceneFrame } from "@/configurator/viewer3d/scene-layout";
+import type { GroundKind } from "@/configurator/viewer3d/site-geometry";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
 
 export type ProjectPanorama = {
@@ -37,6 +39,8 @@ export type ProjectPanorama = {
 };
 export type PanoramaOptions = PanoramaSelection & {
   floorFinish?: "oak" | "stone";
+  /** Ambientazione del terreno: prato nella vista 3D, strada nei dossier. */
+  ground?: GroundKind;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
 };
@@ -137,6 +141,7 @@ function PanoramaScene({
   floorId,
   room,
   floorFinish,
+  ground,
   onCapture,
   onError,
 }: {
@@ -144,6 +149,7 @@ function PanoramaScene({
   floorId: string;
   room?: Room;
   floorFinish?: "oak" | "stone";
+  ground?: GroundKind;
   onCapture: (bytes: Uint8Array) => void;
   onError: (error: Error) => void;
 }) {
@@ -200,7 +206,12 @@ function PanoramaScene({
       fallback={<span>WebGL non disponibile per il render 3D.</span>}
     >
       <Suspense fallback={null}>
-        <SceneLighting frame={frame} rooms={rooms} revision={cutWallIds.size} />
+        <SceneLighting
+          frame={frame}
+          rooms={rooms}
+          revision={cutWallIds.size}
+          ground={ground}
+        />
         <ArchitectureMeshes
           walls={walls}
           rooms={rooms}
@@ -221,6 +232,13 @@ function PanoramaScene({
           isolatedRoomId={room?.id}
           onSelect={noSelection}
           ghostBeams
+        />
+        {/* Canali e flessibili fanno parte del dettaglio d'ambiente. */}
+        <DuctMeshes
+          project={project}
+          activeFloorId={floorId}
+          editable={false}
+          flowMode={flowMode}
         />
         <ComfortFlows
           project={project}
@@ -324,6 +342,7 @@ async function renderView(
             floorId={floorId}
             room={room}
             floorFinish={options.floorFinish ?? project.floorFinish ?? "oak"}
+            ground={options.ground}
             onCapture={succeed}
             onError={fail}
           />

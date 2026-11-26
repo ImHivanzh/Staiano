@@ -5,6 +5,7 @@ import {
   foundationGeometry,
   GROUND_EXTENT,
   groundTexture,
+  type GroundKind,
 } from "./site-geometry";
 
 /** Illustrative surroundings give the measured architecture a ground plane and scale. */
@@ -14,14 +15,16 @@ export function SiteContext({
   z,
   span,
   showGround = true,
+  ground = "garden",
 }: {
   rooms: readonly Room[];
   x: number;
   z: number;
   span: number;
   showGround?: boolean;
+  ground?: GroundKind;
 }) {
-  const ground = useMemo(() => groundTexture(), []);
+  const texture = useMemo(() => groundTexture(ground), [ground]);
   const foundations = useMemo(
     () =>
       rooms
@@ -29,7 +32,7 @@ export function SiteContext({
         .map((r) => foundationGeometry(r.polygon)),
     [rooms],
   );
-  useEffect(() => () => ground.dispose(), [ground]);
+  useEffect(() => () => texture.dispose(), [texture]);
   useEffect(() => () => foundations.forEach((g) => g.dispose()), [foundations]);
   return (
     <group>
@@ -41,7 +44,7 @@ export function SiteContext({
         >
           <planeGeometry args={[span * GROUND_EXTENT, span * GROUND_EXTENT]} />
           <meshStandardMaterial
-            map={ground}
+            map={texture}
             roughness={1}
             color="#c9c9c4"
             transparent

@@ -1143,20 +1143,6 @@ export async function renderDossierPdf(
         ]),
         [0.12, 0.43, 0.22, 0.23],
       );
-      heading("Quote interne utili dei muri");
-      table(
-        [
-          "Muro",
-          "Interna utile m",
-          "Spessore m",
-        ],
-        walls.map((w) => [
-          `W${p.walls.findIndex((v) => v.id === w.id) + 1}`,
-          n(wallMeasuredLength(p, w, "internal")),
-          n(w.thickness),
-        ]),
-        [0.2, 0.4, 0.4],
-      );
     }
   };
   const invalid = data.checks.filter((c) => c.status === "invalid").length,
@@ -1920,16 +1906,6 @@ export async function renderDossierPdf(
         [0.4, 0.3, 0.3],
       );
     else paragraph("Nessun ambiente inserito.", 9, muted);
-    if (p.walls.length)
-      table(
-        ["Parete", "Misura interna utile", "Spessore"],
-        p.walls.map((w, i) => [
-          `${i + 1}`,
-          `${n(wallMeasuredLength(p, w, "internal"))} m`,
-          `${n(w.thickness * 1000, 0)} mm`,
-        ]),
-        [0.2, 0.5, 0.3],
-      );
     // Senza sistemi configurati la pagina non viene creata: nessun dato inventato.
     // Le distribuzioni aerauliche dei ventilconvettori sono documentate nella
     // scheda dell'unità e nelle pagine plenum: nessun doppio conteggio.

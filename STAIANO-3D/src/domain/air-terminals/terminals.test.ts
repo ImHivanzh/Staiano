@@ -145,8 +145,9 @@ describe("EDLS e limite acustico su dati ufficiali", () => {
     expect(point.noiseUpperBoundDbA).toBe(20);
     expect(point.noiseLabel).toBe("<20");
   });
-  it("non inventa prestazioni di ripresa", () => {
-    expect(sizeAirTerminal(200, 1, family, "return")).toEqual([]);
+  it("EDLS è utilizzabile anche in ripresa con i punti di catalogo", () => {
+    expect(family.use).toContain("return");
+    expect(sizeAirTerminal(200, 1, family, "return").length).toBeGreaterThan(0);
   });
   it("valori revisione3 restano originali anche se anomalie apparenti", () => {
     expect(family.variants[5].operatingPoints[0].airflowPerMeterM3h).toBe(305);

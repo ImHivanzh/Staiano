@@ -110,6 +110,42 @@ export function TerminalSolutionChoices({
       </button>
     );
   };
+  // EDSC-C: in evidenza solo D0; le altre aperture si aprono da «Altre aperture».
+  // Il gruppo del punto scelto resta visibile, altrimenti la selezione sparirebbe.
+  const primaryGroup =
+    openingGroups.find((group) => group.code === "D0") ?? openingGroups[0];
+  const selectedGroup = openingGroups.find((group) =>
+    group.items.includes(value),
+  );
+  const visibleGroups = openingGroups.filter(
+    (group) => group === primaryGroup || group === selectedGroup,
+  );
+  const otherGroups = openingGroups.filter(
+    (group) => !visibleGroups.includes(group),
+  );
+  const openingGroup = ({ code, items }: (typeof openingGroups)[number]) => (
+    <div
+      key={code}
+      className={styles.sizeChoices}
+      role="group"
+      aria-label={code ? openingLabel(code) : "Prestazioni"}
+    >
+      {code && <span className={styles.sizeLabel}>{openingLabel(code)}</span>}
+      <div className={styles.sizeButtons}>
+        {items.map((item) => (
+          <button
+            type="button"
+            key={item.variant.operatingPoints.indexOf(item.operatingPoint)}
+            aria-pressed={item === value}
+            onClick={() => onChange(solutions.indexOf(item))}
+          >
+            {item.operatingPoint.airflowM3h} m³/h ·{" "}
+            {item.operatingPoint.noiseLabel} dB(A)
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   const widths = [
     ...new Set(choices.map((item) => item.variant.widthMm!)),
   ].sort((a, b) => a - b);
@@ -166,33 +202,13 @@ export function TerminalSolutionChoices({
       )}
       {!linear && (
         <div role="group" aria-label="Prestazioni della taglia">
-          {openingGroups.map(({ code, items }) => (
-            <div
-              key={code}
-              className={styles.sizeChoices}
-              role="group"
-              aria-label={code ? openingLabel(code) : "Prestazioni"}
-            >
-              {code && (
-                <span className={styles.sizeLabel}>{openingLabel(code)}</span>
-              )}
-              <div className={styles.sizeButtons}>
-                {items.map((item) => (
-                  <button
-                    type="button"
-                    key={item.variant.operatingPoints.indexOf(
-                      item.operatingPoint,
-                    )}
-                    aria-pressed={item === value}
-                    onClick={() => onChange(solutions.indexOf(item))}
-                  >
-                    {item.operatingPoint.airflowM3h} m³/h ·{" "}
-                    {item.operatingPoint.noiseLabel} dB(A)
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+          {visibleGroups.map(openingGroup)}
+          {otherGroups.length > 0 && (
+            <details className={styles.sizeChoices}>
+              <summary>Altre aperture</summary>
+              {otherGroups.map(openingGroup)}
+            </details>
+          )}
         </div>
       )}
     </div>

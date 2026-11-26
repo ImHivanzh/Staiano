@@ -19,14 +19,16 @@ export function foundationGeometry(polygon: Point[]) {
 export const GROUND_EXTENT = 16;
 
 /**
- * Terreno senza ripetizioni: una corona di ghiaia chiara attorno alla casa, un prato
- * morbido che sfuma nell'orizzonte. Una sola immagine, quindi nessun moiré.
+ * Terreno senza ripetizioni: una corona di ghiaia chiara attorno alla casa, poi
+ * prato (vista 3D) o asfalto (render del dossier, ambientazione urbana). Una sola
+ * immagine, quindi nessun moiré.
  */
-export function groundTexture() {
+export type GroundKind = "garden" | "paved";
+export function groundTexture(kind: GroundKind = "garden") {
   const size = 256,
     pixels = new Uint8Array(size * size * 4);
   // [distanza dal centro in unità di lato, colore sRGB]
-  const stops: [number, [number, number, number]][] = [
+  const garden: [number, [number, number, number]][] = [
     [0, [196, 189, 174]],
     [0.05, [192, 185, 170]],
     [0.075, [136, 168, 96]],
@@ -34,6 +36,15 @@ export function groundTexture() {
     [0.32, [140, 170, 104]],
     [0.5, [150, 178, 120]],
   ];
+  const paved: [number, [number, number, number]][] = [
+    [0, [196, 193, 186]],
+    [0.05, [190, 187, 180]],
+    [0.075, [166, 166, 164]],
+    [0.17, [148, 149, 150]],
+    [0.32, [118, 120, 122]],
+    [0.5, [112, 114, 116]],
+  ];
+  const stops = kind === "paved" ? paved : garden;
   const at = (r: number) => {
     for (let i = 1; i < stops.length; i++)
       if (r <= stops[i][0]) {

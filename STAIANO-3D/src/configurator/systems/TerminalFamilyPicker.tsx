@@ -15,7 +15,9 @@ export function TerminalFamilyPicker({
 }) {
   const visible = options.filter((item) => item.family.use.includes(use));
   const primary = (
-    use === "supply" ? ["EDLS", "EDFL-20", "EBL", "EDSC-C"] : ["EGA6"]
+    use === "supply"
+      ? ["EDLS", "EDFL-20", "EBL", "EDSC-C"]
+      : ["EGA6", "EDLS", "EGF"]
   ).flatMap((code) =>
     visible.filter((item) => item.family.familyCode === code),
   );

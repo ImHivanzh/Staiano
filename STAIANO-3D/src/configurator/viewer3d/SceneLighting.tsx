@@ -6,6 +6,7 @@ import type { SceneFrame } from "./scene-layout";
 import type { Room } from "@/schemas/project";
 import { SiteContext } from "./SiteContext";
 import { HORIZON_COLOR, SkyDome } from "./SkyDome";
+import type { GroundKind } from "./site-geometry";
 
 /** A local studio environment: no remote HDRI or runtime network dependency. */
 export function SceneLighting({
@@ -13,11 +14,13 @@ export function SceneLighting({
   revision,
   rooms,
   printMode = false,
+  ground = "garden",
 }: {
   frame: SceneFrame;
   revision: number;
   rooms: readonly Room[];
   printMode?: boolean;
+  ground?: GroundKind;
 }) {
   const x = (frame.minX + frame.maxX) / 2,
     z = (frame.minZ + frame.maxZ) / 2;
@@ -91,6 +94,7 @@ export function SceneLighting({
         z={z}
         span={span}
         showGround={!printMode}
+        ground={ground}
       />
       <ContactShadows
         key={revision}
