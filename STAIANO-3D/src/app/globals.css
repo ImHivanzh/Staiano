@@ -2830,6 +2830,13 @@ input[type="checkbox"] {
     right: auto;
     max-height: calc(100dvh - var(--header-menu-top, 56px) - 12px);
   }
+  /* Il menu File è più largo della colonna calcolata per gli altri menu:
+     si ancora al bordo destro del viewport invece di sforare. */
+  .azioni-testata .menu-file > .comandi-progetto {
+    left: auto;
+    right: 12px;
+    width: min(480px, calc(100vw - 24px));
+  }
 }
 .menu-progetto .opzione-render-pdf:has(input[type="checkbox"]) {
   justify-content: flex-start;
