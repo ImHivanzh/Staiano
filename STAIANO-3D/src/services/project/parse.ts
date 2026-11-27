@@ -3,7 +3,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   type Project,
 } from "@/schemas/project";
-import { projectCodeFromId } from "@/domain/project";
+import { projectCodeFromId } from "@/domain/project-code";
 
 // Retained original plan + raster preview can exceed the original 32 MB upload.
 export const MAX_PROJECT_BYTES = 128 * 1024 * 1024;
