@@ -218,8 +218,10 @@ it("exports all manufacturers with real quantities and preserves absent prices a
     dossier.materials.length + dossier.accessories.length + 1,
   );
   expect(sheet).toContain("CORDIVARI");
-  expect(sheet).toContain("**STANZA: SOGGIORNO**");
-  expect(sheet).toContain("**STANZA: CAMERA MATRIMONIALE**");
+  expect(sheet).toContain("**STANZA: SOGGIORNO");
+  expect(sheet).not.toContain("**STANZA: SOGGIORNO**");
+  expect(sheet).toContain("**STANZA: CAMERA MATRIMONIALE");
+  expect(sheet).not.toContain("**STANZA: CAMERA MATRIMONIALE**");
   expect(sheet).toContain('<c r="D2"/>');
   expect(sheet).toMatch(/<c r="C\d+"><v>\d+(?:\.\d+)?<\/v><\/c>/);
   const pending = strFromU8(files["xl/worksheets/sheet2.xml"]);
@@ -239,7 +241,7 @@ it("keeps descriptive room rows empty of quantity/price and includes items witho
   const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
   const rows = [...sheet.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)];
   const description = rows.find((entry) =>
-    entry[2].includes("**STANZA: CAMERA MATRIMONIALE**"),
+    entry[2].includes("**STANZA: CAMERA MATRIMONIALE"),
   )!;
   expect(description[2]).toContain(`<c r="C${description[1]}"/>`);
   expect(description[2]).toContain(`<c r="D${description[1]}"/>`);
@@ -258,6 +260,12 @@ it("keeps descriptive room rows empty of quantity/price and includes items witho
 });
 it("descrive le bocchette in forma compatta per Danea, con modello e feritoie", () => {
   const xml = materialsEasyfattXml(dossierFixture(), {}, "Rossi", "2026-10-27");
+  // Sotto l'intestazione stanza non c'è una riga vuota: la prima riga è
+  // l'articolo. Il `**` apre il gruppo e non lo richiude.
+  expect(xml).not.toMatch(
+    /\*\*STANZA:[^<]*<\/Description>\n<Row><Description><\/Description><\/Row>/,
+  );
+  expect(xml).not.toContain("**STANZA: SOGGIORNO**");
   expect(xml).toMatch(
     /ECOCLIMA EDLSB20-F[AB] BOCCHETTA A SCOMPARSA DI MANDATA FER\.\d+ \d+MM L\.\d+ BIANCO RAL9016/,
   );

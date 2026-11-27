@@ -86,8 +86,12 @@ describe("EDLS e limite acustico su dati ufficiali", () => {
       sizeAirTerminal(200, 1, { ...family, variants: [variant] }, "supply"),
     ).toEqual([]);
   });
-  it("300 m³/h recommends a sufficient single length for each selected performance", () => {
-    const variant = family.variants.find(
+  it("per EDLS preferisce la 1 feritoia da 30 mm", () => {
+    const solutions = sizeAirTerminal(300, 1, family, "supply");
+    expect(solutions[0].variant.slotCount).toBe(1);
+    expect(solutions[0].variant.slotWidthMm).toBe(30);
+  });
+  it("300 m³/h recommends a sufficient single length for each selected performance", () => {    const variant = family.variants.find(
       (item) => item.slotCount === 1 && item.slotWidthMm === 30,
     )!;
     const solutions = sizeAirTerminal(

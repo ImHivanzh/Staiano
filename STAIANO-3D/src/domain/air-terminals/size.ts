@@ -121,9 +121,16 @@ export function sizeAirTerminal(
   const atLimit = (solution: AirTerminalSolution) =>
     family.isLinearPerMeter &&
     acousticUpperBound(solution.operatingPoint) === MAX_NOISE_DBA;
+  // EDLS: la 1 feritoia da 30 mm è la scelta di progetto predefinita, prima
+  // della lunghezza commerciale. Restano valide le alternative a 20 mm.
+  const preferredEdls = (solution: AirTerminalSolution) =>
+    family.familyCode === "EDLS" &&
+    solution.variant.slotCount === 1 &&
+    solution.variant.slotWidthMm === 30;
   return solutions.sort(
     (a, b) =>
       Number(atLimit(b)) - Number(atLimit(a)) ||
+      Number(preferredEdls(b)) - Number(preferredEdls(a)) ||
       (a.commercialLengthM === null
         ? a.quantityPerPoint
         : a.commercialLengthM * a.quantityPerPoint) -

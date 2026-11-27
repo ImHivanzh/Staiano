@@ -7,7 +7,7 @@ import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
 import { quoteLineFor } from "@/domain/quote/lines";
 import { flexibleDuctMeterLines } from "@/services/pdf/duct-lengths";
 
-const categoryPrefixes = ["fan-coil", "fan-coil-pending", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "plenum", "air", "ecoclima", "rad", "rad-accessorio"];
+const categoryPrefixes = ["fan-coil", "fan-coil-pending", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "air", "plenum", "ecoclima", "rad", "rad-accessorio"];
 /** Ordine delle categorie nel preventivo: macchine, accessori, terminali e plenum, Ecoclima, radiatori, resto. */
 function categoryOrder(mappingKey: string) {
   const prefix = mappingKey.split(":")[0];
@@ -156,7 +156,7 @@ function materialsEasyfattRows(
   const blank = (): (typeof rows)[number] => ({ cells: [null, null, null, null, null], reason: "" });
   for (const [room, entries] of rooms) {
     if (rows.length) rows.push(blank());
-    rows.push({ cells: [null, `**STANZA: ${room.toUpperCase()}**`, null, null], reason: "" });
+    rows.push({ cells: [null, `**STANZA: ${room.toUpperCase()}`, null, null], reason: "" });
     const groups = new Map<number, (typeof rows)[number][]>();
     for (const [identity, entry] of entries) {
       const group = categoryOrder(identity.split("|")[0]);
@@ -164,9 +164,12 @@ function materialsEasyfattRows(
       if (list) list.push(entry);
       else groups.set(group, [entry]);
     }
-    // Una riga vuota separa le categorie diverse.
+    // Una riga vuota separa le categorie diverse, mai subito sotto la stanza.
+    let first = true;
     for (const [, items] of [...groups].sort(([x], [y]) => x - y)) {
-      rows.push(blank(), ...items);
+      if (!first) rows.push(blank());
+      rows.push(...items);
+      first = false;
     }
   }
   return rows;

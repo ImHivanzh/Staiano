@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { projectSchema } from "@/schemas/project";
 import { syncAttachedPlenums } from "./attached-plenums";
+import { healManualRoutes } from "./heal-routes";
 import { ductLength, ductPathHits, ductRoute } from "./routes";
 
 /**
@@ -29,4 +30,20 @@ it.skipIf(!existsSync(file))(
     expect(route.every((point) => point.x > 10.2)).toBe(true);
     expect(ductPathHits(project, duct)).toBe(false);
   },
+  120_000,
+);
+
+it.skipIf(!existsSync(file))(
+  "alla riapertura scarta il percorso manuale stantio più lungo",
+  () => {
+    const base = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const healed = healManualRoutes(base);
+    const stale = healed.ducts!.find((item) =>
+      item.id.startsWith("10c9de73"),
+    )!;
+    // Il vecchio waypoint faceva un cappio e collideva: torna la proposta.
+    expect(stale.routing).toBe("orthogonal");
+    expect(stale.waypoints).toHaveLength(0);
+  },
+  120_000,
 );

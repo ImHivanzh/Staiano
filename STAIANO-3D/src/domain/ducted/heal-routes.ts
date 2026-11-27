@@ -15,6 +15,22 @@ const lengthOf = (points: RoutePoint[]) =>
       0,
     );
 
+/** Piega che torna indietro in pianta: è la firma della «S» da correggere. */
+function reversals(points: RoutePoint[]) {
+  let count = 0;
+  for (let i = 2; i < points.length; i++) {
+    const ax = points[i - 1].x - points[i - 2].x,
+      ay = points[i - 1].y - points[i - 2].y;
+    const bx = points[i].x - points[i - 1].x,
+      by = points[i].y - points[i - 1].y;
+    const la = Math.hypot(ax, ay),
+      lb = Math.hypot(bx, by);
+    if (la < 1e-6 || lb < 1e-6) continue;
+    if ((ax * bx + ay * by) / (la * lb) < -0.3) count++;
+  }
+  return count;
+}
+
 /**
  * Percorsi manuali rimasti da una posa precedente. Il plenum della macchina ha
  * cambiato stacchi, ma il waypoint salvato non lo sa: nel file non c'è lo stato
@@ -35,7 +51,7 @@ export function healManualRoutes(project: Project): Project {
   if (!stale.length) return project;
   let current = project;
   for (const duct of stale) {
-    if (!ductPathHits(current, duct)) continue;
+    const hits = ductPathHits(current, duct);
     const automatic: Duct = {
       ...duct,
       routing: "orthogonal",
@@ -48,25 +64,30 @@ export function healManualRoutes(project: Project): Project {
         item.id === duct.id ? automatic : item,
       ),
     };
-    const manualLength = lengthOf(ductRoute(current, duct));
+    const manualRoute = ductRoute(current, duct);
+    const manualLength = lengthOf(manualRoute);
     const manualCurve =
-      ductRoute(current, duct).length >= 2 &&
+      manualRoute.length >= 2 &&
       ductLength(
-        ductRoute(current, duct),
+        manualRoute,
         duct.diameterMm ?? 160,
         duct.flexibleProductId,
       ) !== null;
-    const autoLength = lengthOf(ductRoute(candidate, automatic));
+    const autoRoute = ductRoute(candidate, automatic);
+    const autoLength = lengthOf(autoRoute);
     // Un tracciato manuale che non si riesce nemmeno a curvare è sempre da
     // correggere, anche se la lunghezza non basta a superare la soglia.
     if (!manualCurve) {
       current = candidate;
       continue;
     }
-    // Un metro o un quinto: sotto questa soglia il waypoint è ancora utile.
-    if (autoLength > manualLength - 1 && autoLength > manualLength * 0.8)
+    // Un manuale che collide o che fa una «S» in più dell'automatico non vale
+    // la pena di conservarlo quando l'automatico è più corto di almeno 30 cm.
+    const shorter = autoLength <= manualLength - 0.3;
+    if (shorter && (hits || reversals(manualRoute) > reversals(autoRoute))) {
+      current = candidate;
       continue;
-    current = candidate;
+    }
   }
   return current;
 }
