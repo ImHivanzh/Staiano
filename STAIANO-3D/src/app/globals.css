@@ -139,6 +139,12 @@
   margin-top: 10px;
   font-size: 12px;
 }
+/* The app shell owns its scroll containers; stop the document itself from
+   scrolling when a page's overflow leaks past the clipped shell. */
+html:has(.hvac-app),
+body:has(.hvac-app) {
+  overflow: hidden;
+}
 .hvac-app {
   height: 100dvh;
   min-height: 0;
