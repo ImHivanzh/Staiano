@@ -2,6 +2,8 @@ import {
   removedMachineSides,
   syncAttachedPlenums,
 } from "@/domain/ducted/attached-plenums";
+import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes";
+import { healManualRoutes } from "@/domain/ducted/heal-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 import { create } from "zustand";
 import type { Project, Selection } from "@/schemas/project";
@@ -48,6 +50,10 @@ type State = {
   saveStatus: "loading" | "saving" | "saved" | "error";
   saveConflict: boolean;
   error: string | null;
+  /** Operazione pesante in corso. `immediate` salta il ritardo anti-lampeggio. */
+  busy: { label: string; immediate?: boolean } | null;
+  beginBusy(label: string, immediate?: boolean): void;
+  endBusy(): void;
   snap: SnapOptions;
   showGrid: boolean;
   showDimensions: boolean;
@@ -83,6 +89,7 @@ export const useProjectStore = create<State>((set, get) => ({
   saveStatus: "loading",
   saveConflict: false,
   error: null,
+  busy: null,
   snap: {
     enabled: true,
     orthogonal: true,
@@ -121,13 +128,14 @@ export const useProjectStore = create<State>((set, get) => ({
     });
   },
   load(p) {
+    const healed = healManualRoutes(p);
     set({
       project: projectSchema.parse(
         refreshVrvBindings(
-          refreshSplitBindings(refreshDuctedBindings(recomputeProject(p))),
+          refreshSplitBindings(refreshDuctedBindings(recomputeProject(healed))),
         ),
       ),
-      activeFloorId: p.floors[0].id,
+      activeFloorId: healed.floors[0].id,
       selection: [],
       planPlacementTool: "select",
       installationPlanId: null,
@@ -156,16 +164,18 @@ export const useProjectStore = create<State>((set, get) => ({
         syncCeilingTerminals(fn(structuredClone(state.project))),
         state.project,
       );
-      const removedSides = removedMachineSides(changed, state.project);
-      checkLockedObjects(state.project, changed);
+      // Macchina o plenum spostati: i percorsi a mano non valgono più.
+      const routed = clearManualRoutesForMovedMachines(state.project, changed);
+      const removedSides = removedMachineSides(routed, state.project);
+      checkLockedObjects(state.project, routed);
       const next = refreshVrvBindings(
         refreshSplitBindings(
-          refreshDuctedBindings(recordOperatorChanges(state.project, changed)),
+          refreshDuctedBindings(recordOperatorChanges(state.project, routed)),
         ),
       );
       next.updatedAt = new Date().toISOString();
       const valid = projectSchema.parse(
-        syncAttachedPlenums(syncCeilingTerminals(next), changed, removedSides),
+        syncAttachedPlenums(syncCeilingTerminals(next), routed, removedSides),
       );
       const ids = new Set(
         [
@@ -261,6 +271,12 @@ export const useProjectStore = create<State>((set, get) => ({
   },
   setError(error) {
     set({ error });
+  },
+  beginBusy(label, immediate = false) {
+    set({ busy: { label, immediate } });
+  },
+  endBusy() {
+    set({ busy: null });
   },
   markSaved(revision) {
     if (get().revision === revision) set({ dirty: false, saveStatus: "saved" });

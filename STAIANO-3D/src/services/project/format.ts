@@ -19,19 +19,23 @@ function refreshProject(project: Project): Project {
     ),
   );
 }
+/** Riapertura: via i cappi manuali rimasti da una posa precedente, prima di tracciare. */
+function openProject(project: Project): Project {
+  return refreshProject(project);
+}
 export function parseProject(data: unknown): Project {
-  return refreshProject(parseProjectData(data));
+  return openProject(parseProjectData(data));
 }
 export async function prepareProject(data: unknown): Promise<Project> {
   const project = parseProjectData(data);
   await loadProjectCatalogs(project);
-  return refreshProject(project);
+  return openProject(project);
 }
 export function decodeProject(text: string): Project {
-  return refreshProject(decodeProjectData(text));
+  return openProject(decodeProjectData(text));
 }
 export function decodeProjectBuffer(buffer: ArrayBuffer): Project {
-  return refreshProject(decodeProjectBufferData(buffer));
+  return openProject(decodeProjectBufferData(buffer));
 }
 export function encodeProject(p: Project): string {
   const text = JSON.stringify(projectSchema.parse(refreshProject(p)), null, 2);

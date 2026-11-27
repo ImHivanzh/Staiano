@@ -7,7 +7,10 @@ import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import { plenumConnectionSide } from "@/domain/ducted/attached-plenums";
-import { cataloguePlenumFitIssue } from "@/domain/air-terminals/commercial-bom";
+import {
+  cataloguePlenumFitIssue,
+  terminalPlenumConnections,
+} from "@/domain/air-terminals/commercial-bom";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
 import {
   defaultPlenumMaterial,
@@ -51,6 +54,23 @@ export function PlenumProperties({
     return side === "top" ? "upper" : side === "bottom" ? "lower" : side;
   };
   const staccoSide = sideOf(0);
+  // Ogni famiglia Ecoclima pubblica solo alcune facce per i suoi plenum:
+  // EDLS solo laterale, EBLS superiore o laterale. Il selettore e il salvataggio
+  // devono rispettare questo vincolo, non offrire tutte le facce.
+  const publishedSides: string[] = terminal
+    ? terminalPlenumConnections(terminal.family).map((item) => item.position)
+    : [];
+  const sideAlias = (side: string) =>
+    side === "left" || side === "right"
+      ? "lateral"
+      : side === "top"
+        ? "upper"
+        : side === "bottom"
+          ? "lower"
+          : side;
+  const selectedSide = sideAlias(staccoSide);
+  const publishedValue =
+    publishedSides.find((side) => side === selectedSide) ?? publishedSides[0];
   const connectionPositions = Array.from(
     { length: portCount },
     () => staccoSide,
@@ -140,7 +160,7 @@ export function PlenumProperties({
             sides: Array.from({ length: Math.min(count, 24) }, () => side),
           });
         }}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const nextUse = terminal
@@ -172,9 +192,12 @@ export function PlenumProperties({
           }
           const nextPortCount = Math.max(1, numberFromForm(data.get("ports")));
           // Un lato per tutto il corpo: gli stacchi escono dalla stessa faccia.
-          const side = String(
+          const rawSide = String(
             data.get("port-position") ?? staccoSide ?? "rear",
-          ) as
+          );
+          const side = (publishedSides.length
+            ? sideAlias(rawSide)
+            : rawSide) as
             | "lateral"
             | "upper"
             | "lower"
@@ -183,37 +206,55 @@ export function PlenumProperties({
             | "left"
             | "right"
             | "custom";
+          if (publishedSides.length && !publishedSides.includes(side)) {
+            useProjectStore
+              .getState()
+              .setError(
+                `La famiglia ${terminal?.family ?? ""} ammette solo gli stacchi ${publishedSides.join(" o ")}.`,
+              );
+            return;
+          }
           const positions = Array.from(
             { length: nextPortCount },
             () => side,
           );
-          commit((p) => ({
-            ...p,
-            plenums: p.plenums.map((pl) =>
-              pl.id === id
-                ? {
-                    ...pl,
-                    use: nextUse,
-                    model: String(data.get("model")),
-                    widthMm: numberFromForm(data.get("width")),
-                    heightMm: numberFromForm(data.get("height")),
-                    depthMm: numberFromForm(data.get("depth")),
-                    portCount: nextPortCount,
-                    portDiameterMm: numberFromForm(data.get("diameter")),
-                    material: data.get("material") as
-                      "insulated" | "galvanized",
-                    shape: String(data.get("shape")) as
-                      "rectangular" | "trapezoidal",
-                    connectionNote: String(
-                      data.get("connection-note") ?? pl.connectionNote ?? "",
-                    ),
-                    connectionPosition: positions[0],
-                    connectionPositions: positions,
-                    status: "manual",
-                  }
-                : pl,
-            ),
-          }));
+          // Il commit è sincrono e su progetti grandi blocca il frame: prima si
+          // lascia dipingere l'indicatore, poi si applica.
+          useProjectStore.getState().beginBusy("Aggiornamento stacchi…");
+          try {
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => setTimeout(resolve, 0)),
+            );
+            commit((p) => ({
+              ...p,
+              plenums: p.plenums.map((pl) =>
+                pl.id === id
+                  ? {
+                      ...pl,
+                      use: nextUse,
+                      model: String(data.get("model")),
+                      widthMm: numberFromForm(data.get("width")),
+                      heightMm: numberFromForm(data.get("height")),
+                      depthMm: numberFromForm(data.get("depth")),
+                      portCount: nextPortCount,
+                      portDiameterMm: numberFromForm(data.get("diameter")),
+                      material: data.get("material") as
+                        "insulated" | "galvanized",
+                      shape: String(data.get("shape")) as
+                        "rectangular" | "trapezoidal",
+                      connectionNote: String(
+                        data.get("connection-note") ?? pl.connectionNote ?? "",
+                      ),
+                      connectionPosition: positions[0],
+                      connectionPositions: positions,
+                      status: "manual",
+                    }
+                  : pl,
+              ),
+            }));
+          } finally {
+            useProjectStore.getState().endBusy();
+          }
         }}
       >
         <fieldset disabled={plenum.locked}>
@@ -225,13 +266,30 @@ export function PlenumProperties({
                 <h4>Stacchi</h4>
                 <label className="campo campo-largo">
                   <span>Direzione stacchi</span>
-                  <select name="port-position" defaultValue={staccoSide}>
+                  <select
+                    name="port-position"
+                    defaultValue={
+                      machineFaces ? staccoSide : (publishedValue ?? selectedSide)
+                    }
+                  >
                     {machineFaces ? (
                       <>
                         <option value="front">Davanti · verso le bocchette</option>
                         <option value="left">Sinistra</option>
                         <option value="right">Destra</option>
                       </>
+                    ) : publishedSides.length ? (
+                      publishedSides.map((side) => (
+                        <option key={side} value={side}>
+                          {side === "upper"
+                            ? "Sopra · verso l’alto"
+                            : side === "lateral"
+                              ? "Laterale · lato corto"
+                              : side === "lower"
+                                ? "Sotto · verso il basso"
+                                : side}
+                        </option>
+                      ))
                     ) : (
                       <>
                         <option value="rear">Dietro · orizzontali</option>

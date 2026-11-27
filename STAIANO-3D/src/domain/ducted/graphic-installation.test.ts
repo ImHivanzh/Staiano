@@ -360,10 +360,12 @@ it("moves legacy terminal plenum options to the separate body without changing i
     widthMm: p.plenums[0].widthMm,
     heightMm: p.plenums[0].heightMm,
     depthMm: p.plenums[0].depthMm,
-    connectionPosition: "custom",
     connectionNote: "legacy",
     shape: "trapezoidal",
   });
+  // EDLS ammette solo lo stacco laterale: la vecchia scelta "custom" non è
+  // valida e ricade sul lato di catalogo.
+  expect(restored.plenums[0].connectionPosition).toBeUndefined();
   expect(decodeProject(encodeProject(restored))).toEqual(restored);
 });
 

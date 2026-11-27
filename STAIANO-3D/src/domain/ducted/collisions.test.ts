@@ -579,7 +579,7 @@ it.each([2.4, 2.6])(
   },
 );
 
-it("automatically chooses a clear bend around a band without moving collars or rewriting an operator route", () => {
+it("automatically chooses a clear bend around an obstacle without moving collars or rewriting an operator route", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
   p = addGuidedTerminal(p, 1000);
@@ -598,25 +598,21 @@ it("automatically chooses a clear bend around a band without moving collars or r
   const hit = flexibleDuctCurve(original, duct.diameterMm!)!.curve.getPointAt(
     0.5,
   );
-  const room = p.rooms[0],
-    wall = p.walls.find((w) => w.id === room.wallIds[0])!,
-    span = roomWallSpan(room, wall)!;
-  const dx = (span.end.x - span.start.x) / span.lengthM,
-    dy = (span.end.y - span.start.y) / span.lengthM;
-  const along = (hit.x - span.start.x) * dx + (hit.z - span.start.y) * dy;
-  const band = {
-    id: "detour-band",
-    name: "Fascia",
-    wallId: wall.id,
-    offsetM: along - 0.1,
-    lengthM: 0.2,
-    depthM: -(hit.x - span.start.x) * dy + (hit.z - span.start.y) * dx - 0.05,
-    elevationM: hit.y - 0.4,
+  const obstacle = {
+    id: "detour-pillar",
+    floorId: p.floors[0].id,
+    kind: "pillar" as const,
+    position: { x: hit.x, y: hit.z },
+    widthMm: 300,
+    depthMm: 300,
+    heightMm: 4000,
+    rotation: 0,
+    locked: false,
   };
-  const rooms = p.rooms.map((r) => ({ ...r, ceilingBands: [band] }));
+  const rooms = p.rooms;
   const manual = {
     ...p,
-    rooms,
+    pillars: [obstacle],
     ducts: p.ducts!.map((d) =>
       d.id === duct.id
         ? { ...d, routing: "manual" as const, waypoints: original.slice(1, -1) }
@@ -629,21 +625,22 @@ it("automatically chooses a clear bend around a band without moving collars or r
       manual,
       ductScenePaths(manual).filter((path) => path.id === duct.id),
     ).get(duct.id)?.withIds,
-  ).toContain(band.id);
+  ).toContain(obstacle.id);
   expect(manual.ducts).toEqual(saved);
-  const automatic = { ...p, rooms },
+  const automatic = { ...p, pillars: [obstacle], rooms },
     rerouted = ductRoute(automatic, duct);
   expect(rerouted.length).toBeGreaterThan(1);
   expect(flexibleDuctCurve(rerouted, duct.diameterMm!)).not.toBeNull();
   expect(rerouted).not.toEqual(original);
   expect(rerouted[0]).toEqual(original[0]);
   expect(rerouted.at(-1)).toEqual(original.at(-1));
-  expect(
-    findDuctCollisions(
+  const autoCollisions = [
+    ...findDuctCollisions(
       automatic,
       ductScenePaths(automatic).filter((path) => path.id === duct.id),
-    ).size,
-  ).toBe(0);
+    ).values(),
+  ];
+  expect(autoCollisions.length).toBe(0);
 });
 
 it("uses finite concave ceiling faces and detects crossing in either direction", () => {

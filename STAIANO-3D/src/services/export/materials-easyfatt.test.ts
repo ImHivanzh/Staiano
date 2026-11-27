@@ -486,3 +486,41 @@ it("non scrive mai <Price> o <Qty> in notazione scientifica", () => {
     expect(value).toMatch(/^\d+(\.\d{1,3})?$/);
   }
 });
+import {
+  addGuidedTerminal,
+  guidedProjectFixture,
+} from "../../../tests/guided-fixture";
+import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
+import {
+  connectPlenum,
+  insertPlenum,
+} from "@/domain/ducted/attached-plenums";
+import { placeSupplyPlenum } from "@/domain/ducted/placement";
+import { createDuctFromEndpoints } from "@/domain/ducted/routes";
+
+it("esporta in Danea i metri stimati dei flessibili per ambiente", () => {
+  let project = guidedProjectFixture();
+  const systemId = project.hvacSystems[0].id;
+  project = placeMachineOnPlan(project, systemId, project.rooms[0].id, {
+    x: 3,
+    y: 3,
+  });
+  project = addGuidedTerminal(project, 1000);
+  project = insertPlenum(
+    project,
+    project.rooms[0].id,
+    project.airTerminals[0].position,
+  );
+  const plenumId = project.plenums.at(-1)!.id;
+  project = connectPlenum(project, plenumId, project.airTerminals[0].id);
+  project = placeSupplyPlenum(project, systemId);
+  project = createDuctFromEndpoints(project, plenumId, systemId).project;
+
+  const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
+  expect(xml).toContain("TUBO FLESSIBILE MANDATA");
+  expect(xml).toContain("<Um>ml</Um>");
+  const meters = [...xml.matchAll(/<Qty>([\d.]+)<\/Qty>/g)]
+    .map((match) => Number(match[1]))
+    .filter((value) => Number.isFinite(value));
+  expect(meters.some((value) => value > 0)).toBe(true);
+});

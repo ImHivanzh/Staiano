@@ -187,6 +187,7 @@ export function Configurator() {
   const s = useProjectStore(
       useShallow((state) => ({
         activeFloorId: state.activeFloorId,
+        busy: state.busy,
         commit: state.commit,
         error: state.error,
         future: state.future,
@@ -1055,6 +1056,11 @@ export function Configurator() {
   ) : (
     <Editor2D key={`${p.id}-${s.activeFloorId}`} />
   );
+  // Indicatore d'attesa: chip immediato al drop, scheda centrata dopo 150 ms
+  // per non lampeggiare sulle operazioni veloci.
+  const attesa: { label: string; immediate?: boolean } | null =
+    s.busy ??
+    (s.saveStatus === "saving" ? { label: "Salvataggio…" } : null);
   return (
     <div
       className={`app hvac-app ${navigationOpen ? "" : "navigazione-compatta"} ${s.presentation ? "modo-cliente" : ""}`}
@@ -2696,6 +2702,19 @@ export function Configurator() {
               </div>
             </form>
           </section>
+        </div>
+      )}
+      {attesa && (
+        <div
+          className={`attesa-operazione${attesa.immediate ? " immediata" : ""}`}
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          <span className="scheda-attesa">
+            <span className="barra-attesa" aria-hidden="true" />
+            <span className="testo-attesa">{attesa.label}</span>
+          </span>
         </div>
       )}
     </div>

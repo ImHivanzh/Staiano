@@ -5,6 +5,7 @@ import { easyfattWorkbook } from "./ecoclima-easyfatt";
 import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
 import { quoteLineFor } from "@/domain/quote/lines";
+import { flexibleDuctMeterLines } from "@/services/pdf/duct-lengths";
 
 const categoryPrefixes = ["fan-coil", "fan-coil-pending", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "plenum", "air", "ecoclima", "rad", "rad-accessorio"];
 /** Ordine delle categorie nel preventivo: macchine, accessori, terminali e plenum, Ecoclima, radiatori, resto. */
@@ -122,6 +123,29 @@ function materialsEasyfattRows(
           unit: easyfattUnit(mapping?.quantity === "pieces" ? "pezzi" : row.unit),
         });
     }
+  // Metri stimati dei flessibili: righe per ambiente, uso e diametro, così in
+  // Danea si ordinano i metri senza ricostruirli dai percorsi.
+  for (const line of flexibleDuctMeterLines(project)) {
+    let group = rooms.get(line.roomName);
+    if (!group) rooms.set(line.roomName, (group = new Map()));
+    group.set(
+      `duct|${line.roomName}|${line.use}|${line.diameterMm}|${line.productId ?? ""}`,
+      {
+        cells: [
+          null,
+          `${line.use === "return" ? "Tubo flessibile ripresa" : "Tubo flessibile mandata"} Ø${line.diameterMm} — ${line.roomName}`.toLocaleUpperCase(
+            "it-IT",
+          ),
+          roundedQty(line.meters),
+          null,
+          null,
+        ],
+        reason:
+          "Metri stimati dal percorso; sfridi, sostegni e raccordi da verificare",
+        unit: "ml",
+      },
+    );
+  }
   const rows: {
     cells: (string | number | null)[];
     reason: string;

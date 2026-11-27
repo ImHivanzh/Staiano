@@ -120,7 +120,7 @@
   cursor: pointer;
 }
 .pianta.strumento-muovi .radiatore-pianta {
-  cursor: move;
+  cursor: grab;
 }
 .radiatore-pianta.scelto {
   fill: var(--tinta);
@@ -740,7 +740,7 @@ input[type="checkbox"] {
 }
 .pianta.strumento-muovi .presa-muro,
 .pianta.strumento-muovi .muro-pianta {
-  cursor: move;
+  cursor: grab;
 }
 .muro-pianta.scelto {
   stroke: var(--tinta);
@@ -2359,7 +2359,7 @@ input[type="checkbox"] {
   stroke: var(--tinta);
 }
 .pianta.strumento-muovi .terminale-pianta {
-  cursor: move;
+  cursor: grab;
 }
 .terminale-pianta.return {
   fill: var(--verde-tenue);
@@ -2949,3 +2949,124 @@ input[type="checkbox"] {
   margin-bottom: 0;
   font-weight: 500;
 }
+
+/* Attesa delle operazioni pesanti: scheda centrata per i salvataggi (compare
+   dopo 150 ms per non lampeggiare) e chip in basso per il ricalcolo al drop,
+   che parte subito perché l'attesa è certa. */
+.attesa-operazione {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+  opacity: 0;
+  animation: attesa-compare 160ms ease-out 150ms forwards;
+}
+.attesa-operazione.immediata {
+  place-items: end center;
+  padding-bottom: 28px;
+  opacity: 1;
+  animation: none;
+}
+.scheda-attesa {
+  display: grid;
+  gap: 10px;
+  min-width: 240px;
+  padding: 16px 20px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-g);
+  background: color-mix(in srgb, var(--carta) 82%, transparent);
+  box-shadow: var(--ombra-3);
+  backdrop-filter: blur(6px);
+}
+.attesa-operazione.immediata .scheda-attesa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.barra-attesa {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--tinta-linea),
+    var(--tinta),
+    var(--tinta-linea)
+  );
+  background-size: 200% 100%;
+  animation: attesa-barra 1.1s linear infinite;
+}
+.attesa-operazione.immediata .barra-attesa {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--tinta-linea) 0 25%,
+    var(--tinta) 25% 100%
+  );
+  animation: attesa-giro 0.8s linear infinite;
+}
+.testo-attesa {
+  color: var(--testo);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+@keyframes attesa-compare {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes attesa-barra {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes attesa-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Trascinamento in pianta: il corpo si stacca con ombra e opacità, la traccia
+   fantasma resta nella posizione di partenza. Mai transizioni su x/y. */
+.pianta.strumento-muovi [data-device-id] {
+  cursor: grab;
+}
+.pianta.strumento-muovi .stanza-pianta {
+  cursor: grab;
+}
+.pianta.strumento-muovi [data-device-id],
+.pianta [data-testid="wall"],
+.pianta .stanza-pianta {
+  transition:
+    opacity 140ms ease-out,
+    filter 140ms ease-out;
+}
+.pianta.strumento-muovi .trascinamento {
+  cursor: grabbing;
+  opacity: 0.92;
+  filter: drop-shadow(0 3px 6px rgb(24 50 73 / 35%));
+}
+.traccia-fantasma {
+  fill: none;
+  stroke: var(--tinta);
+  stroke-dasharray: 0.07 0.05;
+  opacity: 0.6;
+}
+.percorso-pianta {
+  transition: opacity 180ms ease-out;
+}
+.pianta.ricalcolo-percorsi .percorso-pianta {
+  opacity: 0.45;
+}
+

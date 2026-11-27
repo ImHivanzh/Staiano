@@ -37,7 +37,8 @@ export function fixDuctRoute(project: Project, ductId: string): DuctFix {
   });
   const candidates: Project[] = [reset];
   const base = addDuctWaypoint(reset, ductId);
-  const route = ductRoute(reset, duct);
+  const resetDuct = reset.ducts!.find((item) => item.id === ductId)!;
+  const route = ductRoute(reset, resetDuct);
   if (base.index >= 0 && route.length >= 2) {
     const placed = base.project.ducts!.find((item) => item.id === ductId)!;
     const middle = placed.waypoints[base.index];
@@ -49,7 +50,7 @@ export function fixDuctRoute(project: Project, ductId: string): DuctFix {
       y: (end.x - start.x) / length,
     };
     // shortcut: 12 candidati fissi, non un vero pathfinding; per ostacoli complessi serve il tracciato a mano.
-    for (const lateral of [0, 0.5, -0.5, 1, -1])
+    for (const lateral of [0, 0.5, -0.5, 1, -1, 1.5, -1.5])
       for (const rise of [0, 0.2, -0.2]) {
         if (!lateral && !rise) continue;
         const point: RoutePoint = {

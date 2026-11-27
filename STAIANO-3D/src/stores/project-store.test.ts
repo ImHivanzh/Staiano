@@ -10,6 +10,8 @@ import {
 } from "@/domain/ducted/attached-plenums";
 import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
 import { placeSupplyPlenum } from "@/domain/ducted/placement";
+import { createDuctFromEndpoints } from "@/domain/ducted/routes";
+import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 
@@ -129,4 +131,40 @@ it("keeps every equipment type on the main plan", () => {
   expect(useProjectStore.getState().installationPlanId).toBeNull();
   expect(useProjectStore.getState().view).toBe("2d");
   expect(useProjectStore.getState().project).toBe(before);
+});
+
+it("spostare la macchina riporta i tubi manuali al percorso automatico", () => {
+  let p = guidedProjectFixture();
+  const systemId = p.hvacSystems[0].id;
+  p = placeMachineOnPlan(p, systemId, p.rooms[0].id, { x: 3, y: 3 });
+  const machineId = p.hvacSystems[0].indoorUnits[0].id;
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, p.airTerminals[0].position);
+  const terminalPlenumId = p.plenums.at(-1)!.id;
+  p = connectPlenum(p, terminalPlenumId, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, systemId);
+  const created = createDuctFromEndpoints(p, terminalPlenumId, systemId);
+  const ductId = created.ductIds[0];
+  p = {
+    ...created.project,
+    ducts: created.project.ducts!.map((duct) =>
+      duct.id === ductId
+        ? {
+            ...duct,
+            routing: "manual" as const,
+            decisionOrigin: "manual" as const,
+            waypoints: [{ x: 1, y: 2, elevationM: 2.5 }],
+          }
+        : duct,
+    ),
+  };
+  useProjectStore.getState().load(p);
+  useProjectStore
+    .getState()
+    .commit((current) => movePlacedDevice(current, machineId, { x: 4, y: 3.5 }));
+  const duct = useProjectStore
+    .getState()
+    .project!.ducts!.find((item) => item.id === ductId)!;
+  expect(duct.routing).toBe("orthogonal");
+  expect(duct.waypoints).toEqual([]);
 });

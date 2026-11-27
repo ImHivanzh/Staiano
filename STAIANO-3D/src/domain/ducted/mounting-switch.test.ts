@@ -88,7 +88,7 @@ it("la bocchetta che passa a parete porta con sé il plenum nella posa nuova", (
     TRAPEZOIDAL_PLENUM_MM.heightMm,
     TRAPEZOIDAL_PLENUM_MM.wideMm,
   ]);
-  expect(plenumConnectionSide(project, ceiling, 0)).toBe("rear");
+  expect(plenumConnectionSide(project, ceiling, 0)).toBe("right");
 
   const switched = switchMounting(project, terminalId, "wall");
   const wall = switched.plenums.find(
@@ -121,7 +121,7 @@ it("tornando a soffitto il plenum riprende la posa a soffitto", () => {
     TRAPEZOIDAL_PLENUM_MM.heightMm,
     TRAPEZOIDAL_PLENUM_MM.wideMm,
   ]);
-  expect(plenumConnectionSide(back, plenum, 0)).toBe("rear");
+  expect(plenumConnectionSide(back, plenum, 0)).toBe("right");
   const terminal = back.airTerminals.find((item) => item.id === terminalId)!;
   expect(plenum.elevationM).toBeGreaterThan(terminal.elevationM!);
 });

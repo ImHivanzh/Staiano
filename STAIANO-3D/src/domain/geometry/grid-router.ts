@@ -544,6 +544,11 @@ export type LayeredRouteOptions = {
   /** Corpi collegati ai due collari: lì il tubo può entrare/uscire. */
   startIds?: string[];
   endIds?: string[];
+  /**
+   * Sovrapprezzo per metro a una quota: serve alla corsia a terra, che deve
+   * vincere solo quando il vuoto non offre un percorso pulito.
+   */
+  lowCost?: (elevationM: number) => number;
 };
 
 type LayeredPoint = { x: number; y: number; elevationM: number };
@@ -686,11 +691,12 @@ function searchLayered(
       visit,
     );
   }
-  // La ricerca usa celle da 20 cm: 12 mm di tolleranza lasciano passare la
-  // corsia adiacente, che resta poi a 20 cm (oltre i 5 mm di schiacciamento
-  // ammessi dal controllo finale).
+  // La banda vietata è più larga della collisione vera (somma dei raggi meno i
+  // 5 mm di schiacciamento): con la tolleranza opposta l'A* dichiarava libera
+  // una corsia a 0,188 m che il controllo finale poi scartava, e restava solo
+  // il giro largo. 2 cm di margine lasciano passare la corsia a 0,2 m.
   const tubeReach = (tubeRadius: number) =>
-    Math.max(1e-4, tubeRadius + radius - 0.012);
+    Math.max(1e-4, tubeRadius + radius + 0.02);
   for (const tube of options.tubes ?? [])
     for (const point of tube.points) {
       const reach = tubeReach(tube.radius);
@@ -771,8 +777,11 @@ function searchLayered(
     for (let level = 0; level < levelCount; level++) {
       const z = levels[level];
       if (z < lows[index] - 1e-6 || z > highs[index] + 1e-6) continue;
-      while (at < list.length && list[at].high < z) at++;
-      if (at < list.length && list[at].low <= z) continue;
+      while (at < list.length && list[at].high <= z) at++;
+      // Il livello esattamente al bordo dell'intervallo è già alla distanza di
+      // sicurezza: era `${low} <= z`, e la quota candidata `minZ - clearance`
+      // coincide con `low`, quindi passare sotto il plenum era impossibile.
+      if (at < list.length && list[at].low < z - 1e-9) continue;
       valid[index * levelCount + level] = 1;
     }
   }
@@ -916,7 +925,10 @@ function searchLayered(
           if (!grid.free[at]) return false;
           if (z < lows[at] - 1e-6 || z > highs[at] + 1e-6) return false;
           for (const interval of intervals[at])
-            if (z >= interval.low && z <= interval.high) return false;
+            // Stesso confine dei livelli: sul bordo si è già alla distanza di
+            // sicurezza, quindi non è una collisione.
+            if (z > interval.low + 1e-9 && z < interval.high - 1e-9)
+              return false;
         }
         return true;
       });
@@ -939,9 +951,13 @@ function searchLayered(
       const slot = next * levelCount + level;
       if (!valid[slot] || closed[slot]) continue;
       const centre = cellCenter(grid, next),
-        currentCentre = cellCenter(grid, index);
-      const cost =
-        costs[current] + Math.hypot(centre.x - currentCentre.x, centre.y - currentCentre.y);
+        currentCentre = cellCenter(grid, index),
+        // Il sovrapprezzo va sul livello di partenza della tratta: il costo
+        // resta un limite inferiore per l'euristica (che non lo include).
+        cost =
+          costs[current] +
+          Math.hypot(centre.x - currentCentre.x, centre.y - currentCentre.y) *
+            (1 + (options.lowCost?.(z) ?? 0));
       if (cost >= costs[slot]) continue;
       costs[slot] = cost;
       previous[slot] = current;

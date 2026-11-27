@@ -14,9 +14,12 @@ import {
   syncAttachedPlenums,
   terminalPlenum,
   attachedPlenumPorts,
+  trapezoidalNeckForTerminal,
+  plenumConnectionSide,
   ATTACHED_PLENUM_COLLAR_LENGTH_M,
 } from "./attached-plenums";
 import {
+  addMachinePlenum,
   machinePlenum,
   placedPlenumGeometry,
   placeSupplyPlenum,
@@ -36,10 +39,18 @@ import { removeSelection } from "../geometry/selection";
 import { recordOperatorChanges } from "../project-commands";
 import { checkLockedObjects } from "../project-commands";
 import { connectionSelection } from "@/configurator/viewer3d/connection-selection";
-import { calculateEcoclimaBom } from "../air-terminals/commercial-bom";
+import { calculateEcoclimaBom, terminalPlenumConnections } from "../air-terminals/commercial-bom";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
+import { TRAPEZOIDAL_PLENUM_MM } from "../air-terminals/trapezoidal-plenum";
+import { decodeProject } from "@/services/project/format";
+
+/** Sfalsamento del trapezio fra parte alta e collo, in metri. */
+const mouthShiftM = (
+  terminal: ReturnType<typeof guidedProjectFixture>["airTerminals"][number],
+) =>
+  (TRAPEZOIDAL_PLENUM_MM.wideMm - trapezoidalNeckForTerminal(terminal)) / 2000;
 
 function fixture(mounting: "ceiling" | "wall" = "ceiling") {
   let p = guidedProjectFixture();
@@ -464,6 +475,9 @@ it.each([
       for (const elevationM of [1.7, 2.5]) {
         const plenum = {
           ...p.plenums[0],
+          // Corpo libero: qui conta solo la geometria del collare, non la
+          // famiglia della bocchetta (che ammette solo alcuni lati).
+          attachmentId: null,
           position: { x: 2, y: 2 },
           rotation,
           elevationM,
@@ -770,4 +784,280 @@ it("riporta sopra il plenum EDSC-C rimasto di fianco con 30 cm di vuoto", () => 
   expect(
     healed.plenums[0].elevationM! + healed.plenums[0].heightMm / 2000,
   ).toBeLessThanOrEqual(2.7 + 1e-9);
+});
+
+/** EDLS a soffitto come nel progetto reale: camera con 30 cm di vuoto. */
+function ceilingTerminalFixture(lengthMm = 1500) {
+  let p = guidedProjectFixture();
+  p.rooms[0].heightM = 3;
+  p.rooms[0].ceilingHeightM = 2.7;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, lengthMm);
+  const id = p.airTerminals[0].id;
+  p = {
+    ...p,
+    airTerminals: p.airTerminals.map((t) =>
+      t.id === id ? { ...t, rotation: Math.PI } : t,
+    ),
+  };
+  return addTerminalPlenum(p, id);
+}
+
+/** Posa salvata dalla release precedente: corpo ruotato e spostato di 12 cm di lato. */
+function staleCeilingPose(p: ReturnType<typeof ceilingTerminalFixture>) {
+  const terminal = p.airTerminals[0];
+  return {
+    ...p,
+    plenums: p.plenums.map((pl) => ({
+      ...pl,
+      status: "manual" as const,
+      heightMm: pl.depthMm,
+      depthMm: pl.heightMm,
+      position: { x: terminal.position.x, y: terminal.position.y + 0.12 },
+      elevationM: 2.88,
+    })),
+  };
+}
+
+function ceilingOffset(p: ReturnType<typeof ceilingTerminalFixture>) {
+  const terminal = p.airTerminals[0];
+  const plenum = p.plenums[0];
+  return {
+    x: plenum.position.x - terminal.position.x,
+    y: plenum.position.y - terminal.position.y,
+    gap: Math.hypot(
+      plenum.position.x - terminal.position.x,
+      plenum.position.y - terminal.position.y,
+    ),
+  };
+}
+
+it("una bocchetta a soffitto riprende il plenum manuale rimasto nella posa a parete", () => {
+  const p = staleCeilingPose(ceilingTerminalFixture());
+  expect(ceilingOffset(p).gap).toBeCloseTo(0.12, 6);
+  const shift = mouthShiftM(p.airTerminals[0]);
+  const locked = {
+    ...p,
+    plenums: p.plenums.map((pl) => ({ ...pl, locked: true })),
+  };
+  // Anche un plenum bloccato non deve restare staccato: il lock blocca lo
+  // spostamento interattivo, non la posa vincolata alla bocchetta.
+  for (const synced of [
+    syncAttachedPlenums(p, p),
+    syncAttachedPlenums(p),
+    syncAttachedPlenums(locked, locked),
+    decodeProject(JSON.stringify(projectSchema.parse(p))),
+  ]) {
+    const terminal = synced.airTerminals[0];
+    const plenum = synced.plenums[0];
+    expect(plenum.position.x).toBeCloseTo(terminal.position.x, 9);
+    // Il trapezio sposta il corpo verso il lato largo, non come la vecchia
+    // posa a parete (12 cm di lato).
+    expect(plenum.position.y).toBeCloseTo(terminal.position.y - shift, 9);
+    expect(ceilingOffset(synced).gap).toBeCloseTo(shift, 9);
+    // Non è più il distacco della posa a parete (12 cm).
+    expect(ceilingOffset(synced).gap).toBeLessThan(0.1);
+    expect([plenum.heightMm, plenum.depthMm]).toEqual([
+      TRAPEZOIDAL_PLENUM_MM.heightMm,
+      TRAPEZOIDAL_PLENUM_MM.wideMm,
+    ]);
+    expect(plenum.status).toBe("manual");
+  }
+});
+
+it("una bocchetta a parete mantiene il plenum dietro il muro", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000, "EDLH", "wall");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const before = ceilingOffset(p);
+  expect(before.gap).toBeGreaterThan(0.1);
+  for (const synced of [
+    syncAttachedPlenums(p, p),
+    syncAttachedPlenums(p),
+    decodeProject(JSON.stringify(projectSchema.parse(p))),
+  ]) {
+    expect(ceilingOffset(synced).x).toBeCloseTo(before.x, 9);
+    expect(ceilingOffset(synced).y).toBeCloseTo(before.y, 9);
+  }
+});
+
+it("a soffitto con vuoto insufficiente il plenum resta sopra la bocchetta, non di lato", () => {
+  let p = guidedProjectFixture();
+  p.rooms[0].heightM = 2.65;
+  p.rooms[0].ceilingHeightM = 2.4;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1500);
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const terminal = p.airTerminals[0];
+  const plenum = p.plenums[0];
+  const shift = mouthShiftM(terminal);
+  // Il vuoto non basta per corpo e collo: il corpo si abbassa sotto il solaio
+  // ma resta sopra la bocchetta (solo lo sfalsamento del trapezio).
+  expect(ceilingOffset(p).gap).toBeCloseTo(shift, 6);
+  expect(plenum.elevationM! + plenum.heightMm / 2000).toBeLessThanOrEqual(
+    2.65 + 1e-9,
+  );
+  // La vecchia posa di lato viene recuperata senza rimetterlo nel vuoto.
+  const sidewaysGap = (terminal.heightMm + plenum.depthMm) / 2000;
+  const sideways = {
+    ...p,
+    plenums: p.plenums.map((item) => ({
+      ...item,
+      status: "manual" as const,
+      position: { x: terminal.position.x, y: terminal.position.y - sidewaysGap },
+    })),
+  };
+  const healed = syncAttachedPlenums(sideways, sideways);
+  expect(ceilingOffset(healed).gap).toBeCloseTo(shift, 6);
+});
+
+it("il plenum della macchina resta a filo della bocca con la profondità del corpo disegnato", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  const machine = p.hvacSystems[0].indoorUnits[0];
+  p = addMachinePlenum(p, machine.id);
+  // Macchina 453 mm come nel progetto reale; il corpo del plenum è 360 mm.
+  p = {
+    ...p,
+    hvacSystems: p.hvacSystems.map((system) => ({
+      ...system,
+      indoorUnits: system.indoorUnits.map((unit) => ({
+        ...unit,
+        depthMm: 453,
+      })),
+    })),
+  };
+  const created = p.plenums[0];
+  // Il corpo del plenum è auto-dimensionato: la sincronizzazione può ampliarlo
+  // oltre la misura di creazione, e il gap segue la profondità disegnata.
+  const bodyDepthMm = created.depthMm;
+  expect(bodyDepthMm).toBeGreaterThan(0);
+  // Posa salvata vecchia: 366,5 mm invece del gap corretto.
+  const stale = {
+    ...p,
+    plenums: p.plenums.map((plenum) => ({
+      ...plenum,
+      attachmentId: machine.id,
+      status: "manual" as const,
+      position: {
+        x: machine.position.x - Math.sin(machine.rotation) * 0.3665,
+        y: machine.position.y + Math.cos(machine.rotation) * 0.3665,
+      },
+    })),
+  };
+  const gap = (state: typeof p) => {
+    const unit = state.hvacSystems[0].indoorUnits[0];
+    const body = state.plenums[0];
+    return Math.hypot(
+      body.position.x - unit.position.x,
+      body.position.y - unit.position.y,
+    );
+  };
+  expect(gap(stale)).toBeCloseTo(0.3665, 4);
+  for (const synced of [
+    syncAttachedPlenums(stale),
+    syncAttachedPlenums(stale, stale),
+    decodeProject(JSON.stringify(projectSchema.parse(stale))),
+  ]) {
+    const unit = synced.hvacSystems[0].indoorUnits[0];
+    const body = synced.plenums[0];
+    expect(body.depthMm).toBeGreaterThanOrEqual(bodyDepthMm);
+    expect(gap(synced)).toBeCloseTo((unit.depthMm + body.depthMm) / 2000, 9);
+    // La faccia di aspirazione resta a filo della bocca macchina: nessuna
+    // compenetrazione del corpo nell'unità.
+    expect(gap(synced) - body.depthMm / 2000 / 2).toBeGreaterThanOrEqual(
+      unit.depthMm / 2000 - 1e-9,
+    );
+  }
+});
+
+it("EDLS ammette solo lo stacco laterale: l'upper salvato ricade sul lato corto", () => {
+  const p = ceilingTerminalFixture(1000);
+  expect(terminalPlenumConnections("EDLS").map((item) => item.position)).toEqual(
+    ["lateral"],
+  );
+  const stored = {
+    ...p.plenums[0],
+    status: "manual" as const,
+    connectionPosition: "upper" as const,
+    connectionPositions: ["upper" as const, "upper" as const],
+  };
+  expect(plenumConnectionSide(p, stored)).toBe("right");
+  // Tutti gli stacchi sul lato corto: lungo la larghezza del corpo, non sulla
+  // faccia lunga (rear) che il vecchio mapping usava.
+  const halfWidth = stored.widthMm / 2000;
+  for (const port of attachedPlenumPorts(p, stored)) {
+    const dx = port.x - stored.position.x,
+      dy = port.y - stored.position.y;
+    const localX = dx * Math.cos(stored.rotation) + dy * Math.sin(stored.rotation);
+    expect(Math.abs(localX)).toBeGreaterThanOrEqual(halfWidth - 1e-9);
+  }
+});
+
+it("EBLS ammette superiore e laterale; una faccia fuori catalogo ricade sulla scheda", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 400, "EBLS", "ceiling");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const plenum = p.plenums[0];
+  expect(
+    new Set(terminalPlenumConnections("EBLS").map((item) => item.position)),
+  ).toEqual(new Set(["lateral", "upper"]));
+  expect(
+    plenumConnectionSide(p, {
+      ...plenum,
+      connectionPosition: "upper",
+      connectionPositions: ["upper"],
+    }),
+  ).toBe("top");
+  expect(
+    plenumConnectionSide(p, {
+      ...plenum,
+      connectionPosition: "lateral",
+      connectionPositions: ["lateral"],
+    }),
+  ).toBe("right");
+  const catalogue = plenumConnectionSide(p, {
+    ...plenum,
+    connectionPosition: undefined,
+    connectionPositions: undefined,
+  });
+  expect(
+    plenumConnectionSide(p, {
+      ...plenum,
+      connectionPosition: "front",
+      connectionPositions: ["front"],
+    }),
+  ).toBe(catalogue);
+  expect(catalogue).not.toBe("front");
+});
+
+it("un plenum della macchina resta libero di scegliere front, left e right", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const plenum = p.plenums[0];
+  for (const side of ["front", "left", "right"] as const)
+    expect(
+      plenumConnectionSide(p, { ...plenum, connectionPosition: side }),
+    ).toBe(side);
+});
+
+it("alla riapertura un EDLS con stacco fuori catalogo torna al lato pubblicato", () => {
+  const p = ceilingTerminalFixture(1000);
+  const stale = {
+    ...p,
+    plenums: p.plenums.map((plenum) => ({
+      ...plenum,
+      status: "manual" as const,
+      connectionPosition: "upper" as const,
+      connectionPositions: ["upper" as const, "upper" as const],
+    })),
+  };
+  const reopened = decodeProject(JSON.stringify(projectSchema.parse(stale)));
+  const plenum = reopened.plenums[0];
+  expect(plenum.connectionPosition).toBeUndefined();
+  expect(plenum.connectionPositions).toBeUndefined();
+  expect(plenumConnectionSide(reopened, plenum)).toBe("right");
 });

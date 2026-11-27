@@ -30,6 +30,7 @@ import { roomMeasuredSides } from "@/domain/geometry/dimensions";
 import { ductLength, ductRoute } from "@/domain/ducted/routes";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
 import { roomTonePalette } from "@/domain/room-tone";
+import { flexibleDuctMetersByRoom } from "./duct-lengths";
 import {
   fanCoilMaximumPoint,
   fanCoilProductAtVersion,
@@ -2494,6 +2495,27 @@ export async function renderDossierPdf(
         }),
         [0.18, 0.34, 0.2, 0.28],
       );
+      // Metri stimati di flessibile per ambiente servito, separando mandata e
+      // ripresa: è la somma dei rami che arrivano alle bocchette della stanza.
+      const flexibleByRoom = flexibleDuctMetersByRoom(p);
+      if (flexibleByRoom.length) {
+        heading("Tubi flessibili per ambiente");
+        paragraph(
+          "Lunghezza stimata lungo il percorso geometrico, mandata e ripresa. Non comprende sfridi, sostegni, raccordi e verifiche esecutive.",
+          9,
+          muted,
+        );
+        table(
+          ["Ambiente", "Mandata (m)", "Ripresa (m)", "Totale (m)"],
+          flexibleByRoom.map((entry) => [
+            entry.name,
+            n(entry.supplyM),
+            n(entry.returnM),
+            n(entry.supplyM + entry.returnM),
+          ]),
+          [0.4, 0.2, 0.2, 0.2],
+        );
+      }
     }
     heading("Nota tecnica");
     paragraph(TECHNICAL_NOTE, 9);

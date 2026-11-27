@@ -208,6 +208,7 @@ export function Editor2D({
     activeFloorId: savedFloorId,
     tool: savedTool,
     snap,
+    busy,
     showGrid,
     showDimensions,
     selection: savedSelection,
@@ -221,6 +222,7 @@ export function Editor2D({
       activeFloorId: state.activeFloorId,
       tool: state.tool,
       snap: state.snap,
+      busy: state.busy,
       showGrid: state.showGrid,
       showDimensions: state.showDimensions,
       selection: state.selection,
@@ -305,6 +307,15 @@ export function Editor2D({
       : savedSelection;
   const placing = useRef(false);
   const draggedClick = useRef(false);
+  // L'anteprima si ricalcola al massimo una volta per fotogramma: pointermove
+  // arriva più spesso del paint e su progetti grandi si accumula in coda.
+  const moveFrame = useRef(0);
+  const pendingMove = useRef<{
+    clientX: number;
+    clientY: number;
+    movementX: number;
+    movementY: number;
+  } | null>(null);
   function captures(target: EventTarget) {
     if (!configuration?.allowDrawing) return true;
     // Nello strumento Muovi valgono le regole della selezione: il trascinamento
@@ -657,7 +668,7 @@ export function Editor2D({
     const p = new DOMPoint(x, y).matrixTransform(matrix.inverse());
     return { x: p.x, y: p.y };
   }
-  function target(e: React.PointerEvent) {
+  function target(e: { clientX: number; clientY: number }) {
     const raw = world(e.clientX, e.clientY);
     pointer.current = raw;
     return targetPoint(raw);
@@ -840,6 +851,33 @@ export function Editor2D({
     setWallDirection(null);
   }
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
+    // Dopo il rilascio il corpo resta fermo mentre parte il ricalcolo.
+    if (e.buttons === 0) return;
+    const d = drag.current;
+    if (!d || d.type === "pan") {
+      applyMove(e);
+      return;
+    }
+    pendingMove.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      movementX: 0,
+      movementY: 0,
+    };
+    if (moveFrame.current) return;
+    moveFrame.current = requestAnimationFrame(() => {
+      moveFrame.current = 0;
+      const pending = pendingMove.current;
+      pendingMove.current = null;
+      if (pending && drag.current) applyMove(pending);
+    });
+  }
+  function applyMove(e: {
+    clientX: number;
+    clientY: number;
+    movementX: number;
+    movementY: number;
+  }) {
     const d = drag.current;
     if (d) {
       if (d.type === "pan") {
@@ -904,7 +942,9 @@ export function Editor2D({
     else pointer.current = world(e.clientX, e.clientY);
   }
   function onUp(e: React.PointerEvent<SVGSVGElement>) {
+    dropPendingMove();
     const d = drag.current;
+    let deferred = false;
     if (
       d?.type === "duct-waypoint" &&
       d.deviceId &&
@@ -949,9 +989,14 @@ export function Editor2D({
       ].find((r) => r.id === d.deviceId);
       if (item && distance(d.delta, { x: 0, y: 0 }) > 0.001) {
         const target = add(item.position, d.delta);
-        if (configuration?.onMoveDevice)
-          configuration.onMoveDevice(item.id, target);
-        else commit((p) => movePlacedDevice(p, d.deviceId!, target, snap));
+        // Il corpo resta dipinto dove è stato rilasciato: prima due fotogrammi,
+        // poi il commit (che ricalcola percorsi e agganci) e la dissolvenza.
+        deferred = true;
+        settleDevice(d, () => {
+          if (configuration?.onMoveDevice)
+            configuration.onMoveDevice(item.id, target);
+          else commit((p) => movePlacedDevice(p, d.deviceId!, target, snap));
+        });
       }
       if (configuration && item) {
         draggedClick.current = true;
@@ -975,12 +1020,41 @@ export function Editor2D({
       distance(d.delta, { x: 0, y: 0 }) > 0.001
     )
       commit((p) => moveWall(p, d.wallId!, d.delta));
-    drag.current = null;
-    setDelta(null);
-    setTerminalPose(null);
-    setRunPreview([]);
+    if (!deferred) {
+      drag.current = null;
+      setDelta(null);
+      setTerminalPose(null);
+      setRunPreview([]);
+    }
     if (svg.current?.hasPointerCapture(e.pointerId))
       svg.current.releasePointerCapture(e.pointerId);
+  }
+  function dropPendingMove() {
+    if (moveFrame.current) cancelAnimationFrame(moveFrame.current);
+    moveFrame.current = 0;
+    pendingMove.current = null;
+  }
+  /** Drop "ottimistico": il corpo resta visibile, il ricalcolo parte dopo il paint. */
+  function settleDevice(dragged: Drag, apply: () => void) {
+    useProjectStore.getState().beginBusy("Ricalcolo percorsi…", true);
+    const frames = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    void frames().then(() => {
+      try {
+        apply();
+      } finally {
+        useProjectStore.getState().endBusy();
+        // Un nuovo trascinamento nel frattempo comanda la propria anteprima.
+        if (drag.current === dragged) {
+          drag.current = null;
+          setDelta(null);
+        }
+        setTerminalPose(null);
+        setRunPreview([]);
+      }
+    });
   }
   function beginDeviceDrag(e: React.PointerEvent, id: string) {
     if (tool !== "select" || !canMove) return;
@@ -1047,21 +1121,34 @@ export function Editor2D({
         ? "Percorso non realizzabile: sposta curve o plenum."
         : ductCollisions.get(selectedDuct.id)?.message
       : undefined;
+  /** L'elemento segue il cursore: anteprima in movimento, quindi classe di trascinamento. */
+  const dragging =
+    !!delta && distance(delta, { x: 0, y: 0 }) > 0.001;
+  const movingDevice = (device: {
+    id: string;
+    roomId: string;
+    wallId: string | null;
+  }) =>
+    dragging &&
+    (drag.current?.deviceId === device.id ||
+      groupSelection.some(
+        (s) =>
+          s.id === device.id || (s.kind === "room" && s.id === device.roomId),
+      ) ||
+      groupWalls.some((w) => w.id === device.wallId));
   const previewDevice = (device: {
     id: string;
     roomId: string;
     wallId: string | null;
     position: Point;
   }) =>
-    delta &&
-    (drag.current?.deviceId === device.id ||
-      groupSelection.some(
-        (s) =>
-          s.id === device.id || (s.kind === "room" && s.id === device.roomId),
-      ) ||
-      groupWalls.some((w) => w.id === device.wallId))
+    movingDevice(device) && delta
       ? add(device.position, delta)
       : device.position;
+  const movingWall = (wallId: string) =>
+    dragging &&
+    (drag.current?.wallId === wallId ||
+      groupWalls.some((w) => w.id === wallId));
   const previewPoint = (p: Point) =>
     delta &&
     ((selectedWall &&
@@ -1159,6 +1246,40 @@ export function Editor2D({
       )
       .map((plenum) => plenum.id),
   );
+  // Traccia fantasma nella posizione di partenza dell'elemento trascinato.
+  const draggedBody = (() => {
+    const id = drag.current?.deviceId;
+    if (!delta || !id || !project || distance(delta, { x: 0, y: 0 }) < 0.001)
+      return null;
+    const terminal = project.airTerminals.find((t) => t.id === id);
+    if (terminal)
+      return {
+        body: terminal,
+        widthMm:
+          terminal.mounting === "wall" && terminal.wallVertical
+            ? terminal.heightMm
+            : airTerminalFaceWidthMm(terminal),
+        depthMm:
+          terminal.mounting === "ceiling"
+            ? terminal.heightMm
+            : Math.max(terminal.depthMm ?? 0, 40),
+        circle: terminal.shape === "circle" && terminal.mounting === "ceiling",
+      };
+    const body = [
+      ...project.radiators,
+      ...(project.fanCoils ?? []),
+      ...(project.hydronicSystems ?? []).map((s) => s.outdoorUnit),
+      ...project.hvacSystems.flatMap((s) => [
+        ...s.indoorUnits,
+        ...(s.outdoorUnit ? [s.outdoorUnit] : []),
+      ]),
+      ...project.plenums,
+      ...(project.pillars ?? []),
+    ].find((item) => item.id === id);
+    return body && "widthMm" in body
+      ? { body, widthMm: body.widthMm, depthMm: body.depthMm, circle: false }
+      : null;
+  })();
   const plenumOutline = (
     o: Project["plenums"][number] | NonNullable<Project["pillars"]>[number],
   ) => {
@@ -1173,11 +1294,20 @@ export function Editor2D({
       });
     const rotation = followed?.rotation ?? o.rotation;
     const plenum = "systemId" in o;
+    const moving =
+      !!followed ||
+      movingDevice({
+        id: o.id,
+        roomId:
+          "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
+        wallId: null,
+      });
     return (
       <g
         key={o.id}
         data-testid={plenum ? "plenum-2d" : "pillar-2d"}
         data-device-id={o.id}
+        className={moving ? "trascinamento" : undefined}
         role="button"
         tabIndex={0}
         aria-label={`${plenum ? "Plenum" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
@@ -1342,6 +1472,7 @@ export function Editor2D({
             : onUp
         }
         onPointerCancel={() => {
+          dropPendingMove();
           placing.current = false;
           drag.current = null;
           setDelta(null);
@@ -1349,7 +1480,7 @@ export function Editor2D({
           setRunPreview([]);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}`}
+        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}`}
       >
         <defs>
           <pattern
@@ -1439,6 +1570,12 @@ export function Editor2D({
         {rooms.map((r) => (
           <g
             key={r.id}
+            className={
+              delta &&
+              groupSelection.some((s) => s.kind === "room" && s.id === r.id)
+                ? "trascinamento"
+                : undefined
+            }
             transform={
               delta &&
               groupSelection.some((s) => s.kind === "room" && s.id === r.id)
@@ -1586,6 +1723,7 @@ export function Editor2D({
             <g
               key={w.id}
               data-testid="wall"
+              className={movingWall(w.id) ? "trascinamento" : undefined}
               onPointerDown={(e) => {
                 if (tool !== "select") return;
                 e.stopPropagation();
@@ -1657,6 +1795,17 @@ export function Editor2D({
                 strokeLinecap="square"
                 pointerEvents="none"
               />
+              {movingWall(w.id) && (
+                <line
+                  x1={w.start.x}
+                  y1={w.start.y}
+                  x2={w.end.x}
+                  y2={w.end.y}
+                  className="traccia-fantasma"
+                  strokeWidth={w.thickness}
+                  pointerEvents="none"
+                />
+              )}
               {chosen &&
                 [a, b].map((v, i) => (
                   <circle
@@ -1786,6 +1935,7 @@ export function Editor2D({
             return (
               <polyline
                 key={d.id}
+                className="percorso-pianta"
                 points={line.points
                   .map((point) => `${point.x},${point.y}`)
                   .join(" ")}
@@ -1806,6 +1956,26 @@ export function Editor2D({
             );
           })}
         {configuration?.backgroundOverlay}
+        {draggedBody && (
+          <g
+            data-testid="traccia-trascinamento"
+            className="traccia-fantasma"
+            transform={`translate(${draggedBody.body.position.x} ${draggedBody.body.position.y}) rotate(${(draggedBody.body.rotation * 180) / Math.PI})`}
+            pointerEvents="none"
+          >
+            {draggedBody.circle ? (
+              <circle r={draggedBody.widthMm / 2000} strokeWidth={u * 1.5} />
+            ) : (
+              <rect
+                x={-draggedBody.widthMm / 2000}
+                y={-draggedBody.depthMm / 2000}
+                width={draggedBody.widthMm / 1000}
+                height={draggedBody.depthMm / 1000}
+                strokeWidth={u * 1.5}
+              />
+            )}
+          </g>
+        )}
         {project?.radiators
           .filter((d) => d.floorId === activeFloorId)
           .map((d) => {
@@ -1815,6 +1985,7 @@ export function Editor2D({
                 key={d.id}
                 data-testid="radiator-2d"
                 data-device-id={d.id}
+                className={movingDevice(d) ? "trascinamento" : undefined}
                 role={configuration ? "button" : undefined}
                 tabIndex={configuration ? 0 : undefined}
                 aria-label={
@@ -1888,6 +2059,7 @@ export function Editor2D({
                 key={t.id}
                 data-testid={`terminal-${t.use}`}
                 data-device-id={t.id}
+                className={movingDevice(t) ? "trascinamento" : undefined}
                 role={configuration ? "button" : undefined}
                 aria-label={
                   configuration
@@ -1988,6 +2160,7 @@ export function Editor2D({
                 key={d.id}
                 data-testid={system.type === "vrv" ? "vrv-2d" : "split-2d"}
                 data-device-id={d.id}
+                className={movingDevice(d) ? "trascinamento" : undefined}
                 role={configuration ? "button" : undefined}
                 aria-label={
                   configuration ? `Macchina ${codes.get(d.id)}` : undefined
@@ -2102,6 +2275,7 @@ export function Editor2D({
                 key={unit.id}
                 data-testid="fan-coil-2d"
                 data-device-id={unit.id}
+                className={movingDevice(unit) ? "trascinamento" : undefined}
                 role={configuration ? "button" : undefined}
                 tabIndex={configuration ? 0 : undefined}
                 aria-label={
@@ -2173,6 +2347,7 @@ export function Editor2D({
                 {system.fanCoilIds.map((id) => (
                   <polyline
                     key={id}
+                    className="percorso-pianta"
                     points={hydronicPipeRoute(project, system, id)
                       .map((p) => `${p.x},${p.y}`)
                       .join(" ")}
@@ -2187,6 +2362,11 @@ export function Editor2D({
                 <g
                   data-testid="heat-pump-2d"
                   data-device-id={unit.id}
+                  className={
+                    movingDevice({ ...unit, roomId: "", wallId: null })
+                      ? "trascinamento"
+                      : undefined
+                  }
                   role={configuration ? "button" : undefined}
                   tabIndex={configuration ? 0 : undefined}
                   aria-label={
@@ -2260,6 +2440,7 @@ export function Editor2D({
                   return route.length > 1 ? (
                     <polyline
                       key={indoor.id}
+                      className="percorso-pianta"
                       points={route
                         .map((point) => `${point.x},${point.y}`)
                         .join(" ")}
@@ -2275,6 +2456,11 @@ export function Editor2D({
                 <g
                   data-testid="air-outdoor-2d"
                   data-device-id={unit.id}
+                  className={
+                    movingDevice({ ...unit, roomId: "", wallId: null })
+                      ? "trascinamento"
+                      : undefined
+                  }
                   role={configuration ? "button" : undefined}
                   tabIndex={configuration ? 0 : undefined}
                   aria-label={
@@ -2440,6 +2626,7 @@ export function Editor2D({
               <polyline
                 key={line.id}
                 data-testid="pending-connection"
+                className="percorso-pianta"
                 points={line.points.map((p) => `${p.x},${p.y}`).join(" ")}
                 fill="none"
                 stroke="var(--ambra)"

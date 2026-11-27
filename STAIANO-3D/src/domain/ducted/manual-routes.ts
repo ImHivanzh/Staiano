@@ -1,0 +1,69 @@
+import type { Project } from "@/schemas/project";
+
+const moved = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y) > 1e-6;
+
+/**
+ * Spostare macchina o plenum cambia gli estacchi: i percorsi tracciati a mano
+ * non valgono più e tornano automatici. I canali bloccati restano com'erano.
+ */
+export function clearManualRoutesForMovedMachines(
+  before: Project,
+  after: Project,
+): Project {
+  const systems = new Set<string>();
+  for (const system of after.hvacSystems) {
+    const old = before.hvacSystems.find((item) => item.id === system.id);
+    if (!old) continue;
+    const machineMoved = system.indoorUnits.some((unit) => {
+      const previous = old.indoorUnits.find((item) => item.id === unit.id);
+      return (
+        !!previous &&
+        (moved(unit.position, previous.position) ||
+          Math.abs(unit.rotation - previous.rotation) > 1e-6)
+      );
+    });
+    if (machineMoved) systems.add(system.id);
+  }
+  for (const fanCoil of after.fanCoils ?? []) {
+    const previous = before.fanCoils?.find((item) => item.id === fanCoil.id);
+    if (
+      previous &&
+      (moved(fanCoil.position, previous.position) ||
+        Math.abs(fanCoil.rotation - previous.rotation) > 1e-6)
+    )
+      for (const system of after.hvacSystems)
+        if (system.fanCoilId === fanCoil.id) systems.add(system.id);
+  }
+  for (const plenum of after.plenums) {
+    const previous = before.plenums.find((item) => item.id === plenum.id);
+    if (
+      previous &&
+      plenum.systemId &&
+      (moved(plenum.position, previous.position) ||
+        Math.abs(plenum.rotation - previous.rotation) > 1e-6 ||
+        plenum.elevationM !== previous.elevationM ||
+        plenum.portCount !== previous.portCount ||
+        plenum.portDiameterMm !== previous.portDiameterMm ||
+        JSON.stringify(plenum.connectionPositions) !==
+          JSON.stringify(previous.connectionPositions))
+    )
+      systems.add(plenum.systemId);
+  }
+  if (!systems.size) return after;
+  return {
+    ...after,
+    ducts: (after.ducts ?? []).map((duct) =>
+      duct.routing === "manual" &&
+      !duct.locked &&
+      systems.has(duct.systemId)
+        ? {
+            ...duct,
+            routing: "orthogonal" as const,
+            waypoints: [],
+            decisionOrigin: "suggested" as const,
+          }
+        : duct,
+    ),
+  };
+}

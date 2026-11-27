@@ -7,6 +7,7 @@ import {
   defaultTerminalPlenumSpecification,
   resolveTerminalAccessorySpecification,
   terminalPlenumBody,
+  terminalPlenumConnections,
 } from "../air-terminals/commercial-bom";
 import {
   TRAPEZOIDAL_PLENUM_MM,
@@ -321,23 +322,26 @@ export function syncAttachedPlenums(
     const terminalOwner =
       !!plenum.attachmentId &&
       project.airTerminals.some((t) => t.id === plenum.attachmentId);
-    // Un plenum a soffitto centrato sulla bocchetta è in posa automatica: si
-    // riallinea anche se l'operatore ne ha modificato quote o stacchi (status
-    // manual). Per EDSC-C anche la vecchia posa di fianco è automatica: il
-    // diffusore entra nel plenum, quindi va sempre riportato sopra. Un corpo
-    // spostato altrove resta invece dov'è.
+    // Una bocchetta a soffitto ha sempre il plenum sopra di sé: la posa è un
+    // vincolo geometrico, non un distacco scelto. Vale per proposed e manual,
+    // per un progetto riaperto senza posa precedente e anche per un plenum
+    // bloccato (il lock impedisce lo spostamento interattivo, non autorizza un
+    // corpo staccato). Il corpo si ricentra sulla bocchetta con l'eventuale
+    // sfalsamento del trapezio; misure e stacchi restano quelli dichiarati.
     const terminalOwnerBody = terminalOwner
       ? project.airTerminals.find((t) => t.id === plenum.attachmentId)
       : undefined;
-    const autoCeilingPose =
+    const ceilingPose =
       !!terminalOwnerBody &&
       !!owner &&
-      terminalOwnerBody.mounting === "ceiling" &&
-      (terminalOwnerBody.family === "EDSC-C" ||
-        Math.hypot(
-          plenum.position.x - owner.position.x,
-          plenum.position.y - owner.position.y,
-        ) < 0.05);
+      terminalOwnerBody.mounting === "ceiling";
+    // Il plenum della macchina non ha un distacco scelto: la faccia di
+    // aspirazione resta a filo della bocca macchina. Anche qui la posa si
+    // ricalcola, così un progetto salvato con la profondità vecchia non resta
+    // compenetrato nella macchina.
+    const machinePose =
+      !!plenum.attachmentId && !!owner && !terminalOwner;
+    const fixedPose = ceilingPose || machinePose;
     // Agganciato come il plenum della macchina: conserva il distacco scelto,
     // ma segue spostamenti e rotazioni del titolare. La sola proposta iniziale
     // usa la posa di catalogo calcolata qui sotto.
@@ -346,7 +350,7 @@ export function syncAttachedPlenums(
       oldOwner &&
       owner &&
       !mountingChanged &&
-      !autoCeilingPose &&
+      !fixedPose &&
       (plenum.attachmentId === undefined ||
         !terminalOwner ||
         plenum.status !== "proposed")
@@ -387,7 +391,7 @@ export function syncAttachedPlenums(
       return [];
     // Senza la posa precedente il plenum gia posizionato resta dov'e:
     // aggiorna solo il legame con il titolare.
-    if (plenum.status !== "proposed" && !autoCeilingPose && !mountingChanged) {
+    if (plenum.status !== "proposed" && !fixedPose && !mountingChanged) {
       const terminal = project.airTerminals.find(
         (t) => t.id === plenum.attachmentId,
       );
@@ -421,7 +425,38 @@ export function syncAttachedPlenums(
           }
         : plenum,
     );
-    return placed ? [placed] : [];
+    // Il plenum macchina si riallinea per non compenetrare la macchina, ma un
+    // distacco di quota scelto dall'operatore (es. +30 mm) resta suo.
+    const manualElevation =
+      machinePose &&
+      plenum.status === "manual" &&
+      placed?.elevationM != null &&
+      saved?.elevationM != null &&
+      oldOwner?.elevationM != null &&
+      plenum.elevationM === saved.elevationM
+        ? saved.elevationM - oldOwner.elevationM
+        : 0;
+    // Una quota variata esplicitamente nel comando vince sulla posa automatica.
+    const explicitElevation =
+      machinePose &&
+      plenum.status === "manual" &&
+      saved?.elevationM != null &&
+      plenum.elevationM != null &&
+      plenum.elevationM !== saved.elevationM
+        ? plenum.elevationM
+        : undefined;
+    return placed
+      ? [
+          {
+            ...placed,
+            ...(explicitElevation !== undefined
+              ? { elevationM: explicitElevation }
+              : manualElevation
+                ? { elevationM: placed.elevationM! + manualElevation }
+                : {}),
+          },
+        ]
+      : [];
   }).map((plenum) => {
     // Un distacco scelto resta, ma il corpo non si stacca mai in verticale
     // dalla bocchetta a parete a cui è agganciato.
@@ -528,10 +563,13 @@ export function syncAttachedPlenums(
         Math.abs(plenum.depthMm - depth) < 1e-6
       )
         continue;
+      // Il corpo cresce verso valle, la faccia di aspirazione resta a filo
+      // della macchina: il centro arretra/avanza di metà della differenza di
+      // profondità. `delta` è già quella metà (mm/2000), non si divide ancora.
       const delta = (depth - plenum.depthMm) / 2000;
       plenum.position = {
-        x: plenum.position.x - Math.sin(plenum.rotation) * (delta / 2),
-        y: plenum.position.y + Math.cos(plenum.rotation) * (delta / 2),
+        x: plenum.position.x - Math.sin(plenum.rotation) * delta,
+        y: plenum.position.y + Math.cos(plenum.rotation) * delta,
       };
       plenums[i] = {
         ...plenum,
@@ -715,13 +753,38 @@ function normalizedSide(
     ? "top"
     : position === "lower"
       ? "bottom"
-      : position === "left"
-        ? "left"
-        : position === "right"
-          ? "right"
+      // "lateral" è il lato corto del corpo, lo stesso che il disegno mappa a
+      // destra: non è la faccia lunga (rear).
+      : position === "lateral" || position === "right"
+        ? "right"
+        : position === "left"
+          ? "left"
           : position === "front"
             ? "front"
             : "rear";
+}
+
+/**
+ * Alias delle facce pubblicate dal catalogo: il disegno usa "lateral" per il
+ * lato corto, mentre la geometria del corpo lo chiama left/right.
+ */
+function publishedSideAlias(value: string) {
+  return value === "top" || value === "upper"
+    ? "upper"
+    : value === "bottom" || value === "lower"
+      ? "lower"
+      : value === "left" || value === "right" || value === "lateral"
+        ? "lateral"
+        : value;
+}
+
+/** Facce ammesse per il plenum della bocchetta (vuoto = nessun vincolo). */
+function publishedPlenumSides(
+  terminal: Project["airTerminals"][number],
+): string[] {
+  return terminalPlenumConnections(terminal.family).map(
+    (item) => item.position,
+  );
 }
 
 /**
@@ -748,10 +811,16 @@ export function plenumConnectionSide(
     : undefined;
   const stored =
     plenum.connectionPosition ?? plenum.connectionPositions?.at(0) ?? undefined;
+  // Ogni famiglia Ecoclima pubblica solo alcune facce per il proprio plenum
+  // (EDLS solo laterale, EBLS superiore o laterale). Un lato salvato fuori
+  // catalogo non è una scelta valida: la geometria usa il lato di catalogo.
+  const published = terminal ? publishedPlenumSides(terminal) : [];
+  const allowed = (value: string) =>
+    !published.length || published.includes(publishedSideAlias(value));
   // Un lato diverso da quello di scheda è una scelta: vale per tutto il corpo.
   // Un vecchio progetto può averla salvata solo nel primo stacco.
   const explicit = (value?: string) =>
-    value && value !== catalogueSide ? value : undefined;
+    value && value !== catalogueSide && allowed(value) ? value : undefined;
   const chosen =
     explicit(plenum.connectionPosition) ??
     explicit(plenum.connectionPositions?.at(0)) ??
@@ -930,12 +999,20 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
 }
 
 /**
- * Plenum automatici rimasti nella posa sbagliata: un progetto salvato prima che
- * il corpo seguisse la bocchetta (o importato da un'altra macchina) si riapre
- * con il plenum ancora a soffitto su una bocchetta a parete. Si riallineano
- * alla posa del titolare quando il progetto viene letto o salvato.
+ * Plenum rimasti nella posa sbagliata: un progetto salvato prima che il corpo
+ * seguisse la bocchetta (o importato da un'altra macchina) si riapre con il
+ * plenum staccato. Si riallineano alla posa del titolare quando il progetto
+ * viene letto o salvato.
+ *
+ * Una bocchetta a soffitto ha la posa vincolata: un corpo con le misure ruotate
+ * della posa a parete o spostato di lato oltre 2 cm torna sopra la bocchetta,
+ * anche se è manual e anche senza una posa precedente. Una bocchetta a parete
+ * conserva invece la posa dietro il muro: lì si correggono solo le proposte
+ * rimaste con le misure della scheda vecchia.
+ *
  * Si paga solo quando c'è davvero qualcosa da correggere: il controllo è un
- * confronto di misure, la posa si ricalcola solo per i plenum rimasti indietro.
+ * confronto di misure e posizione, il corpo si ricalcola solo per i plenum
+ * rimasti indietro.
  */
 /**
  * Il materiale di serie è un dato del corpo di catalogo: finché il plenum è
@@ -950,12 +1027,66 @@ function outdatedPlenumMaterial(plenum: Plenum) {
 }
 
 export function healProposedPlenums(project: Project): Project {
-  const stale = (plenum: Plenum) => {
-    if (plenum.status !== "proposed" || !plenum.attachmentId) return false;
+  const machineUnit = (plenum: Plenum) =>
+    project.hvacSystems
+      .flatMap((system) => system.indoorUnits)
+      .find((unit) => unit.id === plenum.attachmentId);
+  // Lato fuori catalogo (es. EDLS con "upper"): si riporta al lato pubblicato.
+  const connectionStale = (plenum: Plenum) => {
+    if (!plenum.attachmentId) return false;
     const terminal = project.airTerminals.find(
       (t) => t.id === plenum.attachmentId,
     );
     if (!terminal) return false;
+    const published = publishedPlenumSides(terminal);
+    if (!published.length) return false;
+    const sides = plenum.connectionPositions?.length
+      ? plenum.connectionPositions
+      : plenum.connectionPosition
+        ? [plenum.connectionPosition]
+        : [];
+    return sides.some(
+      (side) => !published.includes(publishedSideAlias(side)),
+    );
+  };
+  const stale = (plenum: Plenum) => {
+    if (!plenum.attachmentId) return false;
+    const terminal = project.airTerminals.find(
+      (t) => t.id === plenum.attachmentId,
+    );
+    if (!terminal) {
+      // Plenum della macchina: la faccia di aspirazione deve restare a filo
+      // della bocca macchina, con la profondità del corpo disegnato.
+      const unit = machineUnit(plenum);
+      if (!unit) return false;
+      const rotation =
+        unit.rotation + (plenum.use === "return" ? Math.PI : 0);
+      const gap = (unit.depthMm + plenum.depthMm) / 2000;
+      const expected = {
+        x: unit.position.x - Math.sin(rotation) * gap,
+        y: unit.position.y + Math.cos(rotation) * gap,
+      };
+      return (
+        Math.hypot(
+          expected.x - plenum.position.x,
+          expected.y - plenum.position.y,
+        ) > 0.002
+      );
+    }
+    if (terminal.mounting === "ceiling") {
+      const expected = attachedPlenumPose(project, plenum);
+      return (
+        !!expected &&
+        (expected.widthMm !== plenum.widthMm ||
+          expected.heightMm !== plenum.heightMm ||
+          expected.depthMm !== plenum.depthMm ||
+          Math.hypot(
+            expected.position.x - plenum.position.x,
+            expected.position.y - plenum.position.y,
+          ) > 0.02)
+      );
+    }
+    if (plenum.status !== "proposed") return false;
     const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
     if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return false;
     const expected = terminalPlenumBody(terminal, {
@@ -971,16 +1102,24 @@ export function healProposedPlenums(project: Project): Project {
   };
   if (
     !project.plenums.some(
-      (plenum) => stale(plenum) || outdatedPlenumMaterial(plenum),
+      (plenum) =>
+        stale(plenum) ||
+        connectionStale(plenum) ||
+        outdatedPlenumMaterial(plenum),
     )
   )
     return project;
   return {
     ...project,
     plenums: project.plenums.map((saved) => {
-      const plenum = stale(saved)
-        ? (attachedPlenumPose(project, saved) ?? saved)
+      let plenum: Plenum = connectionStale(saved)
+        ? {
+            ...saved,
+            connectionPosition: undefined,
+            connectionPositions: undefined,
+          }
         : saved;
+      if (stale(plenum)) plenum = attachedPlenumPose(project, plenum) ?? plenum;
       return outdatedPlenumMaterial(plenum)
         ? { ...plenum, material: defaultPlenumMaterial(plenum.use) }
         : plenum;
@@ -1149,7 +1288,11 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
     // A soffitto il corpo sta sopra la bocchetta, centrato. Il collo entra nel
     // corpo del diffusore quando è profondo; su una bocchetta senza corpo
     // (EBLS) resta lui a coprire i 60 mm fra plenum e faccia.
-    position: aboveCeiling
+    // A soffitto il corpo resta sempre sopra la bocchetta, anche quando il
+    // vuoto non basta per tutto l'ingombro: si abbassa fino a stare sotto il
+    // solaio e il calcolo delle collisioni segnala l'ingombro. Spostarlo di
+    // lato lo lascerebbe appeso nel vuoto, staccato dalla bocchetta.
+    position: ceiling
       ? {
           x: owner.position.x - Math.sin(owner.rotation) * shift,
           y: owner.position.y + Math.cos(owner.rotation) * shift,
@@ -1162,7 +1305,11 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
       ? ceiling
         ? aboveCeiling
           ? face + bodyAboveM + height / 2
-          : roof - height / 2
+          : // Vuoto insufficiente: il corpo resta sopra la bocchetta (bordo
+            // inferiore almeno alla faccia) e si abbassa solo se serve a non
+            // sfondare il solaio. Se il vuoto non basta comunque, il corpo
+            // attraversa il solaio e il calcolo delle collisioni lo segnala.
+            Math.max(face + height / 2, roof - height / 2)
         : face - shift
       : room.heightM - owner.heightMm / 2000 - 0.05,
   };

@@ -37,9 +37,11 @@ function fixture() {
 
 it("allows two separate hoses behind the declared wall, with real bend radii and round-trip persistence", () => {
   let p = fixture();
-  p.plenums[0].connectionPositions = ["rear", "rear"];
+  // Stacchi di catalogo (EDLH: solo laterale, che a parete esce verso l'alto):
+  // restano nel vuoto sopra il controsoffitto, senza attraversare il muro.
   expect(p.ducts).toHaveLength(2);
-  expect(p.ducts!.every((d) => ductRoute(p, d).length === 0)).toBe(true);
+  for (const duct of p.ducts!)
+    expect(flexibleDuctCurve(ductRoute(p, duct), duct.diameterMm!)).not.toBeNull();
   p = setWallDrywall(p, p.airTerminals[0].wallId!, {
     roomId: p.rooms[0].id,
     offsetM: -0.8,

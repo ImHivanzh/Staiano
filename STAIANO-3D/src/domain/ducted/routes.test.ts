@@ -39,6 +39,9 @@ import { portMouthMm } from "./machine-plenum";
 /** Bocchetta e macchina con i rispettivi plenum salvati, macchina posizionata in pianta. */
 function fixture(mounting: "wall" | "ceiling" = "ceiling") {
   let p = guidedProjectFixture();
+  // Controsoffitto: il plenum della bocchetta a soffitto deve stare nel vuoto
+  // sopra la faccia, non dentro la stanza.
+  p.rooms[0].ceilingHeightM = 2.4;
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
     x: 3,
     y: 3,
@@ -238,13 +241,15 @@ it.each([0, Math.PI / 2, Math.PI].flatMap((rotation) =>
 ))("mates the hose exactly to both visible mouths: $position, rotation $rotation", ({ rotation, position }) => {
   let p = fixture();
   const terminal = p.airTerminals[0];
-  p = { ...p, plenums: p.plenums.map((body) => body.attachmentId === terminal.id
-    ? { ...body, status: "manual" as const, rotation, position: { x: 5, y: 3 }, connectionPosition: position }
-    : { ...body, rotation }) };
+  // La posa del plenum è vincolata alla bocchetta: si ruota la bocchetta, non
+  // si sposta il corpo a mano. I lati fuori catalogo ricadono sulla scheda.
+  p = { ...p, airTerminals: p.airTerminals.map((item) => item.id === terminal.id ? { ...item, rotation } : item),
+    plenums: p.plenums.map((body) => body.attachmentId === terminal.id
+      ? { ...body, status: "manual" as const, connectionPosition: position }
+      : { ...body, rotation }) };
   const result = createDuctFromEndpoints(p, terminal.id, p.hvacSystems[0].id);
   const source = machinePlenum(result.project, terminal.systemId!, "supply")!;
   const target = terminalPlenum(result.project, terminal)!;
-  expect(target.position).toEqual({ x: 5, y: 3 });
   expect(target.rotation).toBeCloseTo(rotation);
   const side = plenumConnectionSide(result.project, target);
   const half = ATTACHED_PLENUM_COLLAR_LENGTH_M / 2;
@@ -472,10 +477,21 @@ it("corrects collar entry on saved manual routes without rewriting their waypoin
       new Vector3(-Math.sin(source.rotation), 0, Math.cos(source.rotation)),
     ),
   ).toBeGreaterThan(0.99);
+  // Uscita dal collare del plenum: la direzione dipende dalla faccia di
+  // catalogo, non è sempre il retro.
+  const side = plenumConnectionSide(p, target);
+  const outward =
+    side === "top"
+      ? new Vector3(0, 1, 0)
+      : side === "bottom"
+        ? new Vector3(0, -1, 0)
+        : side === "left"
+          ? new Vector3(-Math.cos(target.rotation), 0, -Math.sin(target.rotation))
+          : side === "right"
+            ? new Vector3(Math.cos(target.rotation), 0, Math.sin(target.rotation))
+            : new Vector3(Math.sin(target.rotation), 0, -Math.cos(target.rotation));
   expect(
-    direction(route.at(-2)!, route.at(-1)!).dot(
-      new Vector3(Math.sin(target.rotation), 0, -Math.cos(target.rotation)),
-    ),
+    direction(route.at(-2)!, route.at(-1)!).dot(outward),
   ).toBeLessThan(-0.99);
   expect(JSON.stringify(duct.waypoints)).toBe(before);
 });

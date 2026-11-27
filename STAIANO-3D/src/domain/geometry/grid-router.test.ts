@@ -55,9 +55,10 @@ it("sale di quota sopra un ostacolo che occupa la corsia bassa", () => {
   });
   expect(path).not.toBeNull();
   expect(path![0].elevationM).toBeCloseTo(2.4, 6);
-  // Il raccordo a 45° smussa il vertice alto: basta superare l'ostacolo.
-  expect(Math.max(...path!.map((point) => point.elevationM))).toBeGreaterThan(
-    2.7,
+  // La quota esatta di sicurezza (2,55 + 0,08 + 0,01) è un livello valido:
+  // prima il bordo dell'intervallo veniva scartato e il percorso saliva a 2,8.
+  expect(Math.max(...path!.map((point) => point.elevationM))).toBeGreaterThanOrEqual(
+    2.64 - 1e-6,
   );
   for (const point of path!)
     if (point.x > 3.5 && point.x < 4.5)
