@@ -16,6 +16,9 @@ export function EasyfattXmlExport({
   const [customerCode, setCustomerCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // I metri dei flessibili sono una stima: di default non entrano nel
+  // preventivo Easyfatt, si aggiungono solo se richiesti.
+  const [omitDucts, setOmitDucts] = useState(true);
   async function exportXml() {
     if (!customer.trim() && !customerCode.trim()) {
       setError("Inserisci il codice cliente Easyfatt oppure il nome del cliente.");
@@ -31,6 +34,7 @@ export function EasyfattXmlExport({
         customer,
         date,
         customerCode,
+        { omitDucts },
       );
       const name =
         project.name.replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 100) ||
@@ -72,6 +76,14 @@ export function EasyfattXmlExport({
           placeholder="Nome o ragione sociale"
           onChange={(event) => setCustomer(event.target.value)}
         />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={omitDucts}
+          onChange={(event) => setOmitDucts(event.target.checked)}
+        />{" "}
+        Ometti i tubi flessibili
       </label>
       <button
         type="button"

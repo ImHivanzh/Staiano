@@ -57,6 +57,8 @@ type State = {
   snap: SnapOptions;
   showGrid: boolean;
   showDimensions: boolean;
+  /** Vista in trasparenza della pianta: il disegno lascia vedere la planimetria importata. */
+  planTransparency: boolean;
   presentation: boolean;
   /** `"beam"` apre la finestra già impostata sulla trave. */
   pillarDialog: boolean | "beam";
@@ -103,6 +105,7 @@ export const useProjectStore = create<State>((set, get) => ({
   },
   showGrid: true,
   showDimensions: true,
+  planTransparency: false,
   presentation: false,
   pillarDialog: false,
   installationPlanId: null,

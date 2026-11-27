@@ -28,6 +28,7 @@ const roundedQty = (value: number) => Number(value.toFixed(3));
 function materialsEasyfattRows(
   project: Project,
   mappings: EasyfattMappings = {},
+  omitDucts = false,
 ) {
   const dossier = buildDossier(project);
   const prices = new Map<string, number | null>();
@@ -125,7 +126,8 @@ function materialsEasyfattRows(
     }
   // Metri stimati dei flessibili: righe per ambiente, uso e diametro, così in
   // Danea si ordinano i metri senza ricostruirli dai percorsi.
-  for (const line of flexibleDuctMeterLines(project)) {
+  if (!omitDucts)
+    for (const line of flexibleDuctMeterLines(project)) {
     let group = rooms.get(line.roomName);
     if (!group) rooms.set(line.roomName, (group = new Map()));
     group.set(
@@ -226,9 +228,9 @@ const xmlText = (value: string) => value
 
 /** Easyfatt-XML creates a new quote; missing prices must be checked in Easyfatt.
  * `<Code>` è il codice articolo Easyfatt (associazione al magazzino), `<SupplierCode>` il codice fornitore. */
-export function materialsEasyfattXml(project: Project, mappings: EasyfattMappings, customer: string, date: string, customerCode = ""): string {
+export function materialsEasyfattXml(project: Project, mappings: EasyfattMappings, customer: string, date: string, customerCode = "", options: { omitDucts?: boolean } = {}): string {
   if ((!customer.trim() && !customerCode.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Indica cliente (nome o codice) e data del preventivo.");
-  const rows = materialsEasyfattRows(project, mappings).map(({ cells, supplierCode, unit }) => {
+  const rows = materialsEasyfattRows(project, mappings, options.omitDucts).map(({ cells, supplierCode, unit }) => {
     // Danea associa la riga al prodotto per <Code>, che è il codice articolo:
     // senza mappatura gestionale si usa lo stesso codice fornitore, altrimenti
     // l'import del preventivo non carica l'articolo. Il codice fornitore resta

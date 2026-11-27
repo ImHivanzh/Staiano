@@ -42,6 +42,7 @@ import {
   Drop,
   Export,
   Eye,
+  EyeSlash,
   Files,
   FileArrowDown,
   FileArrowUp,
@@ -208,6 +209,7 @@ export function Configurator() {
         setView: state.setView,
         showDimensions: state.showDimensions,
         showGrid: state.showGrid,
+        planTransparency: state.planTransparency,
         snap: state.snap,
         tool: state.tool,
         undo: state.undo,
@@ -1379,157 +1381,165 @@ export function Configurator() {
               <FilePlus aria-hidden="true" />
               Nuovo
             </button>
-            <details className="menu-progetto" name="workspace-menus">
+            <details
+              className="menu-progetto menu-file"
+              name="workspace-menus"
+            >
               <summary className="bottone">
                 <Files aria-hidden="true" /> File
               </summary>
               <div className="comandi-progetto">
-                <p className="nota">
-                  I progetti restano nel browser di questo dispositivo. Usa
-                  Esporta per backup o trasferimento.
-                </p>
-                {p && (
-                  <>
-                    <h2 className="titolo-menu">Progetto</h2>
-                    <button
-                      className="bottone"
-                      onClick={(event) => {
-                        void refreshProjects();
-                        setPage("settings");
-                        closeMenu(event);
-                      }}
-                    >
-                      <GearSix aria-hidden="true" />
-                      Impostazioni progetto e piani
-                    </button>
-                    <button
-                      className="bottone"
-                      title="Salva (Ctrl+S)"
-                      aria-label="Salva progetto"
-                      onClick={(event) => {
-                        void saveCurrent().catch(() => {});
-                        closeMenu(event);
-                      }}
-                    >
-                      <FloppyDisk aria-hidden="true" />
-                      Salva progetto
-                    </button>
-                    <button className="bottone" onClick={() => void saveAs()}>
-                      <FloppyDiskBack aria-hidden="true" />
-                      Salva con nome
-                    </button>
-                    <button
-                      className="bottone"
-                      onClick={() => {
-                        const name = window.prompt("Nome progetto", p.name);
-                        if (name?.trim())
-                          s.commit((p) => ({ ...p, name: name.trim() }));
-                      }}
-                    >
-                      <PencilSimple aria-hidden="true" />
-                      Rinomina progetto
-                    </button>
-                  </>
-                )}
-                <button
-                  className="bottone"
-                  onClick={(event) => {
-                    fileInput.current?.click();
-                    closeMenu(event);
-                  }}
-                >
-                  <FolderOpen aria-hidden="true" />
-                  Apri progetto
-                </button>
-                {p && (
-                  <>
-                    <button
-                      className="bottone"
-                      onClick={(event) => {
-                        try {
-                          exportProject(p);
+                <header className="file-head">
+                  <strong>File</strong>
+                  <span>Progetto, documenti ed esportazioni</span>
+                </header>
+
+                <section className="file-section">
+                  <h2 className="titolo-menu">Progetto</h2>
+                  {p && (
+                    <div className="file-primary">
+                      <button
+                        className="bottone pieno"
+                        title="Salva (Ctrl+S)"
+                        aria-label="Salva progetto"
+                        onClick={(event) => {
+                          void saveCurrent().catch(() => {});
                           closeMenu(event);
-                        } catch {
-                          s.setError(
-                            "Esportazione non riuscita. Verificare il progetto.",
-                          );
-                        }
+                        }}
+                      >
+                        <FloppyDisk aria-hidden="true" />
+                        Salva progetto
+                      </button>
+                      <button
+                        className="bottone chiara"
+                        onClick={() => void saveAs()}
+                      >
+                        <FloppyDiskBack aria-hidden="true" />
+                        Salva con nome
+                      </button>
+                    </div>
+                  )}
+                  <div className="file-list">
+                    <button
+                      className="bottone"
+                      onClick={(event) => {
+                        fileInput.current?.click();
+                        closeMenu(event);
                       }}
                     >
-                      <Export aria-hidden="true" />
-                      Esporta
+                      <FolderOpen aria-hidden="true" />
+                      Apri progetto
                     </button>
-                    <h2 className="titolo-menu">Documenti</h2>
-                    <label className="opzione-render-pdf">
-                      Documento{" "}
-                      <select
-                        aria-label="Tipo dossier"
-                        value={dossierVariant}
-                        disabled={pdfBusy}
-                        onChange={(e) =>
-                          setDossierVariant(
-                            e.target.value as "complete" | "summary",
-                          )
-                        }
-                      >
-                        <option value="complete">Dossier completo</option>
-                        <option value="summary">Dossier sintetico</option>
-                      </select>
-                    </label>
-                    <label className="opzione-render-pdf">
-                      <input
-                        type="checkbox"
-                        checked={dossierMonochrome}
-                        disabled={pdfBusy}
-                        onChange={(e) => setDossierMonochrome(e.target.checked)}
-                      />
-                      Stampa in bianco e nero
-                    </label>
-                    <label className="opzione-render-pdf">
-                      <input
-                        type="checkbox"
-                        checked={dossierPrices}
-                        disabled={pdfBusy}
-                        onChange={(e) => setDossierPrices(e.target.checked)}
-                      />
-                      Includi prezzi di listino
-                    </label>
-                    <p className="nota">
-                      Il dossier include sempre il render 3D.
-                    </p>
-                    <button
-                      className="bottone tenue piccolo"
-                      disabled={pdfBusy}
-                      onClick={() => void createPdf(false)}
-                    >
-                      <FilePdf aria-hidden="true" />{" "}
-                      {pdfBusy ? "Generazione PDF…" : "Dossier PDF"}
-                    </button>
-                    <button
-                      className="bottone tenue piccolo"
-                      disabled={pdfBusy}
-                      onClick={() => void createPdf(true)}
-                    >
-                      <Eye aria-hidden="true" />
-                      Anteprima PDF
-                    </button>
-                    <button
-                      className="bottone tenue piccolo"
-                      disabled={pdfBusy}
-                      onClick={() => void createMaterialsPdf()}
-                    >
-                      <FilePdf aria-hidden="true" /> Distinta materiali PDF ·
-                      per stanza
-                    </button>
-                    <button
-                      className="bottone tenue piccolo"
-                      onClick={() => setBillOpen(true)}
-                    >
-                      <Receipt aria-hidden="true" />
-                      Preventivo materiali
-                    </button>
-                    {pdfBusy && (
+                    {p && (
                       <>
+                        <button
+                          className="bottone"
+                          onClick={(event) => {
+                            try {
+                              exportProject(p);
+                              closeMenu(event);
+                            } catch {
+                              s.setError(
+                                "Esportazione non riuscita. Verificare il progetto.",
+                              );
+                            }
+                          }}
+                        >
+                          <Export aria-hidden="true" />
+                          Esporta copia del progetto
+                        </button>
+                        <button
+                          className="bottone"
+                          onClick={() => {
+                            const name = window.prompt("Nome progetto", p.name);
+                            if (name?.trim())
+                              s.commit((p) => ({ ...p, name: name.trim() }));
+                          }}
+                        >
+                          <PencilSimple aria-hidden="true" />
+                          Rinomina progetto
+                        </button>
+                        <button
+                          className="bottone"
+                          onClick={(event) => {
+                            void refreshProjects();
+                            setPage("settings");
+                            closeMenu(event);
+                          }}
+                        >
+                          <GearSix aria-hidden="true" />
+                          Impostazioni progetto e piani
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </section>
+
+                {p && (
+                  <section className="file-section">
+                    <h2 className="titolo-menu">Documenti</h2>
+                    <div className="file-options">
+                      <label className="opzione-render-pdf">
+                        Documento{" "}
+                        <select
+                          aria-label="Tipo dossier"
+                          value={dossierVariant}
+                          disabled={pdfBusy}
+                          onChange={(e) =>
+                            setDossierVariant(
+                              e.target.value as "complete" | "summary",
+                            )
+                          }
+                        >
+                          <option value="complete">Dossier completo</option>
+                          <option value="summary">Dossier sintetico</option>
+                        </select>
+                      </label>
+                      <div className="file-checks">
+                        <label className="opzione-render-pdf">
+                          <input
+                            type="checkbox"
+                            checked={dossierMonochrome}
+                            disabled={pdfBusy}
+                            onChange={(e) =>
+                              setDossierMonochrome(e.target.checked)
+                            }
+                          />
+                          Stampa in bianco e nero
+                        </label>
+                        <label className="opzione-render-pdf">
+                          <input
+                            type="checkbox"
+                            checked={dossierPrices}
+                            disabled={pdfBusy}
+                            onChange={(e) =>
+                              setDossierPrices(e.target.checked)
+                            }
+                          />
+                          Includi prezzi di listino
+                        </label>
+                      </div>
+                    </div>
+                    <div className="file-primary">
+                      <button
+                        className="bottone tenue"
+                        disabled={pdfBusy}
+                        onClick={() => void createPdf(false)}
+                      >
+                        <FilePdf aria-hidden="true" />{" "}
+                        {pdfBusy ? "Generazione PDF…" : "Dossier PDF"}
+                      </button>
+                      <button
+                        className="bottone chiara"
+                        disabled={pdfBusy}
+                        onClick={() => void createPdf(true)}
+                      >
+                        <Eye aria-hidden="true" />
+                        Anteprima PDF
+                      </button>
+                    </div>
+                    {pdfBusy && (
+                      <div className="file-progress">
                         <span role="status" className="nota">
                           {pdfProgress}
                         </span>
@@ -1539,61 +1549,92 @@ export function Configurator() {
                         >
                           Annulla documento
                         </button>
-                      </>
+                      </div>
                     )}
-                    <h2 className="titolo-menu">Esporta per altri programmi</h2>
-                    <button
-                      className="bottone tenue piccolo"
-                      disabled={pdfBusy}
-                      onClick={() => void exportMaterialsEasyfatt()}
-                    >
-                      <FileXls aria-hidden="true" /> Materiali per Danea
-                      Easyfatt · Excel
-                    </button>
-                    <EasyfattXmlExport project={p} disabled={pdfBusy} />
-                    <p className="nota">
-                      Easyfatt: importa le righe nel modello Excel del
-                      preventivo. Codici e prezzi non disponibili restano vuoti
-                      nel file; consulta il foglio “Da completare”.
-                    </p>
-                    <button
-                      className="bottone"
-                      disabled={skpBusy}
-                      aria-busy={skpBusy}
-                      title="Piano attivo: planimetria importata, muri, apparecchi e canali. Geometrie e colori di base in formato SketchUp."
-                      onClick={(event) => {
-                        closeMenu(event);
-                        void downloadSkp();
-                      }}
-                    >
-                      <Cube aria-hidden="true" />
-                      {skpBusy ? "Preparazione SKP…" : "Scarica modello SKP"}
-                    </button>
-                    <ArLink
-                      key={p.id}
-                      title="Casa in realtà aumentata (iPad/telefono)"
-                      request={async () =>
-                        (
-                          await import("@/services/render3d/ar-house")
-                        ).shareHouseAr(p)
-                      }
-                    />
-                    <button
-                      className="bottone tenue piccolo"
-                      disabled={sheetsBusy}
-                      onClick={() => void downloadTechnicalSheets()}
-                    >
-                      <FileArrowDown aria-hidden="true" />
-                      {sheetsBusy
-                        ? "Preparazione schede tecniche…"
-                        : "Scarica schede tecniche"}
-                    </button>
-                    {sheetsNotice && (
-                      <NotificationToast message={sheetsNotice} tone="info" />
-                    )}
-                  </>
+                    <div className="file-list">
+                      <button
+                        className="bottone"
+                        disabled={pdfBusy}
+                        onClick={() => void createMaterialsPdf()}
+                      >
+                        <FilePdf aria-hidden="true" />
+                        Distinta materiali PDF · per stanza
+                      </button>
+                      <button
+                        className="bottone"
+                        onClick={() => setBillOpen(true)}
+                      >
+                        <Receipt aria-hidden="true" />
+                        Preventivo materiali
+                      </button>
+                    </div>
+                  </section>
                 )}
-                <form action="/api/auth/logout" method="post">
+
+                {p && (
+                  <section className="file-section">
+                    <h2 className="titolo-menu">Per altri programmi</h2>
+                    <div className="file-list">
+                      <button
+                        className="bottone"
+                        disabled={pdfBusy}
+                        onClick={() => void exportMaterialsEasyfatt()}
+                      >
+                        <FileXls aria-hidden="true" />
+                        Materiali per Danea Easyfatt · Excel
+                      </button>
+                      <EasyfattXmlExport project={p} disabled={pdfBusy} />
+                      <button
+                        className="bottone"
+                        disabled={skpBusy}
+                        aria-busy={skpBusy}
+                        title="Piano attivo: planimetria importata, muri, apparecchi e canali. Geometrie e colori di base in formato SketchUp."
+                        onClick={(event) => {
+                          closeMenu(event);
+                          void downloadSkp();
+                        }}
+                      >
+                        <Cube aria-hidden="true" />
+                        {skpBusy ? "Preparazione SKP…" : "Scarica modello SKP"}
+                      </button>
+                      <ArLink
+                        key={p.id}
+                        title="Casa in realtà aumentata (iPad/telefono)"
+                        request={async () =>
+                          (
+                            await import("@/services/render3d/ar-house")
+                          ).shareHouseAr(p)
+                        }
+                      />
+                      <button
+                        className="bottone"
+                        disabled={sheetsBusy}
+                        onClick={() => void downloadTechnicalSheets()}
+                      >
+                        <FileArrowDown aria-hidden="true" />
+                        {sheetsBusy
+                          ? "Preparazione schede tecniche…"
+                          : "Scarica schede tecniche"}
+                      </button>
+                    </div>
+                    {sheetsNotice && (
+                      <NotificationToast
+                        message={sheetsNotice}
+                        tone="info"
+                      />
+                    )}
+                    <p className="file-foot">
+                      Il dossier include sempre il render 3D. I codici e i
+                      prezzi mancanti restano vuoti nei file per Danea.
+                    </p>
+                  </section>
+                )}
+
+                <form
+                  action="/api/auth/logout"
+                  method="post"
+                  className="file-logout"
+                >
                   <button
                     className="bottone tenue"
                     type="submit"
@@ -2381,6 +2422,26 @@ export function Configurator() {
                       Ibrida
                     </button>
                   </div>
+                  {s.view !== "3d" && (
+                    <button
+                      className={`bottone piccolo ${s.planTransparency ? "" : "tenue"}`}
+                      aria-label="Vista in trasparenza"
+                      aria-pressed={s.planTransparency}
+                      title="Vista in trasparenza: mostra la planimetria sotto il disegno"
+                      onClick={() =>
+                        useProjectStore.setState({
+                          planTransparency: !s.planTransparency,
+                        })
+                      }
+                    >
+                      {s.planTransparency ? (
+                        <EyeSlash aria-hidden="true" />
+                      ) : (
+                        <Eye aria-hidden="true" />
+                      )}
+                      Trasparenza
+                    </button>
+                  )}
                   {s.view !== "3d" && (
                     <button
                       className={`bottone piccolo ${showInspector ? "chiara" : "tenue"}`}

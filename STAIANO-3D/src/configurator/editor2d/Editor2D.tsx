@@ -39,7 +39,7 @@ import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { rotatePlenum180 } from "@/domain/geometry/rotate-device";
 import { translateSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
-import { ArrowsOut, ArrowsClockwise, Eye, EyeSlash, Minus, Plus } from "@phosphor-icons/react";
+import { ArrowsOut, ArrowsClockwise, Minus, Plus } from "@phosphor-icons/react";
 import {
   wallRun,
   wallRunMeasuredLength,
@@ -337,9 +337,8 @@ export function Editor2D({
   const svg = useRef<SVGSVGElement>(null),
     drag = useRef<Drag | null>(null);
   const [view, setView] = useState<View>({ x: -2, y: -2, w: 14, h: 10 });
-  // Vista in trasparenza: il disegno sbiadisce e resta leggibile la planimetria
-  // importata che sta sotto.
-  const [transparent, setTransparent] = useState(false);
+  // La trasparenza è un comando della toolbar superiore: qui si legge lo stato.
+  const transparent = useProjectStore((state) => state.planTransparency);
   // Strumento Gira: prima si preme, poi si clicca il plenum da ribaltare.
   const [turnPlenum, setTurnPlenum] = useState(false);
   const [anchor, setAnchor] = useState<Point | null>(null),
@@ -3072,15 +3071,6 @@ export function Editor2D({
           }}
         >
           <ArrowsClockwise />
-        </button>
-        <button
-          className="bottone piccolo"
-          aria-label="Vista in trasparenza"
-          aria-pressed={transparent}
-          title="Vista in trasparenza: mostra la planimetria sotto il disegno"
-          onClick={() => setTransparent((value) => !value)}
-        >
-          {transparent ? <EyeSlash /> : <Eye />}
         </button>
         <button
           className="bottone piccolo"

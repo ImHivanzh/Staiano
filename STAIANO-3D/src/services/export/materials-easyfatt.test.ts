@@ -533,6 +533,16 @@ it("esporta in Danea i metri stimati dei flessibili per ambiente", () => {
   const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
   expect(xml).toContain("TUBO FLESSIBILE MANDATA");
   expect(xml).toContain("<Um>ml</Um>");
+  const withoutDucts = materialsEasyfattXml(
+    project,
+    {},
+    "Rossi",
+    "2026-10-27",
+    "",
+    { omitDucts: true },
+  );
+  expect(withoutDucts).not.toContain("TUBO FLESSIBILE");
+  expect(withoutDucts).not.toContain("<Um>ml</Um>");
   const meters = [...xml.matchAll(/<Qty>([\d.]+)<\/Qty>/g)]
     .map((match) => Number(match[1]))
     .filter((value) => Number.isFinite(value));
