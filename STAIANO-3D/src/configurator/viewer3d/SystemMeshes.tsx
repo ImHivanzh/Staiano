@@ -9,9 +9,10 @@ import {
   plenumPortLocal,
   type PlenumConnectionSide,
   ATTACHED_PLENUM_COLLAR_LENGTH_M,
+  trapezoidalNeckForTerminal,
   withCatalogueBody,
 } from "@/domain/ducted/attached-plenums";
-import { trapezoidalNeckMm, isTrapezoidalPlenumFamily } from "@/domain/air-terminals/trapezoidal-plenum";
+import { isTrapezoidalPlenumFamily } from "@/domain/air-terminals/trapezoidal-plenum";
 import { trapezoidalPlenumPieces } from "./trapezoidal-plenum-shell";
 import { plenumTransitionGeometry } from "./plenum-transition";
 import { layoutFromMachineGeometry, portRotation, type PlenumLayout } from "./plenum-layout";
@@ -287,7 +288,7 @@ function PlenumMesh({
     return (
       <group>
         {terminal && isTrapezoidalPlenumFamily(terminal.family) && plenum.model && plenum.depthMm === (terminal.mounting === "ceiling" ? 149 : 240) && plenum.heightMm === (terminal.mounting === "ceiling" ? 240 : 149)
-          ? <TrapezoidalPlenumShell neckMm={trapezoidalNeckMm(terminal.heightMm)} plenum={plenum} mounting={terminal.mounting === "ceiling" ? "ceiling" : "wall"} ports={ports} green={green} selected={selected} />
+          ? <TrapezoidalPlenumShell neckMm={trapezoidalNeckForTerminal(terminal)} plenum={plenum} mounting={terminal.mounting === "ceiling" ? "ceiling" : "wall"} ports={ports} green={green} selected={selected} />
           : <AttachedPlenumShell plenum={plenum} ports={ports} green={green} selected={selected} inlet={inlet} />}
         {renderPorts.map((local, i) => {
           const side = local.side;

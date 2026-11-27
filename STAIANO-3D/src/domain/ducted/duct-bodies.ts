@@ -34,6 +34,23 @@ export function bodies(
   voidPartitions = false,
 ): Body[] {
   const result: Body[] = [];
+  // Stanze e aperture per piano/muro: muri e pannelli le riusano invece di rifiltrare il progetto.
+  const roomsByFloor = new Map<string, Project["rooms"]>();
+  const roomsOn = (floorId: string) => {
+    let rooms = roomsByFloor.get(floorId);
+    if (!rooms)
+      roomsByFloor.set(
+        floorId,
+        (rooms = project.rooms.filter((room) => room.floorId === floorId)),
+      );
+    return rooms;
+  };
+  const openingsByWall = new Map<string, Project["openings"]>();
+  for (const opening of project.openings) {
+    const list = openingsByWall.get(opening.wallId);
+    if (list) list.push(opening);
+    else openingsByWall.set(opening.wallId, [opening]);
+  }
   // Codici originali: `add` riscrive le etichette e il prefisso si accumulerebbe a ogni pannello.
   const codes = new Map(labels);
   const add = (
@@ -169,25 +186,23 @@ export function bodies(
   }
   // Stanze che costeggiano il muro intorno a un punto (il muro sta nello spazio fra i loro poligoni).
   const roomsNear = (wall: Project["walls"][number], mid: Point) =>
-    project.rooms.filter(
-      (room) =>
-        room.floorId === wall.floorId &&
-        room.polygon.some((a, i) => {
-          const b = room.polygon[(i + 1) % room.polygon.length];
-          const dx = b.x - a.x,
-            dy = b.y - a.y,
-            length2 = dx * dx + dy * dy;
-          const t = length2
-            ? Math.max(
-                0,
-                Math.min(1, ((mid.x - a.x) * dx + (mid.y - a.y) * dy) / length2),
-              )
-            : 0;
-          return (
-            Math.hypot(a.x + dx * t - mid.x, a.y + dy * t - mid.y) <
-            wall.thickness / 2 + 0.15
-          );
-        }),
+    roomsOn(wall.floorId).filter((room) =>
+      room.polygon.some((a, i) => {
+        const b = room.polygon[(i + 1) % room.polygon.length];
+        const dx = b.x - a.x,
+          dy = b.y - a.y,
+          length2 = dx * dx + dy * dy;
+        const t = length2
+          ? Math.max(
+              0,
+              Math.min(1, ((mid.x - a.x) * dx + (mid.y - a.y) * dy) / length2),
+            )
+          : 0;
+        return (
+          Math.hypot(a.x + dx * t - mid.x, a.y + dy * t - mid.y) <
+          wall.thickness / 2 + 0.15
+        );
+      }),
     );
   // I muri non hanno codice: li nomina la stanza che li costeggia.
   const wallRooms = (wall: Project["walls"][number]) => {
@@ -199,15 +214,16 @@ export function bodies(
   };
   const wallBody = (
     wall: Project["walls"][number],
-    openings = project.openings,
+    openings = openingsByWall.get(wall.id) ?? [],
   ) => {
     const dx = wall.end.x - wall.start.x,
       dy = wall.end.y - wall.start.y,
       length = Math.hypot(dx, dy);
     if (!length) return;
+    const rooms = roomsOn(wall.floorId);
     const height = architecturalWallHeight(
       wall,
-      project.rooms,
+      rooms,
       project.projectSettings.defaultHeightM,
     );
     for (const panel of wallPanels(
@@ -223,7 +239,9 @@ export function bodies(
       });
       const falseCeilings = ceilings
         .map((room) => room.ceilingHeightM)
-        .filter((value): value is number => value !== null && value !== undefined);
+        .filter(
+          (value): value is number => value !== null && value !== undefined,
+        );
       const top =
         voidPartitions && ceilings.length >= 2 && falseCeilings.length
           ? Math.min(panel.top, ...falseCeilings)
@@ -278,7 +296,7 @@ export function bodies(
               ? wall.height
               : liningHeight(
                   wall,
-                  project.rooms,
+                  roomsOn(wall.floorId),
                   cavity.roomId,
                   project.projectSettings.defaultHeightM,
                 ),
@@ -297,9 +315,10 @@ export function bodies(
           length;
         wallBody(
           copy,
-          project.openings.map((o) =>
-            o.wallId === wall.id ? { ...o, offsetM: o.offsetM - shift } : o,
-          ),
+          (openingsByWall.get(wall.id) ?? []).map((o) => ({
+            ...o,
+            offsetM: o.offsetM - shift,
+          })),
         );
       }
       for (const end of ["start", "end"] as const)
@@ -310,7 +329,7 @@ export function bodies(
               thickness: 0.0125,
               height: liningHeight(
                 wall,
-                project.rooms,
+                roomsOn(wall.floorId),
                 cavity.roomId,
                 project.projectSettings.defaultHeightM,
               ),
@@ -329,12 +348,25 @@ export const SOFT_HOSE_CONTACT_M = 0.015;
 
 /** Exact segment-to-box distance: minimise each quadratic interval between face crossings. */
 export function segmentBodyDistance(a: Vector3, b: Vector3, body: Body) {
-  const { half } = body;
-  const local = (p: Vector3) =>
-    body.axes.map((axis) => axis.dot(p.clone().sub(body.center)));
-  const start = local(a),
-    end = local(b),
-    d = end.map((v, i) => v - start[i]),
+  const { half, axes, center } = body;
+  // Assi × (punto − centro) senza allocare un vettore per asse e per estremo.
+  const ax = a.x - center.x,
+    ay = a.y - center.y,
+    az = a.z - center.z,
+    bx = b.x - center.x,
+    by = b.y - center.y,
+    bz = b.z - center.z,
+    start = [
+      axes[0].x * ax + axes[0].y * ay + axes[0].z * az,
+      axes[1].x * ax + axes[1].y * ay + axes[1].z * az,
+      axes[2].x * ax + axes[2].y * ay + axes[2].z * az,
+    ],
+    end = [
+      axes[0].x * bx + axes[0].y * by + axes[0].z * bz,
+      axes[1].x * bx + axes[1].y * by + axes[1].z * bz,
+      axes[2].x * bx + axes[2].y * by + axes[2].z * bz,
+    ],
+    d = [end[0] - start[0], end[1] - start[1], end[2] - start[2]],
     cuts = [0, 1];
   for (let i = 0; i < 3; i++)
     if (Math.abs(d[i]) > 1e-12)
@@ -343,11 +375,16 @@ export function segmentBodyDistance(a: Vector3, b: Vector3, body: Body) {
         if (t > 0 && t < 1) cuts.push(t);
       }
   cuts.sort((a, b) => a - b);
-  const distance = (t: number) =>
-    start.reduce(
-      (sum, v, i) => sum + Math.max(0, Math.abs(v + d[i] * t) - half[i]) ** 2,
-      0,
+  const distance = (t: number) => {
+    const v0 = start[0] + d[0] * t,
+      v1 = start[1] + d[1] * t,
+      v2 = start[2] + d[2] * t;
+    return (
+      Math.max(0, Math.abs(v0) - half[0]) ** 2 +
+      Math.max(0, Math.abs(v1) - half[1]) ** 2 +
+      Math.max(0, Math.abs(v2) - half[2]) ** 2
     );
+  };
   let best = Infinity;
   for (let j = 1; j < cuts.length; j++) {
     const lo = cuts[j - 1],

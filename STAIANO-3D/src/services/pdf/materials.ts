@@ -9,8 +9,10 @@ const safe = (value: string) =>
     .replace(/\r?\n/g, " / ")
     .replace(/[—–]/g, "-")
     .replace(/[^\u0020-\u007e\u00a0-\u00ff\u20ac]/g, "?");
-const number = (value: number) =>
-  new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(value);
+const numberFormatter = new Intl.NumberFormat("it-IT", {
+  maximumFractionDigits: 2,
+});
+const number = (value: number) => numberFormatter.format(value);
 const quantity = (
   row: Pick<MaterialRow, "quantity" | "unit" | "pieces" | "pieceUnit">,
 ) =>

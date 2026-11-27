@@ -47,6 +47,7 @@
 .selection strong {
   display: block;
   margin-top: 5px;
+  overflow-wrap: anywhere;
   font-size: 18px;
 }
 .selection p {

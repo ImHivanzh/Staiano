@@ -1,4 +1,4 @@
-import type { Point, Project } from "@/schemas/project";
+import type { Point, Project, Room } from "@/schemas/project";
 import { footprintCorners } from "./footprint";
 import {
   distance,
@@ -8,13 +8,19 @@ import {
   projection,
   samePoint,
 } from "./primitives";
+import { planPath } from "./grid-router";
 
 /** Partition walls belong to the building; routing through the exterior does not. */
+const routingPolygonsCache = new WeakMap<Project, Map<string, Point[][]>>();
 export function floorRoutingPolygons(
   project: Project,
   floorId: string,
 ): Point[][] {
-  return [
+  let perFloor = routingPolygonsCache.get(project);
+  if (!perFloor) routingPolygonsCache.set(project, (perFloor = new Map()));
+  const cached = perFloor.get(floorId);
+  if (cached) return cached;
+  const polygons = [
     ...project.rooms
       .filter((r) => r.floorId === floorId && r.geometryStatus === "closed")
       .map((r) => r.polygon),
@@ -29,6 +35,10 @@ export function floorRoutingPolygons(
         ),
       ),
   ];
+  // L'array deve restare lo stesso oggetto: griglia e visibilità sono in cache
+  // per identità, e ricostruirlo a ogni chiamata annullava il risparmio.
+  perFloor.set(floorId, polygons);
+  return polygons;
 }
 
 export function nearestIndoorPoint(
@@ -71,7 +81,7 @@ function polygonBounds(polygon: Point[]): Bounds {
   return bounds;
 }
 
-function floorBounds(polygons: Point[][]) {
+export function floorBounds(polygons: Point[][]) {
   let bounds = boundsCache.get(polygons);
   if (!bounds) {
     bounds = new Map(
@@ -100,21 +110,132 @@ function touchesBounds(a: Point, b: Point, bounds: Bounds) {
   );
 }
 
+/**
+ * Indice spaziale dei poligoni del piano. `segmentInsideFloor` viene chiamata
+ * migliaia di volte per ogni percorso: senza indice ogni controllo tocca tutti
+ * i poligoni, ed era la voce più cara del calcolo dei canali.
+ */
+const INDEX_CELL_M = 2;
+
+type PolygonIndex = {
+  cell: number;
+  minX: number;
+  minY: number;
+  cols: number;
+  rows: number;
+  buckets: number[][];
+  /** Deduplica dei poligoni già visitati in una ricerca. */
+  stamp: Uint32Array;
+  current: number;
+};
+
+const polygonIndexCache = new WeakMap<Point[][], PolygonIndex>();
+
+function polygonIndex(polygons: Point[][], bounds: Map<Point[], Bounds>) {
+  const cached = polygonIndexCache.get(polygons);
+  if (cached) return cached;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const polygon of polygons) {
+    const box = bounds.get(polygon)!;
+    minX = Math.min(minX, box.minX);
+    minY = Math.min(minY, box.minY);
+    maxX = Math.max(maxX, box.maxX);
+    maxY = Math.max(maxY, box.maxY);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = minY = 0;
+    maxX = maxY = 1;
+  }
+  const cell = INDEX_CELL_M;
+  const cols = Math.max(1, Math.ceil((maxX - minX) / cell) + 1);
+  const rows = Math.max(1, Math.ceil((maxY - minY) / cell) + 1);
+  const buckets: number[][] = Array.from({ length: cols * rows }, () => []);
+  polygons.forEach((polygon, index) => {
+    const box = bounds.get(polygon)!;
+    const fromX = Math.max(0, Math.floor((box.minX - minX) / cell));
+    const toX = Math.min(cols - 1, Math.floor((box.maxX - minX) / cell));
+    const fromY = Math.max(0, Math.floor((box.minY - minY) / cell));
+    const toY = Math.min(rows - 1, Math.floor((box.maxY - minY) / cell));
+    for (let iy = fromY; iy <= toY; iy++)
+      for (let ix = fromX; ix <= toX; ix++) buckets[iy * cols + ix].push(index);
+  });
+  const index: PolygonIndex = {
+    cell,
+    minX,
+    minY,
+    cols,
+    rows,
+    buckets,
+    stamp: new Uint32Array(polygons.length),
+    current: 0,
+  };
+  polygonIndexCache.set(polygons, index);
+  return index;
+}
+
+/**
+ * Visita i poligoni il cui riquadro può toccare la tratta `a`-`b`: è un
+ * sovrainsieme esatto di quelli che possono contribuire a un taglio o contenere
+ * un punto, quindi il risultato non cambia.
+ */
+function eachPolygonNear(
+  index: PolygonIndex,
+  polygons: Point[][],
+  a: Point,
+  b: Point,
+  visit: (polygon: Point[]) => boolean | void,
+) {
+  const { cell, minX, minY, cols, rows, buckets, stamp } = index;
+  const tag = ++index.current;
+  // Il clamp va fatto da entrambi i lati: un punto esattamente sul bordo
+  // dell'indice dà un indice di cella -1 (errore di virgola mobile) e con il
+  // clamp su un solo lato l'intervallo si svuotava, perdendo il poligono.
+  const cellX = (x: number) =>
+    Math.max(0, Math.min(cols - 1, Math.floor((x - minX) / cell)));
+  const cellY = (y: number) =>
+    Math.max(0, Math.min(rows - 1, Math.floor((y - minY) / cell)));
+  const fromX = cellX(Math.min(a.x, b.x));
+  const toX = cellX(Math.max(a.x, b.x));
+  const fromY = cellY(Math.min(a.y, b.y));
+  const toY = cellY(Math.max(a.y, b.y));
+  for (let iy = fromY; iy <= toY; iy++)
+    for (let ix = fromX; ix <= toX; ix++) {
+      const bucket = buckets[iy * cols + ix];
+      for (let k = 0; k < bucket.length; k++) {
+        const slot = bucket[k];
+        if (stamp[slot] === tag) continue;
+        stamp[slot] = tag;
+        if (visit(polygons[slot])) return true;
+      }
+    }
+  return false;
+}
+
 function insideFloor(
   p: Point,
   polygons: Point[][],
   bounds = floorBounds(polygons),
 ): boolean {
-  return polygons.some((polygon) => {
-    const box = bounds.get(polygon)!;
-    return (
-      insideBounds(p, box) &&
-      (pointInPolygon(p, polygon) ||
-        polygon.some((q, i) =>
-          onSegment(p, q, polygon[(i + 1) % polygon.length]),
-        ))
-    );
-  });
+  if (!polygons.length) return false;
+  return eachPolygonNear(
+    polygonIndex(polygons, bounds),
+    polygons,
+    p,
+    p,
+    (polygon) => {
+      const box = bounds.get(polygon)!;
+      return (
+        insideBounds(p, box) &&
+        (pointInPolygon(p, polygon) ||
+          polygon.some((q, i) =>
+            onSegment(p, q, polygon[(i + 1) % polygon.length]),
+          ))
+      );
+    },
+  );
 }
 
 export function segmentInsideFloor(
@@ -128,19 +249,25 @@ export function segmentInsideFloor(
   const length = distance(a, b);
   if (length < 1e-7) return true;
   const cuts = [0, 1];
-  for (const polygon of polygons) {
-    if (!touchesBounds(a, b, bounds.get(polygon)!)) continue;
-    for (let i = 0; i < polygon.length; i++) {
-      const c = polygon[i],
-        d = polygon[(i + 1) % polygon.length];
-      const hit = lineIntersection(a, b, c, d);
-      if (hit && onSegment(hit, a, b) && onSegment(hit, c, d))
-        cuts.push(distance(a, hit) / length);
-      // Collinear edges must also split coverage, including gaps between rooms.
-      for (const p of [c, d])
-        if (onSegment(p, a, b)) cuts.push(distance(a, p) / length);
-    }
-  }
+  eachPolygonNear(
+    polygonIndex(polygons, bounds),
+    polygons,
+    a,
+    b,
+    (polygon) => {
+      if (!touchesBounds(a, b, bounds.get(polygon)!)) return;
+      for (let i = 0; i < polygon.length; i++) {
+        const c = polygon[i],
+          d = polygon[(i + 1) % polygon.length];
+        const hit = lineIntersection(a, b, c, d);
+        if (hit && onSegment(hit, a, b) && onSegment(hit, c, d))
+          cuts.push(distance(a, hit) / length);
+        // Collinear edges must also split coverage, including gaps between rooms.
+        for (const p of [c, d])
+          if (onSegment(p, a, b)) cuts.push(distance(a, p) / length);
+      }
+    },
+  );
   cuts.sort((x, y) => x - y);
   return cuts.slice(1).every((t, i) => {
     const middle = (t + cuts[i]) / 2;
@@ -149,6 +276,32 @@ export function segmentInsideFloor(
       y: a.y + (b.y - a.y) * middle,
     });
   });
+}
+
+const roomPolygonsCache = new WeakMap<Project, Map<string, Point[][]>>();
+function roomRoutingPolygons(project: Project, room: Room): Point[][] {
+  let perRoom = roomPolygonsCache.get(project);
+  if (!perRoom) roomPolygonsCache.set(project, (perRoom = new Map()));
+  const cached = perRoom.get(room.id);
+  if (cached) return cached;
+  const polygons = [
+    room.polygon,
+    ...project.walls
+      .filter((wall) => room.wallIds.includes(wall.id))
+      .map((wall) =>
+        footprintCorners(
+          {
+            x: (wall.start.x + wall.end.x) / 2,
+            y: (wall.start.y + wall.end.y) / 2,
+          },
+          distance(wall.start, wall.end),
+          wall.thickness,
+          Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x),
+        ),
+      ),
+  ];
+  perRoom.set(room.id, polygons);
+  return polygons;
 }
 
 /** Try orthogonal elbows first; use a visibility path around concave boundaries. */
@@ -176,22 +329,7 @@ export function indoorRoute(
       ),
   );
   polygons ??= room
-    ? [
-        room.polygon,
-        ...project.walls
-          .filter((wall) => room.wallIds.includes(wall.id))
-          .map((wall) =>
-            footprintCorners(
-              {
-                x: (wall.start.x + wall.end.x) / 2,
-                y: (wall.start.y + wall.end.y) / 2,
-              },
-              distance(wall.start, wall.end),
-              wall.thickness,
-              Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x),
-            ),
-          ),
-      ]
+    ? roomRoutingPolygons(project, room)
     : floorRoutingPolygons(project, floorId);
   // Partially drawn plans leave no walkable polygon: keep devices connectable.
   const direct = () => (samePoint(start, end) ? [start] : [start, end]);
@@ -215,34 +353,11 @@ export function indoorRoute(
         (p, i, all) => i === 0 || !samePoint(p, all[i - 1]),
       );
   }
-  const nodes = [start, end, ...polygons.flat()];
-  const costs = nodes.map(() => Infinity),
-    previous = nodes.map(() => -1),
-    visited = new Set<number>();
-  costs[0] = 0;
-  while (visited.size < nodes.length) {
-    let current = -1;
-    for (let i = 0; i < nodes.length; i++)
-      if (!visited.has(i) && (current < 0 || costs[i] < costs[current]))
-        current = i;
-    if (current < 0 || !Number.isFinite(costs[current])) return direct();
-    if (current === 1) {
-      const path: Point[] = [];
-      for (let i = 1; i >= 0; i = previous[i]) path.unshift(nodes[i]);
-      return path;
-    }
-    visited.add(current);
-    for (let i = 0; i < nodes.length; i++) {
-      const cost = costs[current] + distance(nodes[current], nodes[i]);
-      if (
-        !visited.has(i) &&
-        cost < costs[i] &&
-        segmentInsideFloor(nodes[current], nodes[i], polygons)
-      ) {
-        costs[i] = cost;
-        previous[i] = current;
-      }
-    }
-  }
+  // A* sulla griglia del piano: qualche millisecondo anche su piante grandi,
+  // dove il grafo di visibilità completo impiegava secondi per ogni coppia.
+  const gridPath = planPath(polygons, start, end, {
+    inside: (a, b) => segmentInsideFloor(a, b, polygons),
+  });
+  if (gridPath) return gridPath;
   return direct();
 }

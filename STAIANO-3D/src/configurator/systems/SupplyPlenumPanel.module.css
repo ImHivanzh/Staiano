@@ -13,6 +13,9 @@
 .heading > svg {
   color: var(--tinta);
 }
+.heading > div {
+  min-width: 0;
+}
 .heading h3 {
   margin: 0;
   font-size: 17px;
@@ -48,8 +51,12 @@
   color: var(--testo-tenue);
   font-size: 11px;
 }
+.metrics > div {
+  min-width: 0;
+}
 .metrics dd {
   margin: 5px 0 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: 14px;
 }
@@ -130,6 +137,7 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 .panel > .actions {

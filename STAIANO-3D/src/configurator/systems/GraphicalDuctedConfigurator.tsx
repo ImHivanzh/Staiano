@@ -351,36 +351,43 @@ export function GraphicalDuctedConfigurator({
         hydronicSystems: [],
         equipmentDrafts: [],
       };
-  // Canali sul piano, disegnati a doppia linea come in officina.
-  const planDucts = (project.ducts ?? []).flatMap((duct) => {
-    const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
-    if (!plenum || plenum.floorId !== room.floorId) return [];
-    const route = ductRoute(project, duct);
-    const curve =
-      duct.kind === "flexible"
-        ? flexibleDuctCurve(
-            route,
-            duct.diameterMm ?? 160,
-            duct.flexibleProductId,
-          )?.curve
-        : null;
-    const points =
-      duct.kind === "flexible"
-        ? curve
-          ? curve
-              .getSpacedPoints(Math.max(24, Math.ceil(curve.getLength() * 30)))
-              .map((p) => ({ x: p.x, y: p.z, elevationM: p.y }))
-          : route
-        : route;
-    if (points.length < 2) return [];
-    return [
-      {
-        duct,
-        points,
-        widthM: (duct.widthMm ?? duct.diameterMm ?? 100) / 1000,
-      },
-    ];
-  });
+  // Canali sul piano, disegnati a doppia linea come in officina. Il percorso
+  // dei flessibili costa: si calcola una volta per progetto, non a ogni render.
+  const planDucts = useMemo(
+    () =>
+      (project.ducts ?? []).flatMap((duct) => {
+        const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
+        if (!plenum || plenum.floorId !== room.floorId) return [];
+        const route = ductRoute(project, duct);
+        const curve =
+          duct.kind === "flexible"
+            ? flexibleDuctCurve(
+                route,
+                duct.diameterMm ?? 160,
+                duct.flexibleProductId,
+              )?.curve
+            : null;
+        const points =
+          duct.kind === "flexible"
+            ? curve
+              ? curve
+                  .getSpacedPoints(
+                    Math.max(16, Math.ceil(curve.getLength() * 12)),
+                  )
+                  .map((p) => ({ x: p.x, y: p.z, elevationM: p.y }))
+              : route
+            : route;
+        if (points.length < 2) return [];
+        return [
+          {
+            duct,
+            points,
+            widthM: (duct.widthMm ?? duct.diameterMm ?? 100) / 1000,
+          },
+        ];
+      }),
+    [project, room.floorId],
+  );
   const instruction =
     mode === "duct"
       ? ductAnchor

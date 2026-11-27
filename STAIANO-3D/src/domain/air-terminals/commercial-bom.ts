@@ -490,6 +490,35 @@ export function resolveTerminalAccessorySpecification(
   const matches = matchingAccessorySpecifications(terminal, catalog);
   return matches.length === 1 ? matches[0] : null;
 }
+
+/**
+ * Accoppiamento diffusore/plenum da verificare.
+ *
+ * Per i diffusori lineari la scheda pubblica il collo H del plenum e la
+ * larghezza trasversale A del diffusore; la regola di serie è H = A + 5
+ * (60→65, 70→75, 100→105, 120→125, 140→145). La sola eccezione è la 3F-FB,
+ * dove la scheda dà H 165 contro A 170: il collo risulta 5 mm più stretto
+ * della faccia che deve ricevere. Il valore pubblicato resta quello della
+ * scheda (non si corregge a stima); qui si rende esplicito il disallineamento.
+ */
+export function cataloguePlenumFitIssue(
+  terminal: InstalledTerminal,
+  catalog: EcoclimaPriceCatalog = ecoclimaPriceCatalog,
+): string | null {
+  const spec = resolveTerminalAccessorySpecification(terminal, catalog)?.plenum;
+  const family = airTerminalFamilyAtVersion(
+    terminal.family,
+    terminal.catalogVersion,
+  );
+  // Solo i lineari hanno la sezione trasversale nel catalogo: per gli altri la
+  // faccia del terminale è già widthMm/heightMm e il confronto non serve.
+  if (!spec?.widthMm || !family?.isLinearPerMeter) return null;
+  const variant = family.variants.find(
+    (item) => item.id === terminal.productId,
+  );
+  if (!variant?.widthMm || spec.widthMm >= variant.widthMm) return null;
+  return `Plenum ${spec.widthMm} mm più stretto del diffusore ${variant.widthMm} mm: la scheda pubblica questo accoppiamento, da confermare con Ecoclima.`;
+}
 /**
  * Plenum alla creazione: se il catalogo ne pubblica più d'uno per la stessa misura
  * (stacco superiore o laterale, es. EBLS 400x200) si parte dal primo; lo stacco si

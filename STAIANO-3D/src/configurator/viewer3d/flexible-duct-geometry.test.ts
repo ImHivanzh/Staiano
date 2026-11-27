@@ -15,10 +15,10 @@ it.each([0, 13, 25])(
     const positions = (shape.liner ?? shape.foil).getAttribute("position");
     for (const [point, offset] of [
       [start, 0],
-      [end, positions.count - 25],
+      [end, positions.count - (shape.radial + 1)],
     ] as const) {
       const centre = new THREE.Vector3();
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < shape.radial; i++) {
         const vertex = new THREE.Vector3().fromBufferAttribute(
           positions,
           offset + i,
@@ -29,7 +29,9 @@ it.each([0, 13, 25])(
         ).toBeCloseTo(0, 6);
         centre.add(vertex);
       }
-      expect(centre.divideScalar(24).distanceTo(point)).toBeLessThan(1e-6);
+      expect(centre.divideScalar(shape.radial).distanceTo(point)).toBeLessThan(
+        1e-6,
+      );
     }
     expect(shape.innerRadius).toBe(0.08);
     expect(shape.ends).toHaveLength(insulation > 0 ? 2 : 0);
@@ -67,4 +69,21 @@ it("rejects invalid dimensions and has a non-flat, tileable foil map", () => {
   expect(new Set(texture.image.data).size).toBeGreaterThan(50);
   expect(texture.wrapS).toBe(THREE.RepeatWrapping);
   texture.dispose();
+});
+
+it("la mesh resta leggera: 5 m di Ø160 sotto i 5.000 vertici, export sotto 1.000", () => {
+  const curve = new THREE.LineCurve3(
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(5, 0, 0),
+  );
+  const view = flexibleDuctGeometry(curve, 160, 0);
+  expect(view.foil.getAttribute("position").count).toBeLessThan(5000);
+  const exported = flexibleDuctGeometry(curve, 160, 25, true);
+  expect(exported.foil.getAttribute("position").count).toBeLessThan(1000);
+  expect(exported.liner).toBeNull();
+  for (const shape of [view, exported]) {
+    shape.foil.dispose();
+    shape.liner?.dispose();
+    shape.ends.forEach((end) => end.dispose());
+  }
 });

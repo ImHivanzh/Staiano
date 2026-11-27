@@ -105,6 +105,7 @@ function ModelScene({
               project={project}
               activeFloorId={floorId}
               animated={false}
+              simplified
             />
           </group>
         </group>

@@ -38,7 +38,11 @@ import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { translateSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import { ArrowsOut, Minus, Plus } from "@phosphor-icons/react";
-import { wallRun, wallRunMeasuredLength } from "@/domain/geometry/wall-runs";
+import {
+  wallRun,
+  wallRunMeasuredLength,
+  type WallRun,
+} from "@/domain/geometry/wall-runs";
 import { snapTerminalPose } from "@/domain/geometry/terminal-snap";
 import { linearRunMembers } from "@/domain/air-terminals/linear-run";
 import {
@@ -51,6 +55,7 @@ import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
 import { ductScenePaths, findDuctCollisions } from "@/domain/ducted/collisions";
 import { fanCoilAirSystem } from "@/domain/fan-coils/air";
 import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
+import { terminalUpdateAlert } from "../terminal-update-alert";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 import { refrigerantRoute } from "@/domain/air-conditioning/outdoor";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
@@ -80,6 +85,36 @@ function readableLabel(rotation: number, centerY: number) {
 /** Corpo carattere che tiene le 4 righe di portata dentro il box della macchina. */
 function airflowFontSize(u: number, widthMm: number, depthMm: number) {
   return Math.min(u * 11, widthMm / 14000, depthMm / 5200);
+}
+type DuctLine = { valid: boolean; points: Point[] };
+/** Polilinea di pianta di ogni canale: curve e campionamento una volta per progetto. */
+function ductPolylines(project: Project): Map<string, DuctLine> {
+  return new Map(
+    (project.ducts ?? []).map((duct) => {
+      const route = ductRoute(project, duct);
+      const curve =
+        duct.kind === "flexible"
+          ? flexibleDuctCurve(
+              route,
+              duct.diameterMm ?? 160,
+              duct.flexibleProductId,
+            )?.curve
+          : undefined;
+      return [
+        duct.id,
+        {
+          valid: duct.kind !== "flexible" || !!curve,
+          points: curve
+            ? curve
+                .getSpacedPoints(
+                  Math.max(16, Math.ceil(curve.getLength() * 12)),
+                )
+                .map((point) => ({ x: point.x, y: point.z }))
+            : route,
+        },
+      ] as const;
+    }),
+  );
 }
 /** Portata della macchina canalizzata e residuo da coprire, separati per mandata e ripresa. */
 function MachineAirflowText({
@@ -223,6 +258,10 @@ export function Editor2D({
         ? findDuctCollisions(project, ductScenePaths(project, activeFloorId))
         : new Map(),
     [editingFlexible, project, activeFloorId],
+  );
+  const ductLines = useMemo<Map<string, DuctLine>>(
+    () => (project ? ductPolylines(project) : new Map()),
+    [project],
   );
   const tool =
     placement || (configuration && !configuration.allowDrawing)
@@ -430,6 +469,19 @@ export function Editor2D({
     project?.airTerminals,
     project?.hvacSystems,
   ]);
+  // Quote dei muri: wallRun è O(muri²) per chiamata, quindi si calcola una
+  // volta per progetto e non a ogni render (cioè a ogni movimento del mouse).
+  const wallMeasures = useMemo(() => {
+    const map = new Map<string, { run: WallRun | null; value: number }>();
+    if (!project || !showDimensions) return map;
+    for (const wall of project.walls)
+      if (wall.floorId === activeFloorId)
+        map.set(wall.id, {
+          run: wall.curveId ? null : wallRun(project, wall.id),
+          value: wallRunMeasuredLength(project, wall.id, "internal"),
+        });
+    return map;
+  }, [project, activeFloorId, showDimensions]);
   const u = Math.max(view.w / size.width, view.h / size.height);
   const fitRef = useRef(fit);
   useEffect(() => {
@@ -759,7 +811,10 @@ export function Editor2D({
       }
       return;
     }
-    setCursor(target(e));
+    // Con lo strumento selezione il cursore non si disegna: aggiornarlo
+    // ridisegnerebbe l'intera pianta a ogni movimento del mouse.
+    if (tool !== "select") setCursor(target(e));
+    else pointer.current = world(e.clientX, e.clientY);
   }
   function onUp(e: React.PointerEvent<SVGSVGElement>) {
     const d = drag.current;
@@ -1390,7 +1445,7 @@ export function Editor2D({
             chosen = selection.some((s) => s.id === w.id);
           const x = (a.x + b.x) / 2,
             y = (a.y + b.y) / 2;
-          const run = project && !w.curveId ? wallRun(project, w.id) : null;
+          const measure = wallMeasures.get(w.id);
           let quota: { x: number; y: number; value: number } | null = null;
           if (showDimensions) {
             const members = w.curveId ? curveGroups.get(w.curveId) : undefined;
@@ -1405,15 +1460,15 @@ export function Editor2D({
                   ),
                 };
             } else if (
-              run &&
-              run.walls[0].id === w.id &&
+              measure?.run &&
+              measure.run.walls[0].id === w.id &&
               project &&
               // I divisori interni attraversano le stanze: la quota coprirebbe
               // etichette e apparecchi, quindi compare solo con il muro selezionato.
               (w.type !== "INTERNO" || chosen)
             ) {
-              const from = previewPoint(run.start),
-                to = previewPoint(run.end);
+              const from = previewPoint(measure.run.start),
+                to = previewPoint(measure.run.end);
               // La quota sta sul lato esterno del muro: su un muro verticale
               // il testo orizzontale finirebbe sotto lo spessore del muro.
               const length = distance(from, to) || 1;
@@ -1424,13 +1479,13 @@ export function Editor2D({
               if ((mx - planCenter.x) * nx + (my - planCenter.y) * ny < 0)
                 [nx, ny] = [-nx, -ny];
               const offset =
-                Math.max(...run.walls.map((item) => item.thickness)) / 2 +
+                Math.max(...measure.run.walls.map((item) => item.thickness)) / 2 +
                 u * 10 +
                 Math.abs(nx) * u * 22;
               quota = {
                 x: mx + nx * offset,
                 y: my + ny * offset + (ny > 0 ? u * 9 : 0),
-                value: wallRunMeasuredLength(project, w.id, "internal"),
+                value: measure.value,
               };
             }
           }
@@ -1633,31 +1688,16 @@ export function Editor2D({
             ),
           )
           .map((d) => {
-            const raw = ductRoute(project, d);
-            const curve =
-              d.kind === "flexible"
-                ? flexibleDuctCurve(
-                    raw,
-                    d.diameterMm ?? 160,
-                    d.flexibleProductId,
-                  )?.curve
-                : null;
-            const route =
-              d.kind === "flexible"
-                ? curve
-                  ? curve
-                      .getSpacedPoints(
-                        Math.max(24, Math.ceil(curve.getLength() * 30)),
-                      )
-                      .map((p) => ({ x: p.x, y: p.z }))
-                  : raw
-                : raw;
+            const line = ductLines.get(d.id);
+            if (!line) return null;
             return (
               <polyline
                 key={d.id}
-                points={route.map((p) => `${p.x},${p.y}`).join(" ")}
+                points={line.points
+                  .map((point) => `${point.x},${point.y}`)
+                  .join(" ")}
                 fill="none"
-                stroke={d.kind === "flexible" && !curve ? "#bd3434" : "#2589ac"}
+                stroke={!line.valid ? "#bd3434" : "#2589ac"}
                 strokeWidth={Math.max(
                   u * 2,
                   (d.diameterMm ?? d.widthMm ?? 50) / 1000,
@@ -1820,7 +1860,8 @@ export function Editor2D({
                     t.systemId,
                     t.use,
                   );
-                  if (balance.remaining < 1 && balance.excess < 1) return null;
+                  const alert = terminalUpdateAlert(balance.remaining);
+                  if (!alert) return null;
                   return (
                     <circle
                       data-testid="terminal-needs-update"
@@ -1831,11 +1872,7 @@ export function Editor2D({
                       stroke="#fff"
                       strokeWidth={u}
                     >
-                      <title>
-                        {balance.remaining >= 1
-                          ? `Mancano ${formatNumber(balance.remaining, 0)} m³/h: aggiorna le bocchette`
-                          : `Eccesso di ${formatNumber(balance.excess, 0)} m³/h: aggiorna le bocchette`}
-                      </title>
+                      <title>{alert}</title>
                     </circle>
                   );
                 })()}
@@ -2430,27 +2467,41 @@ export function Editor2D({
                 ),
             )
             .map((duct) => {
-              const points = duct.waypoints.map((point, index) =>
-                delta &&
+              const dragged =
+                !!delta &&
                 drag.current?.type === "duct-waypoint" &&
-                drag.current.deviceId === duct.id &&
-                drag.current.waypointIndex === index
-                  ? { ...point, ...add(point, delta) }
-                  : point,
-              );
-              const raw = ductRoute(project, { ...duct, waypoints: points });
-              const curve = flexibleDuctCurve(
-                raw,
-                duct.diameterMm ?? 160,
-                duct.flexibleProductId,
-              )?.curve;
-              const path = curve
-                ? curve
-                    .getSpacedPoints(
-                      Math.max(24, Math.ceil(curve.getLength() * 30)),
-                    )
-                    .map((p) => ({ x: p.x, y: p.z }))
-                : raw;
+                drag.current.deviceId === duct.id;
+              const points = dragged
+                ? duct.waypoints.map((point, index) =>
+                    drag.current?.waypointIndex === index
+                      ? { ...point, ...add(point, delta) }
+                      : point,
+                  )
+                : duct.waypoints;
+              // Solo il flessibile in trascinamento si ricalcola: gli altri
+              // arrivano dal percorso già calcolato per il progetto.
+              let path = ductLines.get(duct.id);
+              if (!path || dragged) {
+                const raw = ductRoute(project, {
+                  ...duct,
+                  waypoints: points,
+                });
+                const curve = flexibleDuctCurve(
+                  raw,
+                  duct.diameterMm ?? 160,
+                  duct.flexibleProductId,
+                )?.curve;
+                path = {
+                  valid: !!curve,
+                  points: curve
+                    ? curve
+                        .getSpacedPoints(
+                          Math.max(16, Math.ceil(curve.getLength() * 12)),
+                        )
+                        .map((p) => ({ x: p.x, y: p.z }))
+                    : raw,
+                };
+              }
               const selected = selectedDuct?.id === duct.id;
               return (
                 <g key={duct.id} data-duct-edit="true">
@@ -2460,12 +2511,12 @@ export function Editor2D({
                     data-collision={
                       ductCollisions.has(duct.id) ? "true" : undefined
                     }
-                    points={path
+                    points={path.points
                       .map((point) => `${point.x},${point.y}`)
                       .join(" ")}
                     fill="none"
                     stroke={
-                      !curve || ductCollisions.has(duct.id)
+                      !path.valid || ductCollisions.has(duct.id)
                         ? "var(--rosso)"
                         : selected
                           ? "var(--tinta)"

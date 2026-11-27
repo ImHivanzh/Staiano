@@ -1946,7 +1946,7 @@ export default function Viewer3D({
               ["EGF-PUSH", "EGFR-PUSH"].includes(chosenTerminal.family) && (
                 <button
                   type="button"
-                  className="btn"
+                  className="bottone piccolo"
                   aria-pressed={openGrilleIds.has(chosenTerminal.id)}
                   onClick={() =>
                     setOpenGrilleIds((current) => {

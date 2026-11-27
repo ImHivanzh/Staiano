@@ -7,6 +7,7 @@ import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import { plenumConnectionSide } from "@/domain/ducted/attached-plenums";
+import { cataloguePlenumFitIssue } from "@/domain/air-terminals/commercial-bom";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
 import {
   defaultPlenumMaterial,
@@ -73,6 +74,10 @@ export function PlenumProperties({
   // Anteprima dello schema mentre si cambiano le direzioni, prima di applicare.
   const [draft, setDraft] = useState<{ id: string; sides: PlenumPortSide[] }>();
   const sketchSides = draft?.id === id ? draft.sides : connectionPositions;
+  // Accoppiamento diffusore/plenum: la scheda 3F-FB pubblica un collo più
+  // stretto della faccia. Il dato resta quello del produttore, ma l'operatore
+  // deve vederlo prima di ordinare.
+  const fitIssue = terminal ? cataloguePlenumFitIssue(terminal) : null;
   return (
     <div className="corpo-proprieta">
       <h3>Plenum {plenum.use === "return" ? "di ripresa" : "di mandata"}</h3>
@@ -87,6 +92,11 @@ export function PlenumProperties({
         Modificare quote o facce degli stacchi dichiara un plenum su misura. Una
         connessione diversa dalla fonte OEM richiede una quotazione separata.
       </p>
+      {fitIssue && (
+        <p className="nota" role="status">
+          {fitIssue}
+        </p>
+      )}
       {terminal && (
         <button
           type="button"
@@ -103,6 +113,7 @@ export function PlenumProperties({
       <PlenumSketch
         positions={sketchSides}
         size={{ widthMm: plenum.widthMm, depthMm: plenum.depthMm }}
+        heightMm={plenum.heightMm}
         machineSide={machineSide}
       />
       <form

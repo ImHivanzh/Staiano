@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, lazy, Suspense } from "react";
+import { useEffect, useMemo, memo, lazy, Suspense } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -119,19 +119,21 @@ function SelectionOutline({
 }: {
   dimensions: [number, number, number];
 }) {
+  // Callers pass a fresh array literal: key the memo on the numbers, not the array.
+  const [width, height, depth] = dimensions;
   const edges = useMemo(() => {
-    const geometry = new THREE.BoxGeometry(...dimensions);
+    const geometry = new THREE.BoxGeometry(width, height, depth);
     const outline = new THREE.EdgesGeometry(geometry);
     geometry.dispose();
     return outline;
-  }, [dimensions]);
+  }, [width, height, depth]);
   useEffect(() => () => edges.dispose(), [edges]);
   return (
     <lineSegments geometry={edges} material={outlineMaterial} renderOrder={3} />
   );
 }
 
-function RadiatorMesh({
+const RadiatorMesh = memo(function RadiatorMesh({
   item,
   selected,
 }: {
@@ -154,26 +156,14 @@ function RadiatorMesh({
     [bodyFinish],
   );
   useEffect(() => () => bodyMaterial.dispose(), [bodyMaterial]);
-  const detail = useMemo(
-    () =>
-      radiatorDetail(
-        item,
-        radiatorProductAtVersion(item.productId, item.catalogVersion),
-      ),
-    [item],
+  const variant = useMemo(
+    () => radiatorProductAtVersion(item.productId, item.catalogVersion),
+    [item.productId, item.catalogVersion],
   );
-  const section = radiatorSectionFor(
-    item,
-    radiatorProductAtVersion(item.productId, item.catalogVersion),
-  );
-  const globalSection = globalSectionFor(
-    item,
-    radiatorProductAtVersion(item.productId, item.catalogVersion),
-  );
-  const tandemSection = tandemSectionFor(
-    item,
-    radiatorProductAtVersion(item.productId, item.catalogVersion),
-  );
+  const detail = useMemo(() => radiatorDetail(item, variant), [item, variant]);
+  const section = radiatorSectionFor(item, variant);
+  const globalSection = globalSectionFor(item, variant);
+  const tandemSection = tandemSectionFor(item, variant);
   const sketchBody = (
     <>
       <Parts parts={detail.tubes} geometry={cylinder} material={bodyMaterial} />
@@ -252,7 +242,7 @@ function RadiatorMesh({
       )}
     </>
   );
-}
+});
 
 function BrandMark({
   name,
@@ -302,7 +292,7 @@ function BrandMark({
   );
 }
 
-function SplitMesh({
+const SplitMesh = memo(function SplitMesh({
   item,
   manufacturer,
   selected,
@@ -530,7 +520,7 @@ function SplitMesh({
       )}
     </>
   );
-}
+});
 
 function terminalRenderDepthMm(t: Project["airTerminals"][number]) {
   // EDSC-C: il corpo che sporge dal controsoffitto è ~50 mm; il resto è il
@@ -540,7 +530,7 @@ function terminalRenderDepthMm(t: Project["airTerminals"][number]) {
     : (t.depthMm ?? 0);
 }
 
-function TerminalMesh({
+const TerminalMesh = memo(function TerminalMesh({
   item,
   selected,
   grilleOpen = false,
@@ -663,7 +653,7 @@ function TerminalMesh({
       {selected && <SelectionOutline dimensions={[w, h, d || 0.001]} />}
     </>
   );
-}
+});
 
 export type DeviceMeshesProps = {
   project: Project;
@@ -696,8 +686,19 @@ export function DeviceMeshes({
   const visible = (item: { floorId: string; roomId: string }) =>
     item.floorId === activeFloorId &&
     (!isolatedRoomId || item.roomId === isolatedRoomId);
-  const selected = (id: string) =>
-    selection.some((s) => s.kind === "device" && s.id === id);
+  const selectedIds = useMemo(
+    () =>
+      new Set(
+        selection.filter((s) => s.kind === "device").map((s) => s.id),
+      ),
+    [selection],
+  );
+  const selected = (id: string) => selectedIds.has(id);
+  const roomsById = useMemo(
+    () => new Map(project.rooms.map((room) => [room.id, room])),
+    [project.rooms],
+  );
+  const connections = useMemo(() => pendingConnections(project), [project]);
   const choose = (id: string) => (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     onSelect({ kind: "device", id });
@@ -759,7 +760,7 @@ export function DeviceMeshes({
         .filter((s) => s.type === "split" || s.type === "vrv")
         .flatMap((system) =>
           system.indoorUnits.filter(visible).map((item) => {
-            const room = project.rooms.find((r) => r.id === item.roomId);
+            const room = roomsById.get(item.roomId);
             return room ? (
               <group
                 key={item.id}
@@ -782,7 +783,7 @@ export function DeviceMeshes({
             ) : null;
           }),
         )}
-      {pendingConnections(project)
+      {connections
         .filter(
           (line) =>
             line.floorId === activeFloorId &&
@@ -819,9 +820,7 @@ export function DeviceMeshes({
             item.kind === "heatPump"
               ? 0.5
               : (() => {
-                  const room = project.rooms.find(
-                    (room) => room.id === item.roomId,
-                  );
+                  const room = roomsById.get(item.roomId);
                   return (
                     (room
                       ? roomCeilingHeightM(room)

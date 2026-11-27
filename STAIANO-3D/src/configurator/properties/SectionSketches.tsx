@@ -193,10 +193,14 @@ export type PlenumPortSide =
 export function PlenumSketch({
   positions,
   size,
+  heightMm,
   machineSide,
 }: {
   positions: PlenumPortSide[];
   size?: { widthMm: number; depthMm: number };
+  /** Quota verticale di tabella (P): in pianta non si vede, ma è quella che deve
+   * stare nel vespaio. Si quota sotto il corpo. */
+  heightMm?: number | null;
   /** Lato del plenum rivolto alla macchina, nel riferimento del plenum. */
   machineSide?: "rear" | "front" | "left" | "right";
 }) {
@@ -268,6 +272,9 @@ export function PlenumSketch({
           className="schema-testo"
         >
           {size.widthMm} × {size.depthMm} mm
+          {typeof heightMm === "number" && heightMm > 0
+            ? ` · h ${heightMm}`
+            : ""}
         </text>
       )}
       {machineSide && (

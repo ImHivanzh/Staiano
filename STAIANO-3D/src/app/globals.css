@@ -155,6 +155,19 @@
 .hvac-app > .barra-lato {
   height: 100%;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (min-width: 901px) {
+  /* Testata e piede restano visibili: scorre solo l'elenco di piani e ambienti. */
+  .hvac-app .barra-lato > :is(.marchio, .gruppo-voci, .voci, .piede-lato) {
+    flex: 0 0 auto;
+  }
+  .hvac-app .barra-lato > .navigazione-piano {
+    flex: 1 1 auto;
+    overflow-y: auto;
+  }
 }
 .contenuto-hvac > .pagina,
 .contenuto-hvac > .inizio {
@@ -290,6 +303,7 @@
 }
 .stanze-nav {
   overflow-y: auto;
+  min-height: 0;
   padding: 4px 0;
 }
 .stanza-nav {
@@ -424,6 +438,7 @@
 }
 .menu-progetto .opzione-render-pdf select {
   width: 170px;
+  height: 34px;
 }
 .bottone svg {
   fill: currentColor;
@@ -452,7 +467,7 @@
 .strumenti-disegno {
   flex: 1;
   min-width: 0;
-  gap: 5px;
+  gap: 4px;
 }
 .strumenti-disegno > select {
   width: 170px;
@@ -478,6 +493,12 @@
 @media (max-width: 1500px) {
   .strumenti-disegno kbd {
     display: none;
+  }
+  .titolo-vista > span {
+    display: none;
+  }
+  .barra-vista .opzioni-vista {
+    gap: 8px;
   }
 }
 .strumenti-cronologia {
@@ -527,6 +548,7 @@
 }
 input[type="checkbox"] {
   accent-color: var(--tinta);
+  margin: 0;
 }
 .selettore-vista {
   border: 0;
@@ -538,7 +560,8 @@ input[type="checkbox"] {
 .selettore-vista button {
   border: 0;
   background: transparent;
-  padding: 6px 12px;
+  height: 24px;
+  padding: 0 12px;
   display: flex;
   gap: 5px;
   align-items: center;
@@ -758,6 +781,10 @@ input[type="checkbox"] {
   border-radius: var(--r);
   box-shadow: var(--ombra-1);
 }
+.zoom-editor .bottone {
+  width: 30px;
+  padding: 0;
+}
 .strumenti-flessibili-2d {
   position: absolute;
   top: 12px;
@@ -773,6 +800,10 @@ input[type="checkbox"] {
   background: #fff;
   color: var(--testo);
   font-size: 12px;
+}
+/* La barra del flessibile occupa la stessa fascia in alto: il suggerimento scende sotto. */
+.area-editor:has(.strumenti-flessibili-2d) .indicazione-editor {
+  top: 74px;
 }
 [data-duct-edit] polyline {
   cursor: pointer;
@@ -2588,6 +2619,13 @@ input[type="checkbox"] {
     flex-wrap: nowrap;
     gap: 6px;
   }
+  /* Stessa altezza per pulsanti testuali e icona della testata. */
+  .azioni-testata .bottone {
+    height: 34px;
+  }
+  .aggiornamento-versione .aggiorna-icona {
+    width: 34px;
+  }
   .comandi-rapidi {
     display: flex;
     gap: 2px;
@@ -2595,11 +2633,17 @@ input[type="checkbox"] {
     border-right: 1px solid var(--bordo);
   }
   .hvac-app .comando-icona,
-  .testata-hvac .nuovo-progetto,
-  .barra-vista button[aria-label="Mostra proprietà"] {
+  .testata-hvac .nuovo-progetto {
     width: 34px;
     min-width: 34px;
     height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .barra-vista button[aria-label="Mostra proprietà"] {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
     padding: 0;
     justify-content: center;
   }
@@ -2609,7 +2653,8 @@ input[type="checkbox"] {
     gap: 0;
   }
   .hvac-app .comando-icona svg,
-  .testata-hvac .nuovo-progetto svg {
+  .testata-hvac .nuovo-progetto svg,
+  .barra-vista button[aria-label="Mostra proprietà"] svg {
     width: 19px;
     height: 19px;
   }
@@ -2869,6 +2914,15 @@ input[type="checkbox"] {
   padding-inline: 12px;
   gap: 10px;
   font-size: 13px;
+}
+/* Una sola altezza anche per select e pulsanti annidati della cronologia. */
+.menu-progetto .comandi-progetto > :is(.bottone, select),
+.menu-progetto .comandi-progetto form > .bottone {
+  height: 34px;
+}
+.menu-progetto .comandi-progetto .strumenti-cronologia .bottone {
+  height: 34px;
+  padding-inline: 8px;
 }
 
 .campo.campo-spunta {

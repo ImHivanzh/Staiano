@@ -1,7 +1,7 @@
 .primary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: 10px;
+  gap: 8px;
   margin: 8px 0;
 }
 .primary .recommended {

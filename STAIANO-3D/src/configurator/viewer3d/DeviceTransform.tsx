@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { useThree } from "@react-three/fiber";
 import { TransformControls } from "@react-three/drei";
 import { alignTranslateArrows } from "./translate-arrows";
@@ -34,7 +34,8 @@ export function DeviceTransform({
 }) {
   const { snap, commit, setError } = useProjectStore();
   const invalidate = useThree((state) => state.invalidate);
-  const proxy = useRef(new THREE.Group());
+  const proxy = useRef<THREE.Group>(null!);
+  if (!proxy.current) proxy.current = new THREE.Group();
   const dragging = useRef(false);
   useEffect(
     () => () => {
@@ -43,36 +44,64 @@ export function DeviceTransform({
     },
     [onPreview, onGuide],
   );
-  const t = project.airTerminals.find((t) => t.id === id);
-  const plenum = project.plenums.find((pl) => pl.id === id);
-  const pillar = project.pillars?.find((c) => c.id === id);
-  const system = project.hvacSystems.find((s) =>
-    s.indoorUnits.some((u) => u.id === id),
-  );
-  const unit = system?.indoorUnits.find((u) => u.id === id);
-  const fanCoil = project.fanCoils?.find((u) => u.id === id);
-  const hydronicOutdoor = project.hydronicSystems?.find(
-    (s) => s.outdoorUnit.id === id,
-  )?.outdoorUnit;
-  const outdoor =
-    hydronicOutdoor ??
-    project.hvacSystems.find((s) => s.outdoorUnit?.id === id)?.outdoorUnit;
-  const item = t ?? plenum ?? pillar ?? fanCoil ?? outdoor ?? unit;
-  const validLength = t
-    ? airTerminalFamilyAtVersion(t.family, t.catalogVersion)?.isLinearPerMeter
-    : !!plenum || !!pillar;
-  const elevation =
-    t?.elevationM ??
-    plenum?.elevationM ??
-    fanCoil?.elevationM ??
-    outdoor?.elevationM ??
-    (pillar
-      ? (pillarSpanM(project, pillar)[0] + pillarSpanM(project, pillar)[1]) / 2
-      : unit && system?.type === "ducted"
-        ? (project.rooms.find((r) => r.id === unit.roomId)?.heightM ?? 2.7) -
-          unit.heightMm / 2000 -
-          0.05
-        : 2);
+  // Pointer-move re-renders (drag guide text) reuse these: project and id are fixed while dragging.
+  const {
+    t,
+    plenum,
+    pillar,
+    system,
+    unit,
+    fanCoil,
+    hydronicOutdoor,
+    outdoor,
+    item,
+    validLength,
+    elevation,
+  } = useMemo(() => {
+    const t = project.airTerminals.find((t) => t.id === id);
+    const plenum = project.plenums.find((pl) => pl.id === id);
+    const pillar = project.pillars?.find((c) => c.id === id);
+    const system = project.hvacSystems.find((s) =>
+      s.indoorUnits.some((u) => u.id === id),
+    );
+    const unit = system?.indoorUnits.find((u) => u.id === id);
+    const fanCoil = project.fanCoils?.find((u) => u.id === id);
+    const hydronicOutdoor = project.hydronicSystems?.find(
+      (s) => s.outdoorUnit.id === id,
+    )?.outdoorUnit;
+    const outdoor =
+      hydronicOutdoor ??
+      project.hvacSystems.find((s) => s.outdoorUnit?.id === id)?.outdoorUnit;
+    const item = t ?? plenum ?? pillar ?? fanCoil ?? outdoor ?? unit;
+    const validLength = t
+      ? airTerminalFamilyAtVersion(t.family, t.catalogVersion)?.isLinearPerMeter
+      : !!plenum || !!pillar;
+    const elevation =
+      t?.elevationM ??
+      plenum?.elevationM ??
+      fanCoil?.elevationM ??
+      outdoor?.elevationM ??
+      (pillar
+        ? (pillarSpanM(project, pillar)[0] + pillarSpanM(project, pillar)[1]) / 2
+        : unit && system?.type === "ducted"
+          ? (project.rooms.find((r) => r.id === unit.roomId)?.heightM ?? 2.7) -
+            unit.heightMm / 2000 -
+            0.05
+          : 2);
+    return {
+      t,
+      plenum,
+      pillar,
+      system,
+      unit,
+      fanCoil,
+      hydronicOutdoor,
+      outdoor,
+      item,
+      validLength,
+      elevation,
+    };
+  }, [project, id]);
   useLayoutEffect(() => {
     if (!proxy.current || !item || dragging.current) return;
     proxy.current.position.set(item.position.x, elevation, item.position.y);

@@ -49,8 +49,10 @@ import {
 export const TECHNICAL_NOTE =
   "Dimensionamento convenzionale preliminare: Q = volume netto x coefficiente termico scelto nel progetto (W/m³). Non sostituisce un calcolo delle dispersioni dell'edificio o un progetto esecutivo. Il fabbisogno indicato deve essere verificato da un tecnico qualificato prima dell’esecuzione dell’impianto. Il coefficiente scelto non determina automaticamente clima, involucro, ricambi d'aria, apporti solari e condizioni di esercizio. Potenze e portate provengono dai cataloghi indicati; verificare condizioni nominali, installazione e disponibilità commerciale prima dell'ordine. I prezzi di listino Ecoclima, quando riportati, sono separati dal dimensionamento tecnico.";
 type Source = z.infer<typeof sourceMetadataSchema>;
-const display = (value: number) =>
-  value.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+const displayFormatter = new Intl.NumberFormat("it-IT", {
+  maximumFractionDigits: 2,
+});
+const display = (value: number) => displayFormatter.format(value);
 export type MaterialRow = {
   mappingKey: string;
   description: string;
@@ -240,6 +242,17 @@ export function buildDossier(project: Project) {
     }
   }
   const commercialBom = calculateEcoclimaBom(p);
+  // Un terminale compare in una sola riga di listino: indice per id invece di
+  // scandire tutte le righe per ogni bocchetta.
+  const commercialLineByTerminal = new Map<
+    string,
+    (typeof commercialBom.lines)[number]
+  >();
+  for (const line of commercialBom.lines)
+    if (line.kind === "terminal")
+      for (const id of line.terminalIds)
+        if (!commercialLineByTerminal.has(id))
+          commercialLineByTerminal.set(id, line);
   for (const d of p.airTerminals) {
     const family = airTerminalFamilyAtVersion(d.family, d.catalogVersion);
     addSource(
@@ -253,9 +266,7 @@ export function buildDossier(project: Project) {
       variant &&
       !d.manualDimensions &&
       terminalFaceDimensions(family, variant).nominal;
-    const commercial = commercialBom.lines.find(
-      (line) => line.kind === "terminal" && line.terminalIds.includes(d.id),
-    );
+    const commercial = commercialLineByTerminal.get(d.id);
     material(
       `air:${d.productId}:${airTerminalFaceWidthMm(d)}:${d.heightMm}:${d.use}:${d.availableAirflowM3h}:${d.color}:${d.commercialOptions?.profileCode ?? ""}:${commercial?.sku ?? ""}:${d.family === "EGA6" && /push/i.test(d.style) ? "push" : ""}`,
       {

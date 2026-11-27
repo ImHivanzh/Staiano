@@ -23,7 +23,7 @@
   padding: 12px;
   min-height: 230px;
   border: 1px solid var(--bordo);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--carta);
   color: var(--testo);
   cursor: pointer;
@@ -70,6 +70,7 @@
   margin-block: 16px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 .technical {

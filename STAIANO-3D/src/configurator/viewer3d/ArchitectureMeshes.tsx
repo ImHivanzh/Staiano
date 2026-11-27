@@ -647,7 +647,21 @@ export function ArchitectureMeshes({
     () => () => Object.values(textures).forEach((t) => t.dispose()),
     [textures],
   );
-  const selected = new Set(selection.map((s) => s.id));
+  const selected = useMemo(
+    () => new Set(selection.map((s) => s.id)),
+    [selection],
+  );
+  // drywallGeometries is O(walls²) per wall: build the per-wall result once per plan change.
+  const hollowsByWall = useMemo(() => {
+    const drywallProject = { walls, rooms };
+    return new Map(
+      walls.map((wall) => [wall.id, drywallGeometries(drywallProject, wall)]),
+    );
+  }, [walls, rooms]);
+  const wallByKey = useMemo(
+    () => new Map(walls.map((wall) => [`${wall.floorId}:${wall.id}`, wall])),
+    [walls],
+  );
   return (
     <group>
       {rooms.map((room) => (
@@ -662,10 +676,7 @@ export function ArchitectureMeshes({
       ))}
       {openings.flatMap((opening) => {
         if (opening.type !== "door") return [];
-        const wall = walls.find(
-          (item) =>
-            item.id === opening.wallId && item.floorId === opening.floorId,
-        );
+        const wall = wallByKey.get(`${opening.floorId}:${opening.wallId}`);
         return wall
           ? [
               <DoorThreshold
@@ -681,7 +692,7 @@ export function ArchitectureMeshes({
           : [];
       })}
       {walls.map((wall, wallIndex) => {
-        const hollows = drywallGeometries({ walls, rooms }, wall);
+        const hollows = hollowsByWall.get(wall.id) ?? [];
         const sketchupGroup = {
           name: `Muro ${wallIndex + 1}`,
           userData: { sketchupGroup: true },

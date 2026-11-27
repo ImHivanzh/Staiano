@@ -129,7 +129,7 @@ svg[data-finish="RAL9005"] .slot {
   border-right: 1px solid currentColor;
 }
 .addModule {
-  flex: 0 0 108px;
+  flex: 0 0 112px;
   border-style: dashed;
   background: transparent;
   color: var(--tinta-scura);
@@ -196,7 +196,8 @@ svg[data-finish="RAL9005"] .slot {
   flex-basis: 100%;
 }
 .lengthEditor > label {
-  min-width: 220px;
+  flex: 1 1 220px;
+  min-width: 0;
 }
 .removeModule {
   display: inline-flex;

@@ -6,7 +6,7 @@ import {
   type DuctScenePath,
 } from "./collisions";
 import type { Project } from "@/schemas/project";
-import { addTerminalPlenum, insertPlenum } from "./attached-plenums";
+import { addTerminalPlenum, insertPlenum, trapezoidalNeckForTerminal } from "./attached-plenums";
 import { validateProject } from "../validation";
 import { placeMachineOnPlan } from "./graphic-installation";
 import {
@@ -355,9 +355,11 @@ it("keeps the ceiling terminal plenum in the void above a suspended ceiling", ()
   const terminal = p.airTerminals[0];
   const plenum = p.plenums.find((pl) => pl.attachmentId === terminal.id)!;
   // Con il controsoffitto il plenum sta sopra la faccia della bocchetta.
-  // La bocca del plenum e larga come la bocchetta: il corpo (149) si sposta
-  // di (149 - larghezza bocchetta) / 2 verso il lato largo.
-  const shift = (149 - terminal.heightMm) / 2000;
+  // La bocca del plenum è larga come il collo H di scheda: il corpo (149) si
+  // sposta di (149 - H) / 2 verso il lato largo.
+  const neck = trapezoidalNeckForTerminal(terminal);
+  expect(neck).toBe(65);
+  const shift = (149 - neck) / 2000;
   expect(plenum.position.x).toBeCloseTo(
     terminal.position.x - Math.sin(terminal.rotation) * shift,
     9,

@@ -6,6 +6,12 @@ export function sketchupMeshes(root: THREE.Object3D): SketchupModel["meshes"] {
   root.updateWorldMatrix(true, true);
   const meshes: SketchupModel["meshes"] = [];
   let coordinates = 0;
+  // Vettori riusati: un triangolo non deve allocarne sei.
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3(),
+    edge1 = new THREE.Vector3(),
+    edge2 = new THREE.Vector3();
   root.traverseVisible((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const geometry = object.geometry,
@@ -43,22 +49,24 @@ export function sketchupMeshes(root: THREE.Object3D): SketchupModel["meshes"] {
           index?.count ?? geometry.attributes.position.count,
         );
         for (let i = group.start; i + 2 < end; i += 3) {
-          const points = [0, 1, 2].map((j) =>
-            object
-              .getVertexPosition(
-                index ? index.getX(i + j) : i + j,
-                new THREE.Vector3(),
-              )
-              .applyMatrix4(matrix),
-          );
+          object.getVertexPosition(
+            index ? index.getX(i) : i,
+            a,
+          ).applyMatrix4(matrix);
+          object.getVertexPosition(
+            index ? index.getX(i + 1) : i + 1,
+            b,
+          ).applyMatrix4(matrix);
+          object.getVertexPosition(
+            index ? index.getX(i + 2) : i + 2,
+            c,
+          ).applyMatrix4(matrix);
           if (
-            new THREE.Vector3()
-              .subVectors(points[1], points[0])
-              .cross(new THREE.Vector3().subVectors(points[2], points[0]))
-              .lengthSq() < 1e-18
+            edge1.subVectors(b, a).cross(edge2.subVectors(c, a)).lengthSq() <
+            1e-18
           )
             continue;
-          for (const p of points) vertices.push(p.x, -p.z, p.y);
+          vertices.push(a.x, -a.z, a.y, b.x, -b.z, b.y, c.x, -c.z, c.y);
         }
         if (!vertices.length) continue;
         coordinates += vertices.length;

@@ -175610,7 +175610,7 @@
     {
       "id": "ecoclima-be8d9f6c6acae24ae3bfaed4",
       "familyCode": "EDLSV",
-      "kind": "terminal",
+      "kind": "insulated-plenum",
       "modelCode": "EPLS",
       "label": "EPLS",
       "dimensions": {
@@ -175721,7 +175721,7 @@
     {
       "id": "ecoclima-8cbb58659ef50c15ae3f95e5",
       "familyCode": "EDLSV",
-      "kind": "terminal",
+      "kind": "insulated-plenum",
       "modelCode": "EPLS",
       "label": "EPLS",
       "dimensions": {

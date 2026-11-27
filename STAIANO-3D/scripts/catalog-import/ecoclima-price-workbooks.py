@@ -55,7 +55,7 @@ def kind(model, label):
     lowered = label.lower()
     if "continuit" in lowered:
         return "continuity-kit"
-    if model.startswith("EPI") or "plenum isolato" in lowered:
+    if model.startswith("EPI") or model.startswith("EPLS") or "plenum isolato" in lowered:
         return "insulated-plenum"
     if model.startswith("EPZ"):
         return "accessory"

@@ -6,12 +6,12 @@ import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
 import { quoteLineFor } from "@/domain/quote/lines";
 
+const categoryPrefixes = ["fan-coil", "fan-coil-pending", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "plenum", "air", "ecoclima", "rad", "rad-accessorio"];
 /** Ordine delle categorie nel preventivo: macchine, accessori, terminali e plenum, Ecoclima, radiatori, resto. */
 function categoryOrder(mappingKey: string) {
   const prefix = mappingKey.split(":")[0];
-  const order = ["fan-coil", "fan-coil-pending", "fan-coil-accessory", "fan-coil-control", "fan-coil-board", "plenum", "air", "ecoclima", "rad", "rad-accessorio"];
-  const index = order.indexOf(prefix);
-  return index < 0 ? order.length : index;
+  const index = categoryPrefixes.indexOf(prefix);
+  return index < 0 ? categoryPrefixes.length : index;
 }
 
 /** Danea vuole l'abbreviazione («pz»), non la parola estesa del dossier. */
@@ -33,6 +33,11 @@ function materialsEasyfattRows(
     );
   }
   const materials = [...dossier.materials, ...dossier.accessories];
+  // Le quotazioni si cercavano per riga e ambiente: un indice per chiave evita
+  // la scansione di quoteLines a ogni allocazione.
+  const quotedByKey = new Map<string, ReturnType<typeof quoteLineFor>>();
+  for (const line of project.quoteLines ?? [])
+    if (!quotedByKey.has(line.key)) quotedByKey.set(line.key, line);
   const rooms = new Map<
     string,
     Map<
@@ -50,7 +55,7 @@ function materialsEasyfattRows(
     for (const allocation of row.roomQuantities) {
       const mapping =
         mappings[easyfattArticleKey(row)] ?? mappings[row.mappingKey];
-      const quoted = quoteLineFor(project, row.mappingKey);
+      const quoted = quotedByKey.get(row.mappingKey);
       const code = mapping?.code || undefined;
       // Codice prodotto fornitore già caricato nel gestionale: Ecoclima SKU o modello del produttore.
       const supplierCode = mapping?.supplierCode || row.sku || row.supplierCode;
@@ -69,7 +74,8 @@ function materialsEasyfattRows(
             ? allocation.pieces
             : allocation.quantity) * mapping.multiplier
         : allocation.quantity;
-      const group = rooms.get(allocation.room) ?? new Map();
+      let group = rooms.get(allocation.room);
+      if (!group) rooms.set(allocation.room, (group = new Map()));
       const push = row.details.includes("Chiusura PUSH");
       const identity = `${row.mappingKey}|${code ?? row.description}|${row.unit}|${row.dimensions ?? ""}|${price ?? ""}|${push}`;
       const existing = group.get(identity);
@@ -106,7 +112,6 @@ function materialsEasyfattRows(
           supplier,
           unit: easyfattUnit(mapping?.quantity === "pieces" ? "pezzi" : row.unit),
         });
-      rooms.set(allocation.room, group);
     }
   const rows: {
     cells: (string | number | null)[];
@@ -122,7 +127,9 @@ function materialsEasyfattRows(
     const groups = new Map<number, (typeof rows)[number][]>();
     for (const [identity, entry] of entries) {
       const group = categoryOrder(identity.split("|")[0]);
-      groups.set(group, [...(groups.get(group) ?? []), entry]);
+      const list = groups.get(group);
+      if (list) list.push(entry);
+      else groups.set(group, [entry]);
     }
     // Una riga vuota separa le categorie diverse.
     for (const [, items] of [...groups].sort(([x], [y]) => x - y)) {

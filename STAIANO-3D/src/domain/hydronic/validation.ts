@@ -31,6 +31,15 @@ export function validateHydronicSystem(
       "Posizione esterna non valida: verificare muri, ambienti e ostacoli.",
     );
   const connectedTargets = hydronicTargets(project, system.outdoorUnit.id);
+  // Serviti per stanza: prima ogni stanza ricalcolava i terminali idronici e i ventilconvettori.
+  const connectedRoomIds = new Set(
+    hydronicRoomIds(project, system.outdoorUnit.id),
+  );
+  const servedRooms = new Set(
+    (project.fanCoils ?? [])
+      .filter((u) => system.fanCoilIds.includes(u.id))
+      .map((u) => u.roomId),
+  );
   const ductedUnits = project.hvacSystems.filter(
     (s) =>
       s.type === "ducted" &&
@@ -99,12 +108,7 @@ export function validateHydronicSystem(
       `${unknownCoils} terminali esclusi dal confronto compatibile: verificare i dati del costruttore alle temperature selezionate.`,
     );
   for (const room of rooms) {
-    if (
-      !system.fanCoilIds.some((id) =>
-        project.fanCoils?.some((u) => u.id === id && u.roomId === room.id),
-      ) &&
-      !hydronicRoomIds(project, system.outdoorUnit.id).includes(room.id)
-    )
+    if (!servedRooms.has(room.id) && !connectedRoomIds.has(room.id))
       warnings.push(
         `${room.name}: ambiente servito senza ventilconvettori associati.`,
       );

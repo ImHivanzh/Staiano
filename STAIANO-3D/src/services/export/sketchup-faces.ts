@@ -221,9 +221,19 @@ export function mergeCoplanarTriangles(
     if (seed.used) continue;
     seed.used = true;
     const planeOrigin = position(seed.ids[0]);
-    const onPlane = (index: number) =>
-      Math.abs(dot(sub(position(index), planeOrigin), seed.normal)) <=
-      SKETCHUP_TOLERANCE_M;
+    // Lo stesso vertice si verifica per ogni triangolo vicino: distanza dal
+    // piano calcolata una volta sola per componente.
+    const planeDistance = new Map<number, number>();
+    const onPlane = (index: number) => {
+      let distance = planeDistance.get(index);
+      if (distance === undefined) {
+        distance = Math.abs(
+          dot(sub(position(index), planeOrigin), seed.normal),
+        );
+        planeDistance.set(index, distance);
+      }
+      return distance <= SKETCHUP_TOLERANCE_M;
+    };
     const component = [seed];
     for (let next = 0; next < component.length; next++) {
       const [a, b, c] = component[next].ids;
@@ -251,9 +261,15 @@ export function mergeCoplanarTriangles(
       return [d[0] / l, d[1] / l, d[2] / l];
     })();
     const axisV = cross(seed.normal, axisU);
+    const uvCache = new Map<number, [number, number]>();
     const uv = (index: number): [number, number] => {
-      const d = sub(position(index), planeOrigin);
-      return [dot(d, axisU), dot(d, axisV)];
+      let cached = uvCache.get(index);
+      if (!cached) {
+        const d = sub(position(index), planeOrigin);
+        cached = [dot(d, axisU), dot(d, axisV)];
+        uvCache.set(index, cached);
+      }
+      return cached;
     };
     const loops = boundaryLoops(
       component.map((t) => t.ids),

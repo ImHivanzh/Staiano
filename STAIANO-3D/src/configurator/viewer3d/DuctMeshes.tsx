@@ -103,11 +103,13 @@ function DuctSegment({
   end,
   duct,
   color,
+  simplified = false,
 }: {
   start: RoutePoint;
   end: RoutePoint;
   duct: Pick<Duct, "shape" | "diameterMm" | "widthMm" | "heightMm">;
   color: string;
+  simplified?: boolean;
 }) {
   const vector = new THREE.Vector3(
     end.x - start.x,
@@ -135,7 +137,7 @@ function DuctSegment({
             (duct.diameterMm ?? 0) / 2000,
             (duct.diameterMm ?? 0) / 2000,
             length,
-            18,
+            simplified ? 10 : 18,
             1,
             true,
           ]}
@@ -170,6 +172,7 @@ export function DuctMeshes({
   flowMode = "cool",
   onAddWaypoint,
   editable = true,
+  simplified = false,
 }: {
   project: Project;
   activeFloorId: string;
@@ -180,6 +183,8 @@ export function DuctMeshes({
   editable?: boolean;
   /** Doppio clic sul tubo: inserisce una curva nel punto indicato. */
   onAddWaypoint?: (ductId: string, point: RoutePoint) => void;
+  /** Export SketchUp: mesh dei canali grossolana. */
+  simplified?: boolean;
 }) {
   const { gl } = useThree();
   const selectedId = useProjectStore((state) => state.selection[0]?.id);
@@ -263,6 +268,7 @@ export function DuctMeshes({
               collision={collisions.get(id)}
               warnings={editable}
               fallbackPoint={fallbackPoint}
+              simplified={simplified}
             />
             <FlowParticles
               points={points}
@@ -317,6 +323,7 @@ export function DuctMeshes({
                 })}
                 collision={collisions.get(duct.id)}
                 warnings={editable}
+                simplified={simplified}
                 fallbackPoint={
                   terminal
                     ? {
@@ -336,6 +343,7 @@ export function DuctMeshes({
                     end={end}
                     duct={duct}
                     color={color}
+                    simplified={simplified}
                   />
                 ))
             )}

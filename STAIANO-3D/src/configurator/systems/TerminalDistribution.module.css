@@ -14,16 +14,24 @@
 .label {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
   color: var(--testo);
 }
+.label strong:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .track {
   height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
   background: var(--carta-3);
 }
 .bar {
   height: 100%;
+  border-radius: inherit;
   background: var(--tinta);
 }
 .deficit {

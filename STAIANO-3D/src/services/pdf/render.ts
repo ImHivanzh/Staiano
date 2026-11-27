@@ -54,8 +54,18 @@ export type DossierRenderOptions = {
   renderImages?: readonly ProjectPanorama[];
 };
 
-const n = (v: number, decimals = 2) =>
-  new Intl.NumberFormat("it-IT", { maximumFractionDigits: decimals }).format(v);
+const formatters = new Map<number, Intl.NumberFormat>();
+const n = (v: number, decimals = 2) => {
+  let formatter = formatters.get(decimals);
+  if (!formatter)
+    formatters.set(
+      decimals,
+      (formatter = new Intl.NumberFormat("it-IT", {
+        maximumFractionDigits: decimals,
+      })),
+    );
+  return formatter.format(v);
+};
 // Le quantita restano leggibili: unita al singolare e pezzi raggruppati a parte.
 const singular: Record<string, string> = {
     batterie: "batteria",

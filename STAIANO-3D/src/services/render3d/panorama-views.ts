@@ -12,20 +12,25 @@ export type PanoramaView = {
   room?: Room;
 };
 
-/** Ambiente con almeno un apparecchio: bocchette, macchine, radiatori, plenum o impianto collegato. */
+/** Ambienti con almeno un apparecchio: bocchette, macchine, radiatori, plenum o impianto collegato. */
+function roomsWithEquipment(project: Project): Set<string> {
+  const rooms = new Set<string>();
+  const add = (item: { roomId: string | null }) => {
+    if (item.roomId) rooms.add(item.roomId);
+  };
+  project.airTerminals.forEach(add);
+  project.radiators.forEach(add);
+  project.plenums.forEach(add);
+  (project.fanCoils ?? []).forEach(add);
+  for (const system of project.hvacSystems) {
+    for (const id of system.roomIds) rooms.add(id);
+    system.indoorUnits.forEach(add);
+  }
+  return rooms;
+}
+
 export function roomHasEquipment(project: Project, room: Room): boolean {
-  const here = (item: { roomId: string | null }) => item.roomId === room.id;
-  return (
-    project.airTerminals.some(here) ||
-    project.radiators.some(here) ||
-    project.plenums.some(here) ||
-    (project.fanCoils ?? []).some(here) ||
-    project.hvacSystems.some(
-      (system) =>
-        system.roomIds.includes(room.id) ||
-        system.indoorUnits.some(here),
-    )
-  );
+  return roomsWithEquipment(project).has(room.id);
 }
 
 /** Select floor and room renders without requiring a browser or WebGL. */
@@ -57,13 +62,17 @@ export function projectPanoramaViews(
       floorId: floor.id,
       title: `${floor.name} - panoramica 3D`,
     }));
+  // Indice costruito una volta: prima ogni ambiente scansionava cinque liste.
+  const equippedRooms = options.includeRooms
+    ? roomsWithEquipment(project)
+    : undefined;
   const roomViews = selectedRoom
     ? [selectedRoom]
     : options.includeRooms
       ? project.rooms.filter(
           (room) =>
             (!requestedFloor || room.floorId === requestedFloor) &&
-            roomHasEquipment(project, room),
+            equippedRooms!.has(room.id),
         )
       : [];
   views.push(

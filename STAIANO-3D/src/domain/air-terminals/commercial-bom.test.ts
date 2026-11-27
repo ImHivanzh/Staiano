@@ -5,11 +5,13 @@ import { ecoclimaPriceCatalog } from "@/domain/catalogs/ecoclima-prices";
 import { ecoclimaPriceCatalogSchema } from "@/domain/catalogs/ecoclima-price-schema";
 import {
   calculateEcoclimaBom,
+  cataloguePlenumFitIssue,
   commercialChoicesForTerminal,
   resolveTerminalAccessorySpecification,
   terminalSupplyConnections,
   terminalPlenumSpecification,
 } from "./commercial-bom";
+import { trapezoidalNeckForTerminal } from "@/domain/ducted/attached-plenums";
 
 type Terminal = Project["airTerminals"][number];
 it("resolves every standard EDLS module independently in a composed line", () => {
@@ -528,6 +530,53 @@ it("scrive la descrizione compatta del modello nella riga di preventivo", () => 
     quote([returned]).lines.find((item) => item.kind === "terminal")!
       .description,
   ).toBe("ECOCLIMA EDLS10-FA BOCCHETTA A SCOMPARSA DI RIPRESA FER.1 20MM L.1000 NERO RAL9005");
+});
+
+it("la bocca del trapezio è il collo H di scheda, non l'altezza di sezione", () => {
+  // Schede EDLS: collo H 65 per la 1F-FA e 75 per la 1F-FB, mentre le altezze
+  // di sezione E sono 80 e 90. Il disegno FMD.00097677 riporta collo 75, cioè H.
+  const fa = terminal(1000, 1, 20);
+  const fb = terminal(1000, 1, 30);
+  expect([fa.heightMm, fb.heightMm]).toEqual([80, 90]);
+  expect(trapezoidalNeckForTerminal(fa)).toBe(65);
+  expect(trapezoidalNeckForTerminal(fb)).toBe(75);
+});
+
+it("segnala solo la 3F-FB, dove il collo di scheda è più stretto della faccia", () => {
+  // La regola di serie è H = A + 5; la scheda 3F-FB pubblica H 165 contro A 170.
+  const issue = cataloguePlenumFitIssue(terminal(1000, 3, 30));
+  expect(issue).toContain("165");
+  expect(issue).toContain("170");
+  for (const [slots, width] of [
+    [1, 20],
+    [1, 30],
+    [2, 20],
+    [2, 30],
+    [3, 20],
+  ] as const)
+    expect(cataloguePlenumFitIssue(terminal(1000, slots, width))).toBeNull();
+});
+
+it("non propone il plenum EPLS come se fosse la bocchetta EDLSV", () => {
+  // Il listino EDLSV pubblica EPLS come plenum isolato; se resta classificato
+  // «terminal» entra nelle scelte della bocchetta, perché le sue dimensioni
+  // sono tutte nulle e quindi combaciano con qualunque misura.
+  for (const [variantId, lengthMm] of [
+    ["ecoclima-edlsv-500", 500],
+    ["ecoclima-edlsv-800", 800],
+  ] as const) {
+    const item: Terminal = {
+      ...terminal(1000, 1, 30),
+      family: "EDLSV",
+      productId: variantId,
+      widthMm: lengthMm,
+    };
+    const models = commercialChoicesForTerminal(item).map(
+      (price) => price.modelCode,
+    );
+    expect(models).not.toContain("EPLS");
+    expect(models.length).toBeGreaterThan(0);
+  }
 });
 
 

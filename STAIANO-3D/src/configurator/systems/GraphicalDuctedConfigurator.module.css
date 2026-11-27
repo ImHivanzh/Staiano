@@ -108,6 +108,10 @@
   border-radius: 8px;
   background: var(--carta-2);
 }
+.terminalUse button.iconButton {
+  height: 40px;
+  padding: 0;
+}
 .terminalUse button[aria-pressed="true"] {
   background: var(--tinta-tenue);
   color: var(--tinta-scura);
@@ -238,6 +242,7 @@
 }
 @media (pointer: coarse) {
   .iconButton,
+  .terminalUse button.iconButton,
   .toolbar :global(.menu-progetto > summary),
   .moreActions .iconSummary {
     width: 44px;
@@ -261,6 +266,7 @@
     flex-shrink: 0;
   }
   .mainPlan .iconButton,
+  .mainPlan .terminalUse button.iconButton,
   .mainPlan .toolbar :global(.menu-progetto > summary),
   .mainPlan .moreActions .iconSummary {
     width: 44px;

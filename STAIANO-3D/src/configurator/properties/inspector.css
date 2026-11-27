@@ -13,16 +13,35 @@
 .proprieta > .titolo-pannello:has(.tipo-selezione) {
   background: var(--carta-2);
 }
-.proprieta > .campo {
-  margin: 12px 20px;
+
+/* I blocchi figli del pannello usano sempre lo stesso margine: nulla resta
+   a filo del bordo mentre campi e titolo sono rientrati di 20px. */
+.proprieta > :is(.campo, .bottone, .nota) {
+  margin: 14px 20px;
 }
+
+/* Numeri sempre a larghezza fissa: il valore non balla quando cambia. */
+.proprieta {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Statistiche stanza: le etichette occupano sempre due righe, così i valori
+   restano sulla stessa base anche quando un'etichetta va a capo. */
 .proprieta .dati-stanza {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px 8px;
-  margin-bottom: 8px;
+  gap: 0 10px;
+  margin-bottom: 10px;
+}
+.proprieta .dati-stanza dt {
+  display: flex;
+  align-items: flex-end;
+  min-height: 2.6em;
+  margin-bottom: 3px;
+  line-height: 1.3;
 }
 .proprieta .dati-stanza dd {
-  font-size: 19px;
+  font-size: 17px;
+  line-height: 1.25;
 }
 .nota-fabbisogno {
   margin: 0 0 20px;
@@ -39,64 +58,163 @@
   flex-shrink: 0;
   color: var(--tinta);
 }
-.corpo-proprieta > .azione-inspector {
+
+/* Sezioni richiudibili: tutte con la stessa spaziatura, senza il padding
+   extra che spostava la prima riga rispetto alle altre. */
+.proprieta .corpo-proprieta details {
+  padding-top: 0;
+}
+.proprieta .corpo-proprieta > details {
   padding: 0;
   margin: 0;
   border-top: 1px solid var(--bordo);
 }
-.corpo-proprieta > .azione-inspector > summary {
+.proprieta details > summary {
   display: flex;
-  gap: 11px;
+  gap: 10px;
   align-items: center;
-  padding: 17px 0;
-  font-size: 14px;
+  padding: 14px 0;
+  font-size: 13.5px;
+  line-height: 1.3;
   list-style: none;
 }
-.azione-inspector > summary::-webkit-details-marker {
+.proprieta details > summary::-webkit-details-marker {
   display: none;
 }
-.azione-inspector > summary::after {
+.proprieta details > summary::after {
   content: "+";
   margin-left: auto;
   font-size: 20px;
   font-weight: 400;
+  line-height: 1;
   color: var(--testo-tenue);
 }
-.azione-inspector[open] > summary::after {
+.proprieta details[open] > summary::after {
   content: "−";
 }
-.azione-inspector > summary > svg {
+.proprieta details > summary > svg {
   flex-shrink: 0;
   color: var(--tinta);
 }
-.azione-inspector > summary small {
+.proprieta details > summary small {
   display: block;
   font-size: 11px;
   font-weight: 400;
   color: var(--testo-tenue);
-  margin-top: 4px;
+  margin-top: 2px;
 }
-.azione-inspector > summary:focus-visible,
+.proprieta details > summary:focus-visible,
 .scelta-impianto button:focus-visible {
   outline: 2px solid var(--tinta);
   outline-offset: 3px;
 }
+
+/* Righe nome/valore: etichetta a sinistra, numero a destra, filetto tra le
+   righe come in una tabella. */
 .dati-secondari {
-  margin: 4px 0 18px;
+  margin: 6px 0 18px;
+  border-top: 1px solid var(--bordo);
 }
 .dati-secondari > div {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 12px;
-  padding: 7px 0;
+  padding: 8px 0;
+}
+.dati-secondari > div + div {
+  border-top: 1px solid var(--bordo);
 }
 .dati-secondari dt {
   color: var(--testo-tenue);
+  font-size: 12px;
 }
 .dati-secondari dd {
   margin: 0;
+  font-weight: 600;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Campi: etichetta secondaria sopra, controllo a tutta larghezza, stesso
+   passo verticale in ogni form del pannello. */
+.proprieta .corpo-proprieta .campo {
+  margin: 0 0 12px;
+}
+.proprieta .corpo-proprieta .campo > span {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: var(--testo-tenue);
+}
+/* Le spunte sono una riga sola: casella e testo sulla stessa linea. */
+.proprieta .corpo-proprieta .campo:has(> span > input[type="checkbox"]) > span,
+.proprieta > .campo > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--testo);
+}
+.proprieta .campo:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.proprieta .campo:has(> input[type="checkbox"]) > input {
+  order: -1;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.proprieta .campo:has(> input[type="checkbox"]) > span {
+  margin-bottom: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--testo);
+}
+.proprieta .campo > span > input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+/* Campi e bottoni condividono la stessa altezza di riga. */
+.proprieta .corpo-proprieta
+  :is(
+    input:not([type="checkbox"]):not([type="hidden"]):not([type="radio"]),
+    select
+  ) {
+  height: var(--h-bottone);
+}
+.proprieta input[type="number"] {
+  padding-right: 24px; /* spazio alle frecce del campo, il numero resta a destra */
+  text-align: right;
+}
+.proprieta .bottone.piccolo {
+  height: var(--h-bottone);
+}
+/* Un'azione isolata sotto una sezione chiusa non deve restare appiccicata. */
+.proprieta .corpo-proprieta > .bottone {
+  margin-top: 12px;
+}
+.proprieta .corpo-proprieta > .bottone:first-child {
+  margin-top: 0;
+}
+/* L'unità sta in una colonna fissa: il bordo destro dei numeri non si muove. */
+.proprieta .misura-con-unita {
+  gap: 6px;
+}
+.proprieta .misura-con-unita select {
+  flex: 0 0 52px;
+  width: 52px;
+  padding-left: 8px;
+  padding-right: 20px;
+  background-position: right 7px center;
+}
+
 .guida-inspector > svg {
   color: var(--tinta);
 }

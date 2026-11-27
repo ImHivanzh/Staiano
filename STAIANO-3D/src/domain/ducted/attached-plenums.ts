@@ -943,8 +943,23 @@ function catalogueTerminalPlenum(
 }
 
 /**
+ * Bocca del trapezio: è il collo **H** pubblicato dalla scheda (65 per la FA,
+ * 75 per la FB a 1 feritoia), non l'altezza della sezione. Il disegno
+ * FMD.00097677 dà collo 75 per la FB a una feritoia, che coincide con la H di
+ * tabella. Il terminale salvato non conserva la larghezza trasversale (A),
+ * quindi il dato si legge dalla specifica di catalogo e non da `heightMm`,
+ * che per i diffusori lineari è l'altezza E di sezione (80 / 90).
+ */
+export function trapezoidalNeckForTerminal(
+  terminal: Project["airTerminals"][number],
+) {
+  const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
+  return spec?.widthMm ?? trapezoidalNeckMm(terminal.heightMm);
+}
+
+/**
  * La bocca del trapezio è affacciata a un bordo del corpo: per averla sopra la
- * bocchetta il corpo si sposta, verso il lato largo, di (larga - collo) / 2.
+ * bocchetta il corpo si sposta, verso il lato largo, di (larga - bocca) / 2.
  */
 function trapezoidalMouthShiftM(
   terminal: Project["airTerminals"][number],
@@ -960,7 +975,7 @@ function trapezoidalMouthShiftM(
   )
     return 0;
   return (
-    (TRAPEZOIDAL_PLENUM_MM.wideMm - trapezoidalNeckMm(terminal.heightMm)) /
+    (TRAPEZOIDAL_PLENUM_MM.wideMm - trapezoidalNeckForTerminal(terminal)) /
     2000
   );
 }

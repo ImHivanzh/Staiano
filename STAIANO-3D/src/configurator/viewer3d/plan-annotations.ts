@@ -4,6 +4,7 @@ import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { fanCoilAirSystem } from "@/domain/fan-coils/air";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
 import { formatNumber } from "@/utils/format";
+import { terminalUpdateAlert } from "../terminal-update-alert";
 
 /** Elemento della pianta 2D riportato come etichetta ancorata a un punto del 3D (x, quota, z in metri). */
 export type PlanAnnotation = {
@@ -13,7 +14,7 @@ export type PlanAnnotation = {
   text: string;
   /** Righe in più sotto il codice: mandata/ripresa e residuo da coprire. */
   lines?: string[];
-  /** Pallino «da aggiornare» (come nel 2D) e suo messaggio. */
+  /** Pallino «da aggiornare» (come nel 2D): solo se la portata installata non copre la macchina. */
   alert?: string;
   use?: "supply" | "return";
 };
@@ -69,10 +70,7 @@ export function planAnnotations(
     let alert: string | undefined;
     if (t.systemId) {
       const balance = terminalAirflowBalance(project, t.systemId, t.use);
-      if (balance.remaining >= 1)
-        alert = `Mancano ${formatNumber(balance.remaining, 0)} m³/h: aggiorna le bocchette`;
-      else if (balance.excess >= 1)
-        alert = `Eccesso di ${formatNumber(balance.excess, 0)} m³/h: aggiorna le bocchette`;
+      alert = terminalUpdateAlert(balance.remaining);
     }
     out.push({
       id: t.id,

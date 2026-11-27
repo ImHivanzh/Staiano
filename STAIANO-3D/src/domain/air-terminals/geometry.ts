@@ -5,16 +5,23 @@ import type {
 import { airTerminalFamilyAtVersion } from "../catalogs/air-terminals";
 import type { Project } from "@/schemas/project";
 
+/** Una famiglia per (versione, codice): il catalogo non cambia a runtime. */
+const familyCache = new Map<string, AirTerminalFamily | null>();
+function familyOf(code: string, version: string) {
+  const key = `${version}\u0000${code}`;
+  let family = familyCache.get(key);
+  if (family === undefined)
+    familyCache.set(key, (family = airTerminalFamilyAtVersion(code, version)));
+  return family;
+}
+
 export function airTerminalFaceWidthMm(
   terminal: Pick<
     Project["airTerminals"][number],
     "family" | "catalogVersion" | "widthMm"
   >,
 ) {
-  const family = airTerminalFamilyAtVersion(
-    terminal.family,
-    terminal.catalogVersion,
-  );
+  const family = familyOf(terminal.family, terminal.catalogVersion);
   return terminal.widthMm + (family?.linearFaceLengthOffsetMm ?? 0);
 }
 

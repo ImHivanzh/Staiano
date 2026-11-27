@@ -1,7 +1,13 @@
 import * as THREE from "three";
 
 /** Open hose layers. End circles remain exactly on the supplied collar mouths. */
-export function flexibleDuctGeometry(curve: THREE.Curve<THREE.Vector3>, diameterMm: number, insulationMm: number) {
+export function flexibleDuctGeometry(
+  curve: THREE.Curve<THREE.Vector3>,
+  diameterMm: number,
+  insulationMm: number,
+  /** Export SketchUp: mesh grossolana, senza corrugazione né controfodera. */
+  simplified = false,
+) {
   const length = curve.getLength();
   if (![length, diameterMm].every((value) => Number.isFinite(value) && value > 0) || !Number.isFinite(insulationMm) || insulationMm < 0) {
     throw new Error("Dimensioni del flessibile non valide.");
@@ -15,23 +21,28 @@ export function flexibleDuctGeometry(curve: THREE.Curve<THREE.Vector3>, diameter
     getPoint(t: number, target = new THREE.Vector3()) { return target.copy(curve.getPointAt((cutback + t * foilLength) / length)); }
     getLength() { return foilLength; }
   }();
-  const segments = Math.min(2048, Math.max(16, Math.ceil(length / .006)));
-  const radial = 24;
+  // 25 mm di passo e 16 lati bastano a un Ø160: 6 mm/24 lati erano 9 volte
+  // più pesanti e facevano laggare orbita e trascinamento dei flessibili.
+  const segments = simplified
+    ? Math.min(512, Math.max(8, Math.ceil(length / .08)))
+    : Math.min(2048, Math.max(16, Math.ceil(length / .025)));
+  const radial = simplified ? 8 : 16;
   const foil = new THREE.TubeGeometry(foilCurve, segments, outerRadius, radial, false);
   const positions = foil.getAttribute("position"), normals = foil.getAttribute("normal");
-  for (let row = 0; row <= segments; row++) {
-    const distance = foilLength * row / segments;
-    const blend = Math.max(0, Math.min(1, (distance - .015) / .02, (foilLength - distance - .015) / .02));
-    for (let col = 0; col <= radial; col++) {
-      const angle = col / radial * Math.PI * 2;
-      const phase = distance / .025 * Math.PI * 2 - angle;
-      const amplitude = insulationMm > 0 ? .00025 : Math.min(.001, outerRadius * .012);
-      const displacement = -blend * amplitude * (.5 + .5 * Math.cos(phase));
-      const index = row * (radial + 1) + col;
-      positions.setXYZ(index, positions.getX(index) + normals.getX(index) * displacement,
-        positions.getY(index) + normals.getY(index) * displacement, positions.getZ(index) + normals.getZ(index) * displacement);
+  if (!simplified)
+    for (let row = 0; row <= segments; row++) {
+      const distance = foilLength * row / segments;
+      const blend = Math.max(0, Math.min(1, (distance - .015) / .02, (foilLength - distance - .015) / .02));
+      for (let col = 0; col <= radial; col++) {
+        const angle = col / radial * Math.PI * 2;
+        const phase = distance / .025 * Math.PI * 2 - angle;
+        const amplitude = insulationMm > 0 ? .00025 : Math.min(.001, outerRadius * .012);
+        const displacement = -blend * amplitude * (.5 + .5 * Math.cos(phase));
+        const index = row * (radial + 1) + col;
+        positions.setXYZ(index, positions.getX(index) + normals.getX(index) * displacement,
+          positions.getY(index) + normals.getY(index) * displacement, positions.getZ(index) + normals.getZ(index) * displacement);
+      }
     }
-  }
   foil.computeVertexNormals();
   foil.clearGroups();
   for (let row = 0; row < segments; row++) {
@@ -40,7 +51,7 @@ export function flexibleDuctGeometry(curve: THREE.Curve<THREE.Vector3>, diameter
     if (previous?.materialIndex === Number(band)) previous.count += radial * 6;
     else foil.addGroup(row * radial * 6, radial * 6, Number(band));
   }
-  const liner = insulationMm > 0 ? new THREE.TubeGeometry(curve, segments, innerRadius, radial, false) : null;
+  const liner = !simplified && insulationMm > 0 ? new THREE.TubeGeometry(curve, segments, innerRadius, radial, false) : null;
   if (liner) {
     liner.clearGroups();
     for (let row = 0; row < segments; row++) {
@@ -57,7 +68,7 @@ export function flexibleDuctGeometry(curve: THREE.Curve<THREE.Vector3>, diameter
     const point = curve.getPointAt(t); geometry.translate(point.x, point.y, point.z);
     return geometry;
   }) : [];
-  return { foil, liner, ends, length, foilLength, cutback, innerRadius, outerRadius };
+  return { foil, liner, ends, radial, length, foilLength, cutback, innerRadius, outerRadius };
 }
 
 /** Deterministic crumpled foil height field; metric repetition is set by each hose. */

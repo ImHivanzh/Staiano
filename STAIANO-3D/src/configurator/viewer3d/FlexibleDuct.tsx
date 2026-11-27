@@ -19,6 +19,7 @@ export function FlexibleDuct({
   fallbackPoint,
   collision,
   warnings = true,
+  simplified = false,
 }: {
   points: RoutePoint[];
   diameterMm: number;
@@ -28,15 +29,29 @@ export function FlexibleDuct({
   collision?: DuctCollision;
   /** Avvisi di collisione e percorso: solo in modifica, mai in Vista Cliente. */
   warnings?: boolean;
+  /** Export SketchUp: mesh grossolana. */
+  simplified?: boolean;
 }) {
+  // Il contenuto del percorso è la chiave della cache: durante un trascinamento
+  // il progetto di anteprima ricrea gli array, ma solo il flessibile spostato
+  // deve ricostruire la mesh (una TubeGeometry costa decine di ms).
+  const routeKey = points
+    .map((point) => `${point.x},${point.y},${point.elevationM}`)
+    .join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const shape = useMemo(() => {
     const path = flexibleDuctCurve(points, diameterMm, flexibleProductId);
     if (!path) return null;
-    const geometry = flexibleDuctGeometry(path.curve, diameterMm, flexibleDuctInsulationMm(flexibleProductId));
+    const geometry = flexibleDuctGeometry(
+      path.curve,
+      diameterMm,
+      flexibleDuctInsulationMm(flexibleProductId),
+      simplified,
+    );
     const texture = foilHeight.clone();
     texture.repeat.set(geometry.length / .2, Math.PI * 2 * geometry.outerRadius / .2);
     return { ...geometry, texture };
-  }, [points, diameterMm, flexibleProductId]);
+  }, [routeKey, diameterMm, flexibleProductId, simplified]);
   useEffect(
     () => () => {
       shape?.foil.dispose();

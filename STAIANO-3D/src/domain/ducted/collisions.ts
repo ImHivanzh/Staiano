@@ -44,11 +44,48 @@ export type DuctCollision = {
   message: string;
 };
 
+type PlenumOf = ReturnType<typeof terminalPlenum>;
+
+/** Same (project, floor) is asked again by the plan, the viewer and the validators. */
+const scenePathCache = new WeakMap<Project, Map<string, DuctScenePath[]>>();
+
 /** The same saved and proposed hoses feed the scene and its physical checks. */
 export function ductScenePaths(
   project: Project,
   floorId?: string,
 ): DuctScenePath[] {
+  let byFloor = scenePathCache.get(project);
+  if (!byFloor) scenePathCache.set(project, (byFloor = new Map()));
+  const cacheKey = floorId ?? "";
+  const cached = byFloor.get(cacheKey);
+  if (cached) return cached;
+  const terminals = new Map(
+    project.airTerminals.map((t) => [t.id, t] as const),
+  );
+  const plenums = new Map(project.plenums.map((p) => [p.id, p] as const));
+  const systems = new Map(project.hvacSystems.map((s) => [s.id, s] as const));
+  // Una proposta costa un plenum di catalogo: si calcola per terminale, non per percorso.
+  const terminalPlenums = new Map<string, PlenumOf>(),
+    machinePlenumsBySide = new Map<string, PlenumOf>();
+  const plenumFor = (terminal: Project["airTerminals"][number]) => {
+    let value = terminalPlenums.get(terminal.id);
+    if (value === undefined)
+      terminalPlenums.set(
+        terminal.id,
+        (value = terminalPlenum(project, terminal)),
+      );
+    return value;
+  };
+  const machineFor = (systemId: string, use: "supply" | "return") => {
+    const key = `${systemId}\u0000${use}`;
+    let value = machinePlenumsBySide.get(key);
+    if (value === undefined)
+      machinePlenumsBySide.set(
+        key,
+        (value = machinePlenum(project, systemId, use)),
+      );
+    return value;
+  };
   const make = (
     id: string,
     terminalId: string | null,
@@ -60,9 +97,9 @@ export function ductScenePaths(
     portIndex?: number,
     fallbackPoint?: RoutePoint,
   ): DuctScenePath => {
-    const terminal = project.airTerminals.find((t) => t.id === terminalId);
-    const source = terminal && machinePlenum(project, systemId, terminal.use);
-    const target = terminal && terminalPlenum(project, terminal);
+    const terminal = terminalId ? terminals.get(terminalId) : undefined;
+    const source = terminal && machineFor(systemId, terminal.use);
+    const target = terminal && plenumFor(terminal);
     return {
       id,
       entityId: duct?.id ?? terminalId!,
@@ -76,8 +113,9 @@ export function ductScenePaths(
       radiusM:
         !duct || duct.kind === "flexible"
           ? flexibleDuctOuterRadiusM(diameterMm, duct?.flexibleProductId)
-          : duct.shape === "circle" ? diameterMm / 2000
-          : Math.hypot(duct.widthMm ?? 0, duct.heightMm ?? 0) / 2000,
+          : duct.shape === "circle"
+            ? diameterMm / 2000
+            : Math.hypot(duct.widthMm ?? 0, duct.heightMm ?? 0) / 2000,
       fallbackPoint:
         fallbackPoint ??
         (terminal
@@ -85,9 +123,7 @@ export function ductScenePaths(
           : undefined),
       startIds: [
         source?.id,
-        ...(project.hvacSystems
-          .find((s) => s.id === systemId)
-          ?.indoorUnits.map((u) => u.id) ?? []),
+        ...(systems.get(systemId)?.indoorUnits.map((u) => u.id) ?? []),
       ].filter((id): id is string => !!id),
       endIds: [
         target?.id,
@@ -98,12 +134,14 @@ export function ductScenePaths(
     };
   };
   const saved = (project.ducts ?? []).flatMap((duct) => {
-    const plenum = project.plenums.find((p) => p.id === duct.plenumId);
-    const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
+    const plenum = plenums.get(duct.plenumId);
+    const terminal = duct.terminalId
+      ? terminals.get(duct.terminalId)
+      : undefined;
     if (
       !plenum ||
       (floorId && plenum.floorId !== floorId) ||
-      (duct.terminalId && (!terminal || !terminalPlenum(project, terminal)))
+      (duct.terminalId && (!terminal || !plenumFor(terminal)))
     )
       return [];
     return [
@@ -122,9 +160,7 @@ export function ductScenePaths(
     .filter((f) => !floorId || f.id === floorId)
     .flatMap((floor) =>
       airConnectionRoutes(project, floor.id).map((connection) => {
-        const terminal = project.airTerminals.find(
-          (t) => t.id === connection.terminalId,
-        )!;
+        const terminal = terminals.get(connection.terminalId)!;
         return make(
           `air:${terminal.id}:${connection.portIndex}`,
           terminal.id,
@@ -138,7 +174,9 @@ export function ductScenePaths(
         );
       }),
     );
-  return [...saved, ...proposed];
+  const paths = [...saved, ...proposed];
+  byFloor.set(cacheKey, paths);
+  return paths;
 }
 
 /** Canali che servono un ambiente: quelli delle sue bocchette (o del suo plenum). */
@@ -148,16 +186,28 @@ export function ductPathsForRoom(
   roomId?: string,
 ): DuctScenePath[] {
   if (!roomId) return [...paths];
+  const terminals = new Map(
+    project.airTerminals.map((t) => [t.id, t] as const),
+  );
+  const plenums = new Map(project.plenums.map((p) => [p.id, p] as const));
   return paths.filter((path) => {
     const terminal = path.terminalId
-      ? project.airTerminals.find((t) => t.id === path.terminalId)
+      ? terminals.get(path.terminalId)
       : undefined;
     if (terminal) return terminal.roomId === roomId;
     const plenum = path.duct?.plenumId
-      ? project.plenums.find((p) => p.id === path.duct!.plenumId)
+      ? plenums.get(path.duct.plenumId)
       : undefined;
     return plenum?.roomId === roomId;
   });
+}
+
+/** Stessa numerazione a ogni modifica del progetto: la si ricostruisce una volta sola. */
+const deviceCodeCache = new WeakMap<Project, Map<string, string>>();
+function deviceCodesFor(project: Project) {
+  let codes = deviceCodeCache.get(project);
+  if (!codes) deviceCodeCache.set(project, (codes = deviceCodes(project)));
+  return codes;
 }
 
 export function findDuctCollisions(
@@ -166,8 +216,19 @@ export function findDuctCollisions(
 ): Map<string, DuctCollision> {
   if (!paths.some((path) => path.flexible)) return new Map();
   const result = new Map<string, DuctCollision>(),
-    labels = deviceCodes(project);
+    labels = new Map(deviceCodesFor(project));
   const floors = new Set(paths.map((p) => p.floorId));
+  // Stanze per piano: prima ogni punto di ogni flessibile filtrava tutte le stanze.
+  const roomsByFloor = new Map<string, Project["rooms"]>();
+  const roomsOn = (floorId: string) => {
+    let rooms = roomsByFloor.get(floorId);
+    if (!rooms)
+      roomsByFloor.set(
+        floorId,
+        (rooms = project.rooms.filter((r) => r.floorId === floorId)),
+      );
+    return rooms;
+  };
   const volumes: Array<Body | CeilingSurface> = [
     ...bodies(project, floors, labels, true),
     ...[...floors].flatMap((floor) => ceilingSurfaces(project, floor)),
@@ -180,8 +241,7 @@ export function findDuctCollisions(
           path.duct?.flexibleProductId,
         )?.curve
       : null;
-    if (path.points.length < 2 || path.radiusM <= 0)
-      return [];
+    if (path.points.length < 2 || path.radiusM <= 0) return [];
     const points = curve
       ? curve.getSpacedPoints(
           Math.min(
@@ -278,49 +338,48 @@ export function findDuctCollisions(
     (t) => t.path.flexible,
   )) {
     const radius = path.radiusM,
-      total = lengths.at(-1)!;
+      total = lengths.at(-1)!,
+      startIds = new Set(path.startIds),
+      endIds = new Set(path.endIds),
+      // Due vettori riusati: la distanza copia i valori, il segmento non resta.
+      a = new Vector3(),
+      b = new Vector3();
     for (const body of volumes) {
       if (body.floorId !== path.floorId || !bounds.intersectsBox(body.bounds))
         continue;
       // Il flessibile di una bocchetta o di un plenum incassato attraversa la trave.
       if (
         "recessedIds" in body &&
-        body.recessedIds?.some(
-          (id) => path.startIds.includes(id) || path.endIds.includes(id),
-        )
+        body.recessedIds?.some((id) => startIds.has(id) || endIds.has(id))
       )
         continue;
+      // Non dipendono dal segmento: si calcolano una volta per corpo.
+      const onCeiling = body.deviceId.startsWith("ceiling:"),
+        atStart = onCeiling || startIds.has(body.deviceId),
+        atEnd = onCeiling || endIds.has(body.deviceId),
+        soften = endIds.has(body.deviceId);
       for (let i = 1; i < points.length; i++) {
         let lo = lengths[i - 1],
           hi = lengths[i];
         // Ignora soltanto il contatto del collare, mai il resto del corpo collegato.
         // Anche il controsoffitto: il collare poggia sulla sua quota, il tubo si stacca subito dopo.
-        if (
-          path.startIds.includes(body.deviceId) ||
-          body.deviceId.startsWith("ceiling:")
-        )
-          lo = Math.max(lo, radius + 0.065);
-        if (
-          path.endIds.includes(body.deviceId) ||
-          body.deviceId.startsWith("ceiling:")
-        )
-          hi = Math.min(hi, total - radius - 0.065);
+        if (atStart) lo = Math.max(lo, radius + 0.065);
+        if (atEnd) hi = Math.min(hi, total - radius - 0.065);
         if (hi <= lo) continue;
         const span = lengths[i] - lengths[i - 1];
-        const a = points[i - 1]
-            .clone()
-            .lerp(points[i], span ? (lo - lengths[i - 1]) / span : 0),
-          b = points[i - 1]
-            .clone()
-            .lerp(points[i], span ? (hi - lengths[i - 1]) / span : 1);
+        a.copy(points[i - 1]).lerp(
+          points[i],
+          span ? (lo - lengths[i - 1]) / span : 0,
+        );
+        b.copy(points[i - 1]).lerp(
+          points[i],
+          span ? (hi - lengths[i - 1]) / span : 1,
+        );
         if (
           "triangles" in body
             ? segmentHitsCeilingSurface(a, b, radius, body)
             : segmentBodyDistance(a, b, body) <
-              (radius -
-                1e-5 -
-                (path.endIds.includes(body.deviceId) ? SOFT_HOSE_CONTACT_M : 0)) **
-                2
+              (radius - 1e-5 - (soften ? SOFT_HOSE_CONTACT_M : 0)) ** 2
         ) {
           hit(path, body.deviceId, a, body.label);
           break;
@@ -330,15 +389,13 @@ export function findDuctCollisions(
     for (const point of points) {
       if (point.y < radius - 1e-5)
         hit(path, `floor:${path.floorId}`, point, "pavimento");
-      for (const room of project.rooms.filter(
-        (r) =>
-          r.floorId === path.floorId &&
-          pointInPolygon({ x: point.x, y: point.z }, r.polygon),
-      )) {
-        if (
-          point.y + radius >
-          roofHeightAt(project, room, { x: point.x, y: point.z }) + 1e-5
-        )
+      for (const room of roomsOn(path.floorId)) {
+        if (!pointInPolygon({ x: point.x, y: point.z }, room.polygon)) continue;
+        // Senza tetto inclinato la quota è quella della stanza: niente ricerca del muro di colmo.
+        const roof = room.roof
+          ? roofHeightAt(project, room, { x: point.x, y: point.z })
+          : room.heightM;
+        if (point.y + radius > roof + 1e-5)
           hit(path, `roof:${room.id}`, point, `soffitto ${room.name}`);
       }
     }
@@ -382,17 +439,18 @@ export function findDuctCollisions(
           }
         }
     }
-  for (const value of result.values())
-  {
+  const pathByEntity = new Map<string, DuctScenePath>();
+  for (const path of paths)
+    if (!pathByEntity.has(path.entityId)) pathByEntity.set(path.entityId, path);
+  for (const value of result.values()) {
     // Più pannelli dello stesso muro hanno la stessa etichetta: si elencano una volta.
     const names = [
       ...new Set(value.withIds.map((id) => (labels.get(id) ?? id).trim())),
     ];
     // Tubo che tocca il controsoffitto: il percorso da solo non lo risolve, serve alzare l'asse.
-    const path = paths.find((item) => item.entityId === value.entityId);
-    const room = project.rooms.find((r) =>
-      value.withIds.includes(`ceiling:${r.id}`),
-    );
+    const path = pathByEntity.get(value.entityId);
+    const hitIds = new Set(value.withIds);
+    const room = project.rooms.find((r) => hitIds.has(`ceiling:${r.id}`));
     const clearance =
       path && room && room.ceilingHeightM !== null
         ? value.point.elevationM - path.radiusM - room.ceilingHeightM
