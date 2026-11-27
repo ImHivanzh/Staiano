@@ -38,7 +38,7 @@ import { formatNumber } from "@/utils/format";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { translateSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
-import { ArrowsOut, Minus, Plus } from "@phosphor-icons/react";
+import { ArrowsOut, Eye, EyeSlash, Minus, Plus } from "@phosphor-icons/react";
 import {
   wallRun,
   wallRunMeasuredLength,
@@ -334,6 +334,9 @@ export function Editor2D({
   const svg = useRef<SVGSVGElement>(null),
     drag = useRef<Drag | null>(null);
   const [view, setView] = useState<View>({ x: -2, y: -2, w: 14, h: 10 });
+  // Vista in trasparenza: il disegno sbiadisce e resta leggibile la planimetria
+  // importata che sta sotto.
+  const [transparent, setTransparent] = useState(false);
   const [anchor, setAnchor] = useState<Point | null>(null),
     [chainStart, setChainStart] = useState<Point | null>(null),
     chainWallIds = useRef<string[]>([]);
@@ -1481,7 +1484,7 @@ export function Editor2D({
           setRunPreview([]);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}`}
+        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
       >
         <defs>
           <pattern
@@ -3044,6 +3047,15 @@ export function Editor2D({
         </label>
       )}
       <div className="zoom-editor">
+        <button
+          className="bottone piccolo"
+          aria-label="Vista in trasparenza"
+          aria-pressed={transparent}
+          title="Vista in trasparenza: mostra la planimetria sotto il disegno"
+          onClick={() => setTransparent((value) => !value)}
+        >
+          {transparent ? <EyeSlash /> : <Eye />}
+        </button>
         <button
           className="bottone piccolo"
           aria-label="Riduci zoom"

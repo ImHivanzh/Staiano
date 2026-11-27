@@ -800,6 +800,11 @@ input[type="checkbox"] {
   width: 30px;
   padding: 0;
 }
+/* Vista in trasparenza: il disegno sbiadisce e resta leggibile la planimetria
+   importata sotto; lo sfondo e l'immagine restano pieni. */
+.pianta.vista-trasparente > :not(defs):not(.fondo-pianta):not(image) {
+  opacity: 0.35;
+}
 .strumenti-flessibili-2d {
   position: absolute;
   top: 12px;

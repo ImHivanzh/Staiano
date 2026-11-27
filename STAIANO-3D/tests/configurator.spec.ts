@@ -171,6 +171,8 @@ test("responsive 800 px, contorni liberi e piani", async ({ page }) => {
     .click();
   await openDisclosure(page, "Disegno e misure");
   await page.getByRole("button", { name: "Disegna muro", exact: true }).click();
+  // Il primo clic non deve cadere prima che lo strumento muro sia attivo.
+  await expect(page.getByText(/spessore del nuovo muro/)).toBeVisible();
   const svg = page.getByTestId("editor-2d"),
     box = await svg.boundingBox();
   if (!box) throw new Error("Editor assente");
@@ -194,6 +196,11 @@ test("responsive 800 px, contorni liberi e piani", async ({ page }) => {
   for (const [x, y] of points.slice(1)) await click([x, y]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("wall")).toHaveCount(5);
+  const transparent = page.getByRole("button", { name: "Vista in trasparenza" });
+  await transparent.click();
+  await expect(svg).toHaveClass(/vista-trasparente/);
+  await transparent.click();
+  await expect(svg).not.toHaveClass(/vista-trasparente/);
   await expect(page.locator(".nome-stanza")).toHaveCount(1);
   expect(
     await page.evaluate(

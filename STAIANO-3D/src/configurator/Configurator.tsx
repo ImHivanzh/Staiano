@@ -1057,10 +1057,9 @@ export function Configurator() {
     <Editor2D key={`${p.id}-${s.activeFloorId}`} />
   );
   // Indicatore d'attesa: chip immediato al drop, scheda centrata dopo 150 ms
-  // per non lampeggiare sulle operazioni veloci.
-  const attesa: { label: string; immediate?: boolean } | null =
-    s.busy ??
-    (s.saveStatus === "saving" ? { label: "Salvataggio…" } : null);
+  // per non lampeggiare sulle operazioni veloci. Il salvataggio ha già il suo
+  // stato in testata: qui coprirebbe la pianta a ogni tratto tracciato.
+  const attesa: { label: string; immediate?: boolean } | null = s.busy;
   return (
     <div
       className={`app hvac-app ${navigationOpen ? "" : "navigazione-compatta"} ${s.presentation ? "modo-cliente" : ""}`}
