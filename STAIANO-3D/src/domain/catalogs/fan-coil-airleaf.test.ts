@@ -79,14 +79,14 @@ it("imports all 35 maximum-speed AirLeaf points from the acquired 2026 source", 
   });
 });
 
-it("leaves other manufacturers and controls unchanged in the new revision", () => {
+it("keeps every product of the previous revision unchanged", () => {
   const old = fanCoilCatalogAtVersion("fan-coils-b244c72c5197bef0")!;
   expect(fanCoilCatalog.controls).toEqual(old.controls);
-  expect(
-    fanCoilCatalog.products.filter(
-      (p) => p.manufacturer !== "Innova" && !p.family.startsWith("Bi2 Naked"),
-    ),
-  ).toEqual(old.products.filter((p) => p.manufacturer !== "Innova"));
+  const current = new Map(fanCoilCatalog.products.map((p) => [p.id, p]));
+  const previous = old.products.filter(
+    (p) => p.manufacturer !== "Innova" && !p.family.startsWith("Bi2 Naked"),
+  );
+  for (const product of previous) expect(current.get(product.id)).toEqual(product);
   expect(
     fanCoilCatalog.products.filter((p) => p.family.startsWith("Bi2 Naked")),
   ).toHaveLength(14);

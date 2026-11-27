@@ -814,7 +814,23 @@ function flexibleRouteTier(
     ...wallCavityPolygons(project, terminal.floorId, terminal.roomId),
   ];
   const floorRooms = project.rooms.filter((room) => room.floorId === terminal.floorId);
-  for (const leadMultiplier of [3, 2, 1.1, 4]) {
+  // Si provano tutte le uscite del collare, dalla più corta, e si tiene la
+  // migliore: la prima che si raccorda non è necessariamente la più semplice.
+  let bestRouteClean:
+    | { points: RoutePoint[]; cost: number; length: number; span: number }
+    | undefined;
+  let bestRouteTurn:
+    | { points: RoutePoint[]; cost: number; length: number; span: number }
+    | undefined;
+  const twin = (project.ducts ?? []).some(
+    (duct) =>
+      duct.id !== excludeDuctId &&
+      duct.kind === "flexible" &&
+      duct.terminalId === terminal.id,
+  );
+  // Due tubi sullo stesso terminale devono uscire paralleli dal plenum:
+  // l'uscita corta li fa convergere subito.
+  for (const leadMultiplier of twin ? [3, 4] : [1.1, 2, 3, 4]) {
     const leads = flexibleCollarLeads(
       project,
       systemId,
@@ -884,7 +900,7 @@ function flexibleRouteTier(
           return Math.hypot(a.x + dx * t - point.x, a.y + dy * t - point.y);
         }),
       );
-    const spanAt = (point: Point): [number, number] => {
+    const spanAt = (point: Point, forceVoid = false): [number, number] => {
       let low = -Infinity,
         high = Infinity;
       const here = floorRooms.filter((room) => pointInPolygon(point, room.polygon));
@@ -895,12 +911,34 @@ function flexibleRouteTier(
         : floorRooms.filter(
             (room) => ringDistance(point, room.polygon) < 0.45,
           );
+      const floorElevation =
+        project.floors.find((floor) => floor.id === terminal.floorId)
+          ?.elevationM ?? 0;
       for (const room of near.length ? near : floorRooms.filter((room) => room.id === terminal.roomId)) {
         const roof = roofHeightAt(project, room, point);
         const ceiling = room.ceilingHeightM ?? -Infinity;
         const margin = Math.min(0.02, Math.max(0.002, (roof - ceiling - 2 * hoseRadius) / 2));
-        low = Math.max(low, ceiling + hoseRadius + margin);
-        high = Math.min(high, roof - hoseRadius - margin);
+        // Se i due collari sono sotto il controsoffitto il tubo non deve essere
+        // spinto nel vuoto sopra il pannello: resta nella stanza, sul pavimento.
+        // Nel tier rilassato il vuoto sopra i muri deve restare raggiungibile:
+        // la banda bassa vale solo per il percorso stretto.
+        const belowCeiling =
+          !forceVoid &&
+          !voidPartitions &&
+          Number.isFinite(ceiling) &&
+          Math.max(from.elevationM, to.elevationM) + hoseRadius + margin <
+            ceiling - 0.05;
+        const roomLow = floorElevation + hoseRadius + margin;
+        const roomHigh = belowCeiling
+          ? ceiling - hoseRadius - margin
+          : roof - hoseRadius - margin;
+        if (belowCeiling && roomLow <= roomHigh) {
+          low = Math.max(low, roomLow);
+          high = Math.min(high, roomHigh);
+        } else {
+          low = Math.max(low, ceiling + hoseRadius + margin);
+          high = Math.min(high, roof - hoseRadius - margin);
+        }
       }
       return [low, high];
     };
@@ -909,6 +947,13 @@ function flexibleRouteTier(
       // Nel muro fra due stanze con controsoffitti diversi l'intervallo può
       // essere vuoto: resta alto, sopra il controsoffitto più alto, e scende
       // appena entrato nella stanza bassa invece di tagliare il pannello.
+      if (low <= high) return Math.min(high, Math.max(low, elevation));
+      return Number.isFinite(low) ? low : elevation;
+    };
+    // I profili `rest:` appoggiano il tubo sopra il controsoffitto: non vanno
+    // riportati nella banda bassa della stanza.
+    const inVoidAbove = (elevation: number, point: Point) => {
+      const [low, high] = spanAt(point, true);
       if (low <= high) return Math.min(high, Math.max(low, elevation));
       return Number.isFinite(low) ? low : elevation;
     };
@@ -937,13 +982,23 @@ function flexibleRouteTier(
       (targetSide === "top" || targetSide === "bottom");
     // Anche in salita il tubo resta alto fino alla bocchetta: la rampa lineare
     // attraverserebbe il controsoffitto della stanza con la quota più alta.
+    // Stessa quota ai due collari: il tubo resta in piano e sale solo
+    // sull'ultimo tratto, invece di salire e scendere a metà percorso.
+    const levelRun = Math.abs(from.elevationM - to.elevationM) < 0.12;
+    // In salita il tubo corre basso e sale poco prima del collare: la rampa
+    // lineare lo terrebbe alto per tutta la tratta.
+    const ascends = to.elevationM > from.elevationM + 0.12;
     const profiles: string[] = descends
       ? [
           ...restProfiles,
           ...(wallDrop ? [`rest:${from.elevationM}`] : ["late"]),
           "linear",
         ]
-      : ["late", "linear"];
+      : levelRun
+        ? ["flat", "late", "linear"]
+        : ascends
+          ? ["rise", "linear"]
+          : ["late", "linear"];
     const lateDescent = (route: Point[]): RoutePoint[] => {
       const high = Math.max(from.elevationM, to.elevationM);
       const count = route.length;
@@ -957,6 +1012,25 @@ function flexibleRouteTier(
         drop = result[count - 2].elevationM - result[count - 1].elevationM;
       // Pendenza di discesa mite: il flessibile non deve piegare troppo stretto.
       const run = Math.min(length * 0.9, Math.max(0, drop) * 1.7);
+      if (run > 0.05)
+        result.splice(count - 1, 0, {
+          x: last.x + ((before.x - last.x) * run) / length,
+          y: last.y + ((before.y - last.y) * run) / length,
+          elevationM: result[count - 2].elevationM,
+        });
+      return result;
+    };
+    const lateAscent = (route: Point[]): RoutePoint[] => {
+      const count = route.length;
+      const result = route.map((point, i) => ({
+        ...point,
+        elevationM: inVoid(i === count - 1 ? to.elevationM : from.elevationM, point),
+      }));
+      const last = route[count - 1],
+        before = route[count - 2],
+        length = Math.hypot(before.x - last.x, before.y - last.y),
+        rise = result[count - 1].elevationM - result[count - 2].elevationM;
+      const run = Math.min(length * 0.9, Math.max(0, rise) * 1.7);
       if (run > 0.05)
         result.splice(count - 1, 0, {
           x: last.x + ((before.x - last.x) * run) / length,
@@ -1064,7 +1138,16 @@ function flexibleRouteTier(
       }
       if (!rounded) return;
       const length = rounded.curve.getLength();
-      const cost = length + planTurns(plan) * 0.45 + extraCost;
+      // Collari alla stessa quota: una salita e discesa a metà percorso è un
+      // artefatto, non una necessità. Costa più di un percorso in piano.
+      const elevationRange =
+        Math.max(...points.map((point) => point.elevationM)) -
+        Math.min(...points.map((point) => point.elevationM));
+      const cost =
+        length +
+        planTurns(plan) * 0.45 +
+        (levelRun ? elevationRange * 0.8 : 0) +
+        extraCost;
       if (hairpin(points, from, to)) {
         if (!hairpinFallback || cost < hairpinFallback.cost)
           hairpinFallback = { points, length, cost };
@@ -1227,7 +1310,8 @@ function flexibleRouteTier(
           indoorRoute(project, terminal.floorId, a, b, polygons),
           indoorRoute(project, terminal.floorId, b, a, polygons).reverse(),
           [a, b],
-        ].sort((x, y) => planLength(x) - planLength(y));        // Con altri tubi già tracciati si provano anche corsie parallele.
+        ].sort((x, y) => planLength(x) - planLength(y));
+        // Con altri tubi già tracciati si provano anche corsie parallele.
         if (prior.length) {
           // Corsia assegnata allo stacco macchina: due rami vicini non devono
           // scegliere tutti la stessa linea. Il segno e la distanza vengono
@@ -1267,39 +1351,48 @@ function flexibleRouteTier(
         )) {
           if (route.length < 2) continue;
           // Punti fitti: la quota cambia dove cambia la stanza, non a metà rampa.
-          const shaped = densifyPlan(route);
-          const points = withoutRepeats([
-            start,
-            leadInVoid(from, sourceSide),
-            ...straightOut(
-              leadInVoid(from, sourceSide),
+          const shapedBase = densifyPlan(route);
+          const shapedVariants: Point[][] = [shapedBase];
+          for (const shaped of shapedVariants) {
+            const points = withoutRepeats([
               start,
-              sourceOffset,
-            ),
-            ...(profile === "late"
-              ? lateDescent(shaped)
-              : profile.startsWith("rest:")
-                ? shaped.map((point) => ({
-                    ...point,
-                    elevationM: inVoid(
-                      Math.max(Number(profile.slice(5)), from.elevationM),
-                      point,
-                    ),
-                  }))
-                : shaped.map((point, i) => ({
-                  ...point,
-                  elevationM: inVoid(
-                    from.elevationM +
-                      ((to.elevationM - from.elevationM) * i) /
-                        Math.max(1, shaped.length - 1),
-                    point,
-                  ),
-                }))),
-            ...straightOut(leadInVoid(to, targetSide), end, targetOffset),
-            leadInVoid(to, targetSide),
-            end,
-          ]);
-          tryPoints(points, route);
+              leadInVoid(from, sourceSide),
+              ...straightOut(
+                leadInVoid(from, sourceSide),
+                start,
+                sourceOffset,
+              ),
+              ...(profile === "late"
+                ? lateDescent(shaped)
+                : profile === "rise"
+                  ? lateAscent(shaped)
+                  : profile === "flat"
+                    ? to.elevationM >= from.elevationM
+                      ? lateAscent(shaped)
+                      : lateDescent(shaped)
+                    : profile.startsWith("rest:")
+                      ? shaped.map((point) => ({
+                          ...point,
+                          elevationM: inVoidAbove(
+                            Math.max(Number(profile.slice(5)), from.elevationM),
+                            point,
+                          ),
+                        }))
+                      : shaped.map((point, i) => ({
+                          ...point,
+                          elevationM: inVoid(
+                            from.elevationM +
+                              ((to.elevationM - from.elevationM) * i) /
+                                Math.max(1, shaped.length - 1),
+                            point,
+                          ),
+                        }))),
+              ...straightOut(leadInVoid(to, targetSide), end, targetOffset),
+              leadInVoid(to, targetSide),
+              end,
+            ]);
+            tryPoints(points, shaped);
+          }
         }
       }
     }
@@ -1403,30 +1496,44 @@ function flexibleRouteTier(
     const bestClean = clean.toSorted((a, b) => a.cost - b.cost)[0];
     const bestTurn = cleanTurn.toSorted((a, b) => a.cost - b.cost)[0];
     const bestCandidate = candidates.toSorted((a, b) => a.cost - b.cost)[0];
-    // Il ramo diretto "torna indietro" sul collare: si accetta solo se il
-    // percorso pulito vero è un cappio (più lungo del diretto di mezzo metro).
-    const cleanIsLoop =
-      !!bestClean && bestClean.cost > straightSpan + 0.5;
-    if (
-      bestClean &&
-      (!bestTurn || !cleanIsLoop || bestClean.cost <= bestTurn.cost + 0.3)
-    )
-      return {
+    if (bestClean && (!bestRouteClean || bestClean.cost < bestRouteClean.cost))
+      bestRouteClean = {
         points: bestClean.points,
-        clean: true,
-        bodyClear: true,
         cost: bestClean.cost,
+        length: bestClean.length,
+        span: straightSpan,
       };
-    if (bestTurn)
-      return {
+    if (bestTurn && (!bestRouteTurn || bestTurn.cost < bestRouteTurn.cost))
+      bestRouteTurn = {
         points: bestTurn.points,
-        clean: true,
-        bodyClear: true,
         cost: bestTurn.cost,
+        length: bestTurn.length,
+        span: straightSpan,
       };
     if (bestCandidate && (!fallback || bestCandidate.cost < fallback.cost))
       fallback = bestCandidate;
   }
+  // Il ramo diretto "torna indietro" sul collare: si accetta solo se il
+  // percorso pulito vero è un cappio (più lungo del diretto di mezzo metro).
+  const cleanIsLoop =
+    !!bestRouteClean && bestRouteClean.length > bestRouteClean.span + 0.5;
+  if (
+    bestRouteClean &&
+    (!bestRouteTurn || !cleanIsLoop || bestRouteClean.length <= bestRouteTurn.length + 0.3)
+  )
+    return {
+      points: bestRouteClean.points,
+      clean: true,
+      bodyClear: true,
+      cost: bestRouteClean.cost,
+    };
+  if (bestRouteTurn)
+    return {
+      points: bestRouteTurn.points,
+      clean: true,
+      bodyClear: true,
+      cost: bestRouteTurn.cost,
+    };
   // Senza un percorso pulito: prima si evitano gli incroci fra tubi, poi i corpi.
   const chosen = fallbackHoseFree ?? hoseTouching ?? fallback ?? hairpinFallback;
   return {

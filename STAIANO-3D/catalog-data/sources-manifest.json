@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-27T17:27:26.330Z",
+  "generatedAt": "2026-11-27T18:49:27.506Z",
   "documents": [
     {
       "sha256": "1ec5da0080c1d57539bc778b29531a481e33430524426f0854770f4359333927",
@@ -12,7 +12,7 @@
       "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
       "manufacturer": "Aermec",
       "sourceUrl": "https://www.aermec.com/download?id=22891",
-      "page": 14
+      "page": 15
     },
     {
       "sha256": "416d80557a8c4f63c14d4d5cd5aa4af7e988af59da70b45df67bede17de69f57",
@@ -2544,7 +2544,7 @@
       "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
       "manufacturer": "Innova",
       "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
-      "page": 26
+      "page": 14
     },
     {
       "sha256": "63948c4f3516acb5b6d5fa5c06e274446486f5deaed554cbcf899407f9a42b25",
@@ -2581,6 +2581,18 @@
       "manufacturer": "Innova",
       "sourceUrl": "https://rep.innova.it/downloads/manuali/N420927A_Manuale%20installazione%20Comandi%20AirLeaf_NEW%20RS_Rev.10_%20IT.pdf",
       "page": 6
+    },
+    {
+      "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+      "manufacturer": "Innova",
+      "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+      "page": 32
+    },
+    {
+      "sha256": "9f999d99303cd130a3c33ca87907d64a698716796430870322fc133344a92740",
+      "manufacturer": "Innova",
+      "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20F%C3%84RNA%202026_261023171147.pdf",
+      "page": 29
     },
     {
       "sha256": "a0ae1bbdd7bb1cff40f04fef0a4b0265dc1ec239bb794a9cf6e91ff526e33245",
@@ -3546,7 +3558,7 @@
       "sha256": "a6376706f895e9beaf9e5f0a5b955abb8ae9142944af8f5b49cc5455b412ffb0",
       "manufacturer": "Olimpia Splendid",
       "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
-      "page": 24
+      "page": 14
     },
     {
       "sha256": "0324fa37650d65e4f10bec5e39011de14a41e39b56811210cc2aa2b206769bc4",

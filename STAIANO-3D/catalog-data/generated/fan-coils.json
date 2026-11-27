@@ -1,5 +1,5 @@
 {
-  "version": "fan-coils-78027b07c450118b",
+  "version": "fan-coils-408f59d813a4da40",
   "products": [
     {
       "id": "innova-airleaf-sl-200-2t",
@@ -8805,6 +8805,1947 @@
         "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
         "importedAt": "2026-11-27T17:25:42.654936+00:00",
         "page": 26
+      }
+    },
+    {
+      "id": "innova-osmo-sl-200-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO SL",
+      "model": "SL 200",
+      "pipes": "2",
+      "widthMm": 680,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 119 mm; la posa orizzontale a soffitto ha profondità 129 mm. Rappresentato 129 mm per la posa a soffitto.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-osmo-sl-family.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sha256": "7c7d72984fcb327eb19352ebc9cbf8db386095330499884bff54d7bc2d009089",
+        "caption": "Innova OSMO SL, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 910,
+          "heatingW": 1020,
+          "airflowM3h": 146.0,
+          "noiseDbA": 41.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-sl-400-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO SL",
+      "model": "SL 400",
+      "pipes": "2",
+      "widthMm": 880,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 119 mm; la posa orizzontale a soffitto ha profondità 129 mm. Rappresentato 129 mm per la posa a soffitto.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-osmo-sl-family.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sha256": "7c7d72984fcb327eb19352ebc9cbf8db386095330499884bff54d7bc2d009089",
+        "caption": "Innova OSMO SL, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 2120,
+          "heatingW": 2210,
+          "airflowM3h": 294.0,
+          "noiseDbA": 42.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-sl-600-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO SL",
+      "model": "SL 600",
+      "pipes": "2",
+      "widthMm": 1080,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 119 mm; la posa orizzontale a soffitto ha profondità 129 mm. Rappresentato 129 mm per la posa a soffitto.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-osmo-sl-family.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sha256": "7c7d72984fcb327eb19352ebc9cbf8db386095330499884bff54d7bc2d009089",
+        "caption": "Innova OSMO SL, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 2810,
+          "heatingW": 3020,
+          "airflowM3h": 438.0,
+          "noiseDbA": 44.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-sl-800-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO SL",
+      "model": "SL 800",
+      "pipes": "2",
+      "widthMm": 1280,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 119 mm; la posa orizzontale a soffitto ha profondità 129 mm. Rappresentato 129 mm per la posa a soffitto.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-osmo-sl-family.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sha256": "7c7d72984fcb327eb19352ebc9cbf8db386095330499884bff54d7bc2d009089",
+        "caption": "Innova OSMO SL, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 3300,
+          "heatingW": 3810,
+          "airflowM3h": 567.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-sl-1000-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO SL",
+      "model": "SL 1000",
+      "pipes": "2",
+      "widthMm": 1480,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 119 mm; la posa orizzontale a soffitto ha profondità 129 mm. Rappresentato 129 mm per la posa a soffitto.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-osmo-sl-family.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sha256": "7c7d72984fcb327eb19352ebc9cbf8db386095330499884bff54d7bc2d009089",
+        "caption": "Innova OSMO SL, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 3710,
+          "heatingW": 4320,
+          "airflowM3h": 663.0,
+          "noiseDbA": 47.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-rs-200-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO RS",
+      "model": "RS 200",
+      "pipes": "2",
+      "widthMm": 680,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 129 mm; versione solo verticale.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Pannello frontale riscaldato"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 910,
+          "heatingW": 1020,
+          "airflowM3h": 146.0,
+          "noiseDbA": 41.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-rs-400-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO RS",
+      "model": "RS 400",
+      "pipes": "2",
+      "widthMm": 880,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 129 mm; versione solo verticale.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Pannello frontale riscaldato"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 2120,
+          "heatingW": 2210,
+          "airflowM3h": 294.0,
+          "noiseDbA": 42.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-rs-600-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO RS",
+      "model": "RS 600",
+      "pipes": "2",
+      "widthMm": 1080,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 129 mm; versione solo verticale.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Pannello frontale riscaldato"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 2810,
+          "heatingW": 3020,
+          "airflowM3h": 438.0,
+          "noiseDbA": 44.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-rs-800-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO RS",
+      "model": "RS 800",
+      "pipes": "2",
+      "widthMm": 1280,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 129 mm; versione solo verticale.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Pannello frontale riscaldato"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 3300,
+          "heatingW": 3810,
+          "airflowM3h": 567.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-osmo-rs-1000-2t",
+      "manufacturer": "Innova",
+      "family": "OSMO RS",
+      "model": "RS 1000",
+      "pipes": "2",
+      "widthMm": 1480,
+      "heightMm": 580,
+      "depthMm": 129,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale 680–1480 × 580 × 129 mm; versione solo verticale.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Pannello frontale riscaldato"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 3710,
+          "heatingW": 4320,
+          "airflowM3h": 663.0,
+          "noiseDbA": 47.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+        "sourceType": "pdf",
+        "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo OSMO 2026, file 261023165919",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 32
+      }
+    },
+    {
+      "id": "innova-farna-small-2t",
+      "manufacturer": "Innova",
+      "family": "FÄRNA",
+      "model": "SMALL",
+      "pipes": "2",
+      "widthMm": 650,
+      "heightMm": 440,
+      "depthMm": 131,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale a parete dalla scheda tecnica; accessori di posa da verificare.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 1500,
+          "heatingW": 1800,
+          "airflowM3h": 272.0,
+          "noiseDbA": 42.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20F%C3%84RNA%202026_261023171147.pdf",
+        "sourceType": "pdf",
+        "sha256": "9f999d99303cd130a3c33ca87907d64a698716796430870322fc133344a92740",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo FÄRNA 2026, file 261023171147",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 29
+      }
+    },
+    {
+      "id": "innova-farna-big-2t",
+      "manufacturer": "Innova",
+      "family": "FÄRNA",
+      "model": "BIG",
+      "pipes": "2",
+      "widthMm": 793,
+      "heightMm": 540,
+      "depthMm": 131,
+      "mountings": [
+        "wall"
+      ],
+      "dimensionNote": "Ingombro verticale a parete dalla scheda tecnica; accessori di posa da verificare.",
+      "features": [
+        "Motore DC inverter",
+        "Modulazione continua della ventilazione",
+        "Mobile metallico a vista"
+      ],
+      "productPhoto": null,
+      "operatingPoints": [
+        {
+          "label": "Massima · 0 Pa",
+          "coolingW": 2800,
+          "heatingW": 3060,
+          "airflowM3h": 422.0,
+          "noiseDbA": 41.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+          "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m. Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20F%C3%84RNA%202026_261023171147.pdf",
+        "sourceType": "pdf",
+        "sha256": "9f999d99303cd130a3c33ca87907d64a698716796430870322fc133344a92740",
+        "retrievedAt": "2026-11-27T18:43:23.188010+00:00",
+        "documentRevision": "Catalogo FÄRNA 2026, file 261023171147",
+        "importedAt": "2026-11-27T18:43:23.188010+00:00",
+        "page": 29
+      }
+    },
+    {
+      "id": "innova-ducto-fnc-400",
+      "manufacturer": "Innova",
+      "family": "Ducto",
+      "model": "FNC 400",
+      "pipes": "2",
+      "widthMm": 590.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 590×240×695 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 2940,
+          "heatingW": 3240,
+          "airflowM3h": 390.0,
+          "noiseDbA": 43.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-fnc-600",
+      "manufacturer": "Innova",
+      "family": "Ducto",
+      "model": "FNC 600",
+      "pipes": "2",
+      "widthMm": 790.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 790×240×695 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 3600,
+          "heatingW": 4170,
+          "airflowM3h": 560.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-fnc-800",
+      "manufacturer": "Innova",
+      "family": "Ducto",
+      "model": "FNC 800",
+      "pipes": "2",
+      "widthMm": 990.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 990×240×695 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 4970,
+          "heatingW": 6040,
+          "airflowM3h": 730.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-fnc-1000",
+      "manufacturer": "Innova",
+      "family": "Ducto",
+      "model": "FNC 1000",
+      "pipes": "2",
+      "widthMm": 1190.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1190×240×695 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 6160,
+          "heatingW": 7500,
+          "airflowM3h": 905.0,
+          "noiseDbA": 49.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-fnc-1200",
+      "manufacturer": "Innova",
+      "family": "Ducto",
+      "model": "FNC 1200",
+      "pipes": "2",
+      "widthMm": 1440.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1440×240×695 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 8890,
+          "heatingW": 9550,
+          "airflowM3h": 1150.0,
+          "noiseDbA": 50.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-thin-fnc-400",
+      "manufacturer": "Innova",
+      "family": "Ducto THIN",
+      "model": "FNC THIN 400",
+      "pipes": "2",
+      "widthMm": 590.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 590×185×575 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 1340,
+          "heatingW": 1640,
+          "airflowM3h": 290.0,
+          "noiseDbA": 41.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-thin-fnc-600",
+      "manufacturer": "Innova",
+      "family": "Ducto THIN",
+      "model": "FNC THIN 600",
+      "pipes": "2",
+      "widthMm": 790.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 790×185×575 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 1770,
+          "heatingW": 2190,
+          "airflowM3h": 390.0,
+          "noiseDbA": 45.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-thin-fnc-800",
+      "manufacturer": "Innova",
+      "family": "Ducto THIN",
+      "model": "FNC THIN 800",
+      "pipes": "2",
+      "widthMm": 990.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 990×185×575 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 2920,
+          "heatingW": 3500,
+          "airflowM3h": 550.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-thin-fnc-1000",
+      "manufacturer": "Innova",
+      "family": "Ducto THIN",
+      "model": "FNC THIN 1000",
+      "pipes": "2",
+      "widthMm": 1190.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1190×185×575 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 3270,
+          "heatingW": 4100,
+          "airflowM3h": 680.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "innova-ducto-thin-fnc-1200",
+      "manufacturer": "Innova",
+      "family": "Ducto THIN",
+      "model": "FNC THIN 1200",
+      "pipes": "2",
+      "widthMm": 1440.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1440×185×575 mm (L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+      "features": [
+        "Canalizzabile",
+        "Ventilatore EC Brushless centrifugo a pale avanti",
+        "Installazione verticale e orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Scarico condensa 19/22 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-standard.jpg",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sha256": "ae3364c05ab3506a420e54d26d4672b83ff6414834fc5bb255ce7259750ad9be",
+        "caption": "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · prevalenza utile pubblicata",
+          "coolingW": 3970,
+          "heatingW": 5360,
+          "airflowM3h": 870.0,
+          "noiseDbA": 49.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "aermec-fcz101",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ101",
+      "pipes": "4",
+      "widthMm": 640,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 650,
+          "heatingW": 750,
+          "airflowM3h": 110.0,
+          "noiseDbA": 23.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 840,
+          "heatingW": 1010,
+          "airflowM3h": 160.0,
+          "noiseDbA": 30.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 1000,
+          "heatingW": 1170,
+          "airflowM3h": 200.0,
+          "noiseDbA": 37.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz201",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ201",
+      "pipes": "4",
+      "widthMm": 750,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 890,
+          "heatingW": 1020,
+          "airflowM3h": 140.0,
+          "noiseDbA": 27.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 1280,
+          "heatingW": 1350,
+          "airflowM3h": 220.0,
+          "noiseDbA": 38.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 1600,
+          "heatingW": 1600,
+          "airflowM3h": 290.0,
+          "noiseDbA": 43.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz301",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ301",
+      "pipes": "4",
+      "widthMm": 980,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 1680,
+          "heatingW": 1800,
+          "airflowM3h": 260.0,
+          "noiseDbA": 26.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 2170,
+          "heatingW": 2180,
+          "airflowM3h": 350.0,
+          "noiseDbA": 33.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 2650,
+          "heatingW": 2560,
+          "airflowM3h": 450.0,
+          "noiseDbA": 40.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz401",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ401",
+      "pipes": "4",
+      "widthMm": 1200,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 2200,
+          "heatingW": 2210,
+          "airflowM3h": 330.0,
+          "noiseDbA": 29.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 2920,
+          "heatingW": 2650,
+          "airflowM3h": 460.0,
+          "noiseDbA": 36.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 3600,
+          "heatingW": 3120,
+          "airflowM3h": 600.0,
+          "noiseDbA": 43.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz501",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ501",
+      "pipes": "4",
+      "widthMm": 1200,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 2680,
+          "heatingW": 2590,
+          "airflowM3h": 400.0,
+          "noiseDbA": 34.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 3690,
+          "heatingW": 3340,
+          "airflowM3h": 600.0,
+          "noiseDbA": 43.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 4250,
+          "heatingW": 3730,
+          "airflowM3h": 720.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz601",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ601",
+      "pipes": "4",
+      "widthMm": 1320,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 3220,
+          "heatingW": 2960,
+          "airflowM3h": 520.0,
+          "noiseDbA": 34.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 3900,
+          "heatingW": 3670,
+          "airflowM3h": 720.0,
+          "noiseDbA": 43.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 4650,
+          "heatingW": 4360,
+          "airflowM3h": 920.0,
+          "noiseDbA": 49.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz701",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ701",
+      "pipes": "4",
+      "widthMm": 1320,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 3920,
+          "heatingW": 3660,
+          "airflowM3h": 700.0,
+          "noiseDbA": 42.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 4890,
+          "heatingW": 4290,
+          "airflowM3h": 930.0,
+          "noiseDbA": 49.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 5500,
+          "heatingW": 4940,
+          "airflowM3h": 1140.0,
+          "noiseDbA": 54.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz801",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ801",
+      "pipes": "4",
+      "widthMm": 1320,
+      "heightMm": 486,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 4840,
+          "heatingW": 4200,
+          "airflowM3h": 900.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 5660,
+          "heatingW": 4790,
+          "airflowM3h": 1120.0,
+          "noiseDbA": 53.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 6100,
+          "heatingW": 5350,
+          "airflowM3h": 1300.0,
+          "noiseDbA": 58.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz901",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ901",
+      "pipes": "4",
+      "widthMm": 1320,
+      "heightMm": 591,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 4290,
+          "heatingW": 4730,
+          "airflowM3h": 700.0,
+          "noiseDbA": 43.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 5000,
+          "heatingW": 5630,
+          "airflowM3h": 930.0,
+          "noiseDbA": 49.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 6910,
+          "heatingW": 5720,
+          "airflowM3h": 1140.0,
+          "noiseDbA": 54.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "aermec-fcz1001",
+      "manufacturer": "Aermec",
+      "family": "FCZ",
+      "model": "FCZ1001",
+      "pipes": "4",
+      "widthMm": 1320,
+      "heightMm": 591,
+      "depthMm": 220,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+      "features": [
+        "Ventilatore centrifugo",
+        "Tre velocità distinte",
+        "Doppia batteria (4 tubi)",
+        "Compatibile con sistema VMF (accessorio)",
+        "Controllo T-touch opzionale"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/aermec-fcz.png",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sha256": "86e6ff0ca4785bb17ea057ef2800c60611acaac65f1d04c307386711c1d26ed9",
+        "caption": "Aermec FCZ, versioni a vista nella scheda ufficiale"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 5690,
+          "heatingW": 4850,
+          "airflowM3h": 900.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Media",
+          "coolingW": 6880,
+          "heatingW": 5560,
+          "airflowM3h": 1120.0,
+          "noiseDbA": 53.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 7620,
+          "heatingW": 6080,
+          "airflowM3h": 1300.0,
+          "noiseDbA": 58.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+          "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Aermec",
+        "sourceUrl": "https://www.aermec.com/download?id=22891",
+        "sourceType": "pdf",
+        "sha256": "c6553b66d6b055b189b250bcf8e890c5d760f25c260a3e1fa6667919fe621e50",
+        "retrievedAt": "2026-10-07T09:11:19.373268+00:00",
+        "documentRevision": "FCZ_I_UN50_16 / dati Eurovent 2025",
+        "importedAt": "2026-10-07T09:11:19.373268+00:00",
+        "page": 15
+      }
+    },
+    {
+      "id": "olimpia-bi2-air-1100",
+      "manufacturer": "Olimpia Splendid",
+      "family": "Bi2 Air",
+      "model": "SL AIR 1100 DC TR",
+      "pipes": "2",
+      "widthMm": 1345,
+      "heightMm": 599,
+      "depthMm": 179,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "La scheda riporta profondità 179 mm (SL) e 200 mm (SLR): rappresentato 179 mm per la versione SL. Verificare allestimento prima della posa.",
+      "features": [
+        "Motore DC brushless",
+        "Controllo touch a bordo",
+        "Telecomando di serie",
+        "Multiset Control"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/olimpia-bi2-air.png",
+        "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
+        "sha256": "b103a7077152b201deab7861db78eab192ae77e47107abcf722a5265f0d19bb5",
+        "caption": "Olimpia Splendid Bi2 Air, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 2430,
+          "heatingW": 2600,
+          "airflowM3h": 460.0,
+          "noiseDbA": 30.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        },
+        {
+          "label": "Media",
+          "coolingW": 3240,
+          "heatingW": 3400,
+          "airflowM3h": 610.0,
+          "noiseDbA": 41.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 3850,
+          "heatingW": 4110,
+          "airflowM3h": 765.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Olimpia Splendid",
+        "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
+        "sourceType": "pdf",
+        "sha256": "a6376706f895e9beaf9e5f0a5b955abb8ae9142944af8f5b49cc5455b412ffb0",
+        "retrievedAt": "2026-10-07T09:09:36.905836+00:00",
+        "documentRevision": "Catalogo gennaio 2026",
+        "importedAt": "2026-10-07T09:09:36.905836+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "olimpia-bi2-air-1400",
+      "manufacturer": "Olimpia Splendid",
+      "family": "Bi2 Air",
+      "model": "SL AIR 1400 DC TR",
+      "pipes": "2",
+      "widthMm": 1345,
+      "heightMm": 599,
+      "depthMm": 179,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "La scheda riporta profondità 179 mm (SL) e 200 mm (SLR): rappresentato 179 mm per la versione SL. Verificare allestimento prima della posa.",
+      "features": [
+        "Motore DC brushless",
+        "Controllo touch a bordo",
+        "Telecomando di serie",
+        "Multiset Control"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/olimpia-bi2-air.png",
+        "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
+        "sha256": "b103a7077152b201deab7861db78eab192ae77e47107abcf722a5265f0d19bb5",
+        "caption": "Olimpia Splendid Bi2 Air, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 3050,
+          "heatingW": 3070,
+          "airflowM3h": 460.0,
+          "noiseDbA": 30.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        },
+        {
+          "label": "Media",
+          "coolingW": 3780,
+          "heatingW": 3870,
+          "airflowM3h": 610.0,
+          "noiseDbA": 41.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 4450,
+          "heatingW": 4700,
+          "airflowM3h": 765.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Olimpia Splendid",
+        "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
+        "sourceType": "pdf",
+        "sha256": "a6376706f895e9beaf9e5f0a5b955abb8ae9142944af8f5b49cc5455b412ffb0",
+        "retrievedAt": "2026-10-07T09:09:36.905836+00:00",
+        "documentRevision": "Catalogo gennaio 2026",
+        "importedAt": "2026-10-07T09:09:36.905836+00:00",
+        "page": 14
+      }
+    },
+    {
+      "id": "olimpia-bi2-air-1600",
+      "manufacturer": "Olimpia Splendid",
+      "family": "Bi2 Air",
+      "model": "SL AIR 1600 DC TR",
+      "pipes": "2",
+      "widthMm": 1415,
+      "heightMm": 599,
+      "depthMm": 179,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "La scheda riporta profondità 179 mm (SL) e 200 mm (SLR): rappresentato 179 mm per la versione SL. Verificare allestimento prima della posa.",
+      "features": [
+        "Motore DC brushless",
+        "Controllo touch a bordo",
+        "Telecomando di serie",
+        "Multiset Control"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/olimpia-bi2-air.png",
+        "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
+        "sha256": "b103a7077152b201deab7861db78eab192ae77e47107abcf722a5265f0d19bb5",
+        "caption": "Olimpia Splendid Bi2 Air, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Bassa",
+          "coolingW": 3280,
+          "heatingW": 3280,
+          "airflowM3h": 490.0,
+          "noiseDbA": 31.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        },
+        {
+          "label": "Media",
+          "coolingW": 4090,
+          "heatingW": 4160,
+          "airflowM3h": 655.0,
+          "noiseDbA": 42.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        },
+        {
+          "label": "Alta",
+          "coolingW": 4850,
+          "heatingW": 5050,
+          "airflowM3h": 820.0,
+          "noiseDbA": 47.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+          "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Olimpia Splendid",
+        "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
+        "sourceType": "pdf",
+        "sha256": "a6376706f895e9beaf9e5f0a5b955abb8ae9142944af8f5b49cc5455b412ffb0",
+        "retrievedAt": "2026-10-07T09:09:36.905836+00:00",
+        "documentRevision": "Catalogo gennaio 2026",
+        "importedAt": "2026-10-07T09:09:36.905836+00:00",
+        "page": 14
       }
     }
   ],

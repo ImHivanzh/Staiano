@@ -82,5 +82,19 @@
     "sourceType": "pdf",
     "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
     "retrievedAt": "2026-11-27T17:25:42.654936+00:00"
+  },
+  {
+    "name": "innova-osmo-2026",
+    "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20OSMO%202026_261023165919.pdf",
+    "sourceType": "pdf",
+    "sha256": "971c298fe9adb547d50a3c7d4c68d2d73327b4ce783c189165cc722a4221ba72",
+    "retrievedAt": "2026-11-27T18:43:23.188010+00:00"
+  },
+  {
+    "name": "innova-farna-2026",
+    "sourceUrl": "https://rep.innova.it/downloads/cataloghi/INNOVA_CATALOGO%20F%C3%84RNA%202026_261023171147.pdf",
+    "sourceType": "pdf",
+    "sha256": "9f999d99303cd130a3c33ca87907d64a698716796430870322fc133344a92740",
+    "retrievedAt": "2026-11-27T18:43:23.188010+00:00"
   }
 ]

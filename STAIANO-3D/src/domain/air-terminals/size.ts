@@ -38,7 +38,11 @@ export function sizeAirTerminal(
   if (!family.use.includes(use)) return [];
   const perPoint = (requiredAirflowM3h ?? 0) / numberOfPoints,
     solutions: AirTerminalSolution[] = [];
-  for (const variant of family.variants)
+  // Bocchette EBL/EBLS/EBLR: il suggerimento resta entro 200 mm di altezza.
+  const lowSupplyGrille =
+    use === "supply" && ["EBL", "EBLS", "EBLR"].includes(family.familyCode);
+  for (const variant of family.variants) {
+    if (lowSupplyGrille && (variant.heightMm ?? 0) > 200) continue;
     for (const point of variant.operatingPoints) {
       if (point.quality === "review") continue;
       if (point.use && point.use !== use) continue;
@@ -110,6 +114,7 @@ export function sizeAirTerminal(
         });
       }
     }
+  }
   if (requiredAirflowM3h === null)
     for (const solution of solutions) {
       solution.theoreticalLengthM = null;
@@ -127,18 +132,46 @@ export function sizeAirTerminal(
     family.familyCode === "EDLS" &&
     solution.variant.slotCount === 1 &&
     solution.variant.slotWidthMm === 30;
-  return solutions.sort(
+  const sizeKey = (solution: AirTerminalSolution) =>
+    solution.commercialLengthM === null
+      ? solution.quantityPerPoint
+      : solution.commercialLengthM * solution.quantityPerPoint;
+  // Griglie di ripresa: fra le soluzioni valide si preferisce il rapporto
+  // larghezza:altezza più vicino a 3:1 (per esempio 600 × 200 mm).
+  const returnRatio = (solution: AirTerminalSolution) => {
+    if (use !== "return" || family.type !== "grille") return 0;
+    const width = solution.variant.widthMm,
+      height = solution.variant.heightMm;
+    return width && height ? Math.abs(width / height - 3) : Infinity;
+  };
+  solutions.sort(
     (a, b) =>
       Number(atLimit(b)) - Number(atLimit(a)) ||
       Number(preferredEdls(b)) - Number(preferredEdls(a)) ||
-      (a.commercialLengthM === null
-        ? a.quantityPerPoint
-        : a.commercialLengthM * a.quantityPerPoint) -
-        (b.commercialLengthM === null
-          ? b.quantityPerPoint
-          : b.commercialLengthM * b.quantityPerPoint) ||
+      sizeKey(a) - sizeKey(b) ||
+      returnRatio(a) - returnRatio(b) ||
       a.availableAirflowPerPointM3h - b.availableAirflowPerPointM3h ||
       (acousticUpperBound(a.operatingPoint) ?? Infinity) -
         (acousticUpperBound(b.operatingPoint) ?? Infinity),
   );
+  // EDSC-C/EDSC-Q: la taglia e il numero di unità restano quelli scelti, ma
+  // l'apertura di progetto è D0. D1 e le altre restano selezionabili.
+  const best = solutions[0];
+  if (
+    best &&
+    /^D\d$/.test(best.operatingPoint.settingCode ?? "") &&
+    best.operatingPoint.settingCode !== "D0"
+  ) {
+    const d0 = solutions.find(
+      (solution) =>
+        solution.variant.id === best.variant.id &&
+        solution.operatingPoint.settingCode === "D0" &&
+        solution.quantityPerPoint === best.quantityPerPoint,
+    );
+    if (d0) {
+      solutions.splice(solutions.indexOf(d0), 1);
+      solutions.unshift(d0);
+    }
+  }
+  return solutions;
 }

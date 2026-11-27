@@ -287,7 +287,7 @@ describe("ventilconvettori originali", () => {
     expect(new Set(ducted.map((p) => `${p.manufacturer} ${p.family}`))).toEqual(
       new Set(["Aermec FCZ", "Aermec FCZ P", "Aermec FCZ PO"]),
     );
-    expect(ducted).toHaveLength(66);
+    expect(ducted).toHaveLength(76);
     for (const product of fanCoilCatalog.products.filter(
       (p) => p.manufacturer !== "Aermec",
     ))

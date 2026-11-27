@@ -65,6 +65,27 @@ def embedded_photo(name, source_name, page, image_name, caption):
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "caption": caption}
 
 
+def embedded_photo_jpeg(name, source_name, page, image_name, caption, max_width=1200):
+    """Extract an official catalog image without shipping the full-resolution page asset."""
+    source = next(v for v in MANIFEST if v["name"] == source_name)
+    manufacturer = "Innova"
+    image = next(i for i in PdfReader(source_file(source_name, manufacturer)).pages[page - 1].images if i.name == image_name)
+    path = ASSETS / f"{name}.jpg"
+    picture = image.image.convert("RGB")
+    if picture.width > max_width:
+        picture = picture.resize((max_width, round(picture.height * max_width / picture.width)))
+    picture.save(path, quality=85)
+    return {"localPath": f"/catalog-assets/fan-coils/{path.name}", "sourceUrl": source["sourceUrl"],
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "caption": caption}
+
+
+def existing_photo(file_name, source_name, caption):
+    source = next(v for v in MANIFEST if v["name"] == source_name)
+    path = ASSETS / file_name
+    return {"localPath": f"/catalog-assets/fan-coils/{path.name}", "sourceUrl": source["sourceUrl"],
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "caption": caption}
+
+
 def acquired_photo(name, url, caption):
     path = ASSETS / f"{name}.jpg"
     if "--acquire-images" in sys.argv:
@@ -494,6 +515,240 @@ for i, family in enumerate(["Ducto Multi"] * 4 + ["Ducto Multi THIN"] * 4):
         }],
         "sourceMetadata": ducto_meta,
     })
+
+if not update_aermec_p:
+    # Modelli pubblicati dai cataloghi correnti ma non ancora in catalogo.
+    # Blocco additivo: le voci già presenti non vengono ricalcolate né modificate.
+
+    # Innova OSMO SL / RS, catalogo OSMO 2026 (scheda tecnica P.32, dati sonori P.33).
+    osmo_reader = PdfReader(source_file("innova-osmo-2026", "Innova"))
+    osmo_tech = osmo_reader.pages[33].extract_text()
+    osmo_sound = osmo_reader.pages[34].extract_text()
+
+
+    def osmo_row(text, label, unit, count=10):
+        line = next(line for line in text.splitlines() if line.startswith(label))
+        values = [float(value.replace(",", ".")) for value in re.findall(r"\d+(?:[.,]\d+)?", line.split(unit, 1)[-1])]
+        if len(values) != count:
+            raise ValueError(f"Riga OSMO incompleta: {label}, {values}")
+        return values
+
+
+    osmo_cooling = osmo_row(osmo_tech, "Resa totale in raffreddamento", "kW")
+    osmo_heating = osmo_row(osmo_tech, "Resa in riscaldamento", "kW")
+    osmo_flow = osmo_row(osmo_tech, "Portata aria massima", "m3/h")
+    osmo_noise = osmo_row(osmo_sound, "Pressione sonora alla massima portata aria", "dB(A)")
+    osmo_sizes = [200, 400, 600, 800, 1000]
+    osmo_widths = [680, 880, 1080, 1280, 1480]
+    osmo_photo = embedded_photo_jpeg("innova-osmo-sl-family", "innova-osmo-2026", 21, "Im0.jpg",
+                                     "Innova OSMO SL, immagine ufficiale della famiglia")
+    osmo_meta = metadata("innova-osmo-2026", "Innova", 32)
+    osmo_meta["documentRevision"] = "Catalogo OSMO 2026, file 261023165919"
+    for family, prefix, mountings, depth, photo in [
+        ("OSMO SL", "SL", ["wall", "ceiling"], 129, osmo_photo),
+        ("OSMO RS", "RS", ["wall"], 129, None),
+    ]:
+        for i, size in enumerate(osmo_sizes):
+            products.append({
+                "id": f"innova-osmo-{prefix.lower()}-{size}-2t",
+                "manufacturer": "Innova", "family": family, "model": f"{prefix} {size}", "pipes": "2",
+                "widthMm": osmo_widths[i], "heightMm": 580, "depthMm": depth,
+                "mountings": mountings,
+                "dimensionNote": ("Ingombro verticale 680–1480 × 580 × 119 mm; la posa orizzontale a soffitto "
+                                  "ha profondità 129 mm. Rappresentato 129 mm per la posa a soffitto."
+                                  if family == "OSMO SL" else
+                                  "Ingombro verticale 680–1480 × 580 × 129 mm; versione solo verticale."),
+                "features": ["Motore DC inverter", "Modulazione continua della ventilazione",
+                             "Pannello frontale riscaldato" if family == "OSMO RS" else "Mobile metallico a vista"],
+                "productPhoto": photo,
+                "operatingPoints": [{
+                    "label": "Massima · 0 Pa",
+                    "coolingW": round(osmo_cooling[i] * 1000), "heatingW": round(osmo_heating[i] * 1000),
+                    "airflowM3h": osmo_flow[i], "noiseDbA": osmo_noise[i],
+                    "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+                    "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+                    "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m, ISO 7779. Non è potenza sonora.",
+                }],
+                "sourceMetadata": osmo_meta,
+            })
+
+    # Innova FÄRNA, catalogo FÄRNA 2026 (scheda tecnica P.29).
+    farna_tech = PdfReader(source_file("innova-farna-2026", "Innova")).pages[30].extract_text()
+
+
+    def farna_row(label, unit, count=2):
+        line = next(line for line in farna_tech.splitlines() if line.startswith(label))
+        values = [float(value.replace(",", ".")) for value in re.findall(r"\d+(?:[.,]\d+)?", line.split(unit, 1)[-1])]
+        if len(values) != count:
+            raise ValueError(f"Riga FÄRNA incompleta: {label}, {values}")
+        return values
+
+
+    farna_cooling = farna_row("Resa totale in raffreddamento", "kW")
+    farna_heating = farna_row("Resa in riscaldamento", "kW")
+    farna_flow = farna_row("Portata aria massima", "m3/h")
+    farna_noise = farna_row("Pressione sonora alla massima portata aria", "dB(A)")
+    farna_meta = metadata("innova-farna-2026", "Innova", 29)
+    farna_meta["documentRevision"] = "Catalogo FÄRNA 2026, file 261023171147"
+    for i, (model, width, height) in enumerate([("SMALL", 650, 440), ("BIG", 793, 540)]):
+        products.append({
+            "id": f"innova-farna-{model.lower()}-2t",
+            "manufacturer": "Innova", "family": "FÄRNA", "model": model, "pipes": "2",
+            "widthMm": width, "heightMm": height, "depthMm": 131,
+            "mountings": ["wall"],
+            "dimensionNote": "Ingombro verticale a parete dalla scheda tecnica; accessori di posa da verificare.",
+            "features": ["Motore DC inverter", "Modulazione continua della ventilazione", "Mobile metallico a vista"],
+            "productPhoto": None,
+            "operatingPoints": [{
+                "label": "Massima · 0 Pa",
+                "coolingW": round(farna_cooling[i] * 1000), "heatingW": round(farna_heating[i] * 1000),
+                "airflowM3h": farna_flow[i], "noiseDbA": farna_noise[i],
+                "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+                "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, prevalenza utile 0 Pa (EN 1397).",
+                "noiseConditions": "Pressione sonora alla massima portata; distanza 1 m. Non è potenza sonora.",
+            }],
+            "sourceMetadata": farna_meta,
+        })
+
+    # Innova DUCTO e DUCTO THIN, catalogo DUCTO 2026 (dimensioni P.15, prestazioni P.14).
+    ducto_std_perf = ducto_reader.pages[15].extract_text()
+    ducto_std_dims = ducto_reader.pages[16].extract_text()
+
+
+    def ducto_std_row(text, label, occurrence=0, count=10):
+        line = [line for line in text.splitlines() if line.startswith(label)][occurrence]
+        values = re.findall(r"\d+(?:\.\d{3})*(?:,\d+)?", line[len(label):])
+        if len(values) != count:
+            raise ValueError(f"Riga DUCTO incompleta: {label}, {values}")
+        # Numeri italiani: punto per le migliaia, virgola per i decimali.
+        return [float(value.replace(".", "").replace(",", ".")) for value in values]
+
+
+    ducto_std_width = ducto_std_row(ducto_std_dims, "Larghezza mm")
+    ducto_std_depth = ducto_std_row(ducto_std_dims, "Lunghezza mm")
+    ducto_std_height = ducto_std_row(ducto_std_dims, "Altezza mm")
+    ducto_std_heat = ducto_std_row(ducto_std_perf, "Potenza resa totale kW", 0)
+    ducto_std_cool = ducto_std_row(ducto_std_perf, "Potenza resa totale kW", 1)
+    ducto_std_flow = ducto_std_row(ducto_std_perf, "Portata aria massima")
+    ducto_std_noise = ducto_std_row(ducto_std_perf, "Pressione sonora media a 1 m Lp dB(A)")
+    assert ducto_std_width == [590, 790, 990, 1190, 1440] * 2, "Larghezze DUCTO cambiate"
+    assert ducto_std_depth == [695] * 5 + [575] * 5, "Lunghezze DUCTO cambiate"
+    assert ducto_std_height == [240] * 5 + [185] * 5, "Altezze DUCTO cambiate"
+    ducto_std_photo = embedded_photo_jpeg("innova-ducto-standard", "innova-ducto-2026", 10, "Im0.jpg",
+                                          "Innova DUCTO e DUCTO THIN, immagine ufficiale della famiglia")
+    ducto_std_meta = metadata("innova-ducto-2026", "Innova", 14)
+    for i, family in enumerate(["Ducto"] * 5 + ["Ducto THIN"] * 5):
+        thin = family.endswith("THIN")
+        size = [400, 600, 800, 1000, 1200][i % 5]
+        products.append({
+            "id": f"innova-ducto{'-thin' if thin else ''}-fnc-{size}",
+            "manufacturer": "Innova", "family": family,
+            "model": f"FNC{' THIN' if thin else ''} {size}", "pipes": "2",
+            "widthMm": ducto_std_width[i], "heightMm": ducto_std_height[i], "depthMm": ducto_std_depth[i],
+            "mountings": ["wall", "ceiling"],
+            "dimensionNote": f"Ingombro unità {ducto_std_width[i]:g}×{ducto_std_height[i]:g}×{ducto_std_depth[i]:g} mm "
+                             "(L×H×P); installazione verticale o orizzontale, prevalenza utile pubblicata per taglia.",
+            "features": ["Canalizzabile", "Ventilatore EC Brushless centrifugo a pale avanti",
+                         "Installazione verticale e orizzontale", 'Attacchi idraulici 3/4" EK',
+                         "Scarico condensa 19/22 mm"],
+            "productPhoto": ducto_std_photo,
+            "operatingPoints": [{
+                "label": "Massima · prevalenza utile pubblicata",
+                "coolingW": round(ducto_std_cool[i] * 1000), "heatingW": round(ducto_std_heat[i] * 1000),
+                "airflowM3h": ducto_std_flow[i], "noiseDbA": ducto_std_noise[i],
+                "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+                "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+                "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744). Non è potenza sonora.",
+            }],
+            "sourceMetadata": ducto_std_meta,
+        })
+
+    # Aermec FCZ a 4 tubi: 10 modelli con prestazioni pubblicate (FCZ_I_UN50_16, p. 15),
+    # assenti dal catalogo corrente. Le quote del corpo sono quelle della tabella A/B/C.
+    aermec_four = json.loads((SOURCE / "aermec-fcz.pages.json").read_text(encoding="utf8"))[14]
+
+
+    def aermec_four_row(label, unit=None, count=30):
+        line = next(line for line in aermec_four.splitlines() if line.startswith(label))
+        rest = line[len(label):]
+        if unit:
+            rest = rest.split(unit, 1)[-1]
+        # Il PDF unisce due celle a 900/1000: 1120 m³/h e 1300 m³/h.
+        values = [float(value.replace(",", ".")) for value in
+                  re.findall(r"\d+(?:,\d+)?", rest.replace("11201300", "1120 1300"))]
+        if len(values) != count:
+            raise ValueError(f"Riga FCZ 4 tubi incompleta: {label}, {len(values)}")
+        return values
+
+
+    aermec_four_models = ["FCZ101", "FCZ201", "FCZ301", "FCZ401", "FCZ501",
+                          "FCZ601", "FCZ701", "FCZ801", "FCZ901", "FCZ1001"]
+    aermec_four_cool = aermec_four_row("Potenza frigorifera kW")
+    aermec_four_heat = aermec_four_row("Potenza termica kW")
+    aermec_four_flow = aermec_four_row("Portata aria", "/h")
+    aermec_four_noise = aermec_four_row("Livello di pressione sonora")
+    aermec_four_photo = existing_photo("aermec-fcz.png", "aermec-fcz",
+                                        "Aermec FCZ, versioni a vista nella scheda ufficiale")
+    for i, model in enumerate(aermec_four_models):
+        base = int(model[3:-1] + "0")
+        width = 640 if base <= 150 else 750 if base <= 250 else 980 if base <= 350 else 1200 if base <= 550 else 1320
+        height = 591 if base >= 900 else 486
+        products.append({
+            "id": f"aermec-{model.lower()}", "manufacturer": "Aermec", "family": "FCZ",
+            "model": model, "pipes": "4", "widthMm": width, "heightMm": height, "depthMm": 220,
+            "mountings": ["wall", "ceiling"],
+            "dimensionNote": "Ingombro versione a vista; allestimento, piedini e accessori da specificare.",
+            "features": ["Ventilatore centrifugo", "Tre velocità distinte", "Doppia batteria (4 tubi)",
+                         "Compatibile con sistema VMF (accessorio)", "Controllo T-touch opzionale"],
+            "productPhoto": aermec_four_photo,
+            "operatingPoints": [{
+                "label": label, "coolingW": round(aermec_four_cool[i * 3 + j] * 1000),
+                "heatingW": round(aermec_four_heat[i * 3 + j] * 1000),
+                "airflowM3h": aermec_four_flow[i * 3 + j], "noiseDbA": aermec_four_noise[i * 3 + j],
+                "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+                "heatingConditions": "Acqua 65/55 °C; aria 20 °C b.s.",
+                "noiseConditions": "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda.",
+            } for j, label in enumerate(["Bassa", "Media", "Alta"])],
+            "sourceMetadata": metadata("aermec-fcz", "Aermec", 15),
+        })
+
+    # Olimpia Splendid Bi2 Air, taglie 1100/1400/1600 (catalogo gennaio 2026, p. 14).
+    olimpia_large = olimpia_pages[13]
+
+
+    def olimpia_large_row(label, unit, count=9):
+        line = next(line for line in olimpia_large.splitlines() if line.startswith(label))
+        values = [float(value.replace(",", ".")) for value in re.findall(r"\d+(?:[.,]\d+)?", line.split(unit, 1)[-1])]
+        if len(values) != count:
+            raise ValueError(f"Riga Olimpia 1100-1600 incompleta: {label}, {values}")
+        return values
+
+
+    olimpia_large_cool = olimpia_large_row("Potenza resa totale in raffreddamento", "kW")
+    olimpia_large_heat = olimpia_large_row("Potenza resa totale in riscaldamento a20/15 - w45/40", "kW")
+    olimpia_large_noise = olimpia_large_row("Pressione sonora Lp (A)", "dB(A)")
+    olimpia_large_flow = olimpia_large_row("Portata d", "m3/h")
+    olimpia_large_photo = existing_photo("olimpia-bi2-air.png", "olimpia-bi2",
+                                         "Olimpia Splendid Bi2 Air, immagine ufficiale della famiglia")
+    for i, (size, width) in enumerate([(1100, 1345), (1400, 1345), (1600, 1415)]):
+        products.append({
+            "id": f"olimpia-bi2-air-{size}", "manufacturer": "Olimpia Splendid", "family": "Bi2 Air",
+            "model": f"SL AIR {size} DC TR", "pipes": "2", "widthMm": width, "heightMm": 599, "depthMm": 179,
+            "mountings": ["wall", "ceiling"],
+            "dimensionNote": "La scheda riporta profondità 179 mm (SL) e 200 mm (SLR): rappresentato 179 mm "
+                             "per la versione SL. Verificare allestimento prima della posa.",
+            "features": ["Motore DC brushless", "Controllo touch a bordo", "Telecomando di serie", "Multiset Control"],
+            "productPhoto": olimpia_large_photo,
+            "operatingPoints": [{
+                "label": label, "coolingW": round(olimpia_large_cool[i * 3 + j] * 1000),
+                "heatingW": round(olimpia_large_heat[i * 3 + j] * 1000),
+                "airflowM3h": olimpia_large_flow[i * 3 + j], "noiseDbA": olimpia_large_noise[i * 3 + j],
+                "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+                "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+                "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, 1/4 sfera, distanza 3 m.",
+            } for j, label in enumerate(["Bassa", "Media", "Alta"])],
+            "sourceMetadata": metadata("olimpia-bi2", "Olimpia Splendid", 14),
+        })
 
 data = {"products": products, "controls": controls}
 version = "fan-coils-" + hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]

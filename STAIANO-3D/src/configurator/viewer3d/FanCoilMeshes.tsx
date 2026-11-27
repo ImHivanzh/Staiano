@@ -290,6 +290,12 @@ function FanCoilBody({
       <GreeDuctedBody url={`/models/hvac/innova-airleaf-${variant}-realistic.glb`} width={w} height={h} depth={d} selected={selected} />
     </Suspense></ModelAssetBoundary>;
   }
+  if (product?.family === "OSMO SL") {
+    const fallback = <mesh geometry={body} material={shell} />;
+    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
+      <GreeDuctedBody url="/models/hvac/innova-osmo-sl-realistic.glb" width={w} height={h} depth={d} selected={selected} />
+    </Suspense></ModelAssetBoundary>;
+  }
   if (sliLike && !hasPanel) {
     const fallback = <mesh geometry={body} material={shell} />;
     return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
