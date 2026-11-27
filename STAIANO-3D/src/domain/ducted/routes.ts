@@ -279,12 +279,15 @@ function flexibleCollarLeads(
   diameterMm: number,
   leadMultiplier = 1.1,
   targetPortIndex = 0,
+  /** Raccordo sul collare d'arrivo: più corto se i collari sono già distanziati. */
+  targetLeadMultiplier = leadMultiplier,
 ) {
   const source = machinePlenum(project, systemId, terminal.use);
   const target = terminalPlenum(project, terminal);
   if (!source || !target) return null;
   // Leave both collars straight before bending, so the hose cannot cut through either body.
   const lead = Math.max(0.1, (leadMultiplier * diameterMm) / 1000);
+  const targetLead = Math.max(0.1, (targetLeadMultiplier * diameterMm) / 1000);
   const sourceGeometry = placedPlenumGeometry(project, source);
   // The hose leaves along the face of the machine-plenum collar it starts from.
   const sourceSide: PlenumConnectionSide = sourceGeometry
@@ -304,7 +307,7 @@ function flexibleCollarLeads(
     : plenumConnectionSide(project, source, targetPortIndex);
   const targetSide = plenumConnectionSide(project, target, targetPortIndex);
   const from = collarLead(start, source, sourceSide, lead);
-  const to = collarLead(end, target, targetSide, lead);
+  const to = collarLead(end, target, targetSide, targetLead);
   return { source, target, from, to, lead, sourceSide, targetSide };
 }
 
@@ -822,12 +825,17 @@ function flexibleRouteTier(
   let bestRouteTurn:
     | { points: RoutePoint[]; cost: number; length: number; span: number }
     | undefined;
-  const twin = (project.ducts ?? []).some(
-    (duct) =>
-      duct.id !== excludeDuctId &&
-      duct.kind === "flexible" &&
-      duct.terminalId === terminal.id,
-  );
+  const target = terminalPlenum(project, terminal);
+  // Gemelli anche quando i due rami non sono ancora salvati (proposta): il
+  // plenum della bocchetta con più stacchi significa due flessibili.
+  const twin =
+    (target?.portCount ?? 1) > 1 ||
+    (project.ducts ?? []).some(
+      (duct) =>
+        duct.id !== excludeDuctId &&
+        duct.kind === "flexible" &&
+        duct.terminalId === terminal.id,
+    );
   // Due tubi sullo stesso terminale devono uscire paralleli dal plenum:
   // l'uscita corta li fa convergere subito.
   for (const leadMultiplier of twin ? [3, 4] : [1.1, 2, 3, 4]) {
@@ -840,6 +848,9 @@ function flexibleRouteTier(
       diameterMm,
       leadMultiplier,
       targetPortIndex,
+      // Due stacchi sullo stesso plenum d'arrivo sono già distanziati: un
+      // raccordo lungo li riporterebbe sulla corsia del ramo gemello.
+      twin ? 1.1 : undefined,
     );
     if (!leads) return { points: [], clean: false, bodyClear: false, cost: Infinity };
     const { source, target, from, to, lead, sourceSide, targetSide } = leads;

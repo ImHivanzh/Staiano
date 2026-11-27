@@ -41,3 +41,35 @@ it.skipIf(!existsSync(file))(
   },
   120_000,
 );
+
+/**
+ * Secondo caso reale EDIL (ramo gemello sullo stesso plenum, con la parete
+ * subito dietro i collari): la fixture è locale e gitignored.
+ */
+const pairFile = "tmp/edil/project2.hvacproj";
+
+it.skipIf(!existsSync(pairFile))(
+  "i due rami gemelli restano su corsie separate fino ai collari",
+  () => {
+    const project = projectSchema.parse(
+      JSON.parse(readFileSync(pairFile, "utf8")),
+    );
+    const byPlenum = new Map<
+      string,
+      NonNullable<typeof project.ducts>
+    >();
+    for (const duct of project.ducts ?? []) {
+      if (!duct.plenumId) continue;
+      const list = byPlenum.get(duct.plenumId) ?? [];
+      list.push(duct);
+      byPlenum.set(duct.plenumId, list);
+    }
+    const twins = [...byPlenum.values()].find((list) => list.length === 2);
+    expect(twins).toBeDefined();
+    for (const duct of twins!) {
+      expect(ductPathHits(project, duct), duct.id).toBe(false);
+      expect(ductRoute(project, duct).length, duct.id).toBeGreaterThanOrEqual(2);
+    }
+  },
+  120_000,
+);

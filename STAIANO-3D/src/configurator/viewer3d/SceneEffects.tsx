@@ -8,6 +8,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import * as THREE from "three";
+import { isSceneGesture } from "./scene-activity";
 
 /** Quanto a lungo dopo l'ultimo gesto la scena resta nella versione veloce. */
 const BUSY_MS = 260;
@@ -64,7 +65,10 @@ export function SceneEffects({
   }, [gl, scene, camera, size.width, size.height, enabled, ao, invalidate]);
   useEffect(() => {
     if (!enabled) return;
-    const busy = () => {
+    const busy = (event: Event) => {
+      // Il solo passaggio del puntatore non muove la camera: tenere la resa
+      // veloce lo farebbe lampeggiare fra occlusione sì e no.
+      if (!isSceneGesture(event)) return;
       busyUntil.current = performance.now() + BUSY_MS;
       // Un fotogramma veloce subito, poi uno con l'occlusione a gesto finito.
       invalidate();
