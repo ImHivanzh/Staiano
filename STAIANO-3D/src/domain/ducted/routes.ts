@@ -1022,11 +1022,49 @@ function flexibleRouteTier(
      * è un percorso, quindi viene scartato prima ancora delle collisioni.
      */
     const tryPoints = (points: RoutePoint[], plan: Point[], extraCost = 0) => {
-      const fullPlan = points.map((point) => ({ x: point.x, y: point.y }));
-      const rounded = flexibleDuctCurve(points, diameterMm, flexibleProductId);
+      const build = (list: RoutePoint[]) =>
+        flexibleDuctCurve(list, diameterMm, flexibleProductId);
+      let rounded = build(points);
+      // Due tratte corte attorno a un vertice non lasciano spazio al raccordo e
+      // la curva non esiste: senza questo ripasso il candidato spariva in blocco
+      // e restava solo il giro lungo, che è il cappio da evitare. Si toglie il
+      // vertice con la tratta più corta finché la curva si costruisce; il
+      // percorso resta poi verificato da corpi, tubi e poligoni qui sotto.
+      for (let dropped = 0; !rounded && points.length > 5 && dropped < 12; dropped++) {
+        let at = -1,
+          shortest = Infinity;
+        for (let i = 1; i < points.length - 1; i++) {
+          // I due punti dei collari restano: il tubo deve uscire dritto dallo
+          // stacco, la piega viene solo dopo.
+          if (i === 1 || i === points.length - 2) continue;
+          const before = points[i - 1],
+            here = points[i],
+            after = points[i + 1],
+            length = Math.min(
+              Math.hypot(
+                here.x - before.x,
+                here.y - before.y,
+                here.elevationM - before.elevationM,
+              ),
+              Math.hypot(
+                after.x - here.x,
+                after.y - here.y,
+                after.elevationM - here.elevationM,
+              ),
+            );
+          if (length < shortest) {
+            shortest = length;
+            at = i;
+          }
+        }
+        if (at < 0) break;
+        points = points.filter((_, i) => i !== at);
+        plan = points.map((point) => ({ x: point.x, y: point.y }));
+        rounded = build(points);
+      }
       if (!rounded) return;
       const length = rounded.curve.getLength();
-      const cost = length + planTurns(fullPlan) * 0.45 + extraCost;
+      const cost = length + planTurns(plan) * 0.45 + extraCost;
       if (hairpin(points, from, to)) {
         if (!hairpinFallback || cost < hairpinFallback.cost)
           hairpinFallback = { points, length, cost };
@@ -1081,8 +1119,9 @@ function flexibleRouteTier(
                   polygons,
                 ))),
         )
-      )
+      ) {
         return;
+      }
       if (
         !samples
           .slice(1)
@@ -1096,8 +1135,9 @@ function flexibleRouteTier(
                 polygons,
               ),
           )
-      )
+      ) {
         return;
+      }
       const candidate = { points, length, cost };
       const trace = rounded.curve.getSpacedPoints(
         Math.min(4096, Math.max(2, Math.ceil(length / Math.max(0.04, hoseRadius / 2)))),
@@ -1132,8 +1172,9 @@ function flexibleRouteTier(
       }
       candidates.push(candidate);
       if (!bodyHit) {
-        if (!hoseHit) clean.unshift(candidate);
-        else if (!hoseTouching || candidate.cost < hoseTouching.cost)
+        if (!hoseHit) {
+          clean.unshift(candidate);
+        } else if (!hoseTouching || candidate.cost < hoseTouching.cost)
           hoseTouching = candidate;
       } else if (
         // Anche senza un percorso pulito il tubo non deve intrecciarsi
@@ -1359,16 +1400,32 @@ function flexibleRouteTier(
       for (const lane of laneOffsets)
         routeInHeight(lane, (z) => (z <= floorTop ? 0.9 : 0), 1.2);
     }
-    const best = (clean.length ? clean : candidates).sort(
-      (a, b) => a.cost - b.cost,
-    )[0];
-    if (clean.length)
-      return { points: best.points, clean: true, bodyClear: true, cost: best.cost };
-    if (cleanTurn.length) {
-      const turn = cleanTurn.sort((a, b) => a.cost - b.cost)[0];
-      return { points: turn.points, clean: true, bodyClear: true, cost: turn.cost };
-    }
-    if (best && (!fallback || best.cost < fallback.cost)) fallback = best;
+    const bestClean = clean.toSorted((a, b) => a.cost - b.cost)[0];
+    const bestTurn = cleanTurn.toSorted((a, b) => a.cost - b.cost)[0];
+    const bestCandidate = candidates.toSorted((a, b) => a.cost - b.cost)[0];
+    // Il ramo diretto "torna indietro" sul collare: si accetta solo se il
+    // percorso pulito vero è un cappio (più lungo del diretto di mezzo metro).
+    const cleanIsLoop =
+      !!bestClean && bestClean.cost > straightSpan + 0.5;
+    if (
+      bestClean &&
+      (!bestTurn || !cleanIsLoop || bestClean.cost <= bestTurn.cost + 0.3)
+    )
+      return {
+        points: bestClean.points,
+        clean: true,
+        bodyClear: true,
+        cost: bestClean.cost,
+      };
+    if (bestTurn)
+      return {
+        points: bestTurn.points,
+        clean: true,
+        bodyClear: true,
+        cost: bestTurn.cost,
+      };
+    if (bestCandidate && (!fallback || bestCandidate.cost < fallback.cost))
+      fallback = bestCandidate;
   }
   // Senza un percorso pulito: prima si evitano gli incroci fra tubi, poi i corpi.
   const chosen = fallbackHoseFree ?? hoseTouching ?? fallback ?? hairpinFallback;

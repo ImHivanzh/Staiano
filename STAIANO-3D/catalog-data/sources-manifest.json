@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-20T09:30:49.797Z",
+  "generatedAt": "2026-11-27T17:27:26.330Z",
   "documents": [
     {
       "sha256": "1ec5da0080c1d57539bc778b29531a481e33430524426f0854770f4359333927",
@@ -2539,6 +2539,12 @@
       "manufacturer": "Innova",
       "sourceUrl": "https://www.innova.it/prodotti/fancoils/filomuro/filomuro-incasso/",
       "page": null
+    },
+    {
+      "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+      "manufacturer": "Innova",
+      "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+      "page": 26
     },
     {
       "sha256": "63948c4f3516acb5b6d5fa5c06e274446486f5deaed554cbcf899407f9a42b25",

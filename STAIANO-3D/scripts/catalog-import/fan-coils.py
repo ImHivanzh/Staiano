@@ -49,7 +49,8 @@ def metadata(name, manufacturer, page=None):
             "documentRevision": "AirLeaf comandi RS Rev.10" if name == "innova-m7" else
             "Catalogo gennaio 2026" if name == "olimpia-bi2" else
             "FCZ_I_UN50_16 / dati Eurovent 2025" if name == "aermec-fcz" else
-            "FCZ-P_I_UN50_16 / dati Eurovent 2025" if name == "aermec-fcz-p" else "Pagina prodotto acquisita 07/10/2026",
+            "FCZ-P_I_UN50_16 / dati Eurovent 2025" if name == "aermec-fcz-p" else
+            "Catalogo Ducto 2026, edizione 2026/1" if name == "innova-ducto-2026" else "Pagina prodotto acquisita 07/10/2026",
             "importedAt": m["retrievedAt"], "page": page}
 
 
@@ -396,6 +397,103 @@ for source, revision, prefix, family, model, height, depth, hydraulic, sizes, ex
             }],
             "sourceMetadata": meta,
         })
+
+# Innova Ducto Multi e Ducto Multi THIN: schede tecniche del catalogo Ducto 2026
+# (PDF pp. 26-27). Il produttore pubblica solo impianti a 2 tubi: nessuna taglia
+# a 4 tubi compare nel catalogo né nelle pagine prodotto.
+ducto_reader = PdfReader(source_file("innova-ducto-2026", "Innova"))
+ducto_perf = ducto_reader.pages[25].extract_text()
+ducto_tech = ducto_reader.pages[26].extract_text()
+
+
+def ducto_row(text, label, occurrence=0):
+    line = [l for l in text.splitlines() if l.startswith(label)][occurrence]
+    values = re.findall(r"\d+(?:\.\d{3})*(?:,\d+)?", line[len(label):])
+    if len(values) != 8:
+        raise ValueError(f"Riga Ducto incompleta: {label}, {values}")
+    # Numeri italiani: punto per le migliaia, virgola per i decimali.
+    return [float(v.replace(".", "").replace(",", ".")) for v in values]
+
+
+ducto_flow = ducto_row(ducto_perf, "Portata aria massima", 0)
+ducto_zone_flow = ducto_row(ducto_perf, "Portata aria massima", 1)
+ducto_heat = ducto_row(ducto_perf, "Potenza resa totale kW", 0)
+ducto_zone_heat = ducto_row(ducto_perf, "Potenza resa totale kW", 1)
+ducto_cool = ducto_row(ducto_perf, "Potenza resa totale kW", 2)
+ducto_zone_cool = ducto_row(ducto_perf, "Potenza resa totale kW", 3)
+ducto_noise = ducto_row(ducto_perf, "Pressione sonora media a 1 m Lp dB(A)")
+ducto_fans = ducto_row(ducto_perf, "Numero Nr.", 0)
+ducto_width = ducto_row(ducto_tech, "Larghezza mm")
+ducto_depth = ducto_row(ducto_tech, "Lunghezza mm")
+ducto_height = ducto_row(ducto_tech, "Altezza mm")
+ducto_return = [
+    int(v)
+    for v in re.findall(
+        r"\d+", [l for l in ducto_tech.splitlines() if l.startswith("Attacco aria ripresa")][0].split("mm", 1)[1]
+    )
+]
+
+# Ingombri e ventilatori ripetuti identici nelle pagine prodotto ufficiali.
+assert ducto_width == [790, 990, 1190, 1440] * 2, "Larghezze Ducto Multi cambiate"
+assert ducto_depth == [695] * 4 + [575] * 4, "Lunghezze Ducto Multi cambiate"
+assert ducto_height == [240] * 4 + [185] * 4, "Altezze Ducto Multi cambiate"
+assert ducto_fans == [2, 3, 4, 5] * 2, "Ventilatori Ducto Multi cambiati"
+assert ducto_return == [630, 150, 830, 150, 1030, 150, 1320, 150, 630, 100, 830, 100, 1030, 100, 1320, 100], "Riprese Ducto Multi cambiate"
+assert all(a < b for a, b in zip(ducto_zone_flow, ducto_flow))
+assert all(a < b for a, b in zip(ducto_zone_heat, ducto_heat))
+assert all(a < b for a, b in zip(ducto_zone_cool, ducto_cool))
+
+# Ingombro con la piastra di mandata multizona di serie (catalogo P.17).
+ducto_plate_width = [930, 1130, 1330, 1620, 913, 1113, 1313, 1603]
+ducto_plate_depth = [735] * 4 + [610] * 4
+ducto_meta = metadata("innova-ducto-2026", "Innova", 26)
+ducto_photos = {
+    "Ducto Multi": acquired_photo("innova-ducto-multi", f"{SITE}/3787/ducto_multi.640x0.jpg",
+                                  "Innova Ducto Multi, immagine ufficiale della famiglia"),
+    "Ducto Multi THIN": acquired_photo("innova-ducto-multi-thin", f"{SITE}/5340/ducto_multi_thin.640x0.jpg",
+                                       "Innova Ducto Multi THIN, immagine ufficiale della famiglia"),
+}
+for i, family in enumerate(["Ducto Multi"] * 4 + ["Ducto Multi THIN"] * 4):
+    thin = family.endswith("THIN")
+    size = [600, 800, 1000, 1200][i % 4]
+    fans = int(ducto_fans[i])
+    products.append({
+        "id": f"innova-ducto-multi{'-thin' if thin else ''}-fnc-{size}",
+        "manufacturer": "Innova", "family": family,
+        "model": f"FNC+ {'THIN ' if thin else ''}{size}", "pipes": "2",
+        "widthMm": ducto_width[i], "heightMm": ducto_height[i], "depthMm": ducto_depth[i],
+        "mountings": ["wall", "ceiling"],
+        "dimensionNote": f"Ingombro unità {ducto_width[i]:g}×{ducto_height[i]:g}×{ducto_depth[i]:g} mm (L×H×P); "
+                         f"con la piastra di mandata multizona di serie {ducto_plate_width[i]:g}×{ducto_height[i]:g}×{ducto_plate_depth[i]:g} mm "
+                         "da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+        "features": [
+            f"Canalizzabile multizona: {fans} ventilatori EC brushless, {fans} zone indipendenti",
+            "Ventilatori a portata costante al variare delle perdite di carico",
+            "Prevalenza utile 100 Pa",
+            "Bacinella condensa per installazione orizzontale",
+            'Attacchi idraulici 3/4" EK',
+            f"Attacchi aria: {fans} mandate DN 160 maschio, ripresa "
+            f"{ducto_return[2 * i]}×{ducto_return[2 * i + 1]} mm; scarico condensa 19 mm",
+        ],
+        "productPhoto": ducto_photos[family],
+        "operatingPoints": [{
+            "label": "Massima · unità intera",
+            "coolingW": round(ducto_cool[i] * 1000), "heatingW": round(ducto_heat[i] * 1000),
+            "airflowM3h": ducto_flow[i], "noiseDbA": ducto_noise[i],
+            "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+            "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+            "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche "
+                               "Lp a 3 m e le potenze sonore Lw. Non è potenza sonora.",
+        }, {
+            "label": "Singola zona · massima",
+            "coolingW": round(ducto_zone_cool[i] * 1000), "heatingW": round(ducto_zone_heat[i] * 1000),
+            "airflowM3h": ducto_zone_flow[i], "noiseDbA": None,
+            "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+            "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+            "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera.",
+        }],
+        "sourceMetadata": ducto_meta,
+    })
 
 data = {"products": products, "controls": controls}
 version = "fan-coils-" + hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]

@@ -27,7 +27,7 @@ import {
 } from "./placement";
 import { validateProject } from "../validation";
 import { movePlacedDevice } from "../geometry/move-device";
-import { rotateDevice90 } from "../geometry/rotate-device";
+import { rotateDevice90, rotatePlenum180 } from "../geometry/rotate-device";
 import {
   airConnectionRoutes,
   ductRoute,
@@ -1022,6 +1022,32 @@ it("un EDLS salvato con il vecchio lato corto usa il lato lungo di catalogo", ()
     // passaggio alla faccia lunga.
     expect(plenumConnectionSide(p, stored)).toBe("rear");
   }
+});
+
+it("gira di 180 solo il plenum della bocchetta, senza muovere la bocchetta", () => {
+  const p = ceilingTerminalFixture(1200);
+  const terminal = p.airTerminals[0];
+  const plenum = p.plenums[0];
+  const before = attachedPlenumPorts(p, plenum)[0];
+  const turned = rotatePlenum180(p, plenum.id);
+  const next = turned.plenums[0];
+  expect(next.rotation).toBeCloseTo(plenum.rotation + Math.PI, 9);
+  expect(next.status).toBe("manual");
+  expect(turned.airTerminals[0].rotation).toBeCloseTo(terminal.rotation, 9);
+  // Il corpo resta sopra la bocchetta, ma ruota intorno al centro: gli stacchi
+  // passano sul lato opposto.
+  const after = attachedPlenumPorts(turned, next)[0];
+  expect(after.x - next.position.x).toBeCloseTo(
+    -(before.x - plenum.position.x),
+    9,
+  );
+  expect(after.y - next.position.y).toBeCloseTo(
+    -(before.y - plenum.position.y),
+    9,
+  );
+  // Una seconda sincronizzazione non riporta l'angolo di catalogo.
+  const again = syncAttachedPlenums(turned, turned);
+  expect(again.plenums[0].rotation).toBeCloseTo(next.rotation, 9);
 });
 
 it("EBLS ammette superiore e laterale; una faccia fuori catalogo ricade sulla scheda", () => {

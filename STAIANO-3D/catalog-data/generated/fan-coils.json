@@ -1,5 +1,5 @@
 {
-  "version": "fan-coils-558c27cfead43a28",
+  "version": "fan-coils-78027b07c450118b",
   "products": [
     {
       "id": "innova-airleaf-sl-200-2t",
@@ -8317,6 +8317,494 @@
         "documentRevision": "Pagina prodotto Filomuro Incasso",
         "importedAt": "2026-10-29T14:26:50.054Z",
         "page": null
+      }
+    },
+    {
+      "id": "innova-ducto-multi-fnc-600",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi",
+      "model": "FNC+ 600",
+      "pipes": "2",
+      "widthMm": 790.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 790×240×695 mm (L×H×P); con la piastra di mandata multizona di serie 930×240×735 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 2 ventilatori EC brushless, 2 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 2 mandate DN 160 maschio, ripresa 630×150 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/3787/ducto_multi.640x0.jpg",
+        "sha256": "a963f554b8976b1d76ff1c0871c1a6d9ada6857ac803d0cdcd1586071cbcb9fe",
+        "caption": "Innova Ducto Multi, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 3790,
+          "heatingW": 4140,
+          "airflowM3h": 600.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 2000,
+          "heatingW": 2390,
+          "airflowM3h": 300.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-fnc-800",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi",
+      "model": "FNC+ 800",
+      "pipes": "2",
+      "widthMm": 990.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 990×240×695 mm (L×H×P); con la piastra di mandata multizona di serie 1130×240×735 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 3 ventilatori EC brushless, 3 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 3 mandate DN 160 maschio, ripresa 830×150 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/3787/ducto_multi.640x0.jpg",
+        "sha256": "a963f554b8976b1d76ff1c0871c1a6d9ada6857ac803d0cdcd1586071cbcb9fe",
+        "caption": "Innova Ducto Multi, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 5540,
+          "heatingW": 6940,
+          "airflowM3h": 900.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 2000,
+          "heatingW": 2390,
+          "airflowM3h": 300.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-fnc-1000",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi",
+      "model": "FNC+ 1000",
+      "pipes": "2",
+      "widthMm": 1190.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1190×240×695 mm (L×H×P); con la piastra di mandata multizona di serie 1330×240×735 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 4 ventilatori EC brushless, 4 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 4 mandate DN 160 maschio, ripresa 1030×150 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/3787/ducto_multi.640x0.jpg",
+        "sha256": "a963f554b8976b1d76ff1c0871c1a6d9ada6857ac803d0cdcd1586071cbcb9fe",
+        "caption": "Innova Ducto Multi, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 6370,
+          "heatingW": 8290,
+          "airflowM3h": 1500.0,
+          "noiseDbA": 49.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 2000,
+          "heatingW": 2370,
+          "airflowM3h": 300.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-fnc-1200",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi",
+      "model": "FNC+ 1200",
+      "pipes": "2",
+      "widthMm": 1440.0,
+      "heightMm": 240.0,
+      "depthMm": 695.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1440×240×695 mm (L×H×P); con la piastra di mandata multizona di serie 1620×240×735 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 5 ventilatori EC brushless, 5 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 5 mandate DN 160 maschio, ripresa 1320×150 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/3787/ducto_multi.640x0.jpg",
+        "sha256": "a963f554b8976b1d76ff1c0871c1a6d9ada6857ac803d0cdcd1586071cbcb9fe",
+        "caption": "Innova Ducto Multi, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 7730,
+          "heatingW": 8940,
+          "airflowM3h": 1500.0,
+          "noiseDbA": 51.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 2000,
+          "heatingW": 2390,
+          "airflowM3h": 300.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-thin-fnc-600",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi THIN",
+      "model": "FNC+ THIN 600",
+      "pipes": "2",
+      "widthMm": 790.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 790×185×575 mm (L×H×P); con la piastra di mandata multizona di serie 913×185×610 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 2 ventilatori EC brushless, 2 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 2 mandate DN 160 maschio, ripresa 630×100 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi-thin.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/5340/ducto_multi_thin.640x0.jpg",
+        "sha256": "659f4702871c10b039e89d358d3e186472c1ad7928fa5ffd83d89e43a33840b3",
+        "caption": "Innova Ducto Multi THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 3010,
+          "heatingW": 3390,
+          "airflowM3h": 480.0,
+          "noiseDbA": 44.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 1600,
+          "heatingW": 1810,
+          "airflowM3h": 240.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-thin-fnc-800",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi THIN",
+      "model": "FNC+ THIN 800",
+      "pipes": "2",
+      "widthMm": 990.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 990×185×575 mm (L×H×P); con la piastra di mandata multizona di serie 1113×185×610 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 3 ventilatori EC brushless, 3 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 3 mandate DN 160 maschio, ripresa 830×100 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi-thin.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/5340/ducto_multi_thin.640x0.jpg",
+        "sha256": "659f4702871c10b039e89d358d3e186472c1ad7928fa5ffd83d89e43a33840b3",
+        "caption": "Innova Ducto Multi THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 4420,
+          "heatingW": 5140,
+          "airflowM3h": 720.0,
+          "noiseDbA": 46.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 1600,
+          "heatingW": 1590,
+          "airflowM3h": 240.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-thin-fnc-1000",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi THIN",
+      "model": "FNC+ THIN 1000",
+      "pipes": "2",
+      "widthMm": 1190.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1190×185×575 mm (L×H×P); con la piastra di mandata multizona di serie 1313×185×610 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 4 ventilatori EC brushless, 4 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 4 mandate DN 160 maschio, ripresa 1030×100 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi-thin.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/5340/ducto_multi_thin.640x0.jpg",
+        "sha256": "659f4702871c10b039e89d358d3e186472c1ad7928fa5ffd83d89e43a33840b3",
+        "caption": "Innova Ducto Multi THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 5000,
+          "heatingW": 5590,
+          "airflowM3h": 960.0,
+          "noiseDbA": 48.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 1600,
+          "heatingW": 1910,
+          "airflowM3h": 240.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
+      }
+    },
+    {
+      "id": "innova-ducto-multi-thin-fnc-1200",
+      "manufacturer": "Innova",
+      "family": "Ducto Multi THIN",
+      "model": "FNC+ THIN 1200",
+      "pipes": "2",
+      "widthMm": 1440.0,
+      "heightMm": 185.0,
+      "depthMm": 575.0,
+      "mountings": [
+        "wall",
+        "ceiling"
+      ],
+      "dimensionNote": "Ingombro unità 1440×185×575 mm (L×H×P); con la piastra di mandata multizona di serie 1603×185×610 mm da catalogo P.17. Installazione solo orizzontale, in parete o a controsoffitto.",
+      "features": [
+        "Canalizzabile multizona: 5 ventilatori EC brushless, 5 zone indipendenti",
+        "Ventilatori a portata costante al variare delle perdite di carico",
+        "Prevalenza utile 100 Pa",
+        "Bacinella condensa per installazione orizzontale",
+        "Attacchi idraulici 3/4\" EK",
+        "Attacchi aria: 5 mandate DN 160 maschio, ripresa 1320×100 mm; scarico condensa 19 mm"
+      ],
+      "productPhoto": {
+        "localPath": "/catalog-assets/fan-coils/innova-ducto-multi-thin.jpg",
+        "sourceUrl": "https://www.innova.it/site/assets/files/5340/ducto_multi_thin.640x0.jpg",
+        "sha256": "659f4702871c10b039e89d358d3e186472c1ad7928fa5ffd83d89e43a33840b3",
+        "caption": "Innova Ducto Multi THIN, immagine ufficiale della famiglia"
+      },
+      "operatingPoints": [
+        {
+          "label": "Massima · unità intera",
+          "coolingW": 5820,
+          "heatingW": 6700,
+          "airflowM3h": 1200.0,
+          "noiseDbA": 50.0,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; velocità massima (regolamento EU 2016/2281).",
+          "noiseConditions": "Pressione sonora media a 1 m (UNI EN 3741 e UNI EN 3744); la scheda pubblica anche Lp a 3 m e le potenze sonore Lw. Non è potenza sonora."
+        },
+        {
+          "label": "Singola zona · massima",
+          "coolingW": 1600,
+          "heatingW": 1900,
+          "airflowM3h": 240.0,
+          "noiseDbA": null,
+          "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; una sola zona attiva (regolamento EU 2016/2281).",
+          "heatingConditions": "Acqua 45/40 °C; aria 20 °C; una sola zona attiva (regolamento EU 2016/2281).",
+          "noiseConditions": "Rumore della singola zona non pubblicato: la scheda dichiara i livelli dell'unità intera."
+        }
+      ],
+      "sourceMetadata": {
+        "manufacturer": "Innova",
+        "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+        "sourceType": "pdf",
+        "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+        "retrievedAt": "2026-11-27T17:25:42.654936+00:00",
+        "documentRevision": "Catalogo Ducto 2026, edizione 2026/1",
+        "importedAt": "2026-11-27T17:25:42.654936+00:00",
+        "page": 26
       }
     }
   ],

@@ -185,6 +185,8 @@ const placement = z.object({
   widthMm: finite.positive(),
   heightMm: finite.positive(),
   depthMm: finite.positive(),
+  /** Quota scelta dall'operatore, quando la macchina non segue un ventilconvettore. */
+  elevationOverrideM: finite.positive().max(30).optional(),
   productId: id,
   catalogVersion: z.string().max(100),
   locked: z.boolean().default(false),
@@ -275,6 +277,8 @@ export const plenumSchema = z.object({
   roomId: id.nullable(),
   position: pointSchema,
   rotation: finite,
+  /** Rotazione propria del corpo rispetto al titolare (0 = posa di catalogo). */
+  rotationOffset: finite.optional(),
   widthMm: finite.positive().max(10000),
   heightMm: finite.positive().max(10000),
   depthMm: finite.positive().max(10000),

@@ -111,13 +111,20 @@ export function snapPoint(
   // Object snap to existing vertices and wall axes is topology, not a drawing
   // aid: it stays active even with snap disabled, otherwise separately drawn
   // walls would never share an endpoint and no room could close.
-  const endpoints = walls.flatMap((w) => [w.start, w.end]);
-  if (anchor) endpoints.push(anchor);
-  const closest = endpoints.toSorted(
-    (a, b) => distance(a, p) - distance(b, p),
-  )[0];
-  if (closest && distance(closest, p) <= options.toleranceM)
-    return { point: { ...closest }, kind: "estremo" };
+  // La presa dell'estremo arriva a metà spessore: con un muro spesso il clic
+  // cade sulla faccia visibile, che sta lontana dall'asse quanto il muro.
+  const endpoints = walls.flatMap((w) => {
+    const reach = Math.max(options.toleranceM, (w.thickness ?? 0) / 2);
+    return [
+      { point: w.start, reach },
+      { point: w.end, reach },
+    ];
+  });
+  if (anchor) endpoints.push({ point: anchor, reach: options.toleranceM });
+  const closest = endpoints
+    .filter((endpoint) => distance(endpoint.point, p) <= endpoint.reach)
+    .toSorted((a, b) => distance(a.point, p) - distance(b.point, p))[0];
+  if (closest) return { point: { ...closest.point }, kind: "estremo" };
   // Un muro spesso si aggancia su tutto il suo corpo, non solo vicino all'asse:
   // con lo zoom stretto la tolleranza in metri sarebbe minore di metà spessore.
   const segments = walls

@@ -1272,6 +1272,10 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
   const face = terminal?.elevationM ?? roomCeilingHeightM(room);
   const roof = roofHeightAt(project, room, owner.position);
   const height = plenum.heightMm / 1000;
+  // Il corpo può essere girato di 180° rispetto alla bocchetta: il collare
+  // passa sull'altra faccia lunga e la bocca del trapezio si sposta in modo
+  // simmetrico. L'angolo salvato vive nel plenum, non nella bocchetta.
+  const rotation = owner.rotation + (plenum.rotationOffset ?? 0);
   // EDSC-C: il plenum si appoggia al bordo del corpo del diffusore, non sopra
   // tutta la profondità: le tavole danno 49/48/32 mm sopra il controsoffitto
   // (il collo del diffusore entra nel plenum). 50 mm copre i tre modelli.
@@ -1294,7 +1298,7 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
     systemId: terminal ? terminal.systemId : system!.id,
     roomId: owner.roomId,
     floorId: owner.floorId,
-    rotation: owner.rotation,
+    rotation,
     ...(!terminal ? { widthMm: owner.widthMm, heightMm: owner.heightMm } : {}),
     // A soffitto il corpo sta sopra la bocchetta, centrato. Il collo entra nel
     // corpo del diffusore quando è profondo; su una bocchetta senza corpo
@@ -1305,12 +1309,12 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
     // lato lo lascerebbe appeso nel vuoto, staccato dalla bocchetta.
     position: ceiling
       ? {
-          x: owner.position.x - Math.sin(owner.rotation) * shift,
-          y: owner.position.y + Math.cos(owner.rotation) * shift,
+          x: owner.position.x - Math.sin(rotation) * shift,
+          y: owner.position.y + Math.cos(rotation) * shift,
         }
       : {
-          x: owner.position.x + Math.sin(owner.rotation) * gap,
-          y: owner.position.y - Math.cos(owner.rotation) * gap,
+          x: owner.position.x + Math.sin(rotation) * gap,
+          y: owner.position.y - Math.cos(rotation) * gap,
         },
     elevationM: terminal
       ? ceiling

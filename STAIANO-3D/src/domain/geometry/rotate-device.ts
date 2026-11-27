@@ -5,6 +5,38 @@ import { editOperatorTerminal } from "../air-terminals/operator";
 import { moveHydronicOutdoorUnit } from "../hydronic/apply";
 import { moveHvacOutdoorUnit } from "../air-conditioning/outdoor";
 
+/**
+ * Gira di 180° il solo plenum della bocchetta, lasciando ferma la bocchetta:
+ * il corpo è simmetrico e il collare passa sulla faccia opposta. Il plenum
+ * diventa manuale, così la sincronizzazione non riporta l'angolo di catalogo.
+ * Il plenum della macchina non si gira da solo: segue la macchina.
+ */
+export function rotatePlenum180(project: Project, id: string): Project {
+  const plenum = project.plenums.find((item) => item.id === id);
+  if (!plenum) return project;
+  if (plenum.locked) throw new Error("Sblocca il plenum prima di ruotarlo.");
+  const terminal = project.airTerminals.find(
+    (item) => item.id === plenum.attachmentId,
+  );
+  if (!terminal)
+    throw new Error(
+      "Il plenum della macchina segue la macchina: ruota la macchina, non il plenum.",
+    );
+  const turned = {
+    ...plenum,
+    rotation: plenum.rotation + Math.PI,
+    rotationOffset: (plenum.rotationOffset ?? 0) + Math.PI,
+    status: "manual" as const,
+  };
+  return syncAttachedPlenums(
+    {
+      ...project,
+      plenums: project.plenums.map((item) => (item.id === id ? turned : item)),
+    },
+    project,
+  );
+}
+
 export function rotateDevice90(project: Project, id: string): Project {
   const terminal = project.airTerminals.find((t) => t.id === id);
   const linked = project.plenums.find((p) => p.id === id && p.attachmentId);

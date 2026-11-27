@@ -235,6 +235,9 @@ export function GraphicalDuctedConfigurator({
     useProjectStore.setState({ planPlacementTool });
   const [use, setUse] = useState<"supply" | "return">("supply");
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
+  // Lo strumento Muovi sposta gli apparecchi; le stanze si muovono solo dopo
+  // aver premuto questo tasto, per non trascinare l'ambiente per sbaglio.
+  const [moveRooms, setMoveRooms] = useState(false);
   // Bocchetta modello per lo strumento Copia proprietà: resta scelta finché
   // l'operatore non preme Escape o clicca un altro modello.
   const [copySourceId, setCopySourceId] = useState<string | null>(null);
@@ -1278,6 +1281,17 @@ export function GraphicalDuctedConfigurator({
             >
               <ArrowsOutCardinal size={20} aria-hidden="true" />
             </button>
+            {mode === "move" && (
+              <button
+                className={`bottone${moveRooms ? "" : " chiara"}`}
+                aria-label="Muovi anche le stanze"
+                title="Muovi anche le stanze: senza, trascini solo gli apparecchi"
+                aria-pressed={moveRooms}
+                onClick={() => setMoveRooms((value) => !value)}
+              >
+                Stanze
+              </button>
+            )}
             {drawingTools}
             <span className={styles.toolSeparator} aria-hidden="true" />
             <button
@@ -1632,6 +1646,7 @@ export function GraphicalDuctedConfigurator({
                 allowDrawing: mainPlan,
                 captureAll: mode !== "select",
                 dragDevices: mode === "move",
+                dragRooms: mode === "move" && moveRooms,
                 onMoveDevice: moveDevice,
                 deviceIds: [
                   ...project.plenums.map((item) => item.id),

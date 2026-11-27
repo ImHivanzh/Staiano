@@ -32,6 +32,9 @@ export function ductedMachineElevationM(
   system: DuctedSystem,
   unit: DuctedSystem["indoorUnits"][number],
 ) {
+  // Quota scelta a mano sulla macchina: vince sul valore derivato, così una
+  // macchina può stare in alto nel vuoto del controsoffitto.
+  if (unit.elevationOverrideM != null) return unit.elevationOverrideM;
   const fanCoil = system.fanCoilId
     ? project.fanCoils?.find((item) => item.id === system.fanCoilId)
     : undefined;

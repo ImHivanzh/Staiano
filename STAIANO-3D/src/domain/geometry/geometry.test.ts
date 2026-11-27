@@ -274,6 +274,28 @@ describe("geometria e creazione manuale", () => {
       }).point,
     ).toEqual({ x: 1.23, y: 5.68 });
   });
+  it("l'estremo di un muro spesso si aggancia dalla faccia visibile", () => {
+    const wall = {
+      start: { x: 0, y: 0 },
+      end: { x: 4, y: 0 },
+      thickness: 0.3,
+    };
+    const options = {
+      enabled: false,
+      orthogonal: false,
+      angle45: false,
+      parallel: false,
+      grid: false,
+      stepM: 0.1,
+      toleranceM: 0.05,
+    };
+    // Il clic cade dentro il corpo del muro, oltre la tolleranza normale ma
+    // dentro la metà dello spessore: l'angolo resta agganciabile.
+    expect(snapPoint({ x: 0.1, y: -0.1 }, [wall], null, options)).toEqual({
+      point: { x: 0, y: 0 },
+      kind: "estremo",
+    });
+  });
   it("con Snap disattivato i muri restano connessi e l'ambiente si chiude", () => {
     const options = {
       enabled: false,

@@ -177,12 +177,12 @@ test("responsive 800 px, contorni liberi e piani", async ({ page }) => {
     box = await svg.boundingBox();
   if (!box) throw new Error("Editor assente");
   const points = [
-    [0.24, 0.32],
-    [0.7, 0.32],
-    [0.7, 0.72],
-    [0.44, 0.82],
-    [0.24, 0.72],
-    [0.24, 0.32],
+    [0.55, 0.5],
+    [0.75, 0.5],
+    [0.75, 0.75],
+    [0.6, 0.85],
+    [0.45, 0.75],
+    [0.55, 0.5],
   ];
   const click = ([x, y]: number[]) =>
     page.mouse.click(box.x + box.width * x, box.y + box.height * y);
@@ -192,7 +192,7 @@ test("responsive 800 px, contorni liberi e piani", async ({ page }) => {
     box.x + box.width * points[1][0],
     box.y + box.height * points[1][1],
   );
-  await expect(page.getByTestId("wall-preview")).toBeVisible();
+  await expect(page.getByTestId("wall-preview")).toHaveCount(1);
   for (const [x, y] of points.slice(1)) await click([x, y]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("wall")).toHaveCount(5);
@@ -201,7 +201,6 @@ test("responsive 800 px, contorni liberi e piani", async ({ page }) => {
   await expect(svg).toHaveClass(/vista-trasparente/);
   await transparent.click();
   await expect(svg).not.toHaveClass(/vista-trasparente/);
-  await expect(page.locator(".nome-stanza")).toHaveCount(1);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

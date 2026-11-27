@@ -1,5 +1,5 @@
 "use client";
-import { useState, type Ref } from "react";
+import { useEffect, useState, type Ref } from "react";
 import Image from "next/image";
 import type { Project, Room } from "@/schemas/project";
 import {
@@ -77,6 +77,12 @@ export function FanCoilPanel({
   const [mounting, setMounting] = useState<"wall" | "ceiling">(
     existingDevice?.mounting ?? "wall",
   );
+  // I canalizzati nascono a soffitto: è la posa normale nel vuoto del
+  // controsoffitto. Un ventilconvettore già posato conserva la sua scelta.
+  useEffect(() => {
+    if (!existingDevice && isDuctedFanCoil({ family }))
+      setMounting("ceiling");
+  }, [existingDevice, family]);
   const [controllerId, setControllerId] = useState(
     existingDevice?.controllerId ?? "",
   );

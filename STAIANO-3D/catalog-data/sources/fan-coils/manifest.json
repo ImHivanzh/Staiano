@@ -75,5 +75,12 @@
     "sourceType": "html",
     "sha256": "36825e09fd447c72296a28b34a8b15f17b1e1ed28bf150db4de05d61e04baf0c",
     "retrievedAt": "2026-10-29T14:26:50.054Z"
+  },
+  {
+    "name": "innova-ducto-2026",
+    "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20DUCTO%20-%202026.pdf",
+    "sourceType": "pdf",
+    "sha256": "59bdd44380fd2e0dfbcb378d352e8b280d78fa035bc941f0980c49b0b0c3c3e9",
+    "retrievedAt": "2026-11-27T17:25:42.654936+00:00"
   }
 ]

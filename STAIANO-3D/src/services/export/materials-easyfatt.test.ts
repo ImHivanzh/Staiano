@@ -28,8 +28,12 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   expect(xml).toContain("<Um>pz</Um>");
   expect(xml).not.toContain("<Um>pezzi</Um>");
   const unmapped = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
-  expect(unmapped).not.toContain("<Code>");
+  // Senza mappatura il codice fornitore diventa anche codice articolo: Danea
+  // carica la riga del preventivo invece di lasciarla senza prodotto.
+  expect(unmapped).toContain("<Code>");
   expect(unmapped).toContain("<SupplierCode>");
+  for (const entry of unmapped.matchAll(/<SupplierCode>([^<]+)<\/SupplierCode>/g))
+    expect(unmapped).toContain(`<Code>${entry[1]}</Code>`);
   // L'unità sta nella colonna Umb, non nella descrizione: in Danea non deve
   // comparire il vecchio refuso «; PEZZI» dentro la descrizione.
   expect(unmapped).not.toMatch(/;\s*PEZZI\b/i);
@@ -65,12 +69,12 @@ it("writes the mapped Easyfatt article code in <Code> and keeps the supplier cod
   expect(exported).toHaveLength(1);
   expect(exported[0]).toContain("<Code>X</Code>");
   expect(xml).not.toContain("<Code>FOR-X</Code>");
-  // Le righe senza mappatura restano senza <Code>: Danea non le collega a un articolo.
+  // Le righe senza mappatura usano il codice fornitore come codice articolo.
   const unmapped = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
-  expect(unmapped).not.toContain("<Code>");
+  expect(unmapped).not.toContain("<Code>X</Code>");
 });
 
-it("never turns a catalogue supplier code into the Easyfatt article code", () => {
+it("usa il codice fornitore come codice articolo quando manca la mappatura", () => {
   const project = dossierFixture();
   const dossier = buildDossier(project);
   const coded = [...dossier.materials, ...dossier.accessories].filter(
@@ -78,9 +82,11 @@ it("never turns a catalogue supplier code into the Easyfatt article code", () =>
   );
   expect(coded.length).toBeGreaterThan(0);
   const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
-  expect(xml).not.toContain("<Code>");
-  for (const row of coded)
-    expect(xml).toContain(`<SupplierCode>${row.sku ?? row.supplierCode}</SupplierCode>`);
+  for (const row of coded) {
+    const code = row.sku ?? row.supplierCode;
+    expect(xml).toContain(`<Code>${code}</Code>`);
+    expect(xml).toContain(`<SupplierCode>${code}</SupplierCode>`);
+  }
 });
 
 it("reuses catalogue supplier codes, writes uppercase articles and names the project for the operator", () => {

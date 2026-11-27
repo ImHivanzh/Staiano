@@ -522,62 +522,6 @@ export function addWall(
   };
   return recomputeProject({ ...p, walls: [...p.walls, wall] });
 }
-/**
- * La linea tracciata è la faccia interna del muro: a catena chiusa gli assi si
- * spostano di mezzo spessore verso l'esterno e i nodi restano uniti. Una catena
- * aperta non ha un esterno, quindi resta com'è.
- */
-export function offsetClosedChainOutward(p: Project, ids: string[]): Project {
-  const chain = ids.map((id) => p.walls.find((w) => w.id === id));
-  if (chain.length < 3 || chain.some((w) => !w || w.curveId)) return p;
-  const walls = chain as Wall[];
-  if (
-    !walls.every((w, i) =>
-      samePoint(w.end, walls[(i + 1) % walls.length].start),
-    )
-  )
-    return p;
-  const area = walls.reduce(
-    (sum, w) => sum + (w.start.x * w.end.y - w.end.x * w.start.y),
-    0,
-  );
-  if (Math.abs(area) < 1e-9) return p;
-  const lines = walls.map((w) => {
-    const length = distance(w.start, w.end),
-      dx = (w.end.x - w.start.x) / length,
-      dy = (w.end.y - w.start.y) / length,
-      side = area > 0 ? 1 : -1,
-      shift = w.thickness / 2;
-    const origin = {
-      x: w.start.x + dy * side * shift,
-      y: w.start.y - dx * side * shift,
-    };
-    return { origin, direction: { x: dx, y: dy } };
-  });
-  const corners = lines.map((line, i) => {
-    const previous = lines[(i + walls.length - 1) % walls.length];
-    return (
-      lineIntersection(
-        previous.origin,
-        add(previous.origin, previous.direction),
-        line.origin,
-        add(line.origin, line.direction),
-      ) ?? line.origin
-    );
-  });
-  const moved = new Map(
-    walls.map((w, i) => [
-      w.id,
-      { ...w, start: corners[i], end: corners[(i + 1) % walls.length] },
-    ]),
-  );
-  return recomputeProject(
-    followWallTransforms(
-      p,
-      p.walls.map((w) => moved.get(w.id) ?? w),
-    ),
-  );
-}
 export function addRectangle(
   p: Project,
   floorId: string,

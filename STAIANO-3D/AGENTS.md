@@ -14,6 +14,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Il server è gestito dall’attività Windows «Staiano HVAC». Dopo la build, riavviare l’attività con `schtasks /End /TN "Staiano HVAC"` e `schtasks /Run /TN "Staiano HVAC"`. Verificare `.cache/production-server.json` e la risposta HTTP sulla porta 3015. Compilare nella directory alternativa a quella attiva (`.next` o `.next-update`) per preservare gli asset durante la compilazione.
 - Attendere che l’attività risulti `Ready` dopo l’arresto. Se `/Run` non aggiorna l’ultima esecuzione, usare `Start-ScheduledTask -TaskName 'Staiano HVAC'` e verificare nuovamente PID e build. Non serve registrare nuovamente l’attività.
 
+## Verifica di plenum e percorsi (non solo test verdi)
+
+Una modifica a plenum, attacchi o flessibili **non si chiude con unit test e `tsc`**. Prima di dichiararla fatta:
+
+- Caricare `tmp/celentano-live.hvacproj` ed estrarre, per ogni plenum toccato: dimensioni del corpo, attaccante (macchina o bocchetta), distanza e faccia di contatto, quota, lato e numero degli stacchi. Confrontare i numeri **prima e dopo** il commit.
+- Il corpo del plenum non può superare l'ingombro dell'attaccante oltre le quote di catalogo o un valore scelto dall'operatore: aggiungere un test che confronti le due misure.
+- Estrarre lunghezza e waypoint di ogni flessibile collegato e confrontarli con il commit precedente. Un percorso che raddoppia, gira attorno alla macchina o passa sopra il plenum è un errore da correggere prima della consegna.
+- Verifica visiva obbligatoria in 3D sull'EXE installato (vista ibrida, screenshot) per plenum e flessibili. La suite verde non sostituisce il controllo visivo e geometrico sul progetto reale.
+- Se la modifica cambia geometria già presente nel progetto dell'utente, elencare le differenze nel riepilogo finale.
+
 ## Sviluppo rapido (modifiche piccole)
 
 - **Test mirati, non tutta la suite.** Durante l'iterazione non lanciare `npm test` né `npm run test:e2e`: esegui solo i test che coprono la modifica.

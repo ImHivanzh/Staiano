@@ -226,10 +226,13 @@ const xmlText = (value: string) => value
 export function materialsEasyfattXml(project: Project, mappings: EasyfattMappings, customer: string, date: string, customerCode = ""): string {
   if ((!customer.trim() && !customerCode.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Indica cliente (nome o codice) e data del preventivo.");
   const rows = materialsEasyfattRows(project, mappings).map(({ cells, supplierCode, unit }) => {
-    // Danea associa la riga al prodotto per <Code>, che è il codice articolo: senza
-    // mappatura resta vuoto. Il codice fornitore va solo in <SupplierCode>.
+    // Danea associa la riga al prodotto per <Code>, che è il codice articolo:
+    // senza mappatura gestionale si usa lo stesso codice fornitore, altrimenti
+    // l'import del preventivo non carica l'articolo. Il codice fornitore resta
+    // anche in <SupplierCode>.
     const [code, description, quantity, price] = cells;
-    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${easyfattQty(quantity)}</Qty>`}${unit ? `<Um>${xmlText(unit)}</Um>` : ""}${price === null ? "" : `<Price>${easyfattPrice(Number(price))}</Price>`}</Row>`;
+    const articleCode = code ?? supplierCode;
+    return `<Row>${articleCode ? `<Code>${xmlText(String(articleCode))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${easyfattQty(quantity)}</Qty>`}${unit ? `<Um>${xmlText(unit)}</Um>` : ""}${price === null ? "" : `<Price>${easyfattPrice(Number(price))}</Price>`}</Row>`;
   }).join("\n");
   // Total is required by Danea's XSD but explicitly ignored on import.
   return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Staiano HVAC"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total>${project.name.trim() ? `<InternalComment>${xmlText(`Progetto Staiano HVAC: ${project.name.trim()}`)}</InternalComment>` : ""}<Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;

@@ -18,7 +18,7 @@ import {
 import type { Point, Project, Selection } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
-import { addWall, moveWall, offsetClosedChainOutward } from "@/domain/project";
+import { addWall, moveWall } from "@/domain/project";
 import {
   addPillarFromSegment,
   structuralSnapSegments,
@@ -36,9 +36,10 @@ import {
 } from "@/domain/geometry/primitives";
 import { formatNumber } from "@/utils/format";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
+import { rotatePlenum180 } from "@/domain/geometry/rotate-device";
 import { translateSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
-import { ArrowsOut, Eye, EyeSlash, Minus, Plus } from "@phosphor-icons/react";
+import { ArrowsOut, ArrowsClockwise, Eye, EyeSlash, Minus, Plus } from "@phosphor-icons/react";
 import {
   wallRun,
   wallRunMeasuredLength,
@@ -192,6 +193,8 @@ export function Editor2D({
     allowDrawing?: boolean;
     captureAll?: boolean;
     dragDevices?: boolean;
+    /** Se true, con Muovi si trascinano anche le stanze. */
+    dragRooms?: boolean;
     onMoveDevice?: (id: string, point: Point) => void;
     deviceIds?: string[];
     onHover?: (point: Point | null) => void;
@@ -337,9 +340,10 @@ export function Editor2D({
   // Vista in trasparenza: il disegno sbiadisce e resta leggibile la planimetria
   // importata che sta sotto.
   const [transparent, setTransparent] = useState(false);
+  // Strumento Gira: prima si preme, poi si clicca il plenum da ribaltare.
+  const [turnPlenum, setTurnPlenum] = useState(false);
   const [anchor, setAnchor] = useState<Point | null>(null),
-    [chainStart, setChainStart] = useState<Point | null>(null),
-    chainWallIds = useRef<string[]>([]);
+    [chainStart, setChainStart] = useState<Point | null>(null);
   const [curveEnd, setCurveEnd] = useState<Point | null>(null);
   const [cursor, setCursor] = useState<{ point: Point; kind: string } | null>(
       null,
@@ -757,7 +761,6 @@ export function Editor2D({
     }
     const hit = target(e).point;
     if (!anchor) {
-      chainWallIds.current = [];
       setAnchor(hit);
       setChainStart(hit);
       setMeasure(null);
@@ -840,13 +843,7 @@ export function Editor2D({
       ),
     );
     if (useProjectStore.getState().error) return;
-    const added = useProjectStore.getState().project?.walls.at(-1)?.id;
-    if (added) chainWallIds.current.push(added);
     if (chainStart && samePoint(end, chainStart)) {
-      // La linea tracciata è la faccia interna: a catena chiusa il muro cresce verso l'esterno.
-      const ids = chainWallIds.current;
-      chainWallIds.current = [];
-      commit((p) => offsetClosedChainOutward(p, ids));
       setAnchor(null);
       setChainStart(null);
     } else setAnchor(end);
@@ -1061,6 +1058,15 @@ export function Editor2D({
     });
   }
   function beginDeviceDrag(e: React.PointerEvent, id: string) {
+    if (turnPlenum) {
+      const plenum = project?.plenums.find((item) => item.id === id);
+      if (!plenum) return;
+      e.stopPropagation();
+      e.preventDefault();
+      // Resta attivo: si possono girare più plenum di seguito.
+      commit((current) => rotatePlenum180(current, id));
+      return;
+    }
     if (tool !== "select" || !canMove) return;
     e.stopPropagation();
     const prior = useProjectStore.getState().selection;
@@ -1592,7 +1598,11 @@ export function Editor2D({
                 const prior = useProjectStore.getState().selection;
                 const group = !e.shiftKey && prior.some((s) => s.id === r.id);
                 if (!group) select({ kind: "room", id: r.id }, e.shiftKey);
-                if (!e.shiftKey && canMove) {
+                if (
+                  !e.shiftKey &&
+                  canMove &&
+                  (!configuration || configuration.dragRooms)
+                ) {
                   svg.current?.setPointerCapture(e.pointerId);
                   drag.current = {
                     type: "group",
@@ -1759,7 +1769,11 @@ export function Editor2D({
                   prior.some((s) => s.id === w.id);
                 if (!group) select({ kind: "wall", id: w.id }, e.shiftKey);
                 if (w.locked) return;
-                if (!e.shiftKey && canMove) {
+                if (
+                  !e.shiftKey &&
+                  canMove &&
+                  (!configuration || configuration.dragRooms)
+                ) {
                   svg.current?.setPointerCapture(e.pointerId);
                   drag.current = {
                     type: group ? "group" : "wall",
@@ -3047,6 +3061,18 @@ export function Editor2D({
         </label>
       )}
       <div className="zoom-editor">
+        <button
+          className="bottone piccolo"
+          aria-label="Gira plenum di 180°"
+          aria-pressed={turnPlenum}
+          title="Gira plenum: premi qui, poi clicca il plenum da ribaltare di 180°"
+          onClick={() => {
+            setTurnPlenum((value) => !value);
+            if (!turnPlenum) useProjectStore.getState().setTool("select");
+          }}
+        >
+          <ArrowsClockwise />
+        </button>
         <button
           className="bottone piccolo"
           aria-label="Vista in trasparenza"

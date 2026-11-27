@@ -6,6 +6,7 @@ import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
 
 import { PlenumProperties } from "./PlenumProperties";
+import { ductedMachineElevationM } from "@/domain/ducted/machine";
 
 export function StructuralProperties({
   project,
@@ -21,6 +22,11 @@ export function StructuralProperties({
     (s) => s.type === "ducted" && s.indoorUnits.some((u) => u.id === id),
   );
   const machine = system?.indoorUnits.find((u) => u.id === id);
+  const fanCoil = system?.fanCoilId
+    ? project.fanCoils?.find((u) => u.id === system.fanCoilId)
+    : undefined;
+  const machineElevation =
+    machine && system ? ductedMachineElevationM(project, system, machine) : null;
   const item = plenum ?? pillar ?? machine;
   if (!item) return null;
   if (plenum) return <PlenumProperties project={project} id={id} />;
@@ -49,10 +55,11 @@ export function StructuralProperties({
         </button>
       )}
       <form
-        key={`${id}-${item.position.x}-${item.position.y}-${item.rotation}-${item.widthMm}-${item.heightMm}-${item.depthMm}`}
+        key={`${id}-${item.position.x}-${item.position.y}-${item.rotation}-${item.widthMm}-${item.heightMm}-${item.depthMm}-${machineElevation ?? ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
+          const elevation = numberFromForm(data.get("elevation"));
           const patch = {
             position: {
               x: numberFromForm(data.get("x")),
@@ -77,9 +84,33 @@ export function StructuralProperties({
             hvacSystems: p.hvacSystems.map((s) => ({
               ...s,
               indoorUnits: s.indoorUnits.map((u) =>
-                u.id === id ? { ...u, ...patch } : u,
+                u.id === id
+                  ? {
+                      ...u,
+                      ...patch,
+                      ...(machine && !fanCoil && Number.isFinite(elevation)
+                        ? { elevationOverrideM: elevation }
+                        : {}),
+                    }
+                  : u,
               ),
             })),
+            fanCoils:
+              machine && fanCoil && Number.isFinite(elevation)
+                ? p.fanCoils?.map((u) =>
+                    u.id === fanCoil.id
+                      ? {
+                          ...u,
+                          // A soffitto la quota del ventilconvettore è la faccia
+                          // inferiore: il centro sta mezzo spessore più su.
+                          elevationM:
+                            u.mounting === "ceiling"
+                              ? elevation - u.depthMm / 2000
+                              : elevation,
+                        }
+                      : u,
+                  )
+                : p.fanCoils,
           }));
         }}
       >
@@ -134,6 +165,17 @@ export function StructuralProperties({
                 />
               </label>
             ),
+          )}
+          {machine && (
+            <LengthInput
+              label="Quota centro macchina"
+              baseUnit="m"
+              name="elevation"
+              aria-label="Quota centro macchina"
+              step="any"
+              defaultValue={machineElevation ?? 2}
+              required
+            />
           )}
           <button className="bottone chiara" type="submit">
             Applica oggetto
