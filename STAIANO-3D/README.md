@@ -39,7 +39,9 @@ Per ricompilare senza scaricare: `powershell -File deploy/update-project.ps1 -Sk
 dalla copia di sviluppo, mai dal pacchetto installato.
 Per produrre il pacchetto EXE e pubblicarlo sul canale aggiornamenti: `compila.bat`
 nella radice del progetto (con `installa` lo installa anche su questa postazione).
-Git e Node.js >=22.13.0 devono essere installati; l’accesso GitLab deve essere
+La confezione del pacchetto, dopo la compilazione di Next, richiede circa un
+minuto: il runtime viaggia in un contenitore compresso con zstd al posto del
+vecchio JSON in base64 compresso due volte. Il formato è descritto in `AGENTS.md`. Git e Node.js >=22.13.0 devono essere installati; l’accesso GitLab deve essere
 già configurato. Senza attività Windows, avvia il server locale in background.
 Autenticazione, progetti locali e configurazione HTTPS non vengono trasferiti
 da Git. Su un PC nuovo configurare l’accesso come descritto sotto; per il parser

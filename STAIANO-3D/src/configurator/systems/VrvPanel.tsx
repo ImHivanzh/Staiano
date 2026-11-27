@@ -34,7 +34,7 @@ export function VrvPanel({
         system.roomIds.includes(room.id) &&
         (!installationId || system.installationId === installationId),
     ),
-    { commit } = useProjectStore();
+    commit = useProjectStore((state) => state.commit);
   const [roomIds, setRoomIds] = useState(
       existing?.roomIds ??
         project.installations.find((item) => item.id === installationId)

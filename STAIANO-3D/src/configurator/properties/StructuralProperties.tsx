@@ -14,7 +14,7 @@ export function StructuralProperties({
   project: Project;
   id: string;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const plenum = project.plenums.find((pl) => pl.id === id);
   const pillar = project.pillars?.find((c) => c.id === id);
   const system = project.hvacSystems.find(

@@ -126373,7 +126373,7 @@
               "settingCode": "D0"
             },
             {
-              "airflowM3h": 81,
+              "airflowM3h": 61,
               "airflowPerMeterM3h": null,
               "velocityMs": null,
               "pressureDropPa": 20,
@@ -126382,8 +126382,8 @@
               "noiseUpperBoundDbA": null,
               "noiseLabel": "25",
               "referenceLengthM": null,
-              "quality": "review",
-              "qualityNote": "Portata non crescente nelle tre colonne sonore originali. Dato conservato; verifica produttore richiesta.",
+              "quality": "valid",
+              "qualityNote": null,
               "use": "supply",
               "settingCode": "D0"
             },

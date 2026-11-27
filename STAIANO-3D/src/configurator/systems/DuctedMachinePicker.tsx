@@ -53,7 +53,7 @@ export function DuctedMachinePicker({
         s.indoorUnits.some((unit) => unit.roomId === room.id)) &&
       (!installationId || s.installationId === installationId),
   );
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const placedMachine = savedSystem?.indoorUnits[0];
   const installation = project.installations.find(
     (item) => item.id === installationId,

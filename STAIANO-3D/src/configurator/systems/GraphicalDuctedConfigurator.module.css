@@ -4,18 +4,6 @@
   gap: 8px;
   margin: 12px 0;
 }
-.plan {
-  display: flex;
-  flex-direction: column;
-  grid-column: 1 / -1;
-  min-width: 0;
-  min-height: 0;
-  padding: 12px 20px;
-  overflow: hidden;
-}
-.plan > header {
-  flex-shrink: 0;
-}
 .operating {
   display: flex;
   flex-direction: column;
@@ -147,19 +135,6 @@
 .actionMenu button {
   justify-content: flex-start;
 }
-.plan h2 {
-  margin: 0;
-  font-size: 20px;
-}
-.plan .toolbar {
-  align-items: center;
-}
-.plan .toolbar :global(.campo) {
-  margin: 0;
-  width: auto;
-  max-width: 240px;
-}
-.plan .toolbar button[aria-pressed="true"],
 .operating .toolbar .iconButton[aria-pressed="true"] {
   background: var(--tinta);
   color: var(--su-tinta);
@@ -216,14 +191,6 @@
 }
 .balance strong {
   color: var(--tinta-scura);
-}
-.point {
-  cursor: pointer;
-}
-.point:focus {
-  outline: none;
-  stroke: var(--tinta);
-  stroke-width: 0.08;
 }
 .status {
   flex-shrink: 0;

@@ -20,19 +20,6 @@
   height: 72px;
   object-fit: contain;
 }
-.preview {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 8px 0;
-  color: var(--testo-tenue);
-  font-size: 12px;
-}
-.preview img {
-  width: min(180px, 45%);
-  height: 80px;
-  object-fit: contain;
-}
 .primary button {
   display: grid;
   gap: 4px;
@@ -75,8 +62,8 @@
 .primary span,
 .primary small {
   color: var(--testo-tenue);
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 .catalog {
   margin: 8px 0 12px;
@@ -121,10 +108,7 @@
 .other span,
 .other small {
   color: var(--testo-tenue);
-  font-size: 11px;
-}
-.version {
-  margin-bottom: 12px;
+  font-size: 12.5px;
 }
 @media (max-width: 560px) {
   .primary {

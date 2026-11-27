@@ -21,7 +21,7 @@ export function RadiatorFinishes({
 }: {
   device: Project["radiators"][number];
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const bodyFinish = resolveInstalledRadiatorFinish(device, "body");
   return (
     <details className="azione-inspector">

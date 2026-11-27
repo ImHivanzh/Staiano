@@ -24,7 +24,7 @@ export function VrvProperties({
   project: Project;
   id: string;
 }) {
-  const { commit } = useProjectStore(),
+  const commit = useProjectStore((state) => state.commit),
     system = project.hvacSystems.find(
       (item) =>
         item.type === "vrv" && item.indoorUnits.some((unit) => unit.id === id),

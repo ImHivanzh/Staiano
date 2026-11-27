@@ -43,6 +43,7 @@ import { SketchScene } from "../sketch/SketchScene";
 import { SketchToolbar } from "../sketch/SketchToolbar";
 import { useSketchStore } from "@/stores/sketch-store";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { EquipmentIcon } from "../EquipmentIcon";
 import { bounds } from "@/domain/geometry/primitives";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
@@ -183,7 +184,20 @@ export default function Viewer3D({
     setView,
     presentation,
     planPlacementTool,
-  } = useProjectStore();
+  } = useProjectStore(
+    useShallow((state) => ({
+      project: state.project,
+      activeFloorId: state.activeFloorId,
+      selection: state.selection,
+      select: state.select,
+      commit: state.commit,
+      revision: state.revision,
+      setError: state.setError,
+      setView: state.setView,
+      presentation: state.presentation,
+      planPlacementTool: state.planPlacementTool,
+    })),
+  );
   const [top, setTop] = useState(false);
   const [printMode, setPrintMode] = useState(false);
   const [isolated, setIsolated] = useState(false);
@@ -1640,6 +1654,7 @@ export default function Viewer3D({
           {!readOnly && !presentation && propertiesOpen && (
             <FullscreenDialog
               open
+              size="compact"
               title="Configura elemento 3D"
               onClose={() => setPropertiesOpen(false)}
             >

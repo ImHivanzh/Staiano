@@ -46,7 +46,8 @@ export function HydronicPanel({
   connectedRooms?: string[];
   connectedCoils?: string[];
 }) {
-  const { commit, select } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit),
+    select = useProjectStore((state) => state.select);
   const existing = project.hydronicSystems?.find(
     (system) => system.id === systemId,
   );

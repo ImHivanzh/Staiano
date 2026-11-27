@@ -17,7 +17,7 @@ export function AirOutdoorProperties({
   project: Project;
   id: string;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const system = project.hvacSystems.find(
     (item) => item.outdoorUnit?.id === id,
   );

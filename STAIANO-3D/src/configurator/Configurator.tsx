@@ -68,6 +68,7 @@ import {
   type Tool,
   type PlanPlacementTool,
 } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import {
   addRectangle,
   clearProjectSystems,
@@ -98,6 +99,10 @@ import {
 } from "@/services/project/session";
 import { deleteTemporaryProjects } from "@/services/project/temporary";
 import { applyPlanImport } from "@/domain/geometry/import-plan";
+import {
+  growWallThickness,
+  WALL_THICKNESS_STEP_M,
+} from "@/domain/geometry/wall-thickness";
 import type { ImportedPlan } from "@/services/import/plan-types";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { THERMAL_COEFFICIENT_W_M3 } from "@/domain/thermal/calculate";
@@ -169,7 +174,35 @@ const equipmentShortcuts: Record<string, PlanPlacementTool> = {
 
 export function Configurator() {
   const router = useRouter();
-  const s = useProjectStore(),
+  const s = useProjectStore(
+      useShallow((state) => ({
+        activeFloorId: state.activeFloorId,
+        commit: state.commit,
+        error: state.error,
+        future: state.future,
+        installationPlanId: state.installationPlanId,
+        load: state.load,
+        past: state.past,
+        presentation: state.presentation,
+        project: state.project,
+        readOnly: state.readOnly,
+        redo: state.redo,
+        saveConflict: state.saveConflict,
+        saveStatus: state.saveStatus,
+        select: state.select,
+        selection: state.selection,
+        setError: state.setError,
+        setFloor: state.setFloor,
+        setTool: state.setTool,
+        setView: state.setView,
+        showDimensions: state.showDimensions,
+        showGrid: state.showGrid,
+        snap: state.snap,
+        tool: state.tool,
+        undo: state.undo,
+        view: state.view,
+      })),
+    ),
     p = s.project;
   const [page, setPage] = useState<
       | "editor"
@@ -455,6 +488,19 @@ export function Configurator() {
           e.preventDefault();
           copySelection();
         }
+        return;
+      }
+      // Numpad + / −: spessore dei muri esterni verso l'esterno, a passi.
+      if (
+        (e.code === "NumpadAdd" || e.code === "NumpadSubtract") &&
+        !store.presentation
+      ) {
+        e.preventDefault();
+        const delta =
+          e.code === "NumpadAdd"
+            ? WALL_THICKNESS_STEP_M
+            : -WALL_THICKNESS_STEP_M;
+        store.commit((p) => growWallThickness(p, delta));
         return;
       }
       const placement = equipmentShortcuts[e.key.toLowerCase()];

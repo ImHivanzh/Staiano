@@ -569,6 +569,7 @@ function priceLine(
   const labels = {
     terminal: "Terminale",
     "insulated-plenum": "Plenum terminale isolato",
+    "galvanized-plenum": "Plenum terminale in lamiera zincata",
     "fixing-bridge": "Ponte di fissaggio",
     "continuity-kit": "Kit di continuità",
     "fixing-kit": "Kit di fissaggio",

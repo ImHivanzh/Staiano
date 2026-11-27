@@ -19,7 +19,17 @@ import { useSketchStore } from "@/stores/sketch-store";
 import { hint, readout, type ToolName } from "@/domain/sketch/tools";
 import styles from "./SketchToolbar.module.css";
 
-type Tool = { tool: ToolName; label: string; key: string; Icon: ComponentType<{ size?: number }> };
+type Tool = {
+  tool: ToolName;
+  label: string;
+  key: string;
+  Icon: ComponentType<{ size?: number }>;
+};
+
+/** Tasto mostrato nel tooltip → valore di `aria-keyshortcuts`. */
+function keyshortcut(key: string) {
+  return key === "Spazio" ? "Space" : key;
+}
 
 // Stessi gruppi e tasti di SketchUp; Tetto (K) è in più.
 const groups: { title: string; tools: Tool[] }[] = [
@@ -64,7 +74,12 @@ export function SketchToolbar() {
     <>
       <div className={styles.palette} role="toolbar" aria-label="Strumenti di modellazione" data-testid="sketch-palette">
         {groups.map((group) => (
-          <div key={group.title || "select"} className={styles.group}>
+          <div
+            key={group.title || "select"}
+            className={styles.group}
+            role="group"
+            aria-label={group.title || "Selezione"}
+          >
             {group.title && <span className={styles.groupTitle}>{group.title}</span>}
             {group.tools.map(({ tool, label, key, Icon }) => (
               <button
@@ -73,6 +88,7 @@ export function SketchToolbar() {
                 className={styles.tool}
                 aria-pressed={session.tool === tool}
                 aria-label={label}
+                aria-keyshortcuts={keyshortcut(key)}
                 title={`${label} (${key})`}
                 data-tool={tool}
                 onClick={() => setTool(tool)}

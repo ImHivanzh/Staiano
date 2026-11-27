@@ -247,7 +247,9 @@ export function PlenumSketch({
       className="schema-inspector"
       viewBox="0 0 260 150"
       role="img"
-      aria-label={`Pianta del plenum vista dall’alto con ${positions.length} stacchi numerati`}
+      aria-label={`Pianta del plenum vista dall’alto con ${positions.length} stacchi numerati${
+        size ? `, corpo ${size.widthMm} × ${size.depthMm} mm` : ""
+      }${typeof heightMm === "number" && heightMm > 0 ? `, altezza ${heightMm} mm` : ""}`}
     >
       <rect
         x={box.x}
@@ -264,19 +266,6 @@ export function PlenumSketch({
       >
         plenum
       </text>
-      {size && (
-        <text
-          x={box.x + box.w / 2}
-          y={box.y + box.h / 2 + 20}
-          textAnchor="middle"
-          className="schema-testo"
-        >
-          {size.widthMm} × {size.depthMm} mm
-          {typeof heightMm === "number" && heightMm > 0
-            ? ` · h ${heightMm}`
-            : ""}
-        </text>
-      )}
       {machineSide && (
         <g>
           <line

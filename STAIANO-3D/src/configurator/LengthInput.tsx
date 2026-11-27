@@ -32,10 +32,15 @@ export function LengthInput({
 }: Props) {
   const [unit, setUnit] = useState<LengthUnit>(baseUnit);
   const [value, setValue] = useState(String(defaultValue));
-  const numeric =
-    value.trim() === ""
-      ? ""
-      : convertLength(Number(value.replace(",", ".")), unit, baseUnit);
+  const parsed = Number(value.replace(",", "."));
+  const readable = value.trim() !== "" && Number.isFinite(parsed);
+  const numeric = readable ? convertLength(parsed, unit, baseUnit) : "";
+  // I limiti arrivano in unità base: si convertono solo se sono numeri, altrimenti
+  // l'attributo diventerebbe NaN e il campo rifiuterebbe ogni valore.
+  const limit = (bound: number | string | undefined) =>
+    bound === undefined || !Number.isFinite(Number(bound))
+      ? undefined
+      : convertLength(Number(bound), baseUnit, unit);
   return (
     <label className={`campo ${className ?? ""}`}>
       <span>
@@ -55,16 +60,8 @@ export function LengthInput({
             `${label} (${unit})`
           }
           value={value}
-          min={
-            min === undefined
-              ? undefined
-              : convertLength(Number(min), baseUnit, unit)
-          }
-          max={
-            max === undefined
-              ? undefined
-              : convertLength(Number(max), baseUnit, unit)
-          }
+          min={limit(min)}
+          max={limit(max)}
           step="any"
           onBlur={(event) => {
             props.onBlur?.(event);
@@ -80,17 +77,14 @@ export function LengthInput({
           }}
         />
         <select
-          aria-label="Unità di misura"
+          aria-label={`Unità di misura per ${label}`}
           value={unit}
           disabled={props.disabled}
           onChange={(event) => {
             const next = event.target.value as LengthUnit;
-            if (value.trim() !== "")
-              setValue(
-                String(
-                  convertLength(Number(value.replace(",", ".")), unit, next),
-                ),
-              );
+            // Un valore incompleto ("-", ",", "1,") non si converte: resta com'è
+            // invece di diventare "NaN" nel campo.
+            if (readable) setValue(String(convertLength(parsed, unit, next)));
             setUnit(next);
           }}
         >

@@ -54,6 +54,7 @@ import {
   useProjectStore,
   type PlanPlacementTool,
 } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 import { indoorRoute } from "@/domain/geometry/indoor-route";
 import { nearestFootprintEdge } from "@/domain/geometry/footprint";
@@ -152,7 +153,16 @@ export function GraphicalDuctedConfigurator({
     past,
     tool: drawingTool,
     selection: projectSelection,
-  } = useProjectStore();
+  } = useProjectStore(
+    useShallow((state) => ({
+      commit: state.commit,
+      error: state.error,
+      undo: state.undo,
+      past: state.past,
+      tool: state.tool,
+      selection: state.selection,
+    })),
+  );
   const activeInstallationId = useProjectStore(
     (state) => state.ductedInstallationId,
   );

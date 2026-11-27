@@ -15,6 +15,7 @@ export function FullscreenDialog({
   title,
   onClose,
   closeLabel = "Chiudi configurazione",
+  size = "sheet",
   children,
   footer,
 }: {
@@ -22,6 +23,11 @@ export function FullscreenDialog({
   title: string;
   onClose: () => void;
   closeLabel?: string;
+  /**
+   * "sheet" apre il foglio largo per tabelle e anteprime; "compact" stringe il
+   * dialogo alla misura della lettura per le schede di configurazione.
+   */
+  size?: "sheet" | "compact";
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -49,6 +55,7 @@ export function FullscreenDialog({
     <dialog
       ref={dialog}
       className={styles.dialog}
+      data-size={size}
       aria-label={title}
       onPointerDownCapture={(event) => {
         pressedOutside.current =

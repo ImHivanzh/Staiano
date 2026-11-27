@@ -6,6 +6,7 @@ import { alignTranslateArrows } from "./translate-arrows";
 import * as THREE from "three";
 import type { Project } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { editOperatorTerminal } from "@/domain/air-terminals/operator";
 import { snapTerminalPose } from "@/domain/geometry/terminal-snap";
@@ -32,7 +33,13 @@ export function DeviceTransform({
   onPreview: (p: Project | null) => void;
   onGuide: (s: string) => void;
 }) {
-  const { snap, commit, setError } = useProjectStore();
+  const { snap, commit, setError } = useProjectStore(
+    useShallow((state) => ({
+      snap: state.snap,
+      commit: state.commit,
+      setError: state.setError,
+    })),
+  );
   const invalidate = useThree((state) => state.invalidate);
   const proxy = useRef<THREE.Group>(null!);
   if (!proxy.current) proxy.current = new THREE.Group();

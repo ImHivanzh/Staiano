@@ -154,11 +154,11 @@ for series,(page,depth,exponents,rows) in nova.items():
                     depthMm=110 if series=="ZNVLV" and i==6 else depth,visualShape="panel",
                     elementOutputW=q50,elementOutput30W=q30,waterContentL=water,weightKg=weight,
                     exponentN=exponents[0 if i<4 else 1],maxPressureBar=4.5,maxTemperatureC=110,
-                    connections='3570; sfiato 1/4"',widthNote=f"Prodotto completo saldato di fabbrica: {elements} tubi verticali. Quote e rese dell'intero radiatore da p.{page}; interasse orizzontale 3570. Nessuna estrapolazione di larghezze.")
+                    connections='Allacciamento 3570; sfiato 1/4"',widthNote=f"Prodotto completo saldato di fabbrica: {elements} tubi verticali. Quote e rese dell'intero radiatore da p.{page}; interasse orizzontale N = {[312,383,455,526][i%4]} mm, mentre 3570 è il codice di allacciamento. Nessuna estrapolazione di larghezze.")
         products.append(item)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zehnder_series import import_series
+from zehnder_series import import_series, register_finishes as register_zehnder_finishes
 zehnder_rejected = import_series(products, base, pages, SOURCES)
 print("Zehnder series rows skipped (corrupt text layer or no match):", len(zehnder_rejected), zehnder_rejected)
 
@@ -220,4 +220,5 @@ for filename,manufacturer in [("cordivari-comfort","Cordivari"),("zehnder","Zehn
 if "--apply" in sys.argv:
     register_finishes(OUTPUT/"radiator-finishes.json")
     register_living_finishes(OUTPUT/"radiator-finishes.json")
+    register_zehnder_finishes(OUTPUT/"radiator-finishes.json", [v for v in products if v["manufacturer"]=="Zehnder"])
     history_file.write_text(json.dumps(history,ensure_ascii=False,separators=(",", ":"))+"\n",encoding="utf8")

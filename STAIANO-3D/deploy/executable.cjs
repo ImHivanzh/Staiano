@@ -7,7 +7,7 @@ const crypto = require("node:crypto");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
 const { createRequire } = require("node:module");
-const { gunzipSync } = require("node:zlib");
+const { zstdDecompressSync } = require("node:zlib");
 const sea = require("node:sea");
 const SERVER = "https://licenses.ivanbuonocore.dev";
 const TASK = "Staiano HVAC";
@@ -424,17 +424,53 @@ function ensureCatalogDocuments(dataRoot) {
   return found;
 }
 
+// Contenitore del runtime (formato 2), scritto da scripts/build-executable.mjs:
+// intestazione "STAIANO-ARCHIVE-2\n", lunghezza dell'indice (uint32 BE), indice
+// compresso con zstd ([[nome, posizione, lunghezza], ...]) e poi i file.
+const ARCHIVE_MAGIC = "STAIANO-ARCHIVE-2\n";
+
+function openArchive(buffer) {
+  const magic = Buffer.byteLength(ARCHIVE_MAGIC);
+  if (buffer.length < magic + 4 || buffer.toString("latin1", 0, magic) !== ARCHIVE_MAGIC)
+    throw new Error("Pacchetto non riconosciuto: formato del runtime inatteso.");
+  const length = buffer.readUInt32BE(magic),
+    start = magic + 4 + length;
+  if (start > buffer.length)
+    throw new Error("Pacchetto incompleto: indice del runtime troncato.");
+  let index;
+  try {
+    index = JSON.parse(
+      zstdDecompressSync(buffer.subarray(magic + 4, start)).toString("utf8"),
+    );
+  } catch {
+    throw new Error("Pacchetto incompleto: indice del runtime illeggibile.");
+  }
+  if (!Array.isArray(index))
+    throw new Error("Pacchetto incompleto: indice del runtime non valido.");
+  return {
+    buffer,
+    start,
+    files: index.filter(
+      (entry) =>
+        Array.isArray(entry) &&
+        typeof entry[0] === "string" &&
+        Number.isSafeInteger(entry[1]) &&
+        Number.isSafeInteger(entry[2]),
+    ),
+  };
+}
+
 function unpack(dataRoot, config) {
   const runtime = path.join(path.dirname(process.execPath), "runtime");
-  const archive = JSON.parse(
-    gunzipSync(Buffer.from(sea.getAsset("runtime")), {
-      maxOutputLength: 1073741824,
-    }),
-  );
+  const archive = openArchive(Buffer.from(sea.getAsset("runtime")));
   fs.mkdirSync(runtime, { recursive: true });
-  for (const [name, encoded] of archive) {
+  for (const [name, offset, length] of archive.files) {
     const target = safeRuntimePath(runtime, name);
-    const content = gunzipSync(Buffer.from(encoded, "base64"));
+    if (offset < 0 || length < 0 || archive.start + offset + length > archive.buffer.length)
+      throw new Error("Pacchetto incompleto: contenuto del runtime troncato.");
+    const content = zstdDecompressSync(
+      archive.buffer.subarray(archive.start + offset, archive.start + offset + length),
+    );
     const existing = fs.existsSync(target) ? fs.readFileSync(target) : null;
     if (
       !existing ||
@@ -850,6 +886,7 @@ async function main() {
 module.exports = {
   verifyManifest,
   safeRuntimePath,
+  openArchive,
   download,
   fingerprint,
   pruneVersions,

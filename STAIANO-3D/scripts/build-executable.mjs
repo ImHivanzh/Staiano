@@ -6,12 +6,12 @@ import {
   readFile,
   readdir,
   rm,
-  writeFile,
   stat,
+  writeFile,
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
+import { constants, zstdCompressSync } from "node:zlib";
 import bytenode from "bytenode";
 import { executableIcon } from "./executable-icon.mjs";
 
@@ -30,6 +30,13 @@ if (![".next", ".next-update"].includes(dist))
 const output = path.join(root, "dist-exe"),
   stage = path.join(output, `stage-${Date.now()}`);
 const runtime = path.join(stage, "runtime");
+// Contenitore del runtime (formato 2): intestazione con l'indice e poi i file
+// compressi singolarmente con zstd. Il lettore è `openArchive` in
+// deploy/executable.cjs: i due file devono restare allineati.
+const ARCHIVE_MAGIC = "STAIANO-ARCHIVE-2\n";
+// Livello 12: sugli asset del progetto rende quanto il 19 ma trenta volte più
+// veloce (misurato sui modelli 3D, sui listini e sui documenti del catalogo).
+const ARCHIVE_LEVEL = 12;
 await mkdir(output, { recursive: true });
 const publicKey =
   process.env.LICENSE_PUBLIC_KEY ||
@@ -96,8 +103,42 @@ async function files(directory, prefix = "") {
   return result;
 }
 
+/** Contenitore binario: indice compresso e poi i file, ognuno compresso a parte. */
+async function buildArchive(entries) {
+  const started = Date.now();
+  const names = [...entries.keys()];
+  const index = [];
+  const blobs = [];
+  let payload = 0;
+  for (const name of names) {
+    const blob = zstdCompressSync(await readFile(entries.get(name)), {
+      params: { [constants.ZSTD_c_compressionLevel]: ARCHIVE_LEVEL },
+    });
+    index.push([name, payload, blob.length]);
+    payload += blob.length;
+    blobs.push(blob);
+  }
+  const header = zstdCompressSync(Buffer.from(JSON.stringify(index)), {
+    params: { [constants.ZSTD_c_compressionLevel]: ARCHIVE_LEVEL },
+  });
+  const prefix = Buffer.alloc(ARCHIVE_MAGIC.length + 4);
+  prefix.write(ARCHIVE_MAGIC, 0, "latin1");
+  prefix.writeUInt32BE(header.length, ARCHIVE_MAGIC.length);
+  const container = Buffer.allocUnsafe(prefix.length + header.length + payload);
+  let at = 0;
+  for (const part of [prefix, header, ...blobs]) {
+    part.copy(container, at);
+    at += part.length;
+  }
+  console.log(
+    `Runtime in archivio: ${names.length} file, ${(payload / 1048576).toFixed(1)} MB compressi in ${((Date.now() - started) / 1000).toFixed(1)} s.`,
+  );
+  return container;
+}
+
 try {
   const standalone = path.join(root, dist, "standalone");
+  console.log(`Copia dei file di ${dist} nella cartella di lavoro...`);
   await cp(standalone, runtime, {
     recursive: true,
     dereference: true,
@@ -111,9 +152,6 @@ try {
         !/(^|\/)\.env[^/]*$|\.map$|\.tsx?$|\.pdb$/i.test(name)
       );
     },
-  });
-  await cp(path.join(root, "public"), path.join(runtime, "public"), {
-    recursive: true,
   });
   await cp(
     path.join(root, dist, "static"),
@@ -157,28 +195,41 @@ try {
     path.join(runtime, "native/pantum/scansione.py"),
   );
   let compiled = 0;
-  for (const name of await files(path.join(runtime, dist, "server"))) {
+  const serverFiles = (await files(path.join(runtime, dist, "server"))).filter(
+    (name) => name.endsWith(".js") && !path.basename(name).includes("manifest"),
+  );
+  console.log(`Compilazione in bytecode di ${serverFiles.length} moduli...`);
+  for (const name of serverFiles) {
     // Next evaluates these data records in a VM without CommonJS module/require.
-    if (!name.endsWith(".js") || path.basename(name).includes("manifest"))
-      continue;
     const source = path.join(runtime, dist, "server", name);
+    // Il bytecode resta non compresso: il brotli di bytenode costava minuti sui
+    // 182 moduli, mentre lo comprime già il contenitore zstd.
     await bytenode.compileFile({
       filename: source,
       output: `${source}c`,
       compileAsModule: true,
-      compress: true,
+      compress: false,
     });
     await writeFile(
       source,
       `module.exports = require(${JSON.stringify(`./${path.basename(name)}c`)});\n`,
     );
     compiled++;
+    if (compiled % 40 === 0)
+      console.log(`  ${compiled}/${serverFiles.length} moduli`);
   }
+  // Indice dei file del pacchetto. `public/` non viene copiata nella cartella
+  // temporanea: si legge direttamente dal repository, come il resto dei file.
   // Production dependencies are required for Next; no project TS/TSX, maps, credentials or repository metadata may ship.
   // Il bridge del riconoscitore di planimetrie parte come sorgente con il Python 3.12 del server.
   // Anche lo scanner Pantum: il .pyc vale solo per la versione di Python della build, il sorgente è il ripiego.
   const shippedPython = /^native\/(PlanRecognizer|pantum)\/[^/]+\.py$/i;
-  const names = await files(runtime);
+  const entries = new Map();
+  for (const name of await files(runtime))
+    entries.set(name, path.join(runtime, name));
+  for (const name of await files(path.join(root, "public")))
+    entries.set(`public/${name}`, path.join(root, "public", name));
+  const names = [...entries.keys()];
   for (const name of names) {
     if (
       !shippedPython.test(name) &&
@@ -188,17 +239,8 @@ try {
     )
       throw new Error(`File vietato nel pacchetto: ${name}`);
   }
-  const archive = [];
-  for (const name of names)
-    archive.push([
-      name,
-      // Ogni file è compresso a parte: un unico JSON di base64 supera il limite di stringa di V8 (~512 MB) con i modelli 3D.
-      gzipSync(await readFile(path.join(runtime, name)), { level: 9 }).toString("base64"),
-    ]);
-  await writeFile(
-    path.join(stage, "runtime.gz"),
-    gzipSync(Buffer.from(JSON.stringify(archive)), { level: 9 }),
-  );
+  const container = await buildArchive(entries);
+  await writeFile(path.join(stage, "runtime.bin"), container);
   const buildId = (
     await readFile(path.join(root, dist, "BUILD_ID"), "utf8")
   ).trim();
@@ -237,7 +279,7 @@ try {
       useCodeCache: false,
       execArgvExtension: "none",
       assets: {
-        runtime: path.join(stage, "runtime.gz"),
+        runtime: path.join(stage, "runtime.bin"),
         config: path.join(stage, "config.json"),
         launcher: path.join(stage, "launcher.jsc"),
       },
@@ -273,6 +315,8 @@ try {
         size: (await stat(exe)).size,
         compiledModules: compiled,
         runtimeFiles: names.length,
+        archiveFormat: 2,
+        archiveCodec: `zstd-${ARCHIVE_LEVEL}`,
       },
       null,
       2,

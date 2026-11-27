@@ -261,6 +261,18 @@ describe("geometria e creazione manuale", () => {
     expect(
       snapPoint({ x: 3.1, y: 0.02 }, [], { x: 0, y: 0 }, options).point.y,
     ).toBeCloseTo(0);
+    // Snap al centimetro: la griglia visibile da 50 cm non è il passo.
+    expect(
+      snapPoint({ x: 1.234, y: 5.678 }, [], null, {
+        ...options,
+        orthogonal: false,
+        angle45: false,
+        parallel: false,
+        grid: true,
+        stepM: 0.01,
+        toleranceM: 0.05,
+      }).point,
+    ).toEqual({ x: 1.23, y: 5.68 });
   });
   it("con Snap disattivato i muri restano connessi e l'ambiente si chiude", () => {
     const options = {

@@ -5,7 +5,7 @@ import { updateRoom } from "@/domain/project";
 import { useProjectStore } from "@/stores/project-store";
 
 export function RoomConditioning({ room }: { room: Room }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const [excluded, setExcluded] = useState(!!room.conditioningExclusion);
   return (
     <form

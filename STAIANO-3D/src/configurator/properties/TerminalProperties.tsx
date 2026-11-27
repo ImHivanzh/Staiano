@@ -19,7 +19,7 @@ export function TerminalProperties({
   id: string;
 }) {
   const t = project.airTerminals.find((t) => t.id === id),
-    { select } = useProjectStore();
+    select = useProjectStore((state) => state.select);
   if (!t) return null;
   const codes = deviceCodes(project);
   const plenum = project.plenums.find((p) => p.id === t.plenumId);

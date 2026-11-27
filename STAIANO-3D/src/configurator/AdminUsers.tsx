@@ -4,6 +4,7 @@ import { HostMaintenance } from "./HostMaintenance";
 import { useEffect, useState, type FormEvent } from "react";
 import { FloppyDisk, Key, UserPlus } from "@phosphor-icons/react";
 import type { ManagedUser } from "@/server/auth";
+import styles from "./AdminUsers.module.css";
 
 export function AdminUsers({ username }: { username: string }) {
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -65,9 +66,9 @@ export function AdminUsers({ username }: { username: string }) {
     }
   }
   return (
-    <main className="pagina admin-utenti">
+    <main className={`pagina admin-utenti ${styles.root}`}>
       <h2>Gestione utenti</h2>
-      <p className="nota">
+      <p className={`nota ${styles.note}`}>
         Crea account personali e imposta le password iniziali. Ogni utente
         sceglie una password personale al primo accesso.
       </p>
@@ -128,7 +129,7 @@ export function AdminUsers({ username }: { username: string }) {
                 Password di 12–256 caratteri. Il nuovo account può usare il
                 configuratore; la gestione utenti resta riservata all’admin.
               </p>
-              <button className="bottone" type="submit">
+              <button className="bottone pieno" type="submit">
                 <UserPlus aria-hidden="true" />
                 Crea utente
               </button>
@@ -233,7 +234,9 @@ export function AdminUsers({ username }: { username: string }) {
           ))}
         </section>
       </div>
-      <HostMaintenance />
+      <div className={styles.maintenance}>
+        <HostMaintenance />
+      </div>
     </main>
   );
 }

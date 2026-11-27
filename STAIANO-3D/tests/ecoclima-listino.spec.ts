@@ -67,10 +67,11 @@ test("official Ecoclima model and insulated plenum create an itemized list-price
   ).toBe(true);
   await openDisclosure(page, "File");
   await page
-    .getByRole("button", { name: "Listino materiali", exact: true })
+    .getByRole("button", { name: "Preventivo materiali", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Listino materiali Ecoclima",
+    name: "Preventivo materiali",
+    exact: true,
   });
   await expect(
     dialog.getByText("Articoli con prezzo:", { exact: false }),

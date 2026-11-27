@@ -1,12 +1,25 @@
 "use client";
 import { LengthInput } from "./LengthInput";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { addPillar } from "@/domain/geometry/pillars";
 import { numberFromForm } from "@/utils/format";
 
+/** Tre decimali: un centimetro in metri, senza il rumore del calcolo. */
+const roundCentimetres = (value: number | undefined) =>
+  value === undefined ? 0 : Number(value.toFixed(3));
+
 export function PillarDialog() {
   const { project, selection, activeFloorId, commit, pillarDialog } =
-    useProjectStore();
+    useProjectStore(
+      useShallow((state) => ({
+        project: state.project,
+        selection: state.selection,
+        activeFloorId: state.activeFloorId,
+        commit: state.commit,
+        pillarDialog: state.pillarDialog,
+      })),
+    );
   if (!project || !pillarDialog) return null;
   const beam = pillarDialog === "beam";
   const noun = beam ? "trave" : "pilastro";
@@ -21,6 +34,11 @@ export function PillarDialog() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="pillar-title"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          close();
+        }}
       >
         <div className="testata-dialogo">
           <h2 id="pillar-title">Aggiungi {noun}</h2>
@@ -68,8 +86,10 @@ export function PillarDialog() {
                   (room?.heightM ?? project.projectSettings.defaultHeightM) *
                     1000,
                 ],
-            ["x", `Posizione X ${noun} (m)`, room?.centroid.x ?? 0],
-            ["y", `Posizione Y ${noun} (m)`, room?.centroid.y ?? 0],
+            // Centesimi di metro: il centro stanza arriva con il rumore del
+            // calcolo e non va mostrato come 2,3499999999999996.
+            ["x", `Posizione X ${noun} (m)`, roundCentimetres(room?.centroid.x)],
+            ["y", `Posizione Y ${noun} (m)`, roundCentimetres(room?.centroid.y)],
             ["rotation", `Orientamento ${noun} (gradi)`, 0],
           ].map(([name, label, value]) =>
             /\((m|mm|cm)\)$/.test(String(label)) ? (
@@ -108,9 +128,14 @@ export function PillarDialog() {
               ? "Trave sotto il solaio: bocchette e plenum al suo interno sono incassati e non generano interferenze."
               : "Ingombro reale in 2D e 3D; superficie occupata sottratta alla superficie interna utile."}
           </p>
-          <button className="bottone" type="submit">
-            Inserisci {noun}
-          </button>
+          <div className="azioni">
+            <button className="bottone tenue" type="button" onClick={close}>
+              Annulla
+            </button>
+            <button className="bottone pieno" type="submit">
+              Inserisci {noun}
+            </button>
+          </div>
         </form>
       </section>
     </div>

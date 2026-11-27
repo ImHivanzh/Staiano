@@ -521,6 +521,8 @@ function banCrossing(
 export type VoidSpan = (point: Point) => [number, number];
 
 export type ObstacleBox = {
+  /** Corpo a cui appartiene l'ostacolo: serve per l'esenzione del collare. */
+  deviceId?: string;
   minX: number;
   minY: number;
   minZ: number;
@@ -539,141 +541,335 @@ export type LayeredRouteOptions = {
   tubes?: { points: { x: number; y: number; z: number }[]; radius: number }[];
   radius: number;
   cell?: number;
-  /** Pendenza massima dei raccordi fra le due quote. */
-  maxSlope?: number;
+  /** Corpi collegati ai due collari: lì il tubo può entrare/uscire. */
+  startIds?: string[];
+  endIds?: string[];
 };
 
+type LayeredPoint = { x: number; y: number; elevationM: number };
+type ZInterval = { low: number; high: number };
+type Window = { fromX: number; toX: number; fromY: number; toY: number };
+
+const LAYER_MARGIN = 0.01;
+
 /**
- * A* sulle due quote libere del vuoto (bassa e alta): trova giri che finora non
- * esistevano, salendo sopra una trave o scendendo sotto un ostacolo invece di
- * incrociarlo. Ritorna il percorso con la quota di ogni punto.
+ * A* 3D sul piano: le quote candidate sono i bordi di ogni ostacolo (sopra e
+ * sotto con il raggio del tubo) più i limiti del vuoto di ogni stanza. Un solo
+ * livello per casella non basta: due travi a quote diverse, o un controsoffitto
+ * più basso della stanza accanto, richiedono una rampa nel punto libero.
+ *
+ * Rispetto al vecchio ripiego a due quote:
+ * - non si limita a 6 m dagli estremi (riprova sull'intero piano);
+ * - cambia quota in verticale solo dove la colonna è libera, mai attraverso un
+ *   corpo (era il modo in cui la rampa entrava nel plenum);
+ * - scarta ogni cella il cui intervallo è già occupato da un ostacolo o tubo.
  */
 export function layeredPath(
   options: LayeredRouteOptions,
-): { x: number; y: number; elevationM: number }[] | null {
+): LayeredPoint[] | null {
   const grid = planGrid(options.polygons, options.cell ?? 0.15);
-  const lineFree = (a: Point, b: Point) => {
-    const steps = Math.max(
-      1,
-      Math.ceil(
-        Math.hypot(b.x - a.x, b.y - a.y) / (grid.cell * 0.5),
-      ),
-    );
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      const point = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      const ix = Math.floor((point.x - grid.minX) / grid.cell),
-        iy = Math.floor((point.y - grid.minY) / grid.cell);
-      if (ix < 0 || iy < 0 || ix >= grid.cols || iy >= grid.rows) return false;
-      if (!grid.free[iy * grid.cols + ix]) return false;
-    }
-    return true;
+  const startPoint = options.start,
+    endPoint = options.end;
+  const startCell = nearestFreeCell(grid, startPoint, () => true);
+  const endCell = nearestFreeCell(grid, endPoint, () => true);
+  if (startCell < 0 || endCell < 0) return null;
+  const sx = startCell % grid.cols,
+    sy = Math.floor(startCell / grid.cols),
+    ex = endCell % grid.cols,
+    ey = Math.floor(endCell / grid.cols);
+  const margin = Math.ceil(6 / grid.cell);
+  const nearWindow: Window = {
+    fromX: Math.max(0, Math.min(sx, ex) - margin),
+    toX: Math.min(grid.cols - 1, Math.max(sx, ex) + margin),
+    fromY: Math.max(0, Math.min(sy, ey) - margin),
+    toY: Math.min(grid.rows - 1, Math.max(sy, ey) + margin),
   };
-  const start = nearestFreeCell(grid, options.start, lineFree);
-  const end = nearestFreeCell(grid, options.end, lineFree);
-  if (start < 0 || end < 0) return null;
-  const { radius } = options;
-  const levels = 2;
-  const size = grid.cols * grid.rows;
-  const blocked = new Uint8Array(size * levels);
-  const valid = new Uint8Array(size * levels);
-  const elevations = new Float32Array(size * levels);
-  const levelAt = (index: number, level: number) => index * levels + level;
-  let maxGap = 0;
-  // Finestra attorno ai due collari: il ripiego in quota non deve percorrere
-  // l'intero piano (spanAt costa un punto-in-poligono per casella).
-  // shortcut: il giro in quota resta entro 6 m dagli estremi; oltre, valgono i
-  // percorsi in pianta.
-  const marginCells = Math.ceil(6 / grid.cell);
-  const startCell = { x: start % grid.cols, y: Math.floor(start / grid.cols) };
-  const endCell = { x: end % grid.cols, y: Math.floor(end / grid.cols) };
-  const fromX = Math.max(0, Math.min(startCell.x, endCell.x) - marginCells),
-    toX = Math.min(
-      grid.cols - 1,
-      Math.max(startCell.x, endCell.x) + marginCells,
-    ),
-    fromY = Math.max(0, Math.min(startCell.y, endCell.y) - marginCells),
-    toY = Math.min(
-      grid.rows - 1,
-      Math.max(startCell.y, endCell.y) + marginCells,
+  const fullWindow: Window = {
+    fromX: 0,
+    toX: grid.cols - 1,
+    fromY: 0,
+    toY: grid.rows - 1,
+  };
+  const nearIsFull =
+    nearWindow.fromX === 0 &&
+    nearWindow.fromY === 0 &&
+    nearWindow.toX === grid.cols - 1 &&
+    nearWindow.toY === grid.rows - 1;
+  return (
+    searchLayered(options, grid, nearWindow, startPoint, endPoint) ??
+    (nearIsFull
+      ? null
+      : searchLayered(options, grid, fullWindow, startPoint, endPoint))
+  );
+}
+
+function searchLayered(
+  options: LayeredRouteOptions,
+  grid: PlanGrid,
+  window: Window,
+  startPoint: Point & { elevationM?: number },
+  endPoint: Point & { elevationM?: number },
+): LayeredPoint[] | null {
+  const { radius } = options,
+    size = grid.cols * grid.rows,
+    cell = grid.cell,
+    startZ = startPoint.elevationM ?? 0,
+    endZ = endPoint.elevationM ?? 0,
+    clearance = radius + LAYER_MARGIN;
+  // Intervalli occupati per casella: ostacoli e tubi già tracciati.
+  const intervals: ZInterval[][] = Array.from({ length: size }, () => []);
+  const addInterval = (index: number, low: number, high: number) => {
+    if (high > low) intervals[index].push({ low, high });
+  };
+  const cellsIn = (
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
+    visit: (index: number) => void,
+  ) => {
+    const fromX = Math.max(
+        window.fromX,
+        Math.floor((minX - grid.minX) / cell),
+      ),
+      toX = Math.min(window.toX, Math.floor((maxX - grid.minX) / cell)),
+      fromY = Math.max(
+        window.fromY,
+        Math.floor((minY - grid.minY) / cell),
+      ),
+      toY = Math.min(window.toY, Math.floor((maxY - grid.minY) / cell));
+    for (let iy = fromY; iy <= toY; iy++)
+      for (let ix = fromX; ix <= toX; ix++) {
+        const index = iy * grid.cols + ix;
+        if (grid.free[index]) visit(index);
+      }
+  };
+  const collarReach = Math.max(0.25, radius * 2);
+  for (const obstacle of options.obstacles) {
+    const atStart =
+        !!obstacle.deviceId && (options.startIds ?? []).includes(obstacle.deviceId),
+      atEnd =
+        !!obstacle.deviceId && (options.endIds ?? []).includes(obstacle.deviceId);
+    if (!atStart && !atEnd) {
+      cellsIn(
+        obstacle.minX - clearance,
+        obstacle.minY - clearance,
+        obstacle.maxX + clearance,
+        obstacle.maxY + clearance,
+        (index) =>
+          addInterval(
+            index,
+            obstacle.minZ - clearance,
+            obstacle.maxZ + clearance,
+          ),
+      );
+      continue;
+    }
+    const visit = (index: number) => {
+      const centre = cellCenter(grid, index),
+        nearStart =
+          atStart &&
+          Math.hypot(centre.x - startPoint.x, centre.y - startPoint.y) <=
+            collarReach,
+        nearEnd =
+          atEnd &&
+          Math.hypot(centre.x - endPoint.x, centre.y - endPoint.y) <=
+            collarReach;
+      if (nearStart || nearEnd) return;
+      addInterval(index, obstacle.minZ - clearance, obstacle.maxZ + clearance);
+    };
+    cellsIn(
+      obstacle.minX - clearance,
+      obstacle.minY - clearance,
+      obstacle.maxX + clearance,
+      obstacle.maxY + clearance,
+      visit,
     );
-  for (let iy = fromY; iy <= toY; iy++)
-    for (let ix = fromX; ix <= toX; ix++) {
+  }
+  // La ricerca usa celle da 20 cm: 12 mm di tolleranza lasciano passare la
+  // corsia adiacente, che resta poi a 20 cm (oltre i 5 mm di schiacciamento
+  // ammessi dal controllo finale).
+  const tubeReach = (tubeRadius: number) =>
+    Math.max(1e-4, tubeRadius + radius - 0.012);
+  for (const tube of options.tubes ?? [])
+    for (const point of tube.points) {
+      const reach = tubeReach(tube.radius);
+      cellsIn(
+        point.x - reach,
+        point.z - reach,
+        point.x + reach,
+        point.z + reach,
+        (index) => addInterval(index, point.y - reach, point.y + reach),
+      );
+    }
+  for (const list of intervals)
+    if (list.length > 1) {
+      list.sort((a, b) => a.low - b.low);
+      let write = 1;
+      for (let read = 1; read < list.length; read++) {
+        const current = list[read],
+          previous = list[write - 1];
+        if (current.low <= previous.high + 1e-9)
+          previous.high = Math.max(previous.high, current.high);
+        else list[write++] = current;
+      }
+      list.length = write;
+    }
+  // Quote del vuoto per ogni casella della finestra.
+  const lows = new Float32Array(size).fill(Infinity),
+    highs = new Float32Array(size).fill(-Infinity);
+  for (let iy = window.fromY; iy <= window.toY; iy++)
+    for (let ix = window.fromX; ix <= window.toX; ix++) {
       const index = iy * grid.cols + ix;
       if (!grid.free[index]) continue;
       const [low, high] = options.spanAt(cellCenter(grid, index));
       if (!(high > low + 1e-3)) continue;
-      elevations[levelAt(index, 0)] = low;
-      elevations[levelAt(index, 1)] = high;
-      valid[levelAt(index, 0)] = 1;
-      valid[levelAt(index, 1)] = 1;
-      maxGap = Math.max(maxGap, high - low);
+      lows[index] = low;
+      highs[index] = high;
     }
-  // I collari stanno dentro il corpo del plenum: lì l'ostacolo non conta.
-  const nearEnd = (index: number) => {
-    const centre = cellCenter(grid, index);
-    return [options.start, options.end].some(
-      (point) =>
-        Math.hypot(centre.x - point.x, centre.y - point.y) <
-        Math.max(0.45, radius * 3),
+  // Livelli candidati: limiti del vuoto, bordi degli ostacoli, estremi.
+  const candidates: number[] = [startZ, endZ];
+  for (let iy = window.fromY; iy <= window.toY; iy++)
+    for (let ix = window.fromX; ix <= window.toX; ix++) {
+      const index = iy * grid.cols + ix;
+      if (lows[index] !== Infinity) {
+        candidates.push(lows[index], highs[index]);
+      }
+    }
+  for (const obstacle of options.obstacles) {
+    candidates.push(obstacle.minZ - clearance, obstacle.maxZ + clearance);
+  }
+  for (const tube of options.tubes ?? [])
+    for (const point of tube.points) {
+      const reach = tubeReach(tube.radius);
+      candidates.push(point.y - reach, point.y + reach);
+    }
+  candidates.sort((a, b) => a - b);
+  const levels: number[] = [];
+  for (const value of candidates)
+    if (
+      Number.isFinite(value) &&
+      (!levels.length || value - levels.at(-1)! > 0.01)
+    )
+      levels.push(value);
+  // Un tetto al numero di quote tiene la ricerca sotto controllo anche su
+  // piante con decine di ostacoli; i valori vicini non cambiano il risultato.
+  while (levels.length > 48) {
+    const next: number[] = [];
+    for (let i = 0; i < levels.length; i += 2) next.push(levels[i]);
+    levels.length = 0;
+    levels.push(...next);
+  }
+  const levelCount = levels.length,
+    slotCount = size * levelCount,
+    valid = new Uint8Array(slotCount);
+  for (let index = 0; index < size; index++) {
+    if (lows[index] === Infinity) continue;
+    if (!grid.free[index]) continue;
+    const list = intervals[index];
+    let at = 0;
+    for (let level = 0; level < levelCount; level++) {
+      const z = levels[level];
+      if (z < lows[index] - 1e-6 || z > highs[index] + 1e-6) continue;
+      while (at < list.length && list[at].high < z) at++;
+      if (at < list.length && list[at].low <= z) continue;
+      valid[index * levelCount + level] = 1;
+    }
+  }
+  const cellHasLevel = (index: number) => {
+    for (let level = 0; level < levelCount; level++)
+      if (valid[index * levelCount + level]) return true;
+    return false;
+  };
+
+  const inWindow = (index: number) => {
+    const ix = index % grid.cols,
+      iy = Math.floor(index / grid.cols);
+    return (
+      ix >= window.fromX &&
+      iy >= window.fromY &&
+      ix <= window.toX &&
+      iy <= window.toY
     );
   };
-  for (const obstacle of options.obstacles) {
-    const minX = obstacle.minX - radius,
-      maxX = obstacle.maxX + radius,
-      minY = obstacle.minY - radius,
-      maxY = obstacle.maxY + radius,
-      minZ = obstacle.minZ - radius,
-      maxZ = obstacle.maxZ + radius;
-    const fromX = Math.max(0, Math.floor((minX - grid.minX) / grid.cell)),
-      toX = Math.min(
-        grid.cols - 1,
-        Math.floor((maxX - grid.minX) / grid.cell),
-      ),
-      fromY = Math.max(0, Math.floor((minY - grid.minY) / grid.cell)),
-      toY = Math.min(grid.rows - 1, Math.floor((maxY - grid.minY) / grid.cell));
-    for (let iy = fromY; iy <= toY; iy++)
-      for (let ix = fromX; ix <= toX; ix++) {
-        const index = iy * grid.cols + ix;
-        if (!grid.free[index] || nearEnd(index)) continue;
-        for (let level = 0; level < levels; level++) {
-          const slot = levelAt(index, level);
-          if (!valid[slot]) continue;
-          if (elevations[slot] >= minZ && elevations[slot] <= maxZ)
-            blocked[slot] = 1;
-        }
-      }
-  }
-  // Tubi già tracciati: la quota vicina al loro asse è occupata, l'altra resta
-  // libera. È così che il nuovo flessibile passa sopra o sotto un altro tubo.
-  for (const tube of options.tubes ?? []) {
-    for (const point of tube.points) {
-      const cx = Math.floor((point.x - grid.minX) / grid.cell),
-        cy = Math.floor((point.z - grid.minY) / grid.cell);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++) {
+  const nearest = (point: Point) => {
+    const exact = cellIndex(grid, point);
+    if (inWindow(exact) && grid.free[exact] && cellHasLevel(exact))
+      return exact;
+    const cx = Math.floor((point.x - grid.minX) / cell),
+      cy = Math.floor((point.y - grid.minY) / cell),
+      maxRing = Math.max(6, Math.ceil(3 / cell));
+    let fallback = -1;
+    for (let ring = 0; ring <= maxRing; ring++)
+      for (let dy = -ring; dy <= ring; dy++)
+        for (let dx = -ring; dx <= ring; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
           const ix = cx + dx,
             iy = cy + dy;
-          if (ix < 0 || iy < 0 || ix >= grid.cols || iy >= grid.rows) continue;
+          if (
+            ix < window.fromX ||
+            iy < window.fromY ||
+            ix > window.toX ||
+            iy > window.toY
+          )
+            continue;
           const index = iy * grid.cols + ix;
-          if (!grid.free[index] || nearEnd(index)) continue;
-          for (let level = 0; level < levels; level++) {
-            const slot = levelAt(index, level);
-            if (!valid[slot]) continue;
-            if (Math.abs(elevations[slot] - point.y) < tube.radius + radius)
-              blocked[slot] = 1;
-          }
+          if (!grid.free[index]) continue;
+          if (cellHasLevel(index)) return index;
+          if (fallback < 0) fallback = index;
         }
-    }
-  }
-  // Quota di partenza e di arrivo: la più vicina al collare fra quelle libere.
-  const choose = (cell: number, elevation: number) => {
+    return fallback;
+  };
+  const from = nearest(startPoint),
+    to = nearest(endPoint);
+  if (from < 0 || to < 0) return null;
+  // Il collare può cadere dentro il corpo del plenum: lì la casella è esente,
+  // altrimenti il percorso non avrebbe nemmeno un livello da cui partire.
+  const forceLevel = (index: number, desired: number) => {
+    if (cellHasLevel(index) || lows[index] === Infinity) return;
     let best = -1,
       bestDistance = Infinity;
-    for (let level = 0; level < levels; level++) {
-      const slot = levelAt(cell, level);
-      if (!valid[slot] || blocked[slot]) continue;
-      const distance = Math.abs(elevations[slot] - elevation);
+    for (let level = 0; level < levelCount; level++) {
+      const z = levels[level];
+      if (z < lows[index] - 1e-6 || z > highs[index] + 1e-6) continue;
+      const distance = Math.abs(z - desired);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = level;
+      }
+    }
+    if (best >= 0) valid[index * levelCount + best] = 1;
+  };
+  forceLevel(from, startZ);
+  forceLevel(to, endZ);
+  if (!cellHasLevel(from) || !cellHasLevel(to)) return null;
+  const verticalFree = (index: number, a: number, b: number) => {
+    const low = Math.min(a, b),
+      high = Math.max(a, b);
+    for (const interval of intervals[index])
+      if (interval.low <= high && interval.high >= low) return false;
+    return true;
+  };
+  const goal = cellCenter(grid, to);
+  const costs = new Float64Array(slotCount).fill(Infinity);
+  const previous = new Int32Array(slotCount).fill(-1);
+  const closed = new Uint8Array(slotCount);
+  const open = new MinHeap();
+  const heuristic = (slot: number) => {
+    const index = Math.floor(slot / levelCount),
+      centre = cellCenter(grid, index);
+    return (
+      Math.hypot(centre.x - goal.x, centre.y - goal.y) +
+      2 * Math.abs(levels[slot % levelCount] - endZ)
+    );
+  };
+  const closestLevel = (index: number, desired: number) => {
+    let best = -1,
+      bestDistance = Infinity;
+    for (let level = 0; level < levelCount; level++) {
+      const slot = index * levelCount + level;
+      if (!valid[slot]) continue;
+      const distance = Math.abs(levels[level] - desired);
       if (distance < bestDistance) {
         bestDistance = distance;
         best = slot;
@@ -681,128 +877,186 @@ export function layeredPath(
     }
     return best;
   };
-  const startSlot = choose(start, options.start.elevationM ?? 0),
-    endSlot = choose(end, options.end.elevationM ?? 0);
+  const startSlot = closestLevel(from, startZ),
+    endSlot = closestLevel(to, endZ);
   if (startSlot < 0 || endSlot < 0) return null;
-  const costs = new Float32Array(size * levels).fill(Infinity);
-  const previous = new Int32Array(size * levels).fill(-1);
-  const closed = new Uint8Array(size * levels);
-  const goal = cellCenter(grid, end);
-  const open = new MinHeap();
   costs[startSlot] = 0;
-  open.push(startSlot, 0);
-  const maxSlope = options.maxSlope ?? 0.6;
-  // Salto massimo fra le due quote: la rampa deve stare nella pendenza ammessa.
-  const maxLevelRing = Math.min(
-    10,
-    Math.max(1, Math.ceil(maxGap / (maxSlope * grid.cell))),
-  );
-  const lineFreeGrid = (ax: number, ay: number, bx: number, by: number) => {
-    const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-    for (let i = 1; i <= steps; i++) {
-      const ix = Math.round(ax + ((bx - ax) * i) / steps),
-        iy = Math.round(ay + ((by - ay) * i) / steps);
-      if (!grid.free[iy * grid.cols + ix]) return false;
-    }
-    return true;
-  };
-  const candidates: number[] = [];
-  while (open.size) {
+  open.push(startSlot, heuristic(startSlot));
+  let expanded = 0;
+  const limit = Math.min(slotCount, 2_000_000);
+  while (open.size && expanded < limit) {
     const current = open.pop();
     if (closed[current]) continue;
     closed[current] = 1;
+    expanded++;
+    const index = Math.floor(current / levelCount),
+      level = current % levelCount;
     if (current === endSlot) {
-      const points: { x: number; y: number; elevationM: number }[] = [];
+      const points: LayeredPoint[] = [];
       for (let slot = current; slot >= 0; slot = previous[slot]) {
-        const index = Math.floor(slot / levels),
-          level = slot % levels,
-          centre = cellCenter(grid, index);
+        const at = Math.floor(slot / levelCount),
+          centre = cellCenter(grid, at);
         points.unshift({
           x: centre.x,
           y: centre.y,
-          elevationM: elevations[slot],
+          elevationM: levels[slot % levelCount],
         });
       }
-      return simplify3d(points, options.start, options.end);
-    }
-    const level = current % levels,
-      index = Math.floor(current / levels);
-    const cx = index % grid.cols,
-      cy = Math.floor(index / grid.cols);
-    const z = elevations[current];
-    candidates.length = 0;
-    for (let cells = 1; cells <= maxLevelRing; cells++)
-      for (let dy = -cells; dy <= cells; dy++)
-        for (let dx = -cells; dx <= cells; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== cells) continue;
-          const ix = cx + dx,
-            iy = cy + dy;
-          if (ix < 0 || iy < 0 || ix >= grid.cols || iy >= grid.rows) continue;
-          const next = iy * grid.cols + ix;
-          if (!grid.free[next]) continue;
-          if (
-            dx &&
-            dy &&
-            (!grid.free[cy * grid.cols + ix] || !grid.free[iy * grid.cols + cx])
-          )
-            continue;
-          for (let nextLevel = 0; nextLevel < levels; nextLevel++) {
-            const slot = levelAt(next, nextLevel);
-            if (closed[slot] || blocked[slot] || !valid[slot]) continue;
-            if (nextLevel === level) {
-              // Stessa quota: un passo di griglia.
-              if (cells > 1) continue;
-            } else {
-              // Cambio quota: solo con una rampa abbastanza lunga e libera.
-              const rise = Math.abs(elevations[slot] - z);
-              if (rise / (cells * grid.cell) > maxSlope) continue;
-              if (!lineFreeGrid(cx, cy, ix, iy)) continue;
-            }
-            candidates.push(slot);
-          }
+      return simplify3d(points, startPoint, endPoint, (a, b) => {
+        const steps = Math.max(
+          1,
+          Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (cell * 0.5)),
+        );
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps,
+            x = a.x + (b.x - a.x) * t,
+            y = a.y + (b.y - a.y) * t,
+            z = a.elevationM + (b.elevationM - a.elevationM) * t,
+            at = cellIndex(grid, { x, y });
+          if (!grid.free[at]) return false;
+          if (z < lows[at] - 1e-6 || z > highs[at] + 1e-6) return false;
+          for (const interval of intervals[at])
+            if (z >= interval.low && z <= interval.high) return false;
         }
-    for (const slot of candidates) {
-      const nextIndex = Math.floor(slot / levels),
-        centre = cellCenter(grid, nextIndex),
+        return true;
+      });
+    }
+    const cx = index % grid.cols,
+      cy = Math.floor(index / grid.cols),
+      z = levels[level];
+    for (const [dx, dy] of NEIGHBOURS) {
+      const ix = cx + dx,
+        iy = cy + dy;
+      if (ix < 0 || iy < 0 || ix >= grid.cols || iy >= grid.rows) continue;
+      const next = iy * grid.cols + ix;
+      if (!grid.free[next]) continue;
+      if (
+        dx &&
+        dy &&
+        (!grid.free[cy * grid.cols + ix] || !grid.free[iy * grid.cols + cx])
+      )
+        continue;
+      const slot = next * levelCount + level;
+      if (!valid[slot] || closed[slot]) continue;
+      const centre = cellCenter(grid, next),
         currentCentre = cellCenter(grid, index);
-      const run = Math.hypot(centre.x - currentCentre.x, centre.y - currentCentre.y);
       const cost =
-        costs[current] + run + 2 * Math.abs(elevations[slot] - z);
+        costs[current] + Math.hypot(centre.x - currentCentre.x, centre.y - currentCentre.y);
       if (cost >= costs[slot]) continue;
       costs[slot] = cost;
       previous[slot] = current;
-      open.push(slot, cost + Math.hypot(centre.x - goal.x, centre.y - goal.y));
+      open.push(slot, cost + heuristic(slot));
+    }
+    // Cambio di quota nella stessa casella: la colonna verticale deve essere
+    // libera da ostacoli e tubi. È qui che il vecchio A* tagliava i plenum.
+    for (const step of [-1, 1]) {
+      const nextLevel = level + step;
+      if (nextLevel < 0 || nextLevel >= levelCount) continue;
+      const slot = index * levelCount + nextLevel;
+      if (!valid[slot] || closed[slot]) continue;
+      if (!verticalFree(index, z, levels[nextLevel])) continue;
+      const cost =
+        costs[current] + 1.5 * Math.abs(levels[nextLevel] - z) + 0.05;
+      if (cost >= costs[slot]) continue;
+      costs[slot] = cost;
+      previous[slot] = current;
+      open.push(slot, cost + heuristic(slot));
     }
   }
   return null;
 }
 
 function simplify3d(
-  points: { x: number; y: number; elevationM: number }[],
-  start: Point,
-  end: Point,
+  points: LayeredPoint[],
+  start: Point & { elevationM?: number },
+  end: Point & { elevationM?: number },
+  free: (a: LayeredPoint, b: LayeredPoint) => boolean,
 ) {
-  const all = [
-    { ...start, elevationM: points[0]?.elevationM ?? 0 },
+  const all: LayeredPoint[] = [
+    {
+      ...start,
+      elevationM: start.elevationM ?? points[0]?.elevationM ?? 0,
+    },
     ...points,
-    { ...end, elevationM: points.at(-1)?.elevationM ?? 0 },
+    { ...end, elevationM: end.elevationM ?? points.at(-1)?.elevationM ?? 0 },
   ];
+  // Se la rampa dal collare al primo punto libero attraversa il corpo, si
+  // riparte in verticale dalla quota del primo punto (l'eccezione del collare
+  // vale solo per il primissimo tratto).
+  if (all.length > 2 && !free(all[0], all[1]))
+    all[0].elevationM = points[0]?.elevationM ?? all[0].elevationM;
+  if (all.length > 2 && !free(all.at(-2)!, all.at(-1)!))
+    all[all.length - 1].elevationM =
+      points.at(-1)?.elevationM ?? all[all.length - 1].elevationM;
+  // Scorciatoia 3D: tiene i vertici necessari ma non inventa mai una tratta
+  // che attraversi un ostacolo o esca dal vuoto.
   const result = [all[0]];
-  for (let i = 1; i < all.length - 1; i++) {
-    const a = result.at(-1)!,
-      b = all[i],
-      c = all[i + 1];
-    const cross =
-      (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    const sameRise =
-      Math.abs(
-        (b.elevationM - a.elevationM) / Math.max(1e-9, Math.hypot(b.x - a.x, b.y - a.y)) -
-          (c.elevationM - b.elevationM) / Math.max(1e-9, Math.hypot(c.x - b.x, c.y - b.y)),
-      ) < 0.05;
-    if (Math.abs(cross) > 1e-6 || !sameRise) result.push(b);
+  let index = 0;
+  while (index < all.length - 1) {
+    let next = all.length - 1;
+    while (next > index + 1 && !free(all[index], all[next])) next--;
+    result.push(all[next]);
+    index = next;
   }
-  result.push(all.at(-1)!);
-  return result.filter(
+  // Raccordo a 45°: una piega secca di 90° non entra nel raggio minimo del
+  // flessibile quando i due tratti sono corti. Due punti a distanza `bevel`
+  // trasformano la piega in due raccordi morbidi; la corda viene verificata.
+  const beveled: LayeredPoint[] = [];
+  for (let i = 0; i < result.length; i++) {
+    const point = result[i];
+    if (i === 0 || i === result.length - 1) {
+      beveled.push(point);
+      continue;
+    }
+    const before = result[i - 1],
+      after = result[i + 1],
+      a = {
+        x: before.x - point.x,
+        y: before.y - point.y,
+        z: before.elevationM - point.elevationM,
+      },
+      b = {
+        x: after.x - point.x,
+        y: after.y - point.y,
+        z: after.elevationM - point.elevationM,
+      },
+      lengthA = Math.hypot(a.x, a.y, a.z),
+      lengthB = Math.hypot(b.x, b.y, b.z);
+    if (lengthA < 1e-6 || lengthB < 1e-6) continue;
+    const cosine = Math.max(
+      -1,
+      Math.min(
+        1,
+        (a.x * b.x + a.y * b.y + a.z * b.z) / (lengthA * lengthB),
+      ),
+    );
+    const angle = Math.acos(cosine);
+    if (angle < 0.5) {
+      beveled.push(point);
+      continue;
+    }
+    const bevel = Math.min(0.18, lengthA * 0.4, lengthB * 0.4);
+    if (bevel < 0.06) {
+      beveled.push(point);
+      continue;
+    }
+    const first: LayeredPoint = {
+        x: point.x + (a.x / lengthA) * bevel,
+        y: point.y + (a.y / lengthA) * bevel,
+        elevationM: point.elevationM + (a.z / lengthA) * bevel,
+      },
+      second: LayeredPoint = {
+        x: point.x + (b.x / lengthB) * bevel,
+        y: point.y + (b.y / lengthB) * bevel,
+        elevationM: point.elevationM + (b.z / lengthB) * bevel,
+      };
+    if (!free(first, second)) {
+      beveled.push(point);
+      continue;
+    }
+    beveled.push(first, second);
+  }
+  return beveled.filter(
     (point, i, list) =>
       i === 0 ||
       Math.hypot(point.x - list[i - 1].x, point.y - list[i - 1].y) > 1e-6 ||

@@ -98,7 +98,7 @@
 }
 .proprieta details > summary small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--testo-tenue);
   margin-top: 2px;
@@ -141,10 +141,10 @@
 .proprieta .corpo-proprieta .campo {
   margin: 0 0 12px;
 }
+/* Le etichette dei campi tengono la misura del sistema (12.5px, peso 600,
+   testo pieno): rimpicciolite e ingrigite si leggevano male in colonna. */
 .proprieta .corpo-proprieta .campo > span {
-  margin-bottom: 4px;
-  font-size: 11.5px;
-  color: var(--testo-tenue);
+  margin-bottom: 5px;
 }
 /* Le spunte sono una riga sola: casella e testo sulla stessa linea. */
 .proprieta .corpo-proprieta .campo:has(> span > input[type="checkbox"]) > span,
@@ -220,7 +220,7 @@
 }
 .guida-inspector h3 {
   margin: 14px 0 8px;
-  font-size: 18px;
+  font-size: 19px;
 }
 .guida-inspector p {
   line-height: 1.7;
@@ -272,7 +272,7 @@
   color: var(--testo);
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .scelta-impianto button[aria-pressed="true"] {
@@ -301,4 +301,282 @@
   background: var(--tinta-tenue);
   color: var(--tinta);
   box-shadow: inset 0 0 0 1px var(--tinta);
+}
+
+/* Azioni dell'elemento: rotazione e blocco sulla stessa riga, così non
+   lasciano una fascia vuota tra il titolo e i campi. */
+.azioni-elemento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 14px 20px;
+}
+.azioni-elemento .campo {
+  margin: 0;
+}
+.azioni-elemento .campo > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--testo);
+}
+
+/* Testata della scheda: nome, collegamento e schema del corpo. */
+.testata-elemento {
+  display: block;
+}
+.testo-elemento > .bottone {
+  margin-top: 10px;
+}
+/* Lo schema è un disegno; le quote stanno sotto, in testo leggibile. */
+.anteprima-schema {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.quota-schema {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--testo-tenue);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Il fieldset raggruppa i campi per poterli disabilitare insieme: non è una
+   cornice, e nel pannello laterale non deve disegnare un riquadro. */
+.proprieta .corpo-proprieta fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* Gruppi di campi: gli stacchi e il corpo sono due blocchi distinti. */
+.corpo-proprieta .gruppo-campi > h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--testo);
+}
+.corpo-proprieta .gruppo-campi + .gruppo-campi {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--bordo);
+}
+
+/* =============================================== dialogo di configurazione ==
+   Dentro il dialogo il pannello non è più una colonna laterale: diventa una
+   scheda. Misura di lettura contenuta, due campi per riga dove servono,
+   sezioni riconoscibili e comando principale sempre visibile. */
+
+dialog[data-size="compact"] .proprieta {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 780px;
+  margin-inline: auto;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+dialog[data-size="compact"] .proprieta > * {
+  margin: 0;
+}
+/* Il nome dell'elemento sta già nell'intestazione del dialogo. */
+dialog[data-size="compact"] .proprieta .titolo-pannello {
+  display: none;
+}
+dialog[data-size="compact"] .azioni-elemento {
+  margin: 0;
+}
+dialog[data-size="compact"] .corpo-proprieta {
+  padding: 0;
+}
+
+dialog[data-size="compact"] .testata-elemento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+  gap: 8px 24px;
+  align-items: start;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--bordo);
+}
+dialog[data-size="compact"] .anteprima-schema {
+  align-self: center;
+  padding: 10px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  background: var(--carta-2);
+}
+dialog[data-size="compact"] .anteprima-schema .schema-inspector {
+  margin: 0;
+}
+dialog[data-size="compact"] .corpo-proprieta > h3,
+dialog[data-size="compact"] .testata-elemento .testo-elemento > h3 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+dialog[data-size="compact"] .corpo-proprieta > p,
+dialog[data-size="compact"] .testo-elemento > p {
+  max-width: 66ch;
+  font-size: 13.5px;
+}
+dialog[data-size="compact"] .corpo-proprieta .nota {
+  font-size: 12.5px;
+}
+
+/* Campi: due colonne finché c'è spazio, un campo per riga sotto i 720px.
+   Quello che non è un campo occupa sempre tutta la larghezza. */
+dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi) > * {
+  min-width: 0;
+}
+dialog[data-size="compact"]
+  .corpo-proprieta
+  :is(form, fieldset, .gruppo-campi)
+  > :is(
+    section,
+    fieldset,
+    h3,
+    h4,
+    p,
+    small,
+    .nota,
+    .due,
+    dl,
+    details,
+    button,
+    .campo-largo
+  ) {
+  grid-column: 1 / -1;
+}
+/* Un campo esplicativo occupa la riga intera e porta la spiegazione accanto
+   al controllo, così la riga non resta mezza vuota. */
+dialog[data-size="compact"] .campo-largo {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 6px 22px;
+  align-items: start;
+}
+dialog[data-size="compact"] .campo-largo > span {
+  grid-column: 1 / -1;
+}
+dialog[data-size="compact"] .campo-largo > small {
+  margin-top: 0;
+  padding-top: 8px;
+  max-width: 44ch;
+}
+dialog[data-size="compact"] .campo-largo > :is(input, select) {
+  max-width: 420px;
+}
+/* Una nota si scrive su tutta la riga: il testo lungo non sta in mezza colonna. */
+dialog[data-size="compact"] .campo-largo > textarea {
+  grid-column: 1 / -1;
+  max-width: 100%;
+}
+dialog[data-size="compact"] .corpo-proprieta .campo {
+  margin: 0;
+}
+dialog[data-size="compact"] .corpo-proprieta .campo > span {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--testo);
+}
+dialog[data-size="compact"] .corpo-proprieta .campo > small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--testo-tenue);
+  max-width: 64ch;
+}
+dialog[data-size="compact"] .gruppo-campi > h4 {
+  margin: 0;
+}
+/* Le due sezioni restano distinte: filetto e aria sopra l'intestazione. */
+dialog[data-size="compact"] .gruppo-campi + .gruppo-campi {
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--bordo);
+}
+
+/* Il comando principale resta agganciato in basso mentre si scorre: è
+   l'azione che chiude la scheda, quindi ha il peso del blu di marca. */
+dialog[data-size="compact"]
+  .corpo-proprieta
+  :is(form, fieldset)
+  > .bottone[type="submit"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: var(--r-p);
+  background: var(--tinta);
+  color: var(--su-tinta);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 -10px 18px -14px #18324980;
+}
+dialog[data-size="compact"]
+  .corpo-proprieta
+  :is(form, fieldset)
+  > .bottone[type="submit"]:hover {
+  background: var(--tinta-scura);
+  color: var(--su-tinta);
+}
+dialog[data-size="compact"]
+  .corpo-proprieta
+  :is(form, fieldset)
+  > .bottone[type="submit"][disabled] {
+  background: var(--bordo-forte);
+  color: var(--carta);
+}
+dialog[data-size="compact"] .corpo-proprieta > .bottone,
+dialog[data-size="compact"] .proprieta > .bottone {
+  align-self: flex-start;
+  margin: 0;
+}
+
+@media (pointer: coarse) {
+  dialog[data-size="compact"]
+    .corpo-proprieta
+    .campo
+    > :is(input, select, textarea) {
+    min-height: 42px;
+  }
+  dialog[data-size="compact"] .proprieta :is(button) {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 720px) {
+  dialog[data-size="compact"] .testata-elemento,
+  dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi),
+  dialog[data-size="compact"] .campo-largo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog[data-size="compact"] .campo-largo > small {
+    padding-top: 0;
+    max-width: 64ch;
+  }
 }

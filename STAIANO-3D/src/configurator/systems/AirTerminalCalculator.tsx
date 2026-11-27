@@ -30,7 +30,7 @@ export function AirTerminalCalculator() {
         : [];
   return (
     <section className="calcolatore-terminali">
-      <h2>Verifica terminali aria</h2>
+      <h3>Verifica terminali aria</h3>
       <p className="nota">
         Inserisci la portata di progetto. Scegli lo stile tra famiglie
         compatibili; confronto su dati originali Ecoclima.

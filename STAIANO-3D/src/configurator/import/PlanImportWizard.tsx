@@ -674,7 +674,17 @@ export function PlanImportWizard({
           : "Importa sfondo calibrato"}
       </button>
     </div>
-  ) : undefined;
+  ) : (
+    <div className={styles.footerBar}>
+      <p className={styles.footerStatus}>
+        Scegli un file per iniziare: potrai controllare scala e muri prima di
+        importare.
+      </p>
+      <button type="button" className="bottone tenue" onClick={onClose}>
+        Annulla
+      </button>
+    </div>
+  );
   return (
     <FullscreenDialog
       open

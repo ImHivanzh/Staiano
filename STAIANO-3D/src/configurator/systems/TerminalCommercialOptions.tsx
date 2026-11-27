@@ -17,7 +17,7 @@ export function TerminalCommercialOptions({
   terminalId: string;
 }) {
   const terminal = project.airTerminals.find((t) => t.id === terminalId);
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   if (!terminal) return null;
   const choices = commercialChoicesForTerminal(terminal);
   const selected = choices.find(

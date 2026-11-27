@@ -44,7 +44,7 @@ export function SplitPanel({
         s.roomIds.includes(room.id) &&
         (!installationId || s.installationId === installationId),
     ),
-    { commit } = useProjectStore();
+    commit = useProjectStore((state) => state.commit);
   const [manufacturer, setManufacturer] = useState(
       existing?.manufacturer ??
         lastAvailableManufacturer(

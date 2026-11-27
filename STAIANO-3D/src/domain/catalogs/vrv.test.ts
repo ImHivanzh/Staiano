@@ -26,21 +26,32 @@ describe("official Daikin VRV/VRF catalogue", () => {
       coolingW: 15500,
       heatingW: 15500,
       maxHeatingW: 18000,
-      minConnectionRatio: 50,
-      maxConnectionRatio: 130,
+      minConnectionRatio: 70,
+      maxConnectionRatio: 182,
     });
     expect([vrv5.widthMm, vrv5.heightMm, vrv5.depthMm]).toEqual([
-      869, 1100, 460,
+      1100, 869, 460,
     ]);
     expect(vrv5.sourceMetadata.page).toBe(111);
     const vrv4 = vrvCatalog.outdoorUnits.find(
       (unit) => unit.id === "daikin-rxysq12ty1",
     )!;
     expect([vrv4.widthMm, vrv4.heightMm, vrv4.depthMm]).toEqual([
-      1615, 940, 460,
+      940, 1615, 460,
     ]);
     expect(vrv4.coolingW).toBe(33500);
     expect(vrv4.sourceMetadata.page).toBe(108);
+    expect([vrv4.minConnectionRatio, vrv4.maxConnectionRatio]).toEqual([
+      150, 390,
+    ]);
+    const compact = vrvCatalog.outdoorUnits.find(
+      (unit) => unit.id === "daikin-rxyscq5tv1",
+    )!;
+    expect([compact.widthMm, compact.heightMm]).toEqual([940, 823]);
+    expect([
+      compact.minConnectionRatio,
+      compact.maxConnectionRatio,
+    ]).toEqual([62.5, 162.5]);
   });
   it("keeps wall indoor units on their published capacity classes", () => {
     expect(vrvCatalog.indoorUnits).toHaveLength(7);

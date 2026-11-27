@@ -55,7 +55,8 @@ export function FanCoilPanel({
   saveButtonRef?: Ref<HTMLButtonElement>;
   existingDeviceId?: string;
 }) {
-  const { commit, select } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit),
+    select = useProjectStore((state) => state.select);
   const existingDevice = project.fanCoils?.find(
     (item) => item.id === existingDeviceId,
   );

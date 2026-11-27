@@ -57,7 +57,7 @@ export function FanCoilProperties({
   project: Project;
   id: string;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const unit = project.fanCoils?.find((u) => u.id === id);
   if (!unit) return null;
   const room = project.rooms.find((r) => r.id === unit.roomId);

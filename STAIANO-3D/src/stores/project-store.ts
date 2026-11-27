@@ -89,8 +89,10 @@ export const useProjectStore = create<State>((set, get) => ({
     angle45: false,
     parallel: true,
     grid: true,
-    stepM: 0.1,
-    toleranceM: 0.12,
+    // Snap al centimetro, con una presa di 5 cm: la griglia visibile da 50 cm
+    // non deve dettare la precisione delle quote.
+    stepM: 0.01,
+    toleranceM: 0.05,
   },
   showGrid: true,
   showDimensions: true,

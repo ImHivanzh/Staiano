@@ -113,7 +113,8 @@ export function RadiatorPanel({
   const roomSignature = `${room.id}|${room.designLoadW}|${room.heightM}|${room.geometryStatus}|${room.ceilingHeightM}|${room.roof?.ridgeHeightM}`;
   const visibleSolutions =
     solutionSignature === roomSignature ? solutions : null;
-  const { commit, setError } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit),
+    setError = useProjectStore((state) => state.setError);
   const brandProducts = radiatorProducts.filter(
     (product) => !manufacturer || product.manufacturer === manufacturer,
   );
@@ -367,7 +368,9 @@ export function RadiatorPanel({
           </fieldset>
           <fieldset>
             <legend>Famiglia radiatori</legend>
-            <div className={radiatorStyles.choices}>
+            <div
+              className={`${radiatorStyles.choices} ${radiatorStyles.catalogChoices}`}
+            >
               <button
                 type="button"
                 className={radiatorStyles.choice}

@@ -36,6 +36,7 @@ export const ecoclimaPriceSchema = z.object({
   kind: z.enum([
     "terminal",
     "insulated-plenum",
+    "galvanized-plenum",
     "fixing-bridge",
     "continuity-kit",
     "fixing-kit",

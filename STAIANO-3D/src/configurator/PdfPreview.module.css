@@ -1,0 +1,14 @@
+/* Anteprima PDF: barra pagine con bersagli leggibili anche su iPad. */
+.toolbar button {
+  min-height: 36px;
+}
+.status {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--testo-tenue);
+}
+@media (max-width: 1200px) {
+  .toolbar :global(.bottone.piccolo) {
+    min-height: 40px;
+  }
+}

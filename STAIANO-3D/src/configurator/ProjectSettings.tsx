@@ -2,10 +2,15 @@
 import { ArrowDown, ArrowUp, Plus } from "@phosphor-icons/react";
 import type { Project } from "@/schemas/project";
 import { newId } from "@/domain/project";
-import { applyWallThicknessPreservingInterior } from "@/domain/geometry/wall-thickness";
+import {
+  applyWallThicknessPreservingInterior,
+  growWallThickness,
+  WALL_THICKNESS_STEP_M,
+} from "@/domain/geometry/wall-thickness";
 import { useProjectStore } from "@/stores/project-store";
 import { numberFromForm } from "@/utils/format";
 import { LengthInput } from "./LengthInput";
+import styles from "./ProjectSettings.module.css";
 
 /** Pianta di un angolo: la faccia interna resta ferma, lo spessore si aggiunge fuori. */
 function WallGrowthSketch() {
@@ -40,9 +45,10 @@ function WallGrowthSketch() {
 }
 
 export function ProjectSettings({ project }: { project: Project }) {
-  const { commit, setFloor } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit),
+    setFloor = useProjectStore((state) => state.setFloor);
   return (
-    <main className="pagina archivio impostazioni-progetto">
+    <main className={`pagina archivio impostazioni-progetto ${styles.root}`}>
       <h2>Impostazioni progetto</h2>
       <p className="nota">
         Valori per i nuovi elementi, aggiornamento dei muri esistenti e piani
@@ -159,6 +165,38 @@ export function ProjectSettings({ project }: { project: Project }) {
                 >
                   Ingrandisci tutti i muri esterni
                 </button>
+                <div className="passo-spessore">
+                  <button
+                    type="button"
+                    className="bottone chiara"
+                    title={`Riduci i muri esterni di ${WALL_THICKNESS_STEP_M * 100} cm (Numpad −)`}
+                    disabled={
+                      !project.walls.some((wall) => wall.type === "ESTERNO")
+                    }
+                    onClick={() =>
+                      commit((p) =>
+                        growWallThickness(p, -WALL_THICKNESS_STEP_M),
+                      )
+                    }
+                  >
+                    − {WALL_THICKNESS_STEP_M * 100} cm
+                  </button>
+                  <button
+                    type="button"
+                    className="bottone chiara"
+                    title={`Ingrandisci i muri esterni di ${WALL_THICKNESS_STEP_M * 100} cm verso l’esterno (Numpad +)`}
+                    disabled={
+                      !project.walls.some((wall) => wall.type === "ESTERNO")
+                    }
+                    onClick={() =>
+                      commit((p) =>
+                        growWallThickness(p, WALL_THICKNESS_STEP_M),
+                      )
+                    }
+                  >
+                    + {WALL_THICKNESS_STEP_M * 100} cm
+                  </button>
+                </div>
               </div>
               <div className="azione-muri">
                 <div>

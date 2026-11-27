@@ -17,6 +17,7 @@ import {
 } from "react";
 import type { Point, Project, Selection } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { addWall, moveWall, offsetClosedChainOutward } from "@/domain/project";
 import {
   addPillarFromSegment,
@@ -213,7 +214,21 @@ export function Editor2D({
     select,
     readOnly,
     presentation,
-  } = useProjectStore();
+  } = useProjectStore(
+    useShallow((state) => ({
+      project: state.project,
+      activeFloorId: state.activeFloorId,
+      tool: state.tool,
+      snap: state.snap,
+      showGrid: state.showGrid,
+      showDimensions: state.showDimensions,
+      selection: state.selection,
+      commit: state.commit,
+      select: state.select,
+      readOnly: state.readOnly,
+      presentation: state.presentation,
+    })),
+  );
   const project = placement?.project ?? configuration?.project ?? savedProject;
   const editingFlexible = editFlexible && !readOnly && !presentation;
   const selectedDuct = project?.ducts?.find(
@@ -431,8 +446,14 @@ export function Editor2D({
     typeof snapTerminalPose
   > | null>(null);
   const [runPreview, setRunPreview] = useState<Project["airTerminals"]>([]);
-  const walls = project?.walls.filter((w) => w.floorId === activeFloorId) ?? [],
-    rooms = project?.rooms.filter((r) => r.floorId === activeFloorId) ?? [];
+  const walls = useMemo(
+      () => project?.walls.filter((w) => w.floorId === activeFloorId) ?? [],
+      [project, activeFloorId],
+    ),
+    rooms = useMemo(
+      () => project?.rooms.filter((r) => r.floorId === activeFloorId) ?? [],
+      [project, activeFloorId],
+    );
   const floor = project?.floors.find((f) => f.id === activeFloorId);
   const planCenter = {
     x:
@@ -472,14 +493,31 @@ export function Editor2D({
   // Quote dei muri: wallRun è O(muri²) per chiamata, quindi si calcola una
   // volta per progetto e non a ogni render (cioè a ogni movimento del mouse).
   const wallMeasures = useMemo(() => {
-    const map = new Map<string, { run: WallRun | null; value: number }>();
+    const map = new Map<
+      string,
+      { run: WallRun | null; value: number; thickness: number }
+    >();
     if (!project || !showDimensions) return map;
+    // Lo spessore massimo della fila serve alla quota; si calcola una volta
+    // per fila, non per ogni muro a ogni render.
+    const runThickness = new Map<string, number>();
     for (const wall of project.walls)
-      if (wall.floorId === activeFloorId)
+      if (wall.floorId === activeFloorId) {
+        const run = wall.curveId ? null : wallRun(project, wall.id);
+        const key = run?.walls[0].id;
+        let thickness = wall.thickness;
+        if (run && key) {
+          thickness =
+            runThickness.get(key) ??
+            Math.max(...run.walls.map((item) => item.thickness));
+          runThickness.set(key, thickness);
+        }
         map.set(wall.id, {
-          run: wall.curveId ? null : wallRun(project, wall.id),
+          run,
           value: wallRunMeasuredLength(project, wall.id, "internal"),
+          thickness,
         });
+      }
     return map;
   }, [project, activeFloorId, showDimensions]);
   const u = Math.max(view.w / size.width, view.h / size.height);
@@ -616,7 +654,12 @@ export function Editor2D({
         ...(direction || (tool === "wall-curve" && curveEnd)
           ? { orthogonal: false, angle45: false, parallel: false }
           : {}),
-        toleranceM: view.w / 100,
+        // La presa non deve crescere con lo zoom: al massimo 5 cm, e più fine
+        // quando la pianta è molto ingrandita.
+        toleranceM: Math.min(
+          snap.toleranceM,
+          Math.max(0.02, view.w / 250),
+        ),
       },
     );
     if (direction) {
@@ -942,7 +985,10 @@ export function Editor2D({
           r.wallIds.includes(w.id),
       ),
   );
-  const codes = project ? deviceCodes(project) : new Map<string, string>();
+  const codes = useMemo(
+    () => (project ? deviceCodes(project) : new Map<string, string>()),
+    [project],
+  );
   const selectedDuctRoute =
     editingFlexible && selectedDuct && project
       ? ductRoute(project, selectedDuct)
@@ -1046,13 +1092,16 @@ export function Editor2D({
       curvePreview = [anchor, curveEnd];
     }
   }
-  const curveGroups = new Map<string, typeof walls>();
-  for (const wall of walls)
-    if (wall.curveId) {
-      const group = curveGroups.get(wall.curveId) ?? [];
-      group.push(wall);
-      curveGroups.set(wall.curveId, group);
-    }
+  const curveGroups = useMemo(() => {
+    const groups = new Map<string, typeof walls>();
+    for (const wall of walls)
+      if (wall.curveId) {
+        const group = groups.get(wall.curveId) ?? [];
+        group.push(wall);
+        groups.set(wall.curveId, group);
+      }
+    return groups;
+  }, [walls]);
   // Plenum agganciati a una bocchetta: si disegnano sotto la faccia, altrimenti
   // la coprono e la bocchetta non si può più selezionare dalla pianta (succedeva
   // con gli EDSC-C, plenum della stessa misura). Restano sopra i plenum della
@@ -1479,7 +1528,7 @@ export function Editor2D({
               if ((mx - planCenter.x) * nx + (my - planCenter.y) * ny < 0)
                 [nx, ny] = [-nx, -ny];
               const offset =
-                Math.max(...measure.run.walls.map((item) => item.thickness)) / 2 +
+                measure.thickness / 2 +
                 u * 10 +
                 Math.abs(nx) * u * 22;
               quota = {
@@ -2690,7 +2739,7 @@ export function Editor2D({
           )}
         </div>
       )}
-      {!!instructions && (
+      {!!instructions && (!editingFlexible || !!configuration?.instruction) && (
         <div className="indicazione-editor">{instructions}</div>
       )}
       {calibrationDistance !== null && project && (
@@ -2771,7 +2820,9 @@ export function Editor2D({
       </div>
       <ScaleBar metersPerPixel={u} />
       <div className="stato-editor">
-        Quote interne · Unità: metri · Griglia 50 cm
+        Quote interne · Unità: metri
+        {showGrid ? " · Griglia 50 cm" : " · Griglia nascosta"}
+        {snap.enabled ? "" : " · Snap disattivato"}
         {terminalPose && ` · ${terminalPose.label}`}
         {cursor && tool !== "select" ? ` · Snap: ${cursor.kind}` : ""}
       </div>

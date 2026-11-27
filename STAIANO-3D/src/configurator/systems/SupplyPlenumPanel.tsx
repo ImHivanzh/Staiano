@@ -5,6 +5,7 @@ import Image from "next/image";
 import { PlenumPreview3D } from "@/configurator/viewer3d/PlenumPreview3D";
 import type { Project } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import {
   calculatePlenum,
@@ -38,7 +39,12 @@ export function SupplyPlenumPanel({
   const [show3D, setShow3D] = useState(false);
   const [grouped, setGrouped] = useState(true);
   const groups = plenumBranchGroups(result.branches);
-  const { commit, readOnly } = useProjectStore();
+  const { commit, readOnly } = useProjectStore(
+    useShallow((state) => ({
+      commit: state.commit,
+      readOnly: state.readOnly,
+    })),
+  );
   const bodies = machinePlenums(project, systemId);
   const placed = bodies.find((pl) => pl.use === use);
   const system = project.hvacSystems.find((s) => s.id === systemId);

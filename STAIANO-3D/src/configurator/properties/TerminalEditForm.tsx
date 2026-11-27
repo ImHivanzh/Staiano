@@ -21,6 +21,7 @@ import {
 } from "@/domain/air-terminals/wall-level";
 import { numberFromForm } from "@/utils/format";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import { LinearSummary } from "@/configurator/systems/OperatorTerminalControls";
 
 export function TerminalEditForm({
@@ -31,7 +32,12 @@ export function TerminalEditForm({
   id: string;
 }) {
   const t = project.airTerminals.find((t) => t.id === id)!;
-  const { commit, snap } = useProjectStore();
+  const { commit, snap } = useProjectStore(
+    useShallow((state) => ({
+      commit: state.commit,
+      snap: state.snap,
+    })),
+  );
   const room = project.rooms.find((r) => r.id === t.roomId)!;
   return (
     <section aria-label="Modifica bocchetta">

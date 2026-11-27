@@ -123,7 +123,7 @@ export function OperatorTerminalControls({
   point: Point;
   existingTerminalId?: string;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const existing = project.airTerminals.find(
     (item) => item.id === existingTerminalId,
   );

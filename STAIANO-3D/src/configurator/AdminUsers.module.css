@@ -1,0 +1,18 @@
+/* Gestione utenti: nota introduttiva leggibile e manutenzione separata dall'elenco. */
+.note {
+  max-width: 78ch;
+}
+.maintenance {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--bordo);
+}
+@media (max-width: 1200px) {
+  .root :global(.bottone) {
+    min-height: 40px;
+  }
+  .root :global(input),
+  .root :global(select) {
+    min-height: 40px;
+  }
+}

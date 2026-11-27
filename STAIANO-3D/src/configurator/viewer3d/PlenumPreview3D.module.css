@@ -19,7 +19,7 @@
   margin: 0;
 }
 .preview header p {
-  font-size: 11px;
+  font-size: 12.5px;
   color: #6a8176;
   margin: 4px 0 0;
 }
@@ -28,10 +28,18 @@
   border: 1px solid #c7d9cf;
   color: #3b6250;
   border-radius: 6px;
-  padding: 7px 9px;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 12.5px;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background 150ms;
+}
+.preview header button:hover {
+  background: #dcebe3;
 }
 .diagram {
   position: relative;
@@ -56,9 +64,9 @@
   background: #fffe;
   border: 1px solid #a4c4ca;
   border-radius: 5px;
-  padding: 3px 5px;
+  padding: 3px 6px;
   color: #285e6c;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   box-shadow: 0 1px 4px #466c6315;
 }
@@ -66,8 +74,11 @@
   position: absolute;
   left: 10px;
   bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 88%);
   color: #557468;
-  font-size: 9px;
+  font-size: 12.5px;
   pointer-events: none;
 }
 .schematic {
@@ -99,7 +110,7 @@
   max-width: 520px;
 }
 .notice {
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.5;
   margin: 12px 16px;
   padding: 9px;
@@ -108,9 +119,9 @@
   color: #496958;
 }
 .machine {
-  font-size: 10px;
+  font-size: 12.5px;
   line-height: 1.5;
-  color: #697e73;
+  color: var(--testo-tenue);
   margin: 9px 16px 12px;
 }
 .legend {
@@ -126,18 +137,18 @@
 }
 .legend > div > span {
   border-radius: 50%;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   background: #dceff0;
   color: #3a6c77;
   display: grid;
   place-items: center;
-  font-size: 10px;
+  font-size: 12px;
   flex-shrink: 0;
 }
 .legend p {
   margin: 0;
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.45;
 }
 .legend strong,
@@ -145,13 +156,13 @@
   display: block;
 }
 .legend small {
-  font-size: 10px;
-  color: #658071;
+  font-size: 12px;
+  color: var(--testo-tenue);
 }
 .unavailable {
   padding: 30px 20px;
   color: #6b7f76;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 @media (max-width: 500px) {
@@ -165,7 +176,7 @@
     padding: 12px;
   }
   .preview header button {
-    padding: 6px;
+    padding: 0 10px;
   }
 }
 .preview:fullscreen {
@@ -188,6 +199,12 @@
   max-width: 1100px;
   margin-inline: auto;
 }
-.preview:fullscreen header button {
+.preview:fullscreen header button,
+.preview:fullscreen .navigation {
   font-size: 15px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview header button {
+    transition: none;
+  }
 }

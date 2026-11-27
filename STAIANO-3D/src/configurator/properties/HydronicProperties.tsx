@@ -25,7 +25,7 @@ export function HydronicProperties({
   id: string;
   positionOnly?: boolean;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const system = project.hydronicSystems?.find((s) => s.outdoorUnit.id === id);
   if (!system) return null;
   const unit = system.outdoorUnit,

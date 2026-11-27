@@ -1,8 +1,9 @@
 import { ecoclimaCommercialCatalog } from "@/domain/catalogs/ecoclima-commercial";
+import styles from "./CommercialCatalog.module.css";
 
 export function CommercialCatalog() {
   return (
-    <section className="catalogo-scheda">
+    <section className={`catalogo-scheda ${styles.root}`}>
       <h3>Ecoclima · metadati originali pubblicati</h3>
       <p className="nota">
         {ecoclimaCommercialCatalog.families.length} pagine originali con tabelle

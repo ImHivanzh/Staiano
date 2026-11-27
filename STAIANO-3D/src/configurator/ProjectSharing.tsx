@@ -14,6 +14,7 @@ import {
   type SharedDetails,
 } from "@/services/project/shared-repository";
 import { FullscreenDialog } from "./FullscreenDialog";
+import styles from "./ProjectSharing.module.css";
 import { useProjectStore } from "@/stores/project-store";
 
 export function ProjectSharing({
@@ -140,139 +141,168 @@ export function ProjectSharing({
         onClose={() => setOpen(false)}
         closeLabel="Chiudi"
       >
-        <p>
-          Un solo utente modifica alla volta. Le modifiche sono registrate sul
-          server.
-        </p>
-        {error && <NotificationToast message={error} />}
-        {details && (
-          <p>
-            Proprietario: {details.owner}
-            {repository.isReadOnly(project.id)
-              ? " · Sola lettura: progetto occupato"
-              : " · Modifica riservata a questa scheda"}
+        <div className={styles.body}>
+          <p className={styles.intro}>
+            Un solo utente modifica alla volta. Le modifiche sono registrate sul
+            server.
           </p>
-        )}
-        {details && repository.isReadOnly(project.id) && (
-          <button
-            type="button"
-            className="bottone"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError("");
-              try {
-                const latest = await repository.get(project.id);
-                if (latest && !repository.isReadOnly(project.id))
-                  useProjectStore.getState().load(latest);
-                else
-                  setError(
-                    "Progetto ancora occupato. Riprova dopo il rilascio.",
-                  );
-                setDetails(repository.details(project.id));
-              } catch (failure) {
-                setError((failure as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Ricarica e acquisisci modifica
-          </button>
-        )}
-        {(!details || details.owner === username) && (
-          <>
-            <label>
-              Utente registrato{" "}
-              <select
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              >
-                <option value="">Scegli utente</option>
-                {users
-                  .filter((u) => u.username !== username)
-                  .map((u) => (
-                    <option key={u.username} value={u.username}>
-                      {u.displayName} ({u.username})
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="bottone"
-              disabled={busy || !target || repository.isReadOnly(project.id)}
-              onClick={() => void act("share", target)}
-            >
-              <ShareNetwork aria-hidden="true" />
-              Condividi
-            </button>
-            {details?.members.map((member) => (
-              <p key={member}>
-                {member}{" "}
+          {error && <NotificationToast message={error} />}
+          {details && (
+            <section className={styles.card} aria-label="Stato della condivisione">
+              <h3>Chi sta modificando</h3>
+              <p className={styles.status}>
+                Proprietario: <strong>{details.owner}</strong>
+                {repository.isReadOnly(project.id)
+                  ? " · Sola lettura: progetto occupato"
+                  : " · Modifica riservata a questa scheda"}
+              </p>
+              {repository.isReadOnly(project.id) && (
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className="bottone"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError("");
+                      try {
+                        const latest = await repository.get(project.id);
+                        if (latest && !repository.isReadOnly(project.id))
+                          useProjectStore.getState().load(latest);
+                        else
+                          setError(
+                            "Progetto ancora occupato. Riprova dopo il rilascio.",
+                          );
+                        setDetails(repository.details(project.id));
+                      } catch (failure) {
+                        setError((failure as Error).message);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Ricarica e acquisisci modifica
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+          {(!details || details.owner === username) && (
+            <section className={styles.card} aria-label="Persone abilitate">
+              <h3>Condividi con un altro utente</h3>
+              <div className={styles.invite}>
+                <label>
+                  <span>Utente registrato</span>
+                  <select
+                    value={target}
+                    onChange={(e) => setTarget(e.target.value)}
+                  >
+                    <option value="">Scegli utente</option>
+                    {users
+                      .filter((u) => u.username !== username)
+                      .map((u) => (
+                        <option key={u.username} value={u.username}>
+                          {u.displayName} ({u.username})
+                        </option>
+                      ))}
+                  </select>
+                </label>
                 <button
                   type="button"
-                  className="bottone piccolo tenue"
-                  disabled={busy || repository.isReadOnly(project.id)}
-                  onClick={() => void act("revoke", member)}
+                  className="bottone pieno"
+                  disabled={
+                    busy || !target || repository.isReadOnly(project.id)
+                  }
+                  onClick={() => void act("share", target)}
                 >
-                  <UserMinus aria-hidden="true" />
-                  Revoca
+                  <ShareNetwork aria-hidden="true" />
+                  Condividi
                 </button>
-              </p>
-            ))}
-          </>
-        )}
-        {details && (
-          <>
-            <button
-              type="button"
-              className="bottone tenue"
-              disabled={busy}
-              onClick={async () => {
-                try {
-                  setDetails(await repository.refresh(project.id));
-                } catch (failure) {
-                  setError((failure as Error).message);
-                }
-              }}
-            >
-              <ArrowClockwise aria-hidden="true" />
-              Aggiorna registro
-            </button>
-            <h4>Cosa è cambiato dalla versione precedente</h4>
-            {details.previous ? (
-              changes.length ? (
-                <ul data-testid="confronto-versioni">
-                  {changes.map((change) => (
-                    <li key={change.key}>
-                      {change.label}:{" "}
-                      {[
-                        change.added && `${change.added} aggiunti`,
-                        change.removed && `${change.removed} tolti`,
-                        change.changed && `${change.changed} modificati`,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
+              </div>
+              {details?.members.length ? (
+                <ul className={styles.members} aria-label="Utenti abilitati">
+                  {details.members.map((member) => (
+                    <li key={member}>
+                      <span>{member}</span>
+                      <button
+                        type="button"
+                        className="bottone piccolo tenue"
+                        disabled={busy || repository.isReadOnly(project.id)}
+                        onClick={() => void act("revoke", member)}
+                      >
+                        <UserMinus aria-hidden="true" />
+                        Revoca
+                      </button>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p>Nessuna differenza negli elementi del progetto.</p>
-              )
-            ) : (
-              <p>Nessuna versione precedente salvata sul server.</p>
-            )}
-            <ol>
-              {details.audit.toReversed().map((entry, i) => (
-                <li key={`${entry.at}-${i}`}>
-                  {new Date(entry.at).toLocaleString("it-IT")} ·{" "}
-                  {entry.username} · {entry.action} · v{entry.revision}
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
+                <p className={styles.note}>Nessun altro utente abilitato.</p>
+              )}
+            </section>
+          )}
+          {details && (
+            <section className={styles.card} aria-label="Cosa è cambiato">
+              <h3>Cosa è cambiato dalla versione precedente</h3>
+              {details.previous ? (
+                changes.length ? (
+                  <ul className={styles.changes} data-testid="confronto-versioni">
+                    {changes.map((change) => (
+                      <li key={change.key}>
+                        {change.label}:{" "}
+                        {[
+                          change.added && `${change.added} aggiunti`,
+                          change.removed && `${change.removed} tolti`,
+                          change.changed && `${change.changed} modificati`,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={styles.note}>
+                    Nessuna differenza negli elementi del progetto.
+                  </p>
+                )
+              ) : (
+                <p className={styles.note}>
+                  Nessuna versione precedente salvata sul server.
+                </p>
+              )}
+            </section>
+          )}
+          {details && (
+            <section className={styles.card} aria-label="Registro delle modifiche">
+              <div className={styles.head}>
+                <h3>Registro delle modifiche</h3>
+                <button
+                  type="button"
+                  className="bottone tenue piccolo"
+                  disabled={busy}
+                  onClick={async () => {
+                    try {
+                      setDetails(await repository.refresh(project.id));
+                    } catch (failure) {
+                      setError((failure as Error).message);
+                    }
+                  }}
+                >
+                  <ArrowClockwise aria-hidden="true" />
+                  Aggiorna registro
+                </button>
+              </div>
+              <ol className={styles.audit}>
+                {details.audit.toReversed().map((entry, i) => (
+                  <li key={`${entry.at}-${i}`}>
+                    {new Date(entry.at).toLocaleString("it-IT")} ·{" "}
+                    {entry.username} · {entry.action} · v{entry.revision}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
       </FullscreenDialog>
     </>
   );

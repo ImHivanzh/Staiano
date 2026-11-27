@@ -15,16 +15,25 @@
   background: var(--carta);
 }
 
+/* Ogni gruppo è un blocco separato: un filetto e uno stacco lo distinguono
+   dagli strumenti vicini, così Disegna e Modifica non si leggono come una lista sola. */
 .group {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding-bottom: 4px;
+}
+
+.group + .group {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bordo);
 }
 
 .groupTitle {
   padding: 2px 6px 0;
   color: var(--testo-tenue);
-  font-size: 0.72rem;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -36,7 +45,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 32px;
+  min-height: 34px;
   padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -54,13 +63,19 @@
   border: 1px solid var(--bordo);
   border-radius: 3px;
   color: var(--testo-tenue);
-  font-size: 0.7rem;
+  font-size: 12.5px;
   font-family: inherit;
   white-space: nowrap;
 }
 
 .tool:hover {
   background: var(--carta-3);
+}
+
+.tool:focus-visible,
+.help summary:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: -2px;
 }
 
 .tool[aria-pressed="true"] {
@@ -73,7 +88,7 @@
   margin-top: auto;
   padding: 6px;
   border-top: 1px solid var(--bordo);
-  font-size: 0.78rem;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -125,7 +140,7 @@
 
 .error {
   flex: 1;
-  color: #c0392b;
+  color: var(--rosso);
 }
 
 .measureBox {
@@ -137,7 +152,7 @@
 
 .measureBox > span {
   color: var(--testo-tenue);
-  font-size: 0.78rem;
+  font-size: 12.5px;
 }
 
 .measure {
@@ -155,16 +170,61 @@
   white-space: nowrap;
 }
 
+/* Assi come nel modello (rosso x, verde y, blu z) con i toni della tavolozza:
+   i colori di disegno 3D su fondo carta non raggiungono il contrasto del testo. */
 .snap[data-axis="x"] {
-  color: #d63031;
+  color: var(--rosso);
 }
 
 .snap[data-axis="y"] {
-  color: #27ae60;
+  color: var(--verde);
 }
 
 .snap[data-axis="z"] {
-  color: #2d6cdf;
+  color: var(--tinta);
+}
+
+/* Schermi di lavoro stretti o bassi (iPad, 1024x768, finestre basse): la
+   tavolozza passa a tre colonne di sole icone da 40 px. Con la colonna unica
+   gli ultimi strumenti (Metro, Orbita, Sposta vista) restavano sotto il bordo. */
+@media (max-width: 1100px), (max-height: 800px) {
+  .palette {
+    width: 148px;
+    gap: 4px;
+  }
+
+  .group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding-bottom: 6px;
+  }
+
+  .group + .group {
+    padding-top: 6px;
+  }
+
+  .groupTitle {
+    grid-column: 1 / -1;
+    padding: 0 2px;
+  }
+
+  .tool {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0;
+  }
+
+  .tool span,
+  .tool kbd {
+    display: none;
+  }
+
+  .help {
+    font-size: 12.5px;
+  }
 }
 
 @media (max-width: 700px) {
@@ -172,8 +232,15 @@
     width: auto;
   }
 
+  /* Su telefono resta la colonna di sole icone, più stretta delle tre colonne. */
+  .group {
+    display: flex;
+    flex-direction: column;
+  }
+
   .tool {
     grid-template-columns: 20px;
+    min-width: 0;
   }
 
   .tool span,

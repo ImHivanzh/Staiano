@@ -12,7 +12,7 @@ export function TerminalCeilingFront({
 }) {
   const terminal = project.airTerminals.find((t) => t.id === id)!;
   const room = project.rooms.find((r) => r.id === terminal.roomId)!;
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   if (terminal.mounting !== "wall" || !room.ceilingBands?.length) return null;
   return (
     <form

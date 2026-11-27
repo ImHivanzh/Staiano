@@ -29,7 +29,7 @@ export function DeviceProperties({
   id: string;
 }) {
   const device = project.radiators.find((r) => r.id === id),
-    { commit } = useProjectStore();
+    commit = useProjectStore((state) => state.commit);
   const blocked = configurationBlock(project, id);
   const duct = project.ducts?.find((item) => item.id === id);
   if (duct)

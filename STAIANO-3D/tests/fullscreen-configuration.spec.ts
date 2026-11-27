@@ -109,10 +109,11 @@ for (const viewport of [
     );
     await openDisclosure(page, "File");
     await page
-      .getByRole("button", { name: "Listino materiali", exact: true })
+      .getByRole("button", { name: "Preventivo materiali", exact: true })
       .click();
     const bill = page.getByRole("dialog", {
-      name: "Listino materiali Ecoclima",
+      name: "Preventivo materiali",
+      exact: true,
     });
     await expectPopupFrame(bill, viewport);
     await page.keyboard.press("Escape");

@@ -1,0 +1,117 @@
+/* Condivisione progetto: colonna leggibile dentro il popup grande, gruppi distinti. */
+.body {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+}
+.intro,
+.card {
+  width: 100%;
+  max-width: 760px;
+}
+.intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--testo-tenue);
+}
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  background: var(--carta-2);
+}
+.card > h3,
+.head > h3 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.status {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.invite label {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--testo);
+}
+.members {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-p);
+  background: var(--carta);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.audit {
+  display: grid;
+  gap: 4px;
+  max-height: 220px;
+  margin: 0;
+  padding-left: 18px;
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--testo-tenue);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--testo-tenue);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 1200px) {
+  .body :global(.bottone) {
+    min-height: 40px;
+  }
+  .invite select {
+    min-height: 40px;
+  }
+}

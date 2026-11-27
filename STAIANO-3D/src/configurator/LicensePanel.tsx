@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowClockwise, Key, Prohibit } from "@phosphor-icons/react";
 import { NotificationToast } from "./NotificationToast";
+import styles from "./LicensePanel.module.css";
 
 type LicenseStatusView = {
   ok: boolean;
@@ -127,9 +128,9 @@ export function LicensePanel() {
   }
 
   return (
-    <main className="pagina admin-utenti">
+    <main className={`pagina admin-utenti ${styles.root}`}>
       <h2>Licenza</h2>
-      <p className="nota">
+      <p className={`nota ${styles.note}`}>
         La licenza è legata a questa postazione: il server remoto rilascia un
         token firmato che viene verificato localmente e rinnovato
         periodicamente. Dalla revoca sul server il configuratore si blocca.
@@ -185,7 +186,7 @@ export function LicensePanel() {
               Verifica adesso
             </button>
             <button
-              className="bottone tenue piccolo"
+              className="bottone pericolo piccolo"
               type="button"
               disabled={busy || !setup?.filePresent}
               onClick={() => {
@@ -217,7 +218,7 @@ export function LicensePanel() {
                   placeholder="STAIANO-XXXXX-XXXXX-XXXXX-XXXXX"
                 />
               </label>
-              <button className="bottone" type="submit">
+              <button className="bottone pieno" type="submit">
                 <Key aria-hidden="true" />
                 Attiva su questa postazione
               </button>

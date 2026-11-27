@@ -133,6 +133,40 @@ function jointPoint(joint: Joint): Point {
   return projectOntoLine(mean(), lines[0].line);
 }
 
+/** Passo dei tasti Numpad + / −. */
+export const WALL_THICKNESS_STEP_M = 0.05;
+
+/**
+ * Cresce o riduce i muri esterni di un passo, verso l'esterno. Le stanze non
+ * cambiano misura: si sposta solo la faccia esterna. Usato dal Numpad + / − e
+ * dai pulsanti rapidi delle impostazioni.
+ */
+export function growWallThickness(
+  project: Project,
+  deltaM: number,
+  onlyType: Wall["type"] = "ESTERNO",
+): Project {
+  const current =
+    onlyType === "ESTERNO"
+      ? project.projectSettings.externalWallThicknessM
+      : project.projectSettings.internalWallThicknessM;
+  const next = Math.min(
+    2,
+    Math.max(0.01, Math.round((current + deltaM) * 1000) / 1000),
+  );
+  if (next === current) return project;
+  return applyWallThicknessPreservingInterior(
+    project,
+    {
+      ...project.projectSettings,
+      ...(onlyType === "ESTERNO"
+        ? { externalWallThicknessM: next }
+        : { internalWallThicknessM: next }),
+    },
+    onlyType,
+  );
+}
+
 /**
  * Aggiorna lo spessore di tutti i muri di casa in un solo comando, lasciando
  * invariate le quote interne. Gli assi vengono spostati all'esterno delle

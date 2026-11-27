@@ -33,7 +33,7 @@ export function DuctPanel({
   onEdit3D?: () => void;
   selectedDuctId?: string;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const [fixNote, setFixNote] = useState<Record<string, string>>({});
   const ducts = project.ducts?.filter((d) => d.systemId === systemId) ?? [];
   const codes = deviceCodes(project);

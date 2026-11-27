@@ -94,9 +94,9 @@ describe("impianto idronico documentato", () => {
       coolingWaterSupplyC: 7,
     });
     expect([erla.widthMm, erla.heightMm, erla.depthMm]).toEqual([
-      870, 1100, 460,
+      1100, 870, 460,
     ]);
-    expect(erla.sourceMetadata.page).toBe(160);
+    expect(erla.sourceMetadata.page).toBe(141);
     const erra = heatPumpProductAtVersion(
       "daikin-altherma-3-r-mt-erra08ew1",
       heatPumpCatalog.version,
@@ -119,7 +119,7 @@ describe("impianto idronico documentato", () => {
       eer: 2.69,
     });
     expect([epra.widthMm, epra.heightMm, epra.depthMm]).toEqual([
-      1003, 1270, 533,
+      1270, 1003, 533,
     ]);
     expect(epra.sourceMetadata.page).toBe(174);
     const gree = heatPumpProductAtVersion(

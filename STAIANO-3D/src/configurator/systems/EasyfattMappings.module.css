@@ -1,0 +1,67 @@
+/* Codici Easyfatt: ricerca corta e righe di campi incolonnate, non distese su 1600px. */
+.root {
+  display: grid;
+  gap: 12px;
+}
+.root :global(.nota) {
+  max-width: 78ch;
+}
+.search {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  max-width: 420px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--testo);
+}
+.search input {
+  font-weight: 400;
+}
+.row {
+  display: grid;
+  gap: 12px;
+}
+.row > strong {
+  font-size: 14px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 14px;
+  align-items: end;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--testo);
+}
+.field input,
+.field select {
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.status {
+  min-height: 18px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--testo-tenue);
+}
+@media (max-width: 1200px) {
+  .actions :global(.bottone) {
+    min-height: 40px;
+  }
+  .root input,
+  .root select {
+    min-height: 40px;
+  }
+}

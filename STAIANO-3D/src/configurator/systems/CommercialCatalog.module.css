@@ -1,0 +1,12 @@
+/* Metadati commerciali: righe di testo a misura di lettura, tabelle scorrevoli. */
+.root :global(.nota) {
+  max-width: 78ch;
+}
+.root details {
+  padding-bottom: 4px;
+}
+.root :global(.tabella-scroll) {
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-p);
+  background: var(--carta);
+}

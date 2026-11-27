@@ -23,7 +23,7 @@ export function SplitProperties({
   project: Project;
   id: string;
 }) {
-  const { commit } = useProjectStore(),
+  const commit = useProjectStore((state) => state.commit),
     system = project.hvacSystems.find((s) =>
       s.indoorUnits.some((u) => u.id === id),
     ),

@@ -17,47 +17,9 @@
   font-size: 12px;
   color: var(--testo-tenue);
 }
-.result {
-  margin: 8px 0;
-}
-.placement {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 440px;
-  gap: 12px;
-}
-.placement > :global(.area-editor) {
-  flex: 1;
-  min-height: 260px;
-  border-radius: 8px;
-}
-.placement > p {
-  margin: 0;
-}
-.placement > button {
-  align-self: flex-end;
-}
-.flowDetails {
-  margin: 8px 0;
-  font-size: 12px;
-}
-.flowDetails summary {
-  cursor: pointer;
-  color: var(--testo-tenue);
-}
-.flowDetails[open] .sizing {
-  margin-top: 8px;
-}
 .panel h3 {
   margin: 0 0 6px;
   font-size: 17px;
-}
-.intro {
-  margin: 0 0 16px;
-  color: var(--testo-tenue);
-  font-size: 13px;
-  line-height: 1.6;
 }
 .switch {
   display: flex;
@@ -67,44 +29,9 @@
   min-height: 36px;
   flex: 1;
 }
-.purpose {
-  margin: 10px 0 16px;
-  color: var(--testo-tenue);
-  font-size: 12px;
-}
-.sizing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 16px;
-  background: var(--carta-2);
-  border-radius: 8px;
-}
-.sizing > label {
-  flex: 0 1 130px;
-  margin: 0;
-}
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.facts dt {
-  font-size: 12px;
-  color: var(--testo-tenue);
-}
-.facts dd {
-  margin: 4px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-}
 .choiceHeading {
   margin: 12px 0 8px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .modelHeading {
   display: flex;
@@ -116,30 +43,6 @@
 }
 .modelHeading .choiceHeading {
   margin: 0;
-}
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.gallery button {
-  min-width: 0;
-  padding: 12px;
-}
-.gallery img {
-  display: block;
-  width: 100%;
-  height: 72px;
-  object-fit: contain;
-  margin: 0 0 8px;
-}
-.gallery strong {
-  font-size: 13px;
-}
-.gallery span {
-  font-size: 11px;
-  line-height: 1.4;
 }
 .selection {
   display: grid;
@@ -269,33 +172,6 @@
 }
 .operatorSettings[hidden] {
   display: none;
-}
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin: 8px 0 12px;
-  border-bottom: 1px solid var(--bordo);
-}
-.tabs button {
-  padding: 8px 16px;
-  border: 1px solid transparent;
-  border-bottom: 2px solid transparent;
-  border-radius: 6px 6px 0 0;
-  background: var(--carta-2);
-  color: var(--testo-tenue);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.tabs button:hover {
-  background: var(--tinta-tenue);
-  color: var(--tinta-scura);
-}
-.tabs button[aria-selected="true"] {
-  border-bottom-color: var(--tinta);
-  background: var(--tinta-tenue);
-  color: var(--tinta-scura);
-  font-weight: 600;
 }
 .selection > section > label {
   margin: 0;

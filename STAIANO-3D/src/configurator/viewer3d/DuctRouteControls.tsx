@@ -23,7 +23,8 @@ export function DuctRouteControls({
   const duct = project.ducts?.find((d) => d.id === id);
   const proxy = useRef(new THREE.Group());
   const dragging = useRef(false);
-  const { commit, setError } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit),
+    setError = useProjectStore((state) => state.setError);
   const point =
     duct && index !== null && index >= 0 && index < duct.waypoints.length
       ? duct.waypoints[index]

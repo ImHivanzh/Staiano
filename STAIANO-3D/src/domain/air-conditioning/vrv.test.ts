@@ -64,11 +64,15 @@ describe("VRV/VRF con dati ufficiali Daikin", () => {
     p = applyVrvSystem(p, ids, null, small.outdoor.id);
     const system = p.hvacSystems[0],
       unit = system.outdoorUnit!;
+    // Il pilastro cade fuori dall'ingombro della piccola e dentro quello della
+    // grande: le due profondità pubblicate sono l'unica differenza utile.
+    const blockOffsetM =
+      (large.outdoor.depthMm - small.outdoor.depthMm) / 2000 + 0.05;
     p.pillars = [
       {
         id: crypto.randomUUID(),
         floorId: unit.floorId,
-        position: { x: unit.position.x + 0.58, y: unit.position.y },
+        position: { x: unit.position.x, y: unit.position.y + blockOffsetM },
         rotation: 0,
         widthMm: 100,
         depthMm: 100,

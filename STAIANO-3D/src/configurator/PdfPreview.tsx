@@ -2,6 +2,7 @@
 import { NotificationToast } from "./NotificationToast";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import styles from "./PdfPreview.module.css";
 
 export function PdfPreview({ blob }: { blob: Blob }) {
   const container = useRef<HTMLDivElement>(null);
@@ -89,7 +90,7 @@ export function PdfPreview({ blob }: { blob: Blob }) {
   }, [document, pageNumber, width]);
   return (
     <section className="lettore-pdf" aria-label="Documento PDF generato">
-      <div className="azioni pagine-pdf">
+      <div className={`azioni pagine-pdf ${styles.toolbar}`}>
         <button
           className="bottone piccolo"
           disabled={!document || pageNumber === 1}
@@ -100,7 +101,7 @@ export function PdfPreview({ blob }: { blob: Blob }) {
         >
           Pagina precedente
         </button>
-        <span role="status">
+        <span role="status" className={styles.status}>
           {document
             ? `Pagina ${pageNumber} di ${document.numPages}`
             : "Caricamento PDF…"}

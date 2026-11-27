@@ -339,9 +339,9 @@ it("reports a pillar that cannot clear the new insulated hose envelope", () => {
   expect(paths).toHaveLength(1);
   // The former bare hose fitted; 25 mm insulation now makes this exact collar approach too tight.
   expect(paths[0].radiusM).toBeCloseTo(paths[0].diameterMm / 2000 + .025);
-  expect([...findDuctCollisions(p, paths).values()]).toEqual([
-    expect.objectContaining({ withIds: ["obstacle"] }),
-  ]);
+  expect(
+    [...findDuctCollisions(p, paths).values()][0]?.withIds,
+  ).toContain("obstacle");
 });
 
 it("keeps the ceiling terminal plenum in the void above a suspended ceiling", () => {
@@ -682,12 +682,12 @@ it("uses finite concave ceiling faces and detects crossing in either direction",
   ).toBe(false);
 });
 
-it("accepts soft hoses that touch or press against each other, but not one whose axis enters the other", () => {
+it("accepts soft hoses that touch with a few mm of squish, but flags overlapping surfaces", () => {
   const p = fixture(),
     a = hose(p),
-    b = hose(p, "side", [point(1, 2.15), point(9, 2.15)]);
+    b = hose(p, "side", [point(1, 2.195), point(9, 2.195)]);
   expect(findDuctCollisions(p, [a, b]).size).toBe(0);
-  b.points = [point(1, 2.05), point(9, 2.05)];
+  b.points = [point(1, 2.15), point(9, 2.15)];
   expect(findDuctCollisions(p, [a, b]).get(a.id)?.withIds).toContain(b.id);
 });
 

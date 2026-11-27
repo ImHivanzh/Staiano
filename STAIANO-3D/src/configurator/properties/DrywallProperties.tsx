@@ -61,7 +61,7 @@ function DrywallSideForm({
   wall: Wall;
   roomId: string;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const savedOffset = drywallSideForRoom(wall, roomId)?.offsetM ?? 0;
   const [intent, setIntent] = useState(savedOffset < 0 ? "existing" : "new");
   const [depthCm, setDepthCm] = useState(String(Math.abs(savedOffset) * 100));

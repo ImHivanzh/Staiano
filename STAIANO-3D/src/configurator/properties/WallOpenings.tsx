@@ -17,7 +17,7 @@ export function WallOpenings({
 }) {
   const [type, setType] = useState<"door" | "window">("door");
   const [editing, setEditing] = useState<string>();
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const opening = project.openings.find((o) => o.id === editing);
   const items = project.openings.filter((o) => o.wallId === wall.id);
   const wallLengthM = distance(wall.start, wall.end);

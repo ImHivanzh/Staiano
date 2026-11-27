@@ -15,7 +15,7 @@
 }
 .builderHeading h4 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 650;
 }
 .builderHeading p,
@@ -172,7 +172,7 @@ svg[data-finish="RAL9005"] .slot {
   display: block;
   margin-top: 2px;
   color: var(--testo-tenue);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .recommendation:hover,
 .customAction:hover,

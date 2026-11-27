@@ -22,7 +22,7 @@ export function PlenumProperties({
   id: string;
 }) {
   const plenum = project.plenums.find((p) => p.id === id)!;
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const codes = deviceCodes(project);
   const terminal = project.airTerminals.find(
     (t) => t.id === plenum.attachmentId,
@@ -80,42 +80,53 @@ export function PlenumProperties({
   const fitIssue = terminal ? cataloguePlenumFitIssue(terminal) : null;
   return (
     <div className="corpo-proprieta">
-      <h3>Plenum {plenum.use === "return" ? "di ripresa" : "di mandata"}</h3>
-      <p>
-        {terminal
-          ? `Collegato alla bocchetta ${codes.get(terminal.id) ?? "elemento"}. Agganciato: segue la bocchetta quando la sposti o la ruoti.`
-          : machineAttached
-            ? `Collegato alla macchina ${codes.get(plenum.attachmentId!) ?? "elemento"}. Elemento autonomo: spostalo e ruotalo in pianta o in 3D.`
-            : "Plenum libero: usa Collega e seleziona una bocchetta o una macchina."}
-      </p>
-      <p className="nota">
-        Modificare quote o facce degli stacchi dichiara un plenum su misura. Una
-        connessione diversa dalla fonte OEM richiede una quotazione separata.
-      </p>
-      {fitIssue && (
-        <p className="nota" role="status">
-          {fitIssue}
-        </p>
-      )}
-      {terminal && (
-        <button
-          type="button"
-          className="bottone chiara"
-          onClick={() =>
-            useProjectStore
-              .getState()
-              .select({ kind: "device", id: terminal.id })
-          }
-        >
-          Apri la bocchetta {codes.get(terminal.id) ?? ""}
-        </button>
-      )}
-      <PlenumSketch
-        positions={sketchSides}
-        size={{ widthMm: plenum.widthMm, depthMm: plenum.depthMm }}
-        heightMm={plenum.heightMm}
-        machineSide={machineSide}
-      />
+      <div className="testata-elemento">
+        <div className="testo-elemento">
+          <h3>Plenum {plenum.use === "return" ? "di ripresa" : "di mandata"}</h3>
+          <p>
+            {terminal
+              ? `Collegato alla bocchetta ${codes.get(terminal.id) ?? "elemento"}. Agganciato: segue la bocchetta quando la sposti o la ruoti.`
+              : machineAttached
+                ? `Collegato alla macchina ${codes.get(plenum.attachmentId!) ?? "elemento"}. Elemento autonomo: spostalo e ruotalo in pianta o in 3D.`
+                : "Plenum libero: usa Collega e seleziona una bocchetta o una macchina."}
+          </p>
+          <p className="nota">
+            Modificare quote o facce degli stacchi dichiara un plenum su misura.
+            Una connessione diversa dalla fonte OEM richiede una quotazione
+            separata.
+          </p>
+          {fitIssue && (
+            <p className="nota" role="status">
+              {fitIssue}
+            </p>
+          )}
+          {terminal && (
+            <button
+              type="button"
+              className="bottone chiara"
+              onClick={() =>
+                useProjectStore
+                  .getState()
+                  .select({ kind: "device", id: terminal.id })
+              }
+            >
+              Apri la bocchetta {codes.get(terminal.id) ?? ""}
+            </button>
+          )}
+        </div>
+        <div className="anteprima-schema">
+          <PlenumSketch
+            positions={sketchSides}
+            size={{ widthMm: plenum.widthMm, depthMm: plenum.depthMm }}
+            heightMm={plenum.heightMm}
+            machineSide={machineSide}
+          />
+          <p className="quota-schema">
+            {plenum.widthMm} × {plenum.depthMm} mm
+            {plenum.heightMm ? ` · h ${plenum.heightMm} mm` : ""}
+          </p>
+        </div>
+      </div>
       <form
         key={JSON.stringify(plenum)}
         onChange={(event) => {
@@ -210,8 +221,9 @@ export function PlenumProperties({
             // Un solo lato per tutto il corpo: gli stacchi escono dalla stessa faccia.
             const machineFaces = machinePorts.length > 0;
             return (
-              <>
-                <label className="campo">
+              <section className="gruppo-campi">
+                <h4>Stacchi</h4>
+                <label className="campo campo-largo">
                   <span>Direzione stacchi</span>
                   <select name="port-position" defaultValue={staccoSide}>
                     {machineFaces ? (
@@ -237,100 +249,122 @@ export function PlenumProperties({
                     dichiarate.
                   </small>
                 </label>
+                <label className="campo">
+                  <span>Numero stacchi</span>
+                  <input
+                    name="ports"
+                    type="number"
+                    min="1"
+                    max="24"
+                    step="1"
+                    defaultValue={portCount}
+                    required
+                  />
+                </label>
+                <label className="campo">
+                  <span>Diametro stacchi (mm)</span>
+                  <input
+                    name="diameter"
+                    type="number"
+                    min="1"
+                    max="2000"
+                    step="1"
+                    defaultValue={plenum.portDiameterMm ?? 160}
+                    required
+                  />
+                </label>
                 {!machineFaces && (
-                  <label className="campo">
+                  <label className="campo campo-largo">
                     <span>Nota stacchi</span>
-                    <input
+                    <textarea
                       name="connection-note"
+                      rows={2}
                       maxLength={200}
                       defaultValue={plenum.connectionNote ?? ""}
                     />
                   </label>
                 )}
-              </>
+              </section>
             );
           })()}
-          {!terminal && (
+          <section className="gruppo-campi">
+            <h4>Corpo</h4>
+            <label className="campo campo-largo">
+              <span>Modello</span>
+              <input name="model" maxLength={100} defaultValue={plenum.model} />
+            </label>
+            {(
+              [
+                ["width", "Larghezza (mm)", plenum.widthMm, machineAttached],
+                ["height", "Altezza (mm)", plenum.heightMm, machineAttached],
+                ["depth", "Profondità (mm)", plenum.depthMm, false],
+              ] as const
+            ).map(([name, label, value, readOnly]) => (
+              <label className="campo" key={name}>
+                <span>{label}</span>
+                <input
+                  name={name}
+                  type="number"
+                  min="1"
+                  max="10000"
+                  step="1"
+                  defaultValue={value}
+                  readOnly={readOnly}
+                  required
+                />
+              </label>
+            ))}
             <label className="campo">
-              <span>Lato impianto</span>
-              <select
-                name="use"
-                defaultValue={plenum.use}
-                onChange={(event) => {
-                  // Il materiale segue il lato: la ripresa nasce zincata, la mandata isolata.
-                  const material = event.currentTarget.form?.elements.namedItem(
-                    "material",
-                  );
-                  if (material instanceof HTMLSelectElement)
-                    material.value = defaultPlenumMaterial(
-                      event.target.value === "return" ? "return" : "supply",
+              <span>Forma</span>
+              <select name="shape" defaultValue={plenum.shape ?? "rectangular"}>
+                <option value="rectangular">Rettangolare</option>
+                <option value="trapezoidal">Trapezoidale</option>
+              </select>
+            </label>
+            {!terminal && (
+              <label className="campo campo-largo">
+                <span>Lato impianto</span>
+                <select
+                  name="use"
+                  defaultValue={plenum.use}
+                  onChange={(event) => {
+                    // Il materiale segue il lato: la ripresa nasce zincata, la mandata isolata.
+                    const material = event.currentTarget.form?.elements.namedItem(
+                      "material",
                     );
-                }}
-              >
-                <option value="supply">Mandata</option>
-                <option value="return">Ripresa</option>
+                    if (material instanceof HTMLSelectElement)
+                      material.value = defaultPlenumMaterial(
+                        event.target.value === "return" ? "return" : "supply",
+                      );
+                  }}
+                >
+                  <option value="supply">Mandata</option>
+                  <option value="return">Ripresa</option>
+                </select>
+                <small>
+                  Massimo due plenums per macchina: mandata e, se serve, ripresa.
+                  Il secondo collegamento prende il lato libero.
+                </small>
+              </label>
+            )}
+            <label className="campo campo-largo">
+              <span>Materiale</span>
+              <select name="material" defaultValue={plenumMaterial(plenum)}>
+                <option value="insulated">Isolato</option>
+                <option value="galvanized">Lamiera zincata</option>
               </select>
               <small>
-                Massimo due plenums per macchina: mandata e, se serve, ripresa.
-                Il secondo collegamento prende il lato libero.
+                Di serie: lamiera zincata per la ripresa, isolato per la mandata.
+                Il materiale cambia l&apos;articolo: il plenum isolato (famiglia
+                EPI, con isolamento) e quello in lamiera zincata (famiglia EPZ)
+                sono due codici di listino distinti, con prezzo diverso. La
+                quotazione segue il materiale scelto.
               </small>
             </label>
-          )}
-          <label className="campo">
-            <span>Modello</span>
-            <input name="model" maxLength={100} defaultValue={plenum.model} />
-          </label>
-          {(
-            [
-              ["width", "Larghezza (mm)", plenum.widthMm],
-              ["height", "Altezza (mm)", plenum.heightMm],
-              ["depth", "Profondità (mm)", plenum.depthMm],
-              ["ports", "Numero stacchi", portCount],
-              [
-                "diameter",
-                "Diametro stacchi (mm)",
-                plenum.portDiameterMm ?? 160,
-              ],
-            ] as const
-          ).map(([name, label, value]) => (
-            <label className="campo" key={name}>
-              <span>{label}</span>
-              <input
-                name={name}
-                type="number"
-                min="1"
-                max={name === "ports" ? 24 : name === "diameter" ? 2000 : 10000}
-                step="1"
-                defaultValue={value}
-                readOnly={
-                  machineAttached && (name === "width" || name === "height")
-                }
-                required
-              />
-            </label>
-          ))}
-          <label className="campo">
-            <span>Materiale</span>
-            <select
-              name="material"
-              defaultValue={plenumMaterial(plenum)}
-            >
-              <option value="insulated">Isolato</option>
-              <option value="galvanized">Lamiera zincata</option>
-            </select>
-            <small>
-              Di serie: lamiera zincata per la ripresa, isolato per la mandata.
-              Il materiale descrive il corpo e non cambia l’articolo di listino.
-            </small>
-          </label>
-          <label className="campo">
-            <span>Forma</span>
-            <select name="shape" defaultValue={plenum.shape ?? "rectangular"}>
-              <option value="rectangular">Rettangolare</option>
-              <option value="trapezoidal">Trapezoidale</option>
-            </select>
-          </label>
-          <button className="bottone chiara">Applica plenum</button>
+          </section>
+          <button className="bottone chiara" type="submit">
+            Applica plenum
+          </button>
         </fieldset>
       </form>
       <button

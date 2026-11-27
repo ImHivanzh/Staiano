@@ -1,6 +1,7 @@
 "use client";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { useProjectStore } from "@/stores/project-store";
+import { useShallow } from "zustand/react/shallow";
 import type { Project, Selection } from "@/schemas/project";
 import {
   addAdjacentRoom,
@@ -68,7 +69,14 @@ export function Properties() {
     selection: selected,
     commit,
     setError,
-  } = useProjectStore();
+  } = useProjectStore(
+    useShallow((state) => ({
+      project: state.project,
+      selection: state.selection,
+      commit: state.commit,
+      setError: state.setError,
+    })),
+  );
   if (!p) return null;
   const selection = selectionWithProperties(p, selected);
   if (!selection.length) return null;
@@ -120,67 +128,69 @@ export function Properties() {
                 : "Il tuo progetto"}
         </p>
       </div>
-      {deviceId && !p.ducts?.some((duct) => duct.id === deviceId) && (
-        <button
-          className="bottone piccolo"
-          onClick={() => commit((p) => rotateDevice90(p, deviceId))}
-        >
-          Ruota 90°
-        </button>
-      )}
-      {deviceId && <DeviceProperties project={p} id={deviceId} />}
-      {selectedObject && (
-        <label className="campo">
-          <span>
-            <input
-              type="checkbox"
-              checked={selectedObject.locked}
-              onChange={(e) => {
-                const locked = e.target.checked;
-                commit((p) => ({
-                  ...p,
-                  walls: p.walls.map((o) =>
-                    o.id === selectedObject.id ? { ...o, locked } : o,
-                  ),
-                  radiators: p.radiators.map((o) =>
-                    o.id === selectedObject.id ? { ...o, locked } : o,
-                  ),
-                  fanCoils: p.fanCoils?.map((o) =>
-                    o.id === selectedObject.id ? { ...o, locked } : o,
-                  ),
-                  hydronicSystems: p.hydronicSystems?.map((s) => ({
-                    ...s,
-                    outdoorUnit:
-                      s.outdoorUnit.id === selectedObject.id
-                        ? { ...s.outdoorUnit, locked }
-                        : s.outdoorUnit,
-                  })),
-                  airTerminals: p.airTerminals.map((o) =>
-                    o.id === selectedObject.id ? { ...o, locked } : o,
-                  ),
-                  plenums: p.plenums.map((o) =>
-                    o.id === selectedObject.id ? { ...o, locked } : o,
-                  ),
-                  pillars: p.pillars?.map((o) =>
-                    o.id === selectedObject.id ? { ...o, locked } : o,
-                  ),
-                  hvacSystems: p.hvacSystems.map((s) => ({
-                    ...s,
-                    outdoorUnit:
-                      s.outdoorUnit?.id === selectedObject.id
-                        ? { ...s.outdoorUnit, locked }
-                        : s.outdoorUnit,
-                    indoorUnits: s.indoorUnits.map((o) =>
+      <div className="azioni-elemento">
+        {deviceId && !p.ducts?.some((duct) => duct.id === deviceId) && (
+          <button
+            className="bottone piccolo"
+            onClick={() => commit((p) => rotateDevice90(p, deviceId))}
+          >
+            Ruota 90°
+          </button>
+        )}
+        {selectedObject && (
+          <label className="campo">
+            <span>
+              <input
+                type="checkbox"
+                checked={selectedObject.locked}
+                onChange={(e) => {
+                  const locked = e.target.checked;
+                  commit((p) => ({
+                    ...p,
+                    walls: p.walls.map((o) =>
                       o.id === selectedObject.id ? { ...o, locked } : o,
                     ),
-                  })),
-                }));
-              }}
-            />{" "}
-            Blocca elemento
-          </span>
-        </label>
-      )}
+                    radiators: p.radiators.map((o) =>
+                      o.id === selectedObject.id ? { ...o, locked } : o,
+                    ),
+                    fanCoils: p.fanCoils?.map((o) =>
+                      o.id === selectedObject.id ? { ...o, locked } : o,
+                    ),
+                    hydronicSystems: p.hydronicSystems?.map((s) => ({
+                      ...s,
+                      outdoorUnit:
+                        s.outdoorUnit.id === selectedObject.id
+                          ? { ...s.outdoorUnit, locked }
+                          : s.outdoorUnit,
+                    })),
+                    airTerminals: p.airTerminals.map((o) =>
+                      o.id === selectedObject.id ? { ...o, locked } : o,
+                    ),
+                    plenums: p.plenums.map((o) =>
+                      o.id === selectedObject.id ? { ...o, locked } : o,
+                    ),
+                    pillars: p.pillars?.map((o) =>
+                      o.id === selectedObject.id ? { ...o, locked } : o,
+                    ),
+                    hvacSystems: p.hvacSystems.map((s) => ({
+                      ...s,
+                      outdoorUnit:
+                        s.outdoorUnit?.id === selectedObject.id
+                          ? { ...s.outdoorUnit, locked }
+                          : s.outdoorUnit,
+                      indoorUnits: s.indoorUnits.map((o) =>
+                        o.id === selectedObject.id ? { ...o, locked } : o,
+                      ),
+                    })),
+                  }));
+                }}
+              />{" "}
+              Blocca elemento
+            </span>
+          </label>
+        )}
+      </div>
+      {deviceId && <DeviceProperties project={p} id={deviceId} />}
       {!r && !w && !deviceId && (
         <div className="pannello-vuoto guida-inspector">
           <CursorClick size={32} aria-hidden="true" />

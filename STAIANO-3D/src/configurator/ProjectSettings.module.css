@@ -1,0 +1,36 @@
+/* Impostazioni progetto: testi secondari leggibili e comandi dei piani raggiungibili. */
+.root :global(.azione-muri small) {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.root :global(.passo-spessore) {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  flex: none;
+}
+.root :global(.passo-spessore) :global(.bottone) {
+  min-width: 0;
+}
+.root :global(.schema-muri) figcaption {
+  font-size: 12.5px;
+}
+.root :global(.schema-muri) figcaption strong {
+  font-size: 13px;
+}
+.root :global(.quota-piano) {
+  font-size: 12.5px;
+}
+@media (max-width: 1200px) {
+  .root :global(.bottone) {
+    min-height: 40px;
+  }
+  .root :global(.gestione-piano) :global(.bottone.piccolo),
+  .root :global(.azioni-muri) :global(.bottone) {
+    min-width: 40px;
+  }
+  .root :global(input),
+  .root :global(select) {
+    min-height: 40px;
+  }
+}

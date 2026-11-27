@@ -1,4 +1,4 @@
-import { Box3, Vector3 } from "three";
+import { Box3, Quaternion, Vector3 } from "three";
 import type { Point, Project } from "@/schemas/project";
 import {
   projectDeviceEnvelopes,
@@ -341,6 +341,60 @@ export function bodies(
     }
   }
   return result;
+}
+
+/**
+ * Corpo orientato di un tratto rettilineo di canale rigido. I flessibili
+ * automatici lo trattano come ostacolo esattamente come fa il controllo
+ * collisioni, invece di attraversarlo.
+ */
+export function routeSegmentBody(
+  id: string,
+  floorId: string,
+  label: string,
+  start: Vector3,
+  end: Vector3,
+  widthM: number,
+  heightM: number,
+): Body | null {
+  const direction = end.clone().sub(start),
+    length = direction.length();
+  if (length < 1e-8 || widthM <= 0 || heightM <= 0) return null;
+  const rotation = new Quaternion().setFromUnitVectors(
+    new Vector3(0, 1, 0),
+    direction.clone().normalize(),
+  );
+  const axes = [
+    new Vector3(1, 0, 0),
+    new Vector3(0, 1, 0),
+    new Vector3(0, 0, 1),
+  ].map((axis) => axis.applyQuaternion(rotation));
+  const half = [widthM / 2, length / 2, heightM / 2],
+    center = start.clone().lerp(end, 0.5);
+  const corners = [-1, 1].flatMap((x) =>
+    [-1, 1].flatMap((y) =>
+      [-1, 1].map((z) =>
+        center
+          .clone()
+          .addScaledVector(axes[0], x * half[0])
+          .addScaledVector(axes[1], y * half[1])
+          .addScaledVector(axes[2], z * half[2]),
+      ),
+    ),
+  );
+  return {
+    deviceId: id,
+    floorId,
+    roomId: "",
+    cornersXY: [],
+    minZ: Math.min(...corners.map((p) => p.y)),
+    maxZ: Math.max(...corners.map((p) => p.y)),
+    label,
+    bounds: new Box3().setFromPoints(corners),
+    center,
+    axes,
+    half,
+  };
 }
 
 /** Il flessibile è morbido: contro la parete della bocchetta può schiacciarsi di questo tanto (pannello in cartongesso da 12,5 mm). */

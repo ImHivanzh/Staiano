@@ -11,7 +11,11 @@ import { validateProject } from "@/domain/validation";
 import { roomRectSides } from "./dimensions";
 import { saveOpening } from "./openings";
 import { area, bounds, distance } from "./primitives";
-import { applyWallThicknessPreservingInterior } from "./wall-thickness";
+import {
+  applyWallThicknessPreservingInterior,
+  growWallThickness,
+  WALL_THICKNESS_STEP_M,
+} from "./wall-thickness";
 import { splitWall } from "./wall-commands";
 
 const rectangle = () => {
@@ -29,6 +33,24 @@ const axisBox = (
 ) => bounds(walls.flatMap((wall) => [wall.start, wall.end]));
 
 describe("spessore di tutti i muri con quote interne invariate", () => {
+  it("il passo Numpad cresce e riduce i muri esterni senza toccare la stanza", () => {
+    const project = rectangle();
+    const areaBefore = project.rooms[0].netAreaM2;
+    const grown = growWallThickness(project, WALL_THICKNESS_STEP_M);
+    expect(grown.projectSettings.externalWallThicknessM).toBeCloseTo(
+      project.projectSettings.externalWallThicknessM + WALL_THICKNESS_STEP_M,
+      9,
+    );
+    expect(grown.rooms[0].netAreaM2).toBeCloseTo(areaBefore, 6);
+    const shrunk = growWallThickness(grown, -WALL_THICKNESS_STEP_M);
+    expect(shrunk.projectSettings.externalWallThicknessM).toBeCloseTo(
+      project.projectSettings.externalWallThicknessM,
+      9,
+    );
+    expect(growWallThickness(project, 10).projectSettings.externalWallThicknessM).toBe(2);
+    expect(growWallThickness(project, -10).projectSettings.externalWallThicknessM).toBe(0.01);
+  });
+
   it("i muri esterni crescono verso l'esterno e la stanza non cambia", () => {
     const project = rectangle();
     const before = project.rooms[0];

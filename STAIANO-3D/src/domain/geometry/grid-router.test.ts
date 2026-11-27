@@ -55,9 +55,9 @@ it("sale di quota sopra un ostacolo che occupa la corsia bassa", () => {
   });
   expect(path).not.toBeNull();
   expect(path![0].elevationM).toBeCloseTo(2.4, 6);
-  expect(Math.max(...path!.map((point) => point.elevationM))).toBeCloseTo(
-    2.8,
-    6,
+  // Il raccordo a 45° smussa il vertice alto: basta superare l'ostacolo.
+  expect(Math.max(...path!.map((point) => point.elevationM))).toBeGreaterThan(
+    2.7,
   );
   for (const point of path!)
     if (point.x > 3.5 && point.x < 4.5)
@@ -68,6 +68,28 @@ it("sale di quota sopra un ostacolo che occupa la corsia bassa", () => {
     expect(point.y).toBeGreaterThanOrEqual(0);
     expect(point.y).toBeLessThanOrEqual(4);
   }
+});
+
+it("sale prima di entrare nella stanza con il controsoffitto più alto", () => {
+  const polygons = [rectangle(0, 0, 8, 4)];
+  // Metà stanza con controsoffitto basso (2,3 m), metà alta (2,6 m).
+  const path = layeredPath({
+    polygons,
+    start: { x: 1, y: 2, elevationM: 2.35 },
+    end: { x: 7, y: 2, elevationM: 2.7 },
+    spanAt: (point) =>
+      point.x < 4 ? [2.3, 2.9] : [2.6, 3.1],
+    obstacles: [],
+    radius: 0.08,
+  });
+  expect(path).not.toBeNull();
+  for (const point of path!) {
+    const floor = point.x < 4 ? 2.3 : 2.6;
+    expect(point.elevationM).toBeGreaterThanOrEqual(floor - 1e-6);
+  }
+  // Il tratto che attraversa il confine deve arrivare già sopra 2,6 m.
+  const crossing = path!.find((point) => point.x >= 4);
+  expect(crossing!.elevationM).toBeGreaterThanOrEqual(2.6 - 1e-6);
 });
 
 it("trova un percorso su una pianta grande in pochi millisecondi", () => {

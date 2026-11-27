@@ -34,7 +34,7 @@ export function ManualMachineForm({
       (!installationId || system.installationId === installationId),
   );
   const input = existing?.genericMachine;
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const rooms = project.rooms.filter((room) => roomIds.includes(room.id));
   const totalLoadW = rooms.reduce((sum, room) => sum + room.designLoadW, 0);
   const machines = machinesServingSameRooms(project, roomIds, existing?.id);

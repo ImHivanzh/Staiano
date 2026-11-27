@@ -51,10 +51,23 @@ describe("official Daikin Altherma outdoor catalogue", () => {
   it("keeps documented dimensions and source pages for each range", () => {
     for (const product of daikin.filter((p) => p.family === "Altherma 3 R MT"))
       expect([product.widthMm, product.heightMm, product.depthMm]).toEqual([
-        1003, 1270, 533,
+        1270, 1003, 533,
       ]);
     for (const product of daikin.filter((p) => p.family === "Altherma 3 H HT"))
       expect(product.sourceMetadata.page).toBe(174);
+    for (const product of daikin.filter((p) => p.model.startsWith("ERLA"))) {
+      expect([product.widthMm, product.heightMm]).toEqual([1100, 870]);
+      expect(product.sourceMetadata.page).toBe(141);
+      expect(product.features).toContain("Mandata fino a 60 °C");
+    }
+    for (const product of daikin.filter((p) => p.model.startsWith("ERGA")))
+      expect([product.widthMm, product.heightMm]).toEqual([884, 740]);
+    for (const product of daikin.filter((p) =>
+      /^EBLA0[468]/.test(p.model),
+    ))
+      expect(product.features).toContain(
+        "Mandata fino a 65 °C · funzionamento fino a −25 °C",
+      );
     const archived = archivedDocument(
       daikin[0].sourceMetadata.sha256,
       "catalog-data/sources/hvac/daikin-residential-2025.pdf",

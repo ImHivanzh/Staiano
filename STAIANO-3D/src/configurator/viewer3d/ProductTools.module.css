@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   color: var(--testo);
-  font-size: 13px;
+  font-size: 13.5px;
   overflow: hidden;
   animation: openPanel 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -28,6 +28,8 @@
 }
 .insert button {
   width: 100%;
+  /* Il comando si preme anche su iPad: 40 px come i bersagli da tocco. */
+  min-height: 40px;
 }
 @keyframes openPanel {
   from {
@@ -339,6 +341,12 @@
 .panel summary:focus-visible {
   outline: 2px solid var(--tinta);
   outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  /* Su iPad il pannello stretto lascia più modello visibile. */
+  .panel {
+    width: 320px;
+  }
 }
 @media (max-width: 700px) {
   .panel {

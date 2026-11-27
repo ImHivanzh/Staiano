@@ -58,7 +58,9 @@ def kind(model, label):
     if model.startswith("EPI") or model.startswith("EPLS") or "plenum isolato" in lowered:
         return "insulated-plenum"
     if model.startswith("EPZ"):
-        return "accessory"
+        # Il plenum zincato e l'isolato sono due articoli di listino distinti,
+        # con codice e prezzo diversi (EPZ-* contro EPI-*): non e un accessorio.
+        return "galvanized-plenum"
     if "ponte di fissaggio" in lowered:
         return "fixing-bridge"
     if model.startswith("K-") or "kit" in lowered and ("fissaggio" in lowered or "clips" in lowered):

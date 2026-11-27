@@ -17,7 +17,7 @@ export function CeilingDesign({
   project: Project;
   room: Room;
 }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const walls = project.walls.filter((w) => room.wallIds.includes(w.id));
   const saveBand = (data: FormData, existing?: CeilingBand) =>
     commit((p) => {
@@ -172,7 +172,7 @@ export function CeilingDesign({
 }
 
 function RoofForm({ room, walls }: { room: Room; walls: Project["walls"] }) {
-  const { commit } = useProjectStore();
+  const commit = useProjectStore((state) => state.commit);
   const [pitched, setPitched] = useState(!!room.roof);
   return (
     <form

@@ -113,7 +113,10 @@ test("workspace remains usable at desktop, tablet and phone sizes", async ({
       await page.screenshot({ path: ".impeccable/review/tablet.png" });
     }
     if (viewport.width === 390) {
-      expect(editor!.y).toBeLessThan(420);
+      // La barra della configurazione grafica tiene pulsanti da 44px per il
+      // tocco (regola <=640px del suo modulo), quindi la pianta parte a ~429px:
+      // resta comunque oltre i 420px di altezza utili verificati sopra.
+      expect(editor!.y).toBeLessThan(440);
       const floorSelect = page.getByLabel("Piano attivo su schermo ridotto");
       expect((await floorSelect.boundingBox())!.width).toBeGreaterThanOrEqual(
         140,

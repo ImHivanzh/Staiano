@@ -11,6 +11,7 @@ import { radiatorProducts } from "@/domain/catalogs/radiators";
 import { fanCoilCatalog } from "@/domain/catalogs/fan-coils";
 import ecoclimaArticles from "../../../catalog-data/generated/ecoclima-articles.json" with { type: "json" };
 import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
+import styles from "./EasyfattMappings.module.css";
 
 function MappingRow({
   item,
@@ -62,30 +63,30 @@ function MappingRow({
     }
   }
   return (
-    <div className="catalogo-serie">
+    <div className={`catalogo-serie ${styles.row}`}>
       <strong>{item.description}</strong>
       {item.sku && (
         <p className="nota">Codice di catalogo: {item.sku}</p>
       )}
-      <div className="azioni">
-        <label>
-          Codice gestionale Easyfatt{" "}
+      <div className={styles.fields}>
+        <label className={styles.field}>
+          <span>Codice gestionale Easyfatt</span>
           <input
             value={code}
             maxLength={100}
             onChange={(e) => setCode(e.target.value)}
           />
         </label>
-        <label>
-          Codice prodotto fornitore Easyfatt{" "}
+        <label className={styles.field}>
+          <span>Codice prodotto fornitore Easyfatt</span>
           <input value={supplierCode} maxLength={100} onChange={(e) => setSupplierCode(e.target.value)} />
         </label>
-        <label>
-          Fornitore{" "}
+        <label className={styles.field}>
+          <span>Fornitore</span>
           <input value={supplier} maxLength={100} onChange={(e) => setSupplier(e.target.value)} />
         </label>
-        <label>
-          Quantità{" "}
+        <label className={styles.field}>
+          <span>Quantità</span>
           <select
             value={quantity}
             onChange={(e) =>
@@ -96,8 +97,8 @@ function MappingRow({
             <option value="material">Quantità distinta ({item.unit})</option>
           </select>
         </label>
-        <label>
-          Moltiplicatore{" "}
+        <label className={styles.field}>
+          <span>Moltiplicatore</span>
           <input
             type="number"
             min="0.001"
@@ -107,6 +108,8 @@ function MappingRow({
             onChange={(e) => setMultiplier(e.target.value)}
           />
         </label>
+      </div>
+      <div className={styles.actions}>
         <button
           type="button"
           className="bottone piccolo"
@@ -114,10 +117,10 @@ function MappingRow({
         >
           Salva codice
         </button>
+        <span role="status" className={styles.status}>
+          {message}
+        </span>
       </div>
-      <span role="status" className="nota">
-        {message}
-      </span>
     </div>
   );
 }
@@ -162,15 +165,15 @@ export function EasyfattCatalogEditor() {
           .slice(0, 100)
       : [];
   return (
-    <section className="catalogo-scheda">
+    <section className={`catalogo-scheda ${styles.root}`}>
       <h3>Codici Easyfatt condivisi</h3>
       <p className="nota">
-        Cerca radiatori, ventilconvettori e articoli Ecoclima per associare il
-        i codici gestionali e fornitore. Per gli altri articoli usa la distinta del progetto.
-        Le associazioni sono condivise tra utenti.
+        Cerca radiatori, ventilconvettori e articoli Ecoclima per associare i
+        codici gestionali e fornitore. Per gli altri articoli usa la distinta
+        del progetto. Le associazioni sono condivise tra utenti.
       </p>
-      <label>
-        Cerca articolo{" "}
+      <label className={styles.search}>
+        <span>Cerca articolo</span>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -226,7 +229,7 @@ export function EasyfattMappingsEditor({ project }: { project: Project }) {
     ).values(),
   ];
   return (
-    <details>
+    <details className={styles.root}>
       <summary>Codici Easyfatt condivisi</summary>
       <p className="nota">
         Associa gli articoli presenti nel progetto ai codici Easyfatt. Le

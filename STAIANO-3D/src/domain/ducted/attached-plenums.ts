@@ -438,6 +438,24 @@ export function syncAttachedPlenums(
         (plenum.heightMm + (terminal.heightMm ?? 0)) / 2000
       ? { ...plenum, elevationM: terminal.elevationM }
       : plenum;
+  }).map((plenum) => {
+    // Vincolo: il plenum della macchina resta attaccato alla macchina anche in
+    // quota. Prima la quota seguiva il titolare solo quando nessun altro comando
+    // l'aveva gia toccata (`plenum.elevationM === saved.elevationM`): se cambiava
+    // l'altezza della stanza il corpo restava alla quota vecchia, cioe staccato
+    // dalla macchina. Ora la quota si riprende sempre dal centro della macchina.
+    if (plenum.locked) return plenum;
+    const system = project.hvacSystems.find((s) =>
+      s.indoorUnits.some((u) => u.id === plenum.attachmentId),
+    );
+    const unit = system?.indoorUnits.find(
+      (u) => u.id === plenum.attachmentId,
+    );
+    if (!system || !unit) return plenum;
+    const elevationM = ductedMachineElevationM(project, system, unit);
+    return Math.abs((plenum.elevationM ?? 0) - elevationM) > 1e-6
+      ? { ...plenum, elevationM }
+      : plenum;
   });
   const posed = { ...project, plenums };
   // Lato macchina eliminato in questa modifica: i rami non si ricreano,
