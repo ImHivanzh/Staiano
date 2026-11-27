@@ -143,8 +143,10 @@ export function comfortFields(
   ))
     unit.mounting === "ceiling"
       ? air(unit, unit.elevationM, true)
-      : // A pavimento o a parete la mandata è sulla griglia superiore: l'aria sale e poi si piega verso la stanza.
+      : // A pavimento o a parete la mandata è sulla griglia superiore, verso il
+        // bordo frontale: l'aria sale dal bordo e non dal centro del corpo.
         air(unit, unit.elevationM + unit.heightMm / 2000, false, false, {
+          frontM: (unit.depthMm ?? 0) / 2000 / 2,
           liftM: 0.3,
         });
   if (mode === "heat")

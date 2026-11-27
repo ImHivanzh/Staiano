@@ -255,8 +255,10 @@ export function EcoclimaBill({ project }: { project: Project }) {
           righe del fornitore associato al documento e copia codice prodotto
           fornitore e quantità nelle rispettive colonne del modello. Mantieni le
           intestazioni originali del modello, salva e importalo. Verifica i
-          codici articolo e imposta l’IVA corretta. Le voci nel foglio “Da
-          completare” richiedono verifica prima dell’importazione.
+          codici articolo e imposta l’IVA corretta: la colonna “Cod.” è il
+          codice articolo Easyfatt (quello caricato a magazzino), non il codice
+          fornitore; le righe senza codice vanno associate a mano. Le voci nel
+          foglio “Da completare” richiedono verifica prima dell’importazione.
         </p>
         <a
           href="https://help.danea.it/easyfatt/html/Microsoft_Excel.htm"

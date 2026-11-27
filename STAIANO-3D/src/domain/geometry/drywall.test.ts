@@ -133,7 +133,7 @@ it("migrates a saved single-sided schema 9 lining without changing its room or o
     restored.walls.find((item) => item.id === wall.id)!,
     room.id,
   );
-  expect(restored.schemaVersion).toBe(11);
+  expect(restored.schemaVersion).toBe(12);
   expect(side).toEqual({ roomId: room.id, offsetM: -0.25 });
 });
 

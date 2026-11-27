@@ -3,9 +3,10 @@ import {
   getAccessConfig,
   getSessionUser,
   isSameOrigin,
+  requestOrigin,
   SESSION_COOKIE,
 } from "@/server/auth";
-import { ArBridgeError, createArLink } from "@/server/ar-bridge";
+import { ArBridgeError, arUrls, createArLink } from "@/server/ar-bridge";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_AR_BODY = 1_000_000;
@@ -37,17 +38,13 @@ export async function POST(request: NextRequest) {
       );
     const body = JSON.parse(text) as { items?: unknown };
     const link = await createArLink(body.items);
-    if (!link.hosts.length)
+    const urls = arUrls(link.token, requestOrigin(request), link.port);
+    if (!urls.length)
       throw new ArBridgeError(
         "Nessuna rete locale rilevata: collega il PC alla rete.",
       );
     return NextResponse.json(
-      {
-        urls: link.hosts.map(
-          (host) => `http://${host}:${link.port}/ar/${link.token}`,
-        ),
-        expiresAt: link.expiresAt,
-      },
+      { urls, expiresAt: link.expiresAt },
       { headers },
     );
   } catch (error) {

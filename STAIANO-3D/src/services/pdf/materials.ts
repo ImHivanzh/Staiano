@@ -50,7 +50,7 @@ export async function renderMaterialsPdf(
   const addPage = (room: string, continued = false) => {
     const page = doc.addPage([pageWidth, pageHeight]);
     pageNumber++;
-    page.drawText(safe(dossier.project.name), {
+    page.drawText(`${safe(dossier.project.code)} · ${safe(dossier.project.name)}`, {
       x: margin,
       y: pageHeight - top,
       size: 15,

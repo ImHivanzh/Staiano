@@ -10,8 +10,10 @@ import { floorOffsetM } from "@/configurator/viewer3d/ContextFloors";
 import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
 import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
 import { RenderBoundary } from "./export";
+import { houseRoomTargets, type HouseRoomTarget } from "./ar-rooms";
 
 const noSelection = () => {};
+type HouseExport = { glb: ArrayBuffer; rooms: HouseRoomTarget[] };
 
 /** Piani con quota relativa al più basso, che sta a terra. */
 function floorOffsets(project: Project) {
@@ -31,7 +33,10 @@ function bakeDataTextures(root: THREE.Object3D) {
   const baked = new Map<THREE.Texture, THREE.CanvasTexture>();
   const bake = (texture: THREE.Texture) => {
     const data = (texture.image as { data?: Uint8Array } | null)?.data;
-    if (!(texture instanceof THREE.DataTexture) || !(data instanceof Uint8Array))
+    if (
+      !(texture instanceof THREE.DataTexture) ||
+      !(data instanceof Uint8Array)
+    )
       return texture;
     let copy = baked.get(texture);
     if (!copy) {
@@ -81,14 +86,16 @@ function bakeDataTextures(root: THREE.Object3D) {
 }
 
 function Export({
+  project,
   group,
   ready,
   resolve,
   reject,
 }: {
+  project: Project;
   group: React.RefObject<THREE.Group | null>;
   ready: boolean;
-  resolve: (glb: ArrayBuffer) => void;
+  resolve: (result: HouseExport) => void;
   reject: (error: Error) => void;
 }) {
   const frames = useRef(0);
@@ -103,6 +110,7 @@ function Export({
       return reject(Error("Nessuna geometria da condividere."));
     const size = box.getSize(new THREE.Vector3());
     const k = Math.min(1, 1 / Math.max(size.x, size.z, 0.001));
+    const rooms = houseRoomTargets(project, box, k);
     root.scale.setScalar(k);
     root.position.set(
       (-(box.min.x + box.max.x) / 2) * k,
@@ -115,7 +123,7 @@ function Export({
       root,
       (result) =>
         result instanceof ArrayBuffer
-          ? resolve(result)
+          ? resolve({ glb: result, rooms })
           : reject(Error("Esportazione GLB non riuscita.")),
       (error) =>
         reject(
@@ -135,7 +143,7 @@ function HouseScene({
   reject,
 }: {
   project: Project;
-  resolve: (glb: ArrayBuffer) => void;
+  resolve: (result: HouseExport) => void;
   reject: (error: Error) => void;
 }) {
   const group = useRef<THREE.Group>(null);
@@ -180,6 +188,7 @@ function HouseScene({
           ))}
         </group>
         <Export
+          project={project}
           group={group}
           ready={done >= floors.length}
           resolve={resolve}
@@ -205,7 +214,7 @@ async function houseGlb(project: Project) {
   const root = createRoot(container);
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await new Promise<ArrayBuffer>((resolve, reject) => {
+    return await new Promise<HouseExport>((resolve, reject) => {
       timeout = setTimeout(
         () => reject(Error("Preparazione AR troppo lenta. Riprova.")),
         45000,
@@ -230,16 +239,31 @@ export async function shareHouseAr(project: Project) {
     (!project.walls.length && !project.rooms.length)
   )
     throw Error("Disegna almeno un muro o una stanza prima di condividere.");
-  const glb = await houseGlb(structuredClone(project));
+  const house = await houseGlb(structuredClone(project));
+  // Le stanze viaggiano in un header: sotto il limite di 16 KB di Node.
+  const rooms = house.rooms.slice(0, 200);
+  let header = encodeURIComponent(JSON.stringify(rooms));
+  // shortcut: oltre ~12 KB si perdono le stanze in coda, portare la lista nel body se serve.
+  while (rooms.length && header.length > 12_000) {
+    rooms.pop();
+    header = encodeURIComponent(JSON.stringify(rooms));
+  }
   const response = await fetch("/api/ar/house", {
     method: "POST",
     headers: {
       "Content-Type": "application/octet-stream",
       "X-AR-Label": encodeURIComponent(project.name),
+      "X-AR-Rooms": header,
     },
-    body: glb,
+    body: house.glb,
   });
   const body = await response.json();
   if (!response.ok) throw Error(body.message);
-  return body as { urls: string[]; expiresAt: number };
+  return body as {
+    urls: string[];
+    expiresAt: number;
+    vr?: string;
+    token?: string;
+    rooms?: HouseRoomTarget[];
+  };
 }

@@ -14,3 +14,18 @@
   border: 1px solid var(--bordo);
   border-radius: 8px;
 }
+.guide {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-top: 4px;
+}
+.guide h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

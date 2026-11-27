@@ -58,7 +58,11 @@ export function rotateDevice90(project: Project, id: string): Project {
       ...project,
       radiators: project.radiators.map(rotate),
       fanCoils: project.fanCoils?.map(rotate),
-      plenums: project.plenums.map(rotate),
+      // I plenum agganciati seguono il titolare nella sincronizzazione: ruotarli
+      // anche qui applicherebbe due volte lo stesso angolo.
+      plenums: project.plenums.map((plenum) =>
+        plenum.attachmentId ? plenum : rotate(plenum),
+      ),
       pillars: project.pillars?.map(rotate),
       hvacSystems: project.hvacSystems.map((s) => ({
         ...s,

@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import type { Project } from "@/schemas/project";
-import { roomTone, roomToneColors } from "@/domain/room-tone";
+import { roomTonePalette } from "@/domain/room-tone";
 import { formatNumber } from "@/utils/format";
 import styles from "./CustomerView.module.css";
 
@@ -66,7 +66,17 @@ export function CustomerPlan({
         },
       ];
     });
-    return { rooms, walls, devices, openings, minX, minY, width, height };
+    return {
+      rooms,
+      colors: roomTonePalette(rooms),
+      walls,
+      devices,
+      openings,
+      minX,
+      minY,
+      width,
+      height,
+    };
   }, [project, floorId]);
   if (!plan) return null;
   const font = Math.max(plan.width, plan.height) / 26;
@@ -81,7 +91,7 @@ export function CustomerPlan({
           <polygon
             key={room.id}
             points={room.polygon.map((p) => `${p.x},${p.y}`).join(" ")}
-            fill={roomToneColors[roomTone(room.name, room.usage)].soft}
+            fill={plan.colors.get(room.id)?.soft}
           />
         ))}
         {plan.walls.map((wall) => (

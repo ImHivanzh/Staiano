@@ -3,9 +3,16 @@ import {
   getAccessConfig,
   getSessionUser,
   isSameOrigin,
+  requestOrigin,
   SESSION_COOKIE,
 } from "@/server/auth";
-import { ArBridgeError, createArHouseLink } from "@/server/ar-bridge";
+import {
+  ArBridgeError,
+  arUrls,
+  createArHouseLink,
+  validateRooms,
+  vrUrl,
+} from "@/server/ar-bridge";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
@@ -41,17 +48,31 @@ export async function POST(request: NextRequest) {
     } catch {
       // etichetta non decodificabile: resta «Casa»
     }
-    const link = await createArHouseLink(label, glb);
-    if (!link.hosts.length)
+    let rooms: unknown = [];
+    const rawRooms = request.headers.get("x-ar-rooms") ?? "";
+    if (rawRooms) {
+      if (rawRooms.length > 40_000)
+        throw new ArBridgeError("Elenco stanze troppo grande.");
+      try {
+        rooms = JSON.parse(decodeURIComponent(rawRooms));
+      } catch {
+        throw new ArBridgeError("Elenco stanze non valido.");
+      }
+    }
+    const link = await createArHouseLink(label, glb, validateRooms(rooms));
+    const origin = requestOrigin(request);
+    const urls = arUrls(link.token, origin, link.port);
+    if (!urls.length)
       throw new ArBridgeError(
         "Nessuna rete locale rilevata: collega il PC alla rete.",
       );
     return NextResponse.json(
       {
-        urls: link.hosts.map(
-          (host) => `http://${host}:${link.port}/ar/${link.token}`,
-        ),
+        urls,
         expiresAt: link.expiresAt,
+        vr: vrUrl(link.token, origin),
+        token: link.token,
+        rooms: link.rooms,
       },
       { headers },
     );

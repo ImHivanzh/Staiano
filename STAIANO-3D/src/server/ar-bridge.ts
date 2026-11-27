@@ -7,6 +7,7 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
+import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { resolve } from "node:path";
 
@@ -20,13 +21,22 @@ export type ArItem = {
   /** Plastico (es. la casa intera): si ingrandisce a pizzico invece di stare a grandezza reale. */
   scalable?: boolean;
 };
+/** Stanza raggiungibile dal visore: coordinate del modello GLB (metri). */
+export type VrRoom = { id: string; name: string; x: number; z: number };
+/** Ultima destinazione inviata al visore; version cresce a ogni comando. */
+export type VrGuide = { version: number; roomId: string | null; label: string };
 export class ArBridgeError extends Error {}
 
-type Link = { expiresAt: number; items: ArItem[] };
+type Link = {
+  expiresAt: number;
+  items: ArItem[];
+  rooms: VrRoom[];
+  guide: VrGuide;
+};
 type State = {
   links: Map<string, Link>;
   server: Server | null;
-  starting: Promise<void> | null;
+  starting: Promise<number> | null;
 };
 
 const MODEL_URL = /^\/models\/[a-z0-9][a-z0-9_/-]*\.glb$/i;
@@ -65,6 +75,31 @@ export function validateItems(value: unknown): ArItem[] {
   });
 }
 
+/** Stanze raggiungibili dal visore: id, nome e centro in coordinate del modello. */
+export function validateRooms(value: unknown): VrRoom[] {
+  if (!Array.isArray(value) || value.length > 200)
+    throw new ArBridgeError("Elenco stanze non valido.");
+  return value.map((raw) => {
+    const room = raw as Partial<VrRoom> | null;
+    if (
+      !room ||
+      typeof room.id !== "string" ||
+      !room.id ||
+      room.id.length > 120 ||
+      typeof room.name !== "string" ||
+      room.name.length > 100 ||
+      typeof room.x !== "number" ||
+      typeof room.z !== "number" ||
+      !Number.isFinite(room.x) ||
+      !Number.isFinite(room.z) ||
+      Math.abs(room.x) > 10_000 ||
+      Math.abs(room.z) > 10_000
+    )
+      throw new ArBridgeError("Stanza non valida.");
+    return { id: room.id, name: room.name, x: room.x, z: room.z };
+  });
+}
+
 /** Indirizzi IPv4 privati della postazione, schede virtuali in fondo. */
 export function lanAddresses(): string[] {
   const found: { address: string; rank: number }[] = [];
@@ -99,6 +134,68 @@ export function isLanAddress(address?: string) {
   );
 }
 
+export function isLoopbackHost(hostname: string) {
+  return /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)$/i.test(hostname);
+}
+
+/**
+ * Link AR: prima l'origine con cui il client sta usando l'app (HTTPS del dominio
+ * interno, porta delle API), poi le reti locali del ponte.
+ */
+export function arUrls(token: string, origin: string | null, port: number) {
+  const urls: string[] = [];
+  const current = origin ? new URL(origin) : null;
+  if (current && !isLoopbackHost(current.hostname))
+    urls.push(`${current.origin}/ar/${token}`);
+  if (port)
+    for (const host of lanAddresses()) {
+      const url = `http://${host}:${port}/ar/${token}`;
+      if (!urls.includes(url)) urls.push(url);
+    }
+  return urls;
+}
+
+/** Pagina VR: stessa origine dell'app; WebXR richiede un contesto sicuro (HTTPS). */
+export function vrUrl(token: string, origin: string | null) {
+  return origin ? `${origin}/vr/${token}` : null;
+}
+
+export function arLinkActive(token: string) {
+  const link = state.links.get(token);
+  return !!link && link.expiresAt > Date.now();
+}
+
+const activeLink = (token: string) => {
+  const link = state.links.get(token);
+  return link && link.expiresAt > Date.now() ? link : null;
+};
+
+/** Dati del visore: etichetta del link ed elenco stanze. */
+export function vrInfo(token: string) {
+  const link = activeLink(token);
+  if (!link) return null;
+  return { label: link.items[0]?.label ?? "Casa", rooms: link.rooms };
+}
+
+/** Ultima destinazione richiesta dal computer (version 0 = nessuna ancora). */
+export function vrGuide(token: string): VrGuide | null {
+  return activeLink(token)?.guide ?? null;
+}
+
+/** Cambia stanza sul visore. null = link scaduto; stanza sconosciuta = errore. */
+export function setVrGuide(token: string, roomId: string): VrGuide | null {
+  const link = activeLink(token);
+  if (!link) return null;
+  const room = link.rooms.find((item) => item.id === roomId);
+  if (!room) throw new ArBridgeError("Stanza non trovata.");
+  link.guide = {
+    version: link.guide.version + 1,
+    roomId: room.id,
+    label: room.name,
+  };
+  return link.guide;
+}
+
 const html = (token: string, link: Link) => {
   const data = JSON.stringify({
     token,
@@ -121,11 +218,12 @@ button,select{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid
 button[aria-pressed=true]{background:#1f5eff;border-color:#1f5eff;color:#fff}
 .ar{position:absolute;right:12px;bottom:12px;background:#1f5eff;color:#fff;border-color:#1f5eff;font-weight:600}
 #variants{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.credit{margin-top:10px;font-size:11px;opacity:.55;letter-spacing:.03em;cursor:default}
 </style>
 <body>
 <header><h1 id="title"></h1><p id="hint"></p></header>
 <model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar">Vedi nella stanza (AR)</button></model-viewer>
-<footer><select id="item" hidden aria-label="Modello"></select><div id="variants"></div><div id="tools" style="margin-top:8px"><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div><p id="left"></p></footer>
+<footer><select id="item" hidden aria-label="Modello"></select><div id="variants"></div><div id="tools" style="margin-top:8px"><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div><p id="left"></p><p class="credit">made by ivanbuonocore.dev</p></footer>
 <script type="module" src="/ar/${token}/mv.js"></script>
 <script type="module">
 const D=${data},$=id=>document.getElementById(id),mv=$("mv");
@@ -176,6 +274,37 @@ const headers = (type: string) => ({
   "Referrer-Policy": "no-referrer",
 });
 
+/**
+ * Pagina e file del link. Usato sia dal ponte sia dalla rotta /ar dell'app,
+ * così telefono e Quest lavorano sulla stessa origine delle API.
+ */
+export async function arResponse(
+  token: string,
+  parts: string[],
+): Promise<{ body: Buffer | string; type: string } | null> {
+  const link = state.links.get(token);
+  if (!link || link.expiresAt <= Date.now()) return null;
+  if (!parts.length)
+    return { body: html(token, link), type: "text/html; charset=utf-8" };
+  const file = parts.length === 1 ? FILES[parts[0]] : undefined;
+  let path = file?.[0];
+  let type = file?.[1];
+  if (parts[0] === "m" && parts.length === 3) {
+    const variant =
+      link.items[Number(parts[1])]?.variants[
+        Number(parts[2].replace(/\.glb$/, ""))
+      ];
+    if (variant?.glb) return { body: variant.glb, type: "model/gltf-binary" };
+    if (variant) [path, type] = [variant.url.slice(1), "model/gltf-binary"];
+  }
+  if (!path || !type) return null;
+  try {
+    return { body: await readFile(publicFile(path)), type };
+  } catch {
+    return null;
+  }
+}
+
 async function handle(request: IncomingMessage, response: ServerResponse) {
   const fail = (status: number, text: string) => {
     response.writeHead(status, headers("text/plain; charset=utf-8")).end(text);
@@ -186,40 +315,18 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const parts = new URL(request.url ?? "/", "http://ponte").pathname
     .split("/")
     .filter(Boolean);
-  const link = parts[0] === "ar" ? state.links.get(parts[1] ?? "") : undefined;
-  if (!link || link.expiresAt <= Date.now()) return fail(404, "Link scaduto.");
-  const rest = parts.slice(2);
-  if (!rest.length)
-    return void response
-      .writeHead(200, headers("text/html; charset=utf-8"))
-      .end(html(parts[1], link));
-  const file = rest.length === 1 ? FILES[rest[0]] : undefined;
-  let path = file?.[0];
-  let type = file?.[1];
-  if (rest[0] === "m" && rest.length === 3) {
-    const variant =
-      link.items[Number(rest[1])]?.variants[
-        Number(rest[2].replace(/\.glb$/, ""))
-      ];
-    if (variant?.glb)
-      return void response
-        .writeHead(200, headers("model/gltf-binary"))
-        .end(variant.glb);
-    if (variant) [path, type] = [variant.url.slice(1), "model/gltf-binary"];
-  }
-  if (!path || !type) return fail(404, "Non trovato.");
-  try {
-    response
-      .writeHead(200, headers(type))
-      .end(await readFile(publicFile(path)));
-  } catch {
-    if (!response.headersSent) fail(404, "Non trovato.");
-  }
+  if (parts[0] !== "ar") return fail(404, "Non trovato.");
+  const found = await arResponse(parts[1] ?? "", parts.slice(2)).catch(
+    () => null,
+  );
+  if (!found) return fail(404, "Non trovato.");
+  response.writeHead(200, headers(found.type)).end(found.body);
 }
 
-function listen(): Promise<void> {
-  if (state.server?.listening) return Promise.resolve();
-  state.starting ??= new Promise<void>((done, reject) => {
+function listen(): Promise<number> {
+  if (state.server?.listening)
+    return Promise.resolve((state.server.address() as AddressInfo).port);
+  const starting = (state.starting ??= new Promise<number>((done, reject) => {
     const server = createServer((request, response) => {
       handle(request, response).catch(() => {
         if (!response.headersSent) response.writeHead(500).end();
@@ -239,20 +346,22 @@ function listen(): Promise<void> {
     server.listen(port, "0.0.0.0", () => {
       state.server = server;
       state.starting = null;
-      done();
+      done((server.address() as AddressInfo).port);
     });
-  });
-  return state.starting;
+  }));
+  return starting;
 }
 
 /** Casa intera esportata dal browser: il GLB vive solo in memoria, per la durata del link. */
 export async function createArHouseLink(
   label: string,
   glb: Buffer,
+  rooms: unknown = [],
   ttlMs = AR_TTL_MS,
 ) {
   if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
     throw new ArBridgeError("Modello 3D della casa non valido.");
+  const checked = validateRooms(rooms);
   return register(
     [
       {
@@ -262,6 +371,7 @@ export async function createArHouseLink(
       },
     ],
     ttlMs,
+    checked,
   );
 }
 
@@ -269,11 +379,22 @@ export async function createArLink(items: unknown, ttlMs = AR_TTL_MS) {
   return register(validateItems(items), ttlMs);
 }
 
-async function register(checked: ArItem[], ttlMs: number) {
-  await listen();
+async function register(
+  checked: ArItem[],
+  ttlMs: number,
+  rooms: VrRoom[] = [],
+) {
+  // La porta del ponte è solo un'alternativa: se è occupata o bloccata, il link
+  // resta valido sull'origine dell'app (vedi arUrls).
+  const port = await listen().catch(() => 0);
   const token = randomBytes(24).toString("base64url");
   const expiresAt = Date.now() + ttlMs;
-  state.links.set(token, { expiresAt, items: checked });
+  state.links.set(token, {
+    expiresAt,
+    items: checked,
+    rooms,
+    guide: { version: 0, roomId: null, label: "" },
+  });
   setTimeout(() => {
     state.links.delete(token);
     if (!state.links.size) {
@@ -282,7 +403,5 @@ async function register(checked: ArItem[], ttlMs: number) {
       state.server = null;
     }
   }, ttlMs).unref();
-  const address = state.server?.address();
-  const port = typeof address === "object" && address ? address.port : 0;
-  return { token, expiresAt, port, hosts: lanAddresses() };
+  return { token, expiresAt, port, rooms };
 }

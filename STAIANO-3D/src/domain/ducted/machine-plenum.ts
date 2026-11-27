@@ -112,6 +112,8 @@ export function machinePlenumGeometry(
   returnConnection?: ManualDuctedMachine["returnConnection"],
   /** Ripresa: scatola sul solo raccordo dichiarato se le griglie non quotano gli stacchi. */
   allowBareInlet = false,
+  /** Faccia chiesta per ogni stacco (indice = numero stacco): comanda l'impacchettamento. */
+  requestedSides?: readonly ("front" | "left" | "right" | undefined)[],
 ): MachinePlenumGeometry {
   const settings = { ...DEFAULT_MACHINE_PLENUM_DESIGN, ...override };
   const returnDeclared = manual?.returnConnection ?? returnConnection;
@@ -224,9 +226,25 @@ export function machinePlenumGeometry(
     );
   const edge = settings.edgeClearanceMm,
     gap = settings.portClearanceMm;
+  // Facce chieste dall'operatore: gli stacchi laterali vanno in colonna lungo la
+  // profondità, quelli frontali restano a file (con overflow se non entrano).
+  const explicitSides =
+    requestedSides?.some((side) => side !== undefined) ?? false;
+  const wantedSide = (port: { number: number }) =>
+    explicitSides ? requestedSides![port.number - 1] : undefined;
+  const frontPorts = valid.filter((port) => {
+    const side = wantedSide(port);
+    return side !== "left" && side !== "right";
+  });
+  const frontRowWidth =
+    frontPorts.reduce((sum, p) => sum + p.diameterMm, 0) +
+    gap * Math.max(0, frontPorts.length - 1) +
+    edge * 2;
   const minimumWidth = Math.max(
     inlet.connectionWidthMm,
     Math.max(...valid.map((p) => p.diameterMm)) + edge * 2,
+    // Una faccia scelta dall'operatore allarga il corpo quanto serve alla fila.
+    explicitSides && settings.faceWidthMm === null ? frontRowWidth : 0,
   );
   if (settings.faceWidthMm !== null && settings.faceWidthMm < minimumWidth) {
     result.issues.push(
@@ -243,9 +261,15 @@ export function machinePlenumGeometry(
   // Pack actual unequal diameters; changing count never silently changes a diameter.
   const rows: (typeof valid)[] = [];
   // Default: one front row as wide as the machine, overflow alternates right/left
-  // sides. A face width chosen by the operator keeps the stacked rows.
+  // sides. A face width chosen by the operator keeps the stacked rows. A face
+  // requested per port wins: side stacchi run in a column along the box depth.
   const sides: Record<"right" | "left", typeof valid> = { right: [], left: [] };
   for (const port of valid) {
+    const wanted = wantedSide(port);
+    if (wanted === "left" || wanted === "right") {
+      sides[wanted].push(port);
+      continue;
+    }
     const row = rows.at(-1);
     if (settings.faceWidthMm === null && row && !fits(row, port.diameterMm)) {
       const overflow = sides.right.length + sides.left.length;
@@ -259,7 +283,9 @@ export function machinePlenumGeometry(
     edge * 2;
   const heights = rows.map((row) => Math.max(...row.map((p) => p.diameterMm)));
   const requiredHeight =
-    heights.reduce((a, b) => a + b, 0) + gap * (rows.length - 1) + edge * 2;
+    heights.reduce((a, b) => a + b, 0) +
+    gap * Math.max(0, rows.length - 1) +
+    edge * 2;
   const height = roundUp10(
     Math.max(
       inlet.connectionHeightMm,
@@ -282,27 +308,47 @@ export function machinePlenumGeometry(
     ),
   );
   const packedHeight = requiredHeight - edge * 2;
+  // Su una faccia grande i collari non restano ammassati al centro: si
+  // distribuiscono sulla parte utile (lato meno i margini) con passo uniforme,
+  // mai sotto la distanza minima fra i diametri.
+  const spread = (sizes: readonly number[], span: number) => {
+    if (sizes.length < 2) return [0];
+    const occupied = sizes.reduce((sum, size) => sum + size, 0);
+    const step = Math.max(gap, (span - occupied) / (sizes.length - 1));
+    const centers: number[] = [];
+    let edgePos = -span / 2;
+    for (const size of sizes) {
+      centers.push(edgePos + size / 2);
+      edgePos += size + step;
+    }
+    return centers;
+  };
   let top = packedHeight / 2;
   rows.forEach((row, index) => {
-    const rowWidth =
-      row.reduce((sum, p) => sum + p.diameterMm, 0) + gap * (row.length - 1);
-    let left = -rowWidth / 2;
+    const centers = spread(
+      row.map((port) => port.diameterMm),
+      width - edge * 2,
+    );
     const y = top - heights[index] / 2;
-    for (const port of row) {
+    row.forEach((port, position) => {
       result.ports.push({
         ...port,
         collarLengthMm: settings.collarLengthMm,
-        centerMm: [left + port.diameterMm / 2, y, transition + depth],
+        centerMm: [centers[position], y, transition + depth],
       });
-      left += port.diameterMm + gap;
-    }
+    });
     top -= heights[index] + gap;
   });
   for (const face of ["right", "left"] as const) {
     const column = sides[face];
-    // Side collars sit at mid height, spread along the box from the front back.
-    let z = transition + depth / 2 + (columnLength(column) - edge * 2) / 2;
-    for (const port of column) {
+    // Stessi margini dal bordo anteriore e posteriore della scatola, a metà altezza.
+    const span = depth - edge * 2;
+    const centers = spread(
+      column.map((port) => port.diameterMm),
+      span,
+    );
+    const middle = transition + depth / 2;
+    column.forEach((port, position) => {
       result.ports.push({
         ...port,
         face,
@@ -310,11 +356,10 @@ export function machinePlenumGeometry(
         centerMm: [
           ((face === "right" ? 1 : -1) * width) / 2,
           0,
-          z - port.diameterMm / 2,
+          middle - centers[position],
         ],
       });
-      z -= port.diameterMm + gap;
-    }
+    });
   }
   result.ports.sort((a, b) => a.number - b.number);
   result.bodyWidthMm = width;
@@ -322,7 +367,8 @@ export function machinePlenumGeometry(
   result.transitionDepthMm = transition;
   result.boxDepthMm = depth;
   result.totalDepthMm = transition + depth + settings.collarLengthMm;
-  result.rows = rows.length;
+  // Tutti gli stacchi laterali: la fila frontale non c'è, ma il corpo resta uno.
+  result.rows = Math.max(1, rows.length);
   if (inlet.dimensionBasis === "flangeMountingSpan")
     result.issues.push(
       "Daikin: raccordo sulle quote di flangia; altezza netta della luce da confermare sul componente.",

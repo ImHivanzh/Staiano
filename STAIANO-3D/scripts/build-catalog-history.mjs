@@ -23,6 +23,12 @@ export async function buildCatalogHistory(root = process.cwd()) {
     );
     const entries = Object.create(null);
     for (const [version, value] of Object.entries(archive)) {
+      // Una revisione storica deve contenere la propria versione: altrimenti un
+      // progetto salvato non può ricaricarla ("revisione non coerente").
+      if (value?.version !== version)
+        throw new Error(
+          `${file}: la revisione ${version} contiene la versione ${value?.version}`,
+        );
       const text = JSON.stringify(value);
       const sha256 = createHash("sha256").update(text).digest("hex");
       const name = `${sha256}.json`;

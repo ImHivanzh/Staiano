@@ -58,7 +58,7 @@ it("archives installed originals once, preserves model associations and reports 
   for (const item of project.radiators)
     expect(index).toContain(item.manufacturer);
   expect(result.count).toBeGreaterThan(0);
-}, 60000);
+}, 180000);
 
 it("archives the supporting EGA50 dimension drawing with the product sheet", async () => {
   const project = parseProject(

@@ -3,6 +3,7 @@ import { unzipSync, strFromU8 } from "three/addons/libs/fflate.module.js";
 import { dossierFixture } from "@/services/pdf/fixture";
 import { buildDossier } from "@/services/pdf/dossier";
 import { materialsEasyfattXlsx, materialsEasyfattXml } from "./materials-easyfatt";
+import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { calculateEcoclimaBom } from "@/domain/air-terminals/commercial-bom";
@@ -23,17 +24,63 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   // Le righe vuote che separano stanze e categorie non portano il testo «null».
   expect(xml).not.toContain("<Description>null</Description>");
   expect(xml).toContain("<Row><Description></Description></Row>");
-  // Unità di misura abbreviata e, senza mappatura, codice fornitore al posto del codice vuoto.
+  // Unità di misura abbreviata; senza mappatura il codice fornitore non diventa il codice articolo.
   expect(xml).toContain("<Um>pz</Um>");
   expect(xml).not.toContain("<Um>pezzi</Um>");
   const unmapped = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
-  expect(unmapped).toMatch(/<Row><Code>[^<]+<\/Code><SupplierCode>/);
+  expect(unmapped).not.toContain("<Code>");
+  expect(unmapped).toContain("<SupplierCode>");
+  // L'unità sta nella colonna Umb, non nella descrizione: in Danea non deve
+  // comparire il vecchio refuso «; PEZZI» dentro la descrizione.
+  expect(unmapped).not.toMatch(/;\s*PEZZI\b/i);
+  expect(unmapped).not.toMatch(/<Description>[^<]*;\s*PEZZI/i);
   expect(() => materialsEasyfattXml(project, {}, " ", "2026-10-27")).toThrow();
   // Con il codice cliente il nome non serve e non viene scritto: Easyfatt usa l'anagrafica esistente.
   const coded = materialsEasyfattXml(project, {}, "", "2026-10-27", "125");
   expect(coded).toContain("<CustomerCode>125</CustomerCode>");
   expect(coded).not.toContain("<CustomerName>");
   expect(materialsEasyfattXml(project, {}, "Rossi", "2026-10-27", "125")).not.toContain("<CustomerName>");
+});
+
+it("writes the mapped Easyfatt article code in <Code> and keeps the supplier code separate", () => {
+  const project = dossierFixture();
+  const row = buildDossier(project).materials.find((item) => item.sku)!;
+  const xml = materialsEasyfattXml(
+    project,
+    {
+      [easyfattArticleKey(row)]: {
+        code: "X",
+        supplierCode: "FOR-X",
+        multiplier: 1,
+        quantity: "pieces",
+      },
+    },
+    "Rossi",
+    "2026-10-27",
+  );
+  // La riga dell'articolo è una sola e porta il codice gestionale, non quello fornitore.
+  const exported = [...xml.matchAll(/<Row>(.*?)<\/Row>/g)]
+    .map((entry) => entry[1])
+    .filter((entry) => entry.includes("<SupplierCode>FOR-X</SupplierCode>"));
+  expect(exported).toHaveLength(1);
+  expect(exported[0]).toContain("<Code>X</Code>");
+  expect(xml).not.toContain("<Code>FOR-X</Code>");
+  // Le righe senza mappatura restano senza <Code>: Danea non le collega a un articolo.
+  const unmapped = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
+  expect(unmapped).not.toContain("<Code>");
+});
+
+it("never turns a catalogue supplier code into the Easyfatt article code", () => {
+  const project = dossierFixture();
+  const dossier = buildDossier(project);
+  const coded = [...dossier.materials, ...dossier.accessories].filter(
+    (row) => row.sku || row.supplierCode,
+  );
+  expect(coded.length).toBeGreaterThan(0);
+  const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
+  expect(xml).not.toContain("<Code>");
+  for (const row of coded)
+    expect(xml).toContain(`<SupplierCode>${row.sku ?? row.supplierCode}</SupplierCode>`);
 });
 
 it("reuses catalogue supplier codes, writes uppercase articles and names the project for the operator", () => {
@@ -232,4 +279,210 @@ it("usa prezzi e descrizioni quotati a mano nell'export Danea", () => {
   );
   expect(xml).toContain("<Description>VOCE QUOTATA A MANO</Description>");
   expect(xml).toContain("<Price>123.45</Price>");
+});
+
+const rowOf = (xml: string, needle: string) =>
+  [...xml.matchAll(/<Row>(.*?)<\/Row>/g)]
+    .map((entry) => entry[1])
+    .filter((entry) => entry.includes(needle));
+
+it("scrive il prezzo quotato in centesimi come euro a due decimali esatti", () => {
+  const project = dossierFixture();
+  const row = buildDossier(project).materials.find((item) => item.sku)!;
+  const xml = materialsEasyfattXml(
+    { ...project, quoteLines: [{ key: row.mappingKey, unitPriceCents: 1234 }] },
+    {},
+    "Rossi",
+    "2026-10-27",
+  );
+  expect(xml).toContain("<Price>12.34</Price>");
+  // Niente code binarie tipo 12.3399999999999998579.
+  for (const [, value] of xml.matchAll(/<Price>([^<]*)<\/Price>/g))
+    expect(value).toMatch(/^\d+(\.\d{1,2})?$/);
+});
+
+it("porta nel XML il prezzo di listino Ecoclima per SKU, in euro a due decimali", () => {
+  const project = dossierFixture();
+  const family = airTerminalCatalog.families.find((item) => item.familyCode === "EGA6")!;
+  const variant = family.variants.find((item) => item.widthMm === 600 && item.heightMm === 600)!;
+  const next = addOperatorTerminal(project, {
+    roomId: project.rooms[0].id,
+    systemId: project.hvacSystems[0].id,
+    familyCode: family.familyCode,
+    variantId: variant.id,
+    operatingPointIndex: 0,
+    use: "return",
+    mounting: "ceiling",
+    lengthMm: 600,
+  });
+  const terminal = next.airTerminals.at(-1)!;
+  const line = calculateEcoclimaBom(next).lines.find(
+    (entry) => entry.kind === "terminal" && entry.terminalIds.includes(terminal.id),
+  )!;
+  expect(line.sku).toBeTruthy();
+  expect(line.unitPriceCents).not.toBeNull();
+  const xml = materialsEasyfattXml(next, {}, "Rossi", "2026-10-27");
+  const rows = rowOf(xml, `<SupplierCode>${line.sku}</SupplierCode>`);
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows[0]).toContain(
+    `<Price>${(line.unitPriceCents! / 100).toFixed(2)}</Price>`,
+  );
+  for (const [, value] of xml.matchAll(/<Price>([^<]*)<\/Price>/g))
+    expect(value).toMatch(/^\d+(\.\d{1,2})?$/);
+});
+
+it("moltiplica la quantità per il multiplier senza toccare il prezzo quotato", () => {
+  const project = dossierFixture();
+  const row = buildDossier(project).materials.find((item) => item.sku)!;
+  const xml = materialsEasyfattXml(
+    {
+      ...project,
+      quoteLines: [{ key: row.mappingKey, unitPriceCents: 1234 }],
+    },
+    {
+      [easyfattArticleKey(row)]: {
+        code: "INT-1",
+        supplierCode: "FOR-1",
+        multiplier: 2,
+        quantity: "material",
+      },
+    },
+    "Rossi",
+    "2026-10-27",
+  );
+  const exported = rowOf(xml, "<Code>INT-1</Code>");
+  expect(exported).toHaveLength(1);
+  const plain = rowOf(
+    materialsEasyfattXml(project, {}, "Rossi", "2026-10-27"),
+    `<SupplierCode>${row.sku}</SupplierCode>`,
+  )[0];
+  const plainQty = Number(/<Qty>([^<]+)<\/Qty>/.exec(plain)![1]);
+  expect(plainQty).toBeGreaterThan(0);
+  expect(exported[0]).toContain(`<Qty>${plainQty * 2}</Qty>`);
+  expect(exported[0]).toContain("<Price>12.34</Price>");
+  expect(exported[0]).toContain("<SupplierCode>FOR-1</SupplierCode>");
+});
+
+it("scrive <Price>0</Price> per un prezzo quotato a zero e omette <Price> se manca", () => {
+  const project = dossierFixture();
+  const row = buildDossier(project).materials.find((item) => item.sku)!;
+  const zero = materialsEasyfattXml(
+    { ...project, quoteLines: [{ key: row.mappingKey, unitPriceCents: 0 }] },
+    {},
+    "Rossi",
+    "2026-10-27",
+  );
+  expect(zero).toContain("<Price>0</Price>");
+  // Senza quotazione né listino il prezzo non si inventa: lo recupera EasyFatt.
+  const plain = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
+  const radiatorRows = rowOf(plain, "CORDIVARI");
+  expect(radiatorRows.length).toBeGreaterThan(0);
+  for (const entry of radiatorRows) expect(entry).not.toContain("<Price>");
+  // Le righe con listino Ecoclima restano invece prezzate.
+  expect(plain).toContain("<Price>");
+});
+
+it("con una mappatura EasyFatt non esporta il prezzo ma tiene codice articolo e fornitore", () => {
+  const project = dossierFixture();
+  const family = airTerminalCatalog.families.find((item) => item.familyCode === "EGA6")!;
+  const variant = family.variants.find((item) => item.widthMm === 600 && item.heightMm === 600)!;
+  const next = addOperatorTerminal(project, {
+    roomId: project.rooms[0].id,
+    systemId: project.hvacSystems[0].id,
+    familyCode: family.familyCode,
+    variantId: variant.id,
+    operatingPointIndex: 0,
+    use: "return",
+    mounting: "ceiling",
+    lengthMm: 600,
+  });
+  const terminal = next.airTerminals.at(-1)!;
+  const line = calculateEcoclimaBom(next).lines.find(
+    (entry) => entry.kind === "terminal" && entry.terminalIds.includes(terminal.id),
+  )!;
+  expect(line.unitPriceCents).not.toBeNull();
+  const xml = materialsEasyfattXml(
+    next,
+    {
+      [`ecoclima:${line.sku}`]: {
+        code: "INT-9",
+        supplierCode: "SUP-9",
+        multiplier: 1,
+        quantity: "pieces",
+      },
+    },
+    "Rossi",
+    "2026-10-27",
+  );
+  const mapped = rowOf(xml, "<Code>INT-9</Code>");
+  expect(mapped.length).toBeGreaterThan(0);
+  expect(mapped[0]).toContain("<SupplierCode>SUP-9</SupplierCode>");
+  expect(mapped[0]).not.toContain("<Price>");
+});
+
+it("scrive quantità frazionarie col punto, senza rumore binario né zeri inutili", () => {
+  const project = dossierFixture();
+  const radiator = project.radiators[0];
+  const row = buildDossier(project).materials.find(
+    (item) => item.mappingKey === `rad:${radiator.productId}`,
+  )!;
+  const mapping = {
+    [row.mappingKey]: {
+      code: "RAD-1",
+      multiplier: 2.5,
+      quantity: "pieces" as const,
+    },
+  };
+  const half = rowOf(materialsEasyfattXml(project, mapping, "Rossi", "2026-10-27"), "<Code>RAD-1</Code>")[0];
+  expect(half).toContain("<Qty>2.5</Qty>");
+  const thousandths = rowOf(
+    materialsEasyfattXml(
+      project,
+      { [row.mappingKey]: { ...mapping[row.mappingKey], multiplier: 2.375 } },
+      "Rossi",
+      "2026-10-27",
+    ),
+    "<Code>RAD-1</Code>",
+  )[0];
+  expect(thousandths).toContain("<Qty>2.375</Qty>");
+  // Tre pezzi × 1.1 in floating point fa 3.3000000000000003: Danea deve leggere 3.3.
+  const three = { ...project, radiators: [...project.radiators, { ...radiator, id: "rad-2" }, { ...radiator, id: "rad-3" }] };
+  const noisy = rowOf(
+    materialsEasyfattXml(
+      three,
+      { [row.mappingKey]: { ...mapping[row.mappingKey], multiplier: 1.1 } },
+      "Rossi",
+      "2026-10-27",
+    ),
+    "<Code>RAD-1</Code>",
+  )[0];
+  expect(noisy).toContain("<Qty>3.3</Qty>");
+  expect(noisy).not.toMatch(/3\.3000000000000/);
+  // Le stesse celle alimentano l'XLSX: anche lì niente rumore binario.
+  const sheet = strFromU8(
+    unzipSync(
+      materialsEasyfattXlsx(three, {
+        [row.mappingKey]: { ...mapping[row.mappingKey], multiplier: 1.1 },
+      }),
+    )["xl/worksheets/sheet1.xml"],
+  );
+  expect(sheet).toContain("<v>3.3</v>");
+  expect(sheet).not.toContain("3.3000000000000003");
+});
+
+it("non scrive mai <Price> o <Qty> in notazione scientifica", () => {
+  const project = dossierFixture();
+  const row = buildDossier(project).materials.find((item) => item.sku)!;
+  const xml = materialsEasyfattXml(
+    { ...project, quoteLines: [{ key: row.mappingKey, unitPriceCents: 1234 }] },
+    {},
+    "Rossi",
+    "2026-10-27",
+  );
+  for (const [, value] of xml.matchAll(/<Price>([^<]*)<\/Price>/g))
+    expect(value).not.toMatch(/e[+-]/i);
+  for (const [, value] of xml.matchAll(/<Qty>([^<]*)<\/Qty>/g)) {
+    expect(value).not.toMatch(/e[+-]/i);
+    expect(value).toMatch(/^\d+(\.\d{1,3})?$/);
+  }
 });

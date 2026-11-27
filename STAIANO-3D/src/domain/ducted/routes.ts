@@ -710,12 +710,15 @@ function flexibleConnectionRoute(
   const attempt = (voidPartitions: boolean) =>
     flexibleRouteTier(project, systemId, terminal, start, end, diameterMm, targetPortIndex, flexibleProductId, prior, voidPartitions, excludeDuctId, allowLoops);
   const strict = attempt(false);
-  // Un percorso libero da corpi ma a contatto con altri tubi non si cambia scavalcando i muri.
-  if (strict.clean || strict.bodyClear) return strict.points;
+  if (strict.clean) return strict.points;
+  // Un percorso libero da corpi ma a contatto con altri tubi non è la fine:
+  // con la quota libera (A* fra i tubi già tracciati) può esistere un percorso
+  // pulito appena più lungo, invece di un cappio o di un incrocio.
   const relaxed = attempt(true);
-  // Anche il ripiego in quota libero da corpi (ma a contatto con un tubo) è
-  // meglio del percorso stretto che attraversa un muro o un controsoffitto.
-  return relaxed.clean || relaxed.bodyClear ? relaxed.points : strict.points;
+  if (relaxed.clean) return relaxed.points;
+  // Se nessuno dei due è pulito resta il percorso stretto senza corpi: non si
+  // scavalcano i muri soltanto per evitare un tubo.
+  return strict.bodyClear ? strict.points : relaxed.bodyClear ? relaxed.points : strict.points;
 }
 
 function flexibleRouteTier(
@@ -732,7 +735,56 @@ function flexibleRouteTier(
   excludeDuctId?: string,
   allowLoops = false,
 ): { points: RoutePoint[]; clean: boolean; bodyClear: boolean } {
+  // Plenum a parete senza intercapedine: resta dietro il muro e il flessibile
+  // non può attraversarlo. Prima la geometria mancante mascherava il caso con
+  // un percorso vuoto; ora il percorso non esiste finché non si dichiara il
+  // cartongesso (o si sposta il plenum dalla parte della stanza).
+  if (terminal.mounting === "wall") {
+    const wall = project.walls.find(
+      (item) => item.id === terminal.wallId && item.floorId === terminal.floorId,
+    );
+    const body = terminalPlenum(project, terminal);
+    if (wall && body && !wallCavityGeometry(project, terminal)) {
+      const dx = wall.end.x - wall.start.x,
+        dy = wall.end.y - wall.start.y,
+        length = Math.hypot(dx, dy);
+      if (length > 1e-6) {
+        const nx = -dy / length,
+          ny = dx / length,
+          mid = {
+            x: (wall.start.x + wall.end.x) / 2,
+            y: (wall.start.y + wall.end.y) / 2,
+          },
+          side = Math.sign(
+            (terminal.position.x - mid.x) * nx +
+              (terminal.position.y - mid.y) * ny,
+          );
+        if (side) {
+          // Distanza dal filo del muro verso la stanza: se il centro del
+          // plenum è dentro o oltre il muro, senza intercapedine non c'è varco.
+          const towardRoom = { x: nx * side, y: ny * side },
+            plenumDistance =
+              (body.position.x - mid.x) * towardRoom.x +
+              (body.position.y - mid.y) * towardRoom.y,
+            // Uno stacco superiore/inferiore si raggiunge dal vuoto, senza
+            // attraversare il muro: solo gli stacchi orizzontali lo richiedono.
+            portSide = plenumConnectionSide(project, body, targetPortIndex);
+          if (
+            portSide !== "top" &&
+            portSide !== "bottom" &&
+            plenumDistance < wall.thickness / 2 - 0.02
+          )
+            return { points: [], clean: false, bodyClear: false };
+        }
+      }
+    }
+  }
   let fallback: { points: RoutePoint[]; length: number; cost: number } | undefined;
+  // Percorso a V scartato: si usa solo se nessun'altra traccia esiste, per non
+  // lasciare il tubo senza percorso.
+  let hairpinFallback:
+    | { points: RoutePoint[]; length: number; cost: number }
+    | undefined;
   // Corpo sfiorato ma nessun altro tubo incrociato: meglio del percorso più corto.
   let fallbackHoseFree:
     | { points: RoutePoint[]; length: number; cost: number }
@@ -804,11 +856,37 @@ function flexibleRouteTier(
     // ogni stanza che lo contiene e sotto il solaio. Anche la stanza della
     // bocchetta, di qualunque tipo: mandata e ripresa corrono nel vuoto e
     // scendono solo sul collare. Il margine tiene la discesa lontana dal pannello.
+    const ringDistance = (point: Point, polygon: Point[]) =>
+      Math.min(
+        ...polygon.map((a, index) => {
+          const b = polygon[(index + 1) % polygon.length],
+            dx = b.x - a.x,
+            dy = b.y - a.y,
+            length2 = dx * dx + dy * dy,
+            t = length2
+              ? Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2,
+                  ),
+                )
+              : 0;
+          return Math.hypot(a.x + dx * t - point.x, a.y + dy * t - point.y);
+        }),
+      );
     const spanAt = (point: Point): [number, number] => {
       let low = -Infinity,
         high = Infinity;
       const here = floorRooms.filter((room) => pointInPolygon(point, room.polygon));
-      for (const room of here.length ? here : floorRooms.filter((room) => room.id === terminal.roomId)) {
+      // Nel vuoto del muro il punto può non stare in nessun poligono: valgono le
+      // stanze vicine, così la quota rispetta anche il controsoffitto più basso.
+      const near = here.length
+        ? here
+        : floorRooms.filter(
+            (room) => ringDistance(point, room.polygon) < 0.45,
+          );
+      for (const room of near.length ? near : floorRooms.filter((room) => room.id === terminal.roomId)) {
         const roof = roofHeightAt(project, room, point);
         const ceiling = room.ceilingHeightM ?? -Infinity;
         const margin = Math.min(0.02, Math.max(0.002, (roof - ceiling - 2 * hoseRadius) / 2));
@@ -819,7 +897,11 @@ function flexibleRouteTier(
     };
     const inVoid = (elevation: number, point: Point) => {
       const [low, high] = spanAt(point);
-      return low <= high ? Math.min(high, Math.max(low, elevation)) : elevation;
+      // Nel muro fra due stanze con controsoffitti diversi l'intervallo può
+      // essere vuoto: resta alto, sopra il controsoffitto più alto, e scende
+      // appena entrato nella stanza bassa invece di tagliare il pannello.
+      if (low <= high) return Math.min(high, Math.max(low, elevation));
+      return Number.isFinite(low) ? low : elevation;
     };
     // Gli stacchi dall'alto o dal basso restano verticali; quelli laterali si alzano nel vuoto.
     const leadInVoid = (point: RoutePoint, side: PlenumConnectionSide): RoutePoint =>
@@ -883,6 +965,31 @@ function flexibleRouteTier(
     // Cappio finale attorno a una fascia: può essere l'unico percorso pulito,
     // ma non deve mai essere un ripiego in collisione.
     const cleanTurn: typeof candidates = [];
+    /**
+     * Un flessibile non può tornare indietro a V: un'inversione a gomito è
+     * sempre un errore di traccia, non una piega. Restano ammesse solo le
+     * inversioni sul collare, dove il tubo gira attorno al corpo del plenum.
+     */
+    const hairpin = (points: RoutePoint[], from: Point, to: Point) => {
+      for (let i = 1; i < points.length - 1; i++) {
+        const a = points[i - 1],
+          b = points[i],
+          c = points[i + 1];
+        const ux = b.x - a.x,
+          uy = b.y - a.y,
+          vx = c.x - b.x,
+          vy = c.y - b.y,
+          lu = Math.hypot(ux, uy),
+          lv = Math.hypot(vx, vy);
+        if (lu < 0.06 || lv < 0.06) continue;
+        if ((ux * vx + uy * vy) / (lu * lv) >= -0.72) continue;
+        const collar =
+          Math.hypot(b.x - from.x, b.y - from.y) < hoseRadius + 0.35 ||
+          Math.hypot(b.x - to.x, b.y - to.y) < hoseRadius + 0.35;
+        if (!collar) return true;
+      }
+      return false;
+    };
     const planTurns = (plan: Point[]) => {
       let turns = 0;
       for (let i = 1; i < plan.length - 1; i++) {
@@ -911,6 +1018,11 @@ function flexibleRouteTier(
       if (!rounded) return;
       const length = rounded.curve.getLength();
       const cost = length + planTurns(fullPlan) * 0.45;
+      if (hairpin(points, from, to)) {
+        if (!hairpinFallback || cost < hairpinFallback.cost)
+          hairpinFallback = { points, length, cost };
+        return;
+      }
       if (clean.length && cost >= clean[0].cost) return;
       const samples = rounded.curve.getSpacedPoints(
         Math.max(24, Math.ceil(length / 0.05)),
@@ -1104,6 +1216,8 @@ function flexibleRouteTier(
           profiles.map((kind) => ({ route: item, profile: kind })),
         )) {
           if (route.length < 2) continue;
+          // Punti fitti: la quota cambia dove cambia la stanza, non a metà rampa.
+          const shaped = densifyPlan(route);
           const points = withoutRepeats([
             start,
             leadInVoid(from, sourceSide),
@@ -1113,20 +1227,21 @@ function flexibleRouteTier(
               sourceOffset,
             ),
             ...(profile === "late"
-              ? lateDescent(route)
+              ? lateDescent(shaped)
               : profile.startsWith("rest:")
-                ? route.map((point) => ({
+                ? shaped.map((point) => ({
                     ...point,
                     elevationM: inVoid(
                       Math.max(Number(profile.slice(5)), from.elevationM),
                       point,
                     ),
                   }))
-                : route.map((point, i) => ({
+                : shaped.map((point, i) => ({
                   ...point,
                   elevationM: inVoid(
                     from.elevationM +
-                      ((to.elevationM - from.elevationM) * i) / (route.length - 1),
+                      ((to.elevationM - from.elevationM) * i) /
+                        Math.max(1, shaped.length - 1),
                     point,
                   ),
                 }))),
@@ -1141,7 +1256,7 @@ function flexibleRouteTier(
     // Il ripiego in quota serve soprattutto quando il vuoto sopra i muri
     // divisori è unico (tier rilassato): nel tier stretto i muri a tutta altezza
     // lo renderebbero quasi sempre inutile e costoso.
-    if (!clean.length && voidPartitions) {
+    if (voidPartitions && (prior.length || !clean.length)) {
       // Ultima variante: percorso che usa anche la quota, salendo sopra la
       // trave o scendendo sotto l'ostacolo invece di attraversarlo in pianta.
       // Corsie parallele: con altri tubi già tracciati il ramo può correre
@@ -1224,7 +1339,7 @@ function flexibleRouteTier(
     if (best && (!fallback || best.cost < fallback.cost)) fallback = best;
   }
   // Senza un percorso pulito: prima si evitano gli incroci fra tubi, poi i corpi.
-  const chosen = fallbackHoseFree ?? hoseTouching ?? fallback;
+  const chosen = fallbackHoseFree ?? hoseTouching ?? fallback ?? hairpinFallback;
   return {
     points: chosen?.points ?? [],
     clean: false,
@@ -1232,6 +1347,28 @@ function flexibleRouteTier(
   };
 }
 
+/**
+ * Fitta la traccia in pianta: le quote si decidono punto per punto, quindi una
+ * rampa lunga deve avere punti anche a metà tratta per rispettare il
+ * controsoffitto più basso della stanza che attraversa.
+ */
+function densifyPlan(points: Point[], step = 0.35): Point[] {
+  if (points.length < 2) return points;
+  const result: Point[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i],
+      length = Math.hypot(b.x - a.x, b.y - a.y),
+      count = Math.max(1, Math.ceil(length / step));
+    for (let k = 1; k < count; k++)
+      result.push({
+        x: a.x + ((b.x - a.x) * k) / count,
+        y: a.y + ((b.y - a.y) * k) / count,
+      });
+    result.push(b);
+  }
+  return result;
+}
 /** Toglie i punti consecutivi coincidenti: lasciano tratti di lunghezza nulla nel tubo. */
 function withoutRepeats(points: RoutePoint[]): RoutePoint[] {
   return points.filter(

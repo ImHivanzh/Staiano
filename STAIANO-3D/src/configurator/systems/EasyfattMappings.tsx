@@ -169,8 +169,11 @@ export function EasyfattCatalogEditor() {
       <h3>Codici Easyfatt condivisi</h3>
       <p className="nota">
         Cerca radiatori, ventilconvettori e articoli Ecoclima per associare i
-        codici gestionali e fornitore. Per gli altri articoli usa la distinta
-        del progetto. Le associazioni sono condivise tra utenti.
+        codici gestionali e fornitore. Il codice gestionale è il codice articolo
+        di Easyfatt (quello caricato a magazzino): è l’unico che collega le
+        righe importate; il codice prodotto fornitore resta un campo separato.
+        Per gli altri articoli usa la distinta del progetto. Le associazioni sono
+        condivise tra utenti.
       </p>
       <label className={styles.search}>
         <span>Cerca articolo</span>
@@ -232,10 +235,12 @@ export function EasyfattMappingsEditor({ project }: { project: Project }) {
     <details className={styles.root}>
       <summary>Codici Easyfatt condivisi</summary>
       <p className="nota">
-        Associa gli articoli presenti nel progetto ai codici Easyfatt. Le
-        modifiche sono condivise; per i radiatori venduti per elemento scegli
-        “Quantità distinta (elementi)”. Lascia entrambi i codici vuoti per rimuovere
-        l’associazione.
+        Associa gli articoli presenti nel progetto ai codici Easyfatt. Il codice
+        gestionale è il codice articolo di Easyfatt (quello caricato a magazzino)
+        e serve per collegare le righe importate; il codice prodotto fornitore
+        resta un campo separato. Le modifiche sono condivise; per i radiatori
+        venduti per elemento scegli “Quantità distinta (elementi)”. Lascia
+        entrambi i codici vuoti per rimuovere l’associazione.
       </p>
       {error && <p role="alert">{error}</p>}
       {mappings &&

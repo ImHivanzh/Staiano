@@ -138,7 +138,11 @@ describe("Readable complete PDF contract", () => {
       ])
         expect(text).toContain(data.codes.get(item.id));
       expect(text).not.toContain("quote muro all'asse");
-      expect(text).toContain("quote interne utili");
+      // Nessuna quota muro sulla planimetria: le misure restano nelle tabelle.
+      expect(text).not.toMatch(/W\d+\s*\/\s*\d,\d{2}\s*m interni/);
+      expect(text).toContain("Quote interne utili");
+      expect(text).not.toContain("quote interne utili");
+      expect(text).toContain("Larghezza interna");
       expect(text).toContain("luce interna non pubblicata: da verificare");
       expect(text).toContain("Vista 3D isometrica del plenum");
       expect(text).toContain("Vista tecnica dall'alto");
@@ -263,10 +267,15 @@ describe("Readable complete PDF contract", () => {
       expect(text).toContain("M7");
       expect(text).toContain("CHAFFOTEAUX");
       expect(text).toContain("quota 0,15 m");
+      // Planimetria senza quote dei muri: le misure sono nella tabella ambienti.
+      expect(text).not.toContain("m interni");
+      expect(text).not.toMatch(/W\d+\s*\/\s*\d,\d{2}/);
+      expect(text).toContain("Misure interne m");
+      expect(text).toMatch(/\d,\d{1,2} x \d,\d{1,2}; H \d,\d{1,2}/);
       expect(floorPlans).toBeGreaterThan(0);
       for (const floor of project.floors)
         expect(text).toContain(`Planimetria - ${floor.name}`);
-      expect(text).not.toContain("Legenda e quote");
+      expect(text).not.toContain("Legenda - ");
       for (const warning of [
         "terminalConnection",
         "Altri avvisi raggruppati",
@@ -296,6 +305,10 @@ describe("Readable complete PDF contract", () => {
       }
       expect(fullText.join(" ")).toContain("terminalConnection");
       expect(fullText.join(" ")).toContain("AVVISO");
+      expect(fullText.join(" ")).toContain("Legenda - ");
+      // Nessuna quota muro nemmeno nel dossier tecnico.
+      expect(fullText.join(" ")).not.toContain("m interni");
+      expect(fullText.join(" ")).not.toMatch(/W\d+\s*\/\s*\d,\d{2}/);
       for (const floor of project.floors)
         expect(fullText.join(" ")).toContain(`Planimetria - ${floor.name}`);
       for (const balance of data.linearBalances) {

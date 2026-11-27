@@ -79,6 +79,7 @@ main{width:min(100%,980px);min-height:600px;display:grid;grid-template-columns:0
 .logo{width:52px;height:52px;padding:8px;flex:none;display:grid;place-items:center;background:#fff;border-radius:12px}
 .logo img{width:100%;height:100%;object-fit:contain}
 .brand small{display:block;font-size:12px;font-weight:450;letter-spacing:0;color:#bbcfdf;margin-top:4px}
+.identity .credit{display:inline-block;margin:10px 0 0;font-size:11px;letter-spacing:.03em;color:#8fb0c8;cursor:default}
 .identity-copy{margin:auto 0;padding:56px 0}
 .identity h2{font-size:32px;line-height:1.2;letter-spacing:-.025em;font-weight:600;margin:0 0 20px;max-width:13ch;text-wrap:balance}
 .identity p{font-size:14px;line-height:1.7;color:#bbcfdf;margin:0;max-width:30ch}
@@ -104,6 +105,7 @@ button.secondary:hover{background:#edf2f6;color:#183249}
 <body><main>
 <section class="identity" aria-label="Staiano HVAC">
   <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Staiano HVAC<small>Termoidraulica Staiano</small></span></div>
+  <span class="credit">made by ivanbuonocore.dev</span>
   <div class="identity-copy"><h2>Dal disegno all’impianto.</h2><p>Planimetrie 2D, vista 3D e cataloghi tecnici per configurare il tuo impianto.</p></div>
   <p class="local-note">Progetti salvati sul dispositivo.</p>
 </section>

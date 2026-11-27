@@ -351,14 +351,12 @@ export function syncAttachedPlenums(
         !terminalOwner ||
         plenum.status !== "proposed")
     ) {
-      // Il comando puo aver gia seguito il titolare (rotateDevice90 sincronizza
-      // al suo interno): non applicare due volte lo stesso spostamento.
       const followed = followAttachmentPose(plenum, oldOwner, owner);
       const expected = followAttachmentPose(saved, oldOwner, owner);
       const already =
-        Math.abs(plenum.rotation - expected.rotation) < 1e-9 &&
-        Math.abs(plenum.position.x - expected.position.x) < 1e-9 &&
-        Math.abs(plenum.position.y - expected.position.y) < 1e-9;
+        Math.abs(plenum.rotation - expected.rotation) < 1e-3 &&
+        Math.abs(plenum.position.x - expected.position.x) < 0.02 &&
+        Math.abs(plenum.position.y - expected.position.y) < 0.02;
       return [
         {
           ...plenum,
@@ -444,7 +442,10 @@ export function syncAttachedPlenums(
     // l'aveva gia toccata (`plenum.elevationM === saved.elevationM`): se cambiava
     // l'altezza della stanza il corpo restava alla quota vecchia, cioe staccato
     // dalla macchina. Ora la quota si riprende sempre dal centro della macchina.
-    if (plenum.locked) return plenum;
+    // Un plenum posato a mano conserva la quota scelta (il distacco segue il
+    // titolare nel primo passaggio); solo la proposta automatica si riallinea
+    // sempre al centro della macchina.
+    if (plenum.locked || plenum.status === "manual") return plenum;
     const system = project.hvacSystems.find((s) =>
       s.indoorUnits.some((u) => u.id === plenum.attachmentId),
     );
@@ -493,6 +494,54 @@ export function syncAttachedPlenums(
     );
     const wanted = Math.min(branches, capacity);
     if (wanted > (body.portCount ?? 1)) plenums[i] = { ...body, portCount: wanted };
+  }
+  // Corpo comodo calcolato dagli stacchi: il plenum salvato prende larghezza,
+  // altezza e profondità della geometria (transizione dalla bocca macchina), così
+  // 3D, percorsi, collisioni e distinta leggono la stessa misura. La profondità
+  // cresce verso valle: la posa resta ancorata alla faccia della macchina.
+  // Due passate: senza raccordo macchina quotato la bocca è il corpo salvato,
+  // quindi la misura nuova si rilegge una volta (passo di convergenza).
+  for (let pass = 0; pass < 2; pass++) {
+    let changed = false;
+    for (let i = 0; i < plenums.length; i++) {
+      const plenum = plenums[i];
+      if (
+        plenum.locked ||
+        !plenum.attachmentId ||
+        !plenum.systemId ||
+        project.airTerminals.some((t) => t.id === plenum.attachmentId)
+      )
+        continue;
+      const geometry = placedPlenumGeometry(posed, plenum);
+      if (
+        !geometry?.bodyWidthMm ||
+        !geometry.bodyHeightMm ||
+        !geometry.totalDepthMm
+      )
+        continue;
+      const width = geometry.bodyWidthMm;
+      const height = geometry.bodyHeightMm;
+      const depth = geometry.totalDepthMm;
+      if (
+        plenum.widthMm === width &&
+        plenum.heightMm === height &&
+        Math.abs(plenum.depthMm - depth) < 1e-6
+      )
+        continue;
+      const delta = (depth - plenum.depthMm) / 2000;
+      plenum.position = {
+        x: plenum.position.x - Math.sin(plenum.rotation) * (delta / 2),
+        y: plenum.position.y + Math.cos(plenum.rotation) * (delta / 2),
+      };
+      plenums[i] = {
+        ...plenum,
+        widthMm: width,
+        heightMm: height,
+        depthMm: depth,
+      };
+      changed = true;
+    }
+    if (!changed) break;
   }
   const ducts = (project.ducts ?? [])
     .filter((d) => {
@@ -603,6 +652,39 @@ export function syncAttachedPlenums(
         });
     }
   }
+  // Cambiare faccia sposta i raccordi: un percorso tracciato a mano per la posa
+  // vecchia non vale più e creerebbe un cappio. Stesso discorso per numero e
+  // diametro degli stacchi del plenum macchina, che sono una scelta
+  // dell'operatore. Il plenum di una bocchetta segue invece il corpo di catalogo:
+  // quando la bocchetta cambia misura i percorsi tracciati a mano restano.
+  const resetPorts = new Set<string>();
+  for (const plenum of plenums) {
+    const old = previous?.plenums.find((item) => item.id === plenum.id);
+    if (!old) continue;
+    const ownedByTerminal = project.airTerminals.some(
+      (terminal) => terminal.id === plenum.attachmentId,
+    );
+    if (
+      JSON.stringify(old.connectionPositions) !==
+        JSON.stringify(plenum.connectionPositions) ||
+      old.connectionPosition !== plenum.connectionPosition ||
+      (!ownedByTerminal &&
+        (old.portCount !== plenum.portCount ||
+          old.portDiameterMm !== plenum.portDiameterMm))
+    )
+      resetPorts.add(plenum.id);
+  }
+  if (resetPorts.size)
+    for (const duct of ducts) {
+      if (duct.routing !== "manual") continue;
+      const body = plenums.find((plenum) => plenum.id === duct.plenumId);
+      const machine = body && machinePlenum(posed, duct.systemId, body.use);
+      if (!resetPorts.has(duct.plenumId) && !(machine && resetPorts.has(machine.id)))
+        continue;
+      duct.routing = "orthogonal";
+      duct.waypoints = [];
+      duct.decisionOrigin = "suggested";
+    }
   return {
     ...project,
     plenums,
@@ -1013,11 +1095,7 @@ function attachedPlenumPose(project: Project, plenum: Plenum): Plenum | null {
   if (!room) return null;
   const ceiling = terminal?.mounting === "ceiling";
   if (system) {
-    const geometry = calculatePlenum(
-      project,
-      system.id,
-      plenum.use,
-    ).machineGeometry;
+    const geometry = placedPlenumGeometry(project, plenum);
     const depthMm = geometry?.totalDepthMm ?? plenum.depthMm;
     const gap = (owner.depthMm! + depthMm) / 2000;
     const rotation = owner.rotation + (plenum.use === "return" ? Math.PI : 0);

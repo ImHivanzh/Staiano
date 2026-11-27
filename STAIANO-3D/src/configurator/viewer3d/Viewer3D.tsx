@@ -58,7 +58,7 @@ import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
 import { SceneEffects } from "./SceneEffects";
 import { RoomLabelProjection } from "./RoomLabels";
-import { roomTone, roomToneColors } from "@/domain/room-tone";
+import { roomTonePalette } from "@/domain/room-tone";
 import { RoomCeiling3D } from "./RoomCeiling3D";
 import { CeilingReference } from "./CeilingReference";
 import { ProductTools, type ProductTool } from "./ProductTools";
@@ -504,6 +504,7 @@ export default function Viewer3D({
       ) ?? [],
     [p?.rooms, activeFloorId, isolatedRoomId],
   );
+  const roomColors = useMemo(() => roomTonePalette(rooms), [rooms]);
   const walls = useMemo(
     () =>
       p?.walls.filter(
@@ -1935,8 +1936,7 @@ export default function Viewer3D({
                     className={styles.roomLabel}
                     style={
                       {
-                        "--tono":
-                          roomToneColors[roomTone(room.name, room.usage)].solid,
+                        "--tono": roomColors.get(room.id)?.solid,
                       } as React.CSSProperties
                     }
                     aria-label={`Seleziona ${room.name} nel 3D`}

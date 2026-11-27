@@ -84,6 +84,16 @@ try {
   if (-not $testProcess.HasExited) { Stop-Process -Id $testProcess.Id -Force }
 }
 
+# Link AR/VR dal telefono o dal visore: il ponte locale ascolta su 3016 e in un
+# ambiente LAN chiuso serve una regola d'ingresso. Con l'app aperta dal dominio
+# interno il link usa la stessa origine HTTPS e questa regola non serve; resta
+# come riserva per l'accesso da localhost.
+if (-not (Get-NetFirewallRule -DisplayName 'Staiano HVAC AR' -ErrorAction SilentlyContinue)) {
+  try {
+    New-NetFirewallRule -DisplayName 'Staiano HVAC AR' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 3016 -Profile Domain,Private,Public -RemoteAddress LocalSubnet -Description 'Visualizzatori AR/VR serviti dal ponte locale di Staiano HVAC.' | Out-Null
+  } catch { Write-Warning ('Regola firewall AR non creata: ' + $_.Exception.Message) }
+}
+
 $task = Get-ScheduledTask -TaskName 'Staiano HVAC'
 $oldActions = $task.Actions
 $taskBackup = Join-Path $dataRoot '.cache\previous-server-task.xml'

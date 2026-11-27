@@ -26,12 +26,10 @@ import {
 import { vrvIndoorAtVersion, vrvOutdoorAtVersion } from "@/domain/catalogs/vrv";
 import type { ProjectPanorama } from "@/services/render3d/export";
 import { plenumTechnicalDrawing } from "@/domain/ducted/technical-view";
-import {
-  roomMeasuredSides,
-  wallMeasuredLength,
-} from "@/domain/geometry/dimensions";
+import { roomMeasuredSides } from "@/domain/geometry/dimensions";
 import { ductLength, ductRoute } from "@/domain/ducted/routes";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
+import { roomTonePalette } from "@/domain/room-tone";
 import {
   fanCoilMaximumPoint,
   fanCoilProductAtVersion,
@@ -673,8 +671,8 @@ export async function renderDossierPdf(
       txt(`Planimetria - ${floor.name}`, 56, 780, 20, bold, navy);
       txt(
         isSummary
-          ? `Quota piano ${n(floor.elevationM)} m; quote interne utili e superfici nette`
-          : `Quota piano ${n(floor.elevationM)} m; scala ${floor.scaleVerified ? "verificata" : "NON VERIFICATA"}; quote interne utili, superfici stanza al netto`,
+          ? `Quota piano ${n(floor.elevationM)} m; superfici nette e codici apparecchi`
+          : `Quota piano ${n(floor.elevationM)} m; scala ${floor.scaleVerified ? "verificata" : "NON VERIFICATA"}; superfici stanza al netto`,
         56,
         760,
         8.5,
@@ -725,11 +723,18 @@ export async function renderDossierPdf(
         });
       };
       rooms.forEach((r) => {
+        const tint = roomTonePalette(p.rooms).get(r.id)?.soft;
         polygon(
           r.polygon,
           !isSummary && r.geometryStatus === "unresolved"
             ? rgb(1, 0.9, 0.75)
-            : pale,
+            : tint
+              ? rgb(
+                  parseInt(tint.slice(1, 3), 16) / 255,
+                  parseInt(tint.slice(3, 5), 16) / 255,
+                  parseInt(tint.slice(5, 7), 16) / 255,
+                )
+              : pale,
         );
       });
       walls.forEach((w) => {
@@ -914,65 +919,6 @@ export async function renderDossierPdf(
       });
       deviceLabels.forEach((draw) => draw());
       const scale = (1000 * 72) / 25.4 / ratio;
-      const drawWallLabels = () => {
-      // Dal muro più lungo: con le sovrapposizioni vince la quota più utile.
-      const wallOrder = isSummary
-        ? [...walls].sort(
-            (x, y) =>
-              Math.hypot(y.end.x - y.start.x, y.end.y - y.start.y) -
-              Math.hypot(x.end.x - x.start.x, x.end.y - x.start.y),
-          )
-        : walls;
-      for (const w of wallOrder) {
-        const a = px(w.start),
-          b = px(w.end),
-          len = Math.hypot(b.x - a.x, b.y - a.y);
-        if (len < 55) continue;
-        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-          normal = { x: -(b.y - a.y) / len, y: (b.x - a.x) / len };
-        const direction =
-          (mid.x - box.x - box.w / 2) * normal.x +
-            (mid.y - box.y - box.h / 2) * normal.y >=
-          0
-            ? 1
-            : -1;
-        // Sintetico: solo la quota, senza codice muro (la riga dice già che sono quote interne).
-        const length = n(wallMeasuredLength(p, w, "internal")),
-          label = isSummary
-            ? `${length} m`
-            : `W${p.walls.findIndex((v) => v.id === w.id) + 1} / ${length} m interni`,
-          tw = font.widthOfTextAtSize(label, 8) + 8;
-        const x =
-            mid.x +
-            normal.x * direction * ((w.thickness * ratio) / 2 + 15) -
-            tw / 2,
-          yy = mid.y + normal.y * direction * ((w.thickness * ratio) / 2 + 15);
-        const wallBox = { x, y: yy - 3, w: tw, h: 13 };
-        // Una quota che coprirebbe un codice o un'altra quota si omette; le misure complete sono nelle tabelle.
-        if (
-          isSummary &&
-          labelBoxes.some(
-            (b) =>
-              wallBox.x < b.x + b.w &&
-              wallBox.x + wallBox.w > b.x &&
-              wallBox.y < b.y + b.h &&
-              wallBox.y + wallBox.h > b.y,
-          )
-        )
-          continue;
-        labelBoxes.push(wallBox);
-        page.drawRectangle({
-          x,
-          y: yy - 3,
-          width: tw,
-          height: 13,
-          color: rgb(1, 1, 1),
-        });
-        txt(label, x + 4, yy, 8);
-      }
-      };
-      // Tecnico: i codici muro restano sotto i nomi dei locali; sintetico: i nomi hanno la precedenza e le quote che li coprirebbero si omettono.
-      if (!isSummary) drawWallLabels();
       for (const r of rooms) {
         const at = px(roomLabelPoint(r.polygon)),
           code = `A${p.rooms.findIndex((v) => v.id === r.id) + 1}`;
@@ -981,7 +927,9 @@ export async function renderDossierPdf(
             Math.max(...rr.map((v) => v.x)) - Math.min(...rr.map((v) => v.x)),
           roomHeight =
             Math.max(...rr.map((v) => v.y)) - Math.min(...rr.map((v) => v.y));
-        const showName = roomWidth > 210 && roomHeight > 140;
+        // Ogni stanza porta il suo nome: le sigle A1, A2 da sole non bastano a
+        // riconoscere un locale piccolo nella planimetria.
+        const showName = true;
         const labelLines = [
           code,
           ...(showName ? wrap(r.name || "Senza nome", 180, 10, bold) : []),
@@ -1019,7 +967,7 @@ export async function renderDossierPdf(
             break;
           }
         }
-        // I nomi dei locali hanno la precedenza sulle quote dei muri.
+        // I nomi dei locali hanno la precedenza sui codici apparecchio.
         labelBoxes.push({
           x: at.x - labelWidth / 2 - 3,
           y: yy - (labelLines.length - 1) * 14 - 3,
@@ -1049,7 +997,6 @@ export async function renderDossierPdf(
           );
         });
       }
-      if (isSummary) drawWallLabels();
       txt(
         `Scala grafica 1:${n(scale, 1)} su A3 - stampa al 100%`,
         56,
@@ -1097,8 +1044,8 @@ export async function renderDossierPdf(
       });
       txt(
         isSummary
-          ? "Contorni degli ambienti, muri e apparecchi del progetto. Quote espresse in metri."
-          : "Codici e quote completi nelle tabelle. Grigio: contorni netti; arancione: geometria precedente da richiudere; nero: muri.",
+          ? "Contorni degli ambienti, muri e apparecchi del progetto. Misure nelle tabelle."
+          : "Codici nelle tabelle e misure delle stanze nella sezione dedicata. Grigio: contorni netti; arancione: geometria precedente da richiudere; nero: muri.",
         420,
         62,
         7.5,
@@ -1138,7 +1085,7 @@ export async function renderDossierPdf(
       tracked("FORMATO", tbX + 130, tbY + 34, 5.8, bold, faint, 0.8);
       txt("A3 · 100%", tbX + 130, tbY + 20, 9, bold, navy);
       if (isSummary) continue;
-      newPage(`Legenda e quote - ${floor.name}`);
+      newPage(`Legenda - ${floor.name}`);
       table(
         ["Codice", "Ambiente", "Area netta", "Perimetro netto"],
         rooms.map((r) => [
@@ -1290,7 +1237,7 @@ export async function renderDossierPdf(
           "IMPIANTI",
           `${p.hvacSystems.length} HVAC · ${p.radiators.length} radiatori · ${p.airTerminals.length} terminali`,
         ],
-        ["SCHEMA PROGETTO", String(p.schemaVersion), "PAGINE", ""],
+        ["CODICE PROGETTO", p.code, "SCHEMA PROGETTO", String(p.schemaVersion)],
       ],
       metaTop = cy - 30;
     meta.forEach(([leftLabel, leftValue, rightLabel, rightValue], index) => {
@@ -1423,13 +1370,13 @@ export async function renderDossierPdf(
     heading("Metodo e limiti");
     notice("Limiti del calcolo", TECHNICAL_NOTE, "info");
     paragraph(
-      "Superfici e volumi riferiti ai contorni netti interni dei muri. I disegni quotati rappresentano le geometrie del progetto; stampare al 100% per rispettare la scala indicata. Le misure numeriche prevalgono sulla misura a righello.",
+      "Superfici e volumi riferiti ai contorni netti interni dei muri. I disegni rappresentano le geometrie del progetto; le misure delle stanze sono nelle tabelle; stampare al 100% per rispettare la scala indicata. Le misure numeriche prevalgono sulla misura a righello.",
       8.5,
       muted,
     );
   } else
     paragraph(
-      `Dimensionamento convenzionale: ${n(p.projectSettings.coefficientWm3)} W/m³. Superfici e volumi netti degli ambienti; quote espresse in metri.`,
+      `Dimensionamento convenzionale: ${n(p.projectSettings.coefficientWm3)} W/m³. Superfici e volumi netti degli ambienti.`,
       9,
       muted,
     );

@@ -23,6 +23,18 @@ const licensePaths = new Set([
   "/fonts/Inter-Variable.woff2",
 ]);
 
+/** Link con token: telefono e visore non hanno sessione né licenza locale. */
+const tokenPath = (pathname: string) =>
+  pathname.startsWith("/ar/") ||
+  pathname.startsWith("/vr/") ||
+  // Solo lettura dal visore: il comando dal computer resta autenticato.
+  // Il confronto ignora lo slash finale (`/api/vr/guide/` non deve scavalcare).
+  (pathname.startsWith("/api/vr/") &&
+    pathname.replace(/\/+$/, "") !== "/api/vr/guide");
+
+/** Chunk e CSS compilati: servono a idratare la pagina VR anche senza cookie. */
+const staticPath = (pathname: string) => pathname.startsWith("/_next/static/");
+
 /**
  * Controllo di licenza (attivo solo con LICENSE_ENFORCE=1). Senza licenza valida
  * per questa postazione il configuratore non risponde: le pagine vengono
@@ -35,6 +47,8 @@ async function licenseBlock(
   if (!licenseEnforced()) return null;
   if (
     licensePaths.has(pathname) ||
+    tokenPath(pathname) ||
+    staticPath(pathname) ||
     pathname.startsWith("/licenza") ||
     pathname.startsWith("/api/license")
   )
@@ -69,7 +83,8 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const blocked = await licenseBlock(request, pathname);
   if (blocked) return blocked;
-  if (publicPaths.has(pathname)) return NextResponse.next();
+  if (publicPaths.has(pathname) || tokenPath(pathname) || staticPath(pathname))
+    return NextResponse.next();
   let config;
   try {
     config = await getAccessConfig();

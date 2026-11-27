@@ -334,6 +334,9 @@ export function CustomerView() {
             <span>
               {project.floors.find((floor) => floor.id === activeFloor)?.name}
             </span>
+            <span className={styles.credit}>
+              made by ivanbuonocore.dev
+            </span>
             <small>Finiture illustrative · modello di progetto</small>
           </footer>
         </div>

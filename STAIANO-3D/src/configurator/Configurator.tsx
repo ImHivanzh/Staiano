@@ -75,6 +75,8 @@ import {
   createProject,
   duplicateProject,
   newId,
+  normalizeProjectCode,
+  uniqueProjectCode,
 } from "@/domain/project";
 import {
   validateProject,
@@ -174,6 +176,14 @@ const equipmentShortcuts: Record<string, PlanPlacementTool> = {
 
 export function Configurator() {
   const router = useRouter();
+  useEffect(() => {
+    document.documentElement.classList.add("no-scroll");
+    document.body.classList.add("no-scroll");
+    return () => {
+      document.documentElement.classList.remove("no-scroll");
+      document.body.classList.remove("no-scroll");
+    };
+  }, []);
   const s = useProjectStore(
       useShallow((state) => ({
         activeFloorId: state.activeFloorId,
@@ -622,7 +632,12 @@ export function Configurator() {
   ) {
     try {
       await flushSave();
-      const next = createProject(name, numberFromForm(newCoefficient));
+      const takenCodes = await takenProjectCodes();
+      const next = createProject(
+        name,
+        numberFromForm(newCoefficient),
+        takenCodes,
+      );
       if (temporary) next.temporary = true;
       await repository.save(next);
       await repository.setActiveId(next.id);
@@ -653,14 +668,26 @@ export function Configurator() {
     setProjects(await repository.list());
     setArchiveError(repository.listError);
   }
+  const takenProjectCodes = async () =>
+    (await repository.list()).map((project) => project.code);
   async function importFile(file: File) {
     try {
       const incoming = await importProjectFile(file);
       await flushSave();
       const existing = await repository.get(incoming.id);
+      const takenCodes = await takenProjectCodes();
+      const incomingCode = normalizeProjectCode(incoming.code);
       const imported = existing
-        ? duplicateProject(incoming, `${incoming.name} — importato`)
-        : incoming;
+        ? duplicateProject(
+            incoming,
+            `${incoming.name} — importato`,
+            takenCodes,
+          )
+        : takenCodes.some(
+              (code) => normalizeProjectCode(code) === incomingCode,
+            )
+          ? { ...incoming, code: uniqueProjectCode(takenCodes) }
+          : { ...incoming, code: incomingCode };
       await repository.save(imported);
       await repository.setActiveId(imported.id);
       s.load(imported);
@@ -675,7 +702,7 @@ export function Configurator() {
     if (!name?.trim()) return;
     try {
       await flushSave();
-      const copy = duplicateProject(p, name.trim());
+      const copy = duplicateProject(p, name.trim(), await takenProjectCodes());
       await repository.save(copy);
       await repository.setActiveId(copy.id);
       s.load(copy);
@@ -697,7 +724,11 @@ export function Configurator() {
       await settlePendingSaves();
       if (!copy) await repository.setActiveId(current.id);
       const next = copy
-        ? duplicateProject(current, `${current.name} — copia locale`)
+        ? duplicateProject(
+            current,
+            `${current.name} — copia locale`,
+            await takenProjectCodes(),
+          )
         : await repository.get(current.id);
       if (!next) {
         s.setError(
@@ -886,11 +917,13 @@ export function Configurator() {
       })
     : [];
   const visibleProjects = projects
-    .filter((project) =>
-      project.name
-        .toLocaleLowerCase("it-IT")
-        .includes(projectSearch.trim().toLocaleLowerCase("it-IT")),
-    )
+    .filter((project) => {
+      const needle = projectSearch.trim().toLocaleLowerCase("it-IT");
+      return (
+        project.name.toLocaleLowerCase("it-IT").includes(needle) ||
+        project.code.toLocaleLowerCase("it-IT").includes(needle)
+      );
+    })
     .toSorted((a, b) =>
       projectOrder === "name"
         ? a.name.localeCompare(b.name, "it-IT")
@@ -1065,6 +1098,9 @@ export function Configurator() {
             Staiano HVAC<small>Configuratore tecnico</small>
           </span>
         </div>
+        <span className="credito-sviluppatore">
+          made by ivanbuonocore.dev
+        </span>
         <div className="gruppo-voci">Progettazione</div>
         <nav className="voci" aria-label="Navigazione principale">
           <button
@@ -1353,6 +1389,7 @@ export function Configurator() {
                     <button
                       className="bottone"
                       onClick={(event) => {
+                        void refreshProjects();
                         setPage("settings");
                         closeMenu(event);
                       }}
@@ -1609,7 +1646,10 @@ export function Configurator() {
         ) : page === "catalogs" ? (
           <CatalogAdmin />
         ) : page === "settings" && p ? (
-          <ProjectSettings project={p} />
+          <ProjectSettings
+            project={p}
+            takenCodes={projects.map((project) => project.code)}
+          />
         ) : page === "users" && identity?.role === "admin" ? (
           <AdminUsers username={identity.username} />
         ) : page === "license" && identity?.role === "admin" ? (
@@ -1715,7 +1755,7 @@ export function Configurator() {
               aria-label="Ricerca progetti"
             >
               <label className="campo">
-                <span>Cerca progetto</span>
+                <span>Cerca progetto (nome o codice)</span>
                 <input
                   type="search"
                   value={projectSearch}
@@ -1749,6 +1789,7 @@ export function Configurator() {
                     <div>
                       <strong>{item.name}</strong>
                       <p className="nota">
+                        <span className="codice-progetto">{item.code}</span> ·{" "}
                         {item.rooms.length} ambienti · {item.floors.length}{" "}
                         piani ·{" "}
                         {new Date(item.updatedAt).toLocaleString("it-IT")}
@@ -1787,7 +1828,11 @@ export function Configurator() {
                             if (!name?.trim()) return;
                             try {
                               await flushSave();
-                              const copy = duplicateProject(item, name.trim());
+                              const copy = duplicateProject(
+                                item,
+                                name.trim(),
+                                await takenProjectCodes(),
+                              );
                               await repository.save(copy);
                               await refreshProjects();
                             } catch {

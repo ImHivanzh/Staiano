@@ -1,9 +1,12 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   addRectangle,
   createProject,
   duplicateProject,
+  projectCode,
+  projectCodeConflict,
+  uniqueProjectCode,
 } from "@/domain/project";
 import {
   decodeProject,
@@ -60,6 +63,60 @@ describe("formato e archivio", () => {
     expect(() =>
       parseProject({ ...project, floorFinish: "invalid" }),
     ).toThrow();
+  });
+  it("genera un codice progetto stabile nel formato ST-anno-XXXXXX", () => {
+    const project = createProject();
+    expect(project.code).toMatch(
+      /^ST-\d{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/,
+    );
+    expect(projectCode("2024-05-01T10:00:00.000Z")).toMatch(/^ST-2024-/);
+  });
+  it("genera un codice univoco anche quando il primo tentativo collide", () => {
+    const real = globalThis.crypto;
+    let calls = 0;
+    vi.stubGlobal("crypto", {
+      ...real,
+      getRandomValues<T extends ArrayBufferView>(array: T): T {
+        (array as unknown as Uint8Array).fill(calls++ < 2 ? 0 : 1);
+        return array;
+      },
+    });
+    try {
+      const first = projectCode();
+      const second = uniqueProjectCode([first]);
+      expect(first).toMatch(
+        /^ST-\d{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/,
+      );
+      expect(second).not.toBe(first);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("rifiuta un codice già usato da un altro progetto e accetta il proprio", () => {
+    const own = "ST-2026-ABC234";
+    expect(projectCodeConflict("st-2026-abc234 ", [own], "ST-2026-ZZZ999")).toBe(
+      true,
+    );
+    expect(projectCodeConflict(" ST-2026-ABC234 ", [own], own)).toBe(false);
+    expect(projectCodeConflict("ST-2026-NEW234", [own], own)).toBe(false);
+  });
+  it("duplica il progetto con un codice diverso", () => {
+    const project = fixture();
+    const copy = duplicateProject(project, "Copia", [project.code]);
+    expect(copy.code).not.toBe(project.code);
+    expect(copy.code).toMatch(
+      /^ST-\d{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/,
+    );
+  });
+  it("migra i progetti v11 aggiungendo il codice", () => {
+    const project = fixture();
+    const legacy: Record<string, unknown> = { ...project };
+    delete legacy.code;
+    const restored = parseProject({ ...legacy, schemaVersion: 11 });
+    expect(restored.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(restored.code).toMatch(
+      /^ST-\d{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/,
+    );
   });
   it("roundtrip ricalcola valori derivati", () => {
     const p = fixture();

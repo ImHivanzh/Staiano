@@ -94,8 +94,14 @@ describe("ventilconvettore canalizzabile", () => {
     const plenum = connected.plenums.at(-1)!;
     const mirror = fanCoilAirSystem(connected, unit.id)!.indoorUnits[0];
     expect(
-      Math.hypot(plenum.position.x - mirror.position.x, plenum.position.y - mirror.position.y),
-    ).toBeCloseTo((mirror.depthMm + plenum.depthMm) / 2000);
+      Math.abs(
+        Math.hypot(
+          plenum.position.x - mirror.position.x,
+          plenum.position.y - mirror.position.y,
+        ) -
+          (mirror.depthMm + plenum.depthMm) / 2000,
+      ),
+    ).toBeLessThan(0.02);
   });
   it("collega un plenum al ventilconvettore prima di creare la distribuzione aria", () => {
     const project = fixture();

@@ -3,6 +3,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   type Project,
 } from "@/schemas/project";
+import { projectCodeFromId } from "@/domain/project";
 
 // Retained original plan + raster preview can exceed the original 32 MB upload.
 export const MAX_PROJECT_BYTES = 128 * 1024 * 1024;
@@ -121,12 +122,19 @@ export function migrateProject(data: unknown): unknown {
       },
     });
   }
-  if ([3, 4, 5, 6, 7, 8, 9, 10].includes(version)) {
+  if ([3, 4, 5, 6, 7, 8, 9, 10, 11].includes(version)) {
     const old = data as Record<string, unknown>;
     const settings = (old.projectSettings ?? {}) as Record<string, unknown>;
     return migrateProject({
       ...old,
       schemaVersion: CURRENT_SCHEMA_VERSION,
+      code:
+        typeof old.code === "string" && old.code.trim()
+          ? old.code
+          : projectCodeFromId(
+              typeof old.id === "string" ? old.id : "",
+              typeof old.createdAt === "string" ? old.createdAt : undefined,
+            ),
       projectSettings: {
         ...settings,
         coefficientWm3: settings.coefficientWm3 ?? 35,

@@ -99,13 +99,37 @@ it("rises in heating and sinks in cooling for real split, ceiling and wall outle
     for (const field of cooling) {
       expect(field.end[1]).toBeLessThan(field.control[1]);
       if (topOutlet) {
-        const unit = outlet as { elevationM: number; heightMm: number };
+        const unit = outlet as {
+          elevationM: number;
+          heightMm: number;
+          depthMm?: number;
+          position: { x: number; y: number };
+          rotation: number;
+        };
         expect(field.start[1]).toBeCloseTo(
           Math.min(unit.elevationM + unit.heightMm / 2000, room.heightM - 0.08),
           3,
         );
         expect(field.control[1]).toBeGreaterThan(field.start[1]);
         expect(field.end[1]).toBeLessThan(field.start[1]);
+        // La mandata superiore esce dal bordo frontale della griglia, non dal
+        // centro del corpo: lo stacco centrale (i = 1) non ha scostamento laterale.
+        if (field === cooling[1]) {
+          const forward = {
+            x: -Math.sin(unit.rotation),
+            y: Math.cos(unit.rotation),
+          };
+          const front = (unit.depthMm ?? 0) / 2000 / 2;
+          expect(field.start[0]).toBeCloseTo(
+            unit.position.x + forward.x * front,
+            3,
+          );
+          expect(field.start[2]).toBeCloseTo(
+            unit.position.y + forward.y * front,
+            3,
+          );
+          expect(front).toBeGreaterThan(0.02);
+        }
       } else expect(field.control[1]).toBeLessThan(field.start[1]);
       expect(field.end[1]).toBeGreaterThan(0);
     }

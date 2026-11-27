@@ -411,7 +411,6 @@ describe("protected app", () => {
       "/",
       "/models3d/model.glb",
       "/workers/pdf.worker.min.mjs",
-      "/_next/static/chunks/app.js",
     ]) {
       const response = await proxy(request(path));
       expect(response.status).toBe(303);
@@ -419,6 +418,11 @@ describe("protected app", () => {
         `https://hvac.example/accedi?next=${encodeURIComponent(path)}`,
       );
     }
+    // I chunk compilati devono caricarsi anche dal visore senza cookie: sono
+    // asset statici pubblici, il resto dell'app resta protetto.
+    expect(
+      (await proxy(request("/_next/static/chunks/app.js"))).status,
+    ).toBe(200);
     expect((await proxy(request("/api/import/dwg"))).status).toBe(401);
     expect(
       (await proxy(request("/api/import/dwg", { method: "POST" }))).status,
@@ -432,6 +436,16 @@ describe("protected app", () => {
       expect(response.headers.get("x-middleware-next")).toBe("1");
       expect(response.headers.get("cache-control")).toBe("private, no-store");
     }
+  });
+
+  it("lascia pubblici i link VR in lettura ma non il comando dal computer", async () => {
+    await configure();
+    // Telefono e visore leggono senza sessione; il comando resta protetto,
+    // anche con lo slash finale che Next potrebbe normalizzare.
+    expect((await proxy(request("/api/vr/token-1/info"))).status).toBe(200);
+    expect((await proxy(request("/api/vr/token-1/guide"))).status).toBe(200);
+    expect((await proxy(request("/api/vr/guide"))).status).toBe(401);
+    expect((await proxy(request("/api/vr/guide/"))).status).toBe(401);
   });
 
   it("serves self-contained login and exposes no protected resources without config", async () => {

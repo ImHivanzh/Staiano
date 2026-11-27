@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import type { Wall } from "@/schemas/project";
 import {
   addRectangle,
@@ -347,3 +347,32 @@ describe("spessore di tutti i muri con quote interne invariate", () => {
     ).toThrow(/Spessore/);
   });
 });
+
+describe("spessore scelto mentre si traccia il muro", () => {
+  it("il nuovo tratto usa la misura del Numpad invece di quella del progetto", () => {
+    const project = rectangle();
+    const added = addWall(
+      project,
+      project.floors[0].id,
+      { x: 10, y: 10 },
+      { x: 12, y: 10 },
+      "INTERNO",
+      0.25,
+    );
+    expect(added.walls.at(-1)!.thickness).toBe(0.25);
+  });
+
+  it("senza scelta resta la misura interna del progetto", () => {
+    const project = rectangle();
+    const added = addWall(
+      project,
+      project.floors[0].id,
+      { x: 10, y: 10 },
+      { x: 12, y: 10 },
+    );
+    expect(added.walls.at(-1)!.thickness).toBe(
+      project.projectSettings.internalWallThicknessM,
+    );
+  });
+});
+

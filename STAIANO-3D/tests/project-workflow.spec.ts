@@ -36,6 +36,12 @@ test("archive searches case-insensitively, sorts names, and explains empty resul
   await expect(page.locator(".progetto-voce")).toContainText(
     "Zeta appartamento",
   );
+  const code = (
+    await page.locator(".progetto-voce .codice-progetto").first().textContent()
+  )!.trim();
+  await page.getByLabel("Cerca progetto (nome o codice)").fill(code);
+  await expect(page.locator(".progetto-voce")).toHaveCount(1);
+  await expect(page.locator(".progetto-voce")).toContainText(code);
   await page.getByLabel("Cerca progetto").fill("inesistente");
   await expect(
     page.getByText("Nessun progetto corrisponde alla ricerca."),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
 
-export const CURRENT_SCHEMA_VERSION = 11;
+export const CURRENT_SCHEMA_VERSION = 12;
 export const DIMENSION_MODES = ["internal", "axis", "external"] as const;
 export const DECISION_ORIGINS = [
   "calculated",
@@ -355,6 +355,8 @@ export const projectSchema = z
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
     id,
     name: z.string().trim().min(1).max(150),
+    /** Codice umano stabile, unico nell'archivio; l'id resta la chiave. */
+    code: z.string().trim().min(1).max(40),
     /** Progetto temporaneo: si cancella dall'archivio alla chiusura. */
     temporary: z.boolean().optional(),
     floorFinish: z.enum(["oak", "stone"]).optional(),

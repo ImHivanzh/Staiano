@@ -1,10 +1,18 @@
 import { expect, it } from "vitest";
 import { guidedProjectFixture } from "../../../tests/guided-fixture";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
+import { hvacCatalog } from "@/domain/catalogs/hvac";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
-import { addPlenumOnMachine, addTerminalPlenum } from "./attached-plenums";
+import {
+  addPlenumOnMachine,
+  addTerminalPlenum,
+  connectPlenum,
+  syncAttachedPlenums,
+} from "./attached-plenums";
 import { placeMachineOnPlan } from "./graphic-installation";
-import { placedPlenumGeometry } from "./placement";
+import { machinePlenumGeometry } from "./machine-plenum";
+import { placedPlenumGeometry, placeSupplyPlenum } from "./placement";
+import type { PlenumBranch } from "./plenum";
 
 /** Macchina con plenum di mandata e due bocchette: due stacchi reali. */
 function fixture() {
@@ -75,4 +83,215 @@ it("uno stacco a sinistra e uno a destra sullo stesso plenum macchina", () => {
   // Il collare resta dentro la profondità del corpo.
   expect(ports[0].centerMm[2]).toBeGreaterThan(0);
   expect(ports[0].centerMm[2]).toBeLessThan(plenum.depthMm);
+});
+
+/** Stacchi sintetici per provare la sola geometria. */
+function branches(count: number, diameterMm: number): PlenumBranch[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `branch-${index}`,
+    roomId: "room",
+    roomName: "Ambiente",
+    pointIndex: null,
+    terminalIds: [],
+    terminalModels: [],
+    airflowM3h: 100,
+    minimumDiameterMm: diameterMm,
+    diameterMm,
+    velocityMs: null,
+    verified: true,
+    geometryVerified: true,
+  }));
+}
+
+const MACHINE = hvacCatalog.products[0];
+const FOUR_160 = (face: "front" | "left") =>
+  Array.from({ length: 4 }, () => face) as ("front" | "left")[];
+
+it("quattro stacchi da 160 su faccia sinistra: colonna sulla profondità, non un mucchio", () => {
+  const g = machinePlenumGeometry(
+    branches(4, 160),
+    MACHINE,
+    undefined,
+    undefined,
+    "supply",
+    undefined,
+    false,
+    FOUR_160("left"),
+  );
+  expect(g.ports).toHaveLength(4);
+  expect(g.ports.every((port) => port.face === "left")).toBe(true);
+  for (const port of g.ports) {
+    expect(port.centerMm[0]).toBeCloseTo(-g.bodyWidthMm! / 2);
+    expect(port.centerMm[1]).toBe(0);
+  }
+  // Quattro posizioni distinte, dal fronte della scatola verso il fondo.
+  const z = g.ports.map((port) => port.centerMm[2]);
+  expect(new Set(z.map((value) => value.toFixed(3))).size).toBe(4);
+  for (let i = 1; i < z.length; i++) {
+    expect(z[i]).toBeLessThan(z[i - 1]);
+    expect(Math.abs(z[i] - z[i - 1])).toBeGreaterThanOrEqual(190 - 1e-6);
+  }
+  // edge*2 + 4*160 + 3*30, arrotondato al decimo.
+  expect(g.boxDepthMm).toBeGreaterThanOrEqual(4 * 160 + 3 * 30 + 2 * 25);
+  expect(g.boxDepthMm! % 10).toBe(0);
+  // La transizione parte sempre dalla bocca della macchina.
+  expect(g.transitionDepthMm).toBeGreaterThanOrEqual(0);
+  expect(g.ports[0].centerMm[2]).toBeGreaterThan(g.transitionDepthMm!);
+});
+
+it("la colonna laterale usa tutta la profondità della scatola", () => {
+  const g = machinePlenumGeometry(
+    branches(2, 160),
+    MACHINE,
+    { minimumBoxDepthMm: 900 },
+    undefined,
+    "supply",
+    undefined,
+    false,
+    ["left", "left"],
+  );
+  expect(g.boxDepthMm).toBe(900);
+  const [front, back] = g.ports.map((port) => port.centerMm[2]);
+  expect(g.transitionDepthMm! + g.boxDepthMm! - front).toBeCloseTo(25 + 80);
+  expect(back - g.transitionDepthMm!).toBeCloseTo(25 + 80);
+});
+
+it("quattro stacchi da 160 sulla faccia frontale: fila dentro la larghezza del corpo", () => {
+  const g = machinePlenumGeometry(
+    branches(4, 160),
+    MACHINE,
+    undefined,
+    undefined,
+    "supply",
+    undefined,
+    false,
+    FOUR_160("front"),
+  );
+  expect(g.ports.every((port) => !port.face)).toBe(true);
+  for (const port of g.ports)
+    expect(Math.abs(port.centerMm[0]) + port.diameterMm / 2).toBeLessThanOrEqual(
+      g.bodyWidthMm! / 2 - g.settings.edgeClearanceMm + 1e-6,
+    );
+  // Il corpo si allarga oltre la bocca macchina quando serve.
+  expect(g.bodyWidthMm).toBeGreaterThanOrEqual(
+    Math.max(g.inlet!.connectionWidthMm, 4 * 160 + 3 * 30 + 2 * 25),
+  );
+  const six = machinePlenumGeometry(
+    branches(6, 160),
+    MACHINE,
+    undefined,
+    undefined,
+    "supply",
+    undefined,
+    false,
+    Array.from({ length: 6 }, () => "front") as "front"[],
+  );
+  expect(six.bodyWidthMm).toBeGreaterThan(six.inlet!.connectionWidthMm);
+});
+
+it("su un corpo largo 1200 i quattro stacchi arrivano ai bordi con passo uniforme", () => {
+  const g = machinePlenumGeometry(
+    branches(4, 160),
+    MACHINE,
+    { faceWidthMm: 1200 },
+    undefined,
+    "supply",
+    undefined,
+    false,
+    FOUR_160("front"),
+  );
+  expect(g.bodyWidthMm).toBe(1200);
+  const x = g.ports.map((port) => port.centerMm[0]);
+  // Primo e ultimo centro a edge + raggio dal bordo del corpo.
+  expect(600 - Math.abs(x[0])).toBeCloseTo(25 + 80, 0);
+  expect(600 - Math.abs(x[3])).toBeCloseTo(25 + 80, 0);
+  // Passo uniforme: (larghezza - 2*edge - 4*160) / 3 + 160.
+  const step = (1200 - 2 * 25 - 4 * 160) / 3 + 160;
+  expect(step).toBeGreaterThan(190);
+  for (let i = 1; i < x.length; i++)
+    expect(x[i] - x[i - 1]).toBeCloseTo(step, 5);
+  for (const port of g.ports)
+    expect(Math.abs(port.centerMm[0]) + port.diameterMm / 2).toBeLessThanOrEqual(
+      600,
+    );
+});
+
+it("il plenum salvato prende il corpo comodo: 4 stacchi da 160 sul lato", () => {
+  let p = guidedProjectFixture();
+  const system = p.hvacSystems[0];
+  const room = p.rooms.find((r) => r.id === system.roomIds[0])!;
+  p = placeMachineOnPlan(p, system.id, room.id, room.centroid);
+  p = placeSupplyPlenum(p, system.id);
+  const machineId = p.plenums.find((pl) => !pl.attachmentId)!.id;
+  const unitId = p.hvacSystems[0].indoorUnits[0].id;
+  p = connectPlenum(p, machineId, unitId);
+  // Macchina senza raccordo documentato: la scatola si quota sugli stacchi.
+  delete p.hvacSystems[0].genericMachine!.dischargeConnection;
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? {
+            ...pl,
+            portCount: 4,
+            portDiameterMm: 160,
+            connectionPositions: FOUR_160("left"),
+          }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(edited, p);
+  const saved = synced.plenums.find((pl) => pl.id === machineId)!;
+  const geometry = placedPlenumGeometry(synced, saved)!;
+  expect(geometry.boxDepthMm).toBeGreaterThanOrEqual(4 * 160 + 3 * 30 + 2 * 25);
+  expect(geometry.boxDepthMm! % 10).toBe(0);
+  // Stessa misura nel 3D, nei percorsi e nella distinta.
+  expect(saved.depthMm).toBe(geometry.totalDepthMm);
+  expect(saved.widthMm).toBe(geometry.bodyWidthMm);
+  expect(saved.heightMm).toBe(geometry.bodyHeightMm);
+  const ports = geometry.ports;
+  expect(ports).toHaveLength(4);
+  expect(ports.every((port) => port.face === "left")).toBe(true);
+  expect(new Set(ports.map((port) => port.centerMm[2].toFixed(3))).size).toBe(4);
+  for (let i = 0; i < ports.length; i++)
+    for (let j = i + 1; j < ports.length; j++)
+      expect(
+        Math.abs(ports[i].centerMm[2] - ports[j].centerMm[2]),
+      ).toBeGreaterThanOrEqual(190 - 1e-6);
+});
+
+it("sulla faccia frontale la larghezza salvata contiene la fila di 4 stacchi", () => {
+  let p = guidedProjectFixture();
+  const system = p.hvacSystems[0];
+  const room = p.rooms.find((r) => r.id === system.roomIds[0])!;
+  p = placeMachineOnPlan(p, system.id, room.id, room.centroid);
+  p = placeSupplyPlenum(p, system.id);
+  const machineId = p.plenums.find((pl) => !pl.attachmentId)!.id;
+  p = connectPlenum(p, machineId, p.hvacSystems[0].indoorUnits[0].id);
+  delete p.hvacSystems[0].genericMachine!.dischargeConnection;
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? {
+            ...pl,
+            portCount: 4,
+            portDiameterMm: 160,
+            connectionPositions: Array.from({ length: 4 }, () => "front") as (
+              | "front"
+            )[],
+          }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(edited, p);
+  const saved = synced.plenums.find((pl) => pl.id === machineId)!;
+  const geometry = placedPlenumGeometry(synced, saved)!;
+  expect(saved.widthMm).toBeGreaterThanOrEqual(4 * 160 + 3 * 30 + 2 * 25);
+  expect(saved.widthMm).toBe(geometry.bodyWidthMm);
+  expect(geometry.ports).toHaveLength(4);
+  for (const port of geometry.ports)
+    expect(Math.abs(port.centerMm[0]) + port.diameterMm / 2).toBeLessThanOrEqual(
+      saved.widthMm / 2 - 25 + 1e-6,
+    );
 });

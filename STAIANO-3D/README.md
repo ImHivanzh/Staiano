@@ -143,7 +143,10 @@ Prima della redistribuzione pubblica, verificare i diritti dei singoli asset.
 I progetti sono in IndexedDB nel browser corrente. Esportare `.hvacproj` per
 backup o trasferimento. Il browser separa archivi tra `127.0.0.1` e HTTPS.
 
-L’archivio permette di cercare i progetti per nome e ordinarli. I controlli
+L’archivio permette di cercare i progetti per nome o per codice progetto
+(generato alla creazione, per esempio `ST-2026-7KQ4M9`) e ordinarli. Il codice
+è univoco nell’archivio, modificabile dalle impostazioni del progetto e
+stampato nel dossier. I controlli
 si filtrano per esito, piano e ambiente, con errori e avvisi prima degli esiti
 validi. Dal listino materiali è disponibile la distinta CSV per Excel;
 quantità e prezzi mancanti restano espliciti, senza essere sostituiti da zero.
@@ -153,6 +156,14 @@ Il pulsante **Esporta Excel per Easyfatt** genera un file `.xlsx`: il foglio
 Easyfatt preparare il modello vuoto da Utilità > Importa righe da Excel,
 copiare i dati nelle colonne corrispondenti mantenendo le intestazioni del
 modello, quindi salvare e importare. IVA e codici articolo vanno verificati.
+L’Excel è un foglio guida da copiare, non un file di importazione diretto.
+Easyfatt collega la riga al prodotto per il codice articolo: nell’XML è
+`Code` (codice prodotto) e nell’Excel la colonna **Cod.**. Va inserito in
+**Codici Easyfatt condivisi** il codice con cui l’articolo è caricato a
+magazzino; il codice fornitore di catalogo resta nel campo separato
+`SupplierCode`/**Codice fornitore** e non sostituisce il codice articolo.
+Le righe senza codice gestionale associato restano senza `Code` e vanno
+collegate a mano in Easyfatt.
 I percorsi automatici di canali e tubazioni restano nel perimetro del piano,
 con il solo collegamento esterno della pompa. I percorsi manuali restano salvati.
 Nelle proprietà della pompa, **Rivolgi ventilatore all’esterno** corregge

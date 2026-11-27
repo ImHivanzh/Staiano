@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
+  ArBridgeError,
   createArHouseLink,
   createArLink,
   isLanAddress,
+  setVrGuide,
   validateItems,
+  validateRooms,
+  vrGuide,
+  vrInfo,
 } from "./ar-bridge";
 
 const model = "/models/stoves/nordica-ketty-50-bianco.glb";
@@ -76,4 +81,68 @@ it("serve il GLB della casa dalla memoria e rifiuta file non GLB", async () => {
   await expect(
     createArHouseLink("x", Buffer.from("non e un glb")),
   ).rejects.toThrow();
+});
+
+const glb = Buffer.concat([Buffer.from("glTF"), Buffer.alloc(8)]);
+const rooms = [
+  { id: "r1", name: "Salotto", x: -1.2, z: 0.5 },
+  { id: "r2", name: "Cucina", x: 1, z: -0.25 },
+];
+
+it("conserva le stanze e parte senza guida", async () => {
+  const { token } = await createArHouseLink("Casa Test", glb, rooms);
+  expect(vrInfo(token)).toEqual({ label: "Casa Test", rooms });
+  expect(vrGuide(token)).toEqual({ version: 0, roomId: null, label: "" });
+});
+
+it("incrementa la versione e imposta la stanza richiesta", async () => {
+  const { token } = await createArHouseLink("Casa Test", glb, rooms);
+  expect(setVrGuide(token, "r2")).toEqual({
+    version: 1,
+    roomId: "r2",
+    label: "Cucina",
+  });
+  expect(setVrGuide(token, "r1")?.version).toBe(2);
+  expect(vrGuide(token)).toEqual({
+    version: 2,
+    roomId: "r1",
+    label: "Salotto",
+  });
+});
+
+it("rifiuta una stanza inesistente senza cambiare la guida", async () => {
+  const { token } = await createArHouseLink("Casa Test", glb, rooms);
+  expect(() => setVrGuide(token, "missing")).toThrow(ArBridgeError);
+  expect(vrGuide(token)?.version).toBe(0);
+});
+
+it("rifiuta stanze malformate o oltre il limite", async () => {
+  expect(validateRooms([])).toEqual([]);
+  expect(() => validateRooms([{ id: "r1", name: "X", x: NaN, z: 0 }])).toThrow(
+    ArBridgeError,
+  );
+  expect(() =>
+    validateRooms([{ id: "r1", name: "X", x: "1", z: 0 }]),
+  ).toThrow(ArBridgeError);
+  expect(() =>
+    validateRooms(
+      Array.from({ length: 201 }, (_, index) => ({
+        id: `r${index}`,
+        name: "Stanza",
+        x: 0,
+        z: 0,
+      })),
+    ),
+  ).toThrow(ArBridgeError);
+  await expect(
+    createArHouseLink("Casa", glb, [{ id: "r1", name: "", x: Infinity, z: 0 }]),
+  ).rejects.toThrow(ArBridgeError);
+});
+
+it("dopo la scadenza le letture e i comandi rispondono null", async () => {
+  const { token } = await createArHouseLink("Casa", glb, rooms, 1);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(vrInfo(token)).toBeNull();
+  expect(vrGuide(token)).toBeNull();
+  expect(setVrGuide(token, "r1")).toBeNull();
 });

@@ -87,7 +87,11 @@ export function EasyfattXmlExport({
         Importa documenti Easyfatt-XML; verifica cliente, prezzi e IVA. Il
         codice cliente è il numero dell’anagrafica Easyfatt: se lo inserisci il
         nome non serve e il preventivo si collega a quel cliente già esistente; se lo lasci vuoto
-        Easyfatt potrebbe proporre una nuova anagrafica.
+        Easyfatt potrebbe proporre una nuova anagrafica. Easyfatt collega ogni
+        riga al prodotto per il codice articolo (Code): associa in «Codici
+        Easyfatt condivisi» il codice con cui l’articolo è caricato a magazzino.
+        Il codice fornitore di catalogo resta separato e non sostituisce il
+        codice articolo; senza associazione la riga va collegata a mano.
       </p>
     </details>
   );

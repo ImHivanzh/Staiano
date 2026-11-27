@@ -27,12 +27,14 @@ import {
   removeDuctWaypoint,
   setDuctKind,
   uncrossedPairs,
+  plenumLocalToPlan,
 } from "./routes";
 import { projectSchema } from "@/schemas/project";
 import { movePlacedDevice } from "../geometry/move-device";
 import { validateProject, resolveCheckTarget } from "../validation";
 import { decodeProject, encodeProject } from "@/services/project/format";
 import { ductAirVelocityMs } from "./airflow";
+import { portMouthMm } from "./machine-plenum";
 
 /** Bocchetta e macchina con i rispettivi plenum salvati, macchina posizionata in pianta. */
 function fixture(mounting: "wall" | "ceiling" = "ceiling") {
@@ -317,7 +319,18 @@ it.each(["upper", "lower", "left", "right", "rear", "front"] as const)(
     });
     const duct = { ...p.ducts![0], routing: "manual" as const, waypoints: [] };
     const route = ductRoute(p, duct);
-    const start = attachedPlenumPorts(p, source)[0];
+    // Con il corpo comodo lo stacco nasce dalla geometria calcolata; solo le
+    // facce che il corpo macchina non modella restano al collare dichiarato.
+    const geometry = placedPlenumGeometry(p, source);
+    const port = geometry?.ports[0];
+    const mouth = port && portMouthMm(port);
+    const start = mouth
+      ? plenumLocalToPlan(source, [
+          mouth[0] / 1000,
+          mouth[1] / 1000,
+          mouth[2] / 1000,
+        ])
+      : attachedPlenumPorts(p, source)[0];
     expect(route[0]).toMatchObject({
       x: start.x,
       y: start.y,
@@ -539,11 +552,9 @@ it("saves an editable route by the wall even when automatic routing fails", () =
       ? { ...item, elevationM: (terminal.elevationM ?? 2) + 0.6, locked: true }
       : item,
   );
-  expect(
-    p
-      .ducts!.filter((duct) => duct.terminalId === terminal.id)
-      .every((duct) => ductRoute(p, duct).length === 0),
-  ).toBe(true);
+  // La geometria del plenum ora è disponibile anche senza calcolo completo:
+  // il percorso automatico può esistere ma non essere pulito. Il ripiego
+  // manuale deve scattare quando la verifica lo scarta.
   const result = createDuctFromEndpoints(p, plenum.id, p.hvacSystems[0].id);
   const saved = decodeProject(encodeProject(result.project));
   for (const id of result.ductIds) {
@@ -558,8 +569,10 @@ it("saves an editable route by the wall even when automatic routing fails", () =
       code: "ductEnvelope",
     }),
   );
+  // Il percorso automatico non è pulito: la traccia manuale resta quella scelta
+  // e viene segnalata la collisione residua, non una piega impossibile.
   expect(validateProject(saved)).toContainEqual(
-    expect.objectContaining({ code: "ductBendRadius", status: "invalid" }),
+    expect.objectContaining({ code: "ductCollision", status: "invalid" }),
   );
 });
 

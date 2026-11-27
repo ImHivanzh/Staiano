@@ -285,6 +285,10 @@
       "heat-pumps-362036efca39ad9e": {
         "file": "61a08ac687dcf98fd546d675d532747856b7ab0b7cf1db349c7d190c521ed846.json",
         "sha256": "61a08ac687dcf98fd546d675d532747856b7ab0b7cf1db349c7d190c521ed846"
+      },
+      "heat-pumps-17b95c1cabecb1c3": {
+        "file": "8c429a7fd12c509529e9801fb1487603e30e9a373c3a225ca6b9124cd0df991b.json",
+        "sha256": "8c429a7fd12c509529e9801fb1487603e30e9a373c3a225ca6b9124cd0df991b"
       }
     },
     "splits": {

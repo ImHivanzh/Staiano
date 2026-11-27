@@ -1,8 +1,18 @@
-import type { Plenum, Point, Project } from "@/schemas/project";
+import type {
+  ManualDuctedMachine,
+  Plenum,
+  Point,
+  Project,
+} from "@/schemas/project";
 import { newId } from "@/domain/project";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 import { calculatePlenum } from "./plenum";
+import {
+  machinePlenumGeometry,
+  type MachinePlenumGeometry,
+} from "./machine-plenum";
+import type { PlenumBranch } from "./plenum";
 import { defaultPlenumMaterial } from "./plenum-material";
 import { ductedMachineElevationM, ductedMachineForDevice } from "./machine";
 
@@ -191,6 +201,115 @@ export function moveSystemObject(
   };
 }
 
+/**
+ * Geometria di massima quando il calcolo completo non è disponibile (scala o
+ * portate ancora da verificare): il corpo si allarga comunque per ospitare gli
+ * stacchi dichiarati, invece di schiacciarli sulla sola bocca della macchina.
+ */
+function provisionalMachineGeometry(
+  project: Project,
+  plenum: Plenum,
+  sides: readonly ("front" | "left" | "right" | undefined)[],
+  branches: readonly PlenumBranch[],
+): MachinePlenumGeometry | null {
+  if (!plenum.systemId || !plenum.attachmentId) return null;
+  const system = project.hvacSystems.find(
+    (s) => s.id === plenum.systemId && s.type === "ducted",
+  );
+  if (
+    !system ||
+    !system.indoorUnits.some((unit) => unit.id === plenum.attachmentId)
+  )
+    return null;
+  const count = Math.max(1, plenum.portCount ?? 1);
+  const diameterMm = plenum.portDiameterMm ?? 160;
+  // Un numero di stacchi per indice: i rami veri del calcolo portano gli id dei
+  // terminali ai percorsi, quelli che mancano restano col diametro dichiarato.
+  const packed: PlenumBranch[] = Array.from({ length: count }, (_, index) => {
+    const branch = branches[index];
+    return branch
+      ? {
+          ...branch,
+          diameterMm: branch.diameterMm ?? diameterMm,
+          geometryVerified: true,
+        }
+      : {
+          id: `${plenum.id}:${index}`,
+          roomId: plenum.roomId ?? "",
+          roomName: "",
+          pointIndex: null,
+          terminalIds: [],
+          terminalModels: [],
+          airflowM3h: 0,
+          minimumDiameterMm: null,
+          diameterMm,
+          velocityMs: null,
+          verified: true,
+          geometryVerified: true,
+        };
+  });
+  const product = hvacProductAtVersion(system.productId, system.catalogVersion);
+  const build = (manual?: ManualDuctedMachine) =>
+    machinePlenumGeometry(
+      packed,
+      product,
+      plenum.designSettings ?? undefined,
+      manual ?? system.genericMachine,
+      plenum.use,
+      system.returnConnection,
+      true,
+      sides,
+    );
+  // Con il raccordo macchina quotato vale quello; altrimenti la bocca è il corpo
+  // già salvato, così la scatola si quota comunque sugli stacchi.
+  let geometry = build();
+  if (!geometry.bodyWidthMm)
+    geometry = build({
+      manufacturer: system.genericMachine?.manufacturer ?? "Plenum su misura",
+      model: system.genericMachine?.model ?? plenum.model ?? "Plenum su misura",
+      maxAirflowM3h: system.genericMachine?.maxAirflowM3h ?? 1,
+      widthMm: system.genericMachine?.widthMm ?? plenum.widthMm,
+      heightMm: system.genericMachine?.heightMm ?? plenum.heightMm,
+      depthMm: system.genericMachine?.depthMm ?? plenum.depthMm,
+      dischargeConnection: {
+        connectionWidthMm: plenum.widthMm,
+        connectionHeightMm: plenum.heightMm,
+        dimensionBasis: "ductOpening",
+      },
+      returnConnection: system.returnConnection,
+    });
+  return geometry.inlet && geometry.bodyWidthMm ? geometry : null;
+}
+
+/** Faccia salvata per ogni stacco, nell'ordine dei numeri di stacco. */
+function savedPortSides(
+  plenum: Plenum,
+  count: number,
+): ("front" | "left" | "right" | undefined)[] {
+  return Array.from({ length: count }, (_, index) => {
+    const side =
+      plenum.connectionPositions?.[index] ?? plenum.connectionPosition;
+    return side === "front" || side === "left" || side === "right"
+      ? side
+      : undefined;
+  });
+}
+
+/**
+ * Facce che la geometria del plenum macchina sa rappresentare: alto, basso e
+ * retro restano al corpo salvato con la vecchia disposizione degli stacchi,
+ * perché il corpo macchina non li modella.
+ */
+function representableSides(plenum: Plenum) {
+  return (plenum.connectionPositions ?? [plenum.connectionPosition]).every(
+    (side) =>
+      side === undefined ||
+      side === "front" ||
+      side === "left" ||
+      side === "right",
+  );
+}
+
 /** The same saved dimensions and real outlet list feed 3D and dossier views. */
 export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   if (
@@ -203,11 +322,44 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
       ))
   )
     return null;
-  const calculated = calculatePlenum(
-    project,
-    plenum.systemId,
-    plenum.use,
-  ).machineGeometry;
+  const result = calculatePlenum(project, plenum.systemId, plenum.use);
+  const complete = result.machineGeometry;
+  // Faccia che il corpo macchina non sa modellare: valgono corpo salvato e
+  // stacchi dichiarati, come prima di questa geometria.
+  if (!representableSides(plenum)) return null;
+  const sides = savedPortSides(
+    plenum,
+    complete?.ports.length || plenum.portCount || 1,
+  );
+  // Il calcolo copre gli stacchi salvati? Con meno rami di quelli dichiarati
+  // (terminali non ancora configurati) si quota sui portCount del plenum.
+  const declared = Math.max(1, plenum.portCount ?? 1);
+  const completeCovers =
+    !!complete &&
+    (complete.ports.length ? complete.ports.length >= declared : declared === 1);
+  // La geometria completa si ricalcola sulle facce chieste: gli stacchi laterali
+  // si impacchettano lungo la profondità, non restano tutti sullo stesso punto.
+  const system = project.hvacSystems.find(
+    (s) => s.id === plenum.systemId && s.type === "ducted",
+  );
+  const calculated =
+    complete && completeCovers
+      ? sides.every((side) => side === undefined)
+        ? complete
+        : machinePlenumGeometry(
+            result.branches,
+            system
+              ? hvacProductAtVersion(system.productId, system.catalogVersion)
+              : null,
+            plenum.designSettings ?? complete.settings,
+            system?.genericMachine,
+            plenum.use,
+            system?.returnConnection,
+            true,
+            sides,
+          )
+      : // Senza stacchi calcolati la scatola si quota su quelli dichiarati.
+        provisionalMachineGeometry(project, plenum, sides, result.branches);
   if (
     !calculated?.inlet ||
     !calculated.bodyWidthMm ||
@@ -215,64 +367,7 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
     !calculated.totalDepthMm
   )
     return null;
-  const transition = Math.min(
-    calculated.transitionDepthMm ?? 0,
-    plenum.depthMm,
-  );
-  const collar = calculated.settings.collarLengthMm;
-  const boxDepth = Math.max(0, plenum.depthMm - transition - collar);
-  const frontZ = transition + boxDepth;
-  const sideZ = transition + boxDepth / 2;
-  // Il lato scelto dall'operatore prevale sulla disposizione automatica.
-  const chosenSide = (index: number) => {
-    const chosen = plenum.connectionPositions?.[index];
-    return chosen === "front" || chosen === "left" || chosen === "right"
-      ? chosen
-      : undefined;
-  };
-  return {
-    ...calculated,
-    bodyWidthMm: plenum.widthMm,
-    bodyHeightMm: plenum.heightMm,
-    transitionDepthMm: transition,
-    boxDepthMm: boxDepth,
-    totalDepthMm: plenum.depthMm,
-    ports: calculated.ports.map((port, index) => {
-      const chosen = chosenSide(index);
-      // Un collare laterale non può restare alla vecchia ascissa frontale.
-      const frontX = port.face ? 0 : port.centerMm[0];
-      const centerMm: [number, number, number] =
-        chosen === "left" || chosen === "right"
-          ? [
-              ((chosen === "right" ? 1 : -1) * plenum.widthMm) / 2,
-              port.centerMm[1],
-              sideZ,
-            ]
-          : chosen === "front"
-            ? [frontX, port.centerMm[1], frontZ]
-            : port.face && port.face !== "front"
-              ? // Side collar: same offset from the box middle, on the saved side wall.
-                [
-                  ((port.face === "right" ? 1 : -1) * plenum.widthMm) / 2,
-                  port.centerMm[1],
-                  transition +
-                    boxDepth / 2 +
-                    port.centerMm[2] -
-                    (calculated.transitionDepthMm ?? 0) -
-                    (calculated.boxDepthMm ?? 0) / 2,
-                ]
-              : [port.centerMm[0], port.centerMm[1], frontZ];
-      return {
-        ...port,
-        ...(chosen === "left" || chosen === "right"
-          ? { face: chosen }
-          : chosen === "front"
-            ? { face: undefined }
-            : {}),
-        centerMm,
-      };
-    }),
-  };
+  return calculated;
 }
 
 /** Saved or catalogue-sized body, shared by the channel view and its endpoints. */

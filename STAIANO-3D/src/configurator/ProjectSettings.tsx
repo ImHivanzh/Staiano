@@ -1,7 +1,13 @@
 "use client";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "@phosphor-icons/react";
 import type { Project } from "@/schemas/project";
-import { newId } from "@/domain/project";
+import {
+  newId,
+  normalizeProjectCode,
+  PROJECT_CODE_PATTERN,
+  projectCodeConflict,
+} from "@/domain/project";
 import {
   applyWallThicknessPreservingInterior,
   growWallThickness,
@@ -44,9 +50,17 @@ function WallGrowthSketch() {
   );
 }
 
-export function ProjectSettings({ project }: { project: Project }) {
+export function ProjectSettings({
+  project,
+  takenCodes = [],
+}: {
+  project: Project;
+  takenCodes?: string[];
+}) {
   const commit = useProjectStore((state) => state.commit),
-    setFloor = useProjectStore((state) => state.setFloor);
+    setFloor = useProjectStore((state) => state.setFloor),
+    [code, setCode] = useState(project.code),
+    [codeError, setCodeError] = useState("");
   return (
     <main className={`pagina archivio impostazioni-progetto ${styles.root}`}>
       <h2>Impostazioni progetto</h2>
@@ -218,6 +232,56 @@ export function ProjectSettings({ project }: { project: Project }) {
           </div>
         </section>
       </form>
+      <section className="scheda-impostazioni">
+        <header>
+          <h3>Codice progetto</h3>
+          <p className="nota">
+            Etichetta umana stabile e unica nell’archivio, usata anche nel
+            dossier. L’identificatore interno del progetto resta la chiave.
+          </p>
+        </header>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const next = normalizeProjectCode(code);
+            if (!PROJECT_CODE_PATTERN.test(next)) {
+              setCodeError(
+                "Il codice deve avere 4–40 caratteri: lettere maiuscole, numeri e trattini.",
+              );
+              return;
+            }
+            if (projectCodeConflict(next, takenCodes, project.code)) {
+              setCodeError(
+                "Codice già usato da un altro progetto. Scegline un altro.",
+              );
+              return;
+            }
+            setCodeError("");
+            setCode(next);
+            commit((current) => ({ ...current, code: next }));
+          }}
+        >
+          <div className="griglia-impostazioni">
+            <label className="campo">
+              <span>Codice progetto</span>
+              <input
+                name="code"
+                value={code}
+                maxLength={40}
+                required
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </label>
+          </div>
+          <footer>
+            <small className="nota">
+              Formato consigliato: ST-anno-XXXXXX, ad esempio ST-2026-7KQ4M9.
+            </small>
+            <button className="bottone">Salva codice</button>
+          </footer>
+          {codeError && <p role="alert">{codeError}</p>}
+        </form>
+      </section>
       <section className="scheda-impostazioni">
         <header>
           <h3>Gestione piani</h3>

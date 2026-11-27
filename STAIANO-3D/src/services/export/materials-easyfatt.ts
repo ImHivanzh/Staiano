@@ -17,6 +17,13 @@ function categoryOrder(mappingKey: string) {
 /** Danea vuole l'abbreviazione («pz»), non la parola estesa del dossier. */
 const easyfattUnit = (unit: string) => (/^pezz/i.test(unit) ? "pz" : unit);
 
+/** Numeri macchina per Danea: punto decimale, niente notazione scientifica.
+ * Prezzo in euro con due decimali esatti; importi tondi senza «.00».
+ * Quantità fino a tre decimali, senza zeri finali né rumore binario. */
+const easyfattPrice = (euro: number) => euro.toFixed(2).replace(/\.00$/, "");
+const easyfattQty = (value: number | string) => String(Number(Number(value).toFixed(3)));
+const roundedQty = (value: number) => Number(value.toFixed(3));
+
 function materialsEasyfattRows(
   project: Project,
   mappings: EasyfattMappings = {},
@@ -69,17 +76,19 @@ function materialsEasyfattRows(
             : row.sku
               ? prices.get(row.sku)
               : undefined;
-      const quantity = mapping
-        ? (mapping.quantity === "pieces"
-            ? allocation.pieces
-            : allocation.quantity) * mapping.multiplier
-        : allocation.quantity;
+      const quantity = roundedQty(
+        mapping
+          ? (mapping.quantity === "pieces"
+              ? allocation.pieces
+              : allocation.quantity) * mapping.multiplier
+          : allocation.quantity,
+      );
       let group = rooms.get(allocation.room);
       if (!group) rooms.set(allocation.room, (group = new Map()));
       const push = row.details.includes("Chiusura PUSH");
       const identity = `${row.mappingKey}|${code ?? row.description}|${row.unit}|${row.dimensions ?? ""}|${price ?? ""}|${push}`;
       const existing = group.get(identity);
-      if (existing) existing.cells[2] = Number(existing.cells[2]) + quantity;
+      if (existing) existing.cells[2] = roundedQty(Number(existing.cells[2]) + quantity);
       else
         group.set(identity, {
           cells: [
@@ -90,7 +99,7 @@ function materialsEasyfattRows(
               : code
                 ? row.compactDescription ?? row.description
                 : row.compactDescription ??
-                  `${row.description}; ${row.unit}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
+                  `${row.description}${row.dimensions ? `; ${row.dimensions}` : ""}`) +
               (push && !row.compactDescription
                 ? "; Chiusura PUSH al posto della vite"
                 : "")).toLocaleUpperCase("it-IT"),
@@ -188,15 +197,15 @@ const xmlText = (value: string) => value
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/** Easyfatt-XML creates a new quote; missing prices must be checked in Easyfatt. */
+/** Easyfatt-XML creates a new quote; missing prices must be checked in Easyfatt.
+ * `<Code>` è il codice articolo Easyfatt (associazione al magazzino), `<SupplierCode>` il codice fornitore. */
 export function materialsEasyfattXml(project: Project, mappings: EasyfattMappings, customer: string, date: string, customerCode = ""): string {
   if ((!customer.trim() && !customerCode.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Indica cliente (nome o codice) e data del preventivo.");
   const rows = materialsEasyfattRows(project, mappings).map(({ cells, supplierCode, unit }) => {
-    // Senza codice gestionale associato Danea riceve almeno il codice del fornitore.
-    const [description, quantity, price] = cells.slice(1);
-    const code = cells[0] || supplierCode;
-    const decimal = (value: number | string) => Number(value).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 21 });
-    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${decimal(quantity)}</Qty>`}${unit ? `<Um>${xmlText(unit)}</Um>` : ""}${price === null ? "" : `<Price>${decimal(price)}</Price>`}</Row>`;
+    // Danea associa la riga al prodotto per <Code>, che è il codice articolo: senza
+    // mappatura resta vuoto. Il codice fornitore va solo in <SupplierCode>.
+    const [code, description, quantity, price] = cells;
+    return `<Row>${code ? `<Code>${xmlText(String(code))}</Code>` : ""}${supplierCode ? `<SupplierCode>${xmlText(supplierCode)}</SupplierCode>` : ""}<Description>${xmlText(String(description ?? ""))}</Description>${quantity === null ? "" : `<Qty>${easyfattQty(quantity)}</Qty>`}${unit ? `<Um>${xmlText(unit)}</Um>` : ""}${price === null ? "" : `<Price>${easyfattPrice(Number(price))}</Price>`}</Row>`;
   }).join("\n");
   // Total is required by Danea's XSD but explicitly ignored on import.
   return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Staiano HVAC"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total>${project.name.trim() ? `<InternalComment>${xmlText(`Progetto Staiano HVAC: ${project.name.trim()}`)}</InternalComment>` : ""}<Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;

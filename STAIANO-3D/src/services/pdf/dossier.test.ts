@@ -65,6 +65,21 @@ describe("Dossier tecnico locale", () => {
       ),
     ).toBe(true);
   });
+  it("stampa il codice progetto in copertina", async () => {
+    const project = dossierFixture();
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const task = pdfjs.getDocument({ data: await renderDossierPdf(project) });
+    const document = await task.promise;
+    try {
+      const content = await (await document.getPage(1)).getTextContent();
+      const text = content.items
+        .map((item) => ("str" in item ? item.str : ""))
+        .join(" ");
+      expect(text).toContain(project.code);
+    } finally {
+      await task.destroy();
+    }
+  });
   it("creates a separate materials PDF with quantities allocated by room", async () => {
     const project = dossierFixture();
     const radiator = project.radiators[0];

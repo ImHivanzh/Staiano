@@ -45,6 +45,7 @@ import {
   type WallRun,
 } from "@/domain/geometry/wall-runs";
 import { snapTerminalPose } from "@/domain/geometry/terminal-snap";
+import { WALL_THICKNESS_STEP_M } from "@/domain/geometry/wall-thickness";
 import { linearRunMembers } from "@/domain/air-terminals/linear-run";
 import {
   addDuctWaypoint,
@@ -342,6 +343,8 @@ export function Editor2D({
   const drawKind = tool === "beam" ? "beam" : drawChoice;
   const drawing = tool === "wall" || tool === "beam";
   const [sectionMm, setSectionMm] = useState(300);
+  // Spessore del muro in traccia: Numpad + / − lo cambia e la preview si allarga.
+  const [draftThickness, setDraftThickness] = useState<number | null>(null);
   const pointer = useRef<Point | null>(null);
   const refreshCursor = useEffectEvent(() => {
     if (pointer.current) setCursor(targetPoint(pointer.current));
@@ -350,6 +353,12 @@ export function Editor2D({
     refreshCursor();
   }, [wallDirection, exact, anchor]);
   const finishExactWall = useEffectEvent((end: Point) => finishWall(end));
+  useEffect(() => {
+    if (!drawing || readOnly) return;
+    // Nuovo tratto: si parte dalla misura interna del progetto, poi il Numpad
+    // può cambiarla senza toccare i muri già disegnati.
+    setDraftThickness(project?.projectSettings.internalWallThicknessM ?? null);
+  }, [drawing, readOnly, project?.projectSettings.internalWallThicknessM]);
   useEffect(() => {
     if (!drawing || readOnly || presentation) return;
     const handle = (event: KeyboardEvent) => {
@@ -387,6 +396,32 @@ export function Editor2D({
           setWallDirection((current) =>
             current && samePoint(current, direction) ? null : direction,
           );
+      } else if (
+        !inField &&
+        drawKind === "wall" &&
+        (event.code === "NumpadAdd" || event.code === "NumpadSubtract")
+      ) {
+        // Il Numpad cambia il muro che stai tracciando, non quelli già in pianta:
+        // la preview si allarga subito e il nuovo tratto nasce con questa misura.
+        event.preventDefault();
+        event.stopPropagation();
+        const step =
+          event.code === "NumpadAdd"
+            ? WALL_THICKNESS_STEP_M
+            : -WALL_THICKNESS_STEP_M;
+        setDraftThickness((value) => {
+          const base =
+            value ??
+            project?.projectSettings.internalWallThicknessM ??
+            WALL_THICKNESS_STEP_M;
+          return Math.min(
+            1,
+            Math.max(
+              0.05,
+              Math.round((base + step) * 1000) / 1000,
+            ),
+          );
+        });
       } else if (event.key === "Enter" && exact.trim()) {
         event.preventDefault();
         event.stopPropagation();
@@ -780,7 +815,16 @@ export function Editor2D({
       setWallDirection(null);
       return;
     }
-    commit((p) => addWall(p, activeFloorId, anchor, end));
+    commit((p) =>
+      addWall(
+        p,
+        activeFloorId,
+        anchor,
+        end,
+        "INTERNO",
+        draftThickness ?? undefined,
+      ),
+    );
     if (useProjectStore.getState().error) return;
     const added = useProjectStore.getState().project?.walls.at(-1)?.id;
     if (added) chainWallIds.current.push(added);
@@ -1077,7 +1121,7 @@ export function Editor2D({
             : "Scegli un punto attraversato dalla curva. Esc annulla."
         : drawing
           ? drawKind === "wall"
-            ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto."
+            ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
             : `${drawKind === "beam" ? "Trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Snap su muri, travi e pilastri.`
           : tool === "measure"
             ? "Seleziona due punti per misurare."
@@ -2312,6 +2356,18 @@ export function Editor2D({
         )}
         {anchor && cursor && !curveEnd && (
           <>
+            {drawKind === "wall" && (
+              <line
+                x1={anchor.x}
+                y1={anchor.y}
+                x2={cursor.point.x}
+                y2={cursor.point.y}
+                className="tratto-provvisorio"
+                strokeWidth={draftThickness ?? 0.1}
+                opacity={0.22}
+                pointerEvents="none"
+              />
+            )}
             <line
               x1={anchor.x}
               y1={anchor.y}
@@ -2330,6 +2386,9 @@ export function Editor2D({
               className="quota-pianta"
             >
               {formatNumber(distance(anchor, cursor.point))} m
+              {drawKind === "wall" && draftThickness
+                ? ` · sp. ${formatNumber(draftThickness)} m`
+                : ""}
             </text>
           </>
         )}

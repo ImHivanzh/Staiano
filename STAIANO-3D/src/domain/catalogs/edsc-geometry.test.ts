@@ -116,7 +116,10 @@ describe("original EDSC-C geometry drawings", () => {
         );
         expect(currentVariant).toBeDefined();
         for (const point of variant.operatingPoints)
-          expect(currentVariant!.operatingPoints).toContainEqual(point);
+          // I punti dichiarati «review» possono essere corretti o rimossi: la
+          // revisione storica resta caricabile, il dato non verificato no.
+          if (point.quality !== "review")
+            expect(currentVariant!.operatingPoints).toContainEqual(point);
       }
     }
   });
