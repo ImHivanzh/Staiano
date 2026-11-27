@@ -851,8 +851,9 @@ export function Editor2D({
     setWallDirection(null);
   }
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
-    // Dopo il rilascio il corpo resta fermo mentre parte il ricalcolo.
-    if (e.buttons === 0) return;
+    // Dopo il rilascio il corpo resta fermo mentre parte il ricalcolo; senza un
+    // trascinamento in corso il movimento serve all'anteprima degli strumenti.
+    if (e.buttons === 0 && drag.current) return;
     const d = drag.current;
     if (!d || d.type === "pan") {
       applyMove(e);
@@ -2544,6 +2545,7 @@ export function Editor2D({
           <>
             {drawKind === "wall" && (
               <line
+                data-testid="wall-preview"
                 x1={anchor.x}
                 y1={anchor.y}
                 x2={cursor.point.x}

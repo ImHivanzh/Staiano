@@ -182,8 +182,16 @@ test("responsive 800 px, contorni liberi e piani", async ({ page }) => {
     [0.24, 0.72],
     [0.24, 0.32],
   ];
-  for (const [x, y] of points)
-    await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  const click = ([x, y]: number[]) =>
+    page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+  await click(points[0]);
+  // L'anteprima segue il cursore anche senza tasto premuto.
+  await page.mouse.move(
+    box.x + box.width * points[1][0],
+    box.y + box.height * points[1][1],
+  );
+  await expect(page.getByTestId("wall-preview")).toBeVisible();
+  for (const [x, y] of points.slice(1)) await click([x, y]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("wall")).toHaveCount(5);
   await expect(page.locator(".nome-stanza")).toHaveCount(1);
