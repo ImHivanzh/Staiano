@@ -1522,7 +1522,7 @@ export function Configurator() {
                     </div>
                     <div className="file-primary">
                       <button
-                        className="bottone tenue"
+                        className="bottone pieno"
                         disabled={pdfBusy}
                         onClick={() => void createPdf(false)}
                       >
@@ -2439,7 +2439,6 @@ export function Configurator() {
                       ) : (
                         <Eye aria-hidden="true" />
                       )}
-                      Trasparenza
                     </button>
                   )}
                   {s.view !== "3d" && (
