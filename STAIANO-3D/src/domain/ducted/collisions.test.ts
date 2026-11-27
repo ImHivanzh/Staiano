@@ -89,6 +89,25 @@ function hose(
   };
 }
 
+it("permette a un flessibile di passare sopra un altro tubo", () => {
+  const p = fixture();
+  const across = hose(p, "across", [point(1, 2, 2.5), point(9, 2, 2.5)]);
+  // Stesso incrocio in pianta ma a 25 cm più in alto: i due assi non si
+  // compenetrano (somma dei raggi 20 cm) e la collisione non esiste.
+  const above = hose(p, "above", [
+    point(5, 0.5, 2.75),
+    point(5, 3.5, 2.75),
+  ]);
+  expect(findDuctCollisions(p, [across, above]).size).toBe(0);
+  const sameLevel = {
+    ...above,
+    points: above.points.map((item) => ({ ...item, elevationM: 2.5 })),
+  };
+  expect(
+    findDuctCollisions(p, [across, sameLevel]).size,
+  ).toBeGreaterThan(0);
+});
+
 it("keeps an unobstructed hose clear and checks its full radius against a thin rotated pillar", () => {
   const p = fixture(),
     path = hose(p);

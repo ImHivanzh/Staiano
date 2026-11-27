@@ -184,3 +184,35 @@ it("ripiego esatto: collega un passaggio più stretto di una casella", () => {
   // può venire solo dal grafo di visibilità, che la attraversa in linea retta.
   expect(path).toHaveLength(2);
 });
+
+it("passa sopra un tubo flessibile invece di aggirarlo in pianta", () => {
+  const path = layeredPath({
+    polygons: [rectangle(0, 0, 10, 4)],
+    start: { x: 0.5, y: 2, elevationM: 2.5 },
+    end: { x: 9.5, y: 2, elevationM: 2.5 },
+    spanAt: () => [2.4, 2.9],
+    obstacles: [],
+    tubes: [
+      {
+        points: Array.from({ length: 31 }, (_, index) => ({
+          x: 5,
+          y: 2.5,
+          z: 0.5 + index * 0.1,
+        })),
+        radius: 0.08,
+      },
+    ],
+    radius: 0.08,
+    cell: 0.2,
+  });
+  expect(path).not.toBeNull();
+  const crossing = path!.filter((point) => Math.abs(point.x - 5) < 0.6);
+  expect(crossing.length).toBeGreaterThan(0);
+  // Il tubo passa sopra (o sotto) l'altro: la quota cambia, la pianta resta dritta.
+  expect(
+    crossing.every((point) => Math.abs(point.elevationM - 2.5) > 0.15),
+  ).toBe(true);
+  expect(Math.max(...path!.map((point) => Math.abs(point.y - 2)))).toBeLessThan(
+    0.8,
+  );
+});
