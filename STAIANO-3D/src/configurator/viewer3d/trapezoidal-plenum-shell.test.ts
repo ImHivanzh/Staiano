@@ -45,6 +45,25 @@ it("cuts the Ø145 collar holes in the wide face", () => {
   expect(count(open)).toBeGreaterThan(count(closed));
 });
 
+it("cuts the EDLS lateral holes in the long rear wall, not on the end caps", () => {
+  const closed = trapezoidalPlenumPieces(2, "ceiling", [], [], 65);
+  const open = trapezoidalPlenumPieces(
+    2,
+    "ceiling",
+    [],
+    [
+      { x: -0.5, radius: 0.0725 },
+      { x: 0.5, radius: 0.0725 },
+    ],
+    65,
+  );
+  // Il lato lungo a soffitto è la parete piana (segmento 4), non la faccia
+  // superiore né le testate.
+  const count = (pieces: typeof closed) =>
+    pieces[4].geometry.getAttribute("position").count;
+  expect(count(open)).toBeGreaterThan(count(closed));
+});
+
 it("applies the drawing only to the P 240 series with 65 or 75 necks", async () => {
   const { usesTrapezoidalDrawing } = await import(
     "@/domain/air-terminals/trapezoidal-plenum"

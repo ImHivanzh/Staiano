@@ -748,25 +748,29 @@ function normalizedSide(
     | "left"
     | "right"
     | "custom",
+  lateral: "rear" | "right" = "rear",
 ): PlenumConnectionSide {
   return position === "upper"
     ? "top"
     : position === "lower"
       ? "bottom"
-      // "lateral" è il lato corto del corpo, lo stesso che il disegno mappa a
-      // destra: non è la faccia lunga (rear).
-      : position === "lateral" || position === "right"
-        ? "right"
-        : position === "left"
-          ? "left"
-          : position === "front"
-            ? "front"
-            : "rear";
+      // "lateral" è lo stacco sulla faccia lunga del corpo (EDLS/EDFL: la
+      // parete alta da 240/300 mm, come nel disegno Ecoclima). A parete il
+      // corpo è girato e lo stesso stacco passa sulla faccia alta ("top").
+      : position === "lateral"
+        ? lateral
+        : position === "right"
+          ? "right"
+          : position === "left"
+            ? "left"
+            : position === "front"
+              ? "front"
+              : "rear";
 }
 
 /**
- * Alias delle facce pubblicate dal catalogo: il disegno usa "lateral" per il
- * lato corto, mentre la geometria del corpo lo chiama left/right.
+ * Alias delle facce pubblicate dal catalogo: il disegno usa "lateral" per la
+ * faccia lunga del corpo, mentre la geometria la chiama rear (top a parete).
  */
 function publishedSideAlias(value: string) {
   return value === "top" || value === "upper"
@@ -818,9 +822,16 @@ export function plenumConnectionSide(
   const allowed = (value: string) =>
     !published.length || published.includes(publishedSideAlias(value));
   // Un lato diverso da quello di scheda è una scelta: vale per tutto il corpo.
-  // Un vecchio progetto può averla salvata solo nel primo stacco.
+  // Un vecchio progetto può averla salvata solo nel primo stacco. `right` e
+  // `left` sono l'alias storico di "laterale": non sono una scelta nuova e
+  // ricadono sulla faccia di catalogo (il lato lungo per EDLS/EDFL).
   const explicit = (value?: string) =>
-    value && value !== catalogueSide && allowed(value) ? value : undefined;
+    value &&
+    value !== catalogueSide &&
+    publishedSideAlias(value) !== catalogueSide &&
+    allowed(value)
+      ? value
+      : undefined;
   const chosen =
     explicit(plenum.connectionPosition) ??
     explicit(plenum.connectionPositions?.at(0)) ??
@@ -831,9 +842,8 @@ export function plenumConnectionSide(
     // Plenum della macchina: gli stacchi guardano la stanza, non la macchina.
     (terminal ? (terminal.mounting === "ceiling" ? "upper" : "lateral") : "front");
   // Le posizioni di catalogo sono date col plenum sopra il controsoffitto
-  // (profondità = P, lato lungo = "laterale"). A parete il corpo è girato, ma
-  // il collo resta sul lato corto verso l'alto: mandata e ripresa scendono nel
-  // vuoto sopra il controsoffitto e non sfondano il muro verso l'esterno.
+  // (altezza = P, faccia lunga = "laterale"). A parete il corpo è girato e lo
+  // stacco passa sulla faccia alta, verso il vuoto sopra il controsoffitto.
   const wall = terminal && terminal.mounting !== "ceiling" && !chosen;
   // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
   const room = project.rooms.find((r) => r.id === plenum.roomId);
@@ -848,11 +858,12 @@ export function plenumConnectionSide(
       ((plenum.elevationM ?? 2) + plenum.heightMm / 2000 + ATTACHED_PLENUM_COLLAR_LENGTH_M) <
       0.28
   )
-    return normalizedSide("lateral");
+    return normalizedSide("lateral", "rear");
   return normalizedSide(
     (wall && position === "lateral" ? "upper" : position) as Parameters<
       typeof normalizedSide
     >[0],
+    terminal ? "rear" : "right",
   );
 }
 

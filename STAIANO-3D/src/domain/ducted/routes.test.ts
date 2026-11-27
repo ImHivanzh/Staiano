@@ -282,7 +282,8 @@ it("porta tutti gli stacchi dello stesso plenum dallo stesso lato", () => {
         ? {
             ...plenum,
             portCount: 2,
-            // Progetto vecchio con uno stacco per lato: ora comanda il primo.
+            // Progetto vecchio con uno stacco per lato: il lato di catalogo
+            // (faccia lunga) vale per tutto il corpo.
             connectionPositions: ["left", "right"] as ("left" | "right")[],
           }
         : plenum,
@@ -294,6 +295,12 @@ it("porta tutti gli stacchi dello stesso plenum dallo stesso lato", () => {
     p.airTerminals[0].id,
     p.hvacSystems[0].id,
   );
+  const target = terminalPlenum(result.project, result.project.airTerminals[0])!;
+  const rear = new Vector3(
+    Math.sin(target.rotation),
+    0,
+    -Math.cos(target.rotation),
+  );
   const tangents = result.ductIds.map((id) => {
     const duct = result.project.ducts!.find((item) => item.id === id)!;
     return flexibleDuctCurve(
@@ -301,10 +308,11 @@ it("porta tutti gli stacchi dello stesso plenum dallo stesso lato", () => {
       duct.diameterMm!,
     )!.curve.getTangentAt(1);
   });
-  expect(Math.abs(tangents[0].x)).toBeGreaterThan(0.99);
-  expect(Math.abs(tangents[1].x)).toBeGreaterThan(0.99);
+  const dots = tangents.map((tangent) => tangent.dot(rear));
+  expect(Math.abs(dots[0])).toBeGreaterThan(0.99);
+  expect(Math.abs(dots[1])).toBeGreaterThan(0.99);
   // I due flessibili escono dalla stessa faccia, non da lati opposti.
-  expect(Math.sign(tangents[0].x)).toBe(Math.sign(tangents[1].x));
+  expect(Math.sign(dots[0])).toBe(Math.sign(dots[1]));
 });
 
 it.each(["upper", "lower", "left", "right", "rear", "front"] as const)(

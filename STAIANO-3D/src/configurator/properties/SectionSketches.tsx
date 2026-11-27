@@ -221,7 +221,7 @@ export function PlenumSketch({
   })();
   const box = { x: 80, y: 46, w: 120, h: 62 };
   const edge = (side: PlenumPortSide) =>
-    side === "custom" ? "rear" : side === "lateral" ? "right" : side;
+    side === "custom" ? "rear" : side === "lateral" ? "rear" : side;
   const place = (side: PlenumPortSide, rank: number, count: number) => {
     const t = (rank + 1) / (count + 1);
     switch (edge(side)) {

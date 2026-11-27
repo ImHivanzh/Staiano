@@ -284,7 +284,7 @@ export function PlenumProperties({
                           {side === "upper"
                             ? "Sopra · verso l’alto"
                             : side === "lateral"
-                              ? "Laterale · lato corto"
+                              ? "Laterale · lato lungo"
                               : side === "lower"
                                 ? "Sotto · verso il basso"
                                 : side}

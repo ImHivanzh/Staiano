@@ -503,6 +503,9 @@ it("tutti gli stacchi escono dallo stesso lato, anche se il progetto ne salvava 
   const p = fixture();
   const plenum = {
     ...p.plenums[0],
+    // Plenum libero: qui conta la regola "un solo lato", non il vincolo di
+    // catalogo della bocchetta.
+    attachmentId: null,
     position: { x: 2, y: 2 },
     rotation: 0,
     elevationM: 2,
@@ -972,8 +975,8 @@ it("il plenum della macchina resta a filo della bocca con la profondità del cor
   }
 });
 
-it("EDLS ammette solo lo stacco laterale: l'upper salvato ricade sul lato corto", () => {
-  const p = ceilingTerminalFixture(1000);
+it("EDLS ammette solo lo stacco laterale: l'upper salvato ricade sul lato lungo", () => {
+  const p = ceilingTerminalFixture(1200);
   expect(terminalPlenumConnections("EDLS").map((item) => item.position)).toEqual(
     ["lateral"],
   );
@@ -983,15 +986,41 @@ it("EDLS ammette solo lo stacco laterale: l'upper salvato ricade sul lato corto"
     connectionPosition: "upper" as const,
     connectionPositions: ["upper" as const, "upper" as const],
   };
-  expect(plenumConnectionSide(p, stored)).toBe("right");
-  // Tutti gli stacchi sul lato corto: lungo la larghezza del corpo, non sulla
-  // faccia lunga (rear) che il vecchio mapping usava.
-  const halfWidth = stored.widthMm / 2000;
-  for (const port of attachedPlenumPorts(p, stored)) {
+  expect(plenumConnectionSide(p, stored)).toBe("rear");
+  // Stacchi sulla faccia lunga (la parete alta da 240 mm del disegno), non sul
+  // lato corto: la quota locale y esce dalla profondità del corpo, la x resta
+  // dentro la lunghezza.
+  const halfDepth = stored.depthMm / 2000;
+  const ports = attachedPlenumPorts(p, stored);
+  expect(ports).toHaveLength(2);
+  const localX = ports.map((port) => {
     const dx = port.x - stored.position.x,
       dy = port.y - stored.position.y;
-    const localX = dx * Math.cos(stored.rotation) + dy * Math.sin(stored.rotation);
-    expect(Math.abs(localX)).toBeGreaterThanOrEqual(halfWidth - 1e-9);
+    const localY =
+      -dx * Math.sin(stored.rotation) + dy * Math.cos(stored.rotation);
+    expect(localY).toBeCloseTo(
+      -halfDepth - ATTACHED_PLENUM_COLLAR_LENGTH_M,
+      9,
+    );
+    return dx * Math.cos(stored.rotation) + dy * Math.sin(stored.rotation);
+  });
+  for (const x of localX) expect(Math.abs(x)).toBeLessThan(stored.widthMm / 2000);
+  // Due stacchi distinti lungo la lunghezza (a un quarto e tre quarti).
+  expect(localX[1] - localX[0]).toBeCloseTo(stored.widthMm / 2000, 9);
+});
+
+it("un EDLS salvato con il vecchio lato corto usa il lato lungo di catalogo", () => {
+  const p = ceilingTerminalFixture(1200);
+  for (const saved of ["right", "left"] as const) {
+    const stored = {
+      ...p.plenums[0],
+      status: "manual" as const,
+      connectionPosition: saved,
+      connectionPositions: [saved],
+    };
+    // "right"/"left" sono l'alias storico di "laterale": non bloccano il
+    // passaggio alla faccia lunga.
+    expect(plenumConnectionSide(p, stored)).toBe("rear");
   }
 });
 
@@ -1017,7 +1046,7 @@ it("EBLS ammette superiore e laterale; una faccia fuori catalogo ricade sulla sc
       connectionPosition: "lateral",
       connectionPositions: ["lateral"],
     }),
-  ).toBe("right");
+  ).toBe("rear");
   const catalogue = plenumConnectionSide(p, {
     ...plenum,
     connectionPosition: undefined,
@@ -1059,5 +1088,5 @@ it("alla riapertura un EDLS con stacco fuori catalogo torna al lato pubblicato",
   const plenum = reopened.plenums[0];
   expect(plenum.connectionPosition).toBeUndefined();
   expect(plenum.connectionPositions).toBeUndefined();
-  expect(plenumConnectionSide(reopened, plenum)).toBe("right");
+  expect(plenumConnectionSide(reopened, plenum)).toBe("rear");
 });
