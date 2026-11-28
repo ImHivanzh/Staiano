@@ -418,7 +418,7 @@ function PanoramaScene({
   return (
     <Canvas
       dpr={1}
-      shadows={{ type: THREE.PCFShadowMap }}
+      shadows={{ type: THREE.PCFSoftShadowMap }}
       gl={{
         antialias: true,
         alpha: true,
@@ -437,6 +437,7 @@ function PanoramaScene({
           shadowKey={`${[...cutWallIds].sort().join(",")}|${materialsReady ? "pronto" : "carica"}`}
           ground={ground}
           sun={sun}
+          shadowMapSize={4096}
         />
         <ArchitectureMeshes
           walls={walls}

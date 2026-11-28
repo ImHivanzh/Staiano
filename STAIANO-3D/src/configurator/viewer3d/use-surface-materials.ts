@@ -29,6 +29,10 @@ export function useSurfaceMaterials() {
       clone.needsUpdate = true;
       return clone;
     });
+    const plasterBump = procedural.plaster.clone();
+    plasterBump.repeat.set(3, 3);
+    plasterBump.colorSpace = THREE.NoColorSpace;
+    plasterBump.needsUpdate = true;
     return {
       wood: maps[0],
       woodNormal: maps[1],
@@ -37,6 +41,7 @@ export function useSurfaceMaterials() {
       stoneNormal: maps[4],
       stoneRoughness: maps[5],
       plaster: procedural.plaster,
+      plasterBump,
     };
   }, [loaded]);
 }

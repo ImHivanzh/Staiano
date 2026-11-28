@@ -37,12 +37,12 @@ export function groundTexture(kind: GroundKind = "garden") {
     [0.5, [150, 178, 120]],
   ];
   const paved: [number, [number, number, number]][] = [
-    [0, [198, 200, 202]],
-    [0.05, [190, 193, 196]],
-    [0.075, [169, 173, 177]],
-    [0.17, [152, 157, 162]],
-    [0.32, [124, 130, 136]],
-    [0.5, [116, 122, 128]],
+    [0, [214, 212, 207]],
+    [0.05, [207, 205, 200]],
+    [0.075, [186, 185, 181]],
+    [0.17, [170, 170, 167]],
+    [0.32, [148, 149, 148]],
+    [0.5, [140, 141, 141]],
   ];
   const stops = kind === "paved" ? paved : garden;
   const at = (r: number) => {
@@ -81,6 +81,55 @@ export function groundTexture(kind: GroundKind = "garden") {
   texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Microdettaglio del terreno, ripetuto: la ghiaia/prato sotto il sole ha una
+ * grana che il solo gradiente radiale non mostra. Rumore periodico, quindi
+ * nessuna cucitura visibile fra una mattonella e l'altra.
+ */
+export function groundDetailTexture(repeat: number) {
+  const size = 128,
+    cells = 16,
+    data = new Uint8Array(size * size * 4);
+  const lattice = (i: number, j: number) => {
+    const value =
+      Math.sin((i % cells) * 127.1 + (j % cells) * 311.7) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  const sample = (x: number, y: number) => {
+    const gx = (x / size) * cells,
+      gy = (y / size) * cells,
+      x0 = Math.floor(gx),
+      y0 = Math.floor(gy),
+      tx = gx - x0,
+      ty = gy - y0,
+      smooth = (t: number) => t * t * (3 - 2 * t),
+      a = lattice(x0, y0),
+      b = lattice(x0 + 1, y0),
+      c = lattice(x0, y0 + 1),
+      d = lattice(x0 + 1, y0 + 1);
+    const top = a + (b - a) * smooth(tx),
+      bottom = c + (d - c) * smooth(tx);
+    return top + (bottom - top) * smooth(ty);
+  };
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const coarse = sample(x, y),
+        fine = sample(x * 3.1 + 41, y * 3.1 + 17),
+        height = Math.round((coarse * 0.7 + fine * 0.3) * 255);
+      data.set([height, height, height, 255], (y * size + x) * 4);
+    }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
 }

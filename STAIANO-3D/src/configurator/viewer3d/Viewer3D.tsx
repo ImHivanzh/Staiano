@@ -1827,7 +1827,7 @@ export default function Viewer3D({
           <div className={styles.scene}>
             <WebGLError>
               <Canvas
-                shadows={{ type: THREE.PCFShadowMap }}
+                shadows={{ type: THREE.PCFSoftShadowMap }}
                 dpr={[1, 1.75]}
                 gl={{
                   antialias: true,

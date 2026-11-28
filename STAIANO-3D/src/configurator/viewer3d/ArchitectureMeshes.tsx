@@ -17,7 +17,11 @@ import {
   type WallOpening,
   type WallPanel,
 } from "./architecture-geometry";
-import { shiftPenetrations, wallPenetrations, type WallPenetration } from "./wall-penetrations";
+import {
+  shiftPenetrations,
+  wallPenetrations,
+  type WallPenetration,
+} from "./wall-penetrations";
 import { useSurfaceMaterials } from "./use-surface-materials";
 import { drywallGeometries } from "@/domain/geometry/drywall";
 import { drywallSides } from "@/domain/geometry/drywall-sides";
@@ -476,11 +480,10 @@ function ArchitecturalWall({
     ],
   );
   const baseboard = useMemo(() => {
-    const strips = wallPanels(
-      length,
-      Math.min(0.085, height),
-      [...apertures, ...holes],
-    ).flatMap((p) => {
+    const strips = wallPanels(length, Math.min(0.085, height), [
+      ...apertures,
+      ...holes,
+    ]).flatMap((p) => {
       const left = Math.max(span.start, p.left);
       const right = Math.min(span.end, p.right);
       return right > left ? [{ ...p, left, right }] : [];
@@ -537,6 +540,8 @@ function ArchitecturalWall({
           key={`m0-${transparent || ghost}`}
           attach="material-0"
           map={textures.plaster}
+          bumpMap={textures.plasterBump}
+          bumpScale={0.015}
           color={lining ? "#e8e1d1" : "#f4f1e9"}
           roughness={0.91}
           transparent={transparent || ghost}
@@ -546,6 +551,8 @@ function ArchitecturalWall({
         <meshStandardMaterial
           key={`m1-${transparent || ghost}`}
           attach="material-1"
+          bumpMap={textures.plasterBump}
+          bumpScale={0.015}
           color={lining ? "#ded6c6" : cut ? "#cbc3b4" : "#e5e0d4"}
           roughness={0.9}
           transparent={transparent || ghost}
@@ -688,7 +695,9 @@ export function ArchitectureMeshes({
   const penetrationsByWall = useMemo(
     () =>
       project
-        ? new Map(walls.map((wall) => [wall.id, wallPenetrations(project, wall)]))
+        ? new Map(
+            walls.map((wall) => [wall.id, wallPenetrations(project, wall)]),
+          )
         : undefined,
     [project, walls],
   );
@@ -819,7 +828,12 @@ export function ArchitectureMeshes({
             {hollows.map((hollow, index) => {
               const front = {
                 ...layer(hollow, hollow.front, 0.0125),
-                height: liningHeight(wall, rooms, hollow.roomId, defaultHeightM),
+                height: liningHeight(
+                  wall,
+                  rooms,
+                  hollow.roomId,
+                  defaultHeightM,
+                ),
               };
               return (
                 <group key={hollow.roomId}>

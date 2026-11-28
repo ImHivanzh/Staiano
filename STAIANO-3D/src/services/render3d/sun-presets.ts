@@ -9,5 +9,7 @@ export const DOSSIER_SUN: SunSettings = {
   hour: 16.5,
   dayOfYear: 172,
   latitude: 41.9,
-  northDeg: 0,
+  // Nord ruotato: il sole pomeridiano arriva da sud-est e illumina le facciate
+  // che la camera del dossier vede, con l'ombra che cade dietro la casa.
+  northDeg: 210,
 };

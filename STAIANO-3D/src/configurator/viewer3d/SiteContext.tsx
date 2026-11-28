@@ -4,6 +4,7 @@ import type { Room } from "@/schemas/project";
 import {
   foundationGeometry,
   GROUND_EXTENT,
+  groundDetailTexture,
   groundTexture,
   type GroundKind,
 } from "./site-geometry";
@@ -25,6 +26,11 @@ export function SiteContext({
   ground?: GroundKind;
 }) {
   const texture = useMemo(() => groundTexture(ground), [ground]);
+  // Circa due mattonelle di dettaglio per metro: la grana regge anche a 20 m.
+  const detail = useMemo(
+    () => groundDetailTexture(Math.max(24, Math.round(span * 16))),
+    [span],
+  );
   const foundations = useMemo(
     () =>
       rooms
@@ -33,6 +39,7 @@ export function SiteContext({
     [rooms],
   );
   useEffect(() => () => texture.dispose(), [texture]);
+  useEffect(() => () => detail.dispose(), [detail]);
   useEffect(() => () => foundations.forEach((g) => g.dispose()), [foundations]);
   return (
     <group>
@@ -45,6 +52,8 @@ export function SiteContext({
           <planeGeometry args={[span * GROUND_EXTENT, span * GROUND_EXTENT]} />
           <meshStandardMaterial
             map={texture}
+            bumpMap={detail}
+            bumpScale={0.35}
             roughness={1}
             color="#c9c9c4"
             transparent

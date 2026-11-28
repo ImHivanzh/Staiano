@@ -42,10 +42,44 @@ export function SceneEffects({
     renderer.setSize(size.width, size.height);
     const render = new RenderPass(scene, camera);
     const occlusion = new SSAOPass(scene, camera, size.width, size.height, 16);
-    occlusion.kernelRadius = 0.24;
-    occlusion.minDistance = 0.001;
-    occlusion.maxDistance = 0.075;
+    // Scala architettonica: l'occlusione deve leggere lo spigolo muro/pavimento,
+    // non solo il contatto fra due mobili.
+    occlusion.kernelRadius = 0.55;
+    occlusion.minDistance = 0.0008;
+    occlusion.maxDistance = 0.55;
     const output = new OutputPass();
+    const grade = new ShaderPass({
+      name: "StaianoGrade",
+      uniforms: {
+        tDiffuse: { value: null },
+        vignette: { value: 0.12 },
+        contrast: { value: 1.04 },
+        saturation: { value: 1.03 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      // Resa fotografica: vignettatura leggera e micro-contrasto dopo il tonemapping,
+      // senza toccare i valori misurati né il colore dei materiali.
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float vignette;
+        uniform float contrast;
+        uniform float saturation;
+        varying vec2 vUv;
+        void main() {
+          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(l), c, saturation);
+          c = clamp((c - 0.5) * contrast + 0.5, 0.0, 1.0);
+          float v = smoothstep(0.78, 0.28, length(vUv - 0.5) * 1.414);
+          c *= mix(1.0, v, vignette);
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
     const antialias = new ShaderPass(FXAAShader);
     antialias.uniforms.resolution.value = new THREE.Vector2(
       1 / (size.width * Math.min(1.5, gl.getPixelRatio())),
@@ -54,6 +88,7 @@ export function SceneEffects({
     renderer.addPass(render);
     renderer.addPass(occlusion);
     renderer.addPass(output);
+    renderer.addPass(grade);
     renderer.addPass(antialias);
     composer.current = renderer;
     occlusionPass.current = occlusion;
@@ -63,6 +98,7 @@ export function SceneEffects({
       occlusionPass.current = null;
       occlusion.dispose();
       output.dispose();
+      grade.dispose();
       antialias.dispose();
       renderer.dispose();
       invalidate();

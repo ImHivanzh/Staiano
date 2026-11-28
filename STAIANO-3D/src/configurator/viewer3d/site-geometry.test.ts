@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { foundationGeometry, groundTexture } from "./site-geometry";
+import * as THREE from "three";
+import {
+  foundationGeometry,
+  groundDetailTexture,
+  groundTexture,
+} from "./site-geometry";
 
 it("grounds the measured footprint without filling the courtyard", () => {
   const polygon = [
@@ -24,4 +29,21 @@ it("grounds the measured footprint without filling the courtyard", () => {
   expect(texture.image.data!.length).toBe(256 * 256 * 4);
   expect([...texture.image.data!].every(Number.isFinite)).toBe(true);
   texture.dispose();
+});
+
+it("ripete il dettaglio del terreno senza cuciture e senza colori", () => {
+  const detail = groundDetailTexture(64);
+  const data = detail.image.data!;
+  expect(data.length).toBe(128 * 128 * 4);
+  expect(detail.colorSpace).toBe(THREE.NoColorSpace);
+  expect(detail.wrapS).toBe(THREE.RepeatWrapping);
+  expect(detail.wrapT).toBe(THREE.RepeatWrapping);
+  expect(detail.repeat.toArray()).toEqual([64, 64]);
+  // Altezze in scala di grigi: i tre canali coincidono e restano nel range.
+  for (let i = 0; i < data.length; i += 4) {
+    expect(data[i]).toBe(data[i + 1]);
+    expect(data[i]).toBe(data[i + 2]);
+    expect(data[i + 3]).toBe(255);
+  }
+  detail.dispose();
 });

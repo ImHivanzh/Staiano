@@ -5,7 +5,7 @@ import * as THREE from "three";
 import type { SceneFrame } from "./scene-layout";
 import type { Room } from "@/schemas/project";
 import { SiteContext } from "./SiteContext";
-import { HORIZON_COLOR, SkyDome } from "./SkyDome";
+import { HORIZON_COLOR, SkyDome, SkyGlow } from "./SkyDome";
 import type { GroundKind } from "./site-geometry";
 import { skyColors, solarPosition, sunLight, type SunSettings } from "./sun";
 
@@ -17,6 +17,7 @@ export function SceneLighting({
   printMode = false,
   ground = "garden",
   sun = null,
+  shadowMapSize = 2048,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -26,6 +27,8 @@ export function SceneLighting({
   ground?: GroundKind;
   /** Sole da ora e stagione; null (default) = luce studio fissa. */
   sun?: SunSettings | null;
+  /** Lato della mappa d'ombra: 4096 per il render del dossier. */
+  shadowMapSize?: number;
 }) {
   const x = (frame.minX + frame.maxX) / 2,
     z = (frame.minZ + frame.maxZ) / 2;
@@ -112,9 +115,9 @@ export function SceneLighting({
       <hemisphereLight
         color="#dcebff"
         groundColor={ground === "paved" ? "#9aa0a6" : "#8f8a6c"}
-        intensity={solar ? 0.45 + 0.55 * solar.daylight : 1.0}
+        intensity={solar ? 0.3 : 1.0}
       />
-      <ambientLight intensity={solar ? 0.1 + 0.02 * solar.daylight : 0.12} />
+      <ambientLight intensity={solar ? 0.05 : 0.12} />
       <primitive object={target} />
       <directionalLight
         target={target}
@@ -123,10 +126,10 @@ export function SceneLighting({
             ? [x + sunOffset[0], sunOffset[1], z + sunOffset[2]]
             : [x - span * 0.8, span * 0.9 + frame.height, z - span * 0.6]
         }
-        intensity={solar?.intensity ?? 3.2}
+        intensity={solar ? solar.intensity * 2 : 3.2}
         color={solar?.color ?? "#fff2dc"}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-span * 0.85}
         shadow-camera-right={span * 0.85}
         shadow-camera-top={span * 0.85}
@@ -138,35 +141,48 @@ export function SceneLighting({
         shadow-radius={3}
       />
       <Environment
-        resolution={128}
+        resolution={256}
         frames={1}
-        environmentIntensity={solar ? 0.25 + 0.4 * solar.daylight : 0.65}
+        environmentIntensity={solar ? 0.45 : 0.65}
       >
-        <color attach="background" args={["#b8b3aa"]} />
-        <Lightformer
-          form="rect"
-          intensity={3}
-          color="#fff9ee"
-          position={[-4, 7, -4]}
-          scale={[9, 5, 1]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.2}
-          color="#d8e6fa"
-          position={[5, 3, 2]}
-          scale={[5, 5, 1]}
-          target={[0, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1}
-          color="#ffffff"
-          position={[0, 8, 0]}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={[10, 10, 1]}
-        />
+        {solar && sunOffset ? (
+          // IBL dal cielo vero: l'ambiente ha il colore del cielo e il disco
+          // solare HDR, quindi i metalli riflettono il sole invece di uno studio.
+          <SkyGlow
+            radius={100}
+            sun={[sunOffset[0], sunOffset[1], sunOffset[2]]}
+            colors={solar.sky}
+            sunGlow={10}
+          />
+        ) : (
+          <>
+            <color attach="background" args={["#b8b3aa"]} />
+            <Lightformer
+              form="rect"
+              intensity={3}
+              color="#fff9ee"
+              position={[-4, 7, -4]}
+              scale={[9, 5, 1]}
+              target={[0, 0, 0]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.2}
+              color="#d8e6fa"
+              position={[5, 3, 2]}
+              scale={[5, 5, 1]}
+              target={[0, 0, 0]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1}
+              color="#ffffff"
+              position={[0, 8, 0]}
+              rotation={[Math.PI / 2, 0, 0]}
+              scale={[10, 10, 1]}
+            />
+          </>
+        )}
       </Environment>
       <SiteContext
         rooms={rooms}
