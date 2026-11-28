@@ -18,6 +18,7 @@ export function SceneLighting({
   ground = "garden",
   sun = null,
   shadowMapSize = 2048,
+  dome = true,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -29,6 +30,8 @@ export function SceneLighting({
   sun?: SunSettings | null;
   /** Lato della mappa d'ombra: 4096 per il render del dossier. */
   shadowMapSize?: number;
+  /** Cupola visibile: spenta nel path tracing, dove l'ambiente arriva dalla mappa. */
+  dome?: boolean;
 }) {
   const x = (frame.minX + frame.maxX) / 2,
     z = (frame.minZ + frame.maxZ) / 2;
@@ -102,7 +105,7 @@ export function SceneLighting({
         attach="fog"
         args={[solar ? solar.sky.horizon : HORIZON_COLOR, span * 3, span * 16]}
       />
-      {!printMode && (
+      {!printMode && dome && (
         <SkyDome
           center={[x, 0, z]}
           radius={span * 12}

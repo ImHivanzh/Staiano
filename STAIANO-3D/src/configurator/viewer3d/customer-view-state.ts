@@ -19,6 +19,8 @@ export const customerViewSchema = z.object({
   xray: z.boolean().default(false),
   /** null = luce studio fissa, come prima della funzione. */
   light: sunSettingsSchema.nullable().default(null),
+  /** F4: path tracing progressivo sull'inquadratura corrente. */
+  photo: z.boolean().default(false),
 });
 export type CustomerViewValues = z.infer<typeof customerViewSchema>;
 /** `social` (orbita automatica in 9:16) e `recording` (registrazione del video) valgono solo sulla TV: non passano al PC. */
@@ -38,13 +40,14 @@ export const useCustomerView = create<CustomerViewState>(() => ({
   explain: false,
   xray: false,
   light: null,
+  photo: false,
   social: false,
   recording: false,
   captions: true,
   progress: 0,
 }));
 export const customerViewValues = (): CustomerViewValues => {
-  const { systemOn, comfort, tour, explain, xray, light } =
+  const { systemOn, comfort, tour, explain, xray, light, photo } =
     useCustomerView.getState();
-  return { systemOn, comfort, tour, explain, xray, light };
+  return { systemOn, comfort, tour, explain, xray, light, photo };
 };

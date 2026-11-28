@@ -20,6 +20,7 @@ describe("customerViewSchema", () => {
       explain: true,
       xray: false,
       light: null,
+      photo: false,
     });
   });
 
@@ -73,17 +74,24 @@ describe("customerViewSchema", () => {
 });
 
 describe("customerViewValues", () => {
-  it("trasmette anche radiografia e sole", () => {
+  it("trasmette radiografia, sole e render F4", () => {
     useCustomerView.setState({
       systemOn: true,
       xray: true,
+      photo: true,
       light: { hour: 9, dayOfYear: 355, latitude: 41.9, northDeg: 45 },
     });
     expect(customerViewValues()).toMatchObject({
       systemOn: true,
       xray: true,
+      photo: true,
       light: { hour: 9, dayOfYear: 355 },
     });
-    useCustomerView.setState({ systemOn: false, xray: false, light: null });
+    useCustomerView.setState({
+      systemOn: false,
+      xray: false,
+      photo: false,
+      light: null,
+    });
   });
 });

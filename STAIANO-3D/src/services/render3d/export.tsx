@@ -29,6 +29,8 @@ import type { GroundKind } from "@/configurator/viewer3d/site-geometry";
 import type { SunSettings } from "@/configurator/viewer3d/sun";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
 import { accumulateFrame, averageFrame, sampleOffsets } from "./accumulate";
+import { encodeJpeg } from "./jpeg";
+import { PathCapture } from "./path-capture";
 
 export type ProjectPanorama = {
   title: string;
@@ -39,7 +41,7 @@ export type ProjectPanorama = {
   width: number;
   height: number;
 };
-export type PanoramaQuality = "fast" | "photo";
+export type PanoramaQuality = "fast" | "photo" | "path";
 export type PanoramaOptions = PanoramaSelection & {
   floorFinish?: "oak" | "stone";
   /** Ambientazione del terreno: prato nella vista 3D, strada nei dossier. */
@@ -48,7 +50,7 @@ export type PanoramaOptions = PanoramaSelection & {
   sun?: SunSettings | null;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
-  /** "photo" accumula più campioni con jitter; "fast" è la cattura singola storica. */
+  /** "photo" accumula più campioni con jitter; "path" è il path tracer; "fast" la cattura singola. */
   quality?: PanoramaQuality;
   /** Fotogrammi da mediare; ignorato con quality "fast". */
   samples?: number;
@@ -62,6 +64,9 @@ export const PHOTO_HEIGHT = 1440;
 export const PHOTO_SAMPLES = 64;
 export const FAST_WIDTH = 1600;
 export const FAST_HEIGHT = 900;
+export const PATH_WIDTH = 1920;
+export const PATH_HEIGHT = 1080;
+export const PATH_SAMPLES = 96;
 
 /** Oltre questa dimensione il costo di readPixels per campione non è più accettabile. */
 const MAX_PIXELS = 4096 * 2304;
@@ -81,7 +86,9 @@ function renderSettings(options: PanoramaOptions): RenderSettings {
   const preset =
     quality === "fast"
       ? { width: FAST_WIDTH, height: FAST_HEIGHT, samples: 1 }
-      : { width: PHOTO_WIDTH, height: PHOTO_HEIGHT, samples: PHOTO_SAMPLES };
+      : quality === "path"
+        ? { width: PATH_WIDTH, height: PATH_HEIGHT, samples: PATH_SAMPLES }
+        : { width: PHOTO_WIDTH, height: PHOTO_HEIGHT, samples: PHOTO_SAMPLES };
   return {
     quality,
     width: Math.max(1, Math.floor(options.width ?? preset.width)),
@@ -134,40 +141,6 @@ function beginAccumulation(
     index: 0,
     pixels: new Uint8Array(width * height * 4),
   };
-}
-
-/** Solo JPEG: il PDF lo incorpora come DCTDecode, senza ricodifica. */
-async function encodeJpeg(
-  rgba: Uint8ClampedArray<ArrayBuffer>,
-  width: number,
-  height: number,
-): Promise<Uint8Array> {
-  const image = new ImageData(rgba, width, height);
-  if (typeof OffscreenCanvas !== "undefined") {
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext("2d");
-    if (!context)
-      throw new Error("Il dispositivo non riesce a esportare un render JPEG.");
-    context.putImageData(image, 0, 0);
-    const blob = await canvas.convertToBlob({
-      type: "image/jpeg",
-      quality: 0.95,
-    });
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context)
-    throw new Error("Il dispositivo non riesce a esportare un render JPEG.");
-  context.putImageData(image, 0, 0);
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.95),
-  );
-  if (!blob)
-    throw new Error("Il dispositivo non riesce a esportare un render JPEG.");
-  return new Uint8Array(await blob.arrayBuffer());
 }
 
 export class RenderBoundary extends Component<
@@ -415,6 +388,7 @@ function PanoramaScene({
   const [cutWallIds, setCutWallIds] = useState(new Set<string>());
   const [materialsReady, setMaterialsReady] = useState(false);
   const onArchitectureReady = useCallback(() => setMaterialsReady(true), []);
+  const pathMode = quality === "path";
   return (
     <Canvas
       dpr={1}
@@ -438,6 +412,7 @@ function PanoramaScene({
           ground={ground}
           sun={sun}
           shadowMapSize={4096}
+          dome={!pathMode}
         />
         <ArchitectureMeshes
           walls={walls}
@@ -469,47 +444,74 @@ function PanoramaScene({
           editable={false}
           flowMode={flowMode}
         />
-        <ComfortFlows
-          project={project}
-          floorId={floorId}
-          mode={flowMode}
-          roomId={room?.id}
-          includeDucted
-        />
-        <EquipmentOutline />
-        {rooms.map((r) => (
-          <RoomCeiling3D key={r.id} project={project} room={r} transparent />
-        ))}
-        {rooms
-          .filter((r) =>
-            project.airTerminals.some(
-              (t) =>
-                t.roomId === r.id &&
-                t.mounting === "ceiling" &&
-                !t.legacyUnverified,
-            ),
-          )
-          .map((r) => (
-            <CeilingReference key={r.id} room={r} />
-          ))}
+        {/* Il path tracer non gestisce gli shader dei flussi né i contorni:
+            meglio niente sovrapposizioni finte che macchie nere. */}
+        {pathMode ? null : (
+          <>
+            <ComfortFlows
+              project={project}
+              floorId={floorId}
+              mode={flowMode}
+              roomId={room?.id}
+              includeDucted
+            />
+            <EquipmentOutline />
+          </>
+        )}
+        {/* Soffitti e controsoffitti trasparenti taglierebbero la vista dall'alto. */}
+        {pathMode
+          ? null
+          : rooms.map((r) => (
+              <RoomCeiling3D
+                key={r.id}
+                project={project}
+                room={r}
+                transparent
+              />
+            ))}
+        {pathMode
+          ? null
+          : rooms
+              .filter((r) =>
+                project.airTerminals.some(
+                  (t) =>
+                    t.roomId === r.id &&
+                    t.mounting === "ceiling" &&
+                    !t.legacyUnverified,
+                ),
+              )
+              .map((r) => <CeilingReference key={r.id} room={r} />)}
         <CameraRig
-          frame={frame}
-          top={false}
-          fitKey={`${floorId}|${room?.id ?? ""}`}
-          walls={walls}
-          rooms={rooms}
-          cutaway
-          onCutWalls={setCutWallIds}
+            frame={frame}
+            top={false}
+            fitKey={`${floorId}|${room?.id ?? ""}`}
+            walls={walls}
+            rooms={rooms}
+            cutaway
+            onCutWalls={setCutWallIds}
+          />
+        <SceneEffects
+          enabled={!pathMode && walls.length < 150}
+          interactive={false}
         />
-        <SceneEffects enabled={walls.length < 150} interactive={false} />
-        <Capture
-          ready={materialsReady}
-          quality={quality}
-          samples={samples}
-          onCapture={onCapture}
-          onSample={onSample}
-          onError={onError}
-        />
+        {pathMode ? (
+          <PathCapture
+            ready={materialsReady}
+            samples={samples}
+            onCapture={onCapture}
+            onSample={onSample}
+            onError={onError}
+          />
+        ) : (
+          <Capture
+            ready={materialsReady}
+            quality={quality}
+            samples={samples}
+            onCapture={onCapture}
+            onSample={onSample}
+            onError={onError}
+          />
+        )}
       </Suspense>
     </Canvas>
   );
@@ -565,7 +567,9 @@ async function renderView(
       const budget =
         settings.quality === "fast"
           ? 30000
-          : Math.min(180000, Math.max(30000, settings.samples * 900));
+          : settings.quality === "path"
+            ? 240000
+            : Math.min(180000, Math.max(30000, settings.samples * 900));
       timeout = setTimeout(
         () =>
           fail(
@@ -627,16 +631,36 @@ export async function renderProjectPanoramas(
             options.onProgress?.(`${prefix} — campione ${done}/${total}`);
           }
         : undefined;
-    const rendered = await renderView(
-      snapshot,
-      view.floorId,
-      view.room,
-      // Il sole serve alla panoramica; dentro un ambiente la luce da studio
-      // resta uniforme e leggibile su apparecchi e quote.
-      { ...options, sun: view.room ? null : options.sun },
-      settings,
-      onSample,
-    );
+    const viewOptions = { ...options, sun: view.room ? null : options.sun };
+    let rendered: RenderedView;
+    try {
+      rendered = await renderView(
+        snapshot,
+        view.floorId,
+        view.room,
+        // Il sole serve alla panoramica; dentro un ambiente la luce da studio
+        // resta uniforme e leggibile su apparecchi e quote.
+        viewOptions,
+        settings,
+        onSample,
+      );
+    } catch (error) {
+      // Path tracing non disponibile o troppo lento: meglio il raster che un
+      // dossier senza immagine.
+      if (settings.quality !== "path") throw error;
+      options.onProgress?.(
+        `${prefix} — path tracing non riuscito, uso il raster`,
+      );
+      const fallback = renderSettings({ ...options, quality: "photo" });
+      rendered = await renderView(
+        snapshot,
+        view.floorId,
+        view.room,
+        viewOptions,
+        fallback,
+        undefined,
+      );
+    }
     images.push({
       title: view.title,
       floorId: view.floorId,
@@ -649,3 +673,4 @@ export async function renderProjectPanoramas(
   }
   return images;
 }
+

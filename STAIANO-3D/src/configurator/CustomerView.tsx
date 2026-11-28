@@ -56,11 +56,11 @@ export function CustomerView() {
   // Cambio dalla TV: vale subito qui e viene comunicato al PC.
   const change = (next: Partial<CustomerViewState>) => {
     useCustomerView.setState(next);
-    const { systemOn, comfort, tour, explain, xray, light } =
+    const { systemOn, comfort, tour, explain, xray, light, photo } =
       useCustomerView.getState();
     link.current?.postMessage({
       type: "view",
-      view: { systemOn, comfort, tour, explain, xray, light },
+      view: { systemOn, comfort, tour, explain, xray, light, photo },
     });
   };
   // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.

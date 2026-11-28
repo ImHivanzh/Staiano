@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import {
@@ -59,6 +59,7 @@ import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
 import { SceneEffects } from "./SceneEffects";
 import { XrayController } from "./XrayController";
+import { PhotoMode } from "./PhotoMode";
 import {
   DEFAULT_SUN_SETTINGS,
   SEASONS,
@@ -170,6 +171,39 @@ function RenderMarker({
   return null;
 }
 
+export type PhotoPose = {
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+};
+
+/** Altezza della camera: serve a non mostrare il vuoto del controsoffitto da sotto. */
+function CameraHeight({ onHeight }: { onHeight: (y: number) => void }) {
+  const camera = useThree((state) => state.camera);
+  const last = useRef(Number.NaN);
+  useFrame(() => {
+    if (Math.abs(camera.position.y - last.current) < 0.05) return;
+    last.current = camera.position.y;
+    onHeight(camera.position.y);
+  });
+  return null;
+}
+
+function PoseProbe({ onPose }: { onPose: (pose: PhotoPose | null) => void }) {
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls) as {
+    target?: THREE.Vector3;
+  } | null;
+  useFrame(() => {
+    const target = controls?.target;
+    onPose({
+      position: [camera.position.x, camera.position.y, camera.position.z],
+      target: target ? [target.x, target.y, target.z] : [0, 0, 0],
+      fov: camera instanceof THREE.PerspectiveCamera ? camera.fov : 38,
+    });
+  });
+  return null;
+}
 export default function Viewer3D({
   readOnly = false,
   editFlexible = false,
@@ -220,6 +254,9 @@ export default function Viewer3D({
   const labelElements = useRef(new Map<string, HTMLButtonElement>());
   const floorFinish = p?.floorFinish ?? "oak";
   const [cutWallIds, setCutWallIds] = useState<Set<string>>(new Set());
+  // Sotto il controsoffitto il vuoto tecnico non si mostra: il cliente vede
+  // la faccia finita, non la cavità sopra la lastra.
+  const [cameraY, setCameraY] = useState(Number.POSITIVE_INFINITY);
   const [fitNonce, setFitNonce] = useState(0);
   const [focused, setFocused] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -241,6 +278,12 @@ export default function Viewer3D({
   // I canali fanno parte del risultato: visibili subito, disattivabili.
   const [channelView, setChannelView] = useState(true);
   const [channelPanel, setChannelPanel] = useState(false);
+  // F4: path tracing progressivo sull'inquadratura corrente (stile D5).
+  const photoMode = useCustomerView((state) => state.photo);
+  const [photoSamples, setPhotoSamples] = useState(0);
+  const [photoComplete, setPhotoComplete] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const poseRef = useRef<PhotoPose | null>(null);
   const [loadMap, setLoadMap] = useState(false);
   // Livello "Porte": spento resta il vano vuoto con il solo telaio.
   const [doorsVisible, setDoorsVisible] = useState(true);
@@ -1036,6 +1079,53 @@ export default function Viewer3D({
       setRenderProgress("");
     }
   }
+  /** F4: accende/spegne il path tracing progressivo sulla vista corrente. */
+  const togglePhoto = useCallback(() => {
+    setPhotoSamples(0);
+    setPhotoComplete(false);
+    useCustomerView.setState({ photo: !useCustomerView.getState().photo });
+  }, []);
+  const exitPhoto = useCallback(() => {
+    setPhotoSamples(0);
+    setPhotoComplete(false);
+    useCustomerView.setState({ photo: false });
+  }, []);
+  const photoRef = useRef(togglePhoto);
+  photoRef.current = togglePhoto;
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        event.key !== "F4" ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")
+      )
+        return;
+      event.preventDefault();
+      photoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [readOnly]);
+  // Qualsiasi gesto sulla scena chiude il render e riporta il 3D vivo.
+  useEffect(() => {
+    if (!photoMode) return;
+    const leave = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === "F4") return;
+      exitPhoto();
+    };
+    const options = { passive: true } as const;
+    for (const type of ["pointerdown", "wheel", "keydown"])
+      window.addEventListener(type, leave, options);
+    return () => {
+      for (const type of ["pointerdown", "wheel", "keydown"])
+        window.removeEventListener(type, leave);
+    };
+  }, [photoMode, exitPhoto]);
   const floorName = p?.floors.find((f) => f.id === activeFloorId)?.name ?? "";
   const sketchOn = useSketchStore((s) => s.active);
   const sketchTool = useSketchStore((s) => s.session.tool);
@@ -1285,6 +1375,14 @@ export default function Viewer3D({
                     <button onClick={saveRender} disabled={renderBusy}>
                       <Camera size={16} aria-hidden="true" />
                       {renderBusy ? "Generazione render…" : "Salva render"}
+                    </button>
+                    <button
+                      onClick={togglePhoto}
+                      aria-pressed={photoMode}
+                      title="Path tracing progressivo di questa inquadratura (F4). Muovendo la vista si torna al 3D."
+                    >
+                      <Scan size={16} aria-hidden="true" />
+                      {photoMode ? "Chiudi render" : "Render F4"}
                     </button>
                     {renderBusy && (
                       <small className={styles.renderStatus} role="status">
@@ -1985,7 +2083,15 @@ export default function Viewer3D({
                       project={sceneProject ?? p}
                       room={room}
                       transparent={
-                        ceilingTransparent && (!presentation || readOnly)
+                        readOnly || photoMode
+                          ? cameraY >=
+                            Math.min(
+                              ...rooms.map(
+                                (item) => item.ceilingHeightM ?? item.heightM,
+                              ),
+                            ) -
+                              0.2
+                          : ceilingTransparent && !presentation
                       }
                       showCeiling={suspendedCeiling && !printMode}
                     />
@@ -2083,18 +2189,63 @@ export default function Viewer3D({
                     ).length ?? 0
                   }
                 />
-                <SceneEffects enabled={walls.length < 150} ao={!readOnly} />
+                <SceneEffects
+                  enabled={walls.length < 150}
+                  ao={!readOnly}
+                  suspended={photoMode && photoSamples > 0}
+                />
+                {photoMode && (
+                  <PhotoMode
+                    active={photoMode}
+                    sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}`}
+                    target={256}
+                    onSamples={(samples, complete) => {
+                      setPhotoSamples(samples);
+                      setPhotoComplete(complete);
+                    }}
+                    onError={setPhotoError}
+                  />
+                )}
                 <XrayController
                   active={xray}
                   reducedMotion={reducedMotion}
                   revision={activeFloorId}
                 />
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />
+                <PoseProbe onPose={(next) => (poseRef.current = next)} />
+                <CameraHeight onHeight={setCameraY} />
                 {readOnly && social && (
                   <SocialRecorder invite={socialPlan.invite} />
                 )}
               </Canvas>
             </WebGLError>
+            {photoMode && (
+              <div className={styles.photoHud} role="status" data-photo="on">
+                <div className={styles.photoHudRow}>
+                  <strong>Path tracing</strong>
+                  <progress
+                    aria-label="Campioni accumulati"
+                    value={Math.min(Math.floor(photoSamples), 256)}
+                    max={256}
+                  />
+                  <span>
+                    {photoError
+                      ? "non disponibile"
+                      : photoComplete
+                        ? "completo"
+                        : photoSamples > 0
+                          ? `${Math.floor(photoSamples)} campioni`
+                          : "compilazione shader…"}
+                  </span>
+                  <button type="button" onClick={exitPhoto}>
+                    Torna al 3D
+                  </button>
+                </div>
+                <small>
+                  {photoError || "Muovi la vista per uscire · F4 per chiudere"}
+                </small>
+              </div>
+            )}
             {sketchActive && !presentation && <SketchToolbar />}
             {dragGuide && (
               <output className={styles.dragGuide}>{dragGuide}</output>

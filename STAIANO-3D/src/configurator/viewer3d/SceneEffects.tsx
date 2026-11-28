@@ -24,11 +24,14 @@ export function SceneEffects({
   enabled,
   ao = true,
   interactive = true,
+  suspended = false,
 }: {
   enabled: boolean;
   ao?: boolean;
   /** Il render del dossier accumula campioni: nessun gesto deve cambiare la resa a metà. */
   interactive?: boolean;
+  /** Path tracing attivo: il canvas è del tracer, il composer non deve ridisegnarlo. */
+  suspended?: boolean;
 }) {
   const { gl, scene, camera, size, invalidate } = useThree();
   const composer = useRef<EffectComposer>(null);
@@ -130,6 +133,7 @@ export function SceneEffects({
     };
   }, [enabled, interactive, invalidate]);
   useFrame(({ gl, scene, camera }, delta) => {
+    if (suspended) return;
     const renderer = composer.current;
     if (renderer) {
       // A gesto in corso si salta solo l'occlusione: il resto della catena

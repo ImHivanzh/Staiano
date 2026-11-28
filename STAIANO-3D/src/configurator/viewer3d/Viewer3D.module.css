@@ -884,3 +884,71 @@ label.rangeRow {
   line-height: 1.4;
   color: var(--testo-tenue);
 }
+
+/* F4: accumulo del path tracer, in stile D5. */
+.photoHud {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  min-width: min(420px, calc(100% - 32px));
+  padding: 10px 14px 8px;
+  border-radius: 14px;
+  background: rgb(10 14 20 / 88%);
+  color: #fff;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.photoHudRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+}
+.photoHudRow strong {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.photoHudRow progress {
+  flex: 1;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 16%);
+  appearance: none;
+}
+.photoHudRow progress::-webkit-progress-bar {
+  background: rgb(255 255 255 / 16%);
+}
+.photoHudRow progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #159bbb, #7ce0f2);
+  transition: width 120ms linear;
+}
+.photoHudRow progress::-moz-progress-bar {
+  background: #159bbb;
+}
+.photoHudRow span {
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 82%);
+  min-width: 96px;
+  text-align: right;
+}
+.photoHudRow button {
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.photoHud small {
+  display: block;
+  margin-top: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  color: rgb(255 255 255 / 58%);
+}

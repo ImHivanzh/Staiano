@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Monitor } from "@phosphor-icons/react";
 import { useProjectStore } from "@/stores/project-store";
 import { useCustomerCamera } from "./viewer3d/customer-camera";
+
 import {
   customerViewSchema,
   customerViewValues,

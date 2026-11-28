@@ -1,11 +1,5 @@
 "use client";
-import {
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { UpdateControl } from "./UpdateControl";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
@@ -237,6 +231,8 @@ export function Configurator() {
   const [checkRoom, setCheckRoom] = useState("");
   const [rectangleOpen, setRectangleOpen] = useState(false),
     [ready, setReady] = useState(false),
+    [bootAttempt, setBootAttempt] = useState(0),
+    [bootError, setBootError] = useState<string | null>(null),
     [newDialog, setNewDialog] = useState<false | "choose">(false);
   const [newCoefficient, setNewCoefficient] = useState(
     String(THERMAL_COEFFICIENT_W_M3),
@@ -250,6 +246,9 @@ export function Configurator() {
   );
   const [dossierMonochrome, setDossierMonochrome] = useState(false);
   const [dossierPrices, setDossierPrices] = useState(false);
+  const [dossierEngine, setDossierEngine] = useState<"photo" | "path" | "fast">(
+    "photo",
+  );
   const [billOpen, setBillOpen] = useState(false);
   const [flexibleOpen, setFlexibleOpen] = useState(false);
   useEffect(
@@ -282,7 +281,7 @@ export function Configurator() {
   } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null),
     rasterInput = useRef<HTMLInputElement>(null),
-    started = useRef(false);
+    bootGeneration = useRef(0);
   const activeProjectId = p?.id;
   useEffect(() => {
     const access = () =>
@@ -295,13 +294,22 @@ export function Configurator() {
     window.addEventListener("shared-project-access", access);
     return () => window.removeEventListener("shared-project-access", access);
   }, [activeProjectId]);
+  // L'archivio locale può restare appeso (un'altra scheda bloccata, il browser
+  // in stallo): dopo quindici secondi la pagina offre "Riprova" invece di
+  // restare per sempre su un'attesa senza fine. Se l'archivio risponde più
+  // tardi l'app si apre comunque.
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    const controller = new AbortController();
+    const generation = ++bootGeneration.current;
+    const stale = () => generation !== bootGeneration.current;
+    const stall = window.setTimeout(() => {
+      if (!stale()) setBootError("L’archivio locale non risponde.");
+    }, 15_000);
     void (async () => {
       try {
         const response = await fetch("/api/auth/session", {
           cache: "no-store",
+          signal: controller.signal,
         });
         if (response.status === 401) {
           router.replace("/accedi");
@@ -321,27 +329,39 @@ export function Configurator() {
           router.replace("/accedi");
           return;
         }
+        if (stale()) return;
         configureProjectSession(identity.username);
         setUserName(identity.displayName);
         setIdentity({ username: identity.username, role: identity.role });
-        // L'app è stata chiusa: i progetti temporanei non esistono più.
-        await deleteTemporaryProjects(repository).catch(() => {});
+        // Un progetto temporaneo della sessione precedente non va riaperto:
+        // viene eliminato appena l'app è pronta.
         const id = await repository.lastActiveId();
         if (id) {
           const saved = await repository.get(id);
-          if (saved) useProjectStore.getState().load(saved);
+          if (!stale() && saved && !saved.temporary)
+            useProjectStore.getState().load(saved);
+        }
+        if (!stale()) {
+          setBootError(null);
+          setReady(true);
         }
       } catch (e) {
-        useProjectStore
-          .getState()
-          .setError(
-            e instanceof Error ? e.message : "Archivio locale non disponibile.",
-          );
+        if (stale()) return;
+        setBootError(
+          e instanceof Error ? e.message : "Archivio locale non disponibile.",
+        );
       } finally {
-        setReady(true);
+        window.clearTimeout(stall);
       }
     })();
-  }, [router]);
+    return () => {
+      window.clearTimeout(stall);
+      controller.abort();
+      // Contatore intenzionale: invalida solo il boot ancora in corso.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (bootGeneration.current === generation) bootGeneration.current++;
+    };
+  }, [router, bootAttempt]);
   // Aperto o creato un altro progetto: i temporanei precedenti vengono cancellati.
   const activeProjectKey = s.project?.id;
   useEffect(() => {
@@ -630,6 +650,10 @@ export function Configurator() {
       return;
     s.commit(clearProjectSystems);
   }
+  function retryBoot() {
+    setBootError(null);
+    setBootAttempt((attempt) => attempt + 1);
+  }
   async function newProject(
     mode: "manual" | "import",
     name = "Nuovo progetto",
@@ -683,14 +707,8 @@ export function Configurator() {
       const takenCodes = await takenProjectCodes();
       const incomingCode = normalizeProjectCode(incoming.code);
       const imported = existing
-        ? duplicateProject(
-            incoming,
-            `${incoming.name} — importato`,
-            takenCodes,
-          )
-        : takenCodes.some(
-              (code) => normalizeProjectCode(code) === incomingCode,
-            )
+        ? duplicateProject(incoming, `${incoming.name} — importato`, takenCodes)
+        : takenCodes.some((code) => normalizeProjectCode(code) === incomingCode)
           ? { ...incoming, code: uniqueProjectCode(takenCodes) }
           : { ...incoming, code: incomingCode };
       await repository.save(imported);
@@ -788,6 +806,7 @@ export function Configurator() {
         variant,
         monochrome: dossierMonochrome,
         includePrices: dossierPrices,
+        quality: dossierEngine,
         floorId: s.activeFloorId,
         roomId: s.selection.find((item) => item.kind === "room")?.id,
         signal: controller.signal,
@@ -888,9 +907,9 @@ export function Configurator() {
   // così trascinare o digitare non aspetta la verifica completa a ogni modifica.
   const checkedProject = useDeferredValue(p);
   const checks = useMemo(
-    () => (checkedProject ? validateProject(checkedProject) : []),
-    [checkedProject],
-  ),
+      () => (checkedProject ? validateProject(checkedProject) : []),
+      [checkedProject],
+    ),
     errors = useMemo(
       () => checks.filter((c) => c.status === "invalid"),
       [checks],
@@ -1122,9 +1141,7 @@ export function Configurator() {
             Staiano HVAC<small>Configuratore tecnico</small>
           </span>
         </div>
-        <span className="credito-sviluppatore">
-          made by ivanbuonocore.dev
-        </span>
+        <span className="credito-sviluppatore">made by ivanbuonocore.dev</span>
         <div className="gruppo-voci">Progettazione</div>
         <nav className="voci" aria-label="Navigazione principale">
           <button
@@ -1398,10 +1415,7 @@ export function Configurator() {
               <FilePlus aria-hidden="true" />
               Nuovo
             </button>
-            <details
-              className="menu-progetto menu-file"
-              name="workspace-menus"
-            >
+            <details className="menu-progetto menu-file" name="workspace-menus">
               <summary className="bottone">
                 <Files aria-hidden="true" /> File
               </summary>
@@ -1512,6 +1526,23 @@ export function Configurator() {
                           <option value="summary">Dossier sintetico</option>
                         </select>
                       </label>
+                      <label className="opzione-render-pdf">
+                        Motore{" "}
+                        <select
+                          aria-label="Motore del render"
+                          value={dossierEngine}
+                          disabled={pdfBusy}
+                          onChange={(e) =>
+                            setDossierEngine(
+                              e.target.value as "photo" | "path" | "fast",
+                            )
+                          }
+                        >
+                          <option value="photo">Fotografico</option>
+                          <option value="path">Path tracing (lento)</option>
+                          <option value="fast">Veloce</option>
+                        </select>
+                      </label>
                       <div className="file-checks">
                         <label className="opzione-render-pdf">
                           <input
@@ -1529,9 +1560,7 @@ export function Configurator() {
                             type="checkbox"
                             checked={dossierPrices}
                             disabled={pdfBusy}
-                            onChange={(e) =>
-                              setDossierPrices(e.target.checked)
-                            }
+                            onChange={(e) => setDossierPrices(e.target.checked)}
                           />
                           Includi prezzi di listino
                         </label>
@@ -1635,10 +1664,7 @@ export function Configurator() {
                       </button>
                     </div>
                     {sheetsNotice && (
-                      <NotificationToast
-                        message={sheetsNotice}
-                        tone="info"
-                      />
+                      <NotificationToast message={sheetsNotice} tone="info" />
                     )}
                     <p className="file-foot">
                       Il dossier include sempre il render 3D. I codici e i
@@ -1705,7 +1731,34 @@ export function Configurator() {
           </NotificationToast>
         )}
         {!ready ? (
-          <div className="vuoto">Apertura archivio locale…</div>
+          <div className="vuoto avvio-archivio">
+            {bootError ? (
+              <>
+                <p role="status">{bootError}</p>
+                <p>
+                  I progetti restano salvati sul dispositivo. Riprova; se non
+                  basta, chiudi le altre schede di Staiano o riavvia il browser.
+                </p>
+                <div
+                  className="azioni"
+                  role="group"
+                  aria-label="Recupero archivio"
+                >
+                  <button className="bottone" onClick={retryBoot}>
+                    Riprova
+                  </button>
+                  <button
+                    className="bottone"
+                    onClick={() => window.location.reload()}
+                  >
+                    Ricarica la pagina
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p role="status">Apertura archivio locale…</p>
+            )}
+          </div>
         ) : page === "catalogs" ? (
           <CatalogAdmin />
         ) : page === "settings" && p ? (
@@ -2098,9 +2151,7 @@ export function Configurator() {
                       </button>
                     )}
                   {c.status !== "valid" && (
-                    <details
-                      className="soluzione-controllo"
->
+                    <details className="soluzione-controllo">
                       <summary>Cosa significa e come risolvere</summary>
                       <p>{(checkHelp[c.code] ?? genericHelp).meaning}</p>
                       <ol>

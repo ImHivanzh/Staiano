@@ -1055,6 +1055,19 @@ export async function renderDossierPdf(
       );
       const tbX = 1190.55 - 56 - 180,
         tbY = 756;
+      // Intestazione da studio tecnico: il marchio sul foglio, non solo nel PDF.
+      if (options.logoSvg) {
+        drawBrandLogo(page, options.logoSvg, 56, 16, 26);
+        tracked("STUDIO TECNICO STAIANO", 92, 36, 6.2, bold, navy, 1.2);
+        txt(
+          "Impianti termoidraulici e climatizzazione",
+          92,
+          24,
+          7.2,
+          font,
+          muted,
+        );
+      }
       page.drawRectangle({
         x: tbX,
         y: tbY,
@@ -1106,6 +1119,30 @@ export async function renderDossierPdf(
   const invalid = data.checks.filter((c) => c.status === "invalid").length,
     warnings = data.checks.filter((c) => c.status === "warning").length;
   let coverPagesY = 0;
+  /** Marchio dell'agenzia: stessi tracciati dell'SVG della testata. */
+  const drawBrandLogo = (
+    target: PDFPage,
+    svg: string,
+    x: number,
+    y: number,
+    size: number,
+  ) => {
+    for (const match of svg.matchAll(
+      /<path\b[^>]*fill="(#[0-9a-fA-F]{6})"[^>]*d="([^"]+)"/g,
+    )) {
+      const c = match[1];
+      target.drawSvgPath(match[2], {
+        x,
+        y,
+        scale: size / 646,
+        color: rgb(
+          parseInt(c.slice(1, 3), 16) / 255,
+          parseInt(c.slice(3, 5), 16) / 255,
+          parseInt(c.slice(5, 7), 16) / 255,
+        ),
+      });
+    }
+  };
   const drawCover = () => {
     coverPage = doc.addPage([width, height]);
     page = coverPage;
@@ -1138,23 +1175,8 @@ export async function renderDossierPdf(
     const qrSize = 124,
       qrX = width - 56 - qrSize,
       qrY = height - 190;
-    if (options.logoSvg) {
-      for (const match of options.logoSvg.matchAll(
-        /<path\b[^>]*fill="(#[0-9a-fA-F]{6})"[^>]*d="([^"]+)"/g,
-      )) {
-        const c = match[1];
-        page.drawSvgPath(match[2], {
-          x: 56,
-          y: qrY + qrSize,
-          scale: qrSize / 646,
-          color: rgb(
-            parseInt(c.slice(1, 3), 16) / 255,
-            parseInt(c.slice(3, 5), 16) / 255,
-            parseInt(c.slice(5, 7), 16) / 255,
-          ),
-        });
-      }
-    }
+    if (options.logoSvg)
+      drawBrandLogo(page, options.logoSvg, 56, qrY + qrSize, qrSize);
     page.drawRectangle({
       x: qrX,
       y: qrY,
@@ -2268,11 +2290,7 @@ export async function renderDossierPdf(
           muted,
         );
         table(
-          [
-            "Attacco",
-            "Bocchette collegate",
-            "Diametro / collare mm",
-          ],
+          ["Attacco", "Bocchette collegate", "Diametro / collare mm"],
           actualGeometry.ports.map((port) => [
             `${port.number}${port.face === "right" ? " · lato dx" : port.face === "left" ? " · lato sx" : ""}`,
             port.branch.terminalIds
