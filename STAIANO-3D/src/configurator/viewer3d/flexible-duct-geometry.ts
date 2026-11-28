@@ -1,4 +1,36 @@
 import * as THREE from "three";
+import type { RoutePoint } from "@/domain/ducted/routes";
+
+/**
+ * Il flessibile si infila sul collare, non si appoggia alla sua bocca: la
+ * curva visibile si allunga di 60 mm per lato, meno 4 mm per non compenetrare
+ * il corpo del plenum. Il collare resta coperto dal tubo, come in officina.
+ */
+export const COLLAR_COVER_M = 0.056;
+
+/** Allunga le estremità del percorso lungo il primo e l'ultimo tratto. */
+export function coverCollarEnds(points: RoutePoint[]): RoutePoint[] {
+  if (points.length < 2) return points;
+  const extend = (from: RoutePoint, to: RoutePoint): RoutePoint => {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dz = to.elevationM - from.elevationM;
+    const length = Math.hypot(dx, dy, dz);
+    if (length < 1e-6) return to;
+    const step = Math.min(COLLAR_COVER_M, length) / length;
+    return {
+      ...to,
+      x: to.x + dx * step,
+      y: to.y + dy * step,
+      elevationM: to.elevationM + dz * step,
+    };
+  };
+  return [
+    extend(points[1], points[0]),
+    ...points.slice(1, -1),
+    extend(points[points.length - 2], points[points.length - 1]),
+  ];
+}
 
 /** Open hose layers. End circles remain exactly on the supplied collar mouths. */
 export function flexibleDuctGeometry(

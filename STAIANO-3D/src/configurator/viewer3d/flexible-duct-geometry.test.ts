@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
 import {
+  COLLAR_COVER_M,
+  coverCollarEnds,
   flexibleDuctGeometry,
   flexibleFoilTexture,
 } from "./flexible-duct-geometry";
@@ -86,4 +88,26 @@ it("la mesh resta leggera: 5 m di Ø160 sotto i 5.000 vertici, export sotto 1.00
     shape.liner?.dispose();
     shape.ends.forEach((end) => end.dispose());
   }
+});
+
+it("infila il tubo sul collare alle due estremità senza spostare i punti interni", () => {
+  const points = [
+    { x: 0, y: 0, elevationM: 2 },
+    { x: 0.5, y: 0, elevationM: 2 },
+    { x: 1, y: 0.5, elevationM: 2 },
+    { x: 2, y: 0.5, elevationM: 2 },
+  ];
+  const covered = coverCollarEnds(points);
+  expect(covered).toHaveLength(points.length);
+  // La partenza arretra lungo il primo tratto, l'arrivo avanza lungo l'ultimo.
+  expect(covered[0]).toMatchObject({ x: -COLLAR_COVER_M, y: 0, elevationM: 2 });
+  expect(covered.at(-1)).toMatchObject({ x: 2 + COLLAR_COVER_M, y: 0.5 });
+  expect(covered.slice(1, -1)).toEqual(points.slice(1, -1));
+  // Un tratto più corto della copertura si allunga al massimo di quanto è lungo.
+  const short = [
+    { x: 0, y: 0, elevationM: 2 },
+    { x: 0.01, y: 0, elevationM: 2 },
+    { x: 0.02, y: 0, elevationM: 2 },
+  ];
+  expect(coverCollarEnds(short)[0]).toMatchObject({ x: -0.01 });
 });

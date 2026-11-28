@@ -7,7 +7,11 @@ import type { RoutePoint } from "@/domain/ducted/routes";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
 import type { DuctCollision } from "@/domain/ducted/collisions";
 import { flexibleDuctInsulationMm } from "@/domain/catalogs/flexible-ducts";
-import { flexibleDuctGeometry, flexibleFoilTexture } from "./flexible-duct-geometry";
+import {
+  coverCollarEnds,
+  flexibleDuctGeometry,
+  flexibleFoilTexture,
+} from "./flexible-duct-geometry";
 
 const foilHeight = flexibleFoilTexture();
 
@@ -40,7 +44,12 @@ export function FlexibleDuct({
     .join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shape = useMemo(() => {
-    const path = flexibleDuctCurve(points, diameterMm, flexibleProductId);
+    // Il tubo copre i collari: si infila sopra, non si ferma alla loro bocca.
+    const path = flexibleDuctCurve(
+      coverCollarEnds(points),
+      diameterMm,
+      flexibleProductId,
+    );
     if (!path) return null;
     const geometry = flexibleDuctGeometry(
       path.curve,

@@ -184,21 +184,18 @@ export function PlenumBody({
         </mesh>
       )}
       <MachinePlenumShell layout={layout} selected={selected} />
-      {layout.ports.map((port) => (
+      {layout.ports.map((port) => {
+        // 1,5 mm in meno della bocca del tubo: il flessibile ci scivola sopra
+        // senza compenetrare il collare. Il foro nella lamiera resta pieno.
+        const collar = Math.max(port.diameterM / 2 - .0015, .001);
+        return (
         <group key={port.branch.id} position={port.position} rotation={portRotation(port)}>
           <mesh
             position={[0, 0, port.collarLengthM / 2]}
             rotation={[Math.PI / 2, 0, 0]}
           >
             <cylinderGeometry
-              args={[
-                port.diameterM / 2,
-                port.diameterM / 2,
-                port.collarLengthM,
-                32,
-                1,
-                true,
-              ]}
+              args={[collar, collar, port.collarLengthM, 32, 1, true]}
             />
             <meshStandardMaterial
               color="#d1dde0"
@@ -208,9 +205,7 @@ export function PlenumBody({
             />
           </mesh>
           <mesh position={[0, 0, port.collarLengthM]}>
-            <ringGeometry
-              args={[port.diameterM / 2 - .0015, port.diameterM / 2, 32]}
-            />
+            <ringGeometry args={[collar - .0015, collar, 32]} />
             <meshStandardMaterial
               color="#b8c6c8"
               metalness={0.7}
@@ -218,7 +213,7 @@ export function PlenumBody({
             />
           </mesh>
           <mesh position={[0, 0, port.collarLengthM * 0.65]}>
-            <torusGeometry args={[port.diameterM / 2, 0.002, 6, 32]} />
+            <torusGeometry args={[collar, 0.002, 6, 32]} />
             <meshStandardMaterial color="#b8c6c8" metalness={0.7} roughness={0.35} />
           </mesh>
           {labels && (
@@ -230,7 +225,8 @@ export function PlenumBody({
             />
           )}
         </group>
-      ))}
+        );
+      })}
     </group>
   );
 }
@@ -292,7 +288,9 @@ function PlenumMesh({
           : <AttachedPlenumShell plenum={plenum} ports={ports} green={green} selected={selected} inlet={inlet} />}
         {renderPorts.map((local, i) => {
           const side = local.side;
-          const radius = local.radius;
+          // 1,5 mm in meno della bocca del tubo: il flessibile ci scivola sopra
+          // senza compenetrare il collare (le superfici coincidenti sfarfallano).
+          const radius = Math.max(local.radius - .0015, .001);
           return (
             <group
               key={i}
