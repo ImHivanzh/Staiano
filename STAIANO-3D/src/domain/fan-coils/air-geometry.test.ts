@@ -30,7 +30,8 @@ it.each(["wall", "ceiling"] as const)(
     let p = addRectangle(empty, empty.floors[0].id, {
       width: 8,
       length: 6,
-      height: 2.7,
+      // Corpo profondo 453 mm sospeso: il solaio lascia spazio alla corsa di 0,1 m.
+      height: 3,
       name: "Sala",
     });
     p.rooms[0].ceilingHeightM = 2.2;

@@ -37,7 +37,8 @@ function fixture(thickness = 0.3) {
 it("places an FCZ PO behind a sufficiently deep drywall front", () => {
   let p = fixture();
   const wall = p.walls[0];
-  p = setWallDrywall(p, wall.id, { roomId: p.rooms[0].id, offsetM: 0.4 });
+  // Il corpo FCZ PO è profondo 453 mm: l'intercapedine deve contenerlo.
+  p = setWallDrywall(p, wall.id, { roomId: p.rooms[0].id, offsetM: 0.5 });
   p = applyFanCoil(p, p.rooms[0].id, "aermec-fcz200po", { mounting: "wall" });
   const span = roomWallSpan(p.rooms[0], p.walls.find((w) => w.id === wall.id)!)!;
   p = movePlacedDevice(p, p.fanCoils![0].id, { x: (span.start.x + span.end.x) / 2, y: (span.start.y + span.end.y) / 2 });

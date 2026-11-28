@@ -308,7 +308,8 @@ describe("ventilconvettori originali", () => {
       ),
     ).toBe(false);
     for (const product of concealed) {
-      expect(product.depthMm).toBe(216);
+      // Ingombro senza mobile: 453 mm fino a FCZ800, 558 mm sulle taglie 900/950/1000.
+      expect([453, 558]).toContain(product.depthMm);
       expect(product.operatingPoints).toHaveLength(3);
       expect(product.mountings).toEqual(["wall", "ceiling"]);
       expect(product.sourceMetadata.sourceUrl).toBe(
@@ -326,7 +327,7 @@ describe("ventilconvettori originali", () => {
     }
     const p = concealed.find((p) => p.model === "FCZ200P")!;
     const po = concealed.find((p) => p.model === "FCZ200PO")!;
-    expect([p.widthMm, p.heightMm, p.depthMm]).toEqual([562, 453, 216]);
+    expect([p.widthMm, p.heightMm, p.depthMm]).toEqual([562, 216, 453]);
     expect(p.operatingPoints[2].coolingW).toBe(1600);
     expect(po.operatingPoints[2].coolingW).toBe(1440);
     expect(
@@ -351,13 +352,14 @@ describe("ventilconvettori originali", () => {
     for (const id of ["aermec-fcz200p", "aermec-fcz201po"]) {
       // I canalizzabili sono ad incasso: a soffitto serve un vuoto tecnico.
       const p = fixture();
-      p.rooms[0].ceilingHeightM = 2.4;
+      // Corpo profondo 453 mm: il vuoto tecnico deve contenerlo.
+      p.rooms[0].ceilingHeightM = 2.1;
       const placed = applyFanCoil(p, p.rooms[0].id, id, {
         mounting: "ceiling",
       });
       const loaded = projectSchema.parse(JSON.parse(JSON.stringify(placed)));
       expect(loaded.fanCoils![0].productId).toBe(id);
-      expect(loaded.fanCoils![0].depthMm).toBe(216);
+      expect(loaded.fanCoils![0].depthMm).toBe(453);
       expect(
         installedFanCoilCapacity(loaded, p.rooms[0].id).coolingW,
       ).toBeGreaterThan(0);

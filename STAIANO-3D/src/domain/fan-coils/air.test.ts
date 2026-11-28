@@ -416,7 +416,7 @@ describe("ventilconvettore canalizzabile", () => {
   });
 
   it.each([
-    ["wall", "aermec-fcz100p", "aermec-fcz900"],
+    ["wall", "aermec-fcz100p", "aermec-fcz900p"],
     ["ceiling", "aermec-fcz200po", "aermec-fcz1000p"],
   ] as const)(
     "sostituire con un modello più grande (%s) cresce verso l'interno e aggiorna la portata",
@@ -428,7 +428,8 @@ describe("ventilconvettore canalizzabile", () => {
         height: 2.7,
         name: "Salone",
       });
-      project.rooms[0].ceilingHeightM = 2.2;
+      // La taglia 1000P è profonda 558 mm: serve un vuoto tecnico di almeno 0,6 m.
+      project.rooms[0].ceilingHeightM = 2.1;
       project = applyFanCoil(project, project.rooms[0].id, smallId, {
         mounting,
       });
