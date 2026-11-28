@@ -1,0 +1,87 @@
+import type { Duct, Project } from "@/schemas/project";
+import { ductScenePaths, findDuctCollisions } from "./collisions";
+import { computeDuctRoute, ductPathHits } from "./routes";
+import { flexibleDuctCurve } from "./flexible-curve";
+
+/**
+ * Un tubo che ne attraversa un altro si rifà in una corsia propria. Vale per i
+ * percorsi automatici e per quelli congelati (`calculated`): la scelta
+ * dell'operatore (`manual`) e i canali bloccati non si toccano.
+ */
+const MAX_ROUNDS = 2;
+
+/** Canali flessibili salvati che toccano un altro percorso della scena. */
+function collidingDuctIds(project: Project): string[] {
+  const paths = ductScenePaths(project);
+  const byId = new Map(paths.map((path) => [path.id, path] as const));
+  const ids: string[] = [];
+  for (const [key, collision] of findDuctCollisions(project, paths)) {
+    const path = byId.get(key)?.duct;
+    if (!path || path.kind !== "flexible") continue;
+    // `withIds` contiene gli id dei percorsi: solo un altro tubo fa scattare la
+    // riparazione, non un corpo o il soffitto.
+    if (collision.withIds.some((id) => id !== key && byId.has(id)))
+      ids.push(path.id);
+  }
+  return ids;
+}
+
+/** Il canale in corsia propria, se pulito: percorso esatto salvato come congelato. */
+function repaired(project: Project, duct: Duct): Project | null {
+  const automatic: Duct = {
+    ...duct,
+    routing: "orthogonal",
+    waypoints: [],
+    decisionOrigin: "suggested",
+  };
+  const reset: Project = {
+    ...project,
+    ducts: (project.ducts ?? []).map((item) =>
+      item.id === duct.id ? automatic : item,
+    ),
+  };
+  const route = computeDuctRoute(reset, automatic, undefined, true);
+  // Primo e ultimo punto sono le bocche dei collari, come nel congelamento.
+  const waypoints = route.slice(1, -1);
+  if (waypoints.length < 1 || waypoints.length > 100) return null;
+  if (!flexibleDuctCurve(route, duct.diameterMm ?? 160, duct.flexibleProductId))
+    return null;
+  const frozen: Duct = {
+    ...duct,
+    routing: "manual",
+    waypoints,
+    decisionOrigin: "calculated",
+  };
+  const candidate: Project = {
+    ...reset,
+    ducts: (reset.ducts ?? []).map((item) =>
+      item.id === duct.id ? frozen : item,
+    ),
+  };
+  return ductPathHits(candidate, frozen) ? null : candidate;
+}
+
+export function repairCollidingRoutes(project: Project): Project {
+  let current = project;
+  const tried = new Set<string>();
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    let pending = collidingDuctIds(current);
+    let changed = false;
+    while (pending.length) {
+      const id = pending.shift()!;
+      if (tried.has(id)) continue;
+      tried.add(id);
+      const duct = (current.ducts ?? []).find((item) => item.id === id);
+      if (!duct || duct.locked || duct.decisionOrigin === "manual") continue;
+      // Se la corsia propria non è pulita il canale resta com'era.
+      const next = repaired(current, duct);
+      if (!next) continue;
+      current = next;
+      changed = true;
+      // La scena è cambiata: restano da tentare solo i canali ancora in collisione.
+      pending = collidingDuctIds(current).filter((each) => !tried.has(each));
+    }
+    if (!changed) break;
+  }
+  return current;
+}

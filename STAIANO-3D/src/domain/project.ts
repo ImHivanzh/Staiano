@@ -34,7 +34,7 @@ import {
 import { wallRun, wallRunMeasuredLength } from "@/domain/geometry/wall-runs";
 import { calculateRoomThermal } from "./geometry/ceilings";
 import { THERMAL_COEFFICIENT_W_M3 } from "@/domain/thermal/calculate";
-import { pillarFootprint } from "@/domain/geometry/pillars";
+import { outerPillars, pillarFootprint } from "@/domain/geometry/pillars";
 import { ensureInstallations } from "./installations";
 import { roomCeilingHeightM } from "./air-conditioning/elevation";
 import { refreshDuctedBindings } from "./ducted/refresh";
@@ -202,20 +202,22 @@ export function recomputeProject(project: Project): Project {
       (sum, polygon) => sum + area(clipToConvex(room.polygon, polygon)),
       0,
     );
-    const occupied = (p.pillars ?? [])
-      .filter((c) => c.floorId === room.floorId && c.kind !== "beam")
-      .reduce((sum, c) => {
-        const clipped = clipToConvex(room.polygon, pillarFootprint(c));
-        return (
-          sum +
-          area(clipped) -
-          liningPolygons.reduce(
-            (overlap, polygon) =>
-              overlap + area(clipToConvex(clipped, polygon)),
-            0,
-          )
-        );
-      }, 0);
+    const occupied = outerPillars(
+      (p.pillars ?? []).filter(
+        (c) => c.floorId === room.floorId && c.kind !== "beam",
+      ),
+    ).reduce((sum, c) => {
+      const clipped = clipToConvex(room.polygon, pillarFootprint(c));
+      return (
+        sum +
+        area(clipped) -
+        liningPolygons.reduce(
+          (overlap, polygon) =>
+            overlap + area(clipToConvex(clipped, polygon)),
+          0,
+        )
+      );
+    }, 0);
     const netAreaM2 = Math.max(0, room.netAreaM2 - occupied - linings);
     return {
       ...room,

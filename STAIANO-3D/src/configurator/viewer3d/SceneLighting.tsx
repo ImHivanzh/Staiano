@@ -11,13 +11,14 @@ import type { GroundKind } from "./site-geometry";
 /** A local studio environment: no remote HDRI or runtime network dependency. */
 export function SceneLighting({
   frame,
-  revision,
+  shadowKey,
   rooms,
   printMode = false,
   ground = "garden",
 }: {
   frame: SceneFrame;
-  revision: number;
+  /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
+  shadowKey: string;
   rooms: readonly Room[];
   printMode?: boolean;
   ground?: GroundKind;
@@ -30,6 +31,22 @@ export function SceneLighting({
     object.position.set(x, 0, z);
     return object;
   }, [x, z]);
+  const shadows = useMemo(
+    () => (
+      <ContactShadows
+        key={shadowKey}
+        position={[x, -0.338, z]}
+        scale={span * 1.7}
+        far={frame.height + 0.5}
+        opacity={0.45}
+        blur={2.8}
+        resolution={1024}
+        frames={1}
+        color="#554c40"
+      />
+    ),
+    [shadowKey, x, z, span, frame.height],
+  );
   return (
     <>
       <color attach="background" args={[HORIZON_COLOR]} />
@@ -96,17 +113,9 @@ export function SceneLighting({
         showGround={!printMode}
         ground={ground}
       />
-      <ContactShadows
-        key={revision}
-        position={[x, -0.338, z]}
-        scale={span * 1.7}
-        far={frame.height + 0.5}
-        opacity={0.45}
-        blur={2.8}
-        resolution={1024}
-        frames={1}
-        color="#554c40"
-      />
+      {/* Rimonta solo quando cambia shadowKey (geometria), non a ogni commit: il memo evita che
+          un re-render del padre rifaccia il depth pass e il render target 1024². */}
+      {shadows}
     </>
   );
 }

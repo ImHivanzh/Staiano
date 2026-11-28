@@ -1,0 +1,137 @@
+import type { Project, Wall } from "@/schemas/project";
+import { distance } from "@/domain/geometry/primitives";
+import { ductScenePaths } from "@/domain/ducted/collisions";
+import { hydronicPipeRoute } from "@/domain/hydronic/routes";
+
+/** Foro quadrato in coordinate locali del muro: `left/right` da `wall.start`, `bottom/top` in quota. */
+export type WallPenetration = {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+};
+
+/** Tubi idronici illustrativi: sezione minima sotto la quale il foro non si vede. */
+const PIPE_SECTION_M = 0.022;
+const PIPE_SIDE_M = Math.max(0.05, PIPE_SECTION_M + 0.03);
+/** Intersezione sull'estremo del segmento: un waypoint appoggiato al filo del muro vale. */
+const EPS = 1e-9;
+
+type Passage = {
+  points: readonly { x: number; y: number; elevationM: number }[];
+  /** Lato del foro lungo la parete e in quota, già comprensivo di gioco. */
+  sideX: number;
+  sideY: number;
+};
+
+/** Fori su una copia del muro traslata lungo la parete (controparete, strati). */
+export function shiftPenetrations(
+  holes: readonly WallPenetration[],
+  shiftM: number,
+): WallPenetration[] {
+  return holes.map((hole) => ({
+    ...hole,
+    left: hole.left - shiftM,
+    right: hole.right - shiftM,
+  }));
+}
+
+/** Un giro di `hydronicPipeRoute` per piano, non per muro. */
+const pipePassagesCache = new WeakMap<Project, Map<string, Passage[]>>();
+
+function pipePassages(project: Project, floorId: string): Passage[] {
+  let byFloor = pipePassagesCache.get(project);
+  if (!byFloor) pipePassagesCache.set(project, (byFloor = new Map()));
+  const cached = byFloor.get(floorId);
+  if (cached) return cached;
+  const passages: Passage[] = [];
+  for (const system of project.hydronicSystems ?? []) {
+    if (system.outdoorUnit.floorId !== floorId) continue;
+    for (const fanCoilId of system.fanCoilIds) {
+      const points = hydronicPipeRoute(project, system, fanCoilId);
+      if (points.length)
+        passages.push({ points, sideX: PIPE_SIDE_M, sideY: PIPE_SIDE_M });
+    }
+  }
+  byFloor.set(floorId, passages);
+  return passages;
+}
+
+/**
+ * Fori di canali e tubi nei muri. Il foro nasce dalla partizione dei pannelli
+ * (`wallPanels`), non da CSG: restano le spallette e la scena non paga triangolazioni.
+ */
+export function wallPenetrations(
+  project: Project,
+  wall: Wall,
+): WallPenetration[] {
+  const length = distance(wall.start, wall.end);
+  if (length < 1e-8) return [];
+  const sx = wall.start.x,
+    sy = wall.start.y,
+    wx = wall.end.x - sx,
+    wy = wall.end.y - sy;
+  const passages: Passage[] = ductScenePaths(project, wall.floorId).map(
+    (path) => {
+      // Rettangolare: il foro è largo quanto il canale, non quanto la diagonale.
+      const rectangular = path.duct?.shape === "rectangle";
+      const width = rectangular
+        ? (path.duct?.widthMm ?? 0) / 1000
+        : path.diameterMm / 1000;
+      const height = rectangular
+        ? (path.duct?.heightMm ?? 0) / 1000
+        : path.diameterMm / 1000;
+      return {
+        points: path.points,
+        sideX: Math.max(0.05, width + 0.03),
+        sideY: Math.max(0.05, height + 0.03),
+      };
+    },
+  );
+  passages.push(...pipePassages(project, wall.floorId));
+  const holes: WallPenetration[] = [];
+  for (const { points, sideX, sideY } of passages)
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i];
+      const r = { x: b.x - a.x, y: b.y - a.y },
+        q = { x: sx - a.x, y: sy - a.y };
+      const den = r.x * wy - r.y * wx;
+      // Parallelo al muro o percorso in colonna: nessun attraversamento da forare.
+      if (Math.abs(den) < 1e-9) continue;
+      const rawT = (q.x * wy - q.y * wx) / den,
+        rawU = (q.x * r.y - q.y * r.x) / den;
+      if (
+        rawT < -EPS ||
+        rawT > 1 + EPS ||
+        rawU < -EPS ||
+        rawU > 1 + EPS
+      )
+        continue;
+      const t = Math.min(1, Math.max(0, rawT)),
+        u = Math.min(1, Math.max(0, rawU));
+      const elevation = a.elevationM + t * (b.elevationM - a.elevationM);
+      holes.push({
+        left: u * length - sideX / 2,
+        right: u * length + sideX / 2,
+        bottom: elevation - sideY / 2,
+        top: elevation + sideY / 2,
+      });
+    }
+  // Stesso passaggio visto da due segmenti dello stesso percorso: un solo foro.
+  const unique: WallPenetration[] = [];
+  for (const hole of holes) {
+    const cx = (hole.left + hole.right) / 2,
+      cy = (hole.bottom + hole.top) / 2;
+    if (
+      unique.some(
+        (kept) =>
+          Math.abs((kept.left + kept.right) / 2 - cx) < 0.001 &&
+          Math.abs((kept.bottom + kept.top) / 2 - cy) < 0.001,
+      )
+    )
+      continue;
+    unique.push(hole);
+  }
+  return unique;
+}

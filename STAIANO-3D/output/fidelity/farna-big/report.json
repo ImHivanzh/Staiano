@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/innova-farna-big-realistic.glb",
+  "bytes": 93316,
+  "objects": 4,
+  "vertices": 1062,
+  "triangles": 902,
+  "materials": 3,
+  "images": {
+    "Foratura big": [
+      1024,
+      1024
+    ]
+  },
+  "expectedMm": [
+    793.0,
+    540.0,
+    131.0
+  ],
+  "measuredMm": [
+    793.0,
+    540.0,
+    131.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

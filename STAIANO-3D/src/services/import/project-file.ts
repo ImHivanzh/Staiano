@@ -1,11 +1,15 @@
 import type { Project } from "@/schemas/project";
 import { MAX_PROJECT_BYTES, prepareProject } from "@/services/project/format";
 import { decodeProjectBuffer } from "@/services/project/parse";
+import { freezeComputedRoutes } from "@/domain/ducted/freeze-routes";
+import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 /** Un progetto importato è sempre permanente, anche se esportato da uno temporaneo. */
 export async function importProjectFile(file: File): Promise<Project> {
   const project = await readProjectFile(file);
   delete project.temporary;
-  return project;
+  // Percorsi calcolati una volta all'importazione (e collisioni tubo-tubo
+  // risolte), così l'apertura successiva non li ricalcola.
+  return repairCollidingRoutes(freezeComputedRoutes(project));
 }
 async function readProjectFile(file: File): Promise<Project> {
   if (!file.name.toLowerCase().endsWith(".hvacproj"))

@@ -1,0 +1,116 @@
+import { expect, it } from "vitest";
+import type { Project } from "@/schemas/project";
+import {
+  addGuidedTerminal,
+  guidedProjectFixture,
+} from "../../../tests/guided-fixture";
+import { placeMachineOnPlan } from "./graphic-installation";
+import {
+  addTerminalPlenum,
+  connectPlenum,
+  insertPlenum,
+} from "./attached-plenums";
+import { placeSupplyPlenum } from "./placement";
+import { freezeComputedRoutes } from "./freeze-routes";
+import { clearManualRoutesForMovedMachines } from "./manual-routes";
+import { ductRoute } from "./routes";
+
+/** Macchina, bocchetta e i due plenum salvati: il canale nasce automatico. */
+function fixture() {
+  let p = guidedProjectFixture();
+  p.rooms[0].ceilingHeightM = 2.4;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 2000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  return placeSupplyPlenum(p, p.hvacSystems[0].id);
+}
+
+const flexible = (project: Project) =>
+  (project.ducts ?? []).filter((duct) => duct.kind === "flexible");
+
+it("congela solo i percorsi validi e la seconda chiamata è un no-op", () => {
+  const project = fixture();
+  const frozen = freezeComputedRoutes(project);
+  for (const duct of flexible(frozen)) {
+    expect(duct.routing).toBe("manual");
+    expect(duct.waypoints.length).toBeGreaterThan(0);
+    expect(duct.decisionOrigin).toBe("calculated");
+    // Il percorso memorizzato è quello calcolato: un punto per ogni punto.
+    const points = ductRoute(project, project.ducts!.find((d) => d.id === duct.id)!);
+    expect(frozen.ducts!.find((d) => d.id === duct.id)!.waypoints).toEqual(
+      points.slice(1, -1),
+    );
+  }
+  expect(freezeComputedRoutes(frozen)).toBe(frozen);
+});
+
+it("un canale bloccato o in collisione resta automatico", () => {
+  const locked = fixture();
+  for (const duct of flexible(locked)) duct.locked = true;
+  expect(freezeComputedRoutes(locked)).toBe(locked);
+
+  const blocked = fixture();
+  const duct = flexible(blocked)[0];
+  const route = ductRoute(blocked, duct);
+  const middle = {
+    x: (route[0].x + route.at(-1)!.x) / 2,
+    y: (route[0].y + route.at(-1)!.y) / 2,
+  };
+  const project: Project = {
+    ...blocked,
+    pillars: [
+      {
+        id: "obstacle",
+        floorId: blocked.rooms[0].floorId,
+        position: middle,
+        widthMm: 4000,
+        depthMm: 4000,
+        heightMm: 4000,
+        rotation: 0,
+        locked: false,
+      },
+    ],
+  };
+  expect(
+    flexible(freezeComputedRoutes(project)).map((item) => item.routing),
+  ).toEqual(flexible(project).map(() => "orthogonal"));
+});
+
+it("spostare la bocchetta riporta il canale del suo sistema ad automatico", () => {
+  const before = freezeComputedRoutes(fixture());
+  expect(flexible(before).every((duct) => duct.routing === "manual")).toBe(true);
+  const terminal = before.airTerminals[0];
+  const after: Project = {
+    ...before,
+    airTerminals: before.airTerminals.map((item) =>
+      item.id === terminal.id
+        ? { ...item, position: { x: item.position.x + 0.5, y: item.position.y } }
+        : item,
+    ),
+  };
+  expect(
+    flexible(clearManualRoutesForMovedMachines(before, after)).map((duct) => ({
+      routing: duct.routing,
+      waypoints: duct.waypoints,
+    })),
+  ).toEqual(flexible(before).map(() => ({ routing: "orthogonal", waypoints: [] })));
+});
+
+it("spostare una bocchetta di un altro sistema non tocca i canali", () => {
+  const before = freezeComputedRoutes(fixture());
+  const other: Project = {
+    ...before,
+    airTerminals: [
+      { ...before.airTerminals[0], id: "other", systemId: "other-system" },
+    ],
+  };
+  const moved: Project = {
+    ...before,
+    airTerminals: [
+      ...before.airTerminals,
+      { ...other.airTerminals[0], position: { x: 10, y: 10 } },
+    ],
+  };
+  expect(clearManualRoutesForMovedMachines(before, moved)).toBe(moved);
+});

@@ -706,6 +706,7 @@ export function syncAttachedPlenums(
       JSON.stringify(old.connectionPositions) !==
         JSON.stringify(plenum.connectionPositions) ||
       old.connectionPosition !== plenum.connectionPosition ||
+      old.connectionMirrored !== plenum.connectionMirrored ||
       (!ownedByTerminal &&
         (old.portCount !== plenum.portCount ||
           old.portDiameterMm !== plenum.portDiameterMm))
@@ -791,6 +792,19 @@ function publishedPlenumSides(
   );
 }
 
+/** Faccia lunga opposta: lo stesso stacco visto dall'altro lato del corpo. */
+function mirroredSide(side: PlenumConnectionSide): PlenumConnectionSide {
+  return side === "rear"
+    ? "front"
+    : side === "front"
+      ? "rear"
+      : side === "left"
+        ? "right"
+        : side === "right"
+          ? "left"
+          : side;
+}
+
 /**
  * Lato del corpo su cui arrivano gli stacchi: uno solo per tutto il plenum.
  * La scelta dell'operatore (o la scheda) vale per ogni stacco, così i flessibili
@@ -802,6 +816,7 @@ export function plenumConnectionSide(
   plenum: Plenum,
   _portIndex = 0,
 ): PlenumConnectionSide {
+  let side: PlenumConnectionSide;
   const terminal = project.airTerminals.find(
     (t) => t.id === plenum.attachmentId,
   );
@@ -858,13 +873,16 @@ export function plenumConnectionSide(
       ((plenum.elevationM ?? 2) + plenum.heightMm / 2000 + ATTACHED_PLENUM_COLLAR_LENGTH_M) <
       0.28
   )
-    return normalizedSide("lateral", "rear");
-  return normalizedSide(
-    (wall && position === "lateral" ? "upper" : position) as Parameters<
-      typeof normalizedSide
-    >[0],
-    terminal ? "rear" : "right",
-  );
+    side = normalizedSide("lateral", "rear");
+  else
+    side = normalizedSide(
+      (wall && position === "lateral" ? "upper" : position) as Parameters<
+        typeof normalizedSide
+      >[0],
+      terminal ? "rear" : "right",
+    );
+  // Faccia lunga opposta: stessa linea d'asse, altro lato del corpo.
+  return plenum.connectionMirrored ? mirroredSide(side) : side;
 }
 
 /** Same physical collar length for route endpoints and the visible terminal-plenum sleeves. */

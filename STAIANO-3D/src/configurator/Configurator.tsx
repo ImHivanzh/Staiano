@@ -199,6 +199,8 @@ export function Configurator() {
         project: state.project,
         readOnly: state.readOnly,
         redo: state.redo,
+        repairRoutes: state.repairRoutes,
+        revision: state.revision,
         saveConflict: state.saveConflict,
         saveStatus: state.saveStatus,
         select: state.select,
@@ -897,9 +899,20 @@ export function Configurator() {
       () => checks.filter((c) => c.status === "warning"),
       [checks],
     );
-  const progress = checkedProject
-    ? projectProgress(checkedProject, checks)
-    : null;
+  const progress = useMemo(
+    () => (checkedProject ? projectProgress(checkedProject, checks) : null),
+    [checkedProject, checks],
+  );
+  // Tubo contro tubo: il percorso si rifà da solo, una passata per revisione e
+  // senza voce nell'undo. La validazione riporta la collisione solo finché resta.
+  const repairedRevision = useRef(-1);
+  useEffect(() => {
+    if (!p || checkedProject !== p || repairedRevision.current === s.revision)
+      return;
+    if (!checks.some((check) => check.code === "ductCollision")) return;
+    repairedRevision.current = s.revision;
+    s.repairRoutes();
+  }, [p, checkedProject, checks, s.repairRoutes, s.revision]);
   const effectiveCheckFloor = p?.floors.some((item) => item.id === checkFloor)
     ? checkFloor
     : "";
@@ -910,15 +923,19 @@ export function Configurator() {
   const effectiveCheckRoom = checkRooms.some((room) => room.id === checkRoom)
     ? checkRoom
     : "";
-  const errorCount = checks.filter((c) => c.status === "invalid").length;
-  const warningCount = checks.filter((c) => c.status === "warning").length;
-  const visibleChecks = p
-    ? filterProjectChecks(p, checks, {
-        status: checkStatus,
-        floorId: effectiveCheckFloor,
-        roomId: effectiveCheckRoom,
-      })
-    : [];
+  const errorCount = errors.length;
+  const warningCount = warnings.length;
+  const visibleChecks = useMemo(
+    () =>
+      p
+        ? filterProjectChecks(p, checks, {
+            status: checkStatus,
+            floorId: effectiveCheckFloor,
+            roomId: effectiveCheckRoom,
+          })
+        : [],
+    [p, checks, checkStatus, effectiveCheckFloor, effectiveCheckRoom],
+  );
   const visibleProjects = projects
     .filter((project) => {
       const needle = projectSearch.trim().toLocaleLowerCase("it-IT");
@@ -2202,6 +2219,15 @@ export function Configurator() {
                       >
                         <Columns aria-hidden="true" />
                         Aggiungi trave
+                      </button>
+                      <button
+                        className="bottone piccolo tenue strumento-pilastro"
+                        onClick={() =>
+                          useProjectStore.setState({ pillarDialog: "drywall" })
+                        }
+                      >
+                        <Columns aria-hidden="true" />
+                        Aggiungi finto pilastro
                       </button>
                       <h2 className="titolo-menu">Cronologia</h2>
                       <div className="strumenti-cronologia">

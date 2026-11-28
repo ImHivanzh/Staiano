@@ -209,13 +209,14 @@ function PanoramaScene({
         <SceneLighting
           frame={frame}
           rooms={rooms}
-          revision={cutWallIds.size}
+          shadowKey={`${[...cutWallIds].sort().join(",")}|${materialsReady ? "pronto" : "carica"}`}
           ground={ground}
         />
         <ArchitectureMeshes
           walls={walls}
           rooms={rooms}
           openings={project.openings}
+          project={project}
           defaultHeightM={project.projectSettings.defaultHeightM}
           selection={[]}
           onSelect={noSelection}

@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-11-28T15:26:30.385Z",
+  "terminals": {
+    "missingCount": 0,
+    "families": [],
+    "items": []
+  },
+  "fanCoils": {
+    "missingCount": 95,
+    "families": [
+      {
+        "family": "Olimpia Splendid | Bi2 Naked SLI",
+        "products": 7,
+        "reason": "nessun modello dedicato"
+      },
+      {
+        "family": "Olimpia Splendid | Bi2 Naked SLIR",
+        "products": 7,
+        "reason": "nessun modello dedicato"
+      },
+      {
+        "family": "Aermec | FCZ",
+        "products": 29,
+        "reason": "nessun modello dedicato"
+      },
+      {
+        "family": "Aermec | FCZ P",
+        "products": 26,
+        "reason": "nessun modello dedicato"
+      },
+      {
+        "family": "Aermec | FCZ PO",
+        "products": 21,
+        "reason": "nessun modello dedicato"
+      },
+      {
+        "family": "Innova | OSMO RS",
+        "products": 5,
+        "reason": "nessun modello dedicato"
+      }
+    ]
+  },
+  "splits": {
+    "missingCount": 0,
+    "families": []
+  },
+  "heatPumps": {
+    "missingCount": 0,
+    "families": []
+  },
+  "stoves": {
+    "missingCount": 0,
+    "families": []
+  },
+  "radiators": {
+    "catalogs": [
+      {
+        "name": "cordivari",
+        "count": 135
+      },
+      {
+        "name": "cordivari-comfort",
+        "count": 2776
+      },
+      {
+        "name": "cordivari-range",
+        "count": 473
+      },
+      {
+        "name": "global",
+        "count": 19
+      },
+      {
+        "name": "lazzarini",
+        "count": 63
+      },
+      {
+        "name": "zehnder",
+        "count": 629
+      }
+    ],
+    "missingCount": 0
+  }
+}

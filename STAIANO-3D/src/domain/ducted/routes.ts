@@ -1500,16 +1500,28 @@ function flexibleRouteTier(
         })),
       });
       if (!inHeight || inHeight.length < 2) return;
-      // `inHeight` parte e finisce già sui collari (`from`/`to`): aggiungere
-      // di nuovo i lead creava una piega di 90° senza spazio per il raccordo.
+      const shaped = inHeight.map((point) => ({
+        x: point.x,
+        y: point.y,
+        elevationM: inVoid(point.elevationM, point),
+      }));
+      // La corsia (`lane`) sposta il tracciato in quota di lato: con lane ≠ 0 il
+      // percorso non parte né arriva più sulla bocca del collare, e chiudere
+      // direttamente sulla bocca faceva entrare il tubo obliquo (collare che
+      // sbuca da un lato, tubo «non collegato»). Il raccordo assiale si aggiunge
+      // solo quando il tracciato termina davvero fuori asse.
+      const offAxis = (point: RoutePoint, collar: RoutePoint) =>
+        Math.hypot(
+          point.x - collar.x,
+          point.y - collar.y,
+          point.elevationM - collar.elevationM,
+        ) > 1e-3;
       tryPoints(
         withoutRepeats([
           start,
-          ...inHeight.map((point) => ({
-            x: point.x,
-            y: point.y,
-            elevationM: inVoid(point.elevationM, point),
-          })),
+          ...(offAxis(shaped[0], from) ? [leadInVoid(from, sourceSide)] : []),
+          ...shaped,
+          ...(offAxis(shaped.at(-1)!, to) ? [leadInVoid(to, targetSide)] : []),
           end,
         ]),
         inHeight.map((point) => ({ x: point.x, y: point.y })),
@@ -1693,6 +1705,20 @@ export function routeBelowTerminals(
     ...points.map((point) => ({ ...point, elevationM: elevation })),
     points.at(-1)!,
   ];
+}
+
+/**
+ * Percorso congelato da un calcolo precedente: `waypoints` è già la sequenza
+ * esatta fra le due bocche, raccordi compresi, quindi non va ricostruito.
+ */
+function frozenRoute(
+  duct: Duct,
+  start: RoutePoint,
+  end: RoutePoint,
+): RoutePoint[] | null {
+  return duct.decisionOrigin === "calculated" && duct.waypoints.length
+    ? [start, ...duct.waypoints, end]
+    : null;
 }
 
 export function airConnectionRoutes(project: Project, floorId: string) {
@@ -1944,7 +1970,7 @@ export function ductRoute(
   return route.map((point) => ({ ...point }));
 }
 
-function computeDuctRoute(
+export function computeDuctRoute(
   project: Project,
   duct: Duct,
   suppliedGeometry?: ReturnType<typeof placedPlenumGeometry>,
@@ -1968,13 +1994,19 @@ function computeDuctRoute(
     if (!end) return [];
     const start = machineDuctStart(project, duct.systemId, terminal.id, index);
     if (!start) return [];
-    if (duct.routing === "manual")
+    if (duct.routing === "manual") {
+      // Percorso congelato: i waypoint sono già il percorso esatto, raccordi di
+      // collare compresi (lead e quota scelti dal calcolo). Rifarli con il lead
+      // standard cambierebbe la forma del tubo.
+      const frozen = frozenRoute(duct, start, end);
+      if (duct.kind === "flexible" && frozen) return frozen;
       // Percorso tracciato a mano: tubo da plenum a plenum lungo i punti salvati.
       return duct.kind === "flexible"
         ? manualFlexibleRoute(project, duct, terminal, start, end, index)
         : duct.waypoints.length
           ? [start, ...duct.waypoints, end]
           : [];
+    }
     return flexibleConnectionRoute(
       project,
       duct.systemId,
@@ -2005,7 +2037,9 @@ function computeDuctRoute(
       ? attachedPlenumPorts(project, terminalBody)[targetIndex]
       : null;
     if (!end) return [];
-    if (duct.kind === "flexible" && duct.routing === "manual")
+    if (duct.kind === "flexible" && duct.routing === "manual") {
+      const frozen = frozenRoute(duct, start, end);
+      if (frozen) return frozen;
       return manualFlexibleRoute(
         project,
         duct,
@@ -2014,6 +2048,7 @@ function computeDuctRoute(
         end,
         targetIndex,
       );
+    }
     if (duct.kind === "flexible" && duct.routing !== "manual")
       return flexibleConnectionRoute(
         project,

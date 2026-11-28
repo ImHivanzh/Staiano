@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-11-28T16:29:18.592Z",
+  "terminals": {
+    "missingCount": 0,
+    "families": [],
+    "items": []
+  },
+  "fanCoils": {
+    "missingCount": 0,
+    "families": []
+  },
+  "splits": {
+    "missingCount": 0,
+    "families": []
+  },
+  "heatPumps": {
+    "missingCount": 0,
+    "families": []
+  },
+  "stoves": {
+    "missingCount": 0,
+    "families": []
+  },
+  "radiators": {
+    "catalogs": [
+      {
+        "name": "cordivari",
+        "count": 135
+      },
+      {
+        "name": "cordivari-comfort",
+        "count": 2776
+      },
+      {
+        "name": "cordivari-range",
+        "count": 473
+      },
+      {
+        "name": "global",
+        "count": 19
+      },
+      {
+        "name": "lazzarini",
+        "count": 63
+      },
+      {
+        "name": "zehnder",
+        "count": 629
+      }
+    ],
+    "measured": {
+      "total": 4095,
+      "tiers": {
+        "glb": 2499,
+        "profilo": 1596,
+        "generico": 0
+      }
+    },
+    "note": "profilo = ricostruzione procedurale dedicata, non GLB"
+  }
+}

@@ -21,6 +21,7 @@ import { useShallow } from "zustand/react/shallow";
 import { addWall, moveWall } from "@/domain/project";
 import {
   addPillarFromSegment,
+  isCasing,
   structuralSnapSegments,
 } from "@/domain/geometry/pillars";
 import { addCurvedWall, curvedWallPoints } from "@/domain/geometry/curved-wall";
@@ -131,8 +132,17 @@ function MachineAirflowText({
   rotation: number;
   fontSize: number;
 }) {
-  const supply = terminalAirflowBalance(project, systemId, "supply");
-  const returned = terminalAirflowBalance(project, systemId, "return");
+  // Le due letture costano O(bocchette × stanze): una volta per progetto/sistema,
+  // non a ogni render dell'etichetta.
+  const balance = useMemo(
+    () => ({
+      supply: terminalAirflowBalance(project, systemId, "supply"),
+      returned: terminalAirflowBalance(project, systemId, "return"),
+    }),
+    [project, systemId],
+  );
+  const supply = balance.supply;
+  const returned = balance.returned;
   const available = supply.required > 0;
   const lines = [
     ["Mandata", supply],
@@ -319,6 +329,12 @@ export function Editor2D({
     movementX: number;
     movementY: number;
   } | null>(null);
+  // Stesso discorso per la rotellina: i passi si accumulano e si applicano in
+  // fila su un solo render, così il progetto grande non ridisegna a ogni evento.
+  const zoomFrame = useRef(0);
+  const pendingZoom = useRef<{ x: number; y: number; steps: number[] } | null>(
+    null,
+  );
   function captures(target: EventTarget) {
     if (!configuration?.allowDrawing) return true;
     // Nello strumento Muovi valgono le regole della selezione: il trascinamento
@@ -353,7 +369,7 @@ export function Editor2D({
   const exactInput = useRef<HTMLInputElement>(null);
   const [wallDirection, setWallDirection] = useState<Point | null>(null);
   // Lo strumento muro disegna anche travi e pilastri: stesso segmento, stesso snap.
-  const [drawChoice, setDrawChoice] = useState<"wall" | "beam" | "pillar">(
+  const [drawChoice, setDrawChoice] = useState<"wall" | "beam" | "pillar" | "drywall">(
     "wall",
   );
   // Lo strumento Trave (menu Disegno) è lo stesso gesto con il tipo già scelto.
@@ -647,25 +663,56 @@ export function Editor2D({
     };
     reset();
   }, [tool, activeFloorId]);
+  function flushZoom() {
+    zoomFrame.current = 0;
+    const pending = pendingZoom.current;
+    pendingZoom.current = null;
+    if (!pending?.steps.length) return;
+    // Il punto sotto il cursore si legge una volta: passi attorno allo stesso
+    // centro si compongono nel fattore totale, quindi il risultato coincide.
+    const p = world(pending.x, pending.y);
+    setView((v) => {
+      let next = v;
+      for (const factor of pending.steps) {
+        // Il passo fuori dai limiti si scarta da solo, come l'evento singolo:
+        // il clamp non taglia il totale accumulato.
+        if (next.w * factor < 1 || next.w * factor > 500) continue;
+        next = {
+          x: p.x - (p.x - next.x) * factor,
+          y: p.y - (p.y - next.y) * factor,
+          w: next.w * factor,
+          h: next.h * factor,
+        };
+      }
+      return next;
+    });
+  }
   useEffect(() => {
     const node = svg.current;
     if (!node) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const p = world(e.clientX, e.clientY);
-      const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
-      setView((v) => {
-        if (v.w * factor < 1 || v.w * factor > 500) return v;
-        return {
-          x: p.x - (p.x - v.x) * factor,
-          y: p.y - (p.y - v.y) * factor,
-          w: v.w * factor,
-          h: v.h * factor,
-        };
-      });
+      const pending = pendingZoom.current ?? { x: 0, y: 0, steps: [] };
+      pending.x = e.clientX;
+      pending.y = e.clientY;
+      pending.steps.push(e.deltaY > 0 ? 1.12 : 1 / 1.12);
+      pendingZoom.current = pending;
+      if (zoomFrame.current) return;
+      // Il frame parte dopo l'ultimo evento del raffico: nessun passo perso,
+      // quindi non serve un flush separato a fine gesto.
+      zoomFrame.current = requestAnimationFrame(flushZoom);
     };
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      if (zoomFrame.current) cancelAnimationFrame(zoomFrame.current);
+      zoomFrame.current = 0;
+      pendingZoom.current = null;
+      // Un pan in corso non deve applicare la vista su un componente smontato.
+      if (moveFrame.current) cancelAnimationFrame(moveFrame.current);
+      moveFrame.current = 0;
+      pendingMove.current = null;
+    };
   }, []);
   function world(x: number, y: number): Point {
     const node = svg.current,
@@ -854,23 +901,30 @@ export function Editor2D({
     // trascinamento in corso il movimento serve all'anteprima degli strumenti.
     if (e.buttons === 0 && drag.current) return;
     const d = drag.current;
-    if (!d || d.type === "pan") {
+    if (!d) {
       applyMove(e);
       return;
     }
+    // Pixel di pan sommati: la traslazione è lineare, il totale dà la stessa
+    // vista di N applicazioni; un solo render per fotogramma.
+    const previous = d.type === "pan" ? pendingMove.current : null;
+    const pan = d.type === "pan";
     pendingMove.current = {
       clientX: e.clientX,
       clientY: e.clientY,
-      movementX: 0,
-      movementY: 0,
+      movementX: pan ? (previous?.movementX ?? 0) + e.movementX : 0,
+      movementY: pan ? (previous?.movementY ?? 0) + e.movementY : 0,
     };
     if (moveFrame.current) return;
     moveFrame.current = requestAnimationFrame(() => {
       moveFrame.current = 0;
-      const pending = pendingMove.current;
-      pendingMove.current = null;
-      if (pending && drag.current) applyMove(pending);
+      flushPendingMove();
     });
+  }
+  function flushPendingMove() {
+    const pending = pendingMove.current;
+    pendingMove.current = null;
+    if (pending && drag.current) applyMove(pending);
   }
   function applyMove(e: {
     clientX: number;
@@ -883,9 +937,13 @@ export function Editor2D({
       if (d.type === "pan") {
         const node = svg.current!,
           rect = node.getBoundingClientRect();
-        const px = (e.movementX / rect.width) * d.view.w,
-          py = (e.movementY / rect.height) * d.view.h;
-        setView((v) => ({ ...v, x: v.x - px, y: v.y - py }));
+        // Scala dalla vista corrente dentro l'updater: se il pannello viene
+        // ridimensionato durante il trascinamento, la vista non "salta".
+        setView((v) => ({
+          ...v,
+          x: v.x - (e.movementX / rect.width) * v.w,
+          y: v.y - (e.movementY / rect.height) * v.h,
+        }));
       } else {
         const raw = world(e.clientX, e.clientY),
           step = snap.enabled && snap.grid ? snap.stepM : 0;
@@ -1030,6 +1088,8 @@ export function Editor2D({
       svg.current.releasePointerCapture(e.pointerId);
   }
   function dropPendingMove() {
+    // flush: l'ultimo movimento ancora in coda (pointerup o cancel) non si perde.
+    flushPendingMove();
     if (moveFrame.current) cancelAnimationFrame(moveFrame.current);
     moveFrame.current = 0;
     pendingMove.current = null;
@@ -1218,7 +1278,7 @@ export function Editor2D({
         : drawing
           ? drawKind === "wall"
             ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
-            : `${drawKind === "beam" ? "Trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Snap su muri, travi e pilastri.`
+            : `${drawKind === "beam" ? "Trave" : drawKind === "drywall" ? "Finto pilastro" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Snap su muri, travi e pilastri.`
           : tool === "measure"
             ? "Seleziona due punti per misurare."
             : tool === "calibrate"
@@ -1303,6 +1363,7 @@ export function Editor2D({
       });
     const rotation = followed?.rotation ?? o.rotation;
     const plenum = "systemId" in o;
+    const casing = "kind" in o && isCasing(o);
     const moving =
       !!followed ||
       movingDevice({
@@ -1319,7 +1380,7 @@ export function Editor2D({
         className={moving ? "trascinamento" : undefined}
         role="button"
         tabIndex={0}
-        aria-label={`${plenum ? "Plenum" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
+        aria-label={`${plenum ? "Plenum" : casing ? "Finto pilastro" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
         onKeyDown={(e) => {
           if (configuration && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
@@ -1334,9 +1395,17 @@ export function Editor2D({
           y={-o.depthMm / 2000}
           width={o.widthMm / 1000}
           height={o.depthMm / 1000}
-          fill={plenum ? "#d2f0f4" : "#929b9b"}
-          stroke={selection.some((s) => s.id === o.id) ? "#00aeef" : "#43656e"}
+          fill={plenum ? "#d2f0f4" : casing ? "#d6edf0" : "#929b9b"}
+          fillOpacity={casing ? 0.35 : undefined}
+          stroke={
+            selection.some((s) => s.id === o.id)
+              ? "#00aeef"
+              : casing
+                ? "#6f9ca4"
+                : "#43656e"
+          }
           strokeWidth={u * 2}
+          strokeDasharray={casing ? `${u * 5} ${u * 4}` : undefined}
         />
         <text
           fontSize={u * 11}
@@ -3028,6 +3097,7 @@ export function Editor2D({
               <option value="wall">Muro</option>
               <option value="beam">Trave</option>
               <option value="pillar">Pilastro</option>
+              <option value="drywall">Finto pilastro</option>
             </select>
           )}
           {drawKind !== "wall" && (

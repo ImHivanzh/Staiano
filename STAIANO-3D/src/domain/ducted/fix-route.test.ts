@@ -50,11 +50,10 @@ function blockedProject() {
     {
       id: "obstacle",
       floorId: path.floorId,
-      kind: "beam" as const,
       position: middle,
       widthMm: 300,
       depthMm: 300,
-      heightMm: 200,
+      heightMm: 4000,
       rotation: 0,
       locked: false,
     },

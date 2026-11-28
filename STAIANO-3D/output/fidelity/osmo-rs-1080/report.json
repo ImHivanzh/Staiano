@@ -1,0 +1,34 @@
+{
+  "glb": "public/models/hvac/innova-osmo-rs-realistic-1080.glb",
+  "bytes": 47636,
+  "objects": 6,
+  "vertices": 1254,
+  "triangles": 1012,
+  "materials": 4,
+  "images": {
+    "Alette 1080": [
+      512,
+      128
+    ],
+    "Fascia 1080": [
+      1024,
+      96
+    ]
+  },
+  "expectedMm": [
+    1080.0,
+    580.0,
+    129.0
+  ],
+  "measuredMm": [
+    1080.0,
+    580.0,
+    129.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

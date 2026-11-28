@@ -17,7 +17,7 @@ import { trapezoidalPlenumPieces } from "./trapezoidal-plenum-shell";
 import { plenumTransitionGeometry } from "./plenum-transition";
 import { layoutFromMachineGeometry, portRotation, type PlenumLayout } from "./plenum-layout";
 import { DuctedMachineBody } from "./DuctedMachineBody";
-import { pillarSpanM } from "@/domain/geometry/pillars";
+import { casingPanels, isCasing, pillarSpanM } from "@/domain/geometry/pillars";
 import { plenumMaterial } from "@/domain/ducted/plenum-material";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
@@ -383,37 +383,74 @@ export function SystemMeshes({
   return (
     <group>
       {(project.pillars ?? [])
-        .filter((c) => c.floorId === activeFloorId)
-        .map((c) => (
-          <mesh
-            key={c.id}
-            name={`${c.kind === "beam" ? "Trave" : "Pilastro"} ${c.id}`}
-            userData={{ sketchupGroup: true }}
-            position={[
-              c.position.x,
-              (pillarSpanM(project, c)[0] + pillarSpanM(project, c)[1]) / 2,
-              c.position.y,
-            ]}
-            rotation={[0, -c.rotation, 0]}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect({ kind: "device", id: c.id });
-            }}
-            castShadow
-            receiveShadow
-          >
-            <boxGeometry
-              args={[c.widthMm / 1000, c.heightMm / 1000, c.depthMm / 1000]}
-            />
-            <meshStandardMaterial
-              color={chosen(c.id) ? "#8fbbc4" : c.kind === "beam" ? "#b9b2a6" : "#adb4ad"}
-              roughness={0.85}
-              transparent={ghostBeams && c.kind === "beam"}
-              opacity={ghostBeams && c.kind === "beam" ? 0.22 : 1}
-              depthWrite={!(ghostBeams && c.kind === "beam")}
-            />
-          </mesh>
-        ))}
+        .filter((c) => c.floorId === activeFloorId && isCasing(c))
+        .map((c) => {
+          const [low, high] = pillarSpanM(project, c);
+          const panels = casingPanels(c);
+          // Finto pilastro cavo: quattro pannelli, l'interno resta libero.
+          return (
+            <group
+              key={c.id}
+              name={`Finto pilastro ${c.id}`}
+              userData={{ sketchupGroup: true }}
+              position={[c.position.x, (low + high) / 2, c.position.y]}
+              rotation={[0, -c.rotation, 0]}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "device", id: c.id });
+              }}
+            >
+              {(panels.length
+                ? panels
+                : [{ x: 0, y: 0, widthM: c.widthMm / 1000, depthM: c.depthMm / 1000 }]
+              ).map((panel, index) => (
+                <mesh
+                  key={index}
+                  position={[panel.x, 0, panel.y]}
+                  castShadow
+                  receiveShadow
+                >
+                  <boxGeometry args={[panel.widthM, high - low, panel.depthM]} />
+                  <meshStandardMaterial
+                    color={chosen(c.id) ? "#8fbbc4" : "#e8e1d1"}
+                    roughness={0.91}
+                  />
+                </mesh>
+              ))}
+            </group>
+          );
+        })}
+      {(project.pillars ?? [])
+        .filter((c) => c.floorId === activeFloorId && !isCasing(c))
+        .map((c) => {
+          const [low, high] = pillarSpanM(project, c);
+          return (
+            <mesh
+              key={c.id}
+              name={`${c.kind === "beam" ? "Trave" : "Pilastro"} ${c.id}`}
+              userData={{ sketchupGroup: true }}
+              position={[c.position.x, (low + high) / 2, c.position.y]}
+              rotation={[0, -c.rotation, 0]}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "device", id: c.id });
+              }}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry
+                args={[c.widthMm / 1000, high - low, c.depthMm / 1000]}
+              />
+              <meshStandardMaterial
+                color={chosen(c.id) ? "#8fbbc4" : c.kind === "beam" ? "#b9b2a6" : "#adb4ad"}
+                roughness={0.85}
+                transparent={ghostBeams && c.kind === "beam"}
+                opacity={ghostBeams && c.kind === "beam" ? 0.22 : 1}
+                depthWrite={!(ghostBeams && c.kind === "beam")}
+              />
+            </mesh>
+          );
+        })}
       {!hideDuctedMachines && project.hvacSystems
         .filter((s) => s.type === "ducted" && !s.fanCoilId)
         .flatMap((s) =>

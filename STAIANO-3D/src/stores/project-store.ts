@@ -4,6 +4,7 @@ import {
 } from "@/domain/ducted/attached-plenums";
 import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes";
 import { healManualRoutes } from "@/domain/ducted/heal-routes";
+import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 import { create } from "zustand";
 import type { Project, Selection } from "@/schemas/project";
@@ -60,13 +61,15 @@ type State = {
   /** Vista in trasparenza della pianta: il disegno lascia vedere la planimetria importata. */
   planTransparency: boolean;
   presentation: boolean;
-  /** `"beam"` apre la finestra già impostata sulla trave. */
-  pillarDialog: boolean | "beam";
+  /** `"beam"` apre la finestra sulla trave, `"drywall"` sul finto pilastro. */
+  pillarDialog: boolean | "beam" | "drywall";
   installationPlanId: string | null;
   ductedInstallationId: string | null;
   openInstallationPlan(id: string): void;
   load(p: Project): void;
   commit(fn: (p: Project) => Project): void;
+  /** Ripara i flessibili in collisione senza passare dall'undo: è una correzione automatica. */
+  repairRoutes(): void;
   undo(): void;
   redo(): void;
   select(s: Selection | null, multiple?: boolean): void;
@@ -215,6 +218,18 @@ export const useProjectStore = create<State>((set, get) => ({
             : "Modifica non valida. Controllare misure e campi.",
       });
     }
+  },
+  repairRoutes() {
+    const state = get();
+    if (!state.project || state.readOnly) return;
+    const repaired = repairCollidingRoutes(state.project);
+    if (repaired === state.project) return;
+    set({
+      project: { ...repaired, updatedAt: new Date().toISOString() },
+      dirty: true,
+      revision: state.revision + 1,
+      saveStatus: "saving",
+    });
   },
   undo() {
     const s = get(),

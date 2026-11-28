@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/hvac/innova-ducto-thin-realistic.glb",
+  "bytes": 59076,
+  "objects": 19,
+  "vertices": 1272,
+  "triangles": 852,
+  "materials": 5,
+  "images": {},
+  "expectedMm": [
+    990.0,
+    185.0,
+    575.0
+  ],
+  "measuredMm": [
+    990.0,
+    185.0,
+    575.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

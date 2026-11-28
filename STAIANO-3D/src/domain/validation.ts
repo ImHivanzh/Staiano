@@ -49,7 +49,11 @@ import {
 import {
   beamRecessedIds,
   isBeam,
+  isCasing,
   pillarFootprint,
+  pillarFootprintContains,
+  pillarNoun,
+  pillarPlural,
   pillarSpanM,
 } from "./geometry/pillars";
 import {
@@ -164,7 +168,33 @@ function ductMissingRouteReason(
   return "attacco o collegamento non disponibile; rigenerare la proposta.";
 }
 
+// Gli esiti restano legati all'identità dell'oggetto progetto e alla firma del
+// suo contenuto: più schermate verificano lo stesso progetto a ogni render
+// senza ripetere il calcolo, ma una mutazione sul posto invalida la cache.
+const projectChecks = new WeakMap<
+  Project,
+  { signature: string; checks: Check[] }
+>();
+
+/** Firma del contenuto, senza lo sfondo del piano (fino a 28 MB di data URL). */
+const projectSignature = (p: Project) =>
+  JSON.stringify(p, (key, value) => (key === "dataUrl" ? undefined : value));
+
+/**
+ * Verifica il progetto. L'esito è riusato fra chiamate sullo stesso oggetto
+ * finché la firma non cambia; l'array restituito è una copia, gli elementi
+ * sono condivisi fra i chiamanti.
+ */
 export function validateProject(p: Project): Check[] {
+  const signature = projectSignature(p);
+  const cached = projectChecks.get(p);
+  if (cached?.signature === signature) return cached.checks.slice();
+  const checks = collectChecks(p);
+  projectChecks.set(p, { signature, checks });
+  return checks.slice();
+}
+
+function collectChecks(p: Project): Check[] {
   const checks: Check[] = [];
   const codes = deviceCodes(p);
   for (const room of p.rooms)
@@ -1058,7 +1088,7 @@ export function validateProject(p: Project): Check[] {
   }
   for (const pillar of p.pillars ?? []) {
     const footprint = pillarFootprint(pillar);
-    const noun = isBeam(pillar) ? "trave" : "pilastro";
+    const noun = pillarNoun(pillar);
     const [low, high] = pillarSpanM(p, pillar);
     const recessed = beamRecessedIds(p, pillar);
     if (
@@ -1074,33 +1104,42 @@ export function validateProject(p: Project): Check[] {
         entityId: pillar.id,
         message: `${codes.get(pillar.id)}: ${noun} esterno alla geometria utile; verificare posizione e misure.`,
       });
-    for (const e of envelopes.filter((e) => e.floorId === pillar.floorId))
-      if (
-        e.minZ < high &&
-        e.maxZ > low &&
-        !recessed.includes(e.deviceId) &&
-        convexFootprintsOverlap(footprint, e.cornersXY)
-      )
-        checks.push({
-          code: "pillarCollision",
-          status: "warning",
-          entityId: e.deviceId,
-          message: `${codes.get(e.deviceId)}: interferenza con ${codes.get(pillar.id)}.`,
-        });
+    // L'interno del finto pilastro è un vuoto: gli apparecchi al suo interno non
+    // sono interferenze. I flessibili restano verificati dai corpi dei pannelli.
+    if (!isCasing(pillar))
+      for (const e of envelopes.filter((e) => e.floorId === pillar.floorId))
+        if (
+          e.minZ < high &&
+          e.maxZ > low &&
+          !recessed.includes(e.deviceId) &&
+          convexFootprintsOverlap(footprint, e.cornersXY)
+        )
+          checks.push({
+            code: "pillarCollision",
+            status: "warning",
+            entityId: e.deviceId,
+            message: `${codes.get(e.deviceId)}: interferenza con ${codes.get(pillar.id)}.`,
+          });
     if (
       (p.pillars ?? []).some(
         (other) =>
           other.id !== pillar.id &&
           other.floorId === pillar.floorId &&
           isBeam(other) === isBeam(pillar) &&
-          convexFootprintsOverlap(footprint, pillarFootprint(other)),
+          convexFootprintsOverlap(footprint, pillarFootprint(other)) &&
+          // Il rivestimento che contiene (o è contenuto in) un pilastro non è una sovrapposizione.
+          !(
+            isCasing(pillar) !== isCasing(other) &&
+            (pillarFootprintContains(pillar, other) ||
+              pillarFootprintContains(other, pillar))
+          ),
       )
     )
       checks.push({
         code: "pillarOverlap",
         status: "invalid",
         entityId: pillar.id,
-        message: `${codes.get(pillar.id)}: ${isBeam(pillar) ? "travi" : "pilastri"} sovrapposti; correggere prima di usare area e calcoli.`,
+        message: `${codes.get(pillar.id)}: ${pillarPlural(pillar)} si sovrappongono; correggere prima di usare area e calcoli.`,
       });
   }
   for (const system of p.hvacSystems.filter((s) => s.type === "ducted"))

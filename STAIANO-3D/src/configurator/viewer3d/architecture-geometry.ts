@@ -55,7 +55,7 @@ export function measuredOpenings(
 export function wallPanels(
   length: number,
   height: number,
-  openings: readonly WallOpening[],
+  openings: readonly WallPanel[],
 ): WallPanel[] {
   if (length <= 0 || height <= 0) return [];
   const xs = [

@@ -6,7 +6,15 @@ import {
 } from "../geometry/device-envelope";
 import { footprintCorners } from "../geometry/footprint";
 import { drywallGeometries } from "../geometry/drywall";
-import { beamRecessedIds, isBeam, pillarSpanM } from "../geometry/pillars";
+import {
+  beamRecessedIds,
+  casingPanelCenter,
+  casingPanels,
+  isBeam,
+  isCasing,
+  pillarNoun,
+  pillarSpanM,
+} from "../geometry/pillars";
 import { projectOutdoorUnits } from "../hydronic/placement";
 import {
   architecturalWallHeight,
@@ -167,22 +175,46 @@ export function bodies(
     );
   for (const p of project.pillars ?? []) {
     const [low, high] = pillarSpanM(project, p);
+    const label = `${pillarNoun(p)} ${labels.get(p.id) ?? ""}`;
+    const full = () =>
+      add(
+        p.id,
+        p.floorId,
+        footprintCorners(
+          p.position,
+          p.widthMm / 1000,
+          p.depthMm / 1000,
+          p.rotation,
+        ),
+        low,
+        high,
+        label,
+      );
     const before = result.length;
-    add(
-      p.id,
-      p.floorId,
-      footprintCorners(
-        p.position,
-        p.widthMm / 1000,
-        p.depthMm / 1000,
-        p.rotation,
-      ),
-      low,
-      high,
-      `${isBeam(p) ? "trave" : "pilastro"} ${labels.get(p.id) ?? ""}`,
-    );
-    if (result.length > before && isBeam(p))
-      result[before].recessedIds = beamRecessedIds(project, p);
+    if (isCasing(p)) {
+      // Finto pilastro cavo: soltanto i quattro pannelli sono ostacolo, il centro resta libero.
+      const panels = casingPanels(p);
+      if (panels.length)
+        for (const panel of panels)
+          add(
+            p.id,
+            p.floorId,
+            footprintCorners(
+              casingPanelCenter(p, panel),
+              panel.widthM,
+              panel.depthM,
+              p.rotation,
+            ),
+            low,
+            high,
+            label,
+          );
+      else full();
+    } else {
+      full();
+      if (result.length > before && isBeam(p))
+        result[before].recessedIds = beamRecessedIds(project, p);
+    }
   }
   // Stanze che costeggiano il muro intorno a un punto (il muro sta nello spazio fra i loro poligoni).
   const roomsNear = (wall: Project["walls"][number], mid: Point) =>

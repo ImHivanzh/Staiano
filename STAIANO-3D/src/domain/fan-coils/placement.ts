@@ -31,7 +31,11 @@ import {
   projectDeviceEnvelopes,
   type DeviceEnvelope,
 } from "@/domain/geometry/device-envelope";
-import { clipToConvex, pillarFootprint } from "@/domain/geometry/pillars";
+import {
+  clipToConvex,
+  pillarFootprint,
+  pillarSpanM,
+} from "@/domain/geometry/pillars";
 import { ceilingBandPolygon, roofHeightAt } from "@/domain/geometry/ceilings";
 import { convexFootprintsOverlap } from "@/domain/geometry/footprint";
 import { drywallSideForRoom } from "@/domain/geometry/drywall-sides";
@@ -484,12 +488,15 @@ export function fanCoilPlacementValid(
   )
     return false;
   if (
-    (project.pillars ?? []).some(
-      (p) =>
-        p.floorId === room.floorId &&
-        envelope.minZ < p.heightMm / 1000 &&
-        convexFootprintsOverlap(envelope.cornersXY, pillarFootprint(p)),
-    )
+    (project.pillars ?? []).some((p) => {
+      if (p.floorId !== room.floorId) return false;
+      const [low, high] = pillarSpanM(project, p);
+      return (
+        envelope.minZ < high &&
+        envelope.maxZ > low &&
+        convexFootprintsOverlap(envelope.cornersXY, pillarFootprint(p))
+      );
+    })
   )
     return false;
   if (unit.mounting === "wall") {

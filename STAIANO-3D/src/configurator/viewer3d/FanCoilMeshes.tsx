@@ -14,6 +14,7 @@ import {
 } from "@/domain/catalogs/fan-coils";
 import type { FanCoilPlacement } from "@/domain/fan-coils/placement";
 import { airMachineDimensions } from "@/domain/fan-coils/air";
+import { fanCoilModelUrl } from "@/domain/catalogs/fan-coil-models";
 import { DuctedMachineBody } from "./DuctedMachineBody";
 import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import GreeDuctedBody from "./GreeDuctedBody";
@@ -309,6 +310,14 @@ function FanCoilBody({
     const fallback = <mesh geometry={body} material={shell} />;
     return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
       <GreeDuctedBody url={`/models/hvac/${olimpiaModel}-realistic.glb`} width={w} height={h} depth={d} selected={selected} />
+    </Suspense></ModelAssetBoundary>;
+  }
+  // FÄRNA e famiglia Ducto: GLB da scripts/blender/innova-farna.py e innova-ducto.py.
+  const dedicated = fanCoilModelUrl(product);
+  if (dedicated) {
+    const fallback = <mesh geometry={body} material={shell} />;
+    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
+      <GreeDuctedBody url={dedicated} width={w} height={h} depth={d} selected={selected} />
     </Suspense></ModelAssetBoundary>;
   }
   return (

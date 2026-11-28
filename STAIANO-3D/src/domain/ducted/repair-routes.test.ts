@@ -1,0 +1,186 @@
+import { existsSync, readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import type { Project } from "@/schemas/project";
+import { projectSchema } from "@/schemas/project";
+import {
+  addGuidedTerminal,
+  guidedProjectFixture,
+} from "../../../tests/guided-fixture";
+import { placeMachineOnPlan } from "./graphic-installation";
+import { connectPlenum, insertPlenum } from "./attached-plenums";
+import { placeSupplyPlenum } from "./placement";
+import { movePlacedDevice } from "../geometry/move-device";
+import { freezeComputedRoutes } from "./freeze-routes";
+import { ductScenePaths, findDuctCollisions } from "./collisions";
+import { ductPathHits, ductRoute } from "./routes";
+import { flexibleDuctCurve } from "./flexible-curve";
+import { repairCollidingRoutes } from "./repair-routes";
+import { decodeProject, encodeProject } from "@/services/project/format";
+
+const snap = {
+  enabled: true,
+  grid: false,
+  stepM: 0.1,
+  toleranceM: 0.5,
+  orthogonal: false,
+  angle45: false,
+  parallel: false,
+};
+
+/**
+ * Due flessibili con i percorsi congelati; il primo devia nel corridoio del
+ * secondo, come dopo uno spostamento o un ricalcolo.
+ */
+function crossingFixture() {
+  let project = guidedProjectFixture();
+  project.rooms[0].ceilingHeightM = 2.4;
+  project = placeMachineOnPlan(
+    project,
+    project.hvacSystems[0].id,
+    project.rooms[0].id,
+    { x: 3, y: 3 },
+  );
+  project = addGuidedTerminal(project, 2000);
+  project = addGuidedTerminal(project, 2000);
+  project = movePlacedDevice(
+    project,
+    project.airTerminals[1].id,
+    { x: 6.5, y: 5.5 },
+    snap,
+  );
+  project = insertPlenum(project, project.rooms[0].id, { x: 2, y: 2 });
+  project = insertPlenum(project, project.rooms[0].id, { x: 6, y: 2 });
+  project = connectPlenum(project, project.plenums[0].id, project.airTerminals[0].id);
+  project = connectPlenum(project, project.plenums[1].id, project.airTerminals[1].id);
+  project = placeSupplyPlenum(project, project.hvacSystems[0].id);
+  project = freezeComputedRoutes(project);
+  const [first, second] = project.ducts!;
+  return {
+    project: {
+      ...project,
+      ducts: project.ducts!.map((duct) =>
+        duct.id === first.id
+          ? {
+              ...duct,
+              waypoints: [
+                { x: 4, y: 4.2, elevationM: 2.56 },
+                { x: 5.2, y: 4.6, elevationM: 2.56 },
+              ],
+            }
+          : duct,
+      ),
+    },
+    firstId: first.id,
+    secondId: second.id,
+  };
+}
+
+/** Collisioni fra due percorsi, non con corpi, soffitti o pavimento. */
+function tubeCollisions(project: Project) {
+  const paths = ductScenePaths(project);
+  const ids = new Set(paths.map((path) => path.id));
+  return [...findDuctCollisions(project, paths)].filter(
+    ([key, collision]) =>
+      ids.has(key) &&
+      collision.withIds.some((id) => id !== key && ids.has(id)),
+  );
+}
+
+it("rifà il flessibile che ne attraversa un altro, restando sui collari", () => {
+  const { project, firstId, secondId } = crossingFixture();
+  expect(tubeCollisions(project).length).toBeGreaterThan(0);
+  const before = new Map(
+    project.ducts!.map((duct) => [duct.id, ductRoute(project, duct)] as const),
+  );
+
+  const repaired = repairCollidingRoutes(project);
+
+  expect(repaired).not.toBe(project);
+  expect(tubeCollisions(repaired)).toHaveLength(0);
+  const duct = repaired.ducts!.find((item) => item.id === firstId)!;
+  expect(duct.routing).toBe("manual");
+  expect(duct.decisionOrigin).toBe("calculated");
+  expect(duct.waypoints.length).toBeGreaterThan(0);
+  const route = ductRoute(repaired, duct);
+  expect(
+    flexibleDuctCurve(route, duct.diameterMm ?? 160, duct.flexibleProductId),
+  ).not.toBeNull();
+  expect(ductPathHits(repaired, duct)).toBe(false);
+  // Le bocche dei collari non si spostano: cambia solo il tratto in mezzo.
+  for (const id of [firstId, secondId]) {
+    const current = ductRoute(
+      repaired,
+      repaired.ducts!.find((item) => item.id === id)!,
+    );
+    for (const index of [0, -1]) {
+      expect(current.at(index)!.x).toBeCloseTo(before.get(id)!.at(index)!.x, 6);
+      expect(current.at(index)!.y).toBeCloseTo(before.get(id)!.at(index)!.y, 6);
+      expect(current.at(index)!.elevationM).toBeCloseTo(
+        before.get(id)!.at(index)!.elevationM,
+        6,
+      );
+    }
+  }
+  // Il ramo che già era pulito non si tocca.
+  expect(
+    repaired.ducts!.find((item) => item.id === secondId)!.waypoints,
+  ).toEqual(project.ducts!.find((item) => item.id === secondId)!.waypoints);
+  // Idempotente: la seconda passata non cambia nulla.
+  expect(repairCollidingRoutes(repaired)).toBe(repaired);
+});
+
+it("canale bloccato e percorso dell'operatore non si toccano", () => {
+  const { project } = crossingFixture();
+  const blocked: Project = {
+    ...project,
+    ducts: project.ducts!.map((duct, index) =>
+      index === 0
+        ? { ...duct, locked: true }
+        : { ...duct, decisionOrigin: "manual" as const },
+    ),
+  };
+  expect(repairCollidingRoutes(blocked)).toBe(blocked);
+  expect(tubeCollisions(blocked).length).toBeGreaterThan(0);
+});
+
+it("encode e decode mantengono la riparazione", () => {
+  const { project, firstId } = crossingFixture();
+  const repaired = repairCollidingRoutes(project);
+  const reopened = decodeProject(encodeProject(repaired));
+  expect(tubeCollisions(reopened)).toHaveLength(0);
+  const duct = reopened.ducts!.find((item) => item.id === firstId)!;
+  expect(duct.routing).toBe("manual");
+  expect(duct.decisionOrigin).toBe("calculated");
+  expect(duct.waypoints).toEqual(
+    repaired.ducts!.find((item) => item.id === firstId)!.waypoints,
+  );
+});
+
+/**
+ * Caso reale EDIL: due coppie di flessibili che si incrociano. La fixture è
+ * locale e gitignored: in CI il test si salta.
+ */
+const file = "tmp/edil/project2.hvacproj";
+
+it.skipIf(!existsSync(file))(
+  "ripara le collisioni tubo-tubo del progetto EDIL",
+  () => {
+    const project = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const before = tubeCollisions(project);
+    expect(before.length).toBeGreaterThan(0);
+
+    const repaired = repairCollidingRoutes(project);
+
+    const left = tubeCollisions(repaired);
+    const codes = (p: Project, id: string) =>
+      p.ducts?.find((duct) => duct.id === id)?.id.slice(0, 6) ?? id.slice(0, 6);
+    expect(
+      left.map(
+        ([key, collision]) =>
+          `${codes(repaired, key)} con ${collision.withIds.map((id) => codes(repaired, id)).join(", ")}: ${collision.message}`,
+      ),
+      `collisioni tubo-tubo rimaste: ${left.length} su ${before.length}`,
+    ).toHaveLength(0);
+  },
+  300_000,
+);

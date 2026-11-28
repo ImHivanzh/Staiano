@@ -1,23 +1,86 @@
 import type { Pillar, Point, Project } from "@/schemas/project";
 import { newId } from "@/domain/project";
 import { area, cross, lineIntersection, pointInPolygon, subtract } from "./primitives";
-import { roofHeightAt } from "./ceilings";
+import { minimumCeilingHeightM } from "./ceilings";
 import { projectDeviceEnvelopes } from "./device-envelope";
 import { roomCeilingHeightM } from "../air-conditioning/elevation";
 import { footprintCorners } from "./footprint";
 
 export const isBeam = (p: Pillar) => p.kind === "beam";
+/** Finto pilastro in cartongesso: pannelli perimetrali con interno vuoto. */
+export const isCasing = (p: Pillar) => p.kind === "drywall";
+/** Spessore dei pannelli del finto pilastro. */
+export const DRYWALL_PANEL_M = 0.0125;
+export const casingTooThin = (widthMm: number, depthMm: number) =>
+  widthMm <= DRYWALL_PANEL_M * 2000 || depthMm <= DRYWALL_PANEL_M * 2000;
 
-/** Quote [min, max] del volume: il pilastro parte dal pavimento, la trave pende dal solaio. */
+export const pillarNoun = (p: Pillar) =>
+  isBeam(p) ? "trave" : isCasing(p) ? "finto pilastro" : "pilastro";
+export const pillarPlural = (p: Pillar) =>
+  isBeam(p) ? "travi" : isCasing(p) ? "finti pilastri" : "pilastri";
+
+/**
+ * Quote [min, max] del volume: pilastro e finto pilastro partono dal pavimento,
+ * la trave pende dalla faccia del controsoffitto (o dal solaio se assente).
+ */
 export function pillarSpanM(project: Project, p: Pillar): [number, number] {
   if (!isBeam(p)) return [0, p.heightMm / 1000];
-  const room = project.rooms.find(
-    (r) => r.floorId === p.floorId && pointInPolygon(p.position, r.polygon),
+  // La trave può stare a cavallo del muro: basta che l'impronta tocchi la stanza.
+  const footprint = footprintCorners(
+    p.position,
+    p.widthMm / 1000,
+    p.depthMm / 1000,
+    p.rotation,
   );
-  const top = room
-    ? roofHeightAt(project, room, p.position)
+  const rooms = project.rooms.filter(
+    (r) =>
+      r.floorId === p.floorId &&
+      [p.position, ...footprint].some((point) =>
+        pointInPolygon(point, r.polygon),
+      ),
+  );
+  const tops = rooms
+    .map((room) => minimumCeilingHeightM(project, room, footprint))
+    .filter((value) => value > 0);
+  const top = tops.length
+    ? Math.min(...tops)
     : project.projectSettings.defaultHeightM;
   return [Math.max(0, top - p.heightMm / 1000), top];
+}
+
+export type CasingPanel = {
+  /** Centro locale nel sistema del pilastro (x lungo la larghezza, y la profondità). */
+  x: number;
+  y: number;
+  widthM: number;
+  depthM: number;
+};
+
+/**
+ * Quattro pannelli del finto pilastro: fronte e retro a tutta larghezza, fianchi
+ * incastrati fra i due. L'interno resta vuoto, attraversabile dai flessibili.
+ */
+export function casingPanels(p: Pillar): CasingPanel[] {
+  const t = DRYWALL_PANEL_M;
+  const widthM = p.widthMm / 1000,
+    depthM = p.depthMm / 1000;
+  if (widthM <= 2 * t || depthM <= 2 * t) return [];
+  return [
+    { x: 0, y: -(depthM / 2 - t / 2), widthM, depthM: t },
+    { x: 0, y: depthM / 2 - t / 2, widthM, depthM: t },
+    { x: -(widthM / 2 - t / 2), y: 0, widthM: t, depthM: depthM - 2 * t },
+    { x: widthM / 2 - t / 2, y: 0, widthM: t, depthM: depthM - 2 * t },
+  ];
+}
+
+/** Centro del pannello in coordinate mondo, ruotato secondo il pilastro. */
+export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
+  const cos = Math.cos(p.rotation),
+    sin = Math.sin(p.rotation);
+  return {
+    x: p.position.x + panel.x * cos - panel.y * sin,
+    y: p.position.y + panel.x * sin + panel.y * cos,
+  };
 }
 
 /** Apparecchi (bocchette, plenum, macchine, ventilconvettori, …) con centro dentro la trave, a quota nel suo spessore: sono incassati. */
@@ -61,6 +124,34 @@ export function beamRecessedIds(project: Project, beam: Pillar): string[] {
 
 export const pillarFootprint = (p: Pillar) =>
   footprintCorners(p.position, p.widthMm / 1000, p.depthMm / 1000, p.rotation);
+
+/** `inner` è contenuto in `outer` (area più piccola e intersezione piena): un rivestimento. */
+export function pillarFootprintContains(outer: Pillar, inner: Pillar): boolean {
+  if (outer.floorId !== inner.floorId) return false;
+  const outerFootprint = pillarFootprint(outer),
+    innerFootprint = pillarFootprint(inner),
+    innerArea = area(innerFootprint);
+  if (innerArea <= 1e-9 || area(outerFootprint) <= innerArea + 1e-9)
+    return false;
+  const intersection = clipToConvex(innerFootprint, outerFootprint);
+  return (
+    intersection.length >= 3 &&
+    Math.abs(area(intersection) - innerArea) <= 1e-9
+  );
+}
+
+/** Toglie i pilastri contenuti in un rivestimento: non si contano due volte. */
+export function outerPillars(pillars: Pillar[]): Pillar[] {
+  return pillars.filter(
+    (p) =>
+      !pillars.some(
+        (other) =>
+          other.id !== p.id &&
+          (isCasing(p) || isCasing(other)) &&
+          pillarFootprintContains(other, p),
+      ),
+  );
+}
 
 /** Clip the room to a convex pillar, retaining physical net usable area. */
 export function pillarAreaInRoom(pillar: Pillar, polygon: Point[]) {
@@ -126,7 +217,7 @@ export const structuralSnapSegments = (project: Project, floorId: string) =>
 export function addPillarFromSegment(
   project: Project,
   floorId: string,
-  kind: "pillar" | "beam",
+  kind: "pillar" | "beam" | "drywall",
   start: Point,
   end: Point,
   sectionMm: number,
@@ -136,18 +227,40 @@ export function addPillarFromSegment(
     throw new Error("Lunghezza compresa tra 0,05 e 10 m.");
   const position = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
   const room = project.rooms.find(
-    (r) => r.floorId === floorId && pointInPolygon(position, r.polygon),
+    (r) =>
+      r.floorId === floorId &&
+      [position, start, end].some((point) => pointInPolygon(point, r.polygon)),
   );
+  const rotation = Math.atan2(end.y - start.y, end.x - start.x);
   return addPillar(project, floorId, {
-    ...(kind === "beam" ? { kind: "beam" as const } : {}),
+    ...(kind === "beam"
+      ? { kind: "beam" as const }
+      : kind === "drywall"
+        ? { kind: "drywall" as const }
+        : {}),
     position,
-    rotation: Math.atan2(end.y - start.y, end.x - start.x),
+    rotation,
     widthMm: lengthMm,
     depthMm: sectionMm,
     heightMm:
       kind === "beam"
         ? 300
-        : Math.round((room?.heightM ?? project.projectSettings.defaultHeightM) * 1000),
+        : kind === "drywall"
+          ? Math.round(
+              (room
+                ? minimumCeilingHeightM(
+                    project,
+                    room,
+                    footprintCorners(
+                      position,
+                      lengthMm / 1000,
+                      sectionMm / 1000,
+                      rotation,
+                    ),
+                  )
+                : project.projectSettings.defaultHeightM) * 1000,
+            )
+          : Math.round((room?.heightM ?? project.projectSettings.defaultHeightM) * 1000),
   });
 }
 
@@ -164,6 +277,11 @@ export function addPillar(
     )
   )
     throw new Error("Dimensioni pilastro positive necessarie.");
+  if (
+    input.kind === "drywall" &&
+    casingTooThin(input.widthMm, input.depthMm)
+  )
+    throw new Error("Il finto pilastro deve essere più largo di 25 mm.");
   return {
     ...project,
     pillars: [

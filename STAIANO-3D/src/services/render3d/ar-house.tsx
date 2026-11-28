@@ -167,6 +167,7 @@ function HouseScene({
                 openings={project.openings.filter(
                   (o) => o.floorId === floor.id,
                 )}
+                project={project}
                 defaultHeightM={project.projectSettings.defaultHeightM}
                 selection={[]}
                 onSelect={noSelection}

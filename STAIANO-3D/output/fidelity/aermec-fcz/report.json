@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/hvac/aermec-fcz-p-po-realistic.glb",
+  "bytes": 129272,
+  "objects": 64,
+  "vertices": 2424,
+  "triangles": 1360,
+  "materials": 6,
+  "images": {},
+  "expectedMm": [
+    1032.0,
+    576.0,
+    222.0
+  ],
+  "measuredMm": [
+    1032.0,
+    576.0,
+    222.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

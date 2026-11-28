@@ -34,6 +34,8 @@ it("serve pagina, libreria e modello solo con il token", async () => {
   expect(glb.headers.get("content-type")).toBe("model/gltf-binary");
   expect((await glb.arrayBuffer()).byteLength).toBeGreaterThan(1000);
   expect((await fetch(`${base(link)}/mv.js`)).status).toBe(200);
+  expect((await fetch(`${base(link)}/inter.woff2`)).status).toBe(200);
+  expect((await fetch(`${base(link)}/logo.svg`)).status).toBe(200);
   expect((await fetch(`${base(link)}/m/0/9.glb`)).status).toBe(404);
   expect((await fetch(`${base(link)}x`)).status).toBe(404);
   expect((await fetch(`http://127.0.0.1:${link.port}/`)).status).toBe(404);

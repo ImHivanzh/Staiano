@@ -1116,3 +1116,37 @@ it("alla riapertura un EDLS con stacco fuori catalogo torna al lato pubblicato",
   expect(plenum.connectionPositions).toBeUndefined();
   expect(plenumConnectionSide(reopened, plenum)).toBe("rear");
 });
+
+it("lo specchio a 180° mette gli stacchi sulla faccia lunga opposta, stessa linea", () => {
+  const p = ceilingTerminalFixture(1200);
+  const plenum = p.plenums[0];
+  const base = {
+    ...plenum,
+    status: "manual" as const,
+    connectionPosition: "lateral" as const,
+    connectionPositions: ["lateral" as const, "lateral" as const],
+  };
+  const mirrored = { ...base, connectionMirrored: true };
+  // Senza il flag resta la faccia di catalogo; con il flag è quella opposta.
+  expect(plenumConnectionSide(p, plenum)).toBe("rear");
+  expect(plenumConnectionSide(p, base)).toBe("rear");
+  expect(plenumConnectionSide(p, mirrored)).toBe("front");
+  // Stessa linea d'asse: la proiezione sulla normale del corpo cambia segno, la
+  // coordinata lungo la linea e la quota restano.
+  const local = (port: { x: number; y: number }) => {
+    const dx = port.x - plenum.position.x;
+    const dy = port.y - plenum.position.y;
+    return {
+      along: dx * Math.cos(plenum.rotation) + dy * Math.sin(plenum.rotation),
+      normal: -dx * Math.sin(plenum.rotation) + dy * Math.cos(plenum.rotation),
+    };
+  };
+  const before = attachedPlenumPorts(p, base);
+  const after = attachedPlenumPorts(p, mirrored);
+  expect(after).toHaveLength(before.length);
+  before.forEach((port, index) => {
+    expect(local(after[index]).normal).toBeCloseTo(-local(port).normal, 9);
+    expect(local(after[index]).along).toBeCloseTo(local(port).along, 9);
+    expect(after[index].elevationM).toBeCloseTo(port.elevationM, 9);
+  });
+});

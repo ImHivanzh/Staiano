@@ -1,4 +1,9 @@
-"""Visual reconstruction of FCZ P/PO from the official Aermec catalogue image."""
+"""Visual reconstruction of FCZ P/PO from the official Aermec catalogue image.
+
+SUPERATO: costruiva il gruppo con altezza e profondità invertite rispetto al disegno
+quotato della scheda (A = altezza). Il modello corretto è `aermec-fcz.py`, che segue
+gli assi della scheda e genera `aermec-fcz-bare-realistic-453/558.glb`.
+"""
 from pathlib import Path
 import math
 import bpy

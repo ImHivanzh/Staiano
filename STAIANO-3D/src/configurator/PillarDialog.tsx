@@ -3,6 +3,7 @@ import { LengthInput } from "./LengthInput";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
 import { addPillar } from "@/domain/geometry/pillars";
+import { ceilingHeightAt } from "@/domain/geometry/ceilings";
 import { numberFromForm } from "@/utils/format";
 
 /** Tre decimali: un centimetro in metri, senza il rumore del calcolo. */
@@ -22,10 +23,14 @@ export function PillarDialog() {
     );
   if (!project || !pillarDialog) return null;
   const beam = pillarDialog === "beam";
-  const noun = beam ? "trave" : "pilastro";
+  const casing = pillarDialog === "drywall";
+  const noun = beam ? "trave" : casing ? "finto pilastro" : "pilastro";
   const room =
     project.rooms.find((r) => r.id === selection[0]?.id) ??
     project.rooms.find((r) => r.floorId === activeFloorId);
+  const finishedTopM = room
+    ? ceilingHeightAt(project, room, room.centroid)
+    : project.projectSettings.defaultHeightM;
   const close = () => useProjectStore.setState({ pillarDialog: false });
   return (
     <div className="sfondo-dialogo">
@@ -56,7 +61,11 @@ export function PillarDialog() {
             const d = new FormData(e.currentTarget);
             commit((p) =>
               addPillar(p, activeFloorId, {
-                ...(beam ? { kind: "beam" as const } : {}),
+                ...(beam
+                  ? { kind: "beam" as const }
+                  : casing
+                    ? { kind: "drywall" as const }
+                    : {}),
                 position: {
                   x: numberFromForm(d.get("x")),
                   y: numberFromForm(d.get("y")),
@@ -79,13 +88,15 @@ export function PillarDialog() {
             ["width", `Larghezza ${noun} (mm)`, 300],
             ["depth", `Profondità ${noun} (mm)`, beam ? 3000 : 300],
             beam
-              ? ["height", "Spessore sotto il solaio (mm)", 300]
-              : [
-                  "height",
-                  "Altezza pilastro (mm)",
-                  (room?.heightM ?? project.projectSettings.defaultHeightM) *
-                    1000,
-                ],
+              ? ["height", "Spessore sotto il controsoffitto (mm)", 300]
+              : casing
+                ? ["height", "Altezza finto pilastro (mm)", finishedTopM * 1000]
+                : [
+                    "height",
+                    "Altezza pilastro (mm)",
+                    (room?.heightM ?? project.projectSettings.defaultHeightM) *
+                      1000,
+                  ],
             // Centesimi di metro: il centro stanza arriva con il rumore del
             // calcolo e non va mostrato come 2,3499999999999996.
             ["x", `Posizione X ${noun} (m)`, roundCentimetres(room?.centroid.x)],
@@ -125,8 +136,10 @@ export function PillarDialog() {
           )}
           <p className="nota">
             {beam
-              ? "Trave sotto il solaio: bocchette e plenum al suo interno sono incassati e non generano interferenze."
-              : "Ingombro reale in 2D e 3D; superficie occupata sottratta alla superficie interna utile."}
+              ? "La trave parte dalla faccia del controsoffitto (o dal solaio se assente): bocchette e plenum al suo interno sono incassati e non generano interferenze."
+              : casing
+                ? "Finto pilastro in cartongesso: pannelli perimetrali da 12,5 mm; l'interno è un vuoto, i flessibili ci corrono senza ostacoli. La superficie occupata è sottratta alla superficie utile."
+                : "Ingombro reale in 2D e 3D; superficie occupata sottratta alla superficie interna utile."}
           </p>
           <div className="azioni">
             <button className="bottone tenue" type="button" onClick={close}>

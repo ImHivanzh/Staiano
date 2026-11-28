@@ -179,7 +179,6 @@ export default function Viewer3D({
     selection,
     select,
     commit,
-    revision,
     setError,
     setView,
     presentation,
@@ -191,7 +190,6 @@ export default function Viewer3D({
       selection: state.selection,
       select: state.select,
       commit: state.commit,
-      revision: state.revision,
       setError: state.setError,
       setView: state.setView,
       presentation: state.presentation,
@@ -514,6 +512,57 @@ export default function Viewer3D({
       ) ?? [],
     [p?.walls, activeFloorId, isolatedRoomId, rooms],
   );
+  // Chiave delle ContactShadows: cambia solo con la geometria che le proietta (muri, stanze,
+  // apparecchi, piano, sezione), non a ogni commit; coordinate arrotondate a 10 cm per non
+  // rimontare a ogni fotogramma durante un trascinamento.
+  const shadowKey = useMemo(() => {
+    const q = (n: number) => Math.round(n * 10) / 10;
+    const placed = (item: {
+      id: string;
+      position: { x: number; y: number };
+      rotation: number;
+      elevationM?: number | null;
+    }) =>
+      `${item.id}:${q(item.position.x)},${q(item.position.y)},${q(item.rotation)},${q(item.elevationM ?? 0)}`;
+    const devices = [
+      ...(p?.hvacSystems.flatMap((s) => [
+        ...s.indoorUnits,
+        ...(s.outdoorUnit ? [s.outdoorUnit] : []),
+      ]) ?? []),
+      ...(p?.hydronicSystems?.map((s) => s.outdoorUnit) ?? []),
+      ...(p?.airTerminals ?? []),
+      ...(p?.radiators ?? []),
+      ...(p?.fanCoils ?? []),
+    ];
+    // Canali e plenum cambiano l'ombra proiettata quanto un apparecchio.
+    const ducted = [
+      ...(p?.plenums ?? []).map(
+        (plenum) =>
+          `${plenum.id}:${q(plenum.position.x)},${q(plenum.position.y)},${q(plenum.rotation)},${q(plenum.elevationM ?? 0)}`,
+      ),
+      ...(p?.ducts ?? []).map(
+        (duct) =>
+          `${duct.id}:${duct.kind}:${duct.diameterMm ?? ""}:${duct.routing ?? ""}:${duct.waypoints.length}:${q(duct.waypoints.at(-1)?.elevationM ?? 0)}`,
+      ),
+    ];
+    return [
+      activeFloorId,
+      cutaway ? "sezione" : "",
+      printMode ? "stampa" : "",
+      // Quali muri sono tagliati nella sezione: cambia l'ombra anche a pari
+      // numero di tagli.
+      [...cutWallIds].sort().join(","),
+      walls
+        .map(
+          (w) =>
+            `${w.id}:${q(w.start.x)},${q(w.start.y)},${q(w.end.x)},${q(w.end.y)},${q(w.height ?? 0)}`,
+        )
+        .join(";"),
+      rooms.map((r) => `${r.id}:${q(r.heightM)}`).join(";"),
+      devices.map(placed).join(";"),
+      ducted.join(";"),
+    ].join("|");
+  }, [p, walls, rooms, activeFloorId, cutaway, printMode, cutWallIds]);
   // Video social stanza per stanza: una panoramica per ogni stanza con apparecchi (le vuote si saltano),
   // dal lato in cui si vede il fronte dell'apparecchio principale. Con poche stanze si aggiungono
   // primi piani degli apparecchi, sempre dal davanti. Didascalie in social-copy.ts.
@@ -1421,6 +1470,14 @@ export default function Viewer3D({
                         <EquipmentIcon type="pillar" />
                         Trave
                       </button>
+                      <button
+                        onClick={() =>
+                          useProjectStore.setState({ pillarDialog: "drywall" })
+                        }
+                      >
+                        <EquipmentIcon type="pillar" />
+                        Finto pilastro
+                      </button>
                     </div>
                   </details>
                 </>
@@ -1699,13 +1756,18 @@ export default function Viewer3D({
                 <SceneLighting
                   frame={frame}
                   rooms={rooms}
-                  revision={revision + (cutaway ? 100000 : 0)}
+                  shadowKey={shadowKey}
                   printMode={printMode}
                 />
                 <ArchitectureMeshes
                   walls={walls}
                   rooms={rooms}
                   openings={p?.openings ?? []}
+                  project={
+                    channelView || editFlexible || !!selectedDuct || systemOn
+                      ? (sceneProject ?? undefined)
+                      : undefined
+                  }
                   doors={doorsVisible}
                   defaultHeightM={p?.projectSettings.defaultHeightM ?? 2.7}
                   selection={selection}

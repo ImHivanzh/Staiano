@@ -1,5 +1,9 @@
 import type { Project } from "@/schemas/project";
 import type { RadiatorVariant } from "@/domain/catalogs/radiator-schema";
+import {
+  TOWEL_PROFILES,
+  type TowelProfile,
+} from "@/domain/catalogs/towel-profiles";
 import type { AirTerminalVariant } from "@/domain/catalogs/air-terminal-schema";
 
 export type DetailPart = {
@@ -29,6 +33,7 @@ export type RadiatorDetail = {
   tubes: DetailPart[];
   caps: DetailPart[];
   sections: DetailPart[];
+  bars: DetailPart[];
   headers: DetailPart[];
   fins: DetailPart[];
   plugs: DetailPart[];
@@ -55,6 +60,116 @@ export function radiatorConnectionXs(
   return [-edge, edge];
 }
 
+/** Scaldasalviette Cordivari: profili di collettore e barra dalle schede tecniche. */
+function towelProfileDetail(
+  profile: TowelProfile,
+  w: number,
+  h: number,
+  d: number,
+  result: RadiatorDetail,
+) {
+  const collectorW = Math.min(profile.collector.widthMm / 1000, w);
+  const collectorD = Math.min(profile.collector.depthMm / 1000, d);
+  const barH = Math.min(profile.bar.heightMm / 1000, h);
+  const barD = Math.min(profile.bar.depthMm / 1000, d);
+  const x = w / 2 - collectorW / 2;
+  for (const side of [-1, 1]) {
+    if (profile.collector.shape === "box") {
+      result.sections.push({
+        position: [side * x, 0, 0],
+        scale: [collectorW, h - 0.004, collectorD],
+      });
+      continue;
+    }
+    const capY = Math.min(collectorW / 2, h / 2);
+    result.tubes.push({
+      position: [side * x, 0, 0],
+      scale: [collectorW / 2, Math.max(0, h - 2 * capY), collectorD / 2],
+    });
+    for (const y of [-h / 2 + capY, h / 2 - capY])
+      result.caps.push({
+        position: [side * x, y, 0],
+        scale: [collectorW / 2, capY, collectorD / 2],
+      });
+  }
+  const barLength = Math.max(0, w - collectorW);
+  const bands = Math.max(1, profile.bands);
+  const bandGap = bands > 1 ? 0.05 : 0;
+  const margin = Math.max(0.025, barH / 2 + 0.01);
+  // Sui prodotti corti le fasce effettive sono meno di quelle del profilo: non si sottraggono
+  // interstizi che poi non verrebbero usati.
+  const provisionalUsable = Math.max(0, h - 2 * margin - bandGap * (bands - 1));
+  const provisionalCount = Math.max(
+    2,
+    Math.round(provisionalUsable / (profile.pitchMm / 1000)) + 1,
+  );
+  const usedBands = Math.min(bands, provisionalCount);
+  const usable = Math.max(0, h - 2 * margin - bandGap * (usedBands - 1));
+  const barCount = Math.max(
+    2,
+    Math.round(usable / (profile.pitchMm / 1000)) + 1,
+  );
+  const bandCount = Math.min(usedBands, barCount);
+  const spacing = usable / (barCount - 1);
+  // Due file: se la profondità di catalogo non basta si assottigliano le barre, senza
+  // sovrapporle e senza uscire dall'ingombro.
+  const rowDepth = profile.double
+    ? Math.min(barD, Math.max(0, (d - 0.004) / 2))
+    : barD;
+  const rowZ = profile.double ? rowDepth / 2 + 0.002 : 0;
+  const zs = profile.double ? [-rowZ, rowZ] : [0];
+  for (let i = 0; i < barCount; i++) {
+    const y =
+      -h / 2 +
+      margin +
+      i * spacing +
+      Math.floor((i * bandCount) / barCount) * bandGap;
+    for (const z of zs) {
+      if (profile.bar.shape === "round")
+        result.tubes.push({
+          position: [0, y, z],
+          scale: [barH / 2, barLength, rowDepth / 2],
+          rotation: [0, 0, Math.PI / 2],
+        });
+      else
+        result.bars.push({
+          position: [0, y, z],
+          scale: [barLength, barH, rowDepth],
+        });
+    }
+  }
+}
+
+/** Rosy Mirror: barre verticali 50×10, collettori Ø38 e specchio centrale. */
+function rosyMirrorDetail(
+  w: number,
+  h: number,
+  d: number,
+  result: RadiatorDetail,
+) {
+  const collectorR = Math.min(0.019, d / 2, h / 2);
+  const barW = Math.min(0.05, w);
+  const barD = Math.min(0.01, d);
+  const count = Math.max(2, Math.round(w / 0.056));
+  const pitch = w / count;
+  for (let i = 0; i < count; i++)
+    result.bars.push({
+      position: [(i - (count - 1) / 2) * pitch, 0, 0],
+      scale: [barW, Math.max(0, h - 2 * collectorR), barD],
+    });
+  for (const y of [-h / 2 + collectorR, h / 2 - collectorR])
+    result.headers.push({
+      position: [0, y, 0],
+      scale: [collectorR, w, collectorR],
+      rotation: [0, 0, Math.PI / 2],
+    });
+  // shortcut: specchio centrale largo 180 mm (letto dalla foto); le varianti laterali MD50/MS50 non sono selezionabili nel progetto.
+  result.mirrors.push({
+    position: [0, 0, d / 2 - 0.002],
+    scale: [Math.min(0.18, w * 0.4), Math.max(0, h - 0.12), 1],
+  });
+}
+
 /** Visual construction only. Installed catalogue dimensions remain authoritative. */
 export function radiatorDetail(
   radiator: Pick<
@@ -75,11 +190,19 @@ export function radiatorDetail(
       tubes: [],
       caps: [],
       sections: [],
+      bars: [],
       headers: [],
       fins: [],
       plugs: [],
       mirrors: [],
     };
+  if (
+    radiator.manufacturer === "Cordivari" &&
+    radiator.family === "Rosy Mirror"
+  ) {
+    rosyMirrorDetail(w, h, d, result);
+    return result;
+  }
   if (variant?.construction === "fixed") {
     const nova =
       variant.manufacturer === "Zehnder"
@@ -214,6 +337,14 @@ export function radiatorDetail(
       return result;
     }
     if (variant.visualShape === "towel") {
+      const profile =
+        radiator.manufacturer === "Cordivari"
+          ? TOWEL_PROFILES[radiator.family]
+          : undefined;
+      if (profile) {
+        towelProfileDetail(profile, w, h, d, result);
+        return result;
+      }
       const radius = Math.min(d * 0.22, w * 0.025, 0.018);
       for (const x of [-w / 2 + radius, w / 2 - radius]) {
         // Foto Cordivari (Claudia): collettori laterali piatti, più profondi che larghi.

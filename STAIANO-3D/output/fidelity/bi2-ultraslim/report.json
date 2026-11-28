@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/olimpia-bi2-naked-ultraslim-realistic.glb",
+  "bytes": 24364,
+  "objects": 9,
+  "vertices": 387,
+  "triangles": 290,
+  "materials": 4,
+  "images": {
+    "Listelli ultraslim": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    1125.0,
+    576.0,
+    126.0
+  ],
+  "measuredMm": [
+    1125.0,
+    576.0,
+    126.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

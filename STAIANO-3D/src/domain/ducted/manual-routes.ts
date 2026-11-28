@@ -45,10 +45,28 @@ export function clearManualRoutesForMovedMachines(
         plenum.elevationM !== previous.elevationM ||
         plenum.portCount !== previous.portCount ||
         plenum.portDiameterMm !== previous.portDiameterMm ||
+        plenum.connectionMirrored !== previous.connectionMirrored ||
         JSON.stringify(plenum.connectionPositions) !==
           JSON.stringify(previous.connectionPositions))
     )
       systems.add(plenum.systemId);
+  }
+  // Bocchetta spostata o cambiata di quota: il collare d'arrivo si è mosso, il
+  // percorso salvato (anche quello congelato) non regge più.
+  for (const terminal of after.airTerminals) {
+    const previous = before.airTerminals.find((item) => item.id === terminal.id);
+    if (
+      previous &&
+      (moved(terminal.position, previous.position) ||
+        Math.abs(terminal.rotation - previous.rotation) > 1e-6 ||
+        terminal.elevationM !== previous.elevationM ||
+        terminal.mounting !== previous.mounting ||
+        terminal.use !== previous.use ||
+        terminal.systemId !== previous.systemId ||
+        terminal.plenumId !== previous.plenumId)
+    )
+      for (const systemId of [terminal.systemId, previous.systemId])
+        if (systemId) systems.add(systemId);
   }
   if (!systems.size) return after;
   return {

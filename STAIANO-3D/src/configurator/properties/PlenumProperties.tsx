@@ -54,6 +54,18 @@ export function PlenumProperties({
     return side === "top" ? "upper" : side === "bottom" ? "lower" : side;
   };
   const staccoSide = sideOf(0);
+  const machineFaces = machinePorts.length > 0;
+  // Faccia lunga opposta: stessi stacchi sulla stessa linea d'asse.
+  const mirrorSide = (side: PlenumPortSide): PlenumPortSide =>
+    side === "rear" || side === "lateral"
+      ? "front"
+      : side === "front"
+        ? "rear"
+        : side === "left"
+          ? "right"
+          : side === "right"
+            ? "left"
+            : side;
   // Ogni famiglia Ecoclima pubblica solo alcune facce per i suoi plenum:
   // EDLS solo laterale, EBLS superiore o laterale. Il selettore e il salvataggio
   // devono rispettare questo vincolo, non offrire tutte le facce.
@@ -68,12 +80,27 @@ export function PlenumProperties({
         : side === "bottom"
           ? "lower"
           : side;
+  // Anteprima dello schema mentre si cambiano le direzioni, prima di applicare.
+  const [draft, setDraft] = useState<{
+    id: string;
+    sides: PlenumPortSide[];
+    mirrored: boolean;
+  }>();
   const selectedSide = sideAlias(staccoSide);
+  // La casella serve solo se lo stacco esce da una faccia lunga.
+  const draftSide = draft?.id === id ? draft.sides[0] : staccoSide;
+  const draftAlias = sideAlias(draftSide);
+  const longFace =
+    draftAlias === "lateral" ||
+    draftSide === "rear" ||
+    draftSide === "front" ||
+    draftSide === "left" ||
+    draftSide === "right";
   const publishedValue =
     publishedSides.find((side) => side === selectedSide) ?? publishedSides[0];
   const connectionPositions = Array.from(
     { length: portCount },
-    () => staccoSide,
+    () => (plenum.connectionMirrored ? mirrorSide(staccoSide) : staccoSide),
   ) as PlenumPortSide[];
   // Lato rivolto alla macchina: vettore plenum→macchina nel riferimento del plenum.
   const machine = project.hvacSystems
@@ -91,9 +118,11 @@ export function PlenumProperties({
     if (Math.abs(front) >= Math.abs(right)) return front > 0 ? "front" : "rear";
     return right > 0 ? "right" : "left";
   })();
-  // Anteprima dello schema mentre si cambiano le direzioni, prima di applicare.
-  const [draft, setDraft] = useState<{ id: string; sides: PlenumPortSide[] }>();
-  const sketchSides = draft?.id === id ? draft.sides : connectionPositions;
+  const checkedMirror =
+    draft?.id === id ? draft.mirrored : plenum.connectionMirrored === true;
+  const sketchSides = (
+    draft?.id === id ? draft.sides : connectionPositions
+  ).map((side) => (checkedMirror ? mirrorSide(side) : side));
   // Accoppiamento diffusore/plenum: la scheda 3F-FB pubblica un collo più
   // stretto della faccia. Il dato resta quello del produttore, ma l'operatore
   // deve vederlo prima di ordinare.
@@ -158,6 +187,7 @@ export function PlenumProperties({
           setDraft({
             id,
             sides: Array.from({ length: Math.min(count, 24) }, () => side),
+            mirrored: data.get("mirror") !== null,
           });
         }}
         onSubmit={async (e) => {
@@ -218,6 +248,11 @@ export function PlenumProperties({
             { length: nextPortCount },
             () => side,
           );
+          // Lo specchio non è un dato di catalogo: senza la casella il campo
+          // resta assente, così un progetto vecchio non cambia.
+          const connectionMirrored = machineFaces
+            ? plenum.connectionMirrored
+            : data.get("mirror") !== null || undefined;
           // Il commit è sincrono e su progetti grandi blocca il frame: prima si
           // lascia dipingere l'indicatore, poi si applica.
           useProjectStore.getState().beginBusy("Aggiornamento stacchi…");
@@ -247,6 +282,7 @@ export function PlenumProperties({
                       ),
                       connectionPosition: positions[0],
                       connectionPositions: positions,
+                      connectionMirrored,
                       status: "manual",
                     }
                   : pl,
@@ -260,7 +296,6 @@ export function PlenumProperties({
         <fieldset disabled={plenum.locked}>
           {(() => {
             // Un solo lato per tutto il corpo: gli stacchi escono dalla stessa faccia.
-            const machineFaces = machinePorts.length > 0;
             return (
               <section className="gruppo-campi">
                 <h4>Stacchi</h4>
@@ -307,6 +342,22 @@ export function PlenumProperties({
                     dichiarate.
                   </small>
                 </label>
+                {!machineFaces && longFace && (
+                  <label className="campo campo-largo">
+                    <span>
+                      <input
+                        name="mirror"
+                        type="checkbox"
+                        defaultChecked={plenum.connectionMirrored === true}
+                      />{" "}
+                      Specchia 180° — stacchi sulla faccia opposta
+                    </span>
+                    <small>
+                      Stessa linea d&apos;asse, corpo girato: la bocchetta resta
+                      dove è e le quote non cambiano.
+                    </small>
+                  </label>
+                )}
                 <label className="campo">
                   <span>Numero stacchi</span>
                   <input

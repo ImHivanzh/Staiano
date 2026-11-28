@@ -108,6 +108,29 @@ it("permette a un flessibile di passare sopra un altro tubo", () => {
   ).toBeGreaterThan(0);
 });
 
+it("il flessibile attraversa il vuoto del finto pilastro ma non i suoi pannelli", () => {
+  const p = fixture();
+  p.pillars = [
+    {
+      id: "casing",
+      floorId: p.floors[0].id,
+      kind: "drywall",
+      position: { x: 6, y: 5 },
+      rotation: 0,
+      widthMm: 600,
+      depthMm: 600,
+      heightMm: 2400,
+      locked: false,
+    },
+  ];
+  const through = hose(p, "through", [point(5, 5, 1.5), point(7, 5, 1.5)]);
+  expect(findDuctCollisions(p, [through]).get(through.id)?.withIds).toContain(
+    "casing",
+  );
+  const inside = hose(p, "inside", [point(5.9, 5, 1.5), point(6.1, 5, 1.5)]);
+  expect(findDuctCollisions(p, [inside]).size).toBe(0);
+});
+
 it("keeps an unobstructed hose clear and checks its full radius against a thin rotated pillar", () => {
   const p = fixture(),
     path = hose(p);

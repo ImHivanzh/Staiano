@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/olimpia-bi2-naked-slim-realistic.glb",
+  "bytes": 24364,
+  "objects": 9,
+  "vertices": 383,
+  "triangles": 290,
+  "materials": 4,
+  "images": {
+    "Listelli slim": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    1110.0,
+    599.0,
+    198.0
+  ],
+  "measuredMm": [
+    1110.0,
+    599.0,
+    198.6
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.6
+  ],
+  "withinTolerance": true
+}

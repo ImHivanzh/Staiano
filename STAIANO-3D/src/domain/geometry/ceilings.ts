@@ -8,7 +8,7 @@ import {
   signedArea,
 } from "./primitives";
 import { convexFootprintsOverlap } from "./footprint";
-import { clipToConvex, pillarFootprint } from "./pillars";
+import { clipToConvex, outerPillars, pillarFootprint } from "./pillars";
 import { calculateThermal } from "../thermal/calculate";
 import { roomWallSpan } from "./placement";
 import { drywallGeometry } from "./drywall";
@@ -328,14 +328,16 @@ export function calculateRoomThermal(project: Project, room: Room) {
     );
   const volumeM3 =
     outsideLinings(room.polygon) -
-    (project.pillars ?? [])
-      .filter((p) => p.floorId === room.floorId && p.kind !== "beam")
-      .reduce(
-        (sum, pillar) =>
-          sum +
-          outsideLinings(clipToConvex(room.polygon, pillarFootprint(pillar))),
-        0,
-      );
+    outerPillars(
+      (project.pillars ?? []).filter(
+        (p) => p.floorId === room.floorId && p.kind !== "beam",
+      ),
+    ).reduce(
+      (sum, pillar) =>
+        sum +
+        outsideLinings(clipToConvex(room.polygon, pillarFootprint(pillar))),
+      0,
+    );
   return calculateThermal(
     room.netAreaM2,
     volumeM3 / room.netAreaM2,

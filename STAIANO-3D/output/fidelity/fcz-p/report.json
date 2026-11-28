@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/aermec-fcz-p-realistic.glb",
+  "bytes": 44016,
+  "objects": 12,
+  "vertices": 884,
+  "triangles": 550,
+  "materials": 6,
+  "images": {
+    "Alette FCZ P/PO 793x216x453": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    793.0,
+    216.0,
+    453.0
+  ],
+  "measuredMm": [
+    793.0,
+    216.0,
+    452.5
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.5
+  ],
+  "withinTolerance": true
+}

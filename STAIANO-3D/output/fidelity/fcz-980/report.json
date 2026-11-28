@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/aermec-fcz-realistic-980-486.glb",
+  "bytes": 55776,
+  "objects": 9,
+  "vertices": 1426,
+  "triangles": 1090,
+  "materials": 3,
+  "images": {
+    "Listelli FCZ 980x486": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    980.0,
+    486.0,
+    220.0
+  ],
+  "measuredMm": [
+    980.0,
+    486.0,
+    220.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

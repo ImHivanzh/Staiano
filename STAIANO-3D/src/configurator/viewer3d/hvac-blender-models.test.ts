@@ -11,7 +11,6 @@ it.each([
   "egf-push",
   "innova-sli-core",
   "innova-sli-panel",
-  "aermec-fcz-p-po",
   "innova-osmo-sl",
   "olimpia-bi2-air",
   "olimpia-bi2-smart",

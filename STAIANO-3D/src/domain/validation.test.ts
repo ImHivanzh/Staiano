@@ -129,6 +129,20 @@ describe("project completeness", () => {
       )?.status,
     ).toBe("warning");
   });
+
+  it("reuses the check of the same project object until its content changes", () => {
+    const project = roomProject();
+    const first = validateProject(project);
+    const second = validateProject(project);
+    expect(second).toEqual(first);
+    // Stessa voce, non una copia ricalcolata: la cache ha risposto.
+    expect(second[0]).toBe(first[0]);
+    project.floors[0].scaleVerified = false;
+    const changed = validateProject(project);
+    expect(changed).not.toEqual(first);
+    expect(changed[0]).not.toBe(first[0]);
+    expect(validateProject(roomProject())[0]).not.toBe(changed[0]);
+  });
 });
 
 describe("check navigation", () => {

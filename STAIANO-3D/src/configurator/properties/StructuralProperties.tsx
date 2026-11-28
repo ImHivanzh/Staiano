@@ -4,6 +4,7 @@ import type { Project } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
+import { casingTooThin } from "@/domain/geometry/pillars";
 
 import { PlenumProperties } from "./PlenumProperties";
 import { ductedMachineElevationM } from "@/domain/ducted/machine";
@@ -30,6 +31,8 @@ export function StructuralProperties({
   const item = plenum ?? pillar ?? machine;
   if (!item) return null;
   if (plenum) return <PlenumProperties project={project} id={id} />;
+  const heightLabel =
+    pillar?.kind === "beam" ? "Spessore sotto il controsoffitto (mm)" : "Altezza (mm)";
   return (
     <div className="corpo-proprieta">
       <h3>
@@ -38,7 +41,9 @@ export function StructuralProperties({
           : pillar
             ? pillar.kind === "beam"
               ? "Trave"
-              : "Pilastro"
+              : pillar.kind === "drywall"
+                ? "Finto pilastro"
+                : "Pilastro"
             : "Macchina canalizzata"}
       </h3>
       {system && project.rooms.find((room) => room.id === machine?.roomId) && (
@@ -76,6 +81,15 @@ export function StructuralProperties({
               ? machine.depthMm
               : numberFromForm(data.get("depth")),
           };
+          if (
+            pillar?.kind === "drywall" &&
+            casingTooThin(patch.widthMm, patch.depthMm)
+          ) {
+            useProjectStore
+              .getState()
+              .setError("Il finto pilastro deve essere più largo di 25 mm.");
+            return;
+          }
           commit((p) => ({
             ...p,
             pillars: p.pillars?.map((c) =>
@@ -124,7 +138,7 @@ export function StructuralProperties({
               (item.rotation * 180) / Math.PI,
             ],
             ["width", "Larghezza (mm)", item.widthMm],
-            ["height", "Altezza (mm)", item.heightMm],
+            ["height", heightLabel, item.heightMm],
             ["depth", "Profondità (mm)", item.depthMm],
           ].map(([name, label, value]) =>
             /\((m|mm|cm)\)$/.test(String(label)) ? (

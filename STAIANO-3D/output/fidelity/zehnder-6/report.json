@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/hvac/zehnder-charleston-6-realistic.glb",
+  "bytes": 47200,
+  "objects": 18,
+  "vertices": 996,
+  "triangles": 888,
+  "materials": 1,
+  "images": {},
+  "expectedMm": [
+    46.0,
+    600.0,
+    210.0
+  ],
+  "measuredMm": [
+    46.0,
+    600.0,
+    210.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

@@ -14,6 +14,7 @@ const geometries = {
   caps: new THREE.SphereGeometry(1, 12, 8),
   headers: new THREE.CylinderGeometry(1, 1, 1, 12),
   sections: new RoundedBoxGeometry(1, 1, 1, 2, 0.12),
+  bars: new THREE.BoxGeometry(1, 1, 1),
   fins: new THREE.BoxGeometry(1, 1, 1),
   plugs: new THREE.CylinderGeometry(1, 1, 1, 12),
   mirrors: new THREE.PlaneGeometry(1, 1),
@@ -207,8 +208,8 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
     }
   });
   it("draws Cordivari Tamara as separate oval tubes without round collectors, as in the photo", () => {
-    const variants = radiatorProducts.filter((p) =>
-      p.family === "Tamara verticale",
+    const variants = radiatorProducts.filter(
+      (p) => p.family === "Tamara verticale",
     );
     expect(variants.length).toBeGreaterThan(0);
     for (const variant of variants) {
@@ -250,20 +251,22 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       return radiatorDetail(item, variant);
     };
     const gaps = (family: string) => {
-      const ys = detailOf(family)
-        .tubes.filter((t) => t.rotation)
-        .map((t) => t.position[1])
-        .sort((a, b) => a - b);
+      const detail = detailOf(family);
+      const ys = [
+        ...detail.bars.map((b) => b.position[1]),
+        ...detail.tubes.filter((t) => t.rotation).map((t) => t.position[1]),
+      ].sort((a, b) => a - b);
+      expect(ys.length, family).toBeGreaterThan(5);
       const steps = ys.slice(1).map((y, i) => y - ys[i]);
       return steps.filter((s) => s > Math.min(...steps) * 1.5).length;
     };
     expect(gaps("Naike Square")).toBe(4);
     expect(gaps("Claudia Elite")).toBe(0);
     const samira = detailOf("Samira");
-    expect(samira.sections.length).toBeGreaterThan(5);
+    expect(samira.bars.length).toBeGreaterThan(5);
     expect(samira.tubes.filter((t) => t.rotation)).toHaveLength(0);
   });
-  it("keeps all 939 catalogue variants inside their declared enclosure", () => {
+  it("keeps every catalogue radiator inside its declared enclosure", () => {
     for (const variant of radiatorProducts) {
       const elements = variant.commercialElementCounts[0];
       const item = {

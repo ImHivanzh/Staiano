@@ -269,6 +269,8 @@ export const plenumSchema = z.object({
     )
     .max(24)
     .optional(),
+  /** Faccia lunga opposta: stessi stacchi sulla stessa linea d'asse. */
+  connectionMirrored: z.boolean().optional(),
   connectionNote: z.string().max(200).optional(),
   shape: z.enum(["rectangular", "trapezoidal"]).optional(),
   /** Un plenum di ripresa, uno di mandata: raccolgono bocchette di quel lato. */
@@ -299,11 +301,16 @@ export const plenumSchema = z.object({
     .default(null),
 });
 export type Plenum = z.infer<typeof plenumSchema>;
-/** `beam`: trave sotto il solaio; `heightMm` è lo spessore sotto il solaio. */
+/**
+ * `beam`: trave che pende dalla faccia del controsoffitto (o dal solaio se
+ * assente); `heightMm` è lo spessore verso il basso.
+ * `drywall`: finto pilastro cavo con pannelli perimetrali da 12,5 mm e interno
+ * vuoto attraversabile dai flessibili; `heightMm` è l'altezza da terra.
+ */
 export const pillarSchema = z.object({
   id,
   floorId: id,
-  kind: z.enum(["pillar", "beam"]).optional(),
+  kind: z.enum(["pillar", "beam", "drywall"]).optional(),
   position: pointSchema,
   rotation: finite,
   widthMm: finite.positive().max(10000),

@@ -3,6 +3,7 @@ import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { fanCoilAirSystem } from "@/domain/fan-coils/air";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
+import { pillarSpanM } from "@/domain/geometry/pillars";
 import { formatNumber } from "@/utils/format";
 import { terminalUpdateAlert } from "../terminal-update-alert";
 
@@ -164,7 +165,7 @@ export function planAnnotations(
     out.push({
       id: pillar.id,
       kind: "pillar",
-      at: [pillar.position.x, pillar.heightMm / 1000, pillar.position.y],
+      at: [pillar.position.x, pillarSpanM(project, pillar)[1], pillar.position.y],
       text: codes.get(pillar.id) ?? "",
     });
   }

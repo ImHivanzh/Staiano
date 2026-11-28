@@ -64,12 +64,52 @@ export function VrView({ token }: { token: string }) {
       : hud.guideActive
         ? "Guida remota attiva"
         : "Guida remota in attesa";
+  const guideLive = !hud.expired && hud.guideOn && hud.guideActive;
 
   return (
     <main className={styles.vr}>
-      <div ref={host} className={styles.canvas} />
-      <section className={styles.panel}>
-        <h1 className={styles.title}>Staiano · Casa in realtà virtuale</h1>
+      <header className={styles.header}>
+        <div className={styles.brand}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className={styles.logo}
+            src="/logo.svg"
+            alt=""
+            width={26}
+            height={26}
+          />
+          <span className={styles.brandName}>Staiano</span>
+          <span className={styles.brandPage}>Realtà virtuale</span>
+        </div>
+        <div className={styles.headerMeta}>
+          <p className={styles.status}>
+            <span
+              className={guideLive ? styles.dotOn : styles.dotOff}
+              aria-hidden="true"
+            />
+            <span className={styles.statusText}>
+              {guideState}
+              {hud.guideRoom && ` · ${hud.guideRoom}`}
+            </span>
+          </p>
+          <span className={styles.modeTag}>
+            {hud.mode === "real" ? "1:1" : hud.ratio}
+          </span>
+        </div>
+      </header>
+
+      <div className={styles.stage}>
+        <div className={styles.stageFrame}>
+          <div ref={host} className={styles.canvas} />
+        </div>
+        <p className={styles.caption}>
+          <span>Anteprima 3D</span>
+          <span>Trascina per orbitare</span>
+        </p>
+      </div>
+
+      <aside className={styles.sheet}>
+        <h1 className={styles.title}>Casa in realtà virtuale</h1>
 
         {hud.status === "loading" && (
           <>
@@ -79,7 +119,7 @@ export function VrView({ token }: { token: string }) {
             </div>
           </>
         )}
-        {hud.status === "error" && (
+        {hud.status === "error" && !hud.error && (
           <p role="alert" className={styles.warn}>
             Modello non disponibile: il link potrebbe essere scaduto.
           </p>
@@ -94,11 +134,7 @@ export function VrView({ token }: { token: string }) {
 
         <p className={styles.guide}>
           <span
-            className={
-              hud.expired || !hud.guideOn || !hud.guideActive
-                ? styles.dotOff
-                : styles.dotOn
-            }
+            className={guideLive ? styles.dotOn : styles.dotOff}
             aria-hidden="true"
           />
           {guideState}
@@ -114,17 +150,9 @@ export function VrView({ token }: { token: string }) {
         )}
 
         {hud.inSession ? (
-          <>
-            <button type="button" className={styles.button} onClick={leave}>
-              Esci dalla VR
-            </button>
-            <ul className={styles.hints}>
-              <li>Grilletto destro su un punto a terra: teletrasporto.</li>
-              <li>Thumbstick: rotazione a scatti di 30°.</li>
-              <li>B / Y: menù da polso del controller sinistro.</li>
-              <li>Il computer può portarti in una stanza della casa.</li>
-            </ul>
-          </>
+          <button type="button" className={styles.button} onClick={leave}>
+            Esci dalla VR
+          </button>
         ) : (
           <button
             type="button"
@@ -134,6 +162,15 @@ export function VrView({ token }: { token: string }) {
           >
             {hud.supported === null ? "Controllo del visore…" : "Entra in VR"}
           </button>
+        )}
+
+        {hud.inSession && (
+          <ul className={styles.hints}>
+            <li>Grilletto destro su un punto a terra: teletrasporto.</li>
+            <li>Thumbstick: rotazione a scatti di 30°.</li>
+            <li>B / Y: menù da polso del controller sinistro.</li>
+            <li>Il computer può portarti in una stanza della casa.</li>
+          </ul>
         )}
 
         {hud.error && (
@@ -186,22 +223,16 @@ export function VrView({ token }: { token: string }) {
         )}
 
         {!hud.expired && (
-          <p className={styles.note}>
+          <p className={`${styles.note} ${styles.footerNote}`}>
             Link valido 30 minuti, solo rete locale.{" "}
             <a href={`/ar/${token}`}>Vedi nella stanza (AR)</a>
           </p>
         )}
-      </section>
-
-      {hud.toast && (
-        <div className={styles.toast} role="status">
-          {hud.toast}
-        </div>
-      )}
+      </aside>
 
       {!hud.inSession && (
-        <section className={styles.console} aria-label="Prova da desktop">
-          <span className={styles.consoleTitle}>Prova da desktop</span>
+        <section className={styles.toolbar} aria-label="Prova da desktop">
+          <h2 className={styles.toolbarTitle}>Prova da desktop</h2>
           <div className={styles.row}>
             <button type="button" className={styles.chip} onClick={snapLeft}>
               ↺ Gira 30°
@@ -265,6 +296,12 @@ export function VrView({ token }: { token: string }) {
             orbitare.
           </p>
         </section>
+      )}
+
+      {hud.toast && (
+        <div className={styles.toast} role="status">
+          {hud.toast}
+        </div>
       )}
     </main>
   );

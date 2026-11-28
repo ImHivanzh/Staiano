@@ -44,6 +44,8 @@
     "tmp",
     ".cache",
     "catalog-data",
-    "dist-exe"
+    "dist-exe",
+    "native",
+    "output"
   ]
 }

@@ -206,24 +206,84 @@ const html = (token: string, link: Link) => {
       scalable: !!item.scalable,
     })),
   }).replaceAll("<", "\\u003c");
-  return `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Staiano · Realtà aumentata</title>
+  return `<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#edf2f6">
+<meta name="color-scheme" content="light">
+<title>Staiano · Realtà aumentata</title>
 <style>
-:root{color-scheme:light dark;font:16px/1.4 system-ui,sans-serif}
-body{margin:0;display:grid;grid-template-rows:auto 1fr auto;min-height:100dvh;background:Canvas;color:CanvasText}
-header,footer{padding:12px 16px}
-h1{font-size:19px;margin:0}
-p{margin:2px 0;opacity:.7;font-size:14px}
-model-viewer{width:100%;height:100%;min-height:50dvh;background:#e9ecef;--poster-color:transparent}
-button,select{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid #8886;background:Canvas;color:CanvasText}
-button[aria-pressed=true]{background:#1f5eff;border-color:#1f5eff;color:#fff}
-.ar{position:absolute;right:12px;bottom:12px;background:#1f5eff;color:#fff;border-color:#1f5eff;font-weight:600}
-#variants{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.credit{margin-top:10px;font-size:11px;opacity:.55;letter-spacing:.03em;cursor:default}
+@font-face{font-family:Inter;src:url("/ar/${token}/inter.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow-x:hidden;background:#edf2f6;color:#183249;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+::selection{background:#c0cfea;color:#183249}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 16px;background:#fff;border-bottom:1px solid #dfe6ed}
+.brand{display:flex;align-items:center;gap:9px;flex:none;min-width:0}
+.brand img{width:26px;height:26px;display:block}
+.brand-name{display:block;font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:1.15;white-space:nowrap}
+.brand-name small{display:block;font-size:11px;font-weight:450;letter-spacing:0;color:#617589}
+.head{display:grid;justify-items:end;gap:1px;flex:1;min-width:0}
+#title{max-width:100%;margin:0;font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#left{max-width:100%;margin:0;font-size:11px;color:#516679;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.stage{display:flex;flex-direction:column;gap:6px;min-height:0;padding:12px 16px 0}
+.stage-frame{position:relative;flex:1;min-height:0;background:#0b111b;border:1px solid #bac8d6;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(19,24,32,.06),0 8px 24px rgba(19,24,32,.07)}
+#mv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#0b111b;--poster-color:transparent}
+#hint{margin:0;font-size:12px;color:#516679}
+.sheet{display:grid;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dfe6ed}
+#item{width:100%;height:36px;padding:0 10px;border:1px solid #bac8d6;border-radius:6px;background:#fff;color:#183249;font:inherit;font-size:14px}
+#item[hidden]{display:none}
+#variants{min-height:38px;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;scrollbar-color:#bac8d6 transparent}
+#variants::-webkit-scrollbar{height:6px}
+#variants::-webkit-scrollbar-thumb{background:#bac8d6;border-radius:99px}
+#tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#tools[hidden]{display:none}
+#variants button,#tools button{flex:none;height:36px;padding:0 12px;border:1px solid #bac8d6;border-radius:6px;background:#fff;color:#516679;font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+#variants button:hover,#tools button:hover{background:#f4f7fa;color:#183249}
+#variants button[aria-pressed=true],#tools button[aria-pressed=true]{background:#edf2fc;border-color:#c0cfea;color:#365aa8}
+button:focus-visible,select:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
+.ar{position:absolute;right:12px;bottom:12px;height:40px;padding:0 18px;border:0;border-radius:6px;background:#365aa8;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(24,50,73,.28)}
+.ar:hover{background:#294781}
+.credit{margin:0;font-size:11px;letter-spacing:.03em;color:#617589;cursor:default}
+.scaduto{grid-row:1/-1;min-height:100dvh;display:grid;place-items:center;padding:24px}
+.scaduto-carta{width:min(400px,100%);display:grid;gap:8px;padding:24px;background:#fff;border:1px solid #dfe6ed;border-radius:14px;box-shadow:0 1px 3px rgba(19,24,32,.06),0 8px 24px rgba(19,24,32,.07)}
+.scaduto .occhiello{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#617589}
+.scaduto h1{margin:0;font-size:19px;letter-spacing:-.02em}
+.scaduto p{margin:0;font-size:14px;line-height:1.6;color:#516679}
+@media (max-width:400px){
+header{padding:0 12px;gap:8px}
+.brand img{width:22px;height:22px}
+#left{font-size:11px}
+.stage{padding:10px 12px 0}
+.sheet{padding-left:12px;padding-right:12px}
+}
+@media (pointer:coarse){
+#item,#variants button,#tools button,.ar{height:44px}
+#hint{min-height:2.9em}
+}
 </style>
+</head>
 <body>
-<header><h1 id="title"></h1><p id="hint"></p></header>
+<header>
+<div class="brand"><img src="/ar/${token}/logo.svg" width="26" height="26" alt=""><span class="brand-name">Staiano<small>Realtà aumentata</small></span></div>
+<div class="head"><h1 id="title"></h1><p id="left"></p></div>
+</header>
+<main class="stage">
+<div class="stage-frame">
 <model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar">Vedi nella stanza (AR)</button></model-viewer>
-<footer><select id="item" hidden aria-label="Modello"></select><div id="variants"></div><div id="tools" style="margin-top:8px"><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div><p id="left"></p><p class="credit">made by ivanbuonocore.dev</p></footer>
+</div>
+<p id="hint">Modello 3D della casa.</p>
+</main>
+<footer class="sheet">
+<select id="item" hidden aria-label="Modello"></select>
+<div id="variants"></div>
+<div id="tools" hidden><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div>
+<p class="credit">made by ivanbuonocore.dev</p>
+</footer>
 <script type="module" src="/ar/${token}/mv.js"></script>
 <script type="module">
 const D=${data},$=id=>document.getElementById(id),mv=$("mv");
@@ -251,21 +311,27 @@ function paint(){
 }
 mv.addEventListener("load",async()=>{
   glass=mv.model.materials.filter(m=>/vetro/i.test(m.name));
+  $("tools").hidden=!glass.length;
   $("flame").hidden=!glass.length;
+  if(typeof mv.jumpCameraToGoal==="function")requestAnimationFrame(()=>mv.jumpCameraToGoal());
   try{tex=tex||await mv.createTexture("/ar/"+D.token+"/flame.png");glass.forEach(m=>m.emissiveTexture.setTexture(tex))}catch{}
   paint();
 });
 $("flame").onclick=e=>{flame=!flame;e.target.setAttribute("aria-pressed",flame);e.target.textContent=flame?"Spegni fiamma":"Accendi fiamma";paint()};
 const tick=()=>{const s=Math.max(0,Math.round((D.expiresAt-Date.now())/1000));
-  if(!s){document.body.innerHTML="<p style='padding:24px'>Link scaduto. Genera un nuovo link dal computer.</p>";clearInterval(timer);return}
-  $("left").textContent="Link valido ancora "+Math.floor(s/60)+" min · solo rete locale"};
+  if(!s){document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Staiano · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";clearInterval(timer);return}
+  $("left").textContent="Ancora "+Math.floor(s/60)+" min · solo rete locale"};
 const timer=setInterval(tick,1000);tick();draw();
-</script>`;
+</script>
+</body>
+</html>`;
 };
 
 const FILES: Record<string, [string, string]> = {
   "mv.js": ["vendor/model-viewer/model-viewer.min.js", "text/javascript"],
   "flame.png": ["models/flame.png", "image/png"],
+  "inter.woff2": ["fonts/Inter-Variable.woff2", "font/woff2"],
+  "logo.svg": ["logo.svg", "image/svg+xml"],
 };
 const headers = (type: string) => ({
   "Content-Type": type,

@@ -1,5 +1,10 @@
 # Report modelli 3D generici — 27 ottobre 2026
 
+> Aggiornamento 28 novembre 2026: i radiatori living Cordivari (Alice, Karin, Keira, Doriana,
+> Giada, Tamara, Rosy 70, Rosy Max) hanno elementi Blender dedicati; gli scaldasalviette hanno
+> profili di collettore/barra dedicati e Rosy Mirror ha barre e specchio. Conteggi e stato
+> aggiornati in [AUDIT-MODELLI-CORDIVARI.md](AUDIT-MODELLI-CORDIVARI.md).
+
 Per «generico» si intende un corpo costruito da primitive nel renderer (`src/configurator/viewer3d/*`, `device-detail.ts`),
 non da una mesh Blender/GLB dedicata. Conteggi dai cataloghi in `catalog-data/generated/`.
 Le quote, gli ingombri salvati e i dati termici non sono toccati da nessun modello.

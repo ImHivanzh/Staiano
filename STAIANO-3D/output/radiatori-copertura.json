@@ -1,0 +1,1427 @@
+{
+  "total": 4095,
+  "tiers": {
+    "glb": 2499,
+    "profilo": 1596,
+    "generico": 0
+  },
+  "families": [
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy 70 orizzontale",
+      "n": 396,
+      "glb": 396,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy 70 Tandem orizzontale",
+      "n": 187,
+      "glb": 187,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy orizzontale",
+      "n": 108,
+      "glb": 108,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 22 Tandem orizzontale",
+      "n": 108,
+      "glb": 108,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 25 orizzontale",
+      "n": 108,
+      "glb": 108,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 25 Tandem orizzontale",
+      "n": 108,
+      "glb": 108,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 18 Tandem orizzontale",
+      "n": 107,
+      "glb": 107,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 22 orizzontale",
+      "n": 107,
+      "glb": 107,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 18 orizzontale",
+      "n": 102,
+      "glb": 102,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Doriana orizzontale",
+      "n": 90,
+      "glb": 90,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Karin VX orizzontale",
+      "n": 90,
+      "glb": 90,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy Tandem orizzontale",
+      "n": 89,
+      "glb": 89,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Karin VX Tandem orizzontale",
+      "n": 83,
+      "glb": 83,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Tamara Tandem orizzontale",
+      "n": 52,
+      "glb": 52,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Giada 18 inox lucido orizzontale",
+      "n": 51,
+      "glb": 51,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Giada 18 inox satinato orizzontale",
+      "n": 51,
+      "glb": 51,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Tamara orizzontale",
+      "n": 47,
+      "glb": 47,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Toga",
+      "n": 47,
+      "glb": 0,
+      "profilo": 47,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lisa 25",
+      "n": 42,
+      "glb": 0,
+      "profilo": 42,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lisa 25 Curvo",
+      "n": 36,
+      "glb": 0,
+      "profilo": 36,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Charleston 2 colonne",
+      "n": 34,
+      "glb": 34,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Charleston 3 colonne",
+      "n": 34,
+      "glb": 34,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Charleston 4 colonne",
+      "n": 34,
+      "glb": 34,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Claudia",
+      "n": 28,
+      "glb": 0,
+      "profilo": 28,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Belen",
+      "n": 28,
+      "glb": 0,
+      "profilo": 28,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Claudia centrale 50 mm",
+      "n": 28,
+      "glb": 0,
+      "profilo": 28,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Ardesia 2 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Ardesia 3 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Ardesia 4 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Ardesia 5 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Ardesia 6 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Charleston 5 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Charleston 6 colonne",
+      "n": 27,
+      "glb": 27,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lisa 22",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Roberta",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lisa 22 Curvo",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lisa 25 cromato",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alessandra CL 50",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alessandra CL 70",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Laura CL 22",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Anna",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Anna centrale 50 mm",
+      "n": 24,
+      "glb": 0,
+      "profilo": 24,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Katia VXn Plus",
+      "n": 23,
+      "glb": 0,
+      "profilo": 23,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Katia VXn",
+      "n": 23,
+      "glb": 0,
+      "profilo": 23,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Katia VXn centrale 50 mm",
+      "n": 23,
+      "glb": 0,
+      "profilo": 23,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Toga allacciamenti 50 mm",
+      "n": 23,
+      "glb": 0,
+      "profilo": 23,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 25 Tandem verticale",
+      "n": 22,
+      "glb": 22,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Sanremo bianco dritto",
+      "n": 21,
+      "glb": 0,
+      "profilo": 21,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lisa 22 cromato",
+      "n": 20,
+      "glb": 0,
+      "profilo": 20,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Fabiana",
+      "n": 20,
+      "glb": 0,
+      "profilo": 20,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Naike ST",
+      "n": 20,
+      "glb": 0,
+      "profilo": 20,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Naike ST centrale 50 mm",
+      "n": 20,
+      "glb": 0,
+      "profilo": 20,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Sanremo cromato dritto",
+      "n": 20,
+      "glb": 0,
+      "profilo": 20,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Leila inox lucido",
+      "n": 19,
+      "glb": 0,
+      "profilo": 19,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy Tandem verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Elen 22 inox lucido",
+      "n": 18,
+      "glb": 0,
+      "profilo": 18,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Elen 22 inox satinato",
+      "n": 18,
+      "glb": 0,
+      "profilo": 18,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 18 Tandem verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 18 verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 22 Tandem verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 22 verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alice 25 verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy 70 Tandem verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy 70 verticale",
+      "n": 18,
+      "glb": 18,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Samira",
+      "n": 18,
+      "glb": 0,
+      "profilo": 18,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Samira centrale 50 mm",
+      "n": 18,
+      "glb": 0,
+      "profilo": 18,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Excelsior Easy verticale semplice",
+      "n": 18,
+      "glb": 0,
+      "profilo": 18,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Elen 18 inox lucido",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Elen 18 inox satinato",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 22 cromato",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 22 Plus",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 18",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 18 centrale 50 mm",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 25",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 25 centrale 50 mm",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 22",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 22 centrale 50 mm",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Daria",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Daria centrale 50 mm",
+      "n": 17,
+      "glb": 0,
+      "profilo": 17,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 18",
+      "n": 16,
+      "glb": 0,
+      "profilo": 16,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 18 centrale 50 mm",
+      "n": 16,
+      "glb": 0,
+      "profilo": 16,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Metropolitan orizzontale",
+      "n": 16,
+      "glb": 0,
+      "profilo": 16,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Arianna Tandem",
+      "n": 15,
+      "glb": 15,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Doriana verticale",
+      "n": 15,
+      "glb": 15,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Giada 18 inox lucido verticale",
+      "n": 15,
+      "glb": 15,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Naike Square",
+      "n": 15,
+      "glb": 0,
+      "profilo": 15,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Naike Square centrale 50 mm",
+      "n": 15,
+      "glb": 0,
+      "profilo": 15,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Charleston Turned semplice",
+      "n": 15,
+      "glb": 0,
+      "profilo": 15,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Zeno",
+      "n": 15,
+      "glb": 0,
+      "profilo": 15,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Forma Spa semplice",
+      "n": 15,
+      "glb": 0,
+      "profilo": 15,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 18 Plus",
+      "n": 14,
+      "glb": 0,
+      "profilo": 14,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 25 Plus",
+      "n": 14,
+      "glb": 0,
+      "profilo": 14,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Sandy inox lucido",
+      "n": 14,
+      "glb": 0,
+      "profilo": 14,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Karin VX verticale",
+      "n": 14,
+      "glb": 14,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Claudia Elite",
+      "n": 14,
+      "glb": 0,
+      "profilo": 14,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Metropolitan Bar orizzontale",
+      "n": 14,
+      "glb": 0,
+      "profilo": 14,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Giada 18 inox satinato verticale",
+      "n": 13,
+      "glb": 13,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Metropolitan Spa",
+      "n": 13,
+      "glb": 0,
+      "profilo": 13,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Arteplano orizzontale semplice",
+      "n": 12,
+      "glb": 0,
+      "profilo": 12,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Excelsior Easy verticale doppio",
+      "n": 12,
+      "glb": 0,
+      "profilo": 12,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Metropolitan verticale",
+      "n": 12,
+      "glb": 0,
+      "profilo": 12,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Keira Tandem verticale",
+      "n": 11,
+      "glb": 11,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Keira verticale",
+      "n": 11,
+      "glb": 11,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Dory",
+      "n": 11,
+      "glb": 0,
+      "profilo": 11,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Dory centrale 50 mm",
+      "n": 11,
+      "glb": 0,
+      "profilo": 11,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Karin VX Tandem verticale",
+      "n": 10,
+      "glb": 10,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Kleo Easy verticale doppio",
+      "n": 10,
+      "glb": 0,
+      "profilo": 10,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Tamara verticale",
+      "n": 9,
+      "glb": 9,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Tamara Tandem verticale",
+      "n": 9,
+      "glb": 9,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Samira Wide",
+      "n": 9,
+      "glb": 0,
+      "profilo": 9,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Subway",
+      "n": 9,
+      "glb": 0,
+      "profilo": 9,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Sfera",
+      "n": 9,
+      "glb": 0,
+      "profilo": 9,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Yucca Asym semplice",
+      "n": 9,
+      "glb": 0,
+      "profilo": 9,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Yucca Asym doppio",
+      "n": 9,
+      "glb": 0,
+      "profilo": 9,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Fina Lean Bar",
+      "n": 9,
+      "glb": 0,
+      "profilo": 9,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Federica",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Claudia Square",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Claudia Square centrale 50 mm",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Nova Easy verticale ZNV",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Nova Easy verticale ZNVL",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Nova Easy verticale ZNVV",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Nova Easy verticale ZNVLV",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Kleo Easy verticale semplice",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Kleo ritmato semplice",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Kleo ritmato doppio",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Orbis ritmato semplice",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Orbis ritmato doppio",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy verticale doppio",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Sanremo antracite dritto",
+      "n": 8,
+      "glb": 0,
+      "profilo": 8,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Global",
+      "family": "OSCAR",
+      "n": 7,
+      "glb": 7,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Global",
+      "family": "OSCAR TONDO",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Forma Spa doppio",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Sfera doppio",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Yucca semplice",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Yucca doppio",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Orbis Easy verticale semplice",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Orbis Easy verticale doppio",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy verticale semplice",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy verticale semplice alettato",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Arteplano verticale semplice alettato",
+      "n": 7,
+      "glb": 0,
+      "profilo": 7,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alessandra inox lucido",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Alessandra inox satinato",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Laura inox lucido",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Laura inox satinato",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Laura ottone",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Laura rame antico",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy Max verticale",
+      "n": 6,
+      "glb": 6,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Kleo Easy orizzontale semplice",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Kleo Easy orizzontale doppio",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Orbis Easy orizzontale semplice",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "AX Easy verticale doppio",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "AX Easy orizzontale semplice",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Garda bianco",
+      "n": 6,
+      "glb": 0,
+      "profilo": 6,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Global",
+      "family": "VIP",
+      "n": 5,
+      "glb": 5,
+      "profilo": 0,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "AX Easy verticale semplice",
+      "n": 5,
+      "glb": 0,
+      "profilo": 5,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Elen 18 Wide inox lucido",
+      "n": 4,
+      "glb": 0,
+      "profilo": 4,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Claudia Wide",
+      "n": 4,
+      "glb": 0,
+      "profilo": 4,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Lucy 18 Wide",
+      "n": 4,
+      "glb": 0,
+      "profilo": 4,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Gloria 22 Wide",
+      "n": 4,
+      "glb": 0,
+      "profilo": 4,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Katia VX Wide",
+      "n": 4,
+      "glb": 0,
+      "profilo": 4,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy orizzontale doppio con tripla alettatura",
+      "n": 4,
+      "glb": 0,
+      "profilo": 4,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Klaro Spa allacciamenti S027",
+      "n": 3,
+      "glb": 0,
+      "profilo": 3,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Orbis Easy orizzontale doppio",
+      "n": 3,
+      "glb": 0,
+      "profilo": 3,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy orizzontale doppio con doppio alettatura",
+      "n": 3,
+      "glb": 0,
+      "profilo": 3,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Arteplano verticale semplice",
+      "n": 3,
+      "glb": 0,
+      "profilo": 3,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Arteplano verticale doppio",
+      "n": 3,
+      "glb": 0,
+      "profilo": 3,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Flow Form",
+      "n": 3,
+      "glb": 0,
+      "profilo": 3,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Cordivari",
+      "family": "Rosy Mirror",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy orizzontale semplice",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy orizzontale doppio alettato",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Garda nero",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Empoli bianco",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Empoli antracite",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Lazzarini",
+      "family": "Empoli cromato",
+      "n": 2,
+      "glb": 0,
+      "profilo": 2,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy orizzontale semplice alettato",
+      "n": 1,
+      "glb": 0,
+      "profilo": 1,
+      "generico": 0
+    },
+    {
+      "manufacturer": "Zehnder",
+      "family": "Jet-X Easy orizzontale doppio",
+      "n": 1,
+      "glb": 0,
+      "profilo": 1,
+      "generico": 0
+    }
+  ],
+  "generic": []
+}

@@ -1,5 +1,26 @@
-import type { Project } from "@/schemas/project";
+import { CURRENT_SCHEMA_VERSION, type Project } from "@/schemas/project";
+import { freezeComputedRoutes } from "@/domain/ducted/freeze-routes";
+import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { prepareProject } from "./format";
+/**
+ * L'elenco mostra solo intestazione e conteggi: il record salvato è già valido,
+ * quindi niente Zod, ricalcolo e cataloghi a ogni apertura. Versioni vecchie o
+ * record dubbi seguono il percorso completo.
+ */
+function readForList(raw: unknown): Project | Promise<Project> {
+  const p = raw as Partial<Project> | null;
+  if (
+    p?.schemaVersion === CURRENT_SCHEMA_VERSION &&
+    typeof p.id === "string" &&
+    typeof p.name === "string" &&
+    typeof p.code === "string" &&
+    typeof p.updatedAt === "string" &&
+    Array.isArray(p.rooms) &&
+    Array.isArray(p.floors)
+  )
+    return p as Project;
+  return prepareProject(raw);
+}
 export class ProjectConflictError extends Error {
   constructor() {
     super(
@@ -73,7 +94,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       db.transaction("projects").objectStore("projects").getAll(),
     );
     // Un progetto illeggibile non deve nascondere tutti gli altri.
-    const settled = await Promise.allSettled(raw.map(prepareProject));
+    const settled = await Promise.allSettled(raw.map(readForList));
     this.unreadable = settled.flatMap((result, i) =>
       result.status === "rejected"
         ? [String((raw[i] as { id?: unknown })?.id ?? i)]
@@ -97,7 +118,11 @@ export class IndexedDbProjectRepository implements ProjectRepository {
         revision: revision ?? null,
         updatedAt: raw?.updatedAt ?? null,
       });
-    return raw ? prepareProject(raw) : null;
+    return raw
+      ? repairCollidingRoutes(
+          freezeComputedRoutes(await prepareProject(raw)),
+        )
+      : null;
   }
   async previous(id: string) {
     const db = await this.db();

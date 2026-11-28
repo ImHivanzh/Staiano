@@ -83,8 +83,13 @@ it("keeps every product of the previous revision unchanged", () => {
   const old = fanCoilCatalogAtVersion("fan-coils-b244c72c5197bef0")!;
   expect(fanCoilCatalog.controls).toEqual(old.controls);
   const current = new Map(fanCoilCatalog.products.map((p) => [p.id, p]));
+  // Aermec FCZ P/PO escluso: la revisione successiva corregge altezza e profondità
+  // sugli assi A/C/D della scheda (fan-coil-models.test.ts verifica i nuovi valori).
   const previous = old.products.filter(
-    (p) => p.manufacturer !== "Innova" && !p.family.startsWith("Bi2 Naked"),
+    (p) =>
+      p.manufacturer !== "Innova" &&
+      !p.family.startsWith("Bi2 Naked") &&
+      !/^FCZ P/.test(p.family),
   );
   for (const product of previous) expect(current.get(product.id)).toEqual(product);
   expect(

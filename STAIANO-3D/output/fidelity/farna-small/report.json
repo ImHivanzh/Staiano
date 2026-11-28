@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/innova-farna-small-realistic.glb",
+  "bytes": 74992,
+  "objects": 4,
+  "vertices": 940,
+  "triangles": 902,
+  "materials": 3,
+  "images": {
+    "Foratura small": [
+      1024,
+      1024
+    ]
+  },
+  "expectedMm": [
+    650.0,
+    440.0,
+    131.0
+  ],
+  "measuredMm": [
+    650.0,
+    440.0,
+    131.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

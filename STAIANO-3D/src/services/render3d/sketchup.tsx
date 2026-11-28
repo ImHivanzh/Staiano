@@ -75,6 +75,7 @@ function ModelScene({
               walls={project.walls.filter((w) => w.floorId === floorId)}
               rooms={project.rooms.filter((r) => r.floorId === floorId)}
               openings={project.openings}
+              project={project}
               defaultHeightM={project.projectSettings.defaultHeightM}
               selection={[]}
               onSelect={noSelection}

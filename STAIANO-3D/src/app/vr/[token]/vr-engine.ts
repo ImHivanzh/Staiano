@@ -290,6 +290,14 @@ function buildScene(
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.target.set(0, 0.6, -1);
 
+  /** Il plastico normalizzato sta in 1 m: la distanza cresce col FOV invece di essere fissa. */
+  const tableDistance = () =>
+    Math.max(
+      TABLE_DISTANCE_M,
+      ((0.5 / Math.tan((camera.fov * Math.PI) / 360)) * 1.6) /
+        Math.min(1, camera.aspect),
+    );
+
   const world = new THREE.Group();
   scene.add(world);
 
@@ -347,7 +355,7 @@ function buildScene(
   let normalK = 1;
   const normalShift = new THREE.Vector3();
 
-  const pose: Pose = { x: 0, y: 0, z: -TABLE_DISTANCE_M, yaw: 0 };
+  const pose: Pose = { x: 0, y: 0, z: -tableDistance(), yaw: 0 };
   const applyPose = (next: Pose) => {
     pose.x = next.x;
     pose.y = next.y;
@@ -358,7 +366,7 @@ function buildScene(
     if (!hud.inSession)
       controls.target.set(
         pose.x,
-        pose.y + (hud.mode === "table" ? 0.6 : 1.2),
+        pose.y + (hud.mode === "table" ? 0.8 : 1.2),
         pose.z,
       );
   };
@@ -384,7 +392,7 @@ function buildScene(
   const recenterNow = () => {
     const head = activeCamera().getWorldPosition(tmpA);
     const distance =
-      hud.mode === "table" ? TABLE_DISTANCE_M : modelRadius + REAL_MARGIN_M;
+      hud.mode === "table" ? tableDistance() : modelRadius + REAL_MARGIN_M;
     applyPose(
       recenter({ x: head.x, y: floorY(), z: head.z }, heading(), distance),
     );
@@ -500,9 +508,9 @@ function buildScene(
         teleport(
           pose,
           {
-            x: head.x - Math.sin(yaw) * TABLE_DISTANCE_M,
+            x: head.x - Math.sin(yaw) * tableDistance(),
             y: target.y,
-            z: head.z - Math.cos(yaw) * TABLE_DISTANCE_M,
+            z: head.z - Math.cos(yaw) * tableDistance(),
           },
           target,
         ),
@@ -1248,7 +1256,15 @@ function buildScene(
     camera.updateProjectionMatrix();
     if (!renderer.xr.isPresenting) renderer.setSize(width, height);
   };
-  window.addEventListener("resize", resize);
+  // La colonna del palco cambia altezza senza resize (chip che compaiono a modello pronto).
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(container);
+  // Solo la finestra rifà l'inquadratura; i riflussi della scheda non spostano la camera.
+  const onWindowResize = () => {
+    resize();
+    if (hud.status === "ready" && !renderer.xr.isPresenting) recenterNow();
+  };
+  window.addEventListener("resize", onWindowResize);
 
   // ---- WebXR disponibile? -------------------------------------------------
 
@@ -1302,7 +1318,8 @@ function buildScene(
       stopLoop();
       stopGuide();
       if (toastTimer) clearTimeout(toastTimer);
-      window.removeEventListener("resize", resize);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", onWindowResize);
       document.removeEventListener("visibilitychange", onVisibility);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);

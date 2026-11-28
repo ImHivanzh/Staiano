@@ -5,7 +5,7 @@ import { useThree } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Room, Selection, Wall } from "@/schemas/project";
+import type { Project, Room, Selection, Wall } from "@/schemas/project";
 import { distance } from "@/domain/geometry/primitives";
 import {
   architecturalWallHeight,
@@ -17,6 +17,7 @@ import {
   type WallOpening,
   type WallPanel,
 } from "./architecture-geometry";
+import { shiftPenetrations, wallPenetrations, type WallPenetration } from "./wall-penetrations";
 import { useSurfaceMaterials } from "./use-surface-materials";
 import { drywallGeometries } from "@/domain/geometry/drywall";
 import { drywallSides } from "@/domain/geometry/drywall-sides";
@@ -26,6 +27,8 @@ export type ArchitectureMeshesProps = {
   walls: readonly Wall[];
   rooms: readonly Room[];
   openings: readonly ArchitecturalOpening[];
+  /** Presente solo quando i canali sono disegnati: apre i fori dei passaggi nei muri. */
+  project?: Project;
   defaultHeightM: number;
   selection: readonly Selection[];
   onSelect: (selection: Selection) => void;
@@ -378,6 +381,7 @@ function ArchitecturalWall({
   isolatedRoom,
   textures,
   onSelect,
+  penetrations,
   transparent = false,
   fixtures = true,
   lining = false,
@@ -395,6 +399,8 @@ function ArchitecturalWall({
   isolatedRoom?: Room;
   textures: ReturnType<typeof useSurfaceMaterials>;
   onSelect: ArchitectureMeshesProps["onSelect"];
+  /** Fori dei canali già calcolati sul progetto, in coordinate di questo muro. */
+  penetrations?: readonly WallPenetration[];
   transparent?: boolean;
   fixtures?: boolean;
   /** Cartongesso/controparete: tinta leggermente più calda del soffitto. */
@@ -433,10 +439,22 @@ function ArchitecturalWall({
       }),
     [wall, openings, height, span.start, span.end],
   );
+  // I fori non entrano nei telai: cambiano solo la partizione dei pannelli.
+  const holes = useMemo(
+    () =>
+      (penetrations ?? []).flatMap((hole) => {
+        const bottom = Math.max(0, hole.bottom),
+          top = Math.min(height, hole.top);
+        return top > bottom
+          ? [{ left: hole.left, right: hole.right, bottom, top }]
+          : [];
+      }),
+    [penetrations, height],
+  );
   const geometry = useMemo(
     () =>
       boxesGeometry(
-        wallPanels(length, height, apertures).flatMap((p) => {
+        wallPanels(length, height, [...apertures, ...holes]).flatMap((p) => {
           const left = Math.max(span.start, p.left);
           const right = Math.min(span.end, p.right);
           return right > left ? [{ ...p, left, right }] : [];
@@ -449,6 +467,7 @@ function ArchitecturalWall({
       length,
       height,
       apertures,
+      holes,
       wall.thickness,
       span.start,
       span.end,
@@ -459,7 +478,7 @@ function ArchitecturalWall({
     const strips = wallPanels(
       length,
       Math.min(0.085, height),
-      apertures,
+      [...apertures, ...holes],
     ).flatMap((p) => {
       const left = Math.max(span.start, p.left);
       const right = Math.min(span.end, p.right);
@@ -485,6 +504,7 @@ function ArchitecturalWall({
     length,
     height,
     apertures,
+    holes,
     span.start,
     span.end,
     wall.thickness,
@@ -602,6 +622,7 @@ export function ArchitectureMeshes({
   walls,
   rooms,
   openings,
+  project,
   defaultHeightM,
   selection,
   onSelect,
@@ -662,6 +683,14 @@ export function ArchitectureMeshes({
     () => new Map(walls.map((wall) => [`${wall.floorId}:${wall.id}`, wall])),
     [walls],
   );
+  // Un solo giro sui percorsi per piano: i fori servono a ogni muro della scena.
+  const penetrationsByWall = useMemo(
+    () =>
+      project
+        ? new Map(walls.map((wall) => [wall.id, wallPenetrations(project, wall)]))
+        : undefined,
+    [project, walls],
+  );
   return (
     <group>
       {rooms.map((room) => (
@@ -697,43 +726,57 @@ export function ArchitectureMeshes({
           name: `Muro ${wallIndex + 1}`,
           userData: { sketchupGroup: true },
         };
+        const wallLength = distance(wall.start, wall.end);
+        const tangent =
+          wallLength < 1e-8
+            ? { x: 0, y: 0 }
+            : {
+                x: (wall.end.x - wall.start.x) / wallLength,
+                y: (wall.end.y - wall.start.y) / wallLength,
+              };
+        const wallHoles = penetrationsByWall?.get(wall.id);
         const renderWall = (
           copy: Wall,
           key: string,
           thin = false,
           fixtures = true,
           wallOpenings = openings,
-        ) => (
-          <ArchitecturalWall
-            key={key}
-            wall={copy}
-            walls={walls}
-            rooms={rooms}
-            openings={wallOpenings}
-            defaultHeightM={defaultHeightM}
-            chosen={selected.has(wall.id)}
-            cut={cutWallIds?.has(wall.id) ?? false}
-            cutHeightM={cutHeightM}
-            cutKeepM={cutKeepM}
-            isolatedRoom={isolatedRoom}
-            textures={textures}
-            onSelect={onSelect}
-            transparent={thin && technicalVoids}
-            lining={thin}
-            fixtures={fixtures}
-            doors={doors}
-          />
-        );
+        ) => {
+          // Copie traslate lungo la parete: i fori si spostano come le aperture.
+          const shift =
+            (copy.start.x - wall.start.x) * tangent.x +
+            (copy.start.y - wall.start.y) * tangent.y;
+          return (
+            <ArchitecturalWall
+              key={key}
+              wall={copy}
+              walls={walls}
+              rooms={rooms}
+              openings={wallOpenings}
+              defaultHeightM={defaultHeightM}
+              chosen={selected.has(wall.id)}
+              cut={cutWallIds?.has(wall.id) ?? false}
+              cutHeightM={cutHeightM}
+              cutKeepM={cutKeepM}
+              isolatedRoom={isolatedRoom}
+              textures={textures}
+              onSelect={onSelect}
+              penetrations={
+                wallHoles ? shiftPenetrations(wallHoles, shift) : undefined
+              }
+              transparent={thin && technicalVoids}
+              lining={thin}
+              fixtures={fixtures}
+              doors={doors}
+            />
+          );
+        };
         if (!hollows.length)
           return (
             <group key={wall.id} {...sketchupGroup}>
               {renderWall(wall, wall.id)}
             </group>
           );
-        const tangent = {
-          x: (wall.end.x - wall.start.x) / distance(wall.start, wall.end),
-          y: (wall.end.y - wall.start.y) / distance(wall.start, wall.end),
-        };
         const layer = (
           hollow: (typeof hollows)[number],
           face: (typeof hollows)[number]["front"],

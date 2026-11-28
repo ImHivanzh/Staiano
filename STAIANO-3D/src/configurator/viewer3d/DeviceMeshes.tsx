@@ -28,9 +28,11 @@ import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import { radiatorSectionFor } from "@/domain/catalogs/radiator-sections";
 import { globalSectionFor } from "@/domain/catalogs/global-sections";
 import { tandemSectionFor } from "@/domain/catalogs/tandem-sections";
+import { zehnderSectionFor } from "@/domain/catalogs/zehnder-sections";
 const ArdesiaBody = lazy(() => import("./ArdesiaBody"));
 const GlobalBody = lazy(() => import("./GlobalBody"));
 const TandemBody = lazy(() => import("./TandemBody"));
+const ZehnderBody = lazy(() => import("./ZehnderBody"));
 import { SystemMeshes } from "./SystemMeshes";
 import { FanCoilMeshes } from "./FanCoilMeshes";
 import { HydronicMeshes } from "./HydronicMeshes";
@@ -164,6 +166,7 @@ const RadiatorMesh = memo(function RadiatorMesh({
   const section = radiatorSectionFor(item, variant);
   const globalSection = globalSectionFor(item, variant);
   const tandemSection = tandemSectionFor(item, variant);
+  const zehnderSection = zehnderSectionFor(item, variant);
   const sketchBody = (
     <>
       <Parts parts={detail.tubes} geometry={cylinder} material={bodyMaterial} />
@@ -178,6 +181,7 @@ const RadiatorMesh = memo(function RadiatorMesh({
         geometry={detail.mirrors.length ? box : rounded}
         material={bodyMaterial}
       />
+      <Parts parts={detail.bars} geometry={box} material={bodyMaterial} />
       {detail.mirrors.map((part, index) => (
         <mesh
           key={index}
@@ -224,6 +228,17 @@ const RadiatorMesh = memo(function RadiatorMesh({
         <ModelAssetBoundary key={tandemSection.url} fallback={sketchBody}>
           <Suspense fallback={sketchBody}>
             <TandemBody section={tandemSection} material={bodyMaterial} />
+          </Suspense>
+        </ModelAssetBoundary>
+      ) : zehnderSection ? (
+        <ModelAssetBoundary key={zehnderSection.url} fallback={sketchBody}>
+          <Suspense fallback={sketchBody}>
+            <ZehnderBody
+              section={zehnderSection}
+              heightMm={item.heightMm}
+              elements={item.elements}
+              material={bodyMaterial}
+            />
           </Suspense>
         </ModelAssetBoundary>
       ) : (

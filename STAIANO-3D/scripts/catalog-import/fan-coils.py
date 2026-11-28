@@ -266,7 +266,10 @@ for page in aermec_p[16:18]:
             rows[axis] = [int(v) for v in row[1].split()]
             assert len(rows[axis]) == len(models), "Incomplete Aermec dimensions"
         for i, model in enumerate(models):
-            dimensions[model] = (rows["D"][i], rows["C"][i], rows["A"][i])
+            # Scheda FCZ P/PO, pagina DIMENSIONI: A e l'altezza (verticale nel disegno),
+            # C la profondita, D la lunghezza. L'ordine del catalogo e larghezza, altezza,
+            # profondita: scambiarli disegna l'unita alta e sottile invece che bassa e fonda.
+            dimensions[model] = (rows["D"][i], rows["A"][i], rows["C"][i])
 
 for page_index in [13, 14, 15]:
     for table in re.split(r"(?=^FCZ\d+P)", aermec_p[page_index], flags=re.M)[1:]:
@@ -297,7 +300,7 @@ for page_index in [13, 14, 15]:
                                                   "Pressione sonora pubblicata; metodo UNI EN 16583:15, condizioni della scheda."})
             products.append({"id": f"aermec-{model.lower()}", "manufacturer": "Aermec", "family": "FCZ PO" if po else "FCZ P",
                              "model": model, "pipes": pipes, "widthMm": width, "heightMm": height, "depthMm": depth,
-                             "mountings": ["wall", "ceiling"], "dimensionNote": "Ingombro unità senza mobile (D × C × A); accessori, plenum e spazio manutenzione esclusi.",
+                             "mountings": ["wall", "ceiling"], "dimensionNote": "Ingombro unità senza mobile (lunghezza × altezza × profondità); accessori, plenum e spazio manutenzione esclusi.",
                              "features": ["Installazione ad incasso senza mobile", "Installazione verticale e orizzontale",
                                           "Canalizzabile con motore potenziato e prevalenza utile" if po else "Unità senza prevalenza",
                                           "Ventilatore centrifugo", "Compatibile con sistema VMF (accessorio)"],

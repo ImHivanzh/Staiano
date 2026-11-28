@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/aermec-fcz-realistic-1320-591.glb",
+  "bytes": 55272,
+  "objects": 9,
+  "vertices": 1412,
+  "triangles": 1090,
+  "materials": 3,
+  "images": {
+    "Listelli FCZ 1320x591": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    1320.0,
+    591.0,
+    220.0
+  ],
+  "measuredMm": [
+    1320.0,
+    591.0,
+    220.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

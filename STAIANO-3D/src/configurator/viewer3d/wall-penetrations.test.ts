@@ -1,0 +1,231 @@
+import { describe, expect, it } from "vitest";
+import { addRectangle, createProject } from "@/domain/project";
+import type { Duct, Project, Wall } from "@/schemas/project";
+import { wallPanels } from "./architecture-geometry";
+import { shiftPenetrations, wallPenetrations } from "./wall-penetrations";
+
+function setup() {
+  const base = createProject("Fori nei muri");
+  const floorId = base.floors[0].id;
+  const added = addRectangle(base, floorId, {
+    width: 4,
+    length: 3,
+    height: 2.7,
+    name: "Sala",
+  });
+  const wall: Wall = {
+    id: "wall-through",
+    floorId,
+    start: { x: 0, y: 0 },
+    end: { x: 4, y: 0 },
+    type: "ESTERNO",
+    thickness: 0.1,
+    height: null,
+    locked: false,
+  };
+  const project: Project = {
+    ...added,
+    walls: [wall],
+    rooms: added.rooms.map((room) => ({ ...room, wallIds: [wall.id] })),
+  };
+  return { project, wall };
+}
+
+/** Canale rigido a waypoint: macchina e plenum stanno ai lati opposti del muro. */
+function withDuct(
+  project: Project,
+  wall: Wall,
+  waypoints: Duct["waypoints"],
+  diameterMm: number | null = 200,
+  plenumPosition = { x: 1, y: -2 },
+  extra: Partial<Duct> = {},
+): Project {
+  const room = project.rooms[0];
+  const duct: Duct = {
+    id: "duct",
+    systemId: "system",
+    plenumId: "plenum",
+    terminalId: null,
+    branchId: null,
+    kind: "rigid",
+    shape: "circle",
+    diameterMm,
+    widthMm: null,
+    heightMm: null,
+    routing: "manual",
+    waypoints,
+    decisionOrigin: "manual",
+    locked: false,
+    ...extra,
+  };
+  return {
+    ...project,
+    hvacSystems: [
+      {
+        id: "system",
+        manufacturer: "Test",
+        productId: "test-product",
+        roomIds: [],
+        capacityW: null,
+        airflowM3h: null,
+        catalogVersion: "test",
+        compatibilityStatus: "unverifiable",
+        linearPlan: null,
+        indoorUnits: [
+          {
+            id: "indoor",
+            roomId: room.id,
+            floorId: wall.floorId,
+            wallId: null,
+            position: { x: 3, y: 1.5 },
+            rotation: 0,
+            widthMm: 900,
+            heightMm: 300,
+            depthMm: 200,
+            productId: "test-product",
+            catalogVersion: "test",
+            locked: false,
+          },
+        ],
+        outdoorUnit: null,
+        type: "ducted",
+      },
+    ],
+    plenums: [
+      {
+        id: "plenum",
+        systemId: null,
+        position: plenumPosition,
+        rotation: 0,
+        widthMm: 600,
+        heightMm: 250,
+        depthMm: 400,
+        status: "manual",
+        use: "supply",
+        floorId: wall.floorId,
+        roomId: room.id,
+        locked: false,
+        designSettings: null,
+      },
+    ],
+    ducts: [duct],
+  };
+}
+
+describe("a duct crossing a wall cuts its panels", () => {
+  it("opens one square hole where the route crosses the wall axis", () => {
+    const { project, wall } = setup();
+    const holes = wallPenetrations(
+      withDuct(project, wall, [
+        { x: 2, y: 1, elevationM: 2.4 },
+        { x: 2, y: -1, elevationM: 2.4 },
+      ]),
+      wall,
+    );
+    expect(holes).toHaveLength(1);
+    const [hole] = holes;
+    expect((hole.left + hole.right) / 2).toBeCloseTo(2, 6);
+    expect((hole.bottom + hole.top) / 2).toBeCloseTo(2.4, 6);
+    expect(hole.right - hole.left).toBeGreaterThanOrEqual(0.23);
+    expect(hole.top - hole.bottom).toBeCloseTo(0.23, 6);
+  });
+
+  it("leaves the wall whole for a parallel route or one that never crosses", () => {
+    const { project, wall } = setup();
+    expect(
+      wallPenetrations(
+        withDuct(
+          project,
+          wall,
+          [
+            { x: 1, y: 2, elevationM: 2.4 },
+            { x: 3, y: 2, elevationM: 2.4 },
+          ],
+          200,
+          { x: 1, y: 0.5 },
+        ),
+        wall,
+      ),
+    ).toEqual([]);
+  });
+
+  it("clips a hole at the floor to the wall height without losing the partition", () => {
+    const { project, wall } = setup();
+    const holes = wallPenetrations(
+      withDuct(
+        project,
+        wall,
+        [
+          { x: 2, y: 1, elevationM: 0.02 },
+          { x: 2, y: -1, elevationM: 0.02 },
+        ],
+        10,
+      ),
+      wall,
+    );
+    expect(holes).toHaveLength(1);
+    expect((holes[0].bottom + holes[0].top) / 2).toBeCloseTo(0.02, 6);
+    // Clipping come in ArchitecturalWall: il foro scende a filo pavimento.
+    const clipped = holes.flatMap((hole) => {
+      const bottom = Math.max(0, hole.bottom),
+        top = Math.min(2.7, hole.top);
+      return top > bottom ? [{ ...hole, bottom, top }] : [];
+    });
+    const panels = wallPanels(4, 2.7, clipped);
+    expect(clipped[0].bottom).toBe(0);
+    expect(
+      panels.some(
+        (p) =>
+          2 > p.left && 2 < p.right && 0.02 > p.bottom && 0.02 < p.top,
+      ),
+    ).toBe(false);
+    expect(panels.every((p) => p.bottom >= 0 && p.top <= 2.7)).toBe(true);
+  });
+
+  it("still opens one hole when a waypoint rests exactly on the wall", () => {
+    const { project, wall } = setup();
+    const holes = wallPenetrations(
+      withDuct(project, wall, [{ x: 2, y: 0, elevationM: 2.4 }], 200, {
+        x: 1,
+        y: -1.5,
+      }),
+      wall,
+    );
+    expect(holes).toHaveLength(1);
+    expect((holes[0].left + holes[0].right) / 2).toBeCloseTo(2, 6);
+    expect((holes[0].bottom + holes[0].top) / 2).toBeCloseTo(2.4, 6);
+  });
+
+  it("cuts a rectangular duct with its own width and height", () => {
+    const { project, wall } = setup();
+    const holes = wallPenetrations(
+      withDuct(
+        project,
+        wall,
+        [
+          { x: 2, y: 1, elevationM: 2.4 },
+          { x: 2, y: -1, elevationM: 2.4 },
+        ],
+        null,
+        { x: 1, y: -2 },
+        { shape: "rectangle", widthMm: 800, heightMm: 200 },
+      ),
+      wall,
+    );
+    expect(holes).toHaveLength(1);
+    expect(holes[0].right - holes[0].left).toBeCloseTo(0.83, 6);
+    expect(holes[0].top - holes[0].bottom).toBeCloseTo(0.23, 6);
+  });
+});
+
+describe("shiftPenetrations aligns holes with shifted wall copies", () => {
+  it("moves left and right by the copy offset, leaving the elevation", () => {
+    const shifted = shiftPenetrations(
+      [{ left: 1, right: 1.23, bottom: 2, top: 2.23 }],
+      0.5,
+    );
+    expect(shifted).toEqual([
+      { left: 0.5, right: 0.73, bottom: 2, top: 2.23 },
+    ]);
+  });
+});

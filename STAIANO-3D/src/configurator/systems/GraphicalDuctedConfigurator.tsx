@@ -340,12 +340,20 @@ export function GraphicalDuctedConfigurator({
     () => findDuctCollisions(project, ductScenePaths(project, room.floorId)),
     [project, room.floorId],
   );
-  const balance = system
-    ? terminalAirflowBalance(project, system.id, "supply")
-    : null;
-  const returnBalance = system
-    ? terminalAirflowBalance(project, system.id, "return")
-    : null;
+  // Bilanciamento bocchette: una volta per progetto, non a ogni render.
+  const airflowBalance = useMemo(
+    () => ({
+      supply: system
+        ? terminalAirflowBalance(project, system.id, "supply")
+        : null,
+      return: system
+        ? terminalAirflowBalance(project, system.id, "return")
+        : null,
+    }),
+    [project, system?.id],
+  );
+  const balance = airflowBalance.supply;
+  const returnBalance = airflowBalance.return;
   const visibleProject = mainPlan
     ? project
     : {
