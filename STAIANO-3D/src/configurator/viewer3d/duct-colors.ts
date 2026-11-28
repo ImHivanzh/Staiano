@@ -7,6 +7,8 @@ export const RETURN_DUCT_COLOR = "#c29a52";
 export const RETURN_RIGID_COLOR = "#dcad65";
 export const SELECTED_DUCT_COLOR = "#50c7df";
 export const COLLIDING_DUCT_COLOR = "#dc2626";
+/** Segnaposto mentre il percorso si ricalcola. */
+export const SKELETON_DUCT_COLOR = "#c7d0d4";
 
 type DuctLike = {
   terminalId?: string | null;
@@ -30,12 +32,18 @@ export function ductUse(
   return plenum?.use ?? "supply";
 }
 
-/** Colore del canale: collisione, poi selezione, poi mandata/ripresa. */
+/** Colore del canale: ricalcolo, collisione, selezione, mandata/ripresa. */
 export function ductColor(
   project: Project,
   duct: DuctLike,
-  state: { collisions: boolean; selected: boolean; flexible: boolean },
+  state: {
+    collisions: boolean;
+    selected: boolean;
+    flexible: boolean;
+    loading?: boolean;
+  },
 ): string {
+  if (state.loading) return SKELETON_DUCT_COLOR;
   if (state.collisions) return COLLIDING_DUCT_COLOR;
   if (state.selected) return SELECTED_DUCT_COLOR;
   const returned = ductUse(project, duct) === "return";

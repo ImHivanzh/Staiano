@@ -1,6 +1,6 @@
 import { Box3, Quaternion, Vector3 } from "three";
 import type { Duct, Project } from "@/schemas/project";
-import { airConnectionRoutes, ductRoute, type RoutePoint } from "./routes";
+import { airConnectionRoutes, ductRoute, reviewDuctRoutes, type RoutePoint } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
 import {
   bodies,
@@ -54,6 +54,8 @@ export function ductScenePaths(
   project: Project,
   floorId?: string,
 ): DuctScenePath[] {
+  // Prima la review locale dei rami strani: la scena disegna già i percorsi buoni.
+  reviewDuctRoutes(project);
   let byFloor = scenePathCache.get(project);
   if (!byFloor) scenePathCache.set(project, (byFloor = new Map()));
   const cacheKey = floorId ?? "";

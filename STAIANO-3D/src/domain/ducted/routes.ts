@@ -709,9 +709,24 @@ function flexibleConnectionRoute(
   prior: HoseTrace[] = [],
   excludeDuctId?: string,
   allowLoops = false,
+  strictLane = false,
 ): RoutePoint[] {
   const attempt = (voidPartitions: boolean) =>
-    flexibleRouteTier(project, systemId, terminal, start, end, diameterMm, targetPortIndex, flexibleProductId, prior, voidPartitions, excludeDuctId, allowLoops);
+    flexibleRouteTier(
+      project,
+      systemId,
+      terminal,
+      start,
+      end,
+      diameterMm,
+      targetPortIndex,
+      flexibleProductId,
+      prior,
+      voidPartitions,
+      excludeDuctId,
+      allowLoops,
+      strictLane,
+    );
   const strict = attempt(false);
   // Un percorso pulito che gira largo attorno a un corpo non è la risposta: se
   // supera il diretto di mezzo metro è un cappio, e il vuoto sopra i muri
@@ -746,6 +761,8 @@ function flexibleRouteTier(
   voidPartitions: boolean,
   excludeDuctId?: string,
   allowLoops = false,
+  /** Corsia propria: niente diagonali, scostamenti o salite sopra il gemello. */
+  strictLane = false,
 ): { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number } {
   // Plenum a parete senza intercapedine: resta dietro il muro e il flessibile
   // non può attraversarlo. Prima la geometria mancante mascherava il caso con
@@ -1317,13 +1334,20 @@ function flexibleRouteTier(
         // Dalla più corta: trovata una variante pulita, le più lunghe non possono batterla.
         const planLength = (route: Point[]) =>
           route.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - route[i].x, q.y - route[i].y), 0);
+        // Scarto laterale fra la corsia di partenza e il raccordo d'arrivo.
+        const slip = Math.abs(
+          (b.x - a.x) * Math.cos(sourceAngle) +
+            (b.y - a.y) * Math.sin(sourceAngle),
+        );
         const routes = [
           indoorRoute(project, terminal.floorId, a, b, polygons),
           indoorRoute(project, terminal.floorId, b, a, polygons).reverse(),
-          [a, b],
+          // Corsia propria: diagonale solo se il raccordo è quasi sulla stessa
+          // linea; altrimenti i due tubi si taglierebbero davanti al plenum.
+          ...(!strictLane || slip < 0.05 ? [[a, b]] : []),
         ].sort((x, y) => planLength(x) - planLength(y));
         // Con altri tubi già tracciati si provano anche corsie parallele.
-        if (prior.length) {
+        if (prior.length && !strictLane) {
           // Corsia assegnata allo stacco macchina: due rami vicini non devono
           // scegliere tutti la stessa linea. Il segno e la distanza vengono
           // dalla posizione reale dello stacco rispetto al centro del plenum.
@@ -1418,7 +1442,11 @@ function flexibleRouteTier(
     // Il ripiego in quota serve soprattutto quando il vuoto sopra i muri
     // divisori è unico (tier rilassato): nel tier stretto i muri a tutta altezza
     // lo renderebbero quasi sempre inutile e costoso.
-    const laneOffsets = prior.length ? [0, 0.22, -0.22] : [0];
+    const laneOffsets = strictLane
+      ? [0]
+      : prior.length
+        ? [0, 0.22, -0.22]
+        : [0];
     const routeInHeight = (
       lane: number,
       lowCost?: (elevationM: number) => number,
@@ -1488,7 +1516,12 @@ function flexibleRouteTier(
         extraCost,
       );
     };
-    if ((voidPartitions && (prior.length || !clean.length)) || looped) {
+    // In corsia propria la ricerca in quota non serve: farebbe salire il tubo
+    // sopra il gemello per poi ridiscendere obliquo sul collare.
+    if (
+      !(strictLane && clean.length) &&
+      ((voidPartitions && (prior.length || !clean.length)) || looped)
+    ) {
       for (const lane of laneOffsets) {
         routeInHeight(lane);
         if (clean.length && !looped) break;
@@ -1851,6 +1884,7 @@ function priorHoses(
  */
 export function ductPathHits(project: Project, duct: Duct): boolean {
   if (duct.kind !== "flexible") return false;
+  reviewDuctRoutes(project);
   const plenum = project.plenums.find((item) => item.id === duct.plenumId);
   const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
   if (!plenum || !terminal) return false;
@@ -1914,6 +1948,7 @@ function computeDuctRoute(
   project: Project,
   duct: Duct,
   suppliedGeometry?: ReturnType<typeof placedPlenumGeometry>,
+  strictLane = false,
 ): RoutePoint[] {
   const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
   if (!plenum) return [];
@@ -1951,6 +1986,8 @@ function computeDuctRoute(
       duct.flexibleProductId,
       priorHoses(project, plenum.floorId, duct.id),
       duct.id,
+      false,
+      strictLane,
     );
   }
   const geometry =
@@ -1989,6 +2026,8 @@ function computeDuctRoute(
         duct.flexibleProductId,
         priorHoses(project, plenum.floorId, duct.id),
         duct.id,
+        false,
+        strictLane,
       );
     const automatic =
       duct.routing === "manual"
@@ -2056,6 +2095,97 @@ function computeDuctRoute(
       ? (duct.diameterMm ?? 0) / 2000
       : Math.hypot(duct.widthMm ?? 0, duct.heightMm ?? 0) / 2000,
   );
+}
+
+/** Un ramo che entra obliquo nel collare o scavalca il gemello è da rifare. */
+function routeLooksWrong(route: RoutePoint[]) {
+  if (route.length < 2) return false;
+  const last = route[route.length - 1],
+    before = route[route.length - 2];
+  if (Math.abs(last.elevationM - before.elevationM) > 0.03) return true;
+  const top = Math.max(route[0].elevationM, last.elevationM);
+  return route.some((point) => point.elevationM > top + 0.03);
+}
+
+function cacheRoute(project: Project, duct: Duct, route: RoutePoint[]) {
+  let perDuct = routeCache.get(project);
+  if (!perDuct) routeCache.set(project, (perDuct = new Map()));
+  perDuct.set(routeKey(duct), route);
+}
+
+/** Un progetto si rivede una volta sola: la riparazione resta nella cache. */
+const reviewedProjects = new WeakSet<Project>();
+
+/**
+ * Review locale dei flessibili. Se un ramo è strano si ricalcola la sua coppia
+ * (stesso terminale) con la corsia propria; se il risultato tocca un vicino,
+ * si prova anche il vicino, a catena, senza tornare su un ramo già analizzato.
+ * La modifica resta solo se il percorso ricalcolato è pulito.
+ */
+export function reviewDuctRoutes(project: Project) {
+  if (reviewedProjects.has(project)) return;
+  reviewedProjects.add(project);
+  const ducts = (project.ducts ?? []).filter(
+    (duct) => duct.kind === "flexible" && duct.terminalId,
+  );
+  if (ducts.length < 2) return;
+  const groups = new Map<string, Duct[]>();
+  for (const duct of ducts) {
+    const key = `${duct.terminalId}\u0000${duct.systemId}`;
+    const list = groups.get(key) ?? [];
+    list.push(duct);
+    groups.set(key, list);
+  }
+  const queue: Duct[] = ducts.filter((duct) =>
+    routeLooksWrong(ductRoute(project, duct)),
+  );
+  if (!queue.length) return;
+  const initial = queue.length;
+  const visited = new Set<string>();
+  for (let index = 0; index < queue.length; index++) {
+    const duct = queue[index];
+    if (visited.has(duct.id) || duct.routing === "manual") continue;
+    visited.add(duct.id);
+    // Un vicino entra in coda solo se ora è strano o in collisione.
+    if (
+      index >= initial &&
+      !routeLooksWrong(ductRoute(project, duct)) &&
+      !ductPathHits(project, duct)
+    )
+      continue;
+    const group = [
+      ...(groups.get(`${duct.terminalId}\u0000${duct.systemId}`) ?? [duct]),
+    ].sort((first, second) =>
+      compareKeys(branchKey(project, first), branchKey(project, second)),
+    );
+    const originals = group.map((item) => ductRoute(project, item));
+    let kept = true;
+    for (const item of group) {
+      // Il ramo successivo vede già la corsia nuova del precedente.
+      const strict = computeDuctRoute(project, item, undefined, true);
+      if (!strict.length || routeLooksWrong(strict)) {
+        kept = false;
+        break;
+      }
+      cacheRoute(project, item, strict);
+    }
+    // L'ultimo ramo della coppia controlla anche il precedente: se è pulito,
+    // la coppia è pulita.
+    if (kept && ductPathHits(project, group[group.length - 1])) kept = false;
+    if (!kept) {
+      group.forEach((item, position) =>
+        cacheRoute(project, item, originals[position]),
+      );
+      continue;
+    }
+    for (const other of ducts)
+      if (
+        other.systemId === duct.systemId &&
+        other.id !== duct.id &&
+        !visited.has(other.id)
+      )
+        queue.push(other);
+  }
 }
 
 export function generateDuctRoutes(

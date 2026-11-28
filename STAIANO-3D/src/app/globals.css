@@ -3200,6 +3200,30 @@ input[type="checkbox"] {
   transition: opacity 180ms ease-out;
 }
 .pianta.ricalcolo-percorsi .percorso-pianta {
-  opacity: 0.45;
+  /* Skeleton: il tubo resta al suo posto ma diventa un segnaposto pulsante. */
+  stroke: #c7d0d4;
+  stroke-dasharray: 0.1 0.08;
+  animation: skeleton-tubi 0.9s linear infinite;
+}
+
+@keyframes skeleton-tubi {
+  0% {
+    opacity: 0.3;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0.3;
+    stroke-dashoffset: -0.36;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pianta.ricalcolo-percorsi .percorso-pianta {
+    animation: none;
+    opacity: 0.5;
+  }
 }
 

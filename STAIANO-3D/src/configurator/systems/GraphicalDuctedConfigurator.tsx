@@ -536,10 +536,7 @@ export function GraphicalDuctedConfigurator({
     );
     setSelectedId(id);
     if (mainPlan) useProjectStore.getState().select({ kind: "device", id });
-    if (!useProjectStore.getState().error) {
-      setCursor(null);
-      setNotice("Posizione aggiornata.");
-    }
+    if (!useProjectStore.getState().error) setCursor(null);
   }
   /** Plenum della bocchetta, macchina o plenum macchina scelti in pianta. */
   function ductEndpoint(id: string) {

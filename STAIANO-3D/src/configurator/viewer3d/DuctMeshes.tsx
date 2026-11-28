@@ -188,6 +188,8 @@ export function DuctMeshes({
 }) {
   const { gl } = useThree();
   const selectedId = useProjectStore((state) => state.selection[0]?.id);
+  // Ricalcolo percorsi in corso: i tubi diventano segnaposto.
+  const loading = useProjectStore((state) => Boolean(state.busy?.immediate));
   const paths = useMemo(
     () => ductScenePaths(project, activeFloorId),
     [project, activeFloorId],
@@ -263,6 +265,7 @@ export function DuctMeshes({
                   collisions: editable && collisions.has(id),
                   selected: false,
                   flexible: true,
+                  loading,
                 },
               )}
               collision={collisions.get(id)}
@@ -287,6 +290,7 @@ export function DuctMeshes({
           collisions: editable && collisions.has(duct.id),
           selected: selectedId === duct.id,
           flexible: false,
+          loading,
         });
         return (
           <group
@@ -320,6 +324,7 @@ export function DuctMeshes({
                   collisions: editable && collisions.has(duct.id),
                   selected: selectedId === duct.id,
                   flexible: true,
+                  loading,
                 })}
                 collision={collisions.get(duct.id)}
                 warnings={editable}
