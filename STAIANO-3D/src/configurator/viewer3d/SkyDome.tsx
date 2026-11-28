@@ -5,16 +5,28 @@ import * as THREE from "three";
 /** Colore dell'orizzonte: cielo, nebbia e bordo del terreno devono coincidere. */
 export const HORIZON_COLOR = "#dde6ea";
 
+/** Cielo diurno: usato quando il chiamante non passa colori (luce studio fissa). */
+export const SKY_DEFAULT_COLORS = {
+  horizon: HORIZON_COLOR,
+  zenith: "#a9c6e2",
+  glow: "#fff1d2",
+};
+
 /** Cielo a gradiente con un alone caldo dalla parte del sole: nessuna immagine remota. */
 export function SkyDome({
   center,
   radius,
   sun,
+  colors,
 }: {
   center: [number, number, number];
   radius: number;
   sun: [number, number, number];
+  colors?: { horizon: string; zenith: string; glow: string };
 }) {
+  const horizon = colors?.horizon ?? SKY_DEFAULT_COLORS.horizon;
+  const zenith = colors?.zenith ?? SKY_DEFAULT_COLORS.zenith;
+  const glow = colors?.glow ?? SKY_DEFAULT_COLORS.glow;
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -22,9 +34,9 @@ export function SkyDome({
         depthWrite: false,
         fog: false,
         uniforms: {
-          horizon: { value: new THREE.Color(HORIZON_COLOR) },
-          zenith: { value: new THREE.Color("#a9c6e2") },
-          glow: { value: new THREE.Color("#fff1d2") },
+          horizon: { value: new THREE.Color(horizon) },
+          zenith: { value: new THREE.Color(zenith) },
+          glow: { value: new THREE.Color(glow) },
           sun: { value: new THREE.Vector3(...sun).normalize() },
         },
         vertexShader: `
@@ -48,8 +60,8 @@ export function SkyDome({
             #include <colorspace_fragment>
           }`,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- il sole cambia solo con la scena
-    [sun[0], sun[1], sun[2]],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sole e colori cambiano solo con la scena
+    [sun[0], sun[1], sun[2], horizon, zenith, glow],
   );
   useEffect(() => () => material.dispose(), [material]);
   return (

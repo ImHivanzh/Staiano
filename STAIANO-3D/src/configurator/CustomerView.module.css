@@ -471,3 +471,64 @@
   transform: scaleX(var(--avanzamento, 0));
   transition: transform 0.3s linear;
 }
+/* Luce della scena: pannello compatto sopra i comandi della TV. */
+.lightBar {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 18px;
+  padding: 10px 16px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 82%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 14px 40px rgb(24 50 73 / 16%);
+  font-size: 15px;
+}
+.lightSeasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lightSeasons button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--testo);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lightSeasons button:hover {
+  background: rgb(54 90 168 / 8%);
+}
+.lightSeasons button[aria-pressed="true"] {
+  background: rgb(54 90 168 / 12%);
+  color: var(--tinta-scura);
+}
+.lightRange {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--testo-tenue);
+}
+.lightRange input[type="range"] {
+  width: 150px;
+  margin: 0;
+  accent-color: var(--tinta);
+}
+.lightRange output {
+  min-width: 46px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--testo);
+}
+.lightBar small {
+  color: var(--testo-tenue);
+}

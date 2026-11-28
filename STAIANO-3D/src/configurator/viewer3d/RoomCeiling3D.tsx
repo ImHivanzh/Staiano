@@ -7,6 +7,7 @@ import { ceilingBandPolygon } from "@/domain/geometry/ceilings";
 import { roomNetPolygon } from "@/domain/geometry/drywall";
 import { ceilingShellPositions } from "@/domain/geometry/ceiling-shell";
 import { SuspendedCeiling } from "./CeilingReference";
+import { XRAY_TAG } from "./xray";
 
 function CeilingShell({
   project,
@@ -81,7 +82,7 @@ export function RoomCeiling3D({
     [project.walls, project.rooms, room],
   );
   return (
-    <group>
+    <group userData={{ [XRAY_TAG]: "ceiling" }}>
       {(room.roof ||
         (!transparent &&
           room.ceilingBands?.length &&

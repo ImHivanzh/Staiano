@@ -1,6 +1,7 @@
 import type { Project } from "@/schemas/project";
 import { renderDossierPdf } from "./render";
 import type { PanoramaOptions } from "@/services/render3d/export";
+import { DOSSIER_SUN } from "@/services/render3d/sun-presets";
 import { downloadFile } from "@/services/project/format";
 
 export type DossierDownloadOptions = PanoramaOptions & {
@@ -28,6 +29,8 @@ export async function generateDossier(
     includeRooms: true,
     // Nel dossier la casa è ambientata in strada, non sul prato della vista 3D.
     ground: "paved",
+    // Luce d'autore per il cliente; l'opzione esplicita (anche null) vince.
+    sun: options.sun === undefined ? DOSSIER_SUN : options.sun,
   });
   if (!renderImages.length)
     throw new Error(

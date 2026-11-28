@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import type { Room } from "@/schemas/project";
+import { XRAY_TAG } from "./xray";
 
 /** Toggleable suspended-ceiling layer; visible only where the operator measured one. */
 export function SuspendedCeiling({ room, polygon = room.polygon, transparent = true }: { room: Room; polygon?: Room["polygon"]; transparent?: boolean }) {
@@ -23,7 +24,10 @@ export function SuspendedCeiling({ room, polygon = room.polygon, transparent = t
   );
   points.push(points[0]);
   return (
-    <group name={`Controsoffitto ${room.name}`}>
+    <group
+      name={`Controsoffitto ${room.name}`}
+      userData={{ [XRAY_TAG]: "ceiling" }}
+    >
       <mesh
         geometry={geometry}
         rotation={[-Math.PI / 2, 0, 0]}

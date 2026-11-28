@@ -30,6 +30,7 @@ import {
   MagnifyingGlassPlus,
   Pencil,
   Power,
+  Scan,
   PlusCircle,
   ThermometerHot,
   Wind,
@@ -57,6 +58,14 @@ import { DeviceMeshes } from "./DeviceMeshes";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
 import { SceneEffects } from "./SceneEffects";
+import { XrayController } from "./XrayController";
+import {
+  DEFAULT_SUN_SETTINGS,
+  SEASONS,
+  clockLabel,
+  sunCaption,
+  type SunSettings,
+} from "./sun";
 import { RoomLabelProjection } from "./RoomLabels";
 import { roomTonePalette } from "@/domain/room-tone";
 import { RoomCeiling3D } from "./RoomCeiling3D";
@@ -222,6 +231,13 @@ export default function Viewer3D({
   const [wallOpen, setWallOpen] = useState(false);
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [renderBusy, setRenderBusy] = useState(false);
+  const [renderProgress, setRenderProgress] = useState("");
+  const reducedMotion = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
   // I canali fanno parte del risultato: visibili subito, disattivabili.
   const [channelView, setChannelView] = useState(true);
   const [channelPanel, setChannelPanel] = useState(false);
@@ -238,6 +254,13 @@ export default function Viewer3D({
   const tour = useCustomerView((state) => state.tour);
   const explain = useCustomerView((state) => state.explain);
   const social = useCustomerView((state) => state.social);
+  const xray = useCustomerView((state) => state.xray);
+  const light = useCustomerView((state) => state.light);
+  // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
+  const setLight = (patch: Partial<SunSettings>) =>
+    useCustomerView.setState({
+      light: { ...(light ?? DEFAULT_SUN_SETTINGS), ...patch },
+    });
   // Nel video social l'impianto è sempre acceso, qualunque cosa arrivi dal PC.
   const systemOn = switchedOn || (readOnly && social);
   // Impianto spento: nessun flusso d'aria, in nessuna vista.
@@ -248,7 +271,8 @@ export default function Viewer3D({
     !p.airTerminals.length &&
     !p.hvacSystems.some((system) => system.indoorUnits.length);
   const comfort = readOnly && social && heatOnly ? "heat" : chosenComfort;
-  const comfortMode: ComfortMode | "off" = systemOn ? comfort : "off";
+  // In radiografia i flussi servono a leggere l'impianto anche a macchina spenta.
+  const comfortMode: ComfortMode | "off" = systemOn || xray ? comfort : "off";
   const tourIndex = useRef(0);
   const [transformChoice, setTransformChoice] = useState<{
     id?: string;
@@ -821,7 +845,15 @@ export default function Viewer3D({
             preview ? deviceCodes(sceneProject) : codes,
           ).filter((item) => !isolatedRoomId || item.kind !== "wall")
         : [],
-    [hybrid, planLayer, sceneProject, activeFloorId, codes, preview, isolatedRoomId],
+    [
+      hybrid,
+      planLayer,
+      sceneProject,
+      activeFloorId,
+      codes,
+      preview,
+      isolatedRoomId,
+    ],
   );
   const focusFrame = useMemo<SceneFrame>(() => {
     if (editFlexible && p && selectedDuct) {
@@ -972,6 +1004,7 @@ export default function Viewer3D({
   async function saveRender() {
     if (!p) return;
     setRenderBusy(true);
+    setRenderProgress("");
     try {
       const { renderProjectPanoramas } =
         await import("@/services/render3d/export");
@@ -979,6 +1012,8 @@ export default function Viewer3D({
         floorId: activeFloorId,
         roomId: isolatedRoomId,
         floorFinish,
+        onProgress: setRenderProgress,
+        sun: light,
       });
       const image = images.at(-1);
       if (!image) throw new Error("Nessun ambiente renderizzabile nel piano.");
@@ -998,6 +1033,7 @@ export default function Viewer3D({
       );
     } finally {
       setRenderBusy(false);
+      setRenderProgress("");
     }
   }
   const floorName = p?.floors.find((f) => f.id === activeFloorId)?.name ?? "";
@@ -1118,6 +1154,14 @@ export default function Viewer3D({
                     >
                       <Power size={16} aria-hidden="true" />
                       Impianto {systemOn ? "acceso" : "spento"}
+                    </button>
+                    <button
+                      aria-pressed={xray}
+                      title="Pareti e controsoffitti trasparenti: si vede l'impianto dentro la casa"
+                      onClick={() => useCustomerView.setState({ xray: !xray })}
+                    >
+                      <Scan size={16} aria-hidden="true" />
+                      Radiografia
                     </button>
                     <button
                       aria-pressed={loadMap}
@@ -1242,6 +1286,11 @@ export default function Viewer3D({
                       <Camera size={16} aria-hidden="true" />
                       {renderBusy ? "Generazione render…" : "Salva render"}
                     </button>
+                    {renderBusy && (
+                      <small className={styles.renderStatus} role="status">
+                        {renderProgress || "Preparazione render…"}
+                      </small>
+                    )}
                   </div>
                 </div>
               </details>
@@ -1330,6 +1379,62 @@ export default function Viewer3D({
                     <option value="oak">Rovere chiaro</option>
                     <option value="stone">Pietra chiara</option>
                   </select>
+                  <span className={styles.menuTitle}>Luce</span>
+                  <div className={styles.lightTools}>
+                    <button
+                      aria-pressed={light === null}
+                      title="Luce da studio, la stessa dei dossier"
+                      onClick={() => useCustomerView.setState({ light: null })}
+                    >
+                      Studio
+                    </button>
+                    {SEASONS.map((season) => (
+                      <button
+                        key={season.id}
+                        aria-pressed={light?.dayOfYear === season.dayOfYear}
+                        onClick={() =>
+                          setLight({ dayOfYear: season.dayOfYear })
+                        }
+                      >
+                        {season.label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className={styles.rangeRow}>
+                    <span>Ora</span>
+                    <input
+                      type="range"
+                      min={5}
+                      max={22}
+                      step={0.25}
+                      value={light?.hour ?? 12}
+                      aria-label="Ora del giorno"
+                      onChange={(e) =>
+                        setLight({ hour: Number(e.target.value) })
+                      }
+                    />
+                    <output>{clockLabel(light?.hour ?? 12)}</output>
+                  </label>
+                  <label className={styles.rangeRow}>
+                    <span>Nord</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={360}
+                      step={15}
+                      value={light?.northDeg ?? 0}
+                      aria-label="Rotazione del nord"
+                      onChange={(e) =>
+                        setLight({ northDeg: Number(e.target.value) })
+                      }
+                    />
+                    <output>{Math.round(light?.northDeg ?? 0)}°</output>
+                  </label>
+                  {light && (
+                    <small className={styles.sunReadout}>
+                      {sunCaption(light)} · ombre reali dalle aperture
+                    </small>
+                  )}
                 </div>
               </details>
               {!presentation && (
@@ -1758,6 +1863,7 @@ export default function Viewer3D({
                   rooms={rooms}
                   shadowKey={shadowKey}
                   printMode={printMode}
+                  sun={light}
                 />
                 <ArchitectureMeshes
                   walls={walls}
@@ -1802,18 +1908,18 @@ export default function Viewer3D({
                     selection={selection}
                     isolatedRoomId={isolatedRoomId}
                     onSelect={pickDevice}
-                    showHydronicPipes={channelView || systemOn}
+                    showHydronicPipes={channelView || systemOn || xray}
                     systemRunning={systemOn}
                     hideDuctedMachines={readOnly || presentation}
                     openGrilleIds={openGrilleIds}
                   />
                 )}
                 {sceneProject &&
-                  (channelView || editFlexible || !!selectedDuct) && (
+                  (channelView || editFlexible || !!selectedDuct || xray) && (
                     <DuctMeshes
                       project={sceneProject}
                       activeFloorId={activeFloorId}
-                      animated={systemOn}
+                      animated={systemOn || xray}
                       editable={!readOnly && !presentation}
                       flowMode={comfortMode === "heat" ? "heat" : "cool"}
                       onAddWaypoint={addDuctBend}
@@ -1862,9 +1968,13 @@ export default function Viewer3D({
                   <PlanAnnotations3D
                     items={annotations}
                     selectedId={selectedId}
-                    interactive={(!sketchActive || sketchTool === "select") && !readOnly}
+                    interactive={
+                      (!sketchActive || sketchTool === "select") && !readOnly
+                    }
                     onSelect={(target) =>
-                      target.kind === "device" ? pickDevice(target) : select(target)
+                      target.kind === "device"
+                        ? pickDevice(target)
+                        : select(target)
                     }
                   />
                 )}
@@ -1974,6 +2084,11 @@ export default function Viewer3D({
                   }
                 />
                 <SceneEffects enabled={walls.length < 150} ao={!readOnly} />
+                <XrayController
+                  active={xray}
+                  reducedMotion={reducedMotion}
+                  revision={activeFloorId}
+                />
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />
                 {readOnly && social && (
                   <SocialRecorder invite={socialPlan.invite} />

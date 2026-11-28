@@ -12,6 +12,8 @@ import {
   Path,
   Power,
   Presentation,
+  Scan,
+  Sun,
   Thermometer,
 } from "@phosphor-icons/react";
 import { projectSchema } from "@/schemas/project";
@@ -32,6 +34,13 @@ import {
   useCustomerView,
   type CustomerViewState,
 } from "./viewer3d/customer-view-state";
+import {
+  DEFAULT_SUN_SETTINGS,
+  SEASONS,
+  clockLabel,
+  sunCaption,
+  type SunSettings,
+} from "./viewer3d/sun";
 
 const Viewer3D = dynamic(() => import("./viewer3d/Viewer3D"), { ssr: false });
 export function CustomerView() {
@@ -41,17 +50,22 @@ export function CustomerView() {
   const [fullscreenError, setFullscreenError] = useState("");
   const [showStoves, setShowStoves] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  const [showLight, setShowLight] = useState(false);
   const view = useCustomerView();
   const link = useRef<BroadcastChannel | null>(null);
   // Cambio dalla TV: vale subito qui e viene comunicato al PC.
   const change = (next: Partial<CustomerViewState>) => {
     useCustomerView.setState(next);
-    const { systemOn, comfort, tour, explain } = useCustomerView.getState();
+    const { systemOn, comfort, tour, explain, xray, light } =
+      useCustomerView.getState();
     link.current?.postMessage({
       type: "view",
-      view: { systemOn, comfort, tour, explain },
+      view: { systemOn, comfort, tour, explain, xray, light },
     });
   };
+  // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
+  const setLight = (patch: Partial<SunSettings>) =>
+    change({ light: { ...(view.light ?? DEFAULT_SUN_SETTINGS), ...patch } });
   // Esc chiude la modalità social e riporta i comandi.
   useEffect(() => {
     if (!view.social) return;
@@ -274,6 +288,62 @@ export function CustomerView() {
       )}
       {project && !showStoves && !view.social && (
         <div className={styles.bottom}>
+          {showLight && (
+            <div
+              className={styles.lightBar}
+              role="group"
+              aria-label="Luce della scena"
+            >
+              <div className={styles.lightSeasons}>
+                <button
+                  type="button"
+                  aria-pressed={view.light === null}
+                  onClick={() => change({ light: null })}
+                >
+                  Studio
+                </button>
+                {SEASONS.map((season) => (
+                  <button
+                    key={season.id}
+                    type="button"
+                    aria-pressed={view.light?.dayOfYear === season.dayOfYear}
+                    onClick={() => setLight({ dayOfYear: season.dayOfYear })}
+                  >
+                    {season.label}
+                  </button>
+                ))}
+              </div>
+              <label className={styles.lightRange}>
+                <span>Ora</span>
+                <input
+                  type="range"
+                  min={5}
+                  max={22}
+                  step={0.25}
+                  value={view.light?.hour ?? 12}
+                  aria-label="Ora del giorno"
+                  onChange={(e) => setLight({ hour: Number(e.target.value) })}
+                />
+                <output>{clockLabel(view.light?.hour ?? 12)}</output>
+              </label>
+              <label className={styles.lightRange}>
+                <span>Nord</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={360}
+                  step={15}
+                  value={view.light?.northDeg ?? 0}
+                  aria-label="Rotazione del nord"
+                  onChange={(e) =>
+                    setLight({ northDeg: Number(e.target.value) })
+                  }
+                />
+                <output>{Math.round(view.light?.northDeg ?? 0)}°</output>
+              </label>
+              {view.light && <small>{sunCaption(view.light)}</small>}
+            </div>
+          )}
           <nav className={styles.controls} aria-label="Comandi presentazione">
             <button
               type="button"
@@ -282,6 +352,15 @@ export function CustomerView() {
             >
               <Power aria-hidden="true" />
               Impianto {view.systemOn ? "acceso" : "spento"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={view.xray}
+              title="Pareti e controsoffitti trasparenti: si vede l'impianto dentro la casa"
+              onClick={() => change({ xray: !view.xray })}
+            >
+              <Scan aria-hidden="true" />
+              Radiografia
             </button>
             <button
               type="button"
@@ -301,6 +380,14 @@ export function CustomerView() {
             >
               <Path aria-hidden="true" />
               {view.tour ? "Ferma tour" : "Tour del progetto"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={showLight}
+              onClick={() => setShowLight((value) => !value)}
+            >
+              <Sun aria-hidden="true" />
+              Luce
             </button>
             <button
               type="button"
@@ -334,9 +421,7 @@ export function CustomerView() {
             <span>
               {project.floors.find((floor) => floor.id === activeFloor)?.name}
             </span>
-            <span className={styles.credit}>
-              made by ivanbuonocore.dev
-            </span>
+            <span className={styles.credit}>made by ivanbuonocore.dev</span>
             <small>Finiture illustrative · modello di progetto</small>
           </footer>
         </div>

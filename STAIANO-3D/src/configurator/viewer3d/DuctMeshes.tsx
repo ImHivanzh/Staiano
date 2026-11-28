@@ -21,6 +21,7 @@ import {
   ductScenePaths,
   findDuctCollisions,
 } from "@/domain/ducted/collisions";
+import { XRAY_TAG } from "./xray";
 
 export function FlowParticles({
   points,
@@ -227,7 +228,7 @@ export function DuctMeshes({
     };
   }, [gl, connections.length, ducts.length, collisions.size]);
   return (
-    <group>
+    <group userData={{ [XRAY_TAG]: "system" }}>
       {connections.map(
         ({ id, terminalId, portIndex, diameterMm, points, fallbackPoint }) => (
           <group

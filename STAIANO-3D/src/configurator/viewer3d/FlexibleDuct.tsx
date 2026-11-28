@@ -12,6 +12,7 @@ import {
   flexibleDuctGeometry,
   flexibleFoilTexture,
 } from "./flexible-duct-geometry";
+import { XRAY_TAG } from "./xray";
 
 const foilHeight = flexibleFoilTexture();
 
@@ -113,7 +114,7 @@ export function FlexibleDuct({
         : "visible";
   });
   return shape ? (
-    <group>
+    <group userData={{ [XRAY_TAG]: "system" }}>
     <mesh geometry={shape.foil} castShadow receiveShadow>
       <meshStandardMaterial attach="material-0"
         color={color}
@@ -135,7 +136,7 @@ export function FlexibleDuct({
     </mesh>)}
     </group>
   ) : points.length > 1 ? (
-    <group>
+    <group userData={{ [XRAY_TAG]: "system" }}>
       <Line
         points={points.map((point) => [point.x, point.elevationM, point.y])}
         color="#bd3434"

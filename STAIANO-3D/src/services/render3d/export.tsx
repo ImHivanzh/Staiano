@@ -26,7 +26,9 @@ import { EquipmentOutline } from "@/configurator/viewer3d/EquipmentOutline";
 import { wallMachineTops } from "@/configurator/viewer3d/wall-equipment";
 import { sceneFrame } from "@/configurator/viewer3d/scene-layout";
 import type { GroundKind } from "@/configurator/viewer3d/site-geometry";
+import type { SunSettings } from "@/configurator/viewer3d/sun";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
+import { accumulateFrame, averageFrame, sampleOffsets } from "./accumulate";
 
 export type ProjectPanorama = {
   title: string;
@@ -37,20 +39,136 @@ export type ProjectPanorama = {
   width: number;
   height: number;
 };
+export type PanoramaQuality = "fast" | "photo";
 export type PanoramaOptions = PanoramaSelection & {
   floorFinish?: "oak" | "stone";
   /** Ambientazione del terreno: prato nella vista 3D, strada nei dossier. */
   ground?: GroundKind;
+  /** Sole da ora, stagione e nord; null (default) = luce da studio. */
+  sun?: SunSettings | null;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
+  /** "photo" accumula più campioni con jitter; "fast" è la cattura singola storica. */
+  quality?: PanoramaQuality;
+  /** Fotogrammi da mediare; ignorato con quality "fast". */
+  samples?: number;
+  width?: number;
+  height?: number;
 };
 export type { PanoramaSelection, PanoramaView } from "./panorama-views";
 
-const WIDTH = 1600;
-const HEIGHT = 900;
+export const PHOTO_WIDTH = 2560;
+export const PHOTO_HEIGHT = 1440;
+export const PHOTO_SAMPLES = 64;
+export const FAST_WIDTH = 1600;
+export const FAST_HEIGHT = 900;
+
+/** Oltre questa dimensione il costo di readPixels per campione non è più accettabile. */
+const MAX_PIXELS = 4096 * 2304;
+/** Tetto per i tre buffer in gioco (somma float, pixel letti, media). */
+const MAX_ACCUMULATION_BYTES = 400 * 1024 * 1024;
+
+type RenderSettings = {
+  quality: PanoramaQuality;
+  samples: number;
+  width: number;
+  height: number;
+};
+
+/** Le opzioni esplicite vincono, altrimenti il preset di qualità decide tutto. */
+function renderSettings(options: PanoramaOptions): RenderSettings {
+  const quality = options.quality ?? "photo";
+  const preset =
+    quality === "fast"
+      ? { width: FAST_WIDTH, height: FAST_HEIGHT, samples: 1 }
+      : { width: PHOTO_WIDTH, height: PHOTO_HEIGHT, samples: PHOTO_SAMPLES };
+  return {
+    quality,
+    width: Math.max(1, Math.floor(options.width ?? preset.width)),
+    height: Math.max(1, Math.floor(options.height ?? preset.height)),
+    samples: Math.max(1, Math.floor(options.samples ?? preset.samples)),
+  };
+}
+
 const noSelection = () => undefined;
 const abortError = () =>
   new DOMException("Esportazione render annullata.", "AbortError");
+
+/** Scarto massimo fra due matrici di camera per considerarla ferma. */
+function matrixDelta(a: THREE.Matrix4, b: THREE.Matrix4): number {
+  let delta = 0;
+  for (let index = 0; index < 16; index++)
+    delta = Math.max(delta, Math.abs(a.elements[index] - b.elements[index]));
+  return delta;
+}
+
+type Accumulation = {
+  width: number;
+  height: number;
+  sum: Float32Array;
+  offsets: Float32Array;
+  index: number;
+  pixels: Uint8Array;
+};
+
+function beginAccumulation(
+  width: number,
+  height: number,
+  samples: number,
+): Accumulation {
+  if (width < 1 || height < 1)
+    throw new Error("Dimensione del canvas 3D non valida per il render.");
+  if (width * height > MAX_PIXELS)
+    throw new Error(
+      `Risoluzione render troppo alta (${width}×${height}): il massimo è 4096×2304.`,
+    );
+  if (width * height * 16 > MAX_ACCUMULATION_BYTES)
+    throw new Error(
+      "Memoria insufficiente per accumulare i campioni del render 3D.",
+    );
+  return {
+    width,
+    height,
+    sum: new Float32Array(width * height * 4),
+    offsets: sampleOffsets(samples),
+    index: 0,
+    pixels: new Uint8Array(width * height * 4),
+  };
+}
+
+/** Solo JPEG: il PDF lo incorpora come DCTDecode, senza ricodifica. */
+async function encodeJpeg(
+  rgba: Uint8ClampedArray<ArrayBuffer>,
+  width: number,
+  height: number,
+): Promise<Uint8Array> {
+  const image = new ImageData(rgba, width, height);
+  if (typeof OffscreenCanvas !== "undefined") {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d");
+    if (!context)
+      throw new Error("Il dispositivo non riesce a esportare un render JPEG.");
+    context.putImageData(image, 0, 0);
+    const blob = await canvas.convertToBlob({
+      type: "image/jpeg",
+      quality: 0.95,
+    });
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context)
+    throw new Error("Il dispositivo non riesce a esportare un render JPEG.");
+  context.putImageData(image, 0, 0);
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.95),
+  );
+  if (!blob)
+    throw new Error("Il dispositivo non riesce a esportare un render JPEG.");
+  return new Uint8Array(await blob.arrayBuffer());
+}
 
 export class RenderBoundary extends Component<
   { children: React.ReactNode; onError: (error: Error) => void },
@@ -71,16 +189,25 @@ export class RenderBoundary extends Component<
 /** Runs after the shared postprocessing pass, then captures the actual GPU buffer. */
 function Capture({
   ready,
+  quality,
+  samples,
   onCapture,
+  onSample,
   onError,
 }: {
   ready: boolean;
-  onCapture: (bytes: Uint8Array) => void;
+  quality: PanoramaQuality;
+  samples: number;
+  onCapture: (bytes: Uint8Array, width: number, height: number) => void;
+  onSample?: (done: number, total: number) => void;
   onError: (error: Error) => void;
 }) {
   const frames = useRef(0);
   const started = useRef<number | null>(null);
   const completed = useRef(false);
+  const stableFrames = useRef(0);
+  const lastMatrix = useRef(new THREE.Matrix4());
+  const accumulation = useRef<Accumulation | null>(null);
   const { gl } = useThree();
   useEffect(() => {
     const lost = () =>
@@ -90,7 +217,7 @@ function Capture({
     gl.domElement.addEventListener("webglcontextlost", lost);
     return () => gl.domElement.removeEventListener("webglcontextlost", lost);
   }, [gl, onError]);
-  useFrame(({ gl, scene }) => {
+  useFrame(({ gl, scene, camera }) => {
     if (completed.current || !ready) return;
     started.current ??= performance.now();
     frames.current++;
@@ -114,18 +241,108 @@ function Capture({
           }
     });
     if (!texturesReady) return;
-    completed.current = true;
-    try {
-      const data = gl.domElement.toDataURL("image/jpeg", 0.91);
-      if (!data.startsWith("data:image/jpeg;base64,"))
-        throw new Error(
-          "Il dispositivo non riesce a esportare un render JPEG.",
+    if (quality === "fast") {
+      completed.current = true;
+      try {
+        const data = gl.domElement.toDataURL("image/jpeg", 0.91);
+        if (!data.startsWith("data:image/jpeg;base64,"))
+          throw new Error(
+            "Il dispositivo non riesce a esportare un render JPEG.",
+          );
+        const binary = atob(data.slice(data.indexOf(",") + 1));
+        onCapture(
+          Uint8Array.from(binary, (character) => character.charCodeAt(0)),
+          gl.domElement.width,
+          gl.domElement.height,
         );
-      const binary = atob(data.slice(data.indexOf(",") + 1));
-      onCapture(
-        Uint8Array.from(binary, (character) => character.charCodeAt(0)),
+      } catch (error) {
+        onError(
+          error instanceof Error
+            ? error
+            : new Error("Cattura render 3D non riuscita."),
+        );
+      }
+      return;
+    }
+    // Lo smorzamento di OrbitControls muove la camera per qualche fotogramma
+    // dopo l'inquadratura: un campione preso in movimento non si sovrappone.
+    const delta = matrixDelta(camera.matrixWorld, lastMatrix.current);
+    lastMatrix.current.copy(camera.matrixWorld);
+    if (delta > 1e-6) {
+      stableFrames.current = 0;
+      return;
+    }
+    if (++stableFrames.current < 3) return;
+    try {
+      const width = gl.domElement.width;
+      const height = gl.domElement.height;
+      const pending = accumulation.current;
+      if (!pending) {
+        const next = beginAccumulation(width, height, samples);
+        accumulation.current = next;
+        // Il primo campione deve essere disegnato: qui i pixel appartengono
+        // ancora all'inquadratura senza jitter.
+        camera.setViewOffset(
+          width,
+          height,
+          next.offsets[0],
+          next.offsets[1],
+          width,
+          height,
+        );
+        return;
+      }
+      if (pending.width !== width || pending.height !== height)
+        throw new Error(
+          "La dimensione del canvas 3D è cambiata durante il render.",
+        );
+      const context = gl.getContext();
+      context.readPixels(
+        0,
+        0,
+        pending.width,
+        pending.height,
+        context.RGBA,
+        context.UNSIGNED_BYTE,
+        pending.pixels,
+      );
+      accumulateFrame(
+        pending.sum,
+        pending.pixels,
+        pending.width,
+        pending.height,
+        true,
+      );
+      pending.index++;
+      onSample?.(pending.index, samples);
+      if (pending.index < samples) {
+        const next = pending.index * 2;
+        camera.setViewOffset(
+          pending.width,
+          pending.height,
+          pending.offsets[next],
+          pending.offsets[next + 1],
+          pending.width,
+          pending.height,
+        );
+        return;
+      }
+      completed.current = true;
+      camera.clearViewOffset();
+      accumulation.current = null;
+      const rgba = averageFrame(pending.sum, samples);
+      void encodeJpeg(rgba, pending.width, pending.height).then(
+        (bytes) => onCapture(bytes, pending.width, pending.height),
+        (error: unknown) =>
+          onError(
+            error instanceof Error
+              ? error
+              : new Error("Cattura render 3D non riuscita."),
+          ),
       );
     } catch (error) {
+      completed.current = true;
+      camera.clearViewOffset();
       onError(
         error instanceof Error
           ? error
@@ -142,7 +359,11 @@ function PanoramaScene({
   room,
   floorFinish,
   ground,
+  sun,
+  quality,
+  samples,
   onCapture,
+  onSample,
   onError,
 }: {
   project: Project;
@@ -150,7 +371,11 @@ function PanoramaScene({
   room?: Room;
   floorFinish?: "oak" | "stone";
   ground?: GroundKind;
-  onCapture: (bytes: Uint8Array) => void;
+  sun?: SunSettings | null;
+  quality: PanoramaQuality;
+  samples: number;
+  onCapture: (bytes: Uint8Array, width: number, height: number) => void;
+  onSample?: (done: number, total: number) => void;
   onError: (error: Error) => void;
 }) {
   const rooms = project.rooms.filter(
@@ -211,6 +436,7 @@ function PanoramaScene({
           rooms={rooms}
           shadowKey={`${[...cutWallIds].sort().join(",")}|${materialsReady ? "pronto" : "carica"}`}
           ground={ground}
+          sun={sun}
         />
         <ArchitectureMeshes
           walls={walls}
@@ -274,10 +500,13 @@ function PanoramaScene({
           cutaway
           onCutWalls={setCutWallIds}
         />
-        <SceneEffects enabled={walls.length < 150} />
+        <SceneEffects enabled={walls.length < 150} interactive={false} />
         <Capture
           ready={materialsReady}
+          quality={quality}
+          samples={samples}
           onCapture={onCapture}
+          onSample={onSample}
           onError={onError}
         />
       </Suspense>
@@ -285,12 +514,16 @@ function PanoramaScene({
   );
 }
 
+type RenderedView = { bytes: Uint8Array; width: number; height: number };
+
 async function renderView(
   project: Project,
   floorId: string,
   room: Room | undefined,
   options: PanoramaOptions,
-): Promise<Uint8Array> {
+  settings: RenderSettings,
+  onSample?: (done: number, total: number) => void,
+): Promise<RenderedView> {
   options.signal?.throwIfAborted();
   const container = document.createElement("div");
   container.dataset.staianoRenderExport = "true";
@@ -298,8 +531,8 @@ async function renderView(
     position: "fixed",
     left: "-10000px",
     top: "0",
-    width: `${WIDTH}px`,
-    height: `${HEIGHT}px`,
+    width: `${settings.width}px`,
+    height: `${settings.height}px`,
     pointerEvents: "none",
     overflow: "hidden",
   });
@@ -308,12 +541,12 @@ async function renderView(
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let abortListener: (() => void) | undefined;
   try {
-    return await new Promise<Uint8Array>((resolve, reject) => {
+    return await new Promise<RenderedView>((resolve, reject) => {
       let settled = false;
-      const succeed = (bytes: Uint8Array) => {
+      const succeed = (bytes: Uint8Array, width: number, height: number) => {
         if (!settled) {
           settled = true;
-          resolve(bytes);
+          resolve({ bytes, width, height });
         }
       };
       const fail = (error: Error) => {
@@ -328,6 +561,10 @@ async function renderView(
         abortListener();
         return;
       }
+      const budget =
+        settings.quality === "fast"
+          ? 30000
+          : Math.min(180000, Math.max(30000, settings.samples * 900));
       timeout = setTimeout(
         () =>
           fail(
@@ -335,7 +572,7 @@ async function renderView(
               "Render 3D non disponibile o troppo lento. Verifica la vista 3D e riprova: il dossier richiede il render.",
             ),
           ),
-        30000,
+        budget,
       );
       root.render(
         <RenderBoundary onError={fail}>
@@ -345,7 +582,11 @@ async function renderView(
             room={room}
             floorFinish={options.floorFinish ?? project.floorFinish ?? "oak"}
             ground={options.ground}
+            sun={options.sun}
+            quality={settings.quality}
+            samples={settings.samples}
             onCapture={succeed}
+            onSample={onSample}
             onError={fail}
           />
         </RenderBoundary>,
@@ -370,21 +611,39 @@ export async function renderProjectPanoramas(
   if (typeof document === "undefined")
     throw new Error("I render 3D richiedono un browser con WebGL.");
   options.signal?.throwIfAborted();
+  const settings = renderSettings(options);
   const snapshot = structuredClone(project);
   const views = projectPanoramaViews(snapshot, options);
   const images: ProjectPanorama[] = [];
   for (const [index, view] of views.entries()) {
     options.signal?.throwIfAborted();
-    options.onProgress?.(`Render ${index + 1}/${views.length}: ${view.title}`);
-    const bytes = await renderView(snapshot, view.floorId, view.room, options);
+    const prefix = `Render ${index + 1}/${views.length}: ${view.title}`;
+    options.onProgress?.(prefix);
+    const onSample =
+      options.onProgress && settings.samples > 1
+        ? (done: number, total: number) => {
+            if (done % 8 !== 0 && done < total) return;
+            options.onProgress?.(`${prefix} — campione ${done}/${total}`);
+          }
+        : undefined;
+    const rendered = await renderView(
+      snapshot,
+      view.floorId,
+      view.room,
+      // Il sole serve alla panoramica; dentro un ambiente la luce da studio
+      // resta uniforme e leggibile su apparecchi e quote.
+      { ...options, sun: view.room ? null : options.sun },
+      settings,
+      onSample,
+    );
     images.push({
       title: view.title,
       floorId: view.floorId,
       ...(view.room ? { roomId: view.room.id } : {}),
-      bytes,
+      bytes: rendered.bytes,
       mimeType: "image/jpeg",
-      width: WIDTH,
-      height: HEIGHT,
+      width: rendered.width,
+      height: rendered.height,
     });
   }
   return images;

@@ -22,6 +22,7 @@ import { useSurfaceMaterials } from "./use-surface-materials";
 import { drywallGeometries } from "@/domain/geometry/drywall";
 import { drywallSides } from "@/domain/geometry/drywall-sides";
 import { doorThresholdGeometry } from "./door-threshold-geometry";
+import { XRAY_TAG } from "./xray";
 
 export type ArchitectureMeshesProps = {
   walls: readonly Wall[];
@@ -724,7 +725,7 @@ export function ArchitectureMeshes({
         const hollows = hollowsByWall.get(wall.id) ?? [];
         const sketchupGroup = {
           name: `Muro ${wallIndex + 1}`,
-          userData: { sketchupGroup: true },
+          userData: { sketchupGroup: true, [XRAY_TAG]: "wall" },
         };
         const wallLength = distance(wall.start, wall.end);
         const tangent =

@@ -21,6 +21,7 @@ import { casingPanels, isCasing, pillarSpanM } from "@/domain/geometry/pillars";
 import { plenumMaterial } from "@/domain/ducted/plenum-material";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
+import { XRAY_TAG } from "./xray";
 
 function AttachedPlenumShell({ plenum, ports, green, selected, inlet }: {
   plenum: Plenum;
@@ -381,7 +382,7 @@ export function SystemMeshes({
     };
   }, [gl, plenumCount]);
   return (
-    <group>
+    <group userData={{ [XRAY_TAG]: "system" }}>
       {(project.pillars ?? [])
         .filter((c) => c.floorId === activeFloorId && isCasing(c))
         .map((c) => {

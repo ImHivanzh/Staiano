@@ -7,6 +7,7 @@ import type { Room } from "@/schemas/project";
 import { SiteContext } from "./SiteContext";
 import { HORIZON_COLOR, SkyDome } from "./SkyDome";
 import type { GroundKind } from "./site-geometry";
+import { skyColors, solarPosition, sunLight, type SunSettings } from "./sun";
 
 /** A local studio environment: no remote HDRI or runtime network dependency. */
 export function SceneLighting({
@@ -15,6 +16,7 @@ export function SceneLighting({
   rooms,
   printMode = false,
   ground = "garden",
+  sun = null,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -22,10 +24,50 @@ export function SceneLighting({
   rooms: readonly Room[];
   printMode?: boolean;
   ground?: GroundKind;
+  /** Sole da ora e stagione; null (default) = luce studio fissa. */
+  sun?: SunSettings | null;
 }) {
   const x = (frame.minX + frame.maxX) / 2,
     z = (frame.minZ + frame.maxZ) / 2;
   const span = Math.max(6, frame.maxX - frame.minX, frame.maxZ - frame.minZ);
+  const sunHour = sun?.hour,
+    sunDay = sun?.dayOfYear,
+    sunLatitude = sun?.latitude,
+    sunNorth = sun?.northDeg;
+  const solar = useMemo(() => {
+    if (
+      sunHour == null ||
+      sunDay == null ||
+      sunLatitude == null ||
+      sunNorth == null
+    )
+      return null;
+    const settings: SunSettings = {
+      hour: sunHour,
+      dayOfYear: sunDay,
+      latitude: sunLatitude,
+      northDeg: sunNorth,
+    };
+    const { direction } = solarPosition(settings);
+    const { color, intensity, elevationDeg } = sunLight(settings);
+    return {
+      direction,
+      color,
+      intensity,
+      sky: skyColors(elevationDeg),
+      daylight: Math.min(1, Math.max(0, elevationDeg / 45)),
+    };
+  }, [sunHour, sunDay, sunLatitude, sunNorth]);
+  const sunOffset: [number, number, number] | null = solar
+    ? [
+        solar.direction[0] * span * 1.2,
+        Math.max(
+          solar.direction[1] * span * 1.2,
+          span * 0.15 + frame.height * 0.4,
+        ),
+        solar.direction[2] * span * 1.2,
+      ]
+    : null;
   const target = useMemo(() => {
     const object = new THREE.Object3D();
     object.position.set(x, 0, z);
@@ -49,23 +91,40 @@ export function SceneLighting({
   );
   return (
     <>
-      <color attach="background" args={[HORIZON_COLOR]} />
-      <fog attach="fog" args={[HORIZON_COLOR, span * 3, span * 16]} />
+      <color
+        attach="background"
+        args={[solar ? solar.sky.horizon : HORIZON_COLOR]}
+      />
+      <fog
+        attach="fog"
+        args={[solar ? solar.sky.horizon : HORIZON_COLOR, span * 3, span * 16]}
+      />
       {!printMode && (
         <SkyDome
           center={[x, 0, z]}
           radius={span * 12}
-          sun={[-0.8 * span, 0.9 * span + frame.height, -0.6 * span]}
+          sun={
+            sunOffset ?? [-0.8 * span, 0.9 * span + frame.height, -0.6 * span]
+          }
+          colors={solar?.sky}
         />
       )}
-      <hemisphereLight color="#dcebff" groundColor="#8f8a6c" intensity={1.0} />
-      <ambientLight intensity={0.12} />
+      <hemisphereLight
+        color="#dcebff"
+        groundColor={ground === "paved" ? "#9aa0a6" : "#8f8a6c"}
+        intensity={solar ? 0.45 + 0.55 * solar.daylight : 1.0}
+      />
+      <ambientLight intensity={solar ? 0.1 + 0.02 * solar.daylight : 0.12} />
       <primitive object={target} />
       <directionalLight
         target={target}
-        position={[x - span * 0.8, span * 0.9 + frame.height, z - span * 0.6]}
-        intensity={3.2}
-        color="#fff2dc"
+        position={
+          sunOffset
+            ? [x + sunOffset[0], sunOffset[1], z + sunOffset[2]]
+            : [x - span * 0.8, span * 0.9 + frame.height, z - span * 0.6]
+        }
+        intensity={solar?.intensity ?? 3.2}
+        color={solar?.color ?? "#fff2dc"}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-span * 0.85}
@@ -78,7 +137,11 @@ export function SceneLighting({
         shadow-bias={-0.0001}
         shadow-radius={3}
       />
-      <Environment resolution={128} frames={1} environmentIntensity={0.65}>
+      <Environment
+        resolution={128}
+        frames={1}
+        environmentIntensity={solar ? 0.25 + 0.4 * solar.daylight : 0.65}
+      >
         <color attach="background" args={["#b8b3aa"]} />
         <Lightformer
           form="rect"

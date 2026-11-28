@@ -133,7 +133,7 @@ test("novice places a verified tubular radiator on the plan and saves a GPU JPG"
     await image.decode();
     return { width: image.naturalWidth, height: image.naturalHeight };
   }, bytes.toString("base64"));
-  expect(dimensions).toEqual({ width: 1600, height: 900 });
+  expect(dimensions).toEqual({ width: 2560, height: 1440 });
   await page.reload();
   await expect(page.getByTestId("radiator-2d")).toHaveCount(1);
   const restored = await exportProject(
