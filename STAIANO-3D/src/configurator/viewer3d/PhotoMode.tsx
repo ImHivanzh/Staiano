@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { withPathScene } from "@/services/render3d/path-scene";
+import { createDenoiseQuad } from "@/services/render3d/photo-denoise";
 
 /**
  * F4 in stile D5: il path tracer accumula campioni sul canvas che l'operatore
@@ -18,6 +19,9 @@ type Tracer = {
   renderDelay: number;
   fadeDuration: number;
   minSamples: number;
+  renderToCanvas: boolean;
+  target: { texture: THREE.Texture };
+  tiles: THREE.Vector2;
 };
 
 /** three ≥ 0.183 vuole la camera in compileAsync, il pathtracer la omette. */
@@ -44,6 +48,7 @@ export function PhotoMode({
 }) {
   const { gl, scene, camera, invalidate } = useThree();
   const tracer = useRef<Tracer | null>(null);
+  const quad = useRef<ReturnType<typeof createDenoiseQuad> | null>(null);
   const builtKey = useRef("");
   const ready = useRef(false);
   const frozen = useRef(false);
@@ -64,6 +69,8 @@ export function PhotoMode({
           instance.renderDelay = 0;
           instance.fadeDuration = 0;
           instance.minSamples = 1;
+          // Il denoiser disegna lui il risultato: niente blit del rumore.
+          instance.renderToCanvas = false;
           withPathScene(scene, () => instance.setScene(scene, camera));
           builtKey.current = sceneKey;
           tracer.current = instance;
@@ -92,6 +99,18 @@ export function PhotoMode({
     const instance = tracer.current;
     if (!active || !ready.current || !instance || frozen.current) return;
     instance.renderSample();
+    if (!quad.current) quad.current = createDenoiseQuad();
+    const material = quad.current.material as THREE.ShaderMaterial;
+    material.uniforms.map.value = instance.target.texture;
+    material.uniforms.invResolution.value.set(
+      1 / gl.domElement.width,
+      1 / gl.domElement.height,
+    );
+    const previous = gl.autoClear;
+    gl.autoClear = false;
+    gl.setRenderTarget(null);
+    quad.current.render(gl);
+    gl.autoClear = previous;
     const complete = instance.samples >= target;
     if (complete) frozen.current = true;
     onSamples?.(instance.samples, complete);
@@ -99,4 +118,3 @@ export function PhotoMode({
   }, 2);
   return null;
 }
-

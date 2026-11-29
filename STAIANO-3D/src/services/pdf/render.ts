@@ -1055,15 +1055,24 @@ export async function renderDossierPdf(
       );
       const tbX = 1190.55 - 56 - 180,
         tbY = 756;
-      // Intestazione da studio tecnico: il marchio sul foglio, non solo nel PDF.
+      // Intestazione da studio tecnico subito sotto il cartiglio, senza toccare
+      // il piè di pagina del dossier.
       if (options.logoSvg) {
-        drawBrandLogo(page, options.logoSvg, 56, 16, 26);
-        tracked("STUDIO TECNICO STAIANO", 92, 36, 6.2, bold, navy, 1.2);
+        drawBrandLogo(page, options.logoSvg, tbX, tbY - 26, 16);
+        tracked(
+          "STUDIO TECNICO STAIANO",
+          tbX + 20,
+          tbY - 18,
+          5.6,
+          bold,
+          navy,
+          1,
+        );
         txt(
           "Impianti termoidraulici e climatizzazione",
-          92,
-          24,
-          7.2,
+          tbX + 20,
+          tbY - 27,
+          6.6,
           font,
           muted,
         );
