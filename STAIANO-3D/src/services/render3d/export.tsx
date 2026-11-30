@@ -437,6 +437,7 @@ function PanoramaScene({
           isolatedRoomId={room?.id}
           onSelect={noSelection}
           ghostBeams
+          realistic
         />
         {/* Canali e flessibili fanno parte del dettaglio d'ambiente. */}
         <DuctMeshes
@@ -445,6 +446,7 @@ function PanoramaScene({
           roomId={room?.id}
           editable={false}
           flowMode={flowMode}
+          realistic
         />
         {/* Il path tracer non gestisce gli shader dei flussi né i contorni:
             meglio niente sovrapposizioni finte che macchie nere. */}

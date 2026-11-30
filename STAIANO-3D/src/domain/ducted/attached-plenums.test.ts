@@ -9,6 +9,9 @@ import {
 } from "./graphic-installation";
 import {
   addTerminalPlenum,
+  attachDirectTerminal,
+  detachDirectTerminal,
+  directPlenumTerminal,
   insertPlenum,
   connectPlenum,
   syncAttachedPlenums,
@@ -64,6 +67,67 @@ function fixture(mounting: "ceiling" | "wall" = "ceiling") {
   p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
   return connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
 }
+
+it("applica una bocchetta direttamente al plenum macchina, senza flessibile", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const machine = p.hvacSystems[0].indoorUnits[0];
+  const plenum = p.plenums.find(
+    (pl) =>
+      pl.systemId === p.hvacSystems[0].id &&
+      pl.use === "supply" &&
+      (pl.attachmentId === undefined || pl.attachmentId === machine.id),
+  )!;
+  const terminal = p.airTerminals[0];
+  expect(terminal.roomId).toBe(plenum.roomId);
+  p = attachDirectTerminal(p, plenum.id, terminal.id);
+  expect(projectSchema.safeParse(p).success).toBe(true);
+  const attached = p.plenums.find((pl) => pl.id === plenum.id)!;
+  expect(attached.directTerminalId).toBe(terminal.id);
+  expect(directPlenumTerminal(p, attached)?.id).toBe(terminal.id);
+  expect(p.airTerminals.find((t) => t.id === terminal.id)!.plenumId).toBe(
+    plenum.id,
+  );
+  expect(p.ducts?.some((d) => d.terminalId === terminal.id)).toBe(false);
+  expect(terminalPlenum(p, p.airTerminals[0])?.id).toBe(plenum.id);
+  const placed = p.airTerminals.find((t) => t.id === terminal.id)!;
+  expect(placed.position.x).toBeCloseTo(attached.position.x, 5);
+  expect(placed.position.y).toBeCloseTo(attached.position.y, 5);
+  expect(placed.elevationM).toBeLessThan(attached.elevationM!);
+  // La macchina si sposta: corpo e bocchetta restano solidali.
+  const moved = {
+    ...p,
+    hvacSystems: p.hvacSystems.map((s) => ({
+      ...s,
+      indoorUnits: s.indoorUnits.map((u) =>
+        u.id === machine.id
+          ? { ...u, position: { x: u.position.x + 1, y: u.position.y + 0.5 } }
+          : u,
+      ),
+    })),
+  };
+  const synced = syncAttachedPlenums(moved, p);
+  expect(projectSchema.safeParse(synced).success).toBe(true);
+  const movedPlenum = synced.plenums.find((pl) => pl.id === plenum.id)!;
+  const movedTerminal = synced.airTerminals.find(
+    (t) => t.id === terminal.id,
+  )!;
+  expect(movedPlenum.position.x).toBeCloseTo(attached.position.x + 1, 5);
+  expect(movedPlenum.position.y).toBeCloseTo(attached.position.y + 0.5, 5);
+  expect(movedTerminal.position.x).toBeCloseTo(movedPlenum.position.x, 5);
+  expect(movedTerminal.position.y).toBeCloseTo(movedPlenum.position.y, 5);
+  expect(synced.ducts?.some((d) => d.terminalId === terminal.id)).toBe(false);
+  p = synced;
+  // Staccandola resta dov'è: nessun flessibile ricreato.
+  p = detachDirectTerminal(p, plenum.id);
+  expect(p.plenums.find((pl) => pl.id === plenum.id)!.directTerminalId).toBe(
+    null,
+  );
+  expect(p.airTerminals.find((t) => t.id === terminal.id)!.plenumId).toBeNull();
+  expect(p.ducts?.some((d) => d.terminalId === terminal.id)).toBe(false);
+});
 
 it("retains machine geometry and saved hoses when the historic attachment is null", () => {
   let p = guidedProjectFixture();

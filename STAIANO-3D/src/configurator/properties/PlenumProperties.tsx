@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import type { Project } from "@/schemas/project";
 import { PlenumSketch, type PlenumPortSide } from "./SectionSketches";
 import { useProjectStore } from "@/stores/project-store";
@@ -7,14 +8,18 @@ import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import {
+  attachDirectTerminal,
+  detachDirectTerminal,
   modulePlenums,
   plenumConnectionSide,
 } from "@/domain/ducted/attached-plenums";
+import { linearRunMembers } from "@/domain/air-terminals/linear-run";
 import {
   cataloguePlenumFitIssue,
   terminalPlenumConnections,
 } from "@/domain/air-terminals/commercial-bom";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
+import { calculatePlenum } from "@/domain/ducted/plenum";
 import {
   defaultPlenumMaterial,
   plenumMaterial,
@@ -33,6 +38,9 @@ export function PlenumProperties({
   const terminal = project.airTerminals.find(
     (t) => t.id === plenum.attachmentId,
   );
+  const directTerminal = plenum.directTerminalId
+    ? project.airTerminals.find((t) => t.id === plenum.directTerminalId)
+    : undefined;
   // Punto composto: la direzione degli stacchi è del corpo intero, non del
   // singolo modulo toccato. Vale per i plenums di tutti i suoi moduli.
   const modulePlenumIds = new Set(
@@ -60,12 +68,62 @@ export function PlenumProperties({
     project.hvacSystems.some((s) =>
       s.indoorUnits.some((u) => u.id === plenum.attachmentId),
     );
+  // Bocchette che possono entrare direttamente nel corpo del plenum: stesso
+  // impianto, piano, stanza e lato, libere da un altro plenum.
+  const directEligible = machineAttached
+    ? project.airTerminals.filter(
+        (item) =>
+          item.systemId === plenum.systemId &&
+          item.floorId === plenum.floorId &&
+          item.roomId === plenum.roomId &&
+          item.use === plenum.use &&
+          (item.id === plenum.directTerminalId ||
+            (!item.locked &&
+              !item.plenumId &&
+              linearRunMembers(project, item).length === 1 &&
+              !project.plenums.some(
+                (other) =>
+                  other.attachmentId === item.id ||
+                  other.directTerminalId === item.id,
+              ))),
+      )
+    : [];
   // Lo stacco è un dato del corpo: se manca, si parte dalla scheda di catalogo.
   // I valori storici senza geometria propria ricadono sul lato posteriore.
   const machineGeometry = terminal
     ? null
     : placedPlenumGeometry(project, plenum);
   const machinePorts = machineGeometry?.ports ?? [];
+  // Un terminale può avere più stacchi (es. diffusore lineare): l'ordine si
+  // sceglie per terminale, non per singolo collare. Il calcolo include anche
+  // gli stacchi non ancora verificati, così l'ordine resta modificabile.
+  const orderedPortTerminals = useMemo(() => {
+    if (!machineAttached || !plenum.systemId) return [];
+    const branches = calculatePlenum(
+      project,
+      plenum.systemId,
+      plenum.use,
+    ).branches;
+    return [
+      ...new Set(
+        branches
+          .map((branch) => branch.terminalIds[0])
+          .filter((value): value is string => !!value),
+      ),
+    ];
+  }, [machineAttached, plenum.systemId, plenum.use, project]);
+  const movePort = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= orderedPortTerminals.length) return;
+    const next = [...orderedPortTerminals];
+    [next[index], next[target]] = [next[target], next[index]];
+    commit((p) => ({
+      ...p,
+      plenums: p.plenums.map((item) =>
+        item.id === id ? { ...item, portOrder: next } : item,
+      ),
+    }));
+  };
   const portCount = Math.max(1, plenum.portCount ?? 1, machinePorts.length);
   // Uno stacco solo, per tutti: il lato è unico per il corpo.
   const sideOf = (index: number): PlenumPortSide => {
@@ -158,11 +216,13 @@ export function PlenumProperties({
         <div className="testo-elemento">
           <h3>Plenum {plenum.use === "return" ? "di ripresa" : "di mandata"}</h3>
           <p>
-            {terminal
-              ? `Collegato alla bocchetta ${codes.get(terminal.id) ?? "elemento"}. Agganciato: segue la bocchetta quando la sposti o la ruoti.`
-              : machineAttached
-                ? `Collegato alla macchina ${codes.get(plenum.attachmentId!) ?? "elemento"}. Elemento autonomo: spostalo e ruotalo in pianta o in 3D.`
-                : "Plenum libero: usa Collega e seleziona una bocchetta o una macchina."}
+            {directTerminal
+              ? `Bocchetta ${codes.get(directTerminal.id) ?? "elemento"} applicata direttamente al corpo: nessun flessibile. La bocchetta segue il plenum quando lo sposti o lo ruoti.`
+              : terminal
+                ? `Collegato alla bocchetta ${codes.get(terminal.id) ?? "elemento"}. Agganciato: segue la bocchetta quando la sposti o la ruoti.`
+                : machineAttached
+                  ? `Collegato alla macchina ${codes.get(plenum.attachmentId!) ?? "elemento"}. Elemento autonomo: spostalo e ruotalo in pianta o in 3D.`
+                  : "Plenum libero: usa Collega e seleziona una bocchetta o una macchina."}
           </p>
           <p className="nota">
             Modificare quote o facce degli stacchi dichiara un plenum su misura.
@@ -187,6 +247,19 @@ export function PlenumProperties({
               Apri la bocchetta {codes.get(terminal.id) ?? ""}
             </button>
           )}
+          {directTerminal && (
+            <button
+              type="button"
+              className="bottone chiara"
+              onClick={() =>
+                useProjectStore
+                  .getState()
+                  .select({ kind: "device", id: directTerminal.id })
+              }
+            >
+              Apri la bocchetta {codes.get(directTerminal.id) ?? ""}
+            </button>
+          )}
         </div>
         <div className="anteprima-schema">
           <PlenumSketch
@@ -201,6 +274,96 @@ export function PlenumProperties({
           </p>
         </div>
       </div>
+      {machineAttached && (
+        <section className="gruppo-campi">
+          <h4>Bocchetta diretta</h4>
+          <label className="campo campo-largo">
+            <span>Bocchetta applicata al corpo (senza flessibile)</span>
+            <select
+              value={plenum.directTerminalId ?? ""}
+              disabled={plenum.locked}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                const state = useProjectStore.getState();
+                state.beginBusy(
+                  value ? "Bocchetta sul plenum…" : "Distacco bocchetta…",
+                );
+                try {
+                  commit((p) =>
+                    value
+                      ? attachDirectTerminal(p, id, value)
+                      : detachDirectTerminal(p, id),
+                  );
+                } finally {
+                  state.endBusy();
+                }
+              }}
+            >
+              <option value="">Nessuna · flessibile</option>
+              {directEligible.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {codes.get(item.id)} · {item.family}
+                </option>
+              ))}
+            </select>
+            <small>
+              La bocchetta si monta sul corpo del plenum: nessun flessibile e
+              nessun tratto di canale. Si sposta e ruota con il plenum, che
+              resta agganciato alla macchina.
+            </small>
+          </label>
+          {plenum.directTerminalId && !directEligible.length && (
+            <p className="nota" role="status">
+              La bocchetta collegata non è più disponibile.
+            </p>
+          )}
+        </section>
+      )}
+      {machineAttached && orderedPortTerminals.length > 1 && (
+        <section className="gruppo-campi">
+          <h4>Ordine degli stacchi</h4>
+          <p className="nota">
+            L&apos;ordine decide da quale stacco parte ogni flessibile. Sposta uno
+            stacco per evitare che i tubi si incrocino.
+          </p>
+          <ol className="elenco-stacchi">
+            {orderedPortTerminals.map((terminalId, index) => {
+              const terminal = project.airTerminals.find(
+                (item) => item.id === terminalId,
+              );
+              return (
+                <li key={terminalId}>
+                  <span>
+                    <strong>{index + 1}</strong> ·{" "}
+                    {codes.get(terminalId) ?? terminal?.family ?? "Stacco"}
+                  </span>
+                  <button
+                    type="button"
+                    className="bottone piccolo tenue"
+                    aria-label={`Sposta stacco ${index + 1} su`}
+                    disabled={plenum.locked || index === 0}
+                    onClick={() => movePort(index, -1)}
+                  >
+                    <ArrowUp size={14} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="bottone piccolo tenue"
+                    aria-label={`Sposta stacco ${index + 1} giù`}
+                    disabled={
+                      plenum.locked ||
+                      index === orderedPortTerminals.length - 1
+                    }
+                    onClick={() => movePort(index, 1)}
+                  >
+                    <ArrowDown size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
       <form
         key={JSON.stringify(plenum)}
         onChange={(event) => {
@@ -473,8 +636,8 @@ export function PlenumProperties({
             </label>
             {(
               [
-                ["width", "Larghezza (mm)", plenum.widthMm, machineAttached],
-                ["height", "Altezza (mm)", plenum.heightMm, machineAttached],
+                ["width", "Larghezza (mm)", plenum.widthMm, machineAttached && !plenum.directTerminalId],
+                ["height", "Altezza (mm)", plenum.heightMm, machineAttached && !plenum.directTerminalId],
                 ["depth", "Profondità (mm)", plenum.depthMm, false],
               ] as const
             ).map(([name, label, value, readOnly]) => (
@@ -499,7 +662,7 @@ export function PlenumProperties({
                 <option value="trapezoidal">Trapezoidale</option>
               </select>
             </label>
-            {!terminal && (
+            {!terminal && !plenum.directTerminalId && (
               <label className="campo campo-largo">
                 <span>Lato impianto</span>
                 <select

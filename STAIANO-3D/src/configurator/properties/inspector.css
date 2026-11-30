@@ -136,6 +136,43 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Ordine degli stacchi: righe compatte, comandi a destra. */
+.elenco-stacchi {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.elenco-stacchi li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-p);
+  background: var(--carta-2);
+}
+.elenco-stacchi li > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--testo-tenue);
+  overflow-wrap: anywhere;
+}
+.elenco-stacchi li > span strong {
+  color: var(--testo);
+  font-variant-numeric: tabular-nums;
+}
+.elenco-stacchi li > button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
 /* Campi: etichetta secondaria sopra, controllo a tutta larghezza, stesso
    passo verticale in ogni form del pannello. */
 .proprieta .corpo-proprieta .campo {

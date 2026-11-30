@@ -24,28 +24,36 @@ import {
   pillarSpanM,
 } from "@/domain/geometry/pillars";
 import { plenumMaterial } from "@/domain/ducted/plenum-material";
+import { directPlenumTerminal } from "@/domain/ducted/attached-plenums";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
+import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { XRAY_TAG } from "./xray";
 
-function AttachedPlenumShell({ plenum, ports, green, selected, inlet }: {
+function AttachedPlenumShell({ plenum, ports, green, selected, inlet, realistic = false }: {
   plenum: Plenum;
   ports: { side: PlenumConnectionSide; x: number; y: number; z: number; radius: number }[];
   green: boolean;
   selected: boolean;
   inlet: PlenumOpening | null;
+  realistic?: boolean;
 }) {
   const w = plenum.widthMm / 1000, h = plenum.heightMm / 1000, d = plenum.depthMm / 1000;
   const faces = useMemo(() => attachedPlenumFaces(w, h, d, ports, inlet), [w, h, d, ports, inlet]);
   useEffect(() => () => { for (const face of faces) face.geometry.dispose(); }, [faces]);
+  // Render: lamiera zincata chiara o isolamento bianco, mai il verde di modifica.
+  const bodyColor = realistic
+    ? green ? "#e5e5df" : "#c6cbcc"
+    : selected ? "#67c8de" : green ? "#a6c77a" : "#aebbbd";
+  const edgeColor = realistic ? "#bfc4c5" : selected ? "#67c8de" : "#b7bdbd";
   return <group>{faces.map((face) => <mesh key={face.side} geometry={face.geometry} position={face.position} rotation={face.rotation} castShadow receiveShadow>
-    <meshStandardMaterial attach="material-0" color={selected ? "#67c8de" : green ? "#a6c77a" : "#aebbbd"} metalness={green ? .08 : .65} roughness={green ? .85 : .4} />
-    <meshStandardMaterial attach="material-1" color={selected ? "#67c8de" : "#b7bdbd"} metalness={.65} roughness={.45} />
+    <meshStandardMaterial attach="material-0" color={bodyColor} metalness={realistic ? (green ? .05 : .62) : green ? .08 : .65} roughness={realistic ? (green ? .82 : .38) : green ? .85 : .4} />
+    <meshStandardMaterial attach="material-1" color={edgeColor} metalness={realistic ? .62 : .65} roughness={realistic ? .38 : .45} />
   </mesh>)}</group>;
 }
 
 /** Plenum trapezoidale EDLS/EDLH: lamiere del profilo del disegno, bocca aperta sul diffusore. */
-function TrapezoidalPlenumShell({ plenum, mounting, neckMm, ports, green, selected }: {
+function TrapezoidalPlenumShell({ plenum, mounting, neckMm, ports, green, selected, realistic = false }: {
   plenum: Plenum;
   mounting: "ceiling" | "wall";
   /** Larghezza di tabella del collo (65 FA, 75 FB). */
@@ -53,6 +61,7 @@ function TrapezoidalPlenumShell({ plenum, mounting, neckMm, ports, green, select
   ports: { side: PlenumConnectionSide; x: number; radius: number }[];
   green: boolean;
   selected: boolean;
+  realistic?: boolean;
 }) {
   const length = plenum.widthMm / 1000;
   const endSide = mounting === "ceiling" ? "top" : "rear";
@@ -64,22 +73,49 @@ function TrapezoidalPlenumShell({ plenum, mounting, neckMm, ports, green, select
     neckMm,
   ), [length, mounting, neckMm, ports, endSide, backSide]);
   useEffect(() => () => { for (const piece of pieces) piece.geometry.dispose(); }, [pieces]);
+  const bodyColor = realistic
+    ? green ? "#e5e5df" : "#c6cbcc"
+    : selected ? "#67c8de" : green ? "#a6c77a" : "#aebbbd";
+  const edgeColor = realistic ? "#bfc4c5" : selected ? "#67c8de" : "#b7bdbd";
   return <group>{pieces.map((piece, i) => piece.kind === "cap"
     ? <mesh key={i} geometry={piece.geometry} castShadow receiveShadow>
-        <meshStandardMaterial color={selected ? "#67c8de" : "#b7bdbd"} metalness={.65} roughness={.45} side={THREE.DoubleSide} />
+        <meshStandardMaterial color={edgeColor} metalness={realistic ? .62 : .65} roughness={realistic ? .38 : .45} side={THREE.DoubleSide} />
       </mesh>
     : <mesh key={i} geometry={piece.geometry} castShadow receiveShadow>
-        <meshStandardMaterial attach="material-0" color={selected ? "#67c8de" : green ? "#a6c77a" : "#aebbbd"} metalness={green ? .08 : .65} roughness={green ? .85 : .4} />
-        <meshStandardMaterial attach="material-1" color={selected ? "#67c8de" : "#b7bdbd"} metalness={.65} roughness={.45} />
+        <meshStandardMaterial attach="material-0" color={bodyColor} metalness={realistic ? (green ? .05 : .62) : green ? .08 : .65} roughness={realistic ? (green ? .82 : .38) : green ? .85 : .4} />
+        <meshStandardMaterial attach="material-1" color={edgeColor} metalness={realistic ? .62 : .65} roughness={realistic ? .38 : .45} />
       </mesh>)}</group>;
 }
 
-export function MachinePlenumShell({ layout, selected }: { layout: PlenumLayout; selected: boolean }) {
+export function MachinePlenumShell({ layout, selected, realistic = false, direct = null }: {
+  layout: PlenumLayout;
+  selected: boolean;
+  realistic?: boolean;
+  /** Bocchetta applicata direttamente: apertura sul fondo o sulla faccia frontale. */
+  direct?: { side: "bottom" | "front"; opening: { radius: number } | { width: number; height: number } } | null;
+}) {
   const [w, h] = layout.body;
   const depth = layout.boxDepthM;
-  const face = useMemo(() => plenumFaceGeometry(w, h, layout.ports.filter((port) => port.face === "front").map((port) => ({
-    x: port.position[0], y: port.position[1], radius: port.diameterM / 2,
-  }))), [w, h, layout.ports]);
+  // Apertura circolare o rettangolare della bocchetta diretta.
+  const directSide = direct?.side;
+  const directRadius =
+    direct && "radius" in direct.opening ? direct.opening.radius : 0;
+  const directWidth =
+    direct && "width" in direct.opening ? direct.opening.width : 0;
+  const directHeight =
+    direct && "width" in direct.opening ? direct.opening.height : 0;
+  const directHole =
+    directRadius > 0 ? { x: 0, y: 0, radius: directRadius } : null;
+  const directRect =
+    directWidth > 0 && directHeight > 0
+      ? { width: directWidth, height: directHeight }
+      : null;
+  const face = useMemo(() => plenumFaceGeometry(w, h, [
+    ...layout.ports.filter((port) => port.face === "front").map((port) => ({
+      x: port.position[0], y: port.position[1], radius: port.diameterM / 2,
+    })),
+    ...(directSide === "front" && directHole ? [directHole] : []),
+  ], directSide === "front" ? directRect ?? undefined : undefined), [w, h, layout.ports, directSide, directRadius, directWidth, directHeight]);
   // Side walls: rotated ±90° about Y, so wall-local x runs along the box depth.
   const walls = useMemo(() => ([-1, 1] as const).map((side) => plenumFaceGeometry(depth, h, layout.ports
     .filter((port) => port.face === (side > 0 ? "right" : "left"))
@@ -89,19 +125,32 @@ export function MachinePlenumShell({ layout, selected }: { layout: PlenumLayout;
       radius: port.diameterM / 2,
     })))), [depth, h, layout.ports, layout.transitionDepthM]);
   useEffect(() => () => { face.dispose(); for (const wall of walls) wall.dispose(); }, [face, walls]);
-  const color = selected ? "#67c8de" : "#aebdc0";
+  // Fondo con foro per la bocchetta: la lamiera si interrompe sul collo.
+  const bottom = useMemo(() => directSide === "bottom"
+    ? plenumFaceGeometry(w, depth, directHole ? [directHole] : [], directRect ?? undefined)
+    : null, [w, depth, directSide, directRadius, directWidth, directHeight]);
+  useEffect(() => () => bottom?.dispose(), [bottom]);
+  const color = selected && !realistic ? "#67c8de" : realistic ? "#c6cbcc" : "#aebdc0";
+  const metalness = realistic ? .62 : .65;
+  const roughness = realistic ? .38 : .4;
   return <group position={[0, 0, layout.transitionDepthM]}>
     <mesh geometry={face} position={[0, 0, depth]} castShadow receiveShadow>
-      <meshStandardMaterial color={color} metalness={.65} roughness={.4} side={THREE.DoubleSide} />
+      <meshStandardMaterial color={color} metalness={metalness} roughness={roughness} side={THREE.DoubleSide} />
     </mesh>
     {([-1, 1] as const).map((side, i) => <group key={side}>
       <mesh geometry={walls[i]} position={[side * w / 2, 0, depth / 2]} rotation={[0, side * Math.PI / 2, 0]}>
-        <meshStandardMaterial color={color} metalness={.65} roughness={.4} side={THREE.DoubleSide} />
+        <meshStandardMaterial color={color} metalness={metalness} roughness={roughness} side={THREE.DoubleSide} />
       </mesh>
-      <mesh position={[0, side * h / 2, depth / 2]}>
-        <boxGeometry args={[w, .0015, depth]} />
-        <meshStandardMaterial color={color} metalness={.65} roughness={.4} />
-      </mesh>
+      {side === -1 && bottom ? (
+        <mesh geometry={bottom} position={[0, -h / 2, depth / 2]} rotation={[Math.PI / 2, 0, 0]}>
+          <meshStandardMaterial color={color} metalness={metalness} roughness={roughness} side={THREE.DoubleSide} />
+        </mesh>
+      ) : (
+        <mesh position={[0, side * h / 2, depth / 2]}>
+          <boxGeometry args={[w, .0015, depth]} />
+          <meshStandardMaterial color={color} metalness={metalness} roughness={roughness} />
+        </mesh>
+      )}
     </group>)}
   </group>;
 }
@@ -159,12 +208,18 @@ export function PlenumBody({
   labels = true,
   selected = false,
   labelRotation = 0,
+  realistic = false,
+  direct = null,
 }: {
   layout: PlenumLayout;
   labels?: boolean;
   selected?: boolean;
   /** Rotazione del plenum: le etichette degli stacchi girano con il corpo. */
   labelRotation?: number;
+  /** Render F4/dossier: lamiera fotografica, selezione ignorata. */
+  realistic?: boolean;
+  /** Bocchetta applicata direttamente: apertura sul corpo. */
+  direct?: { side: "bottom" | "front"; opening: { radius: number } | { width: number; height: number } } | null;
 }) {
   const [width, height] = layout.body;
   const transition = useMemo(
@@ -182,14 +237,14 @@ export function PlenumBody({
       {layout.transitionDepthM > 0 && (
         <mesh geometry={transition}>
           <meshStandardMaterial
-            color="#aebfc6"
-            metalness={0.6}
-            roughness={0.32}
+            color={realistic ? "#b9c1c3" : "#aebfc6"}
+            metalness={realistic ? 0.62 : 0.6}
+            roughness={realistic ? 0.34 : 0.32}
             side={THREE.DoubleSide}
           />
         </mesh>
       )}
-      <MachinePlenumShell layout={layout} selected={selected} />
+      <MachinePlenumShell layout={layout} selected={selected} realistic={realistic} direct={direct} />
       {layout.ports.map((port) => {
         // 1,5 mm in meno della bocca del tubo: il flessibile ci scivola sopra
         // senza compenetrare il collare. Il foro nella lamiera resta pieno.
@@ -237,14 +292,21 @@ export function PlenumBody({
   );
 }
 
+type DirectPlenumOpening = {
+  side: "bottom" | "front";
+  opening: { radius: number } | { width: number; height: number };
+};
+
 function PlenumMesh({
   project,
   plenum: saved,
   selected,
+  realistic = false,
 }: {
   project: Project;
   plenum: Plenum;
   selected: boolean;
+  realistic?: boolean;
 }) {
   const plenum = useMemo(() => withCatalogueBody(project, saved), [project, saved]);
   const geometry = useMemo(
@@ -255,7 +317,83 @@ function PlenumMesh({
     () => (geometry ? layoutFromMachineGeometry(geometry) : null),
     [geometry],
   );
-  if (plenum.attachmentId !== undefined && !geometry) {
+  const directTerminal = useMemo(
+    () => directPlenumTerminal(project, plenum),
+    [project, plenum],
+  );
+  const directSide = directTerminal
+    ? directTerminal.mounting === "ceiling"
+      ? ("bottom" as const)
+      : ("front" as const)
+    : undefined;
+  const directLayout = useMemo(() => {
+    if (!directTerminal || !layout) return layout;
+    const total = Math.max(0.2, plenum.depthMm / 1000);
+    const transition = Math.min(
+      layout.transitionDepthM,
+      Math.max(0.02, total - 0.15),
+    );
+    return {
+      ...layout,
+      body: [
+        plenum.widthMm / 1000,
+        plenum.heightMm / 1000,
+        total,
+      ] as [number, number, number],
+      transitionDepthM: transition,
+      boxDepthM: Math.max(0.02, total - transition),
+      ports: layout.ports.filter(
+        (port) => !port.branch.terminalIds.includes(directTerminal.id),
+      ),
+    };
+  }, [directTerminal, layout, plenum.widthMm, plenum.heightMm, plenum.depthMm]);
+  const direct = useMemo<DirectPlenumOpening | null>(() => {
+    if (!directTerminal || !directSide) return null;
+    const family = airTerminalFamilyAtVersion(
+      directTerminal.family,
+      directTerminal.catalogVersion,
+    );
+    const variant = family?.variants.find(
+      (item) => item.id === directTerminal.productId,
+    );
+    const nominal =
+      variant?.nominalDiameterMm ??
+      directTerminal.commercialOptions?.mountingDuctDiameterMm;
+    // Il foro non può superare la faccia: un cambio misura della bocchetta non
+    // deve far sparire l'apertura in silenzio.
+    const faceWidth = Math.max(.01, plenum.widthMm / 1000 - .01);
+    const faceHeight = Math.max(
+      .01,
+      (directSide === "bottom"
+        ? (directLayout?.boxDepthM ?? plenum.depthMm / 1000)
+        : plenum.heightMm / 1000) - .01,
+    );
+    if (directTerminal.shape === "circle" && nominal) {
+      const radius = Math.min(nominal / 2000, faceWidth / 2, faceHeight / 2);
+      return radius > .005
+        ? { side: directSide, opening: { radius } }
+        : null;
+    }
+    const width = Math.min(
+      Math.max(.02, airTerminalFaceWidthMm(directTerminal) / 1000 - .012),
+      faceWidth,
+    );
+    const height = Math.min(
+      Math.max(
+        .02,
+        (directSide === "bottom"
+          ? (directTerminal.depthMm ?? 0)
+          : directTerminal.heightMm) /
+          1000 -
+          .012,
+      ),
+      faceHeight,
+    );
+    return width > .005 && height > .005
+      ? { side: directSide, opening: { width, height } }
+      : null;
+  }, [directTerminal, directSide, directLayout, plenum.widthMm, plenum.heightMm, plenum.depthMm]);
+  if (plenum.attachmentId !== undefined && !geometry && !directTerminal) {
     const count = plenum.portCount ?? 1;
     const radius = (plenum.portDiameterMm ?? 160) / 2000;
     const sides = Array.from({ length: count }, (_, i) =>
@@ -290,8 +428,8 @@ function PlenumMesh({
     return (
       <group>
         {terminal && usesTrapezoidalShell(plenum, terminal)
-          ? <TrapezoidalPlenumShell neckMm={trapezoidalNeckForTerminal(terminal)} plenum={plenum} mounting={terminal.mounting === "ceiling" ? "ceiling" : "wall"} ports={ports} green={green} selected={selected} />
-          : <AttachedPlenumShell plenum={plenum} ports={ports} green={green} selected={selected} inlet={inlet} />}
+          ? <TrapezoidalPlenumShell neckMm={trapezoidalNeckForTerminal(terminal)} plenum={plenum} mounting={terminal.mounting === "ceiling" ? "ceiling" : "wall"} ports={ports} green={green} selected={selected} realistic={realistic} />
+          : <AttachedPlenumShell plenum={plenum} ports={ports} green={green} selected={selected} inlet={inlet} realistic={realistic} />}
         {renderPorts.map((local, i) => {
           const side = local.side;
           // 1,5 mm in meno della bocca del tubo: il flessibile ci scivola sopra
@@ -329,12 +467,14 @@ function PlenumMesh({
   }
   return (
     <group position={[0, 0, -plenum.depthMm / 2000]}>
-      {layout ? (
+      {directLayout ? (
         <PlenumBody
-          layout={layout}
+          layout={directLayout}
           selected={selected}
-          labels={selected}
+          labels={selected && !realistic}
           labelRotation={readableRotation(-plenum.rotation)}
+          realistic={realistic}
+          direct={direct}
         />
       ) : (
         <mesh position={[0, 0, plenum.depthMm / 2000]}>
@@ -360,6 +500,7 @@ export function SystemMeshes({
   isolatedRoomId,
   hideDuctedMachines = false,
   ghostBeams = false,
+  realistic = false,
 }: {
   project: Project;
   activeFloorId: string;
@@ -368,6 +509,8 @@ export function SystemMeshes({
   isolatedRoomId?: string;
   hideDuctedMachines?: boolean;
   ghostBeams?: boolean;
+  /** Render F4/dossier: materiali fotografici. */
+  realistic?: boolean;
 }) {
   const chosen = (id: string) => selection.some((s) => s.id === id);
   const { gl } = useThree();
@@ -549,6 +692,7 @@ export function SystemMeshes({
               project={project}
               plenum={pl}
               selected={chosen(pl.id)}
+              realistic={realistic}
             />
           </group>
         ))}

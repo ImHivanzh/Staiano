@@ -9,6 +9,13 @@ export const SELECTED_DUCT_COLOR = "#50c7df";
 export const COLLIDING_DUCT_COLOR = "#dc2626";
 /** Segnaposto mentre il percorso si ricalcola. */
 export const SKELETON_DUCT_COLOR = "#c7d0d4";
+/**
+ * Render fotografico: alluminio della spirale flessibile, con una punta di
+ * colore per lato così mandata e ripresa restano riconoscibili senza sembrare
+ * un giocattolo blu/ambra. Il colore di modifica resta quello di sopra.
+ */
+export const RENDER_SUPPLY_DUCT_COLOR = "#ccd5dd";
+export const RENDER_RETURN_DUCT_COLOR = "#d7d0c4";
 
 type DuctLike = {
   terminalId?: string | null;
@@ -30,6 +37,13 @@ export function ductUse(
     ? project.plenums.find((item) => item.id === duct.plenumId)
     : undefined;
   return plenum?.use ?? "supply";
+}
+
+/** Colore del flessibile nel render: alluminio neutro, appena tinto per lato. */
+export function renderDuctColor(project: Project, duct: DuctLike): string {
+  return ductUse(project, duct) === "return"
+    ? RENDER_RETURN_DUCT_COLOR
+    : RENDER_SUPPLY_DUCT_COLOR;
 }
 
 /** Colore del canale: ricalcolo, collisione, selezione, mandata/ripresa. */

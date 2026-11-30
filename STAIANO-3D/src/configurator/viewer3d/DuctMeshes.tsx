@@ -13,6 +13,7 @@ import {
   COLLIDING_DUCT_COLOR,
   ductColor,
   ductUse,
+  renderDuctColor,
 } from "./duct-colors";
 import { useProjectStore } from "@/stores/project-store";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
@@ -105,12 +106,14 @@ function DuctSegment({
   duct,
   color,
   simplified = false,
+  realistic = false,
 }: {
   start: RoutePoint;
   end: RoutePoint;
   duct: Pick<Duct, "shape" | "diameterMm" | "widthMm" | "heightMm">;
   color: string;
   simplified?: boolean;
+  realistic?: boolean;
 }) {
   const vector = new THREE.Vector3(
     end.x - start.x,
@@ -154,12 +157,12 @@ function DuctSegment({
       )}
       <meshStandardMaterial
         color={color}
-        transparent
-        opacity={0.38}
-        metalness={0.45}
-        roughness={0.3}
+        transparent={!realistic}
+        opacity={realistic ? 1 : 0.38}
+        metalness={realistic ? 0.55 : 0.45}
+        roughness={realistic ? 0.42 : 0.3}
         side={THREE.DoubleSide}
-        depthWrite={false}
+        depthWrite={!realistic}
       />
     </mesh>
   );
@@ -174,6 +177,7 @@ export function DuctMeshes({
   onAddWaypoint,
   editable = true,
   simplified = false,
+  realistic = false,
 }: {
   project: Project;
   activeFloorId: string;
@@ -186,6 +190,8 @@ export function DuctMeshes({
   onAddWaypoint?: (ductId: string, point: RoutePoint) => void;
   /** Export SketchUp: mesh dei canali grossolana. */
   simplified?: boolean;
+  /** Render F4/dossier: materiali fotografici, niente evidenziazioni di modifica. */
+  realistic?: boolean;
 }) {
   const { gl } = useThree();
   const selectedId = useProjectStore((state) => state.selection[0]?.id);
@@ -259,20 +265,25 @@ export function DuctMeshes({
             <FlexibleDuct
               points={points}
               diameterMm={diameterMm}
-              color={ductColor(
-                project,
-                { terminalId },
-                {
-                  collisions: editable && collisions.has(id),
-                  selected: false,
-                  flexible: true,
-                  loading,
-                },
-              )}
+              color={
+                realistic
+                  ? renderDuctColor(project, { terminalId })
+                  : ductColor(
+                      project,
+                      { terminalId },
+                      {
+                        collisions: editable && collisions.has(id),
+                        selected: false,
+                        flexible: true,
+                        loading,
+                      },
+                    )
+              }
               collision={collisions.get(id)}
-              warnings={editable}
+              warnings={editable && !realistic}
               fallbackPoint={fallbackPoint}
               simplified={simplified}
+              realistic={realistic}
             />
             <FlowParticles
               points={points}
@@ -287,12 +298,16 @@ export function DuctMeshes({
         const terminal = project.airTerminals.find(
           (t) => t.id === duct.terminalId,
         );
-        const color = ductColor(project, duct, {
-          collisions: editable && collisions.has(duct.id),
-          selected: selectedId === duct.id,
-          flexible: false,
-          loading,
-        });
+        const color = realistic
+          ? duct.kind === "flexible"
+            ? renderDuctColor(project, duct)
+            : "#c3c8c9"
+          : ductColor(project, duct, {
+              collisions: editable && collisions.has(duct.id),
+              selected: selectedId === duct.id,
+              flexible: false,
+              loading,
+            });
         return (
           <group
             key={duct.id}
@@ -321,15 +336,11 @@ export function DuctMeshes({
                 points={points}
                 diameterMm={duct.diameterMm ?? 160}
                 flexibleProductId={duct.flexibleProductId}
-                color={ductColor(project, duct, {
-                  collisions: editable && collisions.has(duct.id),
-                  selected: selectedId === duct.id,
-                  flexible: true,
-                  loading,
-                })}
+                color={color}
                 collision={collisions.get(duct.id)}
-                warnings={editable}
+                warnings={editable && !realistic}
                 simplified={simplified}
+                realistic={realistic}
                 fallbackPoint={
                   terminal
                     ? {
@@ -350,10 +361,11 @@ export function DuctMeshes({
                     duct={duct}
                     color={color}
                     simplified={simplified}
+                    realistic={realistic}
                   />
                 ))
             )}
-            {duct.kind !== "flexible" && points.length > 1 && (
+            {!realistic && duct.kind !== "flexible" && points.length > 1 && (
               <Line
                 points={points.map(
                   (p) => [p.x, p.elevationM, p.y] as [number, number, number],

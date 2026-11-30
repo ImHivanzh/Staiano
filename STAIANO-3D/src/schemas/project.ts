@@ -237,6 +237,8 @@ export const plenumSchema = z.object({
   systemId: id.nullable(),
   /** undefined: plenum macchina storico; null: elemento ancora da collegare. */
   attachmentId: id.nullable().optional(),
+  /** Bocchetta montata direttamente sul corpo, senza flessibile. */
+  directTerminalId: id.nullable().optional(),
   portCount: z.number().int().min(1).max(24).optional(),
   portDiameterMm: finite.positive().max(2000).optional(),
   material: z.enum(["insulated", "galvanized"]).optional(),
@@ -271,6 +273,8 @@ export const plenumSchema = z.object({
     .optional(),
   /** Faccia lunga opposta: stessi stacchi sulla stessa linea d'asse. */
   connectionMirrored: z.boolean().optional(),
+  /** Ordine scelto degli stacchi (id dei terminali): vince sulla posizione. */
+  portOrder: z.array(id).max(24).optional(),
   connectionNote: z.string().max(200).optional(),
   shape: z.enum(["rectangular", "trapezoidal"]).optional(),
   /** Un plenum di ripresa, uno di mandata: raccolgono bocchette di quel lato. */
@@ -965,6 +969,26 @@ export const projectSchema = z
           message: "Due plenums dello stesso lato sulla stessa macchina",
         });
       plenumUses.add(useKey);
+      if (pl.directTerminalId) {
+        const direct = p.airTerminals.find(
+          (item) => item.id === pl.directTerminalId,
+        );
+        const machineOwner = p.hvacSystems.some((item) =>
+          item.indoorUnits.some((unit) => unit.id === pl.attachmentId),
+        );
+        if (
+          !direct ||
+          !machineOwner ||
+          direct.systemId !== pl.systemId ||
+          direct.floorId !== pl.floorId ||
+          direct.use !== pl.use ||
+          direct.plenumId !== pl.id
+        )
+          ctx.addIssue({
+            code: "custom",
+            message: "Bocchetta diretta del plenum non coerente",
+          });
+      }
       if (pl.attachmentId) {
         const owner =
           p.airTerminals.find((t) => t.id === pl.attachmentId) ??
@@ -997,19 +1021,22 @@ export const projectSchema = z
       if (pl.roomId && rooms.get(pl.roomId)?.floorId !== pl.floorId)
         ctx.addIssue({ code: "custom", message: "Piano plenum incoerente" });
     }
-    for (const t of p.airTerminals)
+    for (const t of p.airTerminals) {
+      const body = t.plenumId ? plenumIds.get(t.plenumId) : undefined;
       if (
         t.plenumId &&
-        (plenumIds.get(t.plenumId)?.systemId !== t.systemId ||
-          plenumIds.get(t.plenumId)?.floorId !== t.floorId ||
-          plenumIds.get(t.plenumId)?.use !== t.use ||
-          (plenumIds.get(t.plenumId)?.attachmentId != null &&
-            plenumIds.get(t.plenumId)?.attachmentId !== t.id))
+        (body?.systemId !== t.systemId ||
+          body?.floorId !== t.floorId ||
+          body?.use !== t.use ||
+          (body?.attachmentId != null &&
+            body.attachmentId !== t.id &&
+            body?.directTerminalId !== t.id))
       )
         ctx.addIssue({
           code: "custom",
           message: "Terminale senza plenum coerente",
         });
+    }
     for (const duct of p.ducts ?? []) {
       const plenum = plenumIds.get(duct.plenumId);
       const terminal = p.airTerminals.find((t) => t.id === duct.terminalId);
@@ -1020,7 +1047,12 @@ export const projectSchema = z
           (!terminal ||
             terminal.systemId !== duct.systemId ||
             terminal.plenumId !== duct.plenumId ||
-            terminal.floorId !== plenum.floorId))
+            terminal.floorId !== plenum.floorId)) ||
+        // La bocchetta diretta non ha flessibili: il corpo del plenum la
+        // contiene già.
+        (terminal &&
+          terminal.plenumId &&
+          plenumIds.get(terminal.plenumId)?.directTerminalId === terminal.id)
       )
         ctx.addIssue({
           code: "custom",

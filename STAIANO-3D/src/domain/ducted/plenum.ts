@@ -395,6 +395,10 @@ export function calculatePlenum(
   const connections = terminalSupplyConnections(project, systemId);
   const sourceBranches: PlenumBranch[] = [];
   for (const terminal of terminals.filter((t) => t.use === use)) {
+    // Bocchetta applicata direttamente al corpo: non è uno stacco a collare,
+    // quindi non entra nel dimensionamento dei flessibili né nella distinta.
+    if (project.plenums.some((p) => p.directTerminalId === terminal.id))
+      continue;
     const family = airTerminalFamilyAtVersion(
       terminal.family,
       terminal.catalogVersion,
@@ -528,6 +532,21 @@ export function calculatePlenum(
       (a.terminalPortIndex ?? 0) - (b.terminalPortIndex ?? 0) ||
       a.id.localeCompare(b.id),
   );
+  // Ordine scelto dall'operatore (es. 1-3-2 per evitare un incrocio): vince
+  // sulla sola posizione. Gli stacchi non elencati restano in coda.
+  if (machineBody?.portOrder?.length) {
+    const rank = new Map(
+      machineBody.portOrder.map((terminalId, index) => [terminalId, index]),
+    );
+    const position = (branch: PlenumBranch) =>
+      rank.get(branch.terminalIds[0]) ?? Number.POSITIVE_INFINITY;
+    sourceBranches.sort(
+      (a, b) =>
+        position(a) - position(b) ||
+        across(a) - across(b) ||
+        a.id.localeCompare(b.id),
+    );
+  }
   result.branches = sourceBranches;
   result.machineGeometry = machinePlenumGeometry(
     result.branches,

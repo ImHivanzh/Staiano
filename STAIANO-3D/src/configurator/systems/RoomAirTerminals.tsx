@@ -333,28 +333,59 @@ export function RoomAirTerminals({
                     </p>
                   )}
                 {recommendedSolution ? (
-                  <p
+                  <div
                     className={styles.recommendedSize}
                     aria-label="Misura consigliata"
                   >
-                    <strong>Misura consigliata per {room.name}:</strong>{" "}
-                    {family.isLinearPerMeter
-                      ? `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "modulo" : "moduli"} da ${formatNumber((recommendedSolution.commercialLengthM ?? 0) * 1000, 0)} mm per punto`
-                      : `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "bocchetta" : "bocchette"}${recommendedSolution.variant.widthMm && recommendedSolution.variant.heightMm ? ` ${recommendedSolution.variant.widthMm} × ${recommendedSolution.variant.heightMm} mm` : ""} per punto`}
-                    . Fabbisogno:{" "}
-                    {formatNumber(
-                      recommendedSolution.requiredAirflowPerPointM3h,
-                      0,
-                    )}{" "}
-                    m³/h per punto; capacità consigliata:{" "}
-                    {formatNumber(
-                      recommendedSolution.availableAirflowPerPointM3h,
-                      0,
-                    )}{" "}
-                    m³/h. {formatNumber(room.netAreaM2)} m² · fabbisogno{" "}
-                    {formatNumber(room.designLoadW / 1000)} kW. La portata della
-                    stanza è ripartita in proporzione al fabbisogno.
-                  </p>
+                    <div className={styles.recommendedHead}>
+                      <strong>Misura consigliata per {room.name}</strong>
+                      <span>
+                        {family.isLinearPerMeter
+                          ? `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "modulo" : "moduli"} da ${formatNumber((recommendedSolution.commercialLengthM ?? 0) * 1000, 0)} mm per punto`
+                          : `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "bocchetta" : "bocchette"}${recommendedSolution.variant.widthMm && recommendedSolution.variant.heightMm ? ` ${recommendedSolution.variant.widthMm} × ${recommendedSolution.variant.heightMm} mm` : ""} per punto`}
+                      </span>
+                    </div>
+                    <dl className={styles.recommendedFacts}>
+                      <div>
+                        <dt>Portata / punto</dt>
+                        <dd>
+                          {formatNumber(
+                            recommendedSolution.requiredAirflowPerPointM3h,
+                            0,
+                          )}{" "}
+                          <small>m³/h</small>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Carico / punto</dt>
+                        <dd>
+                          {formatNumber(
+                            room.designLoadW / 1000 / Math.max(1, points),
+                            2,
+                          )}{" "}
+                          <small>kW</small>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Capacità consigliata</dt>
+                        <dd>
+                          {formatNumber(
+                            recommendedSolution.availableAirflowPerPointM3h,
+                            0,
+                          )}{" "}
+                          <small>m³/h</small>
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className={styles.recommendedNote}>
+                      Stanza {formatNumber(room.netAreaM2)} m² ·{" "}
+                      {formatNumber(room.volumeM3, 1)} m³ · fabbisogno{" "}
+                      {formatNumber(room.designLoadW / 1000, 2)} kW su {points}{" "}
+                      {points === 1 ? "punto" : "punti"}. Il carico per punto è
+                      il fabbisogno della stanza diviso per i punti: segue il
+                      volume, non un valore fisso.
+                    </p>
+                  </div>
                 ) : (
                   <p
                     className="nota"

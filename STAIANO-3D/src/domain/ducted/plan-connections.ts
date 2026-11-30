@@ -64,7 +64,9 @@ export function connectDraftOnPlan(
             pendingMachineId: machine?.id,
             pendingSystemId: undefined,
             plenumId: project.plenums.some(
-              (pl) => pl.id === t.plenumId && pl.attachmentId === t.id,
+              (pl) =>
+                pl.id === t.plenumId &&
+                (pl.attachmentId === t.id || pl.directTerminalId === t.id),
             )
               ? t.plenumId
               : null,

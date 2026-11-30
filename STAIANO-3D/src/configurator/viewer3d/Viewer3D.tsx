@@ -146,7 +146,8 @@ class WebGLError extends Component<
   }
 }
 
-const PHOTO_SAMPLES = 256;
+// 50 campioni sono già leggibili col denoise: oltre si aspetta senza guadagno.
+const PHOTO_SAMPLES = 50;
 
 function RenderMarker({
   selected,
@@ -426,7 +427,11 @@ export default function Viewer3D({
       }
       const terminal = p.airTerminals.find((item) => item.id === target.id);
       const existingTerminalPlenum = terminal
-        ? p.plenums.find((item) => item.attachmentId === terminal.id)
+        ? p.plenums.find(
+            (item) =>
+              item.attachmentId === terminal.id ||
+              item.directTerminalId === terminal.id,
+          )
         : undefined;
       if (existingTerminalPlenum) {
         select({ kind: "device", id: existingTerminalPlenum.id });
@@ -2174,6 +2179,7 @@ export default function Viewer3D({
                     systemRunning={systemOn}
                     hideDuctedMachines={readOnly || presentation}
                     openGrilleIds={openGrilleIds}
+                    realistic={photoMode}
                   />
                 )}
                 {sceneProject &&
@@ -2185,6 +2191,7 @@ export default function Viewer3D({
                       editable={!readOnly && !presentation}
                       flowMode={comfortMode === "heat" ? "heat" : "cool"}
                       onAddWaypoint={addDuctBend}
+                      realistic={photoMode}
                     />
                   )}
                 {p &&

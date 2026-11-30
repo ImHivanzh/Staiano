@@ -164,7 +164,13 @@ function ductMissingRouteReason(
   const branch = Number(duct.branchId?.split(":").at(-1) ?? 0);
   if (source?.attachmentId && branch >= (source.portCount ?? 1))
     return `il plenum della macchina ha ${source.portCount ?? 1} stacchi ma il ramo ${branch + 1} ne richiede uno in più: aumenta il numero stacchi del plenum macchina.`;
-  if (terminal && p.plenums.some((pl) => pl.attachmentId === terminal.id))
+  if (
+    terminal &&
+    p.plenums.some(
+      (pl) =>
+        pl.attachmentId === terminal.id || pl.directTerminalId === terminal.id,
+    )
+  )
     return "nessun percorso flessibile possibile fra i due plenum (poco spazio sopra il controsoffitto o curve troppo strette): cambia il lato dello stacco, sposta un plenum o traccia il percorso a mano.";
   return "attacco o collegamento non disponibile; rigenerare la proposta.";
 }

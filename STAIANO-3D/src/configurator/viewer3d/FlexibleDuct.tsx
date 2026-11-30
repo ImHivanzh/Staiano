@@ -25,6 +25,7 @@ export function FlexibleDuct({
   collision,
   warnings = true,
   simplified = false,
+  realistic = false,
 }: {
   points: RoutePoint[];
   diameterMm: number;
@@ -36,6 +37,8 @@ export function FlexibleDuct({
   warnings?: boolean;
   /** Export SketchUp: mesh grossolana. */
   simplified?: boolean;
+  /** Render F4/dossier: alluminio fotografico invece del colore di modifica. */
+  realistic?: boolean;
 }) {
   // Il contenuto del percorso è la chiave della cache: durante un trascinamento
   // il progetto di anteprima ricrea gli array, ma solo il flessibile spostato
@@ -118,21 +121,21 @@ export function FlexibleDuct({
     <mesh geometry={shape.foil} castShadow receiveShadow>
       <meshStandardMaterial attach="material-0"
         color={color}
-        metalness={flexibleProductId === "ecoclima-etf10" ? .15 : .85}
-        roughness={.45}
+        metalness={realistic ? .88 : flexibleProductId === "ecoclima-etf10" ? .15 : .85}
+        roughness={realistic ? .26 : .45}
         bumpMap={shape.texture}
         roughnessMap={shape.texture}
         bumpScale={.004}
         side={THREE.DoubleSide}
       />
-      <meshStandardMaterial attach="material-1" color={color} metalness={.9} roughness={.3} side={THREE.DoubleSide} />
+      <meshStandardMaterial attach="material-1" color={color} metalness={realistic ? .92 : .9} roughness={realistic ? .2 : .3} side={THREE.DoubleSide} />
     </mesh>
     {shape.liner && <mesh geometry={shape.liner} receiveShadow>
-      <meshStandardMaterial attach="material-0" color="#c9c8b4" metalness={.25} roughness={.75} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.0003} />
-      <meshStandardMaterial attach="material-1" color={color} metalness={.9} roughness={.3} side={THREE.DoubleSide} />
+      <meshStandardMaterial attach="material-0" color={realistic ? "#d9d7cf" : "#c9c8b4"} metalness={realistic ? .35 : .25} roughness={realistic ? .55 : .75} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.0003} />
+      <meshStandardMaterial attach="material-1" color={color} metalness={realistic ? .92 : .9} roughness={realistic ? .2 : .3} side={THREE.DoubleSide} />
     </mesh>}
     {shape.ends.map((end, index) => <mesh key={index} geometry={end}>
-      <meshStandardMaterial color="#c6bfa5" roughness={1} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.001} />
+      <meshStandardMaterial color={realistic ? "#d3d1c8" : "#c6bfa5"} roughness={realistic ? .6 : 1} metalness={realistic ? .2 : 0} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.001} />
     </mesh>)}
     </group>
   ) : points.length > 1 ? (

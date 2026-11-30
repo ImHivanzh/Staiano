@@ -12,6 +12,7 @@ import {
   sizeCircularBranch,
   PLENUM_DIAMETERS_MM,
 } from "./plenum";
+import { placeSupplyPlenum } from "./placement";
 
 function terminals(
   project: Project,
@@ -57,6 +58,28 @@ function fixture(complete = true) {
 }
 
 describe("plenum di mandata indipendente e verificabile", () => {
+  it("rispetta l'ordine degli stacchi scelto dall'operatore", () => {
+    let p = fixture();
+    const systemId = p.hvacSystems[0].id;
+    p = placeSupplyPlenum(p, systemId);
+    const supply = p.airTerminals.filter((t) => t.use === "supply");
+    expect(supply).toHaveLength(2);
+    const machinePlenum = p.plenums.find(
+      (pl) => pl.systemId === systemId && pl.use === "supply",
+    )!;
+    const reversed = [supply[1].id, supply[0].id];
+    p = {
+      ...p,
+      plenums: p.plenums.map((pl) =>
+        pl.id === machinePlenum.id ? { ...pl, portOrder: reversed } : pl,
+      ),
+    };
+    const result = calculateSupplyPlenum(p, systemId);
+    const order = [
+      ...new Set(result.branches.map((branch) => branch.terminalIds[0])),
+    ];
+    expect(order).toEqual(reversed);
+  });
   it("SI: 360 m³/h a 2,5 m/s richiede almeno 225,676 mm, Ø250 commerciale", () => {
     const result = sizeCircularBranch(360, 2.5)!;
     expect(result.minimumDiameterMm).toBeCloseTo(225.6758334, 6);

@@ -25,6 +25,7 @@ import { defaultPlenumMaterial } from "./plenum-material";
 import { ductedMachineElevationM, ductedMachineForDevice } from "./machine";
 import { ensureFanCoilAirSystem } from "../fan-coils/air";
 import { fanCoilProductAtVersion, isDuctedFanCoil } from "../catalogs/fan-coils";
+import { airTerminalFaceWidthMm } from "../air-terminals/geometry";
 
 export function insertPlenum(
   project: Project,
@@ -113,13 +114,16 @@ export function addTerminalPlenum(
     );
   if (terminal.locked)
     throw new Error("Sblocca la bocchetta prima di aggiungere il plenum.");
-  if (project.plenums.some((p) => p.attachmentId === terminal.id))
+  if (project.plenums.some((p) => p.attachmentId === terminal.id || p.directTerminalId === terminal.id))
     throw new Error("La bocchetta ha già un plenum collegato.");
   // Bocchetta modulare: ogni pezzo del modulo riceve il suo plenum, come se fosse singolo.
   const targets = linearRunMembers(project, terminal).filter(
     (t) =>
       t.id === terminal.id ||
-      (!t.locked && !project.plenums.some((p) => p.attachmentId === t.id)),
+      (!t.locked &&
+        !project.plenums.some(
+          (p) => p.attachmentId === t.id || p.directTerminalId === t.id,
+        )),
   );
   const created = new Map<string, Plenum>();
   for (const target of targets) {
@@ -166,10 +170,15 @@ export function connectPlenum(
     );
   if (plenum.locked || owner.locked || machine?.locked)
     throw new Error("Sblocca gli elementi prima di collegarli.");
-  const attached = project.plenums.filter(
-    (p) => p.id !== plenumId && p.attachmentId === ownerId,
-  );
-  if (terminal && attached.length)
+  if (
+    terminal &&
+    project.plenums.some(
+      (p) =>
+        p.id !== plenumId &&
+        (p.attachmentId === terminal.id ||
+          p.directTerminalId === terminal.id),
+    )
+  )
     throw new Error("La bocchetta ha già un plenum collegato.");
   // La macchina ha al massimo due plenum, uno per lato: anche un plenum
   // storico (senza attachmentId) occupa il proprio lato. La ripresa non è
@@ -219,6 +228,146 @@ export function connectPlenum(
     ducts: project.ducts?.filter((d) => d.plenumId !== plenumId),
   };
   return syncAttachedPlenums(next);
+}
+
+/** Bocchetta montata direttamente sul corpo del plenum, senza flessibile. */
+export function directPlenumTerminal(
+  project: Project,
+  plenum: Pick<Plenum, "directTerminalId">,
+): Project["airTerminals"][number] | undefined {
+  return plenum.directTerminalId
+    ? project.airTerminals.find((t) => t.id === plenum.directTerminalId)
+    : undefined;
+}
+
+/**
+ * Monta una bocchetta sul corpo del plenum macchina: nessun flessibile, la
+ * bocchetta segue il plenum e ne chiude la bocca. Il plenum prende una
+ * dimensione che contiene il fronte della bocchetta.
+ */
+export function attachDirectTerminal(
+  project: Project,
+  plenumId: string,
+  terminalId: string,
+): Project {
+  const plenum = project.plenums.find((p) => p.id === plenumId);
+  if (!plenum) throw new Error("Plenum inesistente.");
+  if (plenum.locked)
+    throw new Error("Sblocca il plenum prima di collegare la bocchetta.");
+  const system = project.hvacSystems.find(
+    (s) =>
+      s.id === plenum.systemId &&
+      (plenum.attachmentId === undefined ||
+        plenum.attachmentId === null ||
+        s.indoorUnits.some((u) => u.id === plenum.attachmentId)),
+  );
+  const machine =
+    system?.indoorUnits.find((u) => u.id === plenum.attachmentId) ??
+    (plenum.attachmentId === undefined || plenum.attachmentId === null
+      ? system?.indoorUnits[0]
+      : undefined);
+  if (!system || !machine)
+    throw new Error("Il plenum deve essere collegato a una macchina.");
+  const terminal = project.airTerminals.find((t) => t.id === terminalId);
+  if (!terminal) throw new Error("Bocchetta inesistente.");
+  if (terminal.locked)
+    throw new Error("Sblocca la bocchetta prima di applicarla al plenum.");
+  if (
+    terminal.systemId !== plenum.systemId ||
+    terminal.floorId !== plenum.floorId ||
+    terminal.use !== plenum.use ||
+    terminal.roomId !== plenum.roomId
+  )
+    throw new Error(
+      "Scegli una bocchetta dello stesso impianto, piano, stanza e lato del plenum.",
+    );
+  const geometry = placedPlenumGeometry(project, plenum);
+  const ceiling = terminal.mounting === "ceiling";
+  const round = (value: number) => Math.ceil(value / 10) * 10;
+  const width = round(
+    Math.max(
+      geometry?.bodyWidthMm ?? plenum.widthMm,
+      airTerminalFaceWidthMm(terminal) + 40,
+      200,
+    ),
+  );
+  const height = round(
+    Math.max(
+      geometry?.bodyHeightMm ?? plenum.heightMm,
+      ceiling ? 180 : terminal.heightMm + 40,
+    ),
+  );
+  const depth = round(
+    Math.max(
+      geometry?.totalDepthMm ?? plenum.depthMm,
+      ceiling ? (terminal.depthMm ?? 0) + 160 : 220,
+      240,
+    ),
+  );
+  // Terminali che appartenevano a questo corpo e restano senza plenum: i loro
+  // flessibili non possono restare appesi a un collegamento cancellato.
+  const cleared = new Set(
+    project.airTerminals
+      .filter((t) => t.id !== terminal.id && t.plenumId === plenumId)
+      .map((t) => t.id),
+  );
+  const next: Project = {
+    ...project,
+    // Il plenum dedicato della bocchetta non serve più: il corpo è uno solo.
+    plenums: project.plenums
+      .filter((p) => p.attachmentId !== terminal.id)
+      .map((p) => {
+        if (p.id === plenumId)
+          return {
+            ...p,
+            attachmentId: machine.id,
+            directTerminalId: terminal.id,
+            widthMm: width,
+            heightMm: height,
+            depthMm: depth,
+            status: "manual" as const,
+          };
+        if (p.directTerminalId === terminal.id)
+          return { ...p, directTerminalId: null };
+        return p;
+      }),
+    airTerminals: project.airTerminals.map((t) => {
+      if (t.id === terminal.id) return { ...t, plenumId };
+      return t.plenumId === plenumId && t.id !== terminal.id
+        ? { ...t, plenumId: null }
+        : t;
+    }),
+    ducts: (project.ducts ?? []).filter(
+      (d) =>
+        d.terminalId !== terminal.id &&
+        !(d.terminalId && cleared.has(d.terminalId)),
+    ),
+  };
+  return syncAttachedPlenums(next, project);
+}
+
+/** Stacca la bocchetta diretta: resta dov'è, senza flessibile. */
+export function detachDirectTerminal(
+  project: Project,
+  plenumId: string,
+): Project {
+  const plenum = project.plenums.find((p) => p.id === plenumId);
+  if (!plenum?.directTerminalId) return project;
+  const terminalId = plenum.directTerminalId;
+  return syncAttachedPlenums(
+    {
+      ...project,
+      plenums: project.plenums.map((p) =>
+        p.id === plenumId ? { ...p, directTerminalId: null } : p,
+      ),
+      airTerminals: project.airTerminals.map((t) =>
+        t.id === terminalId && t.plenumId === plenumId
+          ? { ...t, plenumId: null }
+          : t,
+      ),
+    },
+    project,
+  );
 }
 
 type AttachmentOwner = {
@@ -327,6 +476,24 @@ export function syncAttachedPlenums(
     const saved = previous?.plenums.find((p) => p.id === plenum.id);
     const oldOwner = saved ? attachmentOwner(previous!, saved) : undefined;
     const owner = attachmentOwner(project, plenum);
+    // Bocchetta applicata direttamente: il corpo resta ancorato alla macchina,
+    // la posa della bocchetta si calcola in fondo, insieme a quella del corpo.
+    if (plenum.directTerminalId) {
+      const direct = project.airTerminals.find(
+        (t) => t.id === plenum.directTerminalId,
+      );
+      if (!direct) return [{ ...plenum, directTerminalId: null }];
+      // Macchina sparita: il corpo non ha più un attacco a cui stare.
+      if (!owner) return [];
+      return [
+        {
+          ...plenum,
+          systemId: owner.systemId ?? plenum.systemId,
+          roomId: owner.roomId,
+          floorId: owner.floorId,
+        },
+      ];
+    }
     // Bocchetta portata da soffitto a parete (o viceversa): il corpo si rifà
     // nella posa nuova e si riavvicina alla faccia. Il distacco scelto per la
     // vecchia posa non vale più: resta solo quello della posa nuova.
@@ -518,6 +685,11 @@ export function syncAttachedPlenums(
   const removed =
     removedSides ??
     (previous ? removedMachineSides(project, previous) : new Set<string>());
+  const directTerminalIds = new Set(
+    plenums
+      .map((plenum) => plenum.directTerminalId)
+      .filter((id): id is string => !!id),
+  );
   for (let i = 0; i < plenums.length; i++) {
     const plenum = plenums[i];
     if (plenum.attachmentId === undefined && plenum.systemId)
@@ -528,6 +700,7 @@ export function syncAttachedPlenums(
   for (let i = 0; i < plenums.length; i++) {
     const body = plenums[i];
     if (
+      body.directTerminalId ||
       !body.attachmentId ||
       body.locked ||
       !body.systemId ||
@@ -560,6 +733,7 @@ export function syncAttachedPlenums(
     for (let i = 0; i < plenums.length; i++) {
       const plenum = plenums[i];
       if (
+        plenum.directTerminalId ||
         plenum.locked ||
         !plenum.attachmentId ||
         !plenum.systemId ||
@@ -602,6 +776,8 @@ export function syncAttachedPlenums(
   }
   const ducts = (project.ducts ?? [])
     .filter((d) => {
+      // La bocchetta applicata al plenum non ha flessibile.
+      if (d.terminalId && directTerminalIds.has(d.terminalId)) return false;
       const terminal = project.airTerminals.find((t) => t.id === d.terminalId);
       if (
         terminal?.systemId &&
@@ -627,6 +803,7 @@ export function syncAttachedPlenums(
       (t) => t.id === plenum.attachmentId,
     );
     if (!terminal || !terminal.systemId || !plenum.systemId) continue;
+    if (directTerminalIds.has(terminal.id)) continue;
     if (removed.has(`${plenum.systemId}:${terminal.use}`)) continue;
     for (let i = 0; i < (plenum.portCount ?? 1); i++) {
       const branchId = `${plenum.id}:${i}`;
@@ -678,6 +855,7 @@ export function syncAttachedPlenums(
       const terminal = project.airTerminals.find((t) => t.id === terminalId);
       if (
         !terminal ||
+        directTerminalIds.has(terminal.id) ||
         terminal.plenumId !== plenum.id ||
         !terminalPlenum(posed, terminal)
       )
@@ -746,11 +924,62 @@ export function syncAttachedPlenums(
       duct.waypoints = [];
       duct.decisionOrigin = "suggested";
     }
+  // Bocchetta applicata direttamente: posa del corpo sulla macchina e della
+  // bocchetta sulla faccia del corpo (fondo per il soffitto, fronte per parete).
+  const terminals = project.airTerminals.map((t) => ({ ...t }));
+  for (const plenum of plenums) {
+    if (!plenum.directTerminalId) continue;
+    const terminal = terminals.find((t) => t.id === plenum.directTerminalId);
+    const system = project.hvacSystems.find((s) => s.id === plenum.systemId);
+    const unit = system?.indoorUnits.find((u) => u.id === plenum.attachmentId);
+    if (!terminal || !system || !unit) {
+      // Attacco perso a metà: non lasciare una bocchetta appesa al nulla.
+      plenum.directTerminalId = null;
+      if (terminal?.plenumId === plenum.id) terminal.plenumId = null;
+      continue;
+    }
+    const rotation =
+      unit.rotation + (terminal.use === "return" ? Math.PI : 0);
+    const gap = (unit.depthMm + plenum.depthMm) / 2000;
+    const elevationM = ductedMachineElevationM(project, system, unit);
+    plenum.rotation = rotation;
+    plenum.position = {
+      x: unit.position.x - Math.sin(rotation) * gap,
+      y: unit.position.y + Math.cos(rotation) * gap,
+    };
+    plenum.elevationM = elevationM;
+    plenum.systemId = system.id;
+    plenum.roomId = unit.roomId;
+    plenum.floorId = unit.floorId;
+    terminal.systemId = system.id;
+    terminal.roomId = unit.roomId;
+    terminal.floorId = unit.floorId;
+    terminal.rotation = rotation;
+    if (terminal.mounting === "ceiling") {
+      // Il corpo della bocchetta sta sopra la faccia: il fondo del plenum
+      // poggia sul suo cielo, con 20 mm di compenetrazione contro le fessure.
+      const bodyAbove =
+        terminal.family === "EDSC-C"
+          ? 0.05
+          : Math.max((terminal.depthMm ?? 0) / 1000, 0.06);
+      terminal.position = { x: plenum.position.x, y: plenum.position.y };
+      terminal.elevationM = Math.max(
+        0.05,
+        elevationM - plenum.heightMm / 2000 - bodyAbove + 0.02,
+      );
+    } else {
+      terminal.position = {
+        x: plenum.position.x - Math.sin(rotation) * (plenum.depthMm / 2000),
+        y: plenum.position.y + Math.cos(rotation) * (plenum.depthMm / 2000),
+      };
+      terminal.elevationM = elevationM;
+    }
+  }
   return {
     ...project,
     plenums,
     ducts,
-    airTerminals: project.airTerminals.map((t) =>
+    airTerminals: terminals.map((t) =>
       t.plenumId && !plenums.some((p) => p.id === t.plenumId)
         ? { ...t, plenumId: null }
         : t,
@@ -1186,6 +1415,12 @@ export function terminalPlenum(
   project: Project,
   terminal: Project["airTerminals"][number],
 ): Plenum | null {
+  // Bocchetta applicata direttamente al corpo della macchina: il plenum non è
+  // suo, ma è l'attacco che la contiene. Il routing non deve crearle flessibili.
+  const direct = project.plenums.find(
+    (p) => p.directTerminalId === terminal.id,
+  );
+  if (direct) return direct;
   const saved = project.plenums.find((p) => p.attachmentId === terminal.id);
   if (!saved) return null;
   // La proposta usa la posa di catalogo calcolata; una volta spostato, il
