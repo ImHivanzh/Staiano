@@ -140,9 +140,7 @@ export async function proxy(request: NextRequest) {
     // for an hour instead of downloading them again for every scan.
     response.headers.set(
       "Cache-Control",
-      pathname.startsWith("/models/") ||
-        pathname.startsWith("/workers/ort-") ||
-        pathname.startsWith("/pathtracer/")
+      pathname.startsWith("/models/") || pathname.startsWith("/workers/ort-")
         ? "private, max-age=3600"
         : "private, no-store",
     );

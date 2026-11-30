@@ -8,7 +8,7 @@ import * as THREE from "three";
  * come post-processo quando il browser offre WebGPU. Se WebGPU manca o il
  * modello non si carica si resta sul denoise bilaterale, senza errori.
  *
- * Pesi: public/pathtracer/oidn/rt_hdr.tza (OIDN RT HDR, Apache-2.0).
+ * Pesi: incorporati in `oidn-weights.ts` (OIDN RT HDR, Apache-2.0).
  */
 type OidnImage = { data: Float32Array; width: number; height: number };
 type OidnModel = Awaited<
@@ -21,7 +21,6 @@ type OidnExecute = (options: {
   error?: (reason: unknown) => void;
 }) => () => void;
 
-const WEIGHTS = "/pathtracer/oidn/rt_hdr.tza";
 let model: Promise<OidnModel | null> | null = null;
 
 export function oidnAvailable() {
@@ -30,10 +29,16 @@ export function oidnAvailable() {
 
 function loadModel() {
   if (!oidnAvailable()) return Promise.resolve(null);
-  model ??= import("oidn-webgpu")
-    .then(({ initUNetFromURL }) =>
-      initUNetFromURL(WEIGHTS, undefined, { hdr: true }),
-    )
+  model ??= Promise.all([import("oidn-webgpu"), import("./oidn-weights")])
+    .then(([{ initUNetFromBuffer }, { OIDN_WEIGHTS_BASE64 }]) => {
+      // I pesi viaggiano nel chunk JS: il pacchetto EXE non può perderli.
+      const binary = atob(OIDN_WEIGHTS_BASE64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return initUNetFromBuffer(bytes.buffer as ArrayBuffer, undefined, {
+        hdr: true,
+      });
+    })
     .catch((error: unknown) => {
       console.warn("Denoise OIDN non disponibile:", error);
       return null;
