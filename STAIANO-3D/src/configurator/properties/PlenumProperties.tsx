@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Project } from "@/schemas/project";
 import { PlenumSketch, type PlenumPortSide } from "./SectionSketches";
 import { useProjectStore } from "@/stores/project-store";
@@ -43,6 +43,18 @@ export function PlenumProperties({
   const plenumRoomKnown =
     !!plenum.roomId &&
     project.rooms.some((room) => room.id === plenum.roomId);
+  const floorRooms = project.rooms.filter(
+    (room) => room.floorId === plenum.floorId,
+  );
+  const selectedRouteRooms = new Set(plenum.routeRoomIds ?? []);
+  const [routeEnabled, setRouteEnabled] = useState(
+    (plenum.routeRoomIds?.length ?? 0) > 0 || plenum.preferSameRoom === true,
+  );
+  useEffect(() => {
+    setRouteEnabled(
+      (plenum.routeRoomIds?.length ?? 0) > 0 || plenum.preferSameRoom === true,
+    );
+  }, [plenum.id, plenum.routeRoomIds, plenum.preferSameRoom]);
   const machineAttached =
     !!plenum.attachmentId &&
     project.hvacSystems.some((s) =>
@@ -266,10 +278,21 @@ export function PlenumProperties({
           const connectionMirrored = machineFaces
             ? plenum.connectionMirrored
             : data.get("mirror") !== null || undefined;
-          // Preferenza di percorso: solo il valore attivo viene salvato, così un
-          // progetto che non la usa resta identico.
-          const preferSameRoom =
-            data.get("same-room") !== null || undefined;
+          // Stanze del percorso: opzione disattiva = percorso automatico come
+          // prima. Gli estremi si aggiungono da soli quando l'opzione è attiva.
+          const routeOn = data.get("route-enabled") !== null;
+          const routeRoomIds = routeOn
+            ? [
+                ...new Set([
+                  ...data.getAll("route-room").map(String),
+                  ...(plenum.roomId ? [plenum.roomId] : []),
+                  ...(terminal?.roomId ? [terminal.roomId] : []),
+                ]),
+              ].filter((roomId) =>
+                floorRooms.some((room) => room.id === roomId),
+              )
+            : [];
+          const routeRooms = routeRoomIds.length ? routeRoomIds : undefined;
           // Il punto composto è un solo corpo: se un modulo è bloccato non si
           // cambia la direzione a metà gruppo.
           if (
@@ -314,7 +337,8 @@ export function PlenumProperties({
                       connectionPosition: positions[0],
                       connectionPositions: positions,
                       connectionMirrored,
-                      preferSameRoom,
+                      preferSameRoom: undefined,
+                      routeRoomIds: routeRooms,
                       status: "manual",
                     }
                   : modulePlenumIds.has(pl.id)
@@ -326,7 +350,8 @@ export function PlenumProperties({
                           () => side,
                         ),
                         connectionMirrored,
-                        preferSameRoom,
+                        preferSameRoom: undefined,
+                        routeRoomIds: routeRooms,
                         status: "manual",
                       }
                     : pl,
@@ -520,20 +545,48 @@ export function PlenumProperties({
             <label className="campo campo-largo">
               <span>
                 <input
-                  name="same-room"
+                  name="route-enabled"
                   type="checkbox"
-                  defaultChecked={plenum.preferSameRoom === true}
+                  checked={routeEnabled}
+                  onChange={(event) =>
+                    setRouteEnabled(event.currentTarget.checked)
+                  }
                 />{" "}
-                Preferisci il percorso nella stessa stanza
+                Limita il percorso alle stanze selezionate
               </span>
               <small>
-                Il flessibile resta nella stanza del plenum e in quella della
-                bocchetta. Se non esiste un varco, usa il percorso più breve.
+                Se l&apos;opzione è disattiva, il flessibile segue il percorso
+                automatico come prima. Attivala per scegliere le stanze contigue
+                in cui deve passare; la stanza del plenum e quella della
+                bocchetta sono sempre incluse.
               </small>
             </label>
+            {routeEnabled &&
+              floorRooms.map((room) => {
+                const mandatory =
+                  room.id === plenum.roomId || room.id === terminal?.roomId;
+                return (
+                  <label className="campo" key={room.id}>
+                    <span>
+                      <input
+                        name="route-room"
+                        type="checkbox"
+                        value={room.id}
+                        defaultChecked={
+                          mandatory || selectedRouteRooms.has(room.id)
+                        }
+                        disabled={mandatory}
+                      />{" "}
+                      {room.name || "Stanza"}
+                      {room.id === plenum.roomId ? " · plenum" : ""}
+                      {room.id === terminal?.roomId ? " · bocchetta" : ""}
+                    </span>
+                  </label>
+                );
+              })}
             {!plenumRoomKnown && (
               <p className="nota" role="status">
-                La stanza del plenum non è riconosciuta: la preferenza non si
+                La stanza del plenum non è riconosciuta: la selezione non si
                 applica.
               </p>
             )}

@@ -10,7 +10,10 @@ import {
   nearestIndoorPoint,
   segmentInsideFloor,
 } from "./indoor-route";
-import { sameRoomRoutingPolygons } from "@/domain/ducted/routes";
+import {
+  routeRoomPolygons,
+  sameRoomRoutingPolygons,
+} from "@/domain/ducted/routes";
 
 function fixture() {
   const empty = createProject();
@@ -119,6 +122,7 @@ it("restricts the routing polygons to one room when asked", () => {
   ];
   // Stanza assente o non chiusa: il chiamante resta sul comportamento normale.
   expect(sameRoomRoutingPolygons(p, floorId, "missing")).toBeNull();
+  expect(routeRoomPolygons(p, floorId, ["a", "missing"])).toBeNull();
   const restricted = sameRoomRoutingPolygons(p, floorId, "a")!;
   expect(restricted[0]).toBe(roomA.polygon);
   expect(restricted).toHaveLength(1);
@@ -132,6 +136,15 @@ it("restricts the routing polygons to one room when asked", () => {
   const away = { x: 5, y: 7 };
   expect(indoorRoute(p, floorId, start, away, restricted)).toEqual([start, away]);
   expect(segmentInsideFloor(start, away, restricted)).toBe(false);
+  // Più stanze contigue: il percorso può attraversarle entrambe.
+  const both = routeRoomPolygons(p, floorId, ["a", "b"])!;
+  expect(segmentInsideFloor(start, away, both)).toBe(true);
+  const across = indoorRoute(p, floorId, start, away, both);
+  expect(across.length).toBeGreaterThanOrEqual(2);
+  for (let index = 1; index < across.length; index++)
+    expect(segmentInsideFloor(across[index - 1], across[index], both)).toBe(
+      true,
+    );
 });
 
 it("keeps generated ducts and the interior part of hydronic pipes inside the actual floor", () => {

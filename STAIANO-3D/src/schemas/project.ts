@@ -279,6 +279,8 @@ export const plenumSchema = z.object({
   roomId: id.nullable(),
   /** Preferenza del singolo plenum: il flessibile resta nella sua stanza; assente = comportamento storico. */
   preferSameRoom: z.boolean().optional(),
+  /** Stanze extra in cui deve passare il flessibile; le stanze degli estremi sono sempre incluse. */
+  routeRoomIds: z.array(id).max(50).optional(),
   position: pointSchema,
   rotation: finite,
   /** Rotazione propria del corpo rispetto al titolare (0 = posa di catalogo). */

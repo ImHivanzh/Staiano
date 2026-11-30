@@ -698,23 +698,35 @@ function loopsAtEnd(points: RoutePoint[], end: RoutePoint) {
 }
 
 /**
- * Poligoni di instradamento limitati alla stanza del plenum: il flessibile non
- * può uscirne. `null` se la stanza non esiste o non è chiusa.
+ * Poligoni di instradamento limitati alle stanze scelte: il flessibile non può
+ * uscirne. `null` se anche una sola stanza non esiste o non è chiusa.
  */
+export function routeRoomPolygons(
+  project: Project,
+  floorId: string,
+  roomIds: string[],
+): Point[][] | null {
+  if (!roomIds.length) return null;
+  const rooms = project.rooms.filter(
+    (item) =>
+      item.floorId === floorId &&
+      roomIds.includes(item.id) &&
+      item.geometryStatus === "closed",
+  );
+  if (rooms.length !== new Set(roomIds).size) return null;
+  return rooms.flatMap((room) => [
+    room.polygon,
+    ...wallCavityPolygons(project, floorId, room.id),
+  ]);
+}
+
+/** Compatibilità: la preferenza «stessa stanza» è un percorso di una stanza. */
 export function sameRoomRoutingPolygons(
   project: Project,
   floorId: string,
   roomId: string,
 ): Point[][] | null {
-  const room = project.rooms.find(
-    (item) =>
-      item.id === roomId &&
-      item.floorId === floorId &&
-      item.geometryStatus === "closed",
-  );
-  return room
-    ? [room.polygon, ...wallCavityPolygons(project, floorId, roomId)]
-    : null;
+  return routeRoomPolygons(project, floorId, [roomId]);
 }
 
 function flexibleConnectionRoute(
@@ -730,10 +742,10 @@ function flexibleConnectionRoute(
   excludeDuctId?: string,
   allowLoops = false,
   strictLane = false,
-  /** Stanza in cui il tubo deve restare, se esiste un percorso che ci sta. */
-  sameRoomId?: string,
+  /** Stanze in cui il tubo deve restare, se esiste un percorso che ci sta. */
+  routeRoomIds?: string[],
 ): RoutePoint[] {
-  const attempt = (voidPartitions: boolean, roomId?: string) =>
+  const attempt = (voidPartitions: boolean, roomIds?: string[]) =>
     flexibleRouteTier(
       project,
       systemId,
@@ -748,14 +760,14 @@ function flexibleConnectionRoute(
       excludeDuctId,
       allowLoops,
       strictLane,
-      roomId,
+      roomIds,
     );
-  // Preferenza «stessa stanza»: si prova prima il percorso vincolato; se non è
-  // pulito si torna alla ricerca normale, così la connessione non si perde.
-  if (sameRoomId) {
-    const restrictedStrict = attempt(false, sameRoomId);
+  // Stanze scelte: si prova prima il percorso vincolato; se non è pulito si
+  // torna alla ricerca normale, così la connessione non si perde.
+  if (routeRoomIds?.length) {
+    const restrictedStrict = attempt(false, routeRoomIds);
     if (restrictedStrict.clean) return restrictedStrict.points;
-    const restrictedRelaxed = attempt(true, sameRoomId);
+    const restrictedRelaxed = attempt(true, routeRoomIds);
     if (restrictedRelaxed.clean) return restrictedRelaxed.points;
   }
   const strict = attempt(false);
@@ -794,8 +806,8 @@ function flexibleRouteTier(
   allowLoops = false,
   /** Corsia propria: niente diagonali, scostamenti o salite sopra il gemello. */
   strictLane = false,
-  /** Se valorizzato, il percorso resta nella stanza indicata (se esiste). */
-  sameRoomId?: string,
+  /** Se valorizzato, il percorso resta nelle stanze indicate (se esistono). */
+  routeRoomIds?: string[],
 ): { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number } {
   // Plenum a parete senza intercapedine: resta dietro il muro e il flessibile
   // non può attraversarlo. Prima la geometria mancante mascherava il caso con
@@ -862,15 +874,15 @@ function flexibleRouteTier(
   ];
   // Invarianti della bocchetta: fuori dal ciclo dei moltiplicatori, altrimenti
   // poligoni e stanze si ricostruiscono tre volte per ogni tentativo.
-  // Il vincolo vale solo se entrambi gli estremi stanno nella stanza (o nella
-  // sua intercapedine): altrimenti `indoorRoute` tornerebbe il segmento diretto
-  // e la preferenza farebbe attraversare i muri invece di evitarli.
-  const sameRoomPolygons = sameRoomId
+  // Il vincolo vale solo se entrambi gli estremi stanno nelle stanze scelte (o
+  // nelle loro intercapedini): altrimenti `indoorRoute` tornerebbe il segmento
+  // diretto e il vincolo farebbe attraversare i muri invece di evitarli.
+  const routePolygons = routeRoomIds?.length
     ? (() => {
-        const polygons = sameRoomRoutingPolygons(
+        const polygons = routeRoomPolygons(
           project,
           terminal.floorId,
-          sameRoomId,
+          routeRoomIds,
         );
         const inside = (point: RoutePoint) =>
           !!polygons?.some(
@@ -887,7 +899,7 @@ function flexibleRouteTier(
         return polygons && inside(start) && inside(end) ? polygons : null;
       })()
     : null;
-  const polygons = sameRoomPolygons ?? [
+  const polygons = routePolygons ?? [
     ...floorRoutingPolygons(project, terminal.floorId),
     ...wallCavityPolygons(project, terminal.floorId, terminal.roomId),
   ];
@@ -2041,6 +2053,23 @@ export function computeDuctRoute(
   const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
   if (!plenum) return [];
   const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
+  // Le stanze scelte sono opzionali: senza selezione il percorso resta quello
+  // automatico. Le stanze dei due estremi si aggiungono solo quando il vincolo
+  // è attivo, altrimenti il percorso verrebbe chiuso in una sola stanza.
+  const routeRoomIds = plenum.routeRoomIds?.length
+    ? [
+        ...new Set([
+          ...(plenum.roomId ? [plenum.roomId] : []),
+          ...plenum.routeRoomIds,
+          ...(terminal?.roomId ? [terminal.roomId] : []),
+        ]),
+      ]
+    : plenum.preferSameRoom && plenum.roomId
+      ? [
+          plenum.roomId,
+          ...(terminal?.roomId ? [terminal.roomId] : []),
+        ]
+      : undefined;
   if (duct.terminalId && (!terminal || !terminalPlenum(project, terminal)))
     return [];
   if (
@@ -2082,7 +2111,7 @@ export function computeDuctRoute(
       duct.id,
       false,
       strictLane,
-      plenum.preferSameRoom && plenum.roomId ? plenum.roomId : undefined,
+      routeRoomIds,
     );
   }
   const geometry =
@@ -2126,7 +2155,7 @@ export function computeDuctRoute(
         duct.id,
         false,
         strictLane,
-        plenum.preferSameRoom && plenum.roomId ? plenum.roomId : undefined,
+        routeRoomIds,
       );
     const automatic =
       duct.routing === "manual"
@@ -2523,7 +2552,17 @@ function proposedWaypoints(
     undefined,
     true,
     false,
-    body?.preferSameRoom && body.roomId ? body.roomId : undefined,
+    body?.routeRoomIds?.length
+      ? [
+          ...new Set([
+            ...(body.roomId ? [body.roomId] : []),
+            ...body.routeRoomIds,
+            terminal.roomId,
+          ]),
+        ]
+      : body?.preferSameRoom && body.roomId
+        ? [body.roomId, terminal.roomId]
+        : undefined,
   );
   if (route.length > 1) return route.slice(1, -1);
   // Conserva un tracciato modificabile anche quando la proposta geometrica fallisce.
