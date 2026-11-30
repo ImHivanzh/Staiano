@@ -12,8 +12,10 @@ import {
   detachDirectTerminal,
   modulePlenums,
   plenumConnectionSide,
+  trapezoidalPlenumBodyFor,
 } from "@/domain/ducted/attached-plenums";
 import { linearRunMembers } from "@/domain/air-terminals/linear-run";
+import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import {
   cataloguePlenumFitIssue,
   terminalPlenumConnections,
@@ -55,14 +57,27 @@ export function PlenumProperties({
     (room) => room.floorId === plenum.floorId,
   );
   const selectedRouteRooms = new Set(plenum.routeRoomIds ?? []);
-  const [routeEnabled, setRouteEnabled] = useState(
-    (plenum.routeRoomIds?.length ?? 0) > 0 || plenum.preferSameRoom === true,
+  const routePicking = useProjectStore(
+    (state) => state.routePickPlenumId === id,
+  );
+  const setRoutePick = useProjectStore((state) => state.setRoutePickPlenumId);
+  // Uscendo dalla scheda la scelta in pianta finisce: il clic su una stanza non
+  // deve restare armato su un altro elemento.
+  useEffect(
+    () => () => {
+      if (useProjectStore.getState().routePickPlenumId === id)
+        useProjectStore.getState().setRoutePickPlenumId(null);
+    },
+    [id],
   );
   useEffect(() => {
-    setRouteEnabled(
-      (plenum.routeRoomIds?.length ?? 0) > 0 || plenum.preferSameRoom === true,
-    );
-  }, [plenum.id, plenum.routeRoomIds, plenum.preferSameRoom]);
+    if (!routePicking) return;
+    const end = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setRoutePick(null);
+    };
+    window.addEventListener("keydown", end);
+    return () => window.removeEventListener("keydown", end);
+  }, [routePicking, setRoutePick]);
   const machineAttached =
     !!plenum.attachmentId &&
     project.hvacSystems.some((s) =>
@@ -211,10 +226,18 @@ export function PlenumProperties({
   // deve vederlo prima di ordinare.
   const fitIssue = terminal ? cataloguePlenumFitIssue(terminal) : null;
   return (
-    <div className="corpo-proprieta">
+    <div className="corpo-proprieta plenum-scheda">
       <div className="testata-elemento">
         <div className="testo-elemento">
-          <h3>Plenum {plenum.use === "return" ? "di ripresa" : "di mandata"}</h3>
+          <div className="riga-nome">
+            <h3>
+              Plenum {plenum.use === "return" ? "di ripresa" : "di mandata"}
+            </h3>
+            <span className="targhetta">
+              {codes.get(plenum.id) ?? "PL"}
+              {plenum.model ? ` · ${plenum.model}` : ""}
+            </span>
+          </div>
           <p>
             {directTerminal
               ? `Bocchetta ${codes.get(directTerminal.id) ?? "elemento"} applicata direttamente al corpo: nessun flessibile. La bocchetta segue il plenum quando lo sposti o lo ruoti.`
@@ -234,31 +257,35 @@ export function PlenumProperties({
               {fitIssue}
             </p>
           )}
-          {terminal && (
-            <button
-              type="button"
-              className="bottone chiara"
-              onClick={() =>
-                useProjectStore
-                  .getState()
-                  .select({ kind: "device", id: terminal.id })
-              }
-            >
-              Apri la bocchetta {codes.get(terminal.id) ?? ""}
-            </button>
-          )}
-          {directTerminal && (
-            <button
-              type="button"
-              className="bottone chiara"
-              onClick={() =>
-                useProjectStore
-                  .getState()
-                  .select({ kind: "device", id: directTerminal.id })
-              }
-            >
-              Apri la bocchetta {codes.get(directTerminal.id) ?? ""}
-            </button>
+          {(terminal || directTerminal) && (
+            <div className="azioni-scheda">
+              {terminal && (
+                <button
+                  type="button"
+                  className="bottone chiara"
+                  onClick={() =>
+                    useProjectStore
+                      .getState()
+                      .select({ kind: "device", id: terminal.id })
+                  }
+                >
+                  Apri la bocchetta {codes.get(terminal.id) ?? ""}
+                </button>
+              )}
+              {directTerminal && (
+                <button
+                  type="button"
+                  className="bottone chiara"
+                  onClick={() =>
+                    useProjectStore
+                      .getState()
+                      .select({ kind: "device", id: directTerminal.id })
+                  }
+                >
+                  Apri la bocchetta {codes.get(directTerminal.id) ?? ""}
+                </button>
+              )}
+            </div>
           )}
         </div>
         <div className="anteprima-schema">
@@ -365,6 +392,7 @@ export function PlenumProperties({
         </section>
       )}
       <form
+        id="plenum-form"
         key={JSON.stringify(plenum)}
         onChange={(event) => {
           const data = new FormData(event.currentTarget);
@@ -441,21 +469,21 @@ export function PlenumProperties({
           const connectionMirrored = machineFaces
             ? plenum.connectionMirrored
             : data.get("mirror") !== null || undefined;
-          // Stanze del percorso: opzione disattiva = percorso automatico come
-          // prima. Gli estremi si aggiungono da soli quando l'opzione è attiva.
-          const routeOn = data.get("route-enabled") !== null;
-          const routeRoomIds = routeOn
-            ? [
-                ...new Set([
-                  ...data.getAll("route-room").map(String),
-                  ...(plenum.roomId ? [plenum.roomId] : []),
-                  ...(terminal?.roomId ? [terminal.roomId] : []),
-                ]),
-              ].filter((roomId) =>
-                floorRooms.some((room) => room.id === roomId),
-              )
-            : [];
-          const routeRooms = routeRoomIds.length ? routeRoomIds : undefined;
+          // La forma è del corpo composto: trapezoidale o rettangolare vale per
+          // tutti i moduli della stessa linea, come gli stacchi.
+          const nextShape = String(data.get("shape")) as
+            | "rectangular"
+            | "trapezoidal";
+          // Il trapezio ha le misure del disegno (149 × 240, ruotate a parete):
+          // scegliendo la forma il corpo le prende, invece di restare la scatola
+          // su misura che il 3D non riconosce.
+          const trapezoidalBody =
+            nextShape === "trapezoidal" && terminal
+              ? trapezoidalPlenumBodyFor(
+                  terminal,
+                  airTerminalFaceWidthMm(terminal),
+                )
+              : null;
           // Il punto composto è un solo corpo: se un modulo è bloccato non si
           // cambia la direzione a metà gruppo.
           if (
@@ -485,15 +513,20 @@ export function PlenumProperties({
                       ...pl,
                       use: nextUse,
                       model: String(data.get("model")),
-                      widthMm: numberFromForm(data.get("width")),
-                      heightMm: numberFromForm(data.get("height")),
-                      depthMm: numberFromForm(data.get("depth")),
+                      widthMm:
+                        trapezoidalBody?.widthMm ??
+                        numberFromForm(data.get("width")),
+                      heightMm:
+                        trapezoidalBody?.heightMm ??
+                        numberFromForm(data.get("height")),
+                      depthMm:
+                        trapezoidalBody?.depthMm ??
+                        numberFromForm(data.get("depth")),
                       portCount: nextPortCount,
                       portDiameterMm: numberFromForm(data.get("diameter")),
                       material: data.get("material") as
                         "insulated" | "galvanized",
-                      shape: String(data.get("shape")) as
-                        "rectangular" | "trapezoidal",
+                      shape: nextShape,
                       connectionNote: String(
                         data.get("connection-note") ?? pl.connectionNote ?? "",
                       ),
@@ -501,12 +534,18 @@ export function PlenumProperties({
                       connectionPositions: positions,
                       connectionMirrored,
                       preferSameRoom: undefined,
-                      routeRoomIds: routeRooms,
                       status: "manual",
                     }
                   : modulePlenumIds.has(pl.id)
                     ? {
                         ...pl,
+                        shape: nextShape,
+                        ...(trapezoidalBody
+                          ? {
+                              heightMm: trapezoidalBody.heightMm,
+                              depthMm: trapezoidalBody.depthMm,
+                            }
+                          : {}),
                         connectionPosition: side,
                         connectionPositions: Array.from(
                           { length: Math.max(1, pl.portCount ?? 1) },
@@ -514,7 +553,6 @@ export function PlenumProperties({
                         ),
                         connectionMirrored,
                         preferSameRoom: undefined,
-                        routeRoomIds: routeRooms,
                         status: "manual",
                       }
                     : pl,
@@ -705,60 +743,84 @@ export function PlenumProperties({
           </section>
           <section className="gruppo-campi">
             <h4>Percorso</h4>
-            <label className="campo campo-largo">
-              <span>
-                <input
-                  name="route-enabled"
-                  type="checkbox"
-                  checked={routeEnabled}
-                  onChange={(event) =>
-                    setRouteEnabled(event.currentTarget.checked)
+            <p className="nota">
+              Il flessibile passa solo nelle stanze scelte qui in pianta. La
+              stanza del plenum e quella della bocchetta sono sempre incluse.
+            </p>
+            {plenumRoomKnown ? (
+              <button
+                type="button"
+                className="bottone chiara"
+                aria-pressed={routePicking}
+                onClick={() => {
+                  if (routePicking) {
+                    setRoutePick(null);
+                    return;
                   }
-                />{" "}
-                Limita il percorso alle stanze selezionate
-              </span>
-              <small>
-                Se l&apos;opzione è disattiva, il flessibile segue il percorso
-                automatico come prima. Attivala per scegliere le stanze contigue
-                in cui deve passare; la stanza del plenum e quella della
-                bocchetta sono sempre incluse.
-              </small>
-            </label>
-            {routeEnabled &&
-              floorRooms.map((room) => {
-                const mandatory =
-                  room.id === plenum.roomId || room.id === terminal?.roomId;
-                return (
-                  <label className="campo" key={room.id}>
-                    <span>
-                      <input
-                        name="route-room"
-                        type="checkbox"
-                        value={room.id}
-                        defaultChecked={
-                          mandatory || selectedRouteRooms.has(room.id)
-                        }
-                        disabled={mandatory}
-                      />{" "}
-                      {room.name || "Stanza"}
-                      {room.id === plenum.roomId ? " · plenum" : ""}
-                      {room.id === terminal?.roomId ? " · bocchetta" : ""}
-                    </span>
-                  </label>
-                );
-              })}
-            {!plenumRoomKnown && (
+                  // La stanza si sceglie col puntatore: uno strumento di
+                  // disegno attivo renderebbe la pianta sorda.
+                  useProjectStore.getState().setTool("select");
+                  setRoutePick(id);
+                }}
+              >
+                {routePicking ? "Fine selezione" : "Scegli le stanze in pianta"}
+              </button>
+            ) : (
               <p className="nota" role="status">
                 La stanza del plenum non è riconosciuta: la selezione non si
                 applica.
               </p>
             )}
+            {routePicking && (
+              <p className="nota" role="status">
+                Clicca una stanza sulla planimetria per includerla o escluderla.
+                Esc termina.
+              </p>
+            )}
+            {selectedRouteRooms.size > 0 && (
+              <>
+                <p className="nota">
+                  Stanze scelte:{" "}
+                  {floorRooms
+                    .filter((room) => selectedRouteRooms.has(room.id))
+                    .map((room) => room.name || "Stanza")
+                    .join(", ") || "nessuna"}
+                  .
+                </p>
+                <button
+                  type="button"
+                  className="bottone chiara"
+                  onClick={() => {
+                    setRoutePick(null);
+                    commit((p) => ({
+                      ...p,
+                      plenums: p.plenums.map((item) =>
+                        modulePlenumIds.has(item.id)
+                          ? {
+                              ...item,
+                              routeRoomIds: undefined,
+                              preferSameRoom: undefined,
+                            }
+                          : item,
+                      ),
+                    }));
+                  }}
+                >
+                  Torna al percorso automatico
+                </button>
+              </>
+            )}
           </section>
-          <button className="bottone chiara" type="submit">
-            Applica plenum
-          </button>
         </fieldset>
       </form>
+      <button
+        className="bottone chiara azione-principale"
+        type="submit"
+        form="plenum-form"
+        disabled={plenum.locked}
+      >
+        Applica plenum
+      </button>
       <button
         className="bottone pericolo"
         disabled={plenum.locked}

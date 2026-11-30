@@ -718,6 +718,14 @@ input[type="checkbox"] {
   fill: var(--tinta-tenue);
   stroke: var(--tinta);
 }
+.stanza-pianta.percorso {
+  fill: #c7ecf8;
+  stroke: #00aeef;
+}
+.stanza-pianta.obbligatoria {
+  stroke: #00aeef;
+  stroke-dasharray: 0.12 0.07;
+}
 .nome-stanza {
   fill: var(--testo);
   font-weight: 700;
@@ -1375,6 +1383,10 @@ input[type="checkbox"] {
 .schema-testo {
   fill: var(--testo-tenue);
   font-size: 11px;
+}
+.schema-macchina {
+  fill: var(--tinta-scura);
+  font-weight: 700;
 }
 .lista-controlli {
   margin-top: 24px;

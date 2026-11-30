@@ -218,6 +218,46 @@ describe("a duct crossing a wall cuts its panels", () => {
     expect(holes[0].top - holes[0].bottom).toBeCloseTo(0.225, 6);
   });
 
+  it("allunga il foro per un flessibile obliquo o in salita", () => {
+    const { project, wall } = setup();
+    // Obliquo in pianta: (2,1) → (4,-1) attraversa il muro a 45°.
+    const slanted = wallPenetrations(
+      withDuct(
+        project,
+        wall,
+        [
+          { x: 2, y: 1, elevationM: 1.6 },
+          { x: 4, y: -1, elevationM: 1.6 },
+        ],
+        145,
+        { x: 1, y: -2 },
+        { kind: "flexible" },
+      ),
+      wall,
+    );
+    expect(slanted).toHaveLength(1);
+    expect(slanted[0].right - slanted[0].left).toBeGreaterThan(0.225 * 1.4);
+    expect(slanted[0].top - slanted[0].bottom).toBeCloseTo(0.225, 6);
+    // In salita: la sezione si apre in quota, non in pianta.
+    const climbing = wallPenetrations(
+      withDuct(
+        project,
+        wall,
+        [
+          { x: 2, y: 0.5, elevationM: 1.6 },
+          { x: 2, y: -0.5, elevationM: 2.6 },
+        ],
+        145,
+        { x: 1, y: -2 },
+        { kind: "flexible" },
+      ),
+      wall,
+    );
+    expect(climbing).toHaveLength(1);
+    expect(climbing[0].right - climbing[0].left).toBeCloseTo(0.225, 6);
+    expect(climbing[0].top - climbing[0].bottom).toBeGreaterThan(0.225 * 1.4);
+  });
+
   it("cuts a rectangular duct with its own width and height", () => {
     const { project, wall } = setup();
     const holes = wallPenetrations(

@@ -233,6 +233,8 @@ export function Editor2D({
     select,
     readOnly,
     presentation,
+    routePickPlenumId,
+    toggleRouteRoom,
   } = useProjectStore(
     useShallow((state) => ({
       project: state.project,
@@ -247,6 +249,8 @@ export function Editor2D({
       select: state.select,
       readOnly: state.readOnly,
       presentation: state.presentation,
+      routePickPlenumId: state.routePickPlenumId,
+      toggleRouteRoom: state.toggleRouteRoom,
     })),
   );
   const project = placement?.project ?? configuration?.project ?? savedProject;
@@ -540,6 +544,20 @@ export function Editor2D({
       () => project?.rooms.filter((r) => r.floorId === activeFloorId) ?? [],
       [project, activeFloorId],
     );
+  // Plenum in scelta stanze: in pianta il clic acceso/spegne la stanza nel
+  // percorso del suo flessibile, senza toccare la selezione.
+  const routePickPlenum = routePickPlenumId
+    ? project?.plenums.find((item) => item.id === routePickPlenumId)
+    : undefined;
+  const routePickTerminal = routePickPlenum?.attachmentId
+    ? project?.airTerminals.find(
+        (item) => item.id === routePickPlenum.attachmentId,
+      )
+    : undefined;
+  const routeRooms = new Set(routePickPlenum?.routeRoomIds ?? []);
+  const routeMandatory = (roomId: string) =>
+    roomId === routePickPlenum?.roomId ||
+    roomId === routePickTerminal?.roomId;
   const floor = project?.floors.find((f) => f.id === activeFloorId);
   const planCenter = {
     x:
@@ -1549,6 +1567,15 @@ export function Editor2D({
           configuration
             ? (event) => {
                 if (event.button !== 0) return;
+                // Scelta delle stanze del percorso: il clic sulla stanza è già
+                // stato usato dal suo gestore, non deve aprire altro.
+                if (
+                  routePickPlenum &&
+                  (event.target as Element).closest("[data-room-id]")
+                ) {
+                  event.stopPropagation();
+                  return;
+                }
                 if (
                   editingFlexible &&
                   (event.target as Element).closest("[data-duct-edit]")
@@ -1703,6 +1730,7 @@ export function Editor2D({
         {rooms.map((r) => (
           <g
             key={r.id}
+            data-room-id={r.id}
             className={
               delta &&
               groupSelection.some((s) => s.kind === "room" && s.id === r.id)
@@ -1716,6 +1744,11 @@ export function Editor2D({
                 : undefined
             }
             onPointerDown={(e) => {
+              if (routePickPlenum && tool === "select") {
+                e.stopPropagation();
+                toggleRouteRoom(r.id);
+                return;
+              }
               if (tool === "select") {
                 e.stopPropagation();
                 const prior = useProjectStore.getState().selection;
@@ -1744,7 +1777,11 @@ export function Editor2D({
               className={
                 selection.some((s) => s.id === r.id)
                   ? "stanza-pianta scelta"
-                  : "stanza-pianta"
+                  : routeRooms.has(r.id)
+                    ? "stanza-pianta percorso"
+                    : routePickPlenum && routeMandatory(r.id)
+                      ? "stanza-pianta percorso obbligatoria"
+                      : "stanza-pianta"
               }
               data-tone={roomTone(r.name, r.usage)}
               strokeWidth={u * 1.5}
@@ -2176,6 +2213,11 @@ export function Editor2D({
               </g>
             );
           })}
+        {/* Travi e pilastri sotto i corpi: un plenum che passa sotto una falsa
+            trave deve restare cliccabile. */}
+        {project?.pillars
+          ?.filter((o) => o.floorId === activeFloorId)
+          .map(plenumOutline)}
         {project?.plenums
           .filter(
             (plenum) =>
@@ -2668,13 +2710,12 @@ export function Editor2D({
               </g>
             );
           })}
-        {[
-          ...(project?.plenums ?? []).filter(
-            (plenum) => !attachedPlenumIds.has(plenum.id),
-          ),
-          ...(project?.pillars ?? []),
-        ]
-          .filter((o) => o.floorId === activeFloorId)
+        {(project?.plenums ?? [])
+          .filter(
+            (plenum) =>
+              plenum.floorId === activeFloorId &&
+              !attachedPlenumIds.has(plenum.id),
+          )
           .map(plenumOutline)}
         {curvePreview.length > 0 && (
           <polyline

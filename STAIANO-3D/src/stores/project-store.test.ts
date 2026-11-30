@@ -14,6 +14,7 @@ import { createDuctFromEndpoints } from "@/domain/ducted/routes";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
+import { addRectangle } from "@/domain/project";
 
 beforeEach(() => {
   useProjectStore.setState({ readOnly: false });
@@ -201,6 +202,46 @@ it("keeps every equipment type on the main plan", () => {
   expect(useProjectStore.getState().installationPlanId).toBeNull();
   expect(useProjectStore.getState().view).toBe("2d");
   expect(useProjectStore.getState().project).toBe(before);
+});
+
+it("sceglie le stanze del percorso in pianta, senza togliere quella del plenum", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addRectangle(p, p.floors[0].id, {
+    width: 4,
+    length: 4,
+    height: 2.7,
+    name: "Camera",
+    origin: { x: 10, y: 0 },
+  });
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  useProjectStore.getState().load(p);
+  const plenum = p.plenums.find((pl) => pl.systemId)!;
+  const extra = p.rooms.find((room) => room.id !== plenum.roomId)!;
+  const routeOf = () =>
+    useProjectStore
+      .getState()
+      .project!.plenums.find((pl) => pl.id === plenum.id)!.routeRoomIds;
+  const state = useProjectStore.getState();
+  state.setRoutePickPlenumId(plenum.id);
+  state.toggleRouteRoom(extra.id);
+  expect(routeOf()).toEqual([extra.id]);
+  // La stanza del plenum resta sempre nel percorso.
+  useProjectStore.getState().toggleRouteRoom(plenum.roomId!);
+  expect(routeOf()).toEqual([extra.id]);
+  useProjectStore.getState().toggleRouteRoom(extra.id);
+  expect(routeOf()).toBeUndefined();
+  // Plenum bloccato: la pianta non lo modifica.
+  const locked = structuredClone(useProjectStore.getState().project!);
+  locked.plenums = locked.plenums.map((pl) =>
+    pl.id === plenum.id ? { ...pl, locked: true } : pl,
+  );
+  useProjectStore.setState({ project: locked });
+  useProjectStore.getState().toggleRouteRoom(extra.id);
+  expect(routeOf()).toBeUndefined();
+  // Cambiando piano la scelta in pianta si spegne.
+  useProjectStore.getState().setFloor(useProjectStore.getState().activeFloorId);
+  expect(useProjectStore.getState().routePickPlenumId).toBeNull();
 });
 
 it("spostare la macchina riporta i tubi manuali al percorso automatico", () => {

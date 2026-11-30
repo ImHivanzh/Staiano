@@ -204,27 +204,17 @@ export function PlenumSketch({
   /** Lato del plenum rivolto alla macchina, nel riferimento del plenum. */
   machineSide?: "rear" | "front" | "left" | "right";
 }) {
-  const arrow = (() => {
-    const horizontal = machineSide === "left" || machineSide === "right";
-    const sign = machineSide === "left" || machineSide === "rear" ? -1 : 1;
-    const from = horizontal
-      ? { x: sign < 0 ? 80 : 200, y: 77 + 22 }
-      : { x: 160 + 40, y: sign < 0 ? 46 : 108 };
-    return {
-      from,
-      to: horizontal
-        ? { x: from.x + sign * 30, y: from.y }
-        : { x: from.x, y: from.y + sign * 22 },
-      horizontal,
-      sign,
-    };
-  })();
   const box = { x: 80, y: 46, w: 120, h: 62 };
+  // Sopra e sotto non hanno un lato in pianta: vanno in due file dentro il
+  // corpo, così non finiscono addosso al testo "plenum" né fra loro.
+  const isVertical = (side: PlenumPortSide) =>
+    side === "upper" || side === "lower";
   const edge = (side: PlenumPortSide) =>
     side === "custom" ? "rear" : side === "lateral" ? "rear" : side;
+  const row = (side: PlenumPortSide) => (isVertical(side) ? side : edge(side));
   const place = (side: PlenumPortSide, rank: number, count: number) => {
     const t = (rank + 1) / (count + 1);
-    switch (edge(side)) {
+    switch (row(side)) {
       case "rear":
         return { x: box.x + box.w * t, y: box.y, dx: 0, dy: -18 };
       case "front":
@@ -233,14 +223,31 @@ export function PlenumSketch({
         return { x: box.x, y: box.y + box.h * t, dx: -18, dy: 0 };
       case "right":
         return { x: box.x + box.w, y: box.y + box.h * t, dx: 18, dy: 0 };
+      case "upper":
+        return { x: box.x + 24 + (box.w - 48) * t, y: box.y + 18, dx: 0, dy: 0 };
+      case "lower":
+        return {
+          x: box.x + 24 + (box.w - 48) * t,
+          y: box.y + box.h - 18,
+          dx: 0,
+          dy: 0,
+        };
       default:
         return { x: box.x + box.w * t, y: box.y + box.h / 2, dx: 0, dy: 0 };
     }
   };
   const counts = new Map<string, number>();
   positions.forEach((side) =>
-    counts.set(edge(side), (counts.get(edge(side)) ?? 0) + 1),
+    counts.set(row(side), (counts.get(row(side)) ?? 0) + 1),
   );
+  const hasVertical = positions.some(isVertical);
+  // Etichette dei lati: fuori dal corpo, con "macchina" accanto al lato giusto.
+  const sides = [
+    { side: "rear", word: "dietro", x: box.x + box.w / 2, y: 12, anchor: "middle" },
+    { side: "front", word: "davanti", x: box.x + box.w / 2, y: 146, anchor: "middle" },
+    { side: "left", word: "sx", x: 2, y: 84, anchor: "start" },
+    { side: "right", word: "dx", x: 258, y: 84, anchor: "end" },
+  ] as const;
   const seen = new Map<string, number>();
   return (
     <svg
@@ -258,73 +265,51 @@ export function PlenumSketch({
         height={box.h}
         className="schema-plenum"
       />
-      <text
-        x={box.x + box.w / 2}
-        y={box.y + box.h / 2 + 4}
-        textAnchor="middle"
-        className="schema-testo"
-      >
-        plenum
-      </text>
-      {machineSide && (
-        <g>
-          <line
-            x1={arrow.from.x}
-            y1={arrow.from.y}
-            x2={arrow.to.x}
-            y2={arrow.to.y}
-            className="schema-freccia"
-          />
-          <text
-            x={arrow.to.x + (arrow.horizontal ? 0 : 6)}
-            y={arrow.to.y + (arrow.horizontal ? -6 : arrow.sign * 4)}
-            textAnchor={arrow.horizontal ? "middle" : "start"}
-            className="schema-testo"
-          >
-            macchina
-          </text>
-        </g>
+      {!hasVertical && (
+        <text
+          x={box.x + box.w / 2}
+          y={box.y + box.h / 2 + 4}
+          textAnchor="middle"
+          className="schema-testo"
+        >
+          plenum
+        </text>
       )}
-      <text
-        x={box.x + box.w / 2}
-        y="14"
-        textAnchor="middle"
-        className="schema-testo"
-      >
-        dietro
-      </text>
-      <text
-        x={box.x + box.w / 2}
-        y="146"
-        textAnchor="middle"
-        className="schema-testo"
-      >
-        davanti
-      </text>
-      <text
-        x={box.x - 54}
-        y={box.y + box.h / 2 + 4}
-        textAnchor="middle"
-        className="schema-testo"
-      >
-        sx
-      </text>
-      <text
-        x={box.x + box.w + 54}
-        y={box.y + box.h / 2 + 4}
-        textAnchor="middle"
-        className="schema-testo"
-      >
-        dx
-      </text>
+      {sides.map(({ side, word, x, y, anchor }) => {
+        const machine = machineSide === side;
+        const stacked = side === "left" || side === "right";
+        return (
+          <g key={side}>
+            <text
+              x={x}
+              y={y}
+              textAnchor={anchor}
+              className={machine ? "schema-testo schema-macchina" : "schema-testo"}
+            >
+              {word}
+              {machine && !stacked ? " · macchina" : ""}
+            </text>
+            {machine && stacked && (
+              <text
+                x={x}
+                y={y - 28}
+                textAnchor={anchor}
+                className="schema-testo schema-macchina"
+              >
+                macchina
+              </text>
+            )}
+          </g>
+        );
+      })}
       {positions.map((side, index) => {
-        const key = edge(side);
+        const key = row(side);
         const rank = seen.get(key) ?? 0;
         seen.set(key, rank + 1);
         const p = place(side, rank, counts.get(key) ?? 1);
-        const vertical = side === "upper" || side === "lower";
+        const vertical = isVertical(side);
         return (
-          <g key={index}>
+          <g key={`${row(side)}-${rank}`}>
             {!vertical && (
               <line
                 x1={p.x}
@@ -349,8 +334,14 @@ export function PlenumSketch({
               {index + 1}
             </text>
             {vertical && (
-              <text x={p.x + 12} y={p.y + 4} className="schema-testo">
-                {side === "upper" ? "↑ sopra" : "↓ sotto"}
+              <text
+                x={p.x + p.dx}
+                y={p.y + p.dy + (side === "upper" ? -12 : 16)}
+                textAnchor="middle"
+                fontSize="9"
+                className="schema-testo"
+              >
+                {side === "upper" ? "↑" : "↓"}
               </text>
             )}
           </g>

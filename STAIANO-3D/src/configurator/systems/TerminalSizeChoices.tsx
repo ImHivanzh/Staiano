@@ -99,8 +99,7 @@ export function TerminalSolutionChoices({
     ? solutions.filter(
         (item) =>
           activeNoise === null ||
-          acousticUpperBound(item.operatingPoint) === activeNoise ||
-          item === value,
+          acousticUpperBound(item.operatingPoint) === activeNoise,
       )
     : solutions.filter(
         (item, index) =>
@@ -220,7 +219,17 @@ export function TerminalSolutionChoices({
           <select
             aria-label="Rumore massimo della lista taglie"
             value={activeNoise ?? ""}
-            onChange={(event) => setNoise(Number(event.target.value))}
+            onChange={(event) => {
+              const level = Number(event.target.value);
+              setNoise(level);
+              // La lista lineare mostra un solo livello: la taglia segue.
+              if (!linear) return;
+              const index = solutions.findIndex(
+                (item) =>
+                  acousticUpperBound(item.operatingPoint) === level,
+              );
+              if (index >= 0) onChange(index);
+            }}
           >
             {noiseValues.map((value) => (
               <option key={value} value={value}>

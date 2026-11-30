@@ -1264,6 +1264,29 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
   };
 }
 
+/**
+ * Corpo trapezoidale del disegno (EDLS/EDLH con P 240) per la posa scelta.
+ * Senza disegno la forma resta quella scritta a mano: `null`.
+ */
+export function trapezoidalPlenumBodyFor(
+  terminal: Project["airTerminals"][number],
+  widthMm: number,
+): { widthMm: number; heightMm: number; depthMm: number } | null {
+  const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
+  if (!spec || !usesTrapezoidalDrawing(terminal.family, spec)) return null;
+  return terminal.mounting === "ceiling"
+    ? {
+        widthMm,
+        heightMm: TRAPEZOIDAL_PLENUM_MM.heightMm,
+        depthMm: TRAPEZOIDAL_PLENUM_MM.wideMm,
+      }
+    : {
+        widthMm,
+        heightMm: TRAPEZOIDAL_PLENUM_MM.wideMm,
+        depthMm: TRAPEZOIDAL_PLENUM_MM.heightMm,
+      };
+}
+
 export function attachedPlenumPorts(project: Project, plenum: Plenum) {
   plenum = withCatalogueBody(project, plenum);
   const count = plenum.portCount ?? 1;

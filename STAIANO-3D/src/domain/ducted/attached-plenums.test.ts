@@ -18,6 +18,7 @@ import {
   terminalPlenum,
   attachedPlenumPorts,
   trapezoidalNeckForTerminal,
+  trapezoidalPlenumBodyFor,
   plenumConnectionSide,
   ATTACHED_PLENUM_COLLAR_LENGTH_M,
 } from "./attached-plenums";
@@ -67,6 +68,25 @@ function fixture(mounting: "ceiling" | "wall" = "ceiling") {
   p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
   return connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
 }
+
+it("il corpo trapezoidale prende le misure del disegno, in entrambe le pose", () => {
+  const ceiling = fixture("ceiling");
+  expect(trapezoidalPlenumBodyFor(ceiling.airTerminals[0], 2000)).toEqual({
+    widthMm: 2000,
+    heightMm: TRAPEZOIDAL_PLENUM_MM.heightMm,
+    depthMm: TRAPEZOIDAL_PLENUM_MM.wideMm,
+  });
+  const wall = fixture("wall");
+  expect(trapezoidalPlenumBodyFor(wall.airTerminals[0], 1200)).toEqual({
+    widthMm: 1200,
+    heightMm: TRAPEZOIDAL_PLENUM_MM.wideMm,
+    depthMm: TRAPEZOIDAL_PLENUM_MM.heightMm,
+  });
+  // Famiglia senza trapezio: nessuna misura da imporre.
+  const round = guidedProjectFixture();
+  const edsc = addGuidedTerminal(round, 500, "EDSC-C");
+  expect(trapezoidalPlenumBodyFor(edsc.airTerminals.at(-1)!, 500)).toBeNull();
+});
 
 it("applica una bocchetta direttamente al plenum macchina, senza flessibile", () => {
   let p = guidedProjectFixture();

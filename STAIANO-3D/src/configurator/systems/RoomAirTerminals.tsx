@@ -166,10 +166,23 @@ export function RoomAirTerminals({
   // Il consiglio segue il rumore massimo scelto (default: il minimo fra 32 e
   // 39 dB). Senza questo filtro vinceva sempre la taglia più grande.
   const noiseLevels = terminalNoiseLevels(solutions);
+  // In modifica si riparte dal dB della bocchetta salvata: così la taglia
+  // selezionata resta nella lista e non compare un secondo livello.
+  const existingSolution =
+    choice === null && existing
+      ? solutions.find(
+          (item) =>
+            item.variant.id === existing.productId &&
+            item.variant.operatingPoints.indexOf(item.operatingPoint) ===
+              existing.operatingPointIndex,
+        )
+      : undefined;
   const activeNoise =
     noise !== null && noiseLevels.includes(noise)
       ? noise
-      : defaultTerminalNoise(noiseLevels);
+      : ((existingSolution
+          ? acousticUpperBound(existingSolution.operatingPoint)
+          : null) ?? defaultTerminalNoise(noiseLevels));
   const atNoise = (item: (typeof allSolutions)[number]) =>
     activeNoise === null ||
     acousticUpperBound(item.operatingPoint) === activeNoise;
@@ -182,19 +195,15 @@ export function RoomAirTerminals({
     ? preferred(solutions)
     : undefined;
   const solution =
-    (choice === null && existing
-      ? solutions.find(
-          (item) =>
-            item.variant.id === existing.productId &&
-            item.variant.operatingPoints.indexOf(item.operatingPoint) ===
-              existing.operatingPointIndex,
-        )
-      : solutions[choice ?? 0]) ?? solutions[0];
+    existingSolution ??
+    (choice !== null ? solutions[choice] : undefined) ??
+    preferred(solutions) ??
+    solutions[0];
   function reset() {
     setFamilyCode(null);
     setSlotCount(null);
     setSlotWidth(null);
-    setChoice(0);
+    setChoice(null);
     setNoise(null);
   }
   return (
@@ -299,7 +308,7 @@ export function RoomAirTerminals({
                 ? (selectedSolutions[0]?.variant.slotWidthMm ?? null)
                 : null,
             );
-            setChoice(0);
+            setChoice(null);
             setMounting(airTerminalMountings(selected)?.[0] ?? "wall");
           }}
         />
@@ -437,7 +446,7 @@ export function RoomAirTerminals({
                       onChange={(count) => {
                         setSlotCount(count);
                         setSlotWidth(null);
-                        setChoice(0);
+                        setChoice(null);
                       }}
                     />
                   )}
@@ -449,7 +458,7 @@ export function RoomAirTerminals({
                       recommended={recommendedSolution?.variant.slotWidthMm}
                       onChange={(width) => {
                         setSlotWidth(width);
-                        setChoice(0);
+                        setChoice(null);
                       }}
                     />
                   )}
@@ -459,9 +468,17 @@ export function RoomAirTerminals({
                       <select
                         aria-label="Rumore massimo della lista taglie"
                         value={activeNoise ?? ""}
-                        onChange={(event) =>
-                          setNoise(Number(event.target.value))
-                        }
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          setNoise(value);
+                          // Un solo livello in lista: la taglia scelta segue il
+                          // rumore appena impostato.
+                          const index = solutions.findIndex(
+                            (item) =>
+                              acousticUpperBound(item.operatingPoint) === value,
+                          );
+                          if (index >= 0) setChoice(index);
+                        }}
                       >
                         {noiseLevels.map((value) => (
                           <option key={value} value={value}>

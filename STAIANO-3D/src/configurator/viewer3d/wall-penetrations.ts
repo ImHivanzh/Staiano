@@ -114,11 +114,26 @@ export function wallPenetrations(
       const t = Math.min(1, Math.max(0, rawT)),
         u = Math.min(1, Math.max(0, rawU));
       const elevation = a.elevationM + t * (b.elevationM - a.elevationM);
+      // Un flessibile in salita o obliquo attraversa il muro di taglio: il foro
+      // deve coprire la sezione proiettata (Ø / cos), altrimenti la parete
+      // affetta la calza e sembra fuori asse.
+      const along = Math.hypot(r.x, r.y),
+        climb = b.elevationM - a.elevationM,
+        slant = Math.hypot(along, climb) || 1;
+      const stretch = (value: number) =>
+        Math.min(
+          3,
+          1 / Math.sqrt(Math.max(0.01, 1 - Math.min(1, Math.abs(value)) ** 2)),
+        );
+      const across = stretch((r.x * wx + r.y * wy) / (slant * length));
+      const upwards = stretch(climb / slant);
+      const halfX = (sideX / 2) * across,
+        halfY = (sideY / 2) * upwards;
       holes.push({
-        left: u * length - sideX / 2,
-        right: u * length + sideX / 2,
-        bottom: elevation - sideY / 2,
-        top: elevation + sideY / 2,
+        left: u * length - halfX,
+        right: u * length + halfX,
+        bottom: elevation - halfY,
+        top: elevation + halfY,
       });
     }
   // Stesso passaggio visto da due segmenti dello stesso percorso: un solo foro.

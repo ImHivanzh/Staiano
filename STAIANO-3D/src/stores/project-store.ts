@@ -1,4 +1,5 @@
 import {
+  modulePlenums,
   removedMachineSides,
   syncAttachedPlenums,
 } from "@/domain/ducted/attached-plenums";
@@ -69,6 +70,11 @@ type State = {
   pillarDialog: boolean | "beam" | "drywall";
   installationPlanId: string | null;
   ductedInstallationId: string | null;
+  /** Plenum le cui stanze di percorso si scelgono cliccando la pianta. */
+  routePickPlenumId: string | null;
+  setRoutePickPlenumId(id: string | null): void;
+  /** Include o esclude una stanza dal percorso del plenum scelto in pianta. */
+  toggleRouteRoom(roomId: string): void;
   openInstallationPlan(id: string): void;
   load(p: Project): void;
   /** Apertura da archivio: il progetto salvato è già ricalcolato, niente refresh. */
@@ -125,6 +131,43 @@ export const useProjectStore = create<State>((set, get) => ({
   pillarDialog: false,
   installationPlanId: null,
   ductedInstallationId: null,
+  routePickPlenumId: null,
+  setRoutePickPlenumId(id) {
+    set({ routePickPlenumId: id });
+  },
+  toggleRouteRoom(roomId) {
+    const state = get();
+    const project = state.project;
+    const plenumId = state.routePickPlenumId;
+    if (!project || !plenumId || state.readOnly) return;
+    const plenum = project.plenums.find((item) => item.id === plenumId);
+    if (!plenum || plenum.locked) return;
+    // Solo stanze del piano del plenum: il pick resta armato cambiando piano.
+    if (
+      !project.rooms.some(
+        (room) => room.id === roomId && room.floorId === plenum.floorId,
+      )
+    )
+      return;
+    const terminal = project.airTerminals.find(
+      (item) => item.id === plenum.attachmentId,
+    );
+    // Gli estremi sono sempre nel percorso: non si tolgono.
+    if (roomId === plenum.roomId || roomId === terminal?.roomId) return;
+    const moduleIds = new Set(
+      modulePlenums(project, plenum).map((item) => item.id),
+    );
+    const rooms = new Set(plenum.routeRoomIds ?? []);
+    if (rooms.has(roomId)) rooms.delete(roomId);
+    else rooms.add(roomId);
+    const routeRoomIds = rooms.size ? [...rooms].slice(0, 50) : undefined;
+    state.commit((p) => ({
+      ...p,
+      plenums: p.plenums.map((item) =>
+        moduleIds.has(item.id) ? { ...item, routeRoomIds } : item,
+      ),
+    }));
+  },
   openInstallationPlan(id) {
     const state = get();
     const installation = state.project?.installations.find(
@@ -159,6 +202,7 @@ export const useProjectStore = create<State>((set, get) => ({
       planPlacementTool: "select",
       installationPlanId: null,
       ductedInstallationId: null,
+      routePickPlenumId: null,
       past: [],
       future: [],
       revision: get().revision + 1,
@@ -176,6 +220,7 @@ export const useProjectStore = create<State>((set, get) => ({
       planPlacementTool: "select",
       installationPlanId: null,
       ductedInstallationId: null,
+      routePickPlenumId: null,
       past: [],
       future: [],
       revision: get().revision + 1,
@@ -368,6 +413,7 @@ export const useProjectStore = create<State>((set, get) => ({
       planPlacementTool: "select",
       installationPlanId: null,
       ductedInstallationId: null,
+      routePickPlenumId: null,
     });
   },
   setTool(tool) {
@@ -377,7 +423,12 @@ export const useProjectStore = create<State>((set, get) => ({
     set({ drawKind: kind });
   },
   setView(view) {
-    set({ view, installationPlanId: null, planPlacementTool: "select" });
+    set({
+      view,
+      installationPlanId: null,
+      planPlacementTool: "select",
+      routePickPlenumId: null,
+    });
   },
   setError(error) {
     set({ error });

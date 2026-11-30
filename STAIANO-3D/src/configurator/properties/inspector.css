@@ -454,7 +454,8 @@ dialog[data-size="compact"] .anteprima-schema .schema-inspector {
   margin: 0;
 }
 dialog[data-size="compact"] .corpo-proprieta > h3,
-dialog[data-size="compact"] .testata-elemento .testo-elemento > h3 {
+dialog[data-size="compact"] .testata-elemento .testo-elemento > h3,
+dialog[data-size="compact"] .testata-elemento .riga-nome h3 {
   margin: 0 0 6px;
   font-size: 19px;
   font-weight: 650;
@@ -560,7 +561,8 @@ dialog[data-size="compact"] .gruppo-campi + .gruppo-campi {
 dialog[data-size="compact"]
   .corpo-proprieta
   :is(form, fieldset)
-  > .bottone[type="submit"] {
+  > .bottone[type="submit"],
+dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
   position: sticky;
   bottom: 0;
   z-index: 2;
@@ -577,14 +579,16 @@ dialog[data-size="compact"]
 dialog[data-size="compact"]
   .corpo-proprieta
   :is(form, fieldset)
-  > .bottone[type="submit"]:hover {
+  > .bottone[type="submit"]:hover,
+dialog[data-size="compact"] .corpo-proprieta > .azione-principale:hover {
   background: var(--tinta-scura);
   color: var(--su-tinta);
 }
 dialog[data-size="compact"]
   .corpo-proprieta
   :is(form, fieldset)
-  > .bottone[type="submit"][disabled] {
+  > .bottone[type="submit"][disabled],
+dialog[data-size="compact"] .corpo-proprieta > .azione-principale[disabled] {
   background: var(--bordo-forte);
   color: var(--carta);
 }
@@ -592,6 +596,11 @@ dialog[data-size="compact"] .corpo-proprieta > .bottone,
 dialog[data-size="compact"] .proprieta > .bottone {
   align-self: flex-start;
   margin: 0;
+}
+dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
+  align-self: stretch;
+  width: 100%;
+  margin-top: 8px;
 }
 
 @media (pointer: coarse) {
@@ -616,4 +625,171 @@ dialog[data-size="compact"] .proprieta > .bottone {
     padding-top: 0;
     max-width: 64ch;
   }
+}
+
+/* Nome dell'elemento con la sua targhetta di catalogo: uguale in colonna e
+   nel dialogo, cambiano solo le misure del titolo. */
+.corpo-proprieta .riga-nome {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.corpo-proprieta .riga-nome h3 {
+  margin: 0;
+}
+.corpo-proprieta .targhetta {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--bordo-forte);
+  border-radius: var(--r-p);
+  background: var(--tinta-tenue);
+  color: var(--tinta);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* ======================================== scheda plenum nella colonna 2D ==
+   Una scheda tecnica: identità e dati in testa, disegno in cornice, campi
+   corti a coppie, comando principale sempre a portata di mano. Il dialogo
+   compatto resta com'è: qui si interviene solo nella colonna laterale. */
+.pannello-progetto .plenum-scheda .testata-elemento {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--bordo);
+}
+.pannello-progetto .plenum-scheda .riga-nome h3 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.pannello-progetto .plenum-scheda .testo-elemento > p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--testo-tenue);
+}
+.pannello-progetto .plenum-scheda .testo-elemento > .nota {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.pannello-progetto .plenum-scheda .azioni-scheda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pannello-progetto .plenum-scheda .azioni-scheda .bottone {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--bordo-forte);
+  border-radius: var(--r-p);
+  background: var(--carta-2);
+  color: var(--tinta);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Disegno del corpo in cornice: è la tavola della scheda, non un'icona. */
+.pannello-progetto .plenum-scheda .anteprima-schema {
+  margin-top: 14px;
+  padding: 10px 8px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  background: var(--carta-2);
+}
+.pannello-progetto .plenum-scheda .anteprima-schema .schema-inspector {
+  margin: 0;
+  max-width: 100%;
+}
+.pannello-progetto .plenum-scheda .quota-schema {
+  width: 100%;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--bordo);
+  text-align: center;
+  font-size: 12px;
+  color: var(--testo-tenue);
+}
+
+/* Corpo della scheda: sezioni dichiarate, campi corti a coppie. */
+.pannello-progetto .plenum-scheda form {
+  margin-top: 16px;
+}
+.pannello-progetto .plenum-scheda .gruppo-campi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  align-items: start;
+}
+.pannello-progetto .plenum-scheda .gruppo-campi > * {
+  grid-column: 1 / -1;
+}
+.pannello-progetto
+  .plenum-scheda
+  .gruppo-campi
+  > .campo:has(> input[type="number"]) {
+  grid-column: auto;
+}
+.pannello-progetto .plenum-scheda .gruppo-campi > h4 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.pannello-progetto
+  .plenum-scheda
+  .gruppo-campi
+  > .campo:has(> input[type="number"])
+  > span {
+  display: flex;
+  align-items: flex-end;
+  min-height: 2.4em;
+}
+.pannello-progetto .plenum-scheda .gruppo-campi > .campo {
+  margin-bottom: 12px;
+}
+.pannello-progetto .plenum-scheda .campo > small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--testo-tenue);
+}
+/* Il comando che chiude la scheda resta agganciato mentre si scorre. */
+.pannello-progetto .plenum-scheda > .azione-principale {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  width: 100%;
+  height: 40px;
+  margin: 10px 0 0;
+  border: 0;
+  border-radius: var(--r-p);
+  background: var(--tinta);
+  color: var(--su-tinta);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 -10px 18px -14px #18324966;
+}
+.pannello-progetto .plenum-scheda > .azione-principale:hover {
+  background: var(--tinta-scura);
+  color: var(--su-tinta);
+}
+.pannello-progetto .plenum-scheda > .azione-principale[disabled] {
+  background: var(--bordo-forte);
+  color: var(--carta);
+}
+/* L'eliminazione è l'uscita secondaria: larga ma quieta. */
+.pannello-progetto .plenum-scheda > .bottone.pericolo {
+  width: 100%;
+  height: 34px;
+  margin: 10px 0 4px;
+  font-size: 12.5px;
 }
