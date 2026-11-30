@@ -791,6 +791,8 @@ export function ArchitectureMeshes({
           hollow: (typeof hollows)[number],
           face: (typeof hollows)[number]["front"],
           thickness: number,
+          /** Millimetri di sporgenza dal filo del muro: evita facce complanari. */
+          gap = 0,
         ) => {
           const forward =
             (face.end.x - face.start.x) * tangent.x +
@@ -798,16 +800,17 @@ export function ArchitectureMeshes({
             0;
           const start = forward ? face.start : face.end,
             end = forward ? face.end : face.start;
+          const shift = thickness / 2 - gap;
           return {
             ...wall,
             thickness,
             start: {
-              x: start.x - (hollow.normal.x * thickness) / 2,
-              y: start.y - (hollow.normal.y * thickness) / 2,
+              x: start.x - hollow.normal.x * shift,
+              y: start.y - hollow.normal.y * shift,
             },
             end: {
-              x: end.x - (hollow.normal.x * thickness) / 2,
-              y: end.y - (hollow.normal.y * thickness) / 2,
+              x: end.x - hollow.normal.x * shift,
+              y: end.y - hollow.normal.y * shift,
             },
           };
         };
@@ -827,7 +830,7 @@ export function ArchitectureMeshes({
           <group key={wall.id} {...sketchupGroup}>
             {hollows.map((hollow, index) => {
               const front = {
-                ...layer(hollow, hollow.front, 0.0125),
+                ...layer(hollow, hollow.front, 0.0125, 0.002),
                 height: liningHeight(
                   wall,
                   rooms,

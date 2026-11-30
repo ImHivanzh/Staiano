@@ -45,6 +45,38 @@ function fixture(gap = false) {
   };
   return { model, physical };
 }
+function drawnPixels(
+  width: number,
+  height: number,
+  lines: [number, number, number, number][],
+) {
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const plot = (x: number, y: number, gray: number, radius: number) => {
+    for (let dy = -radius; dy <= radius; dy++)
+      for (let dx = -radius; dx <= radius; dx++) {
+        const ix = Math.round(x + dx),
+          iy = Math.round(y + dy);
+        if (ix < 0 || iy < 0 || ix >= width || iy >= height) continue;
+        const index = (iy * width + ix) * 4;
+        data[index] = gray;
+        data[index + 1] = gray;
+        data[index + 2] = gray;
+        data[index + 3] = 255;
+      }
+  };
+  for (const [x1, y1, x2, y2] of lines) {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    for (let t = 0; t <= length; t += 0.5)
+      plot(
+        x1 + ((x2 - x1) * t) / length,
+        y1 + ((y2 - y1) * t) / length,
+        210,
+        4,
+      );
+  }
+  return data;
+}
+
 describe("ricostruzione automatica della planimetria 2D", () => {
   it("non allinea una stanza alle alternative originali scartate dalla segmentazione", () => {
     const { model, physical } = fixture();
@@ -251,5 +283,151 @@ describe("ricostruzione automatica della planimetria 2D", () => {
     expect(project.openings[0].type).toBe("door");
     expect(project.openings[0].widthM).toBeCloseTo(0.6, 8);
     expect(projectSchema.safeParse(project).success).toBe(true);
+  });
+  it("con i pixel conserva una bozza chiusa anche se i muri locali sono incompleti", () => {
+    const width = 400,
+      height = 300,
+      pixels = drawnPixels(width, height, [
+        [20, 20, 200, 20],
+        [200, 20, 380, 20],
+        [20, 20, 20, 280],
+        [200, 20, 200, 280],
+        [380, 20, 380, 280],
+        [20, 280, 380, 280],
+      ]);
+    const model: Reconstruction = {
+      width,
+      height,
+      device: "cpu",
+      shapes: [
+        {
+          label: 3,
+          points: [
+            { x: 20, y: 20 },
+            { x: 200, y: 20 },
+            { x: 200, y: 280 },
+            { x: 20, y: 280 },
+          ],
+        },
+        {
+          label: 8,
+          points: [
+            { x: 200, y: 20 },
+            { x: 380, y: 20 },
+            { x: 380, y: 280 },
+            { x: 200, y: 280 },
+          ],
+        },
+      ],
+    };
+    const physical: PlanAnalysis = {
+      notes: [],
+      openings: [],
+      walls: [
+        {
+          id: "a",
+          layer: "Muri riconosciuti",
+          kind: "raster-paired-faces",
+          start: { x: 20, y: 20 },
+          end: { x: 180, y: 20 },
+          thicknessUnits: 8,
+          confidence: 0.7,
+          reason: "",
+        },
+        {
+          id: "b",
+          layer: "Muri riconosciuti",
+          kind: "raster-paired-faces",
+          start: { x: 210, y: 20 },
+          end: { x: 380, y: 20 },
+          thicknessUnits: 8,
+          confidence: 0.7,
+          reason: "",
+        },
+        {
+          id: "c",
+          layer: "Muri riconosciuti",
+          kind: "raster-paired-faces",
+          start: { x: 200, y: 20 },
+          end: { x: 200, y: 280 },
+          thicknessUnits: 8,
+          confidence: 0.7,
+          reason: "",
+        },
+      ],
+    };
+    const result = reconstructPlan2D(
+      model,
+      { ...physical, imageWalls: physical.walls },
+      pixels,
+      width,
+      height,
+    );
+    expect(result.reconstructed).toBe(true);
+    expect(result.roomsDetected).toBe(2);
+    expect(result.walls.length).toBeGreaterThan(3);
+  });
+  it("scarta una stanza del modello che cade fuori dal disegno", () => {
+    const width = 400,
+      height = 300,
+      pixels = drawnPixels(width, height, [
+        [20, 20, 180, 20],
+        [20, 20, 20, 280],
+        [180, 20, 180, 280],
+        [20, 280, 180, 280],
+      ]);
+    const model: Reconstruction = {
+      width,
+      height,
+      device: "cpu",
+      shapes: [
+        {
+          label: 8,
+          points: [
+            { x: 20, y: 20 },
+            { x: 180, y: 20 },
+            { x: 180, y: 280 },
+            { x: 20, y: 280 },
+          ],
+        },
+        {
+          label: 8,
+          points: [
+            { x: 250, y: 30 },
+            { x: 380, y: 30 },
+            { x: 380, y: 150 },
+            { x: 250, y: 150 },
+          ],
+        },
+      ],
+    };
+    const physical: PlanAnalysis = {
+      notes: [],
+      openings: [],
+      walls: [
+        {
+          id: "a",
+          layer: "Muri riconosciuti",
+          kind: "raster-paired-faces",
+          start: { x: 20, y: 20 },
+          end: { x: 180, y: 20 },
+          thicknessUnits: 8,
+          confidence: 0.7,
+          reason: "",
+        },
+      ],
+    };
+    const result = reconstructPlan2D(
+      model,
+      { ...physical, imageWalls: physical.walls },
+      pixels,
+      width,
+      height,
+    );
+    expect(result.reconstructed).toBe(true);
+    expect(result.roomsDetected).toBe(1);
+    expect(
+      result.walls.every((wall) => Math.max(wall.start.x, wall.end.x) <= 180),
+    ).toBe(true);
   });
 });

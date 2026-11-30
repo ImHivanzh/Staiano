@@ -14,6 +14,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Il server è gestito dall’attività Windows «Staiano HVAC». Dopo la build, riavviare l’attività con `schtasks /End /TN "Staiano HVAC"` e `schtasks /Run /TN "Staiano HVAC"`. Verificare `.cache/production-server.json` e la risposta HTTP sulla porta 3015. Compilare nella directory alternativa a quella attiva (`.next` o `.next-update`) per preservare gli asset durante la compilazione.
 - Attendere che l’attività risulti `Ready` dopo l’arresto. Se `/Run` non aggiorna l’ultima esecuzione, usare `Start-ScheduledTask -TaskName 'Staiano HVAC'` e verificare nuovamente PID e build. Non serve registrare nuovamente l’attività.
 
+## Verifica visiva obbligatoria (regola generale)
+
+- Ogni modifica a UI, 3D, render, materiali, luci, planimetria o dossier si chiude solo dopo un **controllo visivo** del risultato: screenshot del canvas/pagina o immagine renderizzata, aperta e guardata davvero. I test verdi non bastano.
+- Se lo screenshot mostra un difetto (rumore, z-fighting, geometria che attraversa i muri, colori sbagliati, asset mancanti/404), è un bug: correggerlo e ripetere il controllo finché l'immagine è pulita.
+- Salvare le anteprime in `tmp/preview/` (gitignorata) e mostrarle all'utente quando chiede il risultato o quando la modifica è visiva.
+- Se il controllo visivo non è possibile (niente browser, GPU o asset), dichiararlo esplicitamente nel riepilogo finale.
+
 ## Verifica di plenum e percorsi (non solo test verdi)
 
 Una modifica a plenum, attacchi o flessibili **non si chiude con unit test e `tsc`**. Prima di dichiararla fatta:

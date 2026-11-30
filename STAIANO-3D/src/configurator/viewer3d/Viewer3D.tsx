@@ -60,6 +60,8 @@ import { SceneLighting } from "./SceneLighting";
 import { SceneEffects } from "./SceneEffects";
 import { XrayController } from "./XrayController";
 import { PhotoMode } from "./PhotoMode";
+import { NavigationHint, CompassProbe } from "./NavigationHint";
+import { viewerMode, type ViewerMode } from "./navigation-help";
 import {
   DEFAULT_SUN_SETTINGS,
   SEASONS,
@@ -143,6 +145,9 @@ class WebGLError extends Component<
     );
   }
 }
+
+const PHOTO_SAMPLES = 256;
+
 function RenderMarker({
   selected,
   cutWallCount,
@@ -243,6 +248,8 @@ export default function Viewer3D({
   const [printMode, setPrintMode] = useState(false);
   const [isolated, setIsolated] = useState(false);
   const [cutaway, setCutaway] = useState(true);
+  // Luci d'ambiente dei locali: tasto L, senza spegnere il sole della scena.
+  const [interiorLights, setInteriorLights] = useState(true);
   const [labels, setLabels] = useState(true);
   // Vista ibrida: quote, codici e portate della pianta sopra il 3D.
   const [planLayer, setPlanLayer] = useState(true);
@@ -284,6 +291,46 @@ export default function Viewer3D({
   const [photoComplete, setPhotoComplete] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const poseRef = useRef<PhotoPose | null>(null);
+  const compassNeedle = useRef<HTMLSpanElement>(null);
+  /** Impostazioni di sezione/soffitto da ripristinare uscendo dalla Vista interna. */
+  const interiorView = useRef<{
+    cutaway: boolean;
+    ceilingTransparent: boolean;
+  } | null>(null);
+  /** Stanza fissata entrando nella Vista interna: un clic non deve teletrasportare. */
+  const interiorRoomId = useRef<string | null>(null);
+  const currentRoomId = useRef<string | null>(null);
+  const mode = viewerMode({ interior, top });
+  const restoreInteriorView = useCallback(() => {
+    setInterior(false);
+    interiorRoomId.current = null;
+    const previous = interiorView.current;
+    if (!previous) return;
+    interiorView.current = null;
+    setCutaway(previous.cutaway);
+    setCeilingTransparent(previous.ceilingTransparent);
+  }, []);
+  // Le tre inquadrature sono un comando primario del 3D: stanno in barra, non
+  // dentro il menu "Vista 3D". La vista interna prepara anche soffitto e sezione.
+  const chooseViewMode = useCallback(
+    (next: ViewerMode) => {
+      if (next === "interior") {
+        if (!interior) {
+          interiorView.current = { cutaway, ceilingTransparent };
+          interiorRoomId.current = currentRoomId.current;
+        }
+        setInterior(true);
+        setTop(false);
+        setCutaway(false);
+        setCeilingTransparent(false);
+        setFitNonce((n) => n + 1);
+        return;
+      }
+      restoreInteriorView();
+      setTop(next === "top");
+    },
+    [interior, cutaway, ceilingTransparent, restoreInteriorView],
+  );
   const [loadMap, setLoadMap] = useState(false);
   // Livello "Porte": spento resta il vano vuoto con il solo telaio.
   const [doorsVisible, setDoorsVisible] = useState(true);
@@ -335,6 +382,25 @@ export default function Viewer3D({
         transforming.current = false;
       });
     setPreview(next);
+  }, []);
+  // Rilascio perso fuori dalla scena (barra strumenti, fuori finestra): il
+  // preview non deve restare appeso, altrimenti ombra e trascinamento restano
+  // congelati.
+  useEffect(() => {
+    const release = () => {
+      if (!transforming.current) return;
+      requestAnimationFrame(() => {
+        if (!transforming.current) return;
+        transforming.current = false;
+        setPreview(null);
+      });
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
   }, []);
   const sceneProject = preview
     ? syncAttachedPlenums(preview, p ?? undefined)
@@ -570,6 +636,16 @@ export default function Viewer3D({
     [p?.rooms, activeFloorId, isolatedRoomId],
   );
   const roomColors = useMemo(() => roomTonePalette(rooms), [rooms]);
+  useEffect(() => {
+    currentRoomId.current = selectedRoom?.id ?? rooms[0]?.id ?? null;
+  }, [selectedRoom, rooms]);
+  // La stanza della Vista interna resta quella scelta entrando: selezionare un
+  // apparecchio non deve spostare la camera in un'altra stanza.
+  const interiorRoom = interior
+    ? (rooms.find((room) => room.id === interiorRoomId.current) ??
+      selectedRoom ??
+      rooms[0])
+    : undefined;
   const walls = useMemo(
     () =>
       p?.walls.filter(
@@ -630,6 +706,12 @@ export default function Viewer3D({
       ducted.join(";"),
     ].join("|");
   }, [p, walls, rooms, activeFloorId, cutaway, printMode, cutWallIds]);
+  // L'ombra di contatto si rifà solo a gesto concluso: durante il trascinamento
+  // resterebbe un passaggio in profondità a ogni movimento.
+  const [committedShadowKey, setCommittedShadowKey] = useState(shadowKey);
+  useEffect(() => {
+    if (!preview) setCommittedShadowKey(shadowKey);
+  }, [preview, shadowKey]);
   // Video social stanza per stanza: una panoramica per ogni stanza con apparecchi (le vuote si saltano),
   // dal lato in cui si vede il fronte dell'apparecchio principale. Con poche stanze si aggiungono
   // primi piani degli apparecchi, sempre dal davanti. Didascalie in social-copy.ts.
@@ -1111,6 +1193,40 @@ export default function Viewer3D({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [readOnly]);
+  // 1/2/3 cambiano inquadratura anche senza aprire il menu. Con un dialogo
+  // aperto i tasti restano suoi.
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "") ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (event.code === "KeyL") {
+        if (event.repeat) return;
+        event.preventDefault();
+        setInteriorLights((on) => !on);
+        return;
+      }
+      const next =
+        event.key === "1"
+          ? "perspective"
+          : event.key === "2"
+            ? "interior"
+            : event.key === "3"
+              ? "top"
+              : null;
+      if (!next) return;
+      event.preventDefault();
+      chooseViewMode(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [readOnly, chooseViewMode]);
   // Qualsiasi gesto sulla scena chiude il render e riporta il 3D vivo.
   useEffect(() => {
     if (!photoMode) return;
@@ -1176,6 +1292,42 @@ export default function Viewer3D({
         <>
           {!readOnly && (
             <div className={styles.toolbar}>
+              <div
+                className={styles.viewModes}
+                role="group"
+                aria-label="Inquadratura"
+              >
+                <button
+                  type="button"
+                  aria-pressed={mode === "perspective"}
+                  aria-label="Vista prospettiva"
+                  title="Vista prospettiva (1)"
+                  onClick={() => chooseViewMode("perspective")}
+                >
+                  <Cube size={16} aria-hidden="true" />
+                  <span>Prospettiva</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "interior"}
+                  aria-label="Vista interna"
+                  title="Vista interna: guarda e cammina dentro la stanza (2)"
+                  onClick={() => chooseViewMode("interior")}
+                >
+                  <Eye size={16} aria-hidden="true" />
+                  <span>Interna</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "top"}
+                  aria-label="Vista dall'alto"
+                  title="Vista dall'alto (3)"
+                  onClick={() => chooseViewMode("top")}
+                >
+                  <ArrowLineDown size={16} aria-hidden="true" />
+                  <span>Alto</span>
+                </button>
+              </div>
               {(p?.installations.length ?? 0) > 0 && (
                 <details
                   className={styles.settings}
@@ -1322,30 +1474,8 @@ export default function Viewer3D({
                   >
                     <span className={styles.menuTitle}>Inquadratura</span>
                     <button
-                      className={top ? styles.active : undefined}
                       onClick={() => {
-                        setInterior(false);
-                        setTop(!top);
-                      }}
-                    >
-                      <ArrowLineDown size={16} aria-hidden="true" />
-                      {top ? "Vista prospettica" : "Vista dall'alto"}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setInterior(true);
-                        setTop(false);
-                        setCutaway(false);
-                        setCeilingTransparent(false);
-                        setFitNonce((n) => n + 1);
-                      }}
-                    >
-                      <Eye size={16} aria-hidden="true" />
-                      Vista interna
-                    </button>
-                    <button
-                      onClick={() => {
-                        setInterior(false);
+                        restoreInteriorView();
                         setFocused(false);
                         setFitNonce((n) => n + 1);
                       }}
@@ -1400,139 +1530,171 @@ export default function Viewer3D({
                   <SlidersHorizontal size={18} aria-hidden="true" />
                   Aspetto
                 </summary>
-                <div className={styles.settingsBody}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={cutaway}
-                      onChange={(e) => setCutaway(e.target.checked)}
-                    />
-                    Muri in sezione
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={isolated}
-                      disabled={!selectedRoom}
-                      onChange={(e) => {
-                        setIsolated(e.target.checked);
-                        setFocused(false);
-                      }}
-                    />
-                    Isola selezione
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={labels}
-                      onChange={(e) => setLabels(e.target.checked)}
-                    />
-                    Nomi ambienti
-                  </label>
-                  {hybrid && (
-                    <label>
+                <div className={`${styles.settingsBody} ${styles.appearance}`}>
+                  <section className={styles.aspectGroup}>
+                    <span className={styles.groupTitle}>Vista</span>
+                    <label className={styles.checkRow}>
                       <input
                         type="checkbox"
-                        data-testid="plan-layer-toggle"
-                        checked={planLayer}
-                        onChange={(e) => setPlanLayer(e.target.checked)}
+                        checked={cutaway}
+                        onChange={(e) => setCutaway(e.target.checked)}
                       />
-                      Elementi della pianta (quote, codici, portate)
+                      Muri in sezione
                     </label>
-                  )}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={ceilingGuide}
-                      onChange={(e) => setCeilingGuide(e.target.checked)}
-                    />
-                    Quota soffitto
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={suspendedCeiling}
-                      onChange={(e) => setSuspendedCeiling(e.target.checked)}
-                    />
-                    Controsoffitto
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={ceilingTransparent}
-                      onChange={(e) => setCeilingTransparent(e.target.checked)}
-                    />{" "}
-                    Tetto e controsoffitto trasparenti
-                  </label>
-                  <select
-                    aria-label="Finitura pavimento"
-                    value={floorFinish}
-                    onChange={(e) =>
-                      commit((project) => ({
-                        ...project,
-                        floorFinish: e.target.value as "oak" | "stone",
-                      }))
-                    }
-                  >
-                    <option value="oak">Rovere chiaro</option>
-                    <option value="stone">Pietra chiara</option>
-                  </select>
-                  <span className={styles.menuTitle}>Luce</span>
-                  <div className={styles.lightTools}>
-                    <button
-                      aria-pressed={light === null}
-                      title="Luce da studio, la stessa dei dossier"
-                      onClick={() => useCustomerView.setState({ light: null })}
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={isolated}
+                        disabled={!selectedRoom}
+                        onChange={(e) => {
+                          setIsolated(e.target.checked);
+                          setFocused(false);
+                        }}
+                      />
+                      Isola selezione
+                    </label>
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={labels}
+                        onChange={(e) => setLabels(e.target.checked)}
+                      />
+                      Nomi ambienti
+                    </label>
+                    {hybrid && (
+                      <label className={styles.checkRow}>
+                        <input
+                          type="checkbox"
+                          data-testid="plan-layer-toggle"
+                          checked={planLayer}
+                          onChange={(e) => setPlanLayer(e.target.checked)}
+                        />
+                        Elementi della pianta (quote, codici, portate)
+                      </label>
+                    )}
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={ceilingGuide}
+                        onChange={(e) => setCeilingGuide(e.target.checked)}
+                      />
+                      Quota soffitto
+                    </label>
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={suspendedCeiling}
+                        onChange={(e) => setSuspendedCeiling(e.target.checked)}
+                      />
+                      Controsoffitto
+                    </label>
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={ceilingTransparent}
+                        onChange={(e) =>
+                          setCeilingTransparent(e.target.checked)
+                        }
+                      />
+                      Tetto e controsoffitto trasparenti
+                    </label>
+                  </section>
+                  <section className={styles.aspectGroup}>
+                    <span className={styles.groupTitle}>Pavimento</span>
+                    <select
+                      className={styles.select}
+                      aria-label="Finitura pavimento"
+                      value={floorFinish}
+                      onChange={(e) =>
+                        commit((project) => ({
+                          ...project,
+                          floorFinish: e.target.value as "oak" | "stone",
+                        }))
+                      }
                     >
-                      Studio
-                    </button>
-                    {SEASONS.map((season) => (
+                      <option value="oak">Rovere chiaro</option>
+                      <option value="stone">Pietra chiara</option>
+                    </select>
+                  </section>
+                  <section className={styles.aspectGroup}>
+                    <div className={styles.groupHead}>
+                      <span className={styles.groupTitle}>Luce</span>
                       <button
-                        key={season.id}
-                        aria-pressed={light?.dayOfYear === season.dayOfYear}
+                        className={styles.studioSwitch}
+                        aria-pressed={light === null}
+                        title="Luce da studio, la stessa dei dossier: sole spento"
                         onClick={() =>
-                          setLight({ dayOfYear: season.dayOfYear })
+                          useCustomerView.setState({ light: null })
                         }
                       >
-                        {season.label}
+                        Studio
                       </button>
-                    ))}
-                  </div>
-                  <label className={styles.rangeRow}>
-                    <span>Ora</span>
-                    <input
-                      type="range"
-                      min={5}
-                      max={22}
-                      step={0.25}
-                      value={light?.hour ?? 12}
-                      aria-label="Ora del giorno"
-                      onChange={(e) =>
-                        setLight({ hour: Number(e.target.value) })
-                      }
-                    />
-                    <output>{clockLabel(light?.hour ?? 12)}</output>
-                  </label>
-                  <label className={styles.rangeRow}>
-                    <span>Nord</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={360}
-                      step={15}
-                      value={light?.northDeg ?? 0}
-                      aria-label="Rotazione del nord"
-                      onChange={(e) =>
-                        setLight({ northDeg: Number(e.target.value) })
-                      }
-                    />
-                    <output>{Math.round(light?.northDeg ?? 0)}°</output>
-                  </label>
-                  {light && (
-                    <small className={styles.sunReadout}>
-                      {sunCaption(light)} · ombre reali dalle aperture
+                    </div>
+                    <div
+                      className={styles.lightModes}
+                      role="group"
+                      aria-label="Stagione del sole"
+                    >
+                      {SEASONS.map((season) => (
+                        <button
+                          key={season.id}
+                          aria-pressed={light?.dayOfYear === season.dayOfYear}
+                          onClick={() =>
+                            setLight({ dayOfYear: season.dayOfYear })
+                          }
+                        >
+                          {season.label}
+                        </button>
+                      ))}
+                    </div>
+                    <small className={styles.hint}>
+                      Sole per stagione: ora e nord qui sotto.
                     </small>
-                  )}
+                    <label className={styles.rangeRow}>
+                      <span>Ora</span>
+                      <input
+                        type="range"
+                        min={5}
+                        max={22}
+                        step={0.25}
+                        value={light?.hour ?? 12}
+                        aria-label="Ora del giorno"
+                        onChange={(e) =>
+                          setLight({ hour: Number(e.target.value) })
+                        }
+                      />
+                      <output>{clockLabel(light?.hour ?? 12)}</output>
+                    </label>
+                    <label className={styles.rangeRow}>
+                      <span>Nord</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={360}
+                        step={15}
+                        value={light?.northDeg ?? 0}
+                        aria-label="Rotazione del nord"
+                        onChange={(e) =>
+                          setLight({ northDeg: Number(e.target.value) })
+                        }
+                      />
+                      <output>{Math.round(light?.northDeg ?? 0)}°</output>
+                    </label>
+                    <small className={styles.sunReadout}>
+                      {light
+                        ? `${sunCaption(light)} · ombre reali dalle aperture`
+                        : "Luce da studio: il sole è spento."}
+                    </small>
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={interiorLights}
+                        aria-keyshortcuts="L"
+                        onChange={(e) => setInteriorLights(e.target.checked)}
+                      />
+                      Luci interne (L)
+                    </label>
+                  </section>
                 </div>
               </details>
               {!presentation && (
@@ -1670,7 +1832,7 @@ export default function Viewer3D({
                           useProjectStore.setState({ pillarDialog: "beam" })
                         }
                       >
-                        <EquipmentIcon type="pillar" />
+                        <EquipmentIcon type="beam" />
                         Trave
                       </button>
                       <button
@@ -1678,7 +1840,7 @@ export default function Viewer3D({
                           useProjectStore.setState({ pillarDialog: "drywall" })
                         }
                       >
-                        <EquipmentIcon type="pillar" />
+                        <EquipmentIcon type="drywall" />
                         Finto pilastro
                       </button>
                     </div>
@@ -1959,9 +2121,11 @@ export default function Viewer3D({
                 <SceneLighting
                   frame={frame}
                   rooms={rooms}
-                  shadowKey={shadowKey}
+                  shadowKey={committedShadowKey}
+                  shadowFrozen={preview !== null}
                   printMode={printMode}
                   sun={light}
+                  interiorLights={interiorLights}
                 />
                 <ArchitectureMeshes
                   walls={walls}
@@ -2155,9 +2319,7 @@ export default function Viewer3D({
                         }
                       : undefined
                   }
-                  interiorRoom={
-                    interior ? (selectedRoom ?? rooms[0]) : undefined
-                  }
+                  interiorRoom={interiorRoom}
                   frame={focusFrame}
                   preserveView={editFlexible}
                   top={top}
@@ -2197,8 +2359,10 @@ export default function Viewer3D({
                 {photoMode && (
                   <PhotoMode
                     active={photoMode}
-                    sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}`}
-                    target={256}
+                    sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}`}
+                    target={PHOTO_SAMPLES}
+                    floorSamples={PHOTO_SAMPLES}
+                    budgetMs={15000}
                     onSamples={(samples, complete) => {
                       setPhotoSamples(samples);
                       setPhotoComplete(complete);
@@ -2213,6 +2377,7 @@ export default function Viewer3D({
                 />
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />
                 <PoseProbe onPose={(next) => (poseRef.current = next)} />
+                <CompassProbe needle={compassNeedle} />
                 <CameraHeight onHeight={setCameraY} />
                 {readOnly && social && (
                   <SocialRecorder invite={socialPlan.invite} />
@@ -2225,8 +2390,8 @@ export default function Viewer3D({
                   <strong>Path tracing</strong>
                   <progress
                     aria-label="Campioni accumulati"
-                    value={Math.min(Math.floor(photoSamples), 256)}
-                    max={256}
+                    value={Math.min(Math.floor(photoSamples), PHOTO_SAMPLES)}
+                    max={PHOTO_SAMPLES}
                   />
                   <span>
                     {photoError
@@ -2350,7 +2515,7 @@ export default function Viewer3D({
                     {comfortMode === "heat"
                       ? "Calore e convezione"
                       : "Mandata e ripresa aria"}{" "}
-                    · direzioni illustrative, non simulazione fisica
+                    · getto, Coandă e galleggiamento illustrati
                   </small>
                 )}
                 {p.hvacSystems
@@ -2374,23 +2539,25 @@ export default function Viewer3D({
               <strong>
                 {chosenDevice
                   ? `${codes.get(chosenDevice.id) ?? ""} · ${
-                      selectedOutdoor
-                        ? "Pompa di calore"
-                        : "family" in chosenDevice
-                          ? chosenDevice.family
-                          : (p?.fanCoils ?? []).some(
-                                (unit) => unit.id === chosenDevice.id,
-                              )
-                            ? "Ventilconvettore"
-                            : (p?.hvacSystems ?? []).some(
-                                  (system) =>
-                                    system.type === "vrv" &&
-                                    system.indoorUnits.some(
-                                      (unit) => unit.id === chosenDevice.id,
-                                    ),
+                      selectedPlenum
+                        ? `Plenum ${selectedPlenum.model}`
+                        : selectedOutdoor
+                          ? "Pompa di calore"
+                          : "family" in chosenDevice
+                            ? chosenDevice.family
+                            : (p?.fanCoils ?? []).some(
+                                  (unit) => unit.id === chosenDevice.id,
                                 )
-                              ? "VRV/VRF"
-                              : "Split"
+                              ? "Ventilconvettore"
+                              : (p?.hvacSystems ?? []).some(
+                                    (system) =>
+                                      system.type === "vrv" &&
+                                      system.indoorUnits.some(
+                                        (unit) => unit.id === chosenDevice.id,
+                                      ),
+                                  )
+                                ? "VRV/VRF"
+                                : "Split"
                     }`
                   : `${floorName} · ${rooms.length} ${rooms.length === 1 ? "ambiente" : "ambienti"}`}
               </strong>
@@ -2407,13 +2574,7 @@ export default function Viewer3D({
                 </span>
               )}
             </div>
-            <div className={styles.hint}>
-              Trascina per orbitare · destro per spostare
-              <br />
-              WASD per muoverti · Shift per accelerare · Q/E su e giù
-              <br />
-              Rotella per zoom · clic per selezionare
-            </div>
+            <NavigationHint mode={mode} needle={compassNeedle} />
           </div>
         </>
       )}

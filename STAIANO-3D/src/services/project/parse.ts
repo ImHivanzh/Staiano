@@ -184,16 +184,36 @@ export function decodeProject(text: string): Project {
   return decodeProjectText(text);
 }
 export function decodeProjectBuffer(buffer: ArrayBuffer): Project {
+  return decodeProjectBufferWithVersion(buffer).project;
+}
+/** Come `decodeProjectBuffer`, ma dice anche se il file andava migrato. */
+export function decodeProjectBufferWithVersion(buffer: ArrayBuffer): {
+  project: Project;
+  migrated: boolean;
+} {
   if (buffer.byteLength > MAX_PROJECT_BYTES)
     throw new Error("Progetto troppo grande. Limite 128 MB.");
-  return decodeProjectText(new TextDecoder().decode(buffer));
+  return decodeProjectTextWithVersion(new TextDecoder().decode(buffer));
 }
 function decodeProjectText(text: string): Project {
+  return decodeProjectTextWithVersion(text).project;
+}
+function decodeProjectTextWithVersion(text: string): {
+  project: Project;
+  migrated: boolean;
+} {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     throw new Error("Il file non contiene un progetto JSON valido.");
   }
-  return parseProject(data);
+  const version =
+    data && typeof data === "object" && "schemaVersion" in data
+      ? (data as { schemaVersion?: unknown }).schemaVersion
+      : undefined;
+  return {
+    project: parseProject(data),
+    migrated: version !== CURRENT_SCHEMA_VERSION,
+  };
 }

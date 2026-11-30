@@ -10,6 +10,11 @@ import { useCustomerCamera } from "./customer-camera";
 import { bounds, pointInPolygon } from "@/domain/geometry/primitives";
 import { cameraMoveVector } from "./camera-move";
 import {
+  interiorForward,
+  interiorLookFromDrag,
+  type InteriorLook,
+} from "./interior-look";
+import {
   rememberViewerCameraPose,
   viewerCameraPose,
 } from "./viewer-camera-state";
@@ -65,9 +70,17 @@ export function CameraRig({
   /** Strumento di modellazione attivo: il tasto sinistro è suo, la vista si governa col centrale e il destro. */
   sketch?: string;
 }) {
-  const { camera, size, invalidate } = useThree();
+  const { camera, size, invalidate, gl } = useThree();
   const controls = useRef<OrbitControlsImpl>(null);
   const previous = useRef("");
+  /** Vista interna: yaw/pitch dello sguardo in prima persona. */
+  const look = useRef<InteriorLook>({ yaw: 0, pitch: 0 });
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  /** Dita attive in Vista interna: con due dita si cammina, non si guarda. */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef(0);
+  /** Stanza della Vista interna: confronto per id, così i listener non si riagganciano a ogni render. */
+  const interiorId = interiorRoom?.id ?? "";
   const lastBroadcast = useRef("");
   /** Inquadratura richiesta dalla scena attuale: la vista salvata vale solo per lei. */
   const fitRequest = useRef("");
@@ -316,6 +329,133 @@ export function CameraRig({
     interiorRoom,
     preserveView,
   ]);
+  // Vista interna: lo sguardo riparte da dove punta già la camera (che dopo il
+  // fit guarda il fondo stanza) invece di saltare a yaw/pitch nulli.
+  useEffect(() => {
+    drag.current = null;
+    const canvas = gl.domElement;
+    if (!interiorId) {
+      canvas.style.cursor = "";
+      return;
+    }
+    const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
+    look.current = { yaw: euler.y, pitch: euler.x };
+    canvas.style.cursor = "grab";
+    return () => {
+      canvas.style.cursor = "";
+    };
+  }, [interiorId, camera, gl]);
+  // Solo in Vista interna il tasto sinistro è dello sguardo: l'orbita è spenta.
+  useEffect(() => {
+    drag.current = null;
+    touches.current.clear();
+    pinch.current = 0;
+    if (!interiorId) return;
+    const canvas = gl.domElement;
+    const distance = () => {
+      const [a, b] = [...touches.current.values()];
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    };
+    const walk = (metres: number) => {
+      const [x, y, z] = interiorForward(look.current);
+      camera.position.addScaledVector(new THREE.Vector3(x, y, z), metres);
+      controls.current?.target.set(
+        camera.position.x + x * 2,
+        camera.position.y + y * 2,
+        camera.position.z + z * 2,
+      );
+      invalidate();
+    };
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      canvas.setPointerCapture(event.pointerId);
+      touches.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      if (touches.current.size > 1) {
+        // Due dita: pizzicare cammina, lo sguardo resta fermo.
+        drag.current = null;
+        pinch.current = distance();
+        return;
+      }
+      drag.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    };
+    const move = (event: PointerEvent) => {
+      if (!touches.current.has(event.pointerId)) return;
+      touches.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      if (touches.current.size > 1) {
+        const next = distance();
+        if (pinch.current > 0)
+          walk(Math.max(-0.25, Math.min(0.25, (next - pinch.current) * 0.01)));
+        pinch.current = next;
+        return;
+      }
+      const current = drag.current;
+      if (!current || current.id !== event.pointerId) return;
+      look.current = interiorLookFromDrag(
+        look.current,
+        event.clientX - current.x,
+        event.clientY - current.y,
+      );
+      current.x = event.clientX;
+      current.y = event.clientY;
+      invalidate();
+    };
+    const up = (event: PointerEvent) => {
+      touches.current.delete(event.pointerId);
+      pinch.current = touches.current.size > 1 ? distance() : 0;
+      if (touches.current.size === 0) {
+        drag.current = null;
+        canvas.style.cursor = "grab";
+        return;
+      }
+      // Resta un dito: riparte lo sguardo senza saltare alla posizione vecchia.
+      const [id, point] = [...touches.current.entries()][0];
+      drag.current = { id, x: point.x, y: point.y };
+    };
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", up);
+    canvas.addEventListener("pointercancel", up);
+    return () => {
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointercancel", up);
+      drag.current = null;
+      touches.current.clear();
+    };
+  }, [interiorId, camera, gl, invalidate]);
+  // Rotella in Vista interna: avanti/indietro lungo lo sguardo (shift = più veloce).
+  useEffect(() => {
+    if (!interiorId) return;
+    const canvas = gl.domElement;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const step =
+        Math.min(4, Math.max(-4, event.deltaY)) *
+        0.02 *
+        (event.shiftKey ? 3 : 1);
+      const [x, y, z] = interiorForward(look.current);
+      camera.position.addScaledVector(new THREE.Vector3(x, y, z), -step);
+      controls.current?.target.set(
+        camera.position.x + x * 2,
+        camera.position.y + y * 2,
+        camera.position.z + z * 2,
+      );
+      invalidate();
+    };
+    canvas.addEventListener("wheel", wheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", wheel);
+  }, [interiorId, camera, gl, invalidate]);
   useFrame((_, delta) => {
     // frameloop "demand": la regia social chiede un nuovo fotogramma finché è attiva.
     if (orbit && director.current && controls.current) {
@@ -376,7 +516,30 @@ export function CameraRig({
       if (t >= 1) {
         motion.current = null;
         controls.current.enabled = true;
+        // Fine volo in Vista interna: lo sguardo riparte da dove è arrivata la camera.
+        if (interiorRoom) {
+          const euler = new THREE.Euler().setFromQuaternion(
+            camera.quaternion,
+            "YXZ",
+          );
+          look.current = { yaw: euler.y, pitch: euler.x };
+        }
       }
+    }
+    // Vista interna: lo sguardo segue il trascinamento e il target resta davanti
+    // alla camera, così WASD/Q-E continuano a muoversi nella stanza.
+    if (interiorRoom && !motion.current && controls.current) {
+      // La prop disattiva l'orbita, ma il volo di fine animazione la riaccende.
+      controls.current.enabled = false;
+      camera.quaternion.setFromEuler(
+        new THREE.Euler(look.current.pitch, look.current.yaw, 0, "YXZ"),
+      );
+      const [lookX, lookY, lookZ] = interiorForward(look.current);
+      controls.current.target.set(
+        camera.position.x + lookX * 2,
+        camera.position.y + lookY * 2,
+        camera.position.z + lookZ * 2,
+      );
     }
     if (controls.current && camera instanceof THREE.PerspectiveCamera) {
       const position = camera.position.toArray() as [number, number, number];
@@ -443,10 +606,10 @@ export function CameraRig({
     <OrbitControls
       ref={controls}
       makeDefault
-      enabled={!follow && !orbit}
+      enabled={!follow && !orbit && !interiorRoom}
       enableDamping
       dampingFactor={0.12}
-      rotateSpeed={0.45}
+      rotateSpeed={0.65}
       panSpeed={0.55}
       minDistance={0.2}
       maxDistance={2000}

@@ -17,10 +17,18 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 
 async function administrator(request: NextRequest) {
-  const user = getSessionUser(
-    request.cookies.get(SESSION_COOKIE)?.value,
-    await getAccessConfig(),
-  );
+  let user;
+  try {
+    user = getSessionUser(
+      request.cookies.get(SESSION_COOKIE)?.value,
+      await getAccessConfig(),
+    );
+  } catch {
+    return {
+      error: "Configurazione di accesso non disponibile.",
+      status: 503,
+    } as const;
+  }
   if (!user) return { error: "Accesso richiesto.", status: 401 } as const;
   if (user.role !== "admin" || user.mustChangePassword)
     return {

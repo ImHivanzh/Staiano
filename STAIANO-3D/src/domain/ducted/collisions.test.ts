@@ -6,7 +6,7 @@ import {
   type DuctScenePath,
 } from "./collisions";
 import type { Project } from "@/schemas/project";
-import { addTerminalPlenum, insertPlenum, trapezoidalNeckForTerminal } from "./attached-plenums";
+import { addTerminalPlenum, insertPlenum, syncAttachedPlenums, trapezoidalNeckForTerminal } from "./attached-plenums";
 import { validateProject } from "../validation";
 import { placeMachineOnPlan } from "./graphic-installation";
 import {
@@ -397,22 +397,40 @@ it("keeps the ceiling terminal plenum in the void above a suspended ceiling", ()
   const terminal = p.airTerminals[0];
   const plenum = p.plenums.find((pl) => pl.attachmentId === terminal.id)!;
   // Con il controsoffitto il plenum sta sopra la faccia della bocchetta.
-  // La bocca del plenum è larga come il collo H di scheda: il corpo (149) si
-  // sposta di (149 - H) / 2 verso il lato largo.
-  const neck = trapezoidalNeckForTerminal(terminal);
-  expect(neck).toBe(65);
-  const shift = (149 - neck) / 2000;
-  expect(plenum.position.x).toBeCloseTo(
-    terminal.position.x - Math.sin(terminal.rotation) * shift,
-    9,
-  );
-  expect(plenum.position.y).toBeCloseTo(
-    terminal.position.y + Math.cos(terminal.rotation) * shift,
-    9,
-  );
+  // Forma = Rettangolare (default): il corpo dritto ha la bocca centrata.
+  expect(plenum.shape).toBe("rectangular");
+  expect(plenum.position.x).toBeCloseTo(terminal.position.x, 9);
+  expect(plenum.position.y).toBeCloseTo(terminal.position.y, 9);
   expect(plenum.elevationM! - plenum.heightMm / 2000).toBeGreaterThanOrEqual(
     terminal.elevationM!,
   );
+  // Con Forma = Trapezoidale la bocca è larga come il collo H di scheda e il
+  // corpo (149) si sposta di (149 - H) / 2 verso il lato largo.
+  const turned = {
+    ...p,
+    plenums: p.plenums.map((pl) => ({
+      ...pl,
+      shape: "trapezoidal" as const,
+    })),
+  };
+  const synced = syncAttachedPlenums(turned, turned);
+  const trapezoidal = synced.plenums.find(
+    (pl) => pl.attachmentId === terminal.id,
+  )!;
+  const neck = trapezoidalNeckForTerminal(terminal);
+  expect(neck).toBe(65);
+  const shift = (149 - neck) / 2000;
+  expect(trapezoidal.position.x).toBeCloseTo(
+    terminal.position.x - Math.sin(terminal.rotation) * shift,
+    9,
+  );
+  expect(trapezoidal.position.y).toBeCloseTo(
+    terminal.position.y + Math.cos(terminal.rotation) * shift,
+    9,
+  );
+  expect(
+    trapezoidal.elevationM! - trapezoidal.heightMm / 2000,
+  ).toBeGreaterThanOrEqual(terminal.elevationM!);
 });
 
 it("reports the same saved-duct collision in the project checks and the scene", () => {

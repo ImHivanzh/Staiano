@@ -17,7 +17,7 @@ import {
   SharingError,
   type SharedRecord,
 } from "@/server/project-sharing";
-import { MAX_PROJECT_BYTES, parseProject } from "@/services/project/format";
+import { MAX_PROJECT_BYTES, prepareProject } from "@/services/project/format";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
@@ -113,9 +113,19 @@ export async function POST(request: NextRequest) {
       ["__proto__", "constructor", "prototype"].includes(body.id)
     )
       throw new SharingError("Identificativo non valido.");
-    if (typeof body.token !== "string" || !/^[a-f0-9-]{36}$/.test(body.token))
+    if (
+      typeof body.token !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        body.token,
+      )
+    )
       throw new SharingError("Sessione di modifica non valida.");
-    const result = await sharedTransaction((records) => {
+    if (
+      (body.action === "save" || body.action === "renew") &&
+      !Number.isSafeInteger(body.revision)
+    )
+      throw new SharingError("Versione non valida.", 400);
+    const result = await sharedTransaction(async (records) => {
       let record = Object.hasOwn(records, body.id)
         ? records[body.id]
         : undefined;
@@ -127,7 +137,7 @@ export async function POST(request: NextRequest) {
           );
         let project;
         try {
-          project = parseProject(body.project);
+          project = await prepareProject(body.project);
         } catch {
           throw new SharingError("Progetto non valido.");
         }
@@ -162,7 +172,7 @@ export async function POST(request: NextRequest) {
           requireLease(record, user.username, body.token, body.revision);
           let project;
           try {
-            project = parseProject(body.project);
+            project = await prepareProject(body.project);
           } catch {
             throw new SharingError("Progetto non valido.");
           }

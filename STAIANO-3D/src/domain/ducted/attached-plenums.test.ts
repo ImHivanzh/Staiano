@@ -572,9 +572,9 @@ it("places the machine plenum beside an existing terminal plenum and aligns it w
   expect(p.plenums).toHaveLength(2);
   expect(p.airTerminals[0].plenumId).toBe(attached.id);
   const source = machinePlenum(p, p.hvacSystems[0].id, "supply")!;
-  const machine = p.hvacSystems[0].indoorUnits[0];
+  // Macchina al centro del vuoto: metà fra controsoffitto (2,4) e solaio (2,7).
   expect(source.elevationM).toBeCloseTo(
-    p.rooms[0].heightM - machine.heightMm / 2000 - 0.05,
+    (p.rooms[0].ceilingHeightM! + p.rooms[0].heightM) / 2,
   );
   expect(placeSupplyPlenum(p, p.hvacSystems[0].id).plenums).toHaveLength(2);
 });
@@ -838,7 +838,6 @@ function ceilingOffset(p: ReturnType<typeof ceilingTerminalFixture>) {
 it("una bocchetta a soffitto riprende il plenum manuale rimasto nella posa a parete", () => {
   const p = staleCeilingPose(ceilingTerminalFixture());
   expect(ceilingOffset(p).gap).toBeCloseTo(0.12, 6);
-  const shift = mouthShiftM(p.airTerminals[0]);
   const locked = {
     ...p,
     plenums: p.plenums.map((pl) => ({ ...pl, locked: true })),
@@ -854,10 +853,11 @@ it("una bocchetta a soffitto riprende il plenum manuale rimasto nella posa a par
     const terminal = synced.airTerminals[0];
     const plenum = synced.plenums[0];
     expect(plenum.position.x).toBeCloseTo(terminal.position.x, 9);
-    // Il trapezio sposta il corpo verso il lato largo, non come la vecchia
-    // posa a parete (12 cm di lato).
-    expect(plenum.position.y).toBeCloseTo(terminal.position.y - shift, 9);
-    expect(ceilingOffset(synced).gap).toBeCloseTo(shift, 9);
+    // Forma = Rettangolare (default): il corpo dritto ha la bocca centrata e
+    // resta in asse con la bocchetta, non come la vecchia posa a parete
+    // (12 cm di lato).
+    expect(plenum.position.y).toBeCloseTo(terminal.position.y, 9);
+    expect(ceilingOffset(synced).gap).toBeCloseTo(0, 9);
     // Non è più il distacco della posa a parete (12 cm).
     expect(ceilingOffset(synced).gap).toBeLessThan(0.1);
     expect([plenum.heightMm, plenum.depthMm]).toEqual([
@@ -865,6 +865,32 @@ it("una bocchetta a soffitto riprende il plenum manuale rimasto nella posa a par
       TRAPEZOIDAL_PLENUM_MM.wideMm,
     ]);
     expect(plenum.status).toBe("manual");
+  }
+});
+
+it("con Forma = Trapezoidale il corpo si sposta verso il lato largo", () => {
+  const base = ceilingTerminalFixture();
+  const terminal = base.airTerminals[0];
+  const shift = mouthShiftM(terminal);
+  expect(shift).toBeGreaterThan(0);
+  const p = {
+    ...base,
+    plenums: base.plenums.map((pl) => ({
+      ...pl,
+      status: "manual" as const,
+      shape: "trapezoidal" as const,
+    })),
+  };
+  for (const synced of [
+    syncAttachedPlenums(p, p),
+    syncAttachedPlenums(p),
+    decodeProject(JSON.stringify(projectSchema.parse(p))),
+  ]) {
+    const plenum = synced.plenums[0];
+    expect(plenum.shape).toBe("trapezoidal");
+    expect(plenum.position.x).toBeCloseTo(terminal.position.x, 9);
+    expect(plenum.position.y).toBeCloseTo(terminal.position.y - shift, 9);
+    expect(ceilingOffset(synced).gap).toBeCloseTo(shift, 9);
   }
 });
 
@@ -894,10 +920,10 @@ it("a soffitto con vuoto insufficiente il plenum resta sopra la bocchetta, non d
   p = addTerminalPlenum(p, p.airTerminals[0].id);
   const terminal = p.airTerminals[0];
   const plenum = p.plenums[0];
-  const shift = mouthShiftM(terminal);
+  // Corpo dritto (default): centrato sulla bocchetta, nessuno sfalsamento.
   // Il vuoto non basta per corpo e collo: il corpo si abbassa sotto il solaio
-  // ma resta sopra la bocchetta (solo lo sfalsamento del trapezio).
-  expect(ceilingOffset(p).gap).toBeCloseTo(shift, 6);
+  // ma resta sopra la bocchetta.
+  expect(ceilingOffset(p).gap).toBeCloseTo(0, 6);
   expect(plenum.elevationM! + plenum.heightMm / 2000).toBeLessThanOrEqual(
     2.65 + 1e-9,
   );
@@ -912,7 +938,7 @@ it("a soffitto con vuoto insufficiente il plenum resta sopra la bocchetta, non d
     })),
   };
   const healed = syncAttachedPlenums(sideways, sideways);
-  expect(ceilingOffset(healed).gap).toBeCloseTo(shift, 6);
+  expect(ceilingOffset(healed).gap).toBeCloseTo(0, 6);
 });
 
 it("il plenum della macchina resta a filo della bocca con la profondità del corpo disegnato", () => {

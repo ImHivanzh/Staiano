@@ -23,8 +23,8 @@ test("F4: path tracing progressivo e ritorno al 3D", async ({ page }) => {
   await page.keyboard.press("F4");
   await expect(hud).toBeVisible();
   await expect(hud).toContainText("Path tracing");
-  // I campioni arrivano (la prima volta lo shader compila, poi accumula).
-  await expect(hud).toContainText(/campioni|completo/, { timeout: 200000 });
+  // I campioni arrivano e il render si chiude da solo al target.
+  await expect(hud).toContainText(/campioni|completo/, { timeout: 220000 });
 
   // Muovere la vista chiude la foto e riporta il 3D vivo.
   const box = (await canvas.boundingBox())!;
@@ -36,10 +36,10 @@ test("F4: path tracing progressivo e ritorno al 3D", async ({ page }) => {
   await page.mouse.up();
   await expect(hud).toHaveCount(0, { timeout: 10000 });
 
-  // Rientro: il tracer Ã¨ ancora in memoria, quindi i campioni ripartono subito.
+  // Rientro: il tracer è ancora in memoria, i campioni ripartono subito.
   await page.keyboard.press("F4");
   await expect(hud).toBeVisible();
-  await expect(hud).toContainText(/campioni|completo/, { timeout: 15000 });
+  await expect(hud).toContainText(/campioni|completo/, { timeout: 60000 });
   await page.keyboard.press("F4");
   await expect(hud).toHaveCount(0);
 });

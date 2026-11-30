@@ -13,7 +13,7 @@ test("Cancella impianto confirms, preserves the plan, supports undo and survives
   async function exported() {
     await openDisclosure(page, "File");
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Esporta", exact: true }).click();
+    await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
     return JSON.parse(readFileSync((await (await download).path())!, "utf8"));
   }
   const before = await exported();

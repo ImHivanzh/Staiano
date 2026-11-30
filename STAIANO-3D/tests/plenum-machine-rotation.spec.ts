@@ -48,7 +48,7 @@ async function exportProject(page: Page) {
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
   const download = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   return projectSchema.parse(
     JSON.parse(readFileSync((await (await download).path())!, "utf8")),
   );

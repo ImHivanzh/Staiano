@@ -84,6 +84,69 @@ async function recognize(
   );
 }
 
+/**
+ * Area occupied by the longest walls, used to feed the model a plan-sized
+ * crop instead of the whole sheet: the 256 px model would otherwise lose the
+ * room boundaries to the cartiglio and page margins.
+ */
+export function recognitionArea(
+  walls: PlanAnalysis["walls"],
+  width: number,
+  height: number,
+) {
+  let main = walls.filter(
+    (w) => w.layer === "Muri riconosciuti" && w.confidence >= 0.5,
+  );
+  // Double-line drawings often land in the review layer: without them the crop
+  // would never trigger and the model would see the whole sheet again.
+  if (main.length < 6) main = walls.filter((w) => w.confidence >= 0.5);
+  if (main.length < 4) return null;
+  const longest = [...main]
+    .sort(
+      (a, b) =>
+        Math.hypot(b.end.x - b.start.x, b.end.y - b.start.y) -
+        Math.hypot(a.end.x - a.start.x, a.end.y - a.start.y),
+    )
+    .slice(0, Math.max(8, Math.ceil(main.length * 0.2)));
+  const xs = longest.flatMap((w) => [w.start.x, w.end.x]);
+  const ys = longest.flatMap((w) => [w.start.y, w.end.y]);
+  const pad = Math.max(16, Math.max(width, height) * 0.04);
+  const x = Math.round(Math.max(0, Math.min(...xs) - pad));
+  const y = Math.round(Math.max(0, Math.min(...ys) - pad));
+  const right = Math.round(Math.min(width, Math.max(...xs) + pad));
+  const bottom = Math.round(Math.min(height, Math.max(...ys) + pad));
+  const crop = { x, y, width: right - x, height: bottom - y };
+  if (crop.width < 64 || crop.height < 64) return null;
+  if (crop.width * crop.height > width * height * 0.85) return null;
+  return crop;
+}
+
+function shiftAnalysis(analysis: PlanAnalysis, dx: number, dy: number) {
+  const shift = (p: Point) => ({ x: p.x + dx, y: p.y + dy });
+  return {
+    ...analysis,
+    walls: analysis.walls.map((w) => ({
+      ...w,
+      start: shift(w.start),
+      end: shift(w.end),
+    })),
+    openings: analysis.openings.map((o) => ({
+      ...o,
+      start: shift(o.start),
+      end: shift(o.end),
+    })),
+    ...(analysis.imageWalls
+      ? {
+          imageWalls: analysis.imageWalls.map((w) => ({
+            ...w,
+            start: shift(w.start),
+            end: shift(w.end),
+          })),
+        }
+      : {}),
+  };
+}
+
 export async function analyzePlan(
   plan: ParsedPlan,
   region?: { start: Point; end: Point },
@@ -243,46 +306,102 @@ export async function analyzePlan(
       ...raster!.notes,
     ],
   };
-  try {
-    const status = await fetch("/api/import/reconstruct", {
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(5000)])
-        : AbortSignal.timeout(5000),
-    });
-    if (status.ok && (await status.json()).available) {
-      const body = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (blob) =>
-            blob
-              ? resolve(blob)
-              : reject(Error("Immagine della planimetria non disponibile.")),
-          "image/png",
-        ),
-      );
-      const response = await fetch("/api/import/reconstruct", {
-        method: "POST",
-        headers: { "Content-Type": "image/png" },
-        body,
+  // Without a single measured wall the reconstruction would return the local
+  // analysis unchanged; don't spend a model run on it.
+  const hasReference = (result.imageWalls ?? result.walls).some(
+    (w) => w.layer !== "Contorni da verificare",
+  );
+  if (hasReference)
+    try {
+      const status = await fetch("/api/import/reconstruct", {
         signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(150000)])
-          : AbortSignal.timeout(150000),
+          ? AbortSignal.any([signal, AbortSignal.timeout(5000)])
+          : AbortSignal.timeout(5000),
       });
-      const output = await response.json();
-      if (!response.ok)
-        throw Error(output.message ?? "Ricostruzione 2D non riuscita.");
-      result = withMeasuredThickness(
-        reconstructPlan2D(reconstructionSchema.parse(output), result),
-        context.getImageData(0, 0, canvas.width, canvas.height).data,
-        canvas.width,
-        canvas.height,
+      if (status.ok && (await status.json()).available) {
+        const crop = region
+          ? null
+          : recognitionArea(
+              result.imageWalls ?? result.walls,
+              canvas.width,
+              canvas.height,
+            );
+        const aiCanvas = document.createElement("canvas");
+        const aiContext = aiCanvas.getContext("2d", {
+          willReadFrequently: true,
+        });
+        if (!aiContext)
+          throw Error("Immagine della planimetria non disponibile.");
+        if (crop) {
+          aiCanvas.width = crop.width;
+          aiCanvas.height = crop.height;
+          aiContext.drawImage(
+            canvas,
+            crop.x,
+            crop.y,
+            crop.width,
+            crop.height,
+            0,
+            0,
+            crop.width,
+            crop.height,
+          );
+        } else {
+          aiCanvas.width = canvas.width;
+          aiCanvas.height = canvas.height;
+          aiContext.drawImage(canvas, 0, 0);
+        }
+        const aiPixels = aiContext.getImageData(
+          0,
+          0,
+          aiCanvas.width,
+          aiCanvas.height,
+        ).data;
+        const body = await new Promise<Blob>((resolve, reject) =>
+          aiCanvas.toBlob(
+            (blob) =>
+              blob
+                ? resolve(blob)
+                : reject(Error("Immagine della planimetria non disponibile.")),
+            "image/png",
+          ),
+        );
+        const response = await fetch("/api/import/reconstruct", {
+          method: "POST",
+          headers: { "Content-Type": "image/png" },
+          body,
+          signal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(150000)])
+            : AbortSignal.timeout(150000),
+        });
+        const output = await response.json();
+        if (!response.ok)
+          throw Error(output.message ?? "Ricostruzione 2D non riuscita.");
+        const physical = crop
+          ? shiftAnalysis(result, -crop.x, -crop.y)
+          : result;
+        const reconstructed = withMeasuredThickness(
+          reconstructPlan2D(
+            reconstructionSchema.parse(output),
+            physical,
+            aiPixels,
+            aiCanvas.width,
+            aiCanvas.height,
+          ),
+          aiPixels,
+          aiCanvas.width,
+          aiCanvas.height,
+        );
+        result = crop
+          ? shiftAnalysis(reconstructed, crop.x, crop.y)
+          : reconstructed;
+      }
+    } catch {
+      signal?.throwIfAborted();
+      result.notes.unshift(
+        "Ricostruzione delle stanze non disponibile: sono conservati i muri riconosciuti localmente. Puoi riprovare selezionando un’area più piccola.",
       );
     }
-  } catch {
-    signal?.throwIfAborted();
-    result.notes.unshift(
-      "Ricostruzione delle stanze non disponibile: sono conservati i muri riconosciuti localmente. Puoi riprovare selezionando un’area più piccola.",
-    );
-  }
   const map = (p: { x: number; y: number }) => ({
     x: left + (p.x * sourceWidth) / canvas.width,
     y: top + (p.y * sourceHeight) / canvas.height,

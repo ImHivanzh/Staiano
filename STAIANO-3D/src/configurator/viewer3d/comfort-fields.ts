@@ -1,6 +1,7 @@
 import type { Project } from "@/schemas/project";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
+import { pointInPolygon } from "@/domain/geometry/primitives";
 import {
   fanCoilProductAtVersion,
   isDuctedFanCoil,
@@ -13,7 +14,34 @@ export type ComfortField = {
   start: [number, number, number];
   control: [number, number, number];
   end: [number, number, number];
+  /** Larghezza della bocca (m): decide il diametro del getto e la sua diffusione. */
+  widthM?: number;
+  /** Getto a soffitto che aderisce al piano (effetto Coandă). */
+  coanda?: boolean;
 };
+
+/** Ultimo tratto del getto ancora dentro la stanza: non attraversa i divisori. */
+function insideReach(
+  polygon: Project["rooms"][number]["polygon"],
+  start: { x: number; y: number },
+  forward: { x: number; y: number },
+  wanted: number,
+) {
+  let last = 0;
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    const t = (wanted * i) / steps;
+    if (
+      !pointInPolygon(
+        { x: start.x + forward.x * t, y: start.y + forward.y * t },
+        polygon,
+      )
+    )
+      break;
+    last = t;
+  }
+  return last;
+}
 
 /** Directional illustration from the actual placements. No CFD, throw or speed claim. */
 export function comfortFields(
@@ -45,45 +73,88 @@ export function comfortFields(
     if (!room || room.geometryStatus !== "closed") return;
     const width = Math.min(item.widthMm / 1000, 1.7);
     const forward = { x: -Math.sin(item.rotation), y: Math.cos(item.rotation) };
+    // Larghezza della bocca: serve a ventagliare le vene lungo il getto.
+    const along = { x: Math.cos(item.rotation), y: Math.sin(item.rotation) };
     const rising = mode === "heat" && !returned;
     const startHeight = returned
       ? elevation
       : Math.min(elevation, room.heightM - 0.08);
+    // Getto a soffitto: aderisce al piano (Coandă) e scende di pochi centimetri,
+    // invece di cadere come un getto libero.
+    const coanda = ceiling && !rising && !returned;
+    // Getto libero: portata e gittata crescono con la stanza; l'aspirazione è corta.
+    const outletPoint = {
+      x: item.position.x + forward.x * (outlet.frontM ?? 0),
+      y: item.position.y + forward.y * (outlet.frontM ?? 0),
+    };
+    const wanted = returned
+      ? Math.min(1.1, Math.sqrt(room.netAreaM2) * 0.3)
+      : Math.min(1.5, Math.sqrt(room.netAreaM2) * 0.4);
+    const reach = Math.max(
+      0.25,
+      Math.min(
+        wanted,
+        insideReach(room.polygon, outletPoint, forward, wanted) - 0.05,
+      ),
+    );
     const endHeight = rising
       ? Math.min(room.heightM - 0.02, startHeight + 0.95)
-      : Math.max(0.04, startHeight - (ceiling ? 1.1 : 0.55));
+      : coanda
+        ? // Aderisce al soffitto nel primo tratto, poi scende in ambiente:
+          // una vena che resta appesa al piano non si legge come getto.
+          Math.max(0.04, startHeight - 1.2)
+        : // Aria fredda più densa: il getto scende in modo netto, non resta sospeso.
+          Math.max(0.04, startHeight - (returned ? 0.25 : 0.9));
+    // Apertura del getto a ~12,5° (tan 0,22): la vena si allarga mescolando aria.
     for (let i = 0; i < 3; i++) {
       const across = (i - 1) * width * 0.28;
       const front = outlet.frontM ?? 0;
-      const x =
-        item.position.x + across * Math.cos(item.rotation) + forward.x * front;
-      const z =
-        item.position.y + across * Math.sin(item.rotation) + forward.y * front;
-      const distance =
-        ceiling && !rising
-          ? 0.3
-          : Math.min(1.8, Math.sqrt(room.netAreaM2) * 0.36);
-      const spread = (i - 1) * width * 0.18;
-      const start: ComfortField["start"] = [x, startHeight, z];
-      const end: ComfortField["end"] = [
-        x + forward.x * distance + spread * Math.cos(item.rotation),
-        endHeight,
-        z + forward.y * distance + spread * Math.sin(item.rotation),
-      ];
+      const near = {
+        x: item.position.x + across * along.x + forward.x * front,
+        z: item.position.y + across * along.y + forward.y * front,
+      };
+      // Ogni vena si accorcia finché la sua punta resta nella stanza: un getto
+      // non attraversa un divisorio solo perché è largo.
+      let strandReach = reach;
+      let far = { x: near.x, z: near.z };
+      for (let guard = 0; guard < 8; guard++) {
+        const fan = strandReach * 0.18 + width * 0.12;
+        const farAcross = across + (i - 1) * fan;
+        far = {
+          x: near.x + forward.x * strandReach + farAcross * along.x,
+          z: near.z + forward.y * strandReach + farAcross * along.y,
+        };
+        if (
+          pointInPolygon({ x: far.x, y: far.z }, room.polygon) ||
+          strandReach <= 0.3
+        )
+          break;
+        strandReach *= 0.85;
+      }
       const control: ComfortField["control"] = [
-        x + forward.x * distance * 0.6,
+        near.x + forward.x * strandReach * 0.5,
         Math.min(
           room.heightM - 0.02,
-          startHeight + (endHeight - startHeight) * 0.25 + (outlet.liftM ?? 0),
+          // Coandă: il controllo resta a filo soffitto, così la curva scende
+          // solo dopo il primo tratto invece di puntare subito al pavimento.
+          startHeight +
+            (coanda ? -0.02 : (endHeight - startHeight) * 0.25) +
+            (outlet.liftM ?? 0),
         ),
-        z + forward.y * distance * 0.6,
+        near.z + forward.y * strandReach * 0.5,
       ];
       fields.push({
         deviceId: item.id,
         kind: returned ? "return" : "supply",
-        start: returned ? end : start,
+        start: returned
+          ? [far.x, endHeight, far.z]
+          : [near.x, startHeight, near.z],
         control,
-        end: returned ? start : end,
+        end: returned
+          ? [near.x, startHeight, near.z]
+          : [far.x, endHeight, far.z],
+        widthM: width,
+        coanda,
       });
     }
   };
@@ -173,6 +244,7 @@ export function comfortFields(
           start: point(radiator.depthMm / 2000, 0),
           control: point(radiator.depthMm / 2000 + 0.7, 0.1),
           end: point(radiator.depthMm / 2000 + 1.5, 0.4),
+          widthM: radiator.widthMm / 1000,
         });
       }
       for (let i = 0; i < 3; i++) {
@@ -194,6 +266,7 @@ export function comfortFields(
             Math.min(room.heightM - 0.03, elevation + 0.95),
             z + Math.cos(radiator.rotation) * 0.3,
           ],
+          widthM: radiator.widthMm / 1000,
         });
       }
     }

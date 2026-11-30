@@ -43,18 +43,38 @@ const status = (state: string, ok: boolean) => ({
   activatedAt: 1,
   message: "",
 });
-const post = (body: object) =>
-  POST(
+const post = (body: object) => {
+  const text = JSON.stringify(body);
+  return POST(
     new NextRequest("http://localhost:3015/api/license", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "content-length": String(Buffer.byteLength(text)),
         origin: "http://localhost:3015",
         host: "localhost:3015",
       },
-      body: JSON.stringify(body),
+      body: text,
     }),
   );
+};
+
+it("rifiuta un corpo oltre 4096 byte", async () => {
+  const response = await POST(
+    new NextRequest("http://localhost:3015/api/license", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "content-length": "5000",
+        origin: "http://localhost:3015",
+        host: "localhost:3015",
+      },
+      body: JSON.stringify({ action: "refresh", licenseKey: "x".repeat(5000) }),
+    }),
+  );
+  expect(response.status).toBe(413);
+  expect(await response.json()).toEqual({ message: "Richiesta troppo grande." });
+});
 
 beforeEach(() => {
   vi.mocked(activateLicense).mockReset();

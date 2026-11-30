@@ -98,7 +98,7 @@ test("admin crea un utente e resetta la password; operatore senza gestione utent
       ),
     ).toBe(true);
     await expect(
-      operatorPage.getByRole("button", { name: "Nuovo", exact: true }),
+      operatorPage.getByRole("button", { name: "Nuovo progetto", exact: true }),
     ).toBeVisible();
     await expect(
       operatorPage.getByRole("button", {

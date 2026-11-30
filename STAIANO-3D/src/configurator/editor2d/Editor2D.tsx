@@ -177,6 +177,8 @@ function MachineAirflowText({
     </text>
   );
 }
+/** Durata minima dello skeleton al rilascio: il ricalcolo reale è più breve. */
+const SKELETON_MIN_MS = 260;
 const floorPattern: Partial<Record<ReturnType<typeof roomTone>, string>> = {
   living: "floor-wood",
   bedroom: "floor-wood",
@@ -351,7 +353,9 @@ export function Editor2D({
   }
   const initialPlacementFit = useRef(!!placement || !!configuration);
   const svg = useRef<SVGSVGElement>(null),
-    drag = useRef<Drag | null>(null);
+    drag = useRef<Drag | null>(null),
+    // Rilascio più recente: il timeout del precedente non spegne il nuovo skeleton.
+    busyToken = useRef(0);
   const [view, setView] = useState<View>({ x: -2, y: -2, w: 14, h: 10 });
   // La trasparenza è un comando della toolbar superiore: qui si legge lo stato.
   const transparent = useProjectStore((state) => state.planTransparency);
@@ -1096,6 +1100,8 @@ export function Editor2D({
   }
   /** Drop "ottimistico": il corpo resta visibile, il ricalcolo parte dopo il paint. */
   function settleDevice(dragged: Drag, apply: () => void) {
+    const started = performance.now();
+    const token = ++busyToken.current;
     useProjectStore.getState().beginBusy("Ricalcolo percorsi…", true);
     const frames = () =>
       new Promise<void>((resolve) =>
@@ -1105,7 +1111,21 @@ export function Editor2D({
       try {
         apply();
       } finally {
-        useProjectStore.getState().endBusy();
+        // Ricalcolo di pochi millisecondi: sotto la soglia minima lo skeleton
+        // resterebbe un solo fotogramma e non si vedrebbe.
+        const remaining = Math.max(
+          0,
+          SKELETON_MIN_MS - (performance.now() - started),
+        );
+        window.setTimeout(() => {
+          // Un nuovo rilascio, o un'altra operazione pesante avviata nel
+          // frattempo, comanda il proprio indicatore.
+          if (
+            busyToken.current === token &&
+            useProjectStore.getState().busy?.label === "Ricalcolo percorsi…"
+          )
+            useProjectStore.getState().endBusy();
+        }, remaining);
         // Un nuovo trascinamento nel frattempo comanda la propria anteprima.
         if (drag.current === dragged) {
           drag.current = null;
@@ -1236,18 +1256,19 @@ export function Editor2D({
     const terminalOwner = project.airTerminals.find(
       (t) => t.id === draggedOwnerId,
     );
-    const owner =
-      terminalOwner ??
-      project.hvacSystems
-        .flatMap((s) => s.indoorUnits)
-        .find((u) => u.id === draggedOwnerId);
-    const pose = owner
-      ? (runPreview.find((t) => t.id === owner.id) ??
-        (terminalOwner && terminalPose
+    // Punto composto: tutte le bocchette della fila si spostano, quindi anche
+    // i plenums agganciati ai moduli oltre il primo devono seguirle.
+    const owners = terminalOwner
+      ? linearRunMembers(project, terminalOwner)
+      : project.hvacSystems
+          .flatMap((s) => s.indoorUnits)
+          .filter((u) => u.id === draggedOwnerId);
+    for (const owner of owners) {
+      const pose =
+        runPreview.find((t) => t.id === owner.id) ??
+        (terminalOwner && owner.id === terminalOwner.id && terminalPose
           ? { ...terminalOwner, ...terminalPose }
-          : null) ?? { ...owner, position: add(owner.position, delta) })
-      : null;
-    if (owner && pose)
+          : null) ?? { ...owner, position: add(owner.position, delta) };
       for (const plenum of project.plenums) {
         const attached =
           plenum.attachmentId === owner.id ||
@@ -1264,6 +1285,7 @@ export function Editor2D({
             followAttachmentPose(plenum, owner, pose),
           );
       }
+    }
   }
   const instructions =
     configuration?.instruction ??
@@ -1278,7 +1300,7 @@ export function Editor2D({
         : drawing
           ? drawKind === "wall"
             ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
-            : `${drawKind === "beam" ? "Trave" : drawKind === "drywall" ? "Finto pilastro" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Snap su muri, travi e pilastri.`
+            : `${drawKind === "beam" ? "Trave" : drawKind === "drywall" ? "Finto pilastro" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.`
           : tool === "measure"
             ? "Seleziona due punti per misurare."
             : tool === "calibrate"
@@ -3168,9 +3190,9 @@ export function Editor2D({
       <div className="stato-editor">
         Quote interne · Unità: metri
         {showGrid ? " · Griglia 50 cm" : " · Griglia nascosta"}
-        {snap.enabled ? "" : " · Snap disattivato"}
+        {snap.enabled ? "" : " · Aggancio disattivato"}
         {terminalPose && ` · ${terminalPose.label}`}
-        {cursor && tool !== "select" ? ` · Snap: ${cursor.kind}` : ""}
+        {cursor && tool !== "select" ? ` · Aggancio: ${cursor.kind}` : ""}
       </div>
     </div>
   );

@@ -74,7 +74,6 @@ test("measured shared-wall house: realistic scene, materials, camera and cutaway
     .getByLabel("Finitura pavimento", { exact: true })
     .selectOption("oak");
   await page.getByLabel("Nomi ambienti", { exact: true }).uncheck();
-  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
   await page
     .getByRole("button", { name: "Vista dall'alto", exact: true })
     .click();
@@ -82,9 +81,8 @@ test("measured shared-wall house: realistic scene, materials, camera and cutaway
     path: testInfo.outputPath("house-top.png"),
     fullPage: true,
   });
-  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
   await page
-    .getByRole("button", { name: "Vista prospettica", exact: true })
+    .getByRole("button", { name: "Vista prospettiva", exact: true })
     .click();
   const box = await canvas.boundingBox();
   if (!box) throw new Error("Missing actual WebGL surface");
@@ -269,7 +267,6 @@ test("realistic 3D fullscreen and smartphone resize keep usable canvas", async (
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
   await page
     .getByRole("button", { name: "Vista dall'alto", exact: true })
     .click();
@@ -394,7 +391,7 @@ test("measured window creation, sill edit, save/reload and removal update real 3
   );
   const downloadPromise = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const download = await downloadPromise;
   const downloadPath = await download.path();
   if (!downloadPath) throw new Error("Missing exported measured project");

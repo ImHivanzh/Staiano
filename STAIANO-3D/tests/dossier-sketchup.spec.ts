@@ -1,5 +1,5 @@
 import { test, expect } from "./browser-test";
-import { openDisclosure } from "./ui-helpers";
+import { openDisclosure, proceedPastExportChecks } from "./ui-helpers";
 import { execFileSync } from "node:child_process";
 import type { Project } from "../src/schemas/project";
 import { PDFDocument, PDFName, PDFDict } from "pdf-lib";
@@ -47,6 +47,7 @@ test("complete and summary dossiers always include the real 3D render and identi
     await page
       .getByRole("button", { name: "Dossier PDF", exact: true })
       .click();
+    await proceedPastExportChecks(page);
     const download = await downloaded;
     const bytes = await readFile((await download.path())!);
     const pdf = await PDFDocument.load(bytes);
@@ -129,6 +130,7 @@ test("operator downloads a native SKP with the imported plan, architecture and d
   await page
     .getByRole("button", { name: "Scarica modello SKP", exact: true })
     .click();
+  await proceedPastExportChecks(page);
   const download = await downloaded;
   const payload = (await request).postDataJSON();
   const applianceMeshes = payload.meshes.filter(

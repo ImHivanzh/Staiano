@@ -12,8 +12,7 @@ import {
   trapezoidalNeckForTerminal,
   withCatalogueBody,
 } from "@/domain/ducted/attached-plenums";
-import { isTrapezoidalPlenumFamily } from "@/domain/air-terminals/trapezoidal-plenum";
-import { trapezoidalPlenumPieces } from "./trapezoidal-plenum-shell";
+import { trapezoidalPlenumPieces, usesTrapezoidalShell } from "./trapezoidal-plenum-shell";
 import { plenumTransitionGeometry } from "./plenum-transition";
 import { layoutFromMachineGeometry, portRotation, type PlenumLayout } from "./plenum-layout";
 import { DuctedMachineBody } from "./DuctedMachineBody";
@@ -284,7 +283,7 @@ function PlenumMesh({
     const green = plenumMaterial(plenum) === "insulated";
     return (
       <group>
-        {terminal && isTrapezoidalPlenumFamily(terminal.family) && plenum.model && plenum.depthMm === (terminal.mounting === "ceiling" ? 149 : 240) && plenum.heightMm === (terminal.mounting === "ceiling" ? 240 : 149)
+        {terminal && usesTrapezoidalShell(plenum, terminal)
           ? <TrapezoidalPlenumShell neckMm={trapezoidalNeckForTerminal(terminal)} plenum={plenum} mounting={terminal.mounting === "ceiling" ? "ceiling" : "wall"} ports={ports} green={green} selected={selected} />
           : <AttachedPlenumShell plenum={plenum} ports={ports} green={green} selected={selected} inlet={inlet} />}
         {renderPorts.map((local, i) => {
@@ -424,6 +423,9 @@ export function SystemMeshes({
       {(project.pillars ?? [])
         .filter((c) => c.floorId === activeFloorId && !isCasing(c))
         .map((c) => {
+          // Nel render le travi non si mostrano affatto: come vetro il tracer
+          // le fa lastre piene e il raster le tinge sopra gli impianti.
+          if (ghostBeams && c.kind === "beam") return null;
           const [low, high] = pillarSpanM(project, c);
           return (
             <mesh
@@ -445,9 +447,6 @@ export function SystemMeshes({
               <meshStandardMaterial
                 color={chosen(c.id) ? "#8fbbc4" : c.kind === "beam" ? "#b9b2a6" : "#adb4ad"}
                 roughness={0.85}
-                transparent={ghostBeams && c.kind === "beam"}
-                opacity={ghostBeams && c.kind === "beam" ? 0.22 : 1}
-                depthWrite={!(ghostBeams && c.kind === "beam")}
               />
             </mesh>
           );

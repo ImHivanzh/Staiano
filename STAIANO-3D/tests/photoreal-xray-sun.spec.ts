@@ -72,7 +72,6 @@ test("radiografia e sole: pareti trasparenti, ora e stagione dalla scena", async
   });
 
   // Vista interna: le aperture devono proiettare luce vera sulle superfici.
-  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
   await page
     .getByRole("button", { name: "Vista interna", exact: true })
     .click();

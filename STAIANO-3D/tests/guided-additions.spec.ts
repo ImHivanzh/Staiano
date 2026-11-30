@@ -3,7 +3,11 @@ import { exportPlenumFixture } from "./plenum-ui-fixture";
 import { readFileSync, writeFileSync } from "node:fs";
 import { test, expect } from "./browser-test";
 import type { Project } from "../src/schemas/project";
-import { openDisclosure, pickPlanPoint } from "./ui-helpers";
+import {
+  openDisclosure,
+  pickPlanPoint,
+  proceedPastExportChecks,
+} from "./ui-helpers";
 
 const fixture = JSON.parse(
   readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
@@ -85,7 +89,7 @@ test("raster analysis creates real walls and a room, saves its original and open
   await expect(page.locator(".nome-stanza")).toHaveCount(1);
   const download = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const downloaded = await download;
   const result = JSON.parse(
     readFileSync((await downloaded.path())!, "utf8"),
@@ -252,6 +256,7 @@ test("Innova M7 and Gree outdoor heat pump are real editable objects with summar
   await page
     .getByRole("button", { name: "Scarica dossier sintetico PDF", exact: true })
     .click();
+  await proceedPastExportChecks(page);
   const download = await waiting;
   expect(download.suggestedFilename()).toContain("sintetico");
   const pdfPath = info.outputPath("hydronic-summary.pdf");

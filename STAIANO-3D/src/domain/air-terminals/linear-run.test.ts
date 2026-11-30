@@ -13,11 +13,16 @@ import {
   calculateEcoclimaBom,
   continuityModuleLengths,
 } from "./commercial-bom";
-import { addTerminalPlenum } from "../ducted/attached-plenums";
+import {
+  addTerminalPlenum,
+  modulePlenums,
+  syncAttachedPlenums,
+} from "../ducted/attached-plenums";
 import { airTerminalCatalog } from "../catalogs/air-terminals";
 import { terminalAirflowBalance } from "./airflow-balance";
 import { systemLinearBalances } from "./linear-meters";
 import { movePlacedDevice } from "../geometry/move-device";
+import { rotatePlenum180 } from "../geometry/rotate-device";
 import { footprintInsideRoom } from "../geometry/footprint";
 import {
   duplicateSelection,
@@ -48,6 +53,86 @@ function kits(project: Project) {
 }
 
 describe("composable terminal points", () => {
+  it("girare gli stacchi di un modulo li gira su tutti i plenum del punto", () => {
+    const base = guidedProjectFixture(3);
+    const joined = addOperatorTerminal(base, input(base, [2000, 1000]));
+    const run = joined.airTerminals.slice(-2);
+    const withPlenum = addTerminalPlenum(joined, run[0].id);
+    const turned = rotatePlenum180(withPlenum, withPlenum.plenums[1].id);
+    expect(turned.plenums).toHaveLength(2);
+    for (const plenum of turned.plenums) {
+      expect(plenum.status).toBe("manual");
+      expect(plenum.rotationOffset).toBeCloseTo(Math.PI, 9);
+    }
+    expect(projectSchema.safeParse(turned).success).toBe(true);
+  });
+  it("i plenums dei moduli formano il punto composto, non il singolo modulo", () => {
+    const base = guidedProjectFixture(3);
+    const joined = addOperatorTerminal(base, input(base, [2000, 1000]));
+    const run = joined.airTerminals.slice(-2);
+    const withPlenum = addTerminalPlenum(joined, run[1].id);
+    const first = withPlenum.plenums.find(
+      (item) => item.attachmentId === run[0].id,
+    )!;
+    expect(modulePlenums(withPlenum, first)).toHaveLength(2);
+    expect(
+      modulePlenums(withPlenum, first).map((item) => item.attachmentId).sort(),
+    ).toEqual(run.map((item) => item.id).sort());
+    // Un secondo punto non entra nel gruppo del primo.
+    const second = addOperatorTerminal(
+      withPlenum,
+      input(withPlenum, [1000, 1000]),
+    );
+    const both = addTerminalPlenum(second, second.airTerminals.at(-1)!.id);
+    expect(modulePlenums(both, first)).toHaveLength(2);
+    expect(
+      modulePlenums(both, first).some(
+        (item) => item.attachmentId === both.airTerminals.at(-1)!.id,
+      ),
+    ).toBe(false);
+  });
+  it("spostare il punto composto trascina i plenum di ogni modulo", () => {
+    const base = guidedProjectFixture(3);
+    const joined = addOperatorTerminal(base, input(base, [2000, 1000], "wall"));
+    const run = joined.airTerminals.slice(-2);
+    const placed = addTerminalPlenum(joined, run[0].id);
+    expect(placed.plenums).toHaveLength(2);
+    // Plenum manuali con un distacco reale: una proposta a soffitto verrebbe
+    // riposata dal catalogo comunque, senza provare il seguito del titolare.
+    const withPlenum = {
+      ...placed,
+      plenums: placed.plenums.map((pl) => ({
+        ...pl,
+        status: "manual" as const,
+        position: { x: pl.position.x + 0.12, y: pl.position.y },
+      })),
+    };
+    const offsets = (p: Project) =>
+      p.plenums.map((pl) => {
+        const owner = p.airTerminals.find((t) => t.id === pl.attachmentId)!;
+        return [
+          pl.position.x - owner.position.x,
+          pl.position.y - owner.position.y,
+        ];
+      });
+    const before = offsets(withPlenum);
+    const along = {
+      x: run[1].position.x + Math.cos(run[1].rotation) * 0.4,
+      y: run[1].position.y + Math.sin(run[1].rotation) * 0.4,
+    };
+    const moved = syncAttachedPlenums(
+      movePlacedDevice(withPlenum, run[1].id, along),
+      withPlenum,
+    );
+    expect(moved.airTerminals[0].position).not.toEqual(
+      withPlenum.airTerminals[0].position,
+    );
+    const after = offsets(moved);
+    after.forEach((offset, index) => {
+      expect(offset[0]).toBeCloseTo(before[index][0], 6);
+      expect(offset[1]).toBeCloseTo(before[index][1], 6);
+    });
+  });
   it("il plenum messo su un modulo si crea su tutti i moduli, ciascuno della sua misura", () => {
     const project = guidedProjectFixture(3);
     const joined = addOperatorTerminal(project, input(project, [2000, 1000]));

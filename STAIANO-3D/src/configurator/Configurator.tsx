@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { UpdateControl } from "./UpdateControl";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
+import { useExportGate } from "./ExportChecks";
 import { terminalPlenum } from "@/domain/ducted/attached-plenums";
 import { CustomerViewButton } from "./CustomerViewButton";
 import dynamic from "next/dynamic";
@@ -86,7 +87,10 @@ import {
   removeSelection,
 } from "@/domain/geometry/selection";
 import { exportProject, downloadFile } from "@/services/project/format";
+import { loadProjectCatalogs } from "@/services/project/catalogs";
 import { importProjectFile } from "@/services/import/project-file";
+import { ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
+import { calculateRoutesOffThread } from "@/services/ducted/calculated-routes";
 import {
   configureProjectSession,
   flushSave,
@@ -110,7 +114,9 @@ import { ArLink } from "./systems/ArLink";
 import { Properties, selectionWithProperties } from "./properties/Properties";
 import { PillarDialog } from "./PillarDialog";
 import type { Project } from "@/schemas/project";
+import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { checkHelp, genericHelp } from "@/domain/check-help";
+import { withExportChecks } from "@/domain/project-commands";
 import { LengthInput } from "./LengthInput";
 import { ProjectSharing } from "./ProjectSharing";
 
@@ -160,6 +166,16 @@ const tools: {
 const closeMenu = (event: { currentTarget: Element }) =>
   event.currentTarget.closest("details")?.removeAttribute("open");
 
+const importPhaseLabels: Record<string, string> = {
+  lettura: "Lettura del progetto",
+  muri: "Lettura di muri e ambienti",
+  macchine: "Lettura di macchine",
+  tubi: "Lettura di tubi",
+  bocchette: "Lettura di bocchette e plenum",
+  percorsi: "Calcolo dei percorsi dei flessibili",
+  salvataggio: "Salvataggio del progetto",
+};
+
 const equipmentShortcuts: Record<string, PlanPlacementTool> = {
   c: "connect",
   p: "heatPump",
@@ -188,12 +204,12 @@ export function Configurator() {
         future: state.future,
         installationPlanId: state.installationPlanId,
         load: state.load,
+        loadStored: state.loadStored,
         past: state.past,
         presentation: state.presentation,
         project: state.project,
         readOnly: state.readOnly,
         redo: state.redo,
-        repairRoutes: state.repairRoutes,
         revision: state.revision,
         saveConflict: state.saveConflict,
         saveStatus: state.saveStatus,
@@ -213,6 +229,7 @@ export function Configurator() {
       })),
     ),
     p = s.project;
+  const exportGate = useExportGate();
   const [page, setPage] = useState<
       | "editor"
       | "projects"
@@ -233,6 +250,7 @@ export function Configurator() {
     [ready, setReady] = useState(false),
     [bootAttempt, setBootAttempt] = useState(0),
     [bootError, setBootError] = useState<string | null>(null),
+    [bootPhase, setBootPhase] = useState("Lettura della sessione"),
     [newDialog, setNewDialog] = useState<false | "choose">(false);
   const [newCoefficient, setNewCoefficient] = useState(
     String(THERMAL_COEFFICIENT_W_M3),
@@ -270,6 +288,7 @@ export function Configurator() {
   const [pdfPreview, setPdfPreview] = useState<{
     blob: Blob;
     name: string;
+    scope: "technical" | "quote";
   } | null>(null);
   const pdfController = useRef<AbortController | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
@@ -335,11 +354,15 @@ export function Configurator() {
         setIdentity({ username: identity.username, role: identity.role });
         // Un progetto temporaneo della sessione precedente non va riaperto:
         // viene eliminato appena l'app è pronta.
+        if (!stale()) setBootPhase("Lettura dei progetti salvati");
         const id = await repository.lastActiveId();
         if (id) {
-          const saved = await repository.get(id);
-          if (!stale() && saved && !saved.temporary)
-            useProjectStore.getState().load(saved);
+          const saved = await repository.getStored(id);
+          if (saved && !saved.temporary) {
+            if (!stale()) setBootPhase("Caricamento dei cataloghi");
+            await loadProjectCatalogs(saved);
+            if (!stale()) useProjectStore.getState().loadStored(saved);
+          }
         }
         if (!stale()) {
           setBootError(null);
@@ -458,7 +481,7 @@ export function Configurator() {
       if (
         event.target instanceof Element &&
         !event.target.closest(
-          'details[name="workspace-menus"], details[name="viewer-menus"]',
+          'details[name="workspace-menus"], details[name="viewer-menus"], [data-testid="controlli-esportazione"]',
         )
       )
         closeMenus();
@@ -595,8 +618,36 @@ export function Configurator() {
     const store = useProjectStore.getState();
     store.commit((project) => duplicateSelection(project, store.selection));
   }
+  /** Mostra i controlli prima di scrivere il file; senza segnalazioni esporta subito. */
+  async function beforeExport(
+    scope: "technical" | "quote",
+    run: () => void | Promise<void>,
+    mappings?: EasyfattMappings,
+  ) {
+    if (!p) return;
+    if (p.projectSettings.exportChecksEnabled === false) {
+      void run();
+      return;
+    }
+    try {
+      const { exportIssues } = await import("@/services/export/checks");
+      exportGate.request(exportIssues(p, { scope, mappings }), run, () =>
+        s.commit((project) => withExportChecks(project, false)),
+      );
+    } catch (error) {
+      s.setError(
+        error instanceof Error
+          ? error.message
+          : "Controlli di esportazione non riusciti.",
+      );
+    }
+  }
   async function downloadTechnicalSheets() {
     if (!p || sheetsBusy) return;
+    await beforeExport("technical", runTechnicalSheets);
+  }
+  async function runTechnicalSheets() {
+    if (!p) return;
     setSheetsBusy(true);
     setSheetsNotice("");
     try {
@@ -608,7 +659,7 @@ export function Configurator() {
       if (!response.ok)
         throw new Error(
           (await response.json()).message ??
-            "Download schede tecniche fallito.",
+            "Scarica schede tecniche non riuscito.",
         );
       const blob = await response.blob();
       downloadFile(
@@ -624,7 +675,7 @@ export function Configurator() {
       s.setError(
         error instanceof Error
           ? error.message
-          : "Download schede tecniche fallito.",
+          : "Scarica schede tecniche non riuscito.",
       );
     } finally {
       setSheetsBusy(false);
@@ -700,10 +751,18 @@ export function Configurator() {
   const takenProjectCodes = async () =>
     (await repository.list()).map((project) => project.code);
   async function importFile(file: File) {
+    useProjectStore.getState().beginBusy("Lettura del progetto", true);
     try {
-      const incoming = await importProjectFile(file);
+      const incoming = await importProjectFile(file, (phase) =>
+        useProjectStore
+          .getState()
+          .beginBusy(importPhaseLabels[phase] ?? "Lettura del progetto", true),
+      );
+      useProjectStore.getState().beginBusy("Salvataggio del progetto");
       await flushSave();
-      const existing = await repository.get(incoming.id);
+      // Solo esistenza: aprire il progetto trovato ricomputerebbe geometria
+      // che qui non serve.
+      const existing = await repository.getStored(incoming.id);
       const takenCodes = await takenProjectCodes();
       const incomingCode = normalizeProjectCode(incoming.code);
       const imported = existing
@@ -711,12 +770,16 @@ export function Configurator() {
         : takenCodes.some((code) => normalizeProjectCode(code) === incomingCode)
           ? { ...incoming, code: uniqueProjectCode(takenCodes) }
           : { ...incoming, code: incomingCode };
-      await repository.save(imported);
+      // Il file importato è già il dato: niente ricomputa prima di archiviarlo.
+      await repository.save(imported, { asIs: true });
       await repository.setActiveId(imported.id);
-      s.load(imported);
+      // Il progetto importato si apre così com'è: i valori sono già nel file.
+      s.loadStored(imported);
       setPage("editor");
     } catch (e) {
       s.setError(e instanceof Error ? e.message : "Importazione fallita.");
+    } finally {
+      useProjectStore.getState().endBusy();
     }
   }
   async function saveAs() {
@@ -774,6 +837,10 @@ export function Configurator() {
     }
   }
   async function downloadSkp() {
+    if (!p || skpBusy) return;
+    await beforeExport("technical", runSkp);
+  }
+  async function runSkp() {
     if (!p) return;
     setSkpBusy(true);
     try {
@@ -795,85 +862,112 @@ export function Configurator() {
     variant: "complete" | "summary" = dossierVariant,
   ) {
     if (!p) return;
-    setPdfBusy(true);
-    setPdfProgress("Preparazione documento");
-    const controller = new AbortController();
-    pdfController.current = controller;
-    try {
-      const { generateDossier, downloadDossier } =
-        await import("@/services/pdf/download");
-      const options = {
-        variant,
-        monochrome: dossierMonochrome,
-        includePrices: dossierPrices,
-        quality: dossierEngine,
-        floorId: s.activeFloorId,
-        roomId: s.selection.find((item) => item.kind === "room")?.id,
-        signal: controller.signal,
-        onProgress: setPdfProgress,
-      };
-      if (preview) {
-        const document = await generateDossier(p, options);
-        setPdfPreview(document);
-      } else await downloadDossier(p, options);
-    } catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError"))
+    const scope = dossierPrices ? "quote" : "technical";
+    const run = async () => {
+      setPdfBusy(true);
+      setPdfProgress("Preparazione documento");
+      const controller = new AbortController();
+      pdfController.current = controller;
+      try {
+        const { generateDossier, downloadDossier } =
+          await import("@/services/pdf/download");
+        const options = {
+          variant,
+          monochrome: dossierMonochrome,
+          includePrices: dossierPrices,
+          quality: dossierEngine,
+          floorId: s.activeFloorId,
+          roomId: s.selection.find((item) => item.kind === "room")?.id,
+          signal: controller.signal,
+          onProgress: setPdfProgress,
+        };
+        if (preview) {
+          const document = await generateDossier(p, options);
+          setPdfPreview({ ...document, scope });
+        } else await downloadDossier(p, options);
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "AbortError"))
+          s.setError(
+            error instanceof Error
+              ? error.message
+              : "PDF non generato. Riprovare.",
+          );
+      } finally {
+        setPdfBusy(false);
+        pdfController.current = null;
+        setPdfProgress("");
+      }
+    };
+    // L'anteprima resta libera; il file vero passa dai controlli.
+    if (preview) await run();
+    else await beforeExport(scope, run);
+  }
+  async function downloadPdfPreview() {
+    if (!pdfPreview) return;
+    await beforeExport(pdfPreview.scope, () =>
+      downloadFile(pdfPreview.name, pdfPreview.blob),
+    );
+  }
+  async function createMaterialsPdf() {
+    if (!p || pdfBusy) return;
+    await beforeExport("technical", async () => {
+      setPdfBusy(true);
+      try {
+        const { downloadMaterials } = await import("@/services/pdf/download");
+        await downloadMaterials(p);
+      } catch (error) {
         s.setError(
           error instanceof Error
             ? error.message
-            : "PDF non generato. Riprovare.",
+            : "Distinta materiali non generata. Riprovare.",
         );
-    } finally {
-      setPdfBusy(false);
-      pdfController.current = null;
-      setPdfProgress("");
-    }
-  }
-  async function createMaterialsPdf() {
-    if (!p) return;
-    setPdfBusy(true);
-    try {
-      const { downloadMaterials } = await import("@/services/pdf/download");
-      await downloadMaterials(p);
-    } catch (error) {
-      s.setError(
-        error instanceof Error
-          ? error.message
-          : "Distinta materiali non generata. Riprovare.",
-      );
-    } finally {
-      setPdfBusy(false);
-    }
+      } finally {
+        setPdfBusy(false);
+      }
+    });
   }
   async function exportMaterialsEasyfatt() {
-    if (!p) return;
-    setPdfBusy(true);
+    if (!p || pdfBusy) return;
     try {
-      const { materialsEasyfattXlsx } =
-        await import("@/services/export/materials-easyfatt");
-      const { loadEasyfattMappings } =
-        await import("@/services/export/easyfatt-mappings");
-      const bytes = materialsEasyfattXlsx(
-        structuredClone(p),
-        await loadEasyfattMappings(),
-      );
-      const name =
-        p.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) ||
-        "progetto";
-      downloadFile(
-        `${name}-materiali-easyfatt.xlsx`,
-        new Blob([new Uint8Array(bytes)], {
-          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        }),
+      const [{ materialsEasyfattXlsx }, { loadEasyfattMappings }] =
+        await Promise.all([
+          import("@/services/export/materials-easyfatt"),
+          import("@/services/export/easyfatt-mappings"),
+        ]);
+      const mappings = await loadEasyfattMappings();
+      await beforeExport(
+        "quote",
+        async () => {
+          setPdfBusy(true);
+          try {
+            const bytes = materialsEasyfattXlsx(structuredClone(p), mappings);
+            const name =
+              p.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) ||
+              "progetto";
+            downloadFile(
+              `${name}-materiali-easyfatt.xlsx`,
+              new Blob([new Uint8Array(bytes)], {
+                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              }),
+            );
+          } catch (error) {
+            s.setError(
+              error instanceof Error
+                ? error.message
+                : "Esportazione Easyfatt non riuscita.",
+            );
+          } finally {
+            setPdfBusy(false);
+          }
+        },
+        mappings,
       );
     } catch (error) {
       s.setError(
         error instanceof Error
           ? error.message
-          : "Esportazione Easyfatt non riuscita.",
+          : "Codici Easyfatt non disponibili.",
       );
-    } finally {
-      setPdfBusy(false);
     }
   }
   function importRaster(file: File) {
@@ -922,16 +1016,61 @@ export function Configurator() {
     () => (checkedProject ? projectProgress(checkedProject, checks) : null),
     [checkedProject, checks],
   );
-  // Tubo contro tubo: il percorso si rifà da solo, una passata per revisione e
-  // senza voce nell'undo. La validazione riporta la collisione solo finché resta.
-  const repairedRevision = useRef(-1);
+  // Canali rimasti senza percorso memorizzato (file vecchi): un solo calcolo,
+  // fuori dal thread della pagina. Il risultato diventa il dato e da lì non si
+  // ricalcola più: la riparazione delle collisioni non gira a ogni revisione.
+  const routeRevision = useRef(-1);
+  // Canali già provati senza esito (curva impossibile, catalogo assente): non
+  // si ritenta a ogni modifica, altrimenti ogni commit ricrea il worker.
+  const attemptedRoutes = useRef(new Map<string, Set<string>>());
   useEffect(() => {
-    if (!p || checkedProject !== p || repairedRevision.current === s.revision)
-      return;
-    if (!checks.some((check) => check.code === "ductCollision")) return;
-    repairedRevision.current = s.revision;
-    s.repairRoutes();
-  }, [p, checkedProject, checks, s.repairRoutes, s.revision]);
+    if (!p || checkedProject !== p || page !== "editor" || s.readOnly) return;
+    if (!attemptedRoutes.current.has(p.id))
+      attemptedRoutes.current.set(p.id, new Set());
+    const attempted = attemptedRoutes.current.get(p.id)!;
+    const ids = ductsNeedingRoute(p).filter((id) => !attempted.has(id));
+    if (!ids.length || routeRevision.current === s.revision) return;
+    routeRevision.current = s.revision;
+    for (const id of ids) attempted.add(id);
+    const label = "Calcolo dei percorsi dei flessibili";
+    const store = useProjectStore.getState();
+    const ownBusy = !store.busy;
+    if (ownBusy) store.beginBusy(label, true);
+    void (async () => {
+      try {
+        const ducts = await calculateRoutesOffThread(p, ids, (done, total) => {
+          if (ownBusy)
+            useProjectStore
+              .getState()
+              .beginBusy(`${label} (${done}/${total})`, true);
+        });
+        const current = useProjectStore.getState();
+        if (
+          !ducts ||
+          current.project?.id !== p.id ||
+          current.project.updatedAt !== p.updatedAt
+        )
+          return;
+        // Un risultato identico non deve creare una revisione: l'effetto
+        // ripartirebbe e rifarebbe lo stesso calcolo.
+        const changed = ducts.some((duct) => {
+          const before = p.ducts?.find((item) => item.id === duct.id);
+          return (
+            !before ||
+            before.routing !== duct.routing ||
+            before.decisionOrigin !== duct.decisionOrigin ||
+            JSON.stringify(before.waypoints) !== JSON.stringify(duct.waypoints)
+          );
+        });
+        if (changed) current.applyCalculatedRoutes(ducts);
+      } catch {
+        // La validazione resta la fonte degli avvisi.
+      } finally {
+        const current = useProjectStore.getState();
+        if (ownBusy && current.busy?.label.startsWith(label)) current.endBusy();
+      }
+    })();
+  }, [p, checkedProject, page, s.readOnly, s.revision]);
   const effectiveCheckFloor = p?.floors.some((item) => item.id === checkFloor)
     ? checkFloor
     : "";
@@ -1141,7 +1280,9 @@ export function Configurator() {
             Staiano HVAC<small>Configuratore tecnico</small>
           </span>
         </div>
-        <span className="credito-sviluppatore">made by ivanbuonocore.dev</span>
+        <span className="credito-sviluppatore">
+          realizzato da ivanbuonocore.dev
+        </span>
         <div className="gruppo-voci">Progettazione</div>
         <nav className="voci" aria-label="Navigazione principale">
           <button
@@ -1151,7 +1292,7 @@ export function Configurator() {
             title="Planimetria"
             onClick={() => setPage("editor")}
           >
-            <Blueprint /> Planimetria
+            <Blueprint weight="bold" /> Planimetria
           </button>
           <button
             className={`voce-nav ${page === "projects" ? "attiva" : ""}`}
@@ -1160,7 +1301,7 @@ export function Configurator() {
             title="Progetti locali e condivisi"
             onClick={() => void showProjects()}
           >
-            <FolderOpen /> Progetti
+            <FolderOpen weight="bold" /> Progetti
           </button>
           <button
             className={`voce-nav ${page === "checks" ? "attiva" : ""}`}
@@ -1170,7 +1311,7 @@ export function Configurator() {
             onClick={() => setPage("checks")}
             disabled={!p}
           >
-            <ListChecks /> Controlli{" "}
+            <ListChecks weight="bold" /> Controlli{" "}
             {p && (
               <span className="conta">{errors.length + warnings.length}</span>
             )}
@@ -1182,7 +1323,7 @@ export function Configurator() {
             title="Cataloghi tecnici"
             onClick={() => setPage("catalogs")}
           >
-            <Books />
+            <Books weight="bold" />
             Cataloghi tecnici
           </button>
           {identity?.role === "admin" && (
@@ -1193,7 +1334,7 @@ export function Configurator() {
               title="Gestione utenti"
               onClick={() => setPage("users")}
             >
-              <Users />
+              <Users weight="bold" />
               Gestione utenti
             </button>
           )}
@@ -1205,7 +1346,7 @@ export function Configurator() {
               title="Licenza"
               onClick={() => setPage("license")}
             >
-              <Key />
+              <Key weight="bold" />
               Licenza
             </button>
           )}
@@ -1251,7 +1392,7 @@ export function Configurator() {
                 }
               }}
             >
-              <Plus /> Aggiungi piano
+              <Plus weight="bold" /> Aggiungi piano
             </button>
             <div className="stanze-nav">
               {rooms.map((r) => (
@@ -1266,13 +1407,13 @@ export function Configurator() {
                 >
                   <span className="nome-ambiente-nav">
                     {r.systemType === "radiator" ? (
-                      <Drop size={17} aria-hidden="true" />
+                      <Drop weight="bold" size={17} aria-hidden="true" />
                     ) : r.systemType === "ducted" ? (
-                      <Wind size={17} aria-hidden="true" />
+                      <Wind weight="bold" size={17} aria-hidden="true" />
                     ) : r.systemType === "split" || r.systemType === "vrv" ? (
-                      <Snowflake size={17} aria-hidden="true" />
+                      <Snowflake weight="bold" size={17} aria-hidden="true" />
                     ) : (
-                      <Door size={17} aria-hidden="true" />
+                      <Door weight="bold" size={17} aria-hidden="true" />
                     )}
                     {r.name}
                   </span>
@@ -1398,8 +1539,12 @@ export function Configurator() {
                         ? "Non salvato"
                         : "Caricamento…"}
               </span>
-              {p && s.saveStatus === "saved" && (
-                <span>
+              {p && (
+                <span
+                  className={
+                    s.saveStatus === "saved" ? undefined : "segnaposto"
+                  }
+                >
                   {p && repository.isShared(p.id)
                     ? "sul server condiviso"
                     : "su questo dispositivo"}
@@ -1408,7 +1553,7 @@ export function Configurator() {
             </span>
             <button
               className="bottone nuovo-progetto"
-              aria-label="Nuovo"
+              aria-label="Nuovo progetto"
               title="Nuovo progetto"
               onClick={() => setNewDialog("choose")}
             >
@@ -1563,6 +1708,21 @@ export function Configurator() {
                             onChange={(e) => setDossierPrices(e.target.checked)}
                           />
                           Includi prezzi di listino
+                        </label>
+                        <label className="opzione-render-pdf">
+                          <input
+                            type="checkbox"
+                            checked={
+                              p.projectSettings.exportChecksEnabled !== false
+                            }
+                            disabled={pdfBusy}
+                            onChange={(e) =>
+                              s.commit((project) =>
+                                withExportChecks(project, e.target.checked),
+                              )
+                            }
+                          />
+                          Controlla prima di esportare
                         </label>
                       </div>
                     </div>
@@ -1731,7 +1891,7 @@ export function Configurator() {
           </NotificationToast>
         )}
         {!ready ? (
-          <div className="vuoto avvio-archivio">
+          <div className="avvio-archivio">
             {bootError ? (
               <>
                 <p role="status">{bootError}</p>
@@ -1756,7 +1916,7 @@ export function Configurator() {
                 </div>
               </>
             ) : (
-              <p role="status">Apertura archivio locale…</p>
+              <p role="status">{bootPhase}…</p>
             )}
           </div>
         ) : page === "catalogs" ? (
@@ -1918,9 +2078,12 @@ export function Configurator() {
                           void (async () => {
                             try {
                               await flushSave();
-                              const loaded = await repository.get(item.id);
+                              const loaded = await repository.getStored(
+                                item.id,
+                              );
                               if (loaded) {
-                                s.load(loaded);
+                                await loadProjectCatalogs(loaded);
+                                s.loadStored(loaded);
                                 await repository.setActiveId(loaded.id);
                                 setPage("editor");
                               }
@@ -2413,7 +2576,7 @@ export function Configurator() {
                               })
                             }
                           />
-                          Snap
+                          Aggancio
                         </label>
                         <label>
                           <input
@@ -2621,6 +2784,7 @@ export function Configurator() {
           </main>
         ) : null}
       </div>
+      {exportGate.dialog}
       {pdfPreview && (
         <FullscreenDialog
           open
@@ -2637,7 +2801,7 @@ export function Configurator() {
             <div className="azioni">
               <button
                 className="bottone pieno"
-                onClick={() => downloadFile(pdfPreview.name, pdfPreview.blob)}
+                onClick={() => void downloadPdfPreview()}
               >
                 Scarica questo PDF
               </button>

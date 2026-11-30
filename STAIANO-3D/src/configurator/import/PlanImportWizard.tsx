@@ -181,10 +181,15 @@ export function PlanImportWizard({
           ? ["Contorni da verificare"]
           : [],
     );
+    // The reconstructed draft is only useful if the operator sees the walls:
+    // select the main reconstructed proposals, but leave alternatives out.
+    const reconstructed = parsed.analysis?.reconstructed === true;
     setExcluded(
       recognized
         .filter(
-          (w) => w.confidence < 0.9 || w.layer === "Contorni da verificare",
+          (w) =>
+            w.layer === "Contorni da verificare" ||
+            w.confidence < (reconstructed ? 0.7 : 0.9),
         )
         .map((w) => w.id),
     );

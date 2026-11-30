@@ -1,7 +1,7 @@
 import { test, expect } from "./browser-test";
 import { PDFDocument, PDFDict, PDFName, PDFRawStream } from "pdf-lib";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { openDisclosure } from "./ui-helpers";
+import { openDisclosure, proceedPastExportChecks } from "./ui-helpers";
 
 test("dossier sintetico scaricato dal comando rapido: planimetrie A3 e render inclusi", async ({
   page,
@@ -12,15 +12,15 @@ test("dossier sintetico scaricato dal comando rapido: planimetrie A3 e render in
     .getByRole("dialog")
     .getByRole("button", { name: "Crea stanza", exact: true })
     .click();
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page
-      .getByRole("button", {
-        name: "Scarica dossier sintetico PDF",
-        exact: true,
-      })
-      .click(),
-  ]);
+  const waiting = page.waitForEvent("download");
+  await page
+    .getByRole("button", {
+      name: "Scarica dossier sintetico PDF",
+      exact: true,
+    })
+    .click();
+  await proceedPastExportChecks(page);
+  const download = await waiting;
   expect(download.suggestedFilename()).toMatch(/-dossier-sintetico\.pdf$/);
   const path = await download.path();
   expect(path).toBeTruthy();
@@ -87,6 +87,7 @@ test("render document cancellation releases the offscreen scene and creates no d
     .click();
   await openDisclosure(page, "File");
   await page.getByRole("button", { name: "Dossier PDF", exact: true }).click();
+  await proceedPastExportChecks(page);
   await expect(page.locator('[data-staiano-render-export="true"]')).toHaveCount(
     1,
   );
@@ -118,10 +119,10 @@ test("dossier per stampa: bianco e nero selezionabile, render in grigio e sintet
   await page.getByLabel("Tipo dossier").selectOption("summary");
   await page.getByRole("checkbox", { name: "Stampa in bianco e nero" }).check();
   await page.screenshot({ path: info.outputPath("print-options-desktop.png") });
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Dossier PDF", exact: true }).click(),
-  ]);
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Dossier PDF", exact: true }).click();
+  await proceedPastExportChecks(page);
+  const download = await waiting;
   expect(download.suggestedFilename()).toMatch(
     /-dossier-sintetico-bianco-nero\.pdf$/,
   );

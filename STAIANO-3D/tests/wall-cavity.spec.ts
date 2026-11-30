@@ -129,7 +129,7 @@ for (const offset of [30, -30])
     await page.screenshot({ path: `.cache/drywall-${offset}-3d.png` });
     const download = page.waitForEvent("download");
     await openDisclosure(page, "File");
-    await page.getByRole("button", { name: "Esporta", exact: true }).click();
+    await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
     const saved = JSON.parse(
       readFileSync((await (await download).path())!, "utf8"),
     );
@@ -196,7 +196,7 @@ test("salva contropareti indipendenti sui due lati del muro condiviso", async ({
   await expect(canvas).toHaveAttribute("data-drywall-count", "2");
   const download = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const saved = JSON.parse(
     readFileSync((await (await download).path())!, "utf8"),
   );

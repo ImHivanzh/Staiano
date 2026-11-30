@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
-import { trapezoidalPlenumPieces } from "./trapezoidal-plenum-shell";
+import {
+  trapezoidalPlenumPieces,
+  usesTrapezoidalShell,
+} from "./trapezoidal-plenum-shell";
 
 function bounds(pieces: ReturnType<typeof trapezoidalPlenumPieces>) {
   const box = new THREE.Box3();
@@ -65,13 +68,20 @@ it("cuts the EDLS lateral holes in the long rear wall, not on the end caps", () 
 });
 
 it("applies the drawing only to the P 240 series with 65 or 75 necks", async () => {
-  const { usesTrapezoidalDrawing } = await import(
-    "@/domain/air-terminals/trapezoidal-plenum"
+  const { usesTrapezoidalDrawing } =
+    await import("@/domain/air-terminals/trapezoidal-plenum");
+  expect(usesTrapezoidalDrawing("EDLS", { widthMm: 75, heightMm: 240 })).toBe(
+    true,
   );
-  expect(usesTrapezoidalDrawing("EDLS", { widthMm: 75, heightMm: 240 })).toBe(true);
-  expect(usesTrapezoidalDrawing("EDLH", { widthMm: 65, heightMm: 240 })).toBe(true);
-  expect(usesTrapezoidalDrawing("EDLS", { widthMm: 105, heightMm: 300 })).toBe(false);
-  expect(usesTrapezoidalDrawing("EDFL", { widthMm: 75, heightMm: 240 })).toBe(false);
+  expect(usesTrapezoidalDrawing("EDLH", { widthMm: 65, heightMm: 240 })).toBe(
+    true,
+  );
+  expect(usesTrapezoidalDrawing("EDLS", { widthMm: 105, heightMm: 300 })).toBe(
+    false,
+  );
+  expect(usesTrapezoidalDrawing("EDFL", { widthMm: 75, heightMm: 240 })).toBe(
+    false,
+  );
 });
 
 it("opens the mouth exactly as wide as the grille, flush with the flat wall", () => {
@@ -82,4 +92,39 @@ it("opens the mouth exactly as wide as the grille, flush with the flat wall", ()
     if (Math.abs(pos.getY(i) + 0.12) < 1e-6) mouth.push(pos.getZ(i));
   expect(Math.max(...mouth) - Math.min(...mouth)).toBeCloseTo(0.08, 6);
   expect(Math.min(...mouth)).toBeCloseTo(-0.0745, 6);
+});
+
+it("usa il corpo trapezoidale solo con Forma = Trapezoidale", () => {
+  const body = (
+    shape: "rectangular" | "trapezoidal" | undefined,
+    depthMm = 149,
+    heightMm = 240,
+    model: string | undefined = "EPI-EDL-FA",
+  ) => ({ shape, model, depthMm, heightMm });
+  const ceiling = { family: "EDLS", mounting: "ceiling" } as const;
+  // Default: scatola dritta a sei lamiere.
+  expect(usesTrapezoidalShell(body("rectangular"), ceiling)).toBe(false);
+  expect(usesTrapezoidalShell(body(undefined), ceiling)).toBe(false);
+  expect(usesTrapezoidalShell(body("trapezoidal"), ceiling)).toBe(true);
+  // Corpo di taglia P 300: resta una scatola.
+  expect(usesTrapezoidalShell(body("trapezoidal", 240, 149), ceiling)).toBe(
+    false,
+  );
+  // Famiglia senza disegno EPI-EDL.
+  expect(
+    usesTrapezoidalShell(body("trapezoidal"), {
+      family: "EDFL",
+      mounting: "ceiling",
+    }),
+  ).toBe(false);
+  expect(
+    usesTrapezoidalShell({ ...body("trapezoidal"), model: undefined }, ceiling),
+  ).toBe(false);
+  // A parete il corpo è girato: 240 dietro la griglia, 149 fuori.
+  expect(
+    usesTrapezoidalShell(body("trapezoidal", 240, 149), {
+      family: "EDLH",
+      mounting: "wall",
+    }),
+  ).toBe(true);
 });

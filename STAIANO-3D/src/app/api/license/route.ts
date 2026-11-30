@@ -22,6 +22,9 @@ async function readRequest(request: NextRequest): Promise<{
   fromForm: boolean;
 }> {
   const type = request.headers.get("content-type") ?? "";
+  const length = Number(request.headers.get("content-length"));
+  if (!Number.isInteger(length) || length <= 0 || length > 4096)
+    throw new Error("Richiesta troppo grande.");
   if (type.includes("form")) {
     const data = await request.formData();
     return {
@@ -73,7 +76,16 @@ export async function POST(request: NextRequest) {
       { message: "Origine non valida." },
       { status: 400, headers },
     );
-  const { action, licenseKey, fromForm } = await readRequest(request);
+  let body: { action: string; licenseKey: string; fromForm: boolean };
+  try {
+    body = await readRequest(request);
+  } catch {
+    return NextResponse.json(
+      { message: "Richiesta troppo grande." },
+      { status: 413, headers },
+    );
+  }
+  const { action, licenseKey, fromForm } = body;
   const origin = requestOrigin(request) ?? request.nextUrl.origin;
   const redirect = (query: string) =>
     NextResponse.redirect(new URL(`/licenza?${query}`, origin), 303);

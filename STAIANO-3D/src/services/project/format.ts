@@ -23,6 +23,22 @@ function refreshProject(project: Project): Project {
 function openProject(project: Project): Project {
   return refreshProject(project);
 }
+export type ProjectOpenPhase = "muri" | "macchine" | "tubi" | "bocchette";
+/** Stessa catena di `refreshProject`, con la fase pubblicata un attimo prima del passo. */
+export async function openProjectStaged(
+  project: Project,
+  onPhase?: (phase: ProjectOpenPhase) => void,
+): Promise<Project> {
+  onPhase?.("muri");
+  const recomputed = recomputeProject(project);
+  onPhase?.("macchine");
+  const ducted = refreshDuctedBindings(recomputed);
+  const split = refreshSplitBindings(ducted);
+  onPhase?.("tubi");
+  const vrv = refreshVrvBindings(split);
+  onPhase?.("bocchette");
+  return healProposedPlenums(vrv);
+}
 export function parseProject(data: unknown): Project {
   return openProject(parseProjectData(data));
 }

@@ -117,7 +117,7 @@ export function TerminalProperties({
       <p className="nota">
         {legacy
           ? "Seleziona la stanza e scegli nuovamente famiglia, variante e punto di funzionamento per verificare l'installazione."
-          : "Trascina in pianta. A parete: snap al contorno interno. A soffitto: verifica ingombro della faccia."}
+          : "Trascina in pianta. A parete: aggancio al contorno interno. A soffitto: verifica ingombro della faccia."}
       </p>
       <details className="azione-inspector dettagli-inspector">
         <summary>

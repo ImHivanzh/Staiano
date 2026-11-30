@@ -62,7 +62,6 @@ async function load3D(page: Page, project: Project) {
   await expect(canvas).toHaveAttribute("data-rendered", "true", {
     timeout: 30000,
   });
-  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
   await page
     .getByRole("button", { name: "Vista dall'alto", exact: true })
     .click();
@@ -122,7 +121,7 @@ async function exported(page: Page) {
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
   const waiting = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   return projectSchema.parse(
     JSON.parse(readFileSync((await (await waiting).path())!, "utf8")),
   );

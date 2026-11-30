@@ -18,6 +18,7 @@ colors:
   nav-alto: "#183249"
   nav-basso: "#24455e"
   nav-testo: "#bbcfdf"
+  nav-icona: "#e2edf6"
   selezione-ciano: "#69cafa"
   verde: "#2f7d3c"
   verde-tenue: "#e9f6ea"

@@ -11,7 +11,7 @@ import {
   insertPlenum,
 } from "./attached-plenums";
 import { placeSupplyPlenum } from "./placement";
-import { freezeComputedRoutes } from "./freeze-routes";
+import { freezeComputedRoutes, ductsNeedingRoute } from "./freeze-routes";
 import { clearManualRoutesForMovedMachines } from "./manual-routes";
 import { ductRoute } from "./routes";
 
@@ -37,7 +37,10 @@ it("congela solo i percorsi validi e la seconda chiamata è un no-op", () => {
     expect(duct.waypoints.length).toBeGreaterThan(0);
     expect(duct.decisionOrigin).toBe("calculated");
     // Il percorso memorizzato è quello calcolato: un punto per ogni punto.
-    const points = ductRoute(project, project.ducts!.find((d) => d.id === duct.id)!);
+    const points = ductRoute(
+      project,
+      project.ducts!.find((d) => d.id === duct.id)!,
+    );
     expect(frozen.ducts!.find((d) => d.id === duct.id)!.waypoints).toEqual(
       points.slice(1, -1),
     );
@@ -45,10 +48,17 @@ it("congela solo i percorsi validi e la seconda chiamata è un no-op", () => {
   expect(freezeComputedRoutes(frozen)).toBe(frozen);
 });
 
-it("un canale bloccato o in collisione resta automatico", () => {
+it("un canale che tocca un corpo si congela lo stesso", () => {
   const locked = fixture();
   for (const duct of flexible(locked)) duct.locked = true;
   expect(freezeComputedRoutes(locked)).toBe(locked);
+
+  const base = fixture();
+  const rigid: Project = {
+    ...base,
+    ducts: base.ducts!.map((duct) => ({ ...duct, kind: "rigid" as const })),
+  };
+  expect(freezeComputedRoutes(rigid)).toBe(rigid);
 
   const blocked = fixture();
   const duct = flexible(blocked)[0];
@@ -72,20 +82,39 @@ it("un canale bloccato o in collisione resta automatico", () => {
       },
     ],
   };
-  expect(
-    flexible(freezeComputedRoutes(project)).map((item) => item.routing),
-  ).toEqual(flexible(project).map(() => "orthogonal"));
+  // La collisione è materia della validazione: il percorso si memorizza comunque.
+  for (const item of flexible(freezeComputedRoutes(project))) {
+    expect(item.routing).toBe("manual");
+    expect(item.waypoints.length).toBeGreaterThan(0);
+    expect(item.decisionOrigin).toBe("calculated");
+  }
+});
+
+it("ductsNeedingRoute elenca i soli flessibili senza percorso", () => {
+  const project = fixture();
+  expect(ductsNeedingRoute(project)).toEqual(
+    flexible(project).map((duct) => duct.id),
+  );
+  expect(ductsNeedingRoute(freezeComputedRoutes(project))).toEqual([]);
+  const locked = fixture();
+  for (const duct of flexible(locked)) duct.locked = true;
+  expect(ductsNeedingRoute(locked)).toEqual([]);
 });
 
 it("spostare la bocchetta riporta il canale del suo sistema ad automatico", () => {
   const before = freezeComputedRoutes(fixture());
-  expect(flexible(before).every((duct) => duct.routing === "manual")).toBe(true);
+  expect(flexible(before).every((duct) => duct.routing === "manual")).toBe(
+    true,
+  );
   const terminal = before.airTerminals[0];
   const after: Project = {
     ...before,
     airTerminals: before.airTerminals.map((item) =>
       item.id === terminal.id
-        ? { ...item, position: { x: item.position.x + 0.5, y: item.position.y } }
+        ? {
+            ...item,
+            position: { x: item.position.x + 0.5, y: item.position.y },
+          }
         : item,
     ),
   };
@@ -94,7 +123,9 @@ it("spostare la bocchetta riporta il canale del suo sistema ad automatico", () =
       routing: duct.routing,
       waypoints: duct.waypoints,
     })),
-  ).toEqual(flexible(before).map(() => ({ routing: "orthogonal", waypoints: [] })));
+  ).toEqual(
+    flexible(before).map(() => ({ routing: "orthogonal", waypoints: [] })),
+  );
 });
 
 it("spostare una bocchetta di un altro sistema non tocca i canali", () => {

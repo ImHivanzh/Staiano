@@ -81,10 +81,13 @@ export function wallPenetrations(
       const height = rectangular
         ? (path.duct?.heightMm ?? 0) / 1000
         : path.diameterMm / 1000;
+      // Il flessibile è isolato: il foro deve contenere la calza (diametro
+      // esterno), altrimenti il muro taglia l'isolante che passa.
+      const outer = path.flexible ? path.radiusM * 2 : 0;
       return {
         points: path.points,
-        sideX: Math.max(0.05, width + 0.03),
-        sideY: Math.max(0.05, height + 0.03),
+        sideX: Math.max(0.05, Math.max(width, outer) + 0.03),
+        sideY: Math.max(0.05, Math.max(height, outer) + 0.03),
       };
     },
   );

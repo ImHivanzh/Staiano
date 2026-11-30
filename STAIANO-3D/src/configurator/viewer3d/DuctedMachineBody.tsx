@@ -11,6 +11,7 @@ import type { DetailPart } from "./device-detail";
 import { Suspense } from "react";
 import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import GreeDuctedBody from "./GreeDuctedBody";
+import { fanCoilModelUrl } from "@/domain/catalogs/fan-coil-models";
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const metal = new THREE.MeshStandardMaterial({
@@ -63,9 +64,21 @@ export function DuctedMachineBody({
   connection?: DischargeConnection | null;
 }) {
   const fallback = <DuctedMachineSketch item={item} selected={selected} connection={suppliedConnection} />;
+  const product = hvacProductAtVersion(item.productId, item.catalogVersion);
+  // Il GLB cambia con la taglia (453/558): un solo file storico era stato rimosso.
+  const url =
+    item.productId.startsWith("aermec-fcz") && product
+      ? (fanCoilModelUrl({
+          manufacturer: product.manufacturer,
+          family: product.family,
+          widthMm: item.widthMm,
+          heightMm: item.heightMm,
+          depthMm: item.depthMm,
+        }) ?? undefined)
+      : undefined;
   return <ModelAssetBoundary fallback={fallback}>
     <Suspense fallback={fallback}>
-      <GreeDuctedBody width={item.widthMm / 1000} height={item.heightMm / 1000} depth={item.depthMm / 1000} selected={selected} url={item.productId.startsWith("aermec-fcz") ? "/models/hvac/aermec-fcz-p-po-realistic.glb" : undefined} />
+      <GreeDuctedBody width={item.widthMm / 1000} height={item.heightMm / 1000} depth={item.depthMm / 1000} selected={selected} url={url} />
     </Suspense>
   </ModelAssetBoundary>;
 }

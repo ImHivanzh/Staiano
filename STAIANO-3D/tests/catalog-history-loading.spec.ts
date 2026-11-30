@@ -44,7 +44,7 @@ test("current projects load no archives; historical import and reload retain exa
   ).toBeVisible();
   await openDisclosure(page, "File");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const saved = JSON.parse(
     readFileSync((await (await download).path())!, "utf8"),
   );

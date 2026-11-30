@@ -38,7 +38,7 @@ export function snapTerminalPose(
     ceilingBandId: undefined,
     ceilingEdge: undefined,
     wallId: item.mounting === "wall" ? item.wallId : null,
-    label: "Snap disattivato",
+    label: "Aggancio disattivato",
   };
   if (!options.enabled && item.mounting !== "wall") return free;
   const depth =
@@ -114,7 +114,21 @@ export function snapTerminalPose(
   const relative = subtract(target, span.start);
   let offset = relative.x * tangent.x + relative.y * tangent.y;
   const itemWidth = airTerminalFaceWidthMm(item);
-  const half = itemWidth / 2000;
+  // A soffitto la rotazione è libera: con il corpo obliquo rispetto al muro
+  // contano le proiezioni del rettangolo, non il solo lato lungo.
+  const yaw =
+    item.mounting === "ceiling"
+      ? item.rotation - Math.atan2(tangent.y, tangent.x)
+      : 0;
+  const faceWidthM = itemWidth / 1000;
+  const half =
+    (faceWidthM * Math.abs(Math.cos(yaw)) +
+      depth * Math.abs(Math.sin(yaw))) /
+    2;
+  const normalHalf =
+    (faceWidthM * Math.abs(Math.sin(yaw)) +
+      depth * Math.abs(Math.cos(yaw))) /
+    2;
   const safeStart = half + 0.02,
     safeEnd = span.lengthM - half - 0.02;
   const reference: { offset: number; label: string }[] = [
@@ -171,11 +185,11 @@ export function snapTerminalPose(
         chosen.room,
         wall,
         offset,
-        depth,
+        2 * normalHalf,
       )
     : add(
         add(span.start, scale(tangent, offset)),
-        scale({ x: -tangent.y, y: tangent.x }, depth / 2 + 0.02),
+        scale({ x: -tangent.y, y: tangent.x }, normalHalf + 0.02),
       );
   return {
     roomId: chosen.room.id,
@@ -183,7 +197,12 @@ export function snapTerminalPose(
     ceilingEdge: undefined,
     position,
     wallId: item.mounting === "wall" && wall ? wall.id : null,
-    rotation: Math.atan2(tangent.y, tangent.x),
+    // A soffitto la rotazione è una scelta dell'operatore (e del suo plenum):
+    // lo snap della posizione non deve rigirarla insieme agli stacchi.
+    rotation:
+      item.mounting === "ceiling"
+        ? item.rotation
+        : Math.atan2(tangent.y, tangent.x),
     label: `${wall ? "" : `${chosen.name} · `}${label} ·${Math.max(0, offset - half).toFixed(2)} m / ${Math.max(0, span.lengthM - offset - half).toFixed(2)} m dagli angoli`,
   };
 }

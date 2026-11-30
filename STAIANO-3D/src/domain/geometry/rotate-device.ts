@@ -1,5 +1,8 @@
 import type { Project } from "@/schemas/project";
-import { syncAttachedPlenums } from "../ducted/attached-plenums";
+import {
+  modulePlenums,
+  syncAttachedPlenums,
+} from "../ducted/attached-plenums";
 import { linearRunMembers } from "../air-terminals/linear-run";
 import { editOperatorTerminal } from "../air-terminals/operator";
 import { moveHydronicOutdoorUnit } from "../hydronic/apply";
@@ -22,16 +25,23 @@ export function rotatePlenum180(project: Project, id: string): Project {
     throw new Error(
       "Il plenum della macchina segue la macchina: ruota la macchina, non il plenum.",
     );
-  const turned = {
-    ...plenum,
-    rotation: plenum.rotation + Math.PI,
-    rotationOffset: (plenum.rotationOffset ?? 0) + Math.PI,
+  // Punto composto: gli stacchi sono del corpo intero, quindi girano tutti i
+  // plenums dei moduli, non solo quello cliccato.
+  const group = modulePlenums(project, plenum);
+  if (group.some((item) => item.locked))
+    throw new Error("Sblocca i plenum del punto prima di ruotarli.");
+  const turned = (item: (typeof group)[number]) => ({
+    ...item,
+    rotation: item.rotation + Math.PI,
+    rotationOffset: (item.rotationOffset ?? 0) + Math.PI,
     status: "manual" as const,
-  };
+  });
   return syncAttachedPlenums(
     {
       ...project,
-      plenums: project.plenums.map((item) => (item.id === id ? turned : item)),
+      plenums: project.plenums.map((item) =>
+        group.some((member) => member.id === item.id) ? turned(item) : item,
+      ),
     },
     project,
   );

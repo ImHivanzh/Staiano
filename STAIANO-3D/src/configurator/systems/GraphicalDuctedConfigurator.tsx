@@ -493,7 +493,14 @@ export function GraphicalDuctedConfigurator({
         useProjectStore.getState().setError(null);
         return;
       }
-      if (event.key !== "Escape" || document.querySelector("dialog[open]"))
+      if (
+        event.key !== "Escape" ||
+        document.querySelector("dialog[open]") ||
+        // Escape mentre si scrive in un campo dell'inspector non annulla la posa.
+        (event.target instanceof HTMLElement &&
+          (event.target.matches("input,select,textarea") ||
+            event.target.isContentEditable))
+      )
         return;
       setMode("select");
       setSelectedId(null);
@@ -1713,6 +1720,7 @@ export function GraphicalDuctedConfigurator({
                                 points={points
                                   .map((p) => `${p.x},${p.y}`)
                                   .join(" ")}
+                                className="percorso-pianta"
                                 fill="none"
                                 stroke={
                                   ductCollisions.has(duct.id)
@@ -1735,6 +1743,7 @@ export function GraphicalDuctedConfigurator({
                                 <polygon
                                   key={index}
                                   points={polygon}
+                                  className="percorso-pianta"
                                   fill="#eef3f6"
                                   stroke="#243238"
                                   strokeWidth={0.02}

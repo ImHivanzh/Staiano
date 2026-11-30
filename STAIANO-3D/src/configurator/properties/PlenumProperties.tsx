@@ -6,7 +6,10 @@ import { useProjectStore } from "@/stores/project-store";
 import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
-import { plenumConnectionSide } from "@/domain/ducted/attached-plenums";
+import {
+  modulePlenums,
+  plenumConnectionSide,
+} from "@/domain/ducted/attached-plenums";
 import {
   cataloguePlenumFitIssue,
   terminalPlenumConnections,
@@ -29,6 +32,11 @@ export function PlenumProperties({
   const codes = deviceCodes(project);
   const terminal = project.airTerminals.find(
     (t) => t.id === plenum.attachmentId,
+  );
+  // Punto composto: la direzione degli stacchi è del corpo intero, non del
+  // singolo modulo toccato. Vale per i plenums di tutti i suoi moduli.
+  const modulePlenumIds = new Set(
+    modulePlenums(project, plenum).map((item) => item.id),
   );
   const machineAttached =
     !!plenum.attachmentId &&
@@ -253,6 +261,20 @@ export function PlenumProperties({
           const connectionMirrored = machineFaces
             ? plenum.connectionMirrored
             : data.get("mirror") !== null || undefined;
+          // Il punto composto è un solo corpo: se un modulo è bloccato non si
+          // cambia la direzione a metà gruppo.
+          if (
+            modulePlenums(project, plenum).some(
+              (item) => item.id !== id && item.locked,
+            )
+          ) {
+            useProjectStore
+              .getState()
+              .setError(
+                "Sblocca i plenums del punto prima di cambiare gli stacchi.",
+              );
+            return;
+          }
           // Il commit è sincrono e su progetti grandi blocca il frame: prima si
           // lascia dipingere l'indicatore, poi si applica.
           useProjectStore.getState().beginBusy("Aggiornamento stacchi…");
@@ -285,7 +307,18 @@ export function PlenumProperties({
                       connectionMirrored,
                       status: "manual",
                     }
-                  : pl,
+                  : modulePlenumIds.has(pl.id)
+                    ? {
+                        ...pl,
+                        connectionPosition: side,
+                        connectionPositions: Array.from(
+                          { length: Math.max(1, pl.portCount ?? 1) },
+                          () => side,
+                        ),
+                        connectionMirrored,
+                        status: "manual",
+                      }
+                    : pl,
               ),
             }));
           } finally {

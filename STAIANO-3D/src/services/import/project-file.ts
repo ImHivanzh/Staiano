@@ -1,17 +1,38 @@
 import type { Project } from "@/schemas/project";
-import { MAX_PROJECT_BYTES, prepareProject } from "@/services/project/format";
-import { decodeProjectBuffer } from "@/services/project/parse";
-import { freezeComputedRoutes } from "@/domain/ducted/freeze-routes";
+import {
+  MAX_PROJECT_BYTES,
+  openProjectStaged,
+} from "@/services/project/format";
+import { ductsNeedingRoute, frozenDuct } from "@/domain/ducted/freeze-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
+import { loadProjectCatalogs } from "@/services/project/catalogs";
+import {
+  decodeProjectBufferWithVersion,
+  parseProject,
+} from "@/services/project/parse";
+
+/**
+ * L'import è solo lettura: decodifica, migrazione, validazione e cataloghi.
+ * Un file che avanza non scade mai: il watchdog misura il silenzio del worker,
+ * non la durata totale.
+ */
+const IDLE_MS = 120000;
+const IDLE_ERROR =
+  "Importazione interrotta: il lettore non risponde da due minuti.";
+
 /** Un progetto importato è sempre permanente, anche se esportato da uno temporaneo. */
-export async function importProjectFile(file: File): Promise<Project> {
-  const project = await readProjectFile(file);
+export async function importProjectFile(
+  file: File,
+  onPhase?: (phase: string) => void,
+): Promise<Project> {
+  const project = await readProjectFile(file, onPhase);
   delete project.temporary;
-  // Percorsi calcolati una volta all'importazione (e collisioni tubo-tubo
-  // risolte), così l'apertura successiva non li ricalcola.
-  return repairCollidingRoutes(freezeComputedRoutes(project));
+  return project;
 }
-async function readProjectFile(file: File): Promise<Project> {
+async function readProjectFile(
+  file: File,
+  onPhase?: (phase: string) => void,
+): Promise<Project> {
   if (!file.name.toLowerCase().endsWith(".hvacproj"))
     throw new Error("Selezionare un file .hvacproj.");
   if (file.size > MAX_PROJECT_BYTES)
@@ -24,38 +45,79 @@ async function readProjectFile(file: File): Promise<Project> {
   )
     throw new Error("Tipo file progetto non valido.");
   const buffer = await file.arrayBuffer();
-  if (typeof Worker === "undefined")
-    return prepareProject(decodeProjectBuffer(buffer));
+  const project =
+    typeof Worker === "undefined"
+      ? await readInPlace(buffer)
+      : await readInWorker(buffer, onPhase);
+  await loadProjectCatalogs(project);
+  return project;
+}
+/** Senza worker: stesso esito, ma tutto sincrono (percorso solo per contesti senza Web Worker). */
+async function readInPlace(buffer: ArrayBuffer): Promise<Project> {
+  const { project, migrated } = decodeProjectBufferWithVersion(buffer);
+  let opened = project;
+  if (migrated) {
+    await loadProjectCatalogs(project);
+    opened = await openProjectStaged(project);
+  }
+  const ids = ductsNeedingRoute(opened);
+  if (!ids.length) return opened;
+  const ducts = [...(opened.ducts ?? [])];
+  for (const id of ids) {
+    const index = ducts.findIndex((duct) => duct.id === id);
+    if (index >= 0) ducts[index] = frozenDuct(opened, ducts[index]);
+  }
+  return repairCollidingRoutes({ ...opened, ducts });
+}
+function readInWorker(
+  buffer: ArrayBuffer,
+  onPhase?: (phase: string) => void,
+): Promise<Project> {
   return new Promise<Project>((resolve, reject) => {
     const worker = new Worker("/workers/project.worker.js");
-    const timeout = setTimeout(() => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (error?: Error, project?: Project) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // Finito: il worker non serve più a nessuno.
       worker.terminate();
-      reject(
-        new Error(
-          "Importazione troppo complessa. Ridurre il progetto e riprovare.",
-        ),
-      );
-    }, 20000);
-    const finish = () => {
-      clearTimeout(timeout);
-      worker.terminate();
+      if (error) reject(error);
+      else resolve(project!);
+    };
+    // Ogni fase ricevuta azzera il silenzio ammesso.
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(new Error(IDLE_ERROR)), IDLE_MS);
     };
     worker.onmessage = (
-      event: MessageEvent<{ project?: Project; error?: string }>,
+      event: MessageEvent<{
+        project?: Project;
+        error?: string;
+        phase?: string;
+      }>,
     ) => {
-      finish();
-      if (event.data.project) {
-        try {
-          resolve(prepareProject(event.data.project));
-        } catch (error) {
-          reject(error);
-        }
-      } else reject(new Error(event.data.error ?? "Importazione fallita."));
+      if (settled) return;
+      alive();
+      const data = event.data;
+      if (data.phase) {
+        onPhase?.(data.phase);
+        return;
+      }
+      if (!data.project)
+        return finish(new Error(data.error ?? "Importazione fallita."));
+      try {
+        finish(undefined, parseProject(data.project));
+      } catch (error) {
+        finish(
+          error instanceof Error ? error : new Error("Importazione fallita."),
+        );
+      }
     };
-    worker.onerror = () => {
-      finish();
-      reject(new Error("Non è stato possibile analizzare il progetto."));
-    };
+    worker.onerror = () =>
+      finish(new Error("Non è stato possibile analizzare il progetto."));
+    alive();
     worker.postMessage({ buffer }, [buffer]);
   });
 }

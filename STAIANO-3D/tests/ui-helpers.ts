@@ -78,7 +78,9 @@ export async function chooseFanCoilModel(
   await taglia.or(pending).first().waitFor();
   if (await pending.count()) {
     if (options.taglia)
-      throw new Error(`${options.model ?? "FCZ"}: taglia scelta solo dopo il collegamento`);
+      throw new Error(
+        `${options.model ?? "FCZ"}: taglia scelta solo dopo il collegamento`,
+      );
     return;
   }
   if (options.taglia) {
@@ -158,6 +160,21 @@ export async function configurePlanTerminal(
     .getByRole("button", { name: "Salva", exact: true })
     .click();
   await expect(popup).toHaveCount(0);
+}
+
+/** Supera il riepilogo dei controlli pre-esportazione quando compare. */
+export async function proceedPastExportChecks(
+  page: Page,
+  timeout = 2000,
+): Promise<boolean> {
+  const gate = page.getByTestId("controlli-esportazione");
+  try {
+    await gate.waitFor({ state: "visible", timeout });
+  } catch {
+    return false;
+  }
+  await gate.getByRole("button", { name: /^Esporta( comunque)?$/ }).click();
+  return true;
 }
 
 /** Exercise the real disclosure control; do not force hidden inputs visible. */

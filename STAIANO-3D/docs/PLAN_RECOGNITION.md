@@ -2,6 +2,12 @@
 
 Il riconoscimento `local-lines-9` usa lettura vettoriale, segmentazione AI locale e geometria nel browser, con ricostruzione Raster2Seq facoltativa sul server locale. Conserva fino a 2200 pixel sul lato maggiore. Gli stili PDF distinguono le quote sottili colorate dalla struttura; gli assi misurati dalle facce vettoriali precedono le interpretazioni raster incompatibili. I contorni alternativi sono recuperabili e separati dalla selezione. Un punteggio euristico non certifica la destinazione architettonica di un tratto.
 
+## Ricostruzione 2D del 29 novembre 2026
+
+La ricostruzione server usa ora i poligoni del modello come scheletro delle stanze e l'immagine come conferma (spessore, supporto e aperture), non come filtro d'ingresso. Il modello riceve un ritaglio automatico dell'area della pianta (muri locali più lunghi, bbox con margine), non il foglio intero: con `image_size = 256` il foglio intero riduceva il corpo dell'appartamento a una miniatura. I vertici condivisi vengono raggruppati, i lati interni senza un muro misurato con spessore reale vengono rimossi (una linea di arredo non divide più una stanza), e se nessuna stanza chiude i muri proposti restano disponibili come bozza invece di essere scartati. I muri ricostruiti sono preselezionati nel wizard, mentre la conferma degli assi resta manuale.
+
+Il checkpoint Raster2Seq è **CC BY-NC 4.0**, non MIT: l'inferenza in un prodotto commerciale non è autorizzata dalla licenza. La diagnosi, le alternative (MSD, U-Net, SAM 2, DeepLSD, Florence-2, Docling) e il piano di riaddestramento sono in [AI-PLANIMETRIA-2026.md](AI-PLANIMETRIA-2026.md).
+
 La deduplicazione confronta direzione, intervallo, spessore e distanza fra assi. Unisce sovrapposizioni e intervalli adiacenti senza riempire i varchi; interpretazioni concorrenti rimangono da verificare. L'analisi dei ritagli conserva il riferimento dimensionale originale e può usare la scala confermata dall'operatore. Le immagini grandi senza geometria vettoriale utile vengono lette anche con quattro ritagli sovrapposti al massimo, con esclusione dei bordi artificiali. Il worker viene terminato quando l'importazione è annullata.
 
 ## Regressione privata delle aperture esterne

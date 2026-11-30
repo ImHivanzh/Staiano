@@ -413,6 +413,7 @@ function PanoramaScene({
           sun={sun}
           shadowMapSize={4096}
           dome={!pathMode}
+          stage={room ? "studio" : "site"}
         />
         <ArchitectureMeshes
           walls={walls}
@@ -673,4 +674,5 @@ export async function renderProjectPanoramas(
   }
   return images;
 }
+
 

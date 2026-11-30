@@ -3,11 +3,10 @@ import {
   syncAttachedPlenums,
 } from "@/domain/ducted/attached-plenums";
 import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes";
-import { healManualRoutes } from "@/domain/ducted/heal-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 import { create } from "zustand";
-import type { Project, Selection } from "@/schemas/project";
+import type { Duct, Project, Selection } from "@/schemas/project";
 import { projectSchema } from "@/schemas/project";
 import { recomputeProject } from "@/domain/project";
 import { refreshDuctedBindings } from "@/domain/ducted/refresh";
@@ -67,9 +66,13 @@ type State = {
   ductedInstallationId: string | null;
   openInstallationPlan(id: string): void;
   load(p: Project): void;
+  /** Apertura da archivio: il progetto salvato è già ricalcolato, niente refresh. */
+  loadStored(p: Project): void;
   commit(fn: (p: Project) => Project): void;
   /** Ripara i flessibili in collisione senza passare dall'undo: è una correzione automatica. */
   repairRoutes(): void;
+  /** Percorsi calcolati fuori thread: il dato cambia, l'undo no. */
+  applyCalculatedRoutes(ducts: Duct[]): void;
   undo(): void;
   redo(): void;
   select(s: Selection | null, multiple?: boolean): void;
@@ -134,14 +137,32 @@ export const useProjectStore = create<State>((set, get) => ({
     });
   },
   load(p) {
-    const healed = healManualRoutes(p);
+    // Il percorso salvato è un dato: caricare non lo riscrive (nessun heal,
+    // nessuna riparazione). I problemi restano avvisi della validazione.
     set({
       project: projectSchema.parse(
         refreshVrvBindings(
-          refreshSplitBindings(refreshDuctedBindings(recomputeProject(healed))),
+          refreshSplitBindings(refreshDuctedBindings(recomputeProject(p))),
         ),
       ),
-      activeFloorId: healed.floors[0].id,
+      activeFloorId: p.floors[0].id,
+      selection: [],
+      planPlacementTool: "select",
+      installationPlanId: null,
+      ductedInstallationId: null,
+      past: [],
+      future: [],
+      revision: get().revision + 1,
+      dirty: false,
+      saveStatus: "saved",
+      saveConflict: false,
+      error: null,
+    });
+  },
+  loadStored(p) {
+    set({
+      project: p,
+      activeFloorId: p.floors[0].id,
       selection: [],
       planPlacementTool: "select",
       installationPlanId: null,
@@ -226,6 +247,20 @@ export const useProjectStore = create<State>((set, get) => ({
     if (repaired === state.project) return;
     set({
       project: { ...repaired, updatedAt: new Date().toISOString() },
+      dirty: true,
+      revision: state.revision + 1,
+      saveStatus: "saving",
+    });
+  },
+  applyCalculatedRoutes(ducts) {
+    const state = get();
+    if (!state.project || state.readOnly) return;
+    set({
+      project: {
+        ...state.project,
+        ducts,
+        updatedAt: new Date().toISOString(),
+      },
       dirty: true,
       revision: state.revision + 1,
       saveStatus: "saving",

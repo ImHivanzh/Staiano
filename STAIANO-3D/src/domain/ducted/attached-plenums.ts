@@ -281,6 +281,25 @@ export function followAttachmentPose(
   };
 }
 
+/**
+ * Plenums del punto composto: un modulo è un solo corpo, quindi le proprietà
+ * degli stacchi valgono per tutti i plenums dei suoi moduli, non solo per
+ * quello selezionato.
+ */
+export function modulePlenums(
+  project: Project,
+  plenum: Plenum,
+): Project["plenums"] {
+  const terminal = project.airTerminals.find(
+    (t) => t.id === plenum.attachmentId,
+  );
+  if (!terminal) return [plenum];
+  const members = new Set(linearRunMembers(project, terminal).map((t) => t.id));
+  return project.plenums.filter(
+    (item) => item.attachmentId && members.has(item.attachmentId),
+  );
+}
+
 /** Lati macchina (sistema e uso) il cui plenum è stato eliminato. */
 export function removedMachineSides(
   project: Project,
@@ -707,6 +726,9 @@ export function syncAttachedPlenums(
         JSON.stringify(plenum.connectionPositions) ||
       old.connectionPosition !== plenum.connectionPosition ||
       old.connectionMirrored !== plenum.connectionMirrored ||
+      // Un giro di 180° sposta i collari sulla faccia opposta anche a parità
+      // di lato: il percorso manuale ripartirebbe dal collare sbagliato.
+      old.rotationOffset !== plenum.rotationOffset ||
       (!ownedByTerminal &&
         (old.portCount !== plenum.portCount ||
           old.portDiameterMm !== plenum.portDiameterMm))
@@ -1228,6 +1250,7 @@ export function trapezoidalNeckForTerminal(
 /**
  * La bocca del trapezio è affacciata a un bordo del corpo: per averla sopra la
  * bocchetta il corpo si sposta, verso il lato largo, di (larga - bocca) / 2.
+ * La scatola dritta ha la bocca centrata e non si sposta.
  */
 function trapezoidalMouthShiftM(
   terminal: Project["airTerminals"][number],
@@ -1236,6 +1259,7 @@ function trapezoidalMouthShiftM(
   const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
   if (
     !spec ||
+    plenum.shape !== "trapezoidal" ||
     plenum.model !== spec.modelCode ||
     !usesTrapezoidalDrawing(terminal.family, spec) ||
     (terminal.mounting === "ceiling" ? plenum.depthMm : plenum.heightMm) !==

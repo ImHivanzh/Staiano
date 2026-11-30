@@ -14,6 +14,7 @@
   --nav-alto: #183249;
   --nav-basso: #24455e;
   --nav-testo: #bbcfdf;
+  --nav-icona: #e2edf6;
   --barra-l: 208px;
   --r-p: 6px;
   --r: 8px;
@@ -97,6 +98,12 @@
 }
 .hvac-app .voce-nav.attiva > svg {
   color: #69cafa;
+}
+/* Icone della barra laterale più chiare del testo: sul blu scuro il
+   tratto sottile sbiadisce accanto alle etichette. */
+.hvac-app .barra-lato .voce-nav:not(.attiva) > svg,
+.hvac-app .barra-lato .aggiungi-piano > svg {
+  color: var(--nav-icona);
 }
 .hvac-app .gruppo-voci {
   text-transform: none;
@@ -258,6 +265,12 @@
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+}
+/* Lo stato di salvataggio cambia testo a ogni autosave: la parte fissa resta
+   nel layout (invisibile) così l'intestazione non si riadatta e la pianta non
+   salta sotto il cursore. */
+.stato-salvataggio .segnaposto {
+  visibility: hidden;
 }
 .stato-salvataggio::before {
   content: "";
@@ -1063,6 +1076,28 @@ input[type="checkbox"] {
   color: var(--testo-tenue);
   line-height: 1.7;
 }
+.avvio-archivio {
+  width: min(620px, calc(100% - 32px));
+  margin: 48px auto;
+  padding: 32px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--testo-tenue);
+}
+.avvio-archivio p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--testo-tenue);
+  line-height: 1.7;
+}
+.avvio-archivio .azioni {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
 .scelte-inizio {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
@@ -1212,6 +1247,32 @@ input[type="checkbox"] {
 .dialogo .avviso {
   font-size: 12px;
   margin-top: 18px;
+}
+.controlli-esportazione .elenco-controlli {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.controlli-esportazione .elenco-controlli li {
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-left: 3px solid var(--ambra);
+  background: var(--ambra-tenue);
+  border-radius: var(--r-p);
+}
+.controlli-esportazione .elenco-controlli li.controllo-errore {
+  border-left-color: var(--rosso);
+  background: var(--rosso-tenue);
+}
+.controlli-esportazione .controllo-ricorda {
+  display: flex;
+  margin: 0 0 20px;
+  font-size: 12.5px;
 }
 .archivio,
 .controlli {
@@ -2698,6 +2759,7 @@ input[type="checkbox"] {
     justify-content: center;
   }
   .navigazione-compatta .marchio > span + span,
+  .navigazione-compatta .credito-sviluppatore,
   .navigazione-compatta .gruppo-voci,
   .navigazione-compatta .navigazione-piano,
   .navigazione-compatta .piede-lato,
@@ -3220,10 +3282,41 @@ input[type="checkbox"] {
   }
 }
 
+/* Skeleton degli apparecchi durante il ricalcolo: corpi grigi pulsanti, così lo
+   spostamento mostra che la geometria si sta rifacendo. I riempimenti degli
+   apparecchi sono attributi di presentazione, quindi il foglio vince. */
+.pianta.ricalcolo-percorsi
+  :is([data-device-id], [data-point-id])
+  :is(rect, circle, path, line, polyline):not([fill="none"]):not(
+    [fill="transparent"]
+  ) {
+  fill: #e7ecef;
+  stroke: #c7d0d4;
+  animation: skeleton-corpo 0.9s ease-in-out infinite;
+}
+
+@keyframes skeleton-corpo {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pianta.ricalcolo-percorsi .percorso-pianta {
     animation: none;
     opacity: 0.5;
+  }
+  .pianta.ricalcolo-percorsi
+    :is([data-device-id], [data-point-id])
+    :is(rect, circle, path, line, polyline):not([fill="none"]):not(
+      [fill="transparent"]
+    ) {
+    animation: none;
+    opacity: 0.6;
   }
 }
 

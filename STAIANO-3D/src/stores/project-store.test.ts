@@ -20,6 +20,18 @@ beforeEach(() => {
   useProjectStore.getState().load(guidedProjectFixture());
 });
 
+it("apre un progetto salvato così com'è, senza ricalcolo", () => {
+  const stored = structuredClone(guidedProjectFixture());
+  stored.rooms[0].designLoadW = 0;
+  stored.rooms[0].netAreaM2 = 0;
+  useProjectStore.getState().loadStored(stored);
+  const state = useProjectStore.getState();
+  expect(state.project).toBe(stored);
+  expect(state.project?.rooms[0].designLoadW).toBe(0);
+  expect(state.dirty).toBe(false);
+  expect(state.saveStatus).toBe("saved");
+});
+
 it("prevents edits, undo and redo while another tab owns the shared project", () => {
   const state = useProjectStore.getState();
   state.commit((project) => ({ ...project, name: "Prima modifica" }));
@@ -111,6 +123,38 @@ it("ruota una volta la macchina e il suo plenum manuale", () => {
   expect(after.plenums.find((pl) => pl.id === id)!.rotation).toBeCloseTo(
     before.rotation + Math.PI / 2,
   );
+});
+
+it("applyCalculatedRoutes salva i percorsi senza passare dall'undo", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  useProjectStore.getState().load(p);
+  const state = useProjectStore.getState();
+  const roomId = state.project!.rooms[0].id;
+  state.select({ kind: "room", id: roomId });
+  const ducts = state.project!.ducts!.map((duct) => ({
+    ...duct,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: [{ x: 2.5, y: 2.5, elevationM: 2.4 }],
+  }));
+  expect(ducts.length).toBeGreaterThan(0);
+  useProjectStore.getState().applyCalculatedRoutes(ducts);
+  const after = useProjectStore.getState();
+  expect(after.project!.ducts).toEqual(ducts);
+  expect(after.dirty).toBe(true);
+  expect(after.revision).toBe(state.revision + 1);
+  expect(after.saveStatus).toBe("saving");
+  expect(after.past).toEqual([]);
+  expect(after.future).toEqual([]);
+  expect(after.selection).toEqual([{ kind: "room", id: roomId }]);
+  useProjectStore.setState({ readOnly: true });
+  useProjectStore.getState().applyCalculatedRoutes([]);
+  expect(useProjectStore.getState().project!.ducts).toEqual(ducts);
 });
 
 it("keeps every equipment type on the main plan", () => {

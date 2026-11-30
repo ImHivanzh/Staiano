@@ -24,7 +24,7 @@ async function start(page: import("@playwright/test").Page) {
 async function snapshot(page: import("@playwright/test").Page) {
   const waiting = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const file = await (await waiting).path();
   return projectSchema.parse(JSON.parse(readFileSync(file!, "utf8")));
 }

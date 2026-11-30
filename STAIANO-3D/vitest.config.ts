@@ -5,7 +5,7 @@ export default defineConfig({
   // scrypt e le configurazioni via CLI costano secondi reali: sotto carico parallelo
   // il limite predefinito di 5 s faceva fallire a intermittenza src/server/auth.test.ts.
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     environment: "node",
     testTimeout: 30_000,
   },

@@ -8,7 +8,7 @@ const coefficientName = "Coefficiente termico (W/m³)";
 async function snapshot(page: Page): Promise<Project> {
   const waiting = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   return JSON.parse(readFileSync((await (await waiting).path())!, "utf8"));
 }
 
@@ -59,7 +59,7 @@ test("il nuovo progetto consente di scegliere il coefficiente anche su tablet pr
 }, info) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Nuovo", exact: true }).click();
+  await page.getByRole("button", { name: "Nuovo progetto", exact: true }).click();
   const dialog = page.getByRole("dialog", {
     name: "Nuovo progetto",
     exact: true,

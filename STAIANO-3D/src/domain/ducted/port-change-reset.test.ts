@@ -5,8 +5,12 @@ import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { placeMachineOnPlan } from "./graphic-installation";
 import { addMachinePlenum } from "./placement";
-import { addTerminalPlenum, syncAttachedPlenums } from "./attached-plenums";
+import {
+  addTerminalPlenum,
+  syncAttachedPlenums,
+} from "./attached-plenums";
 import { generateDuctRoutes } from "./routes";
+import { rotatePlenum180 } from "../geometry/rotate-device";
 
 function fixture() {
   let p = guidedProjectFixture();
@@ -81,6 +85,33 @@ it("cambiare gli stacchi del plenum macchina riporta i tubi al percorso automati
   expect(synced.ducts!.find((item) => item.id === duct.id)!.routing).toBe(
     "orthogonal",
   );
+});
+
+it("girare di 180 gli stacchi riporta al percorso automatico il tubo manuale", () => {
+  const built = fixture();
+  const plenum = built.plenums.find(
+    (item) =>
+      item.attachmentId &&
+      built.airTerminals.some((t) => t.id === item.attachmentId),
+  )!;
+  const duct = built.ducts!.find((item) => item.plenumId === plenum.id)!;
+  const manual = {
+    ...built,
+    ducts: built.ducts!.map((item) =>
+      item.id === duct.id
+        ? {
+            ...item,
+            routing: "manual" as const,
+            waypoints: [{ x: 1.5, y: 2, elevationM: 2.5 }],
+            decisionOrigin: "manual" as const,
+          }
+        : item,
+    ),
+  };
+  const turned = rotatePlenum180(manual, plenum.id);
+  const after = turned.ducts!.find((item) => item.id === duct.id)!;
+  expect(after.routing).toBe("orthogonal");
+  expect(after.waypoints).toEqual([]);
 });
 
 it("una modifica che non tocca gli stacchi lascia il percorso manuale", () => {

@@ -12,7 +12,7 @@
 .customer .bottom {
   inset: auto 24px 18px;
 }
-.customer .hint {
+.customer .navHelp {
   display: none;
 }
 /* La scena arriva al bordo: didascalia e guida le coprono, nessuna fascia vuota sotto. */
@@ -118,6 +118,58 @@
 }
 .toolbar > .settings > summary::-webkit-details-marker {
   display: none;
+}
+/* Inquadratura: tre stati sempre visibili, non nascosti nel menu Vista 3D. */
+.viewModes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 3px;
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+  pointer-events: auto;
+}
+.viewModes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--testo-tenue);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.viewModes button:hover {
+  background: var(--carta-3);
+  color: var(--testo);
+}
+.viewModes button[aria-pressed="true"] {
+  background: var(--tinta-tenue);
+  color: var(--tinta-scura);
+}
+.viewModes button:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 1px;
+}
+/* Su iPad le tre inquadrature restano riconoscibili dall'icona e dal tooltip. */
+@media (max-width: 1100px) {
+  .viewModes button {
+    width: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+  .viewModes button span {
+    display: none;
+  }
 }
 .viewBody,
 .productMenu {
@@ -298,8 +350,7 @@
 .bottomSketch {
   display: none;
 }
-.caption,
-.hint {
+.caption {
   background: rgb(255 255 255 / 86%);
   border: 1px solid var(--bordo);
   border-radius: 8px;
@@ -318,12 +369,107 @@
   font-weight: 600;
   color: var(--testo);
 }
-.hint {
+/* Guida di navigazione: la riga resta, il dettaglio si apre sopra la scena. */
+.navHelp {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(420px, 52%);
+  pointer-events: auto;
+}
+.navHelp > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgb(255 255 255 / 86%);
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
   color: var(--testo-tenue);
   font-size: 12.5px;
-  line-height: 1.5;
-  text-align: right;
-  flex: 0 1 auto;
+  line-height: 1.45;
+  cursor: pointer;
+  list-style: none;
+  backdrop-filter: blur(4px);
+}
+.navHelp > summary::-webkit-details-marker {
+  display: none;
+}
+.navHelp > summary:hover {
+  background: var(--carta-3);
+}
+.navHelp > summary:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 1px;
+}
+.navHelp[open] > summary {
+  background: var(--carta);
+  color: var(--testo);
+}
+.navHintText {
+  text-align: left;
+  text-wrap: pretty;
+}
+.compass {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--tinta-scura);
+  opacity: 0.78;
+}
+.compassRose {
+  transform: rotate(calc(-1 * var(--heading, 0deg)));
+  transform-origin: 16px 16px;
+  transition: transform 120ms linear;
+}
+.navHelpBody {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 10px;
+  width: 300px;
+  padding: 12px 14px;
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px #18324926;
+  text-align: left;
+}
+.navHelpBody strong {
+  color: var(--testo);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.navHelpBody dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.navHelpBody dl > div {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+.navHelpBody dt {
+  color: var(--tinta-scura);
+  font-size: 12px;
+  font-weight: 650;
+}
+.navHelpBody dd {
+  margin: 0;
+  color: var(--testo-tenue);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.navHelpBody small {
+  color: var(--testo-tenue);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .compassRose {
+    transition: none;
+  }
 }
 .roomLabel {
   position: relative;
@@ -433,11 +579,19 @@
   .group label {
     font-size: 12px;
   }
+  /* Scheda Aspetto a tutta larghezza: righe e stagioni da dito, non da mouse. */
+  .settingsBody.appearance .checkRow,
+  .lightModes button {
+    min-height: 36px;
+  }
+  .lightModes {
+    gap: 6px;
+  }
   .caption {
     max-width: 62%;
     font-size: 12.5px;
   }
-  .hint {
+  .navHelp {
     display: none;
   }
   .bottom {
@@ -564,7 +718,7 @@
 }
 /* La riga di stato lascia libero l'angolo del comando: le due schede non si sovrappongono. */
 .viewer:has(> .channelConfig) .bottom {
-  padding-right: 168px;
+  padding-right: 196px;
 }
 /* Vista ibrida: la barra di stato della modellazione occupa il fondo, il comando sale sopra. */
 .viewer:has(> .bottomSketch) .channelConfig {
@@ -634,7 +788,7 @@
 }
 .presentation .editingTools,
 .presentation .caption,
-.presentation .hint {
+.presentation .navHelp {
   display: none;
 }
 .clientHeader {
@@ -853,18 +1007,151 @@
   background: #e8890c;
   border: 1.5px solid #fff;
 }
-.lightTools {
+/* Scheda Aspetto: gruppi dichiarati, righe allineate, controlli del sistema. */
+.settingsBody.appearance {
+  width: 268px;
+  gap: 0;
+  padding: 4px 0 10px;
+}
+.aspectGroup {
+  display: grid;
+  gap: 1px;
+  padding: 10px 12px;
+}
+.aspectGroup + .aspectGroup {
+  border-top: 1px solid var(--bordo);
+}
+.groupTitle {
+  padding: 0 2px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--testo-fioco);
+}
+.groupHead {
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.groupHead .groupTitle {
+  padding-bottom: 6px;
+}
+.settingsBody.appearance .checkRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--testo);
+  cursor: pointer;
+}
+.settingsBody.appearance .checkRow:hover {
+  background: var(--carta-2);
+}
+.settingsBody.appearance .checkRow:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.settingsBody.appearance .checkRow:has(input:disabled):hover {
+  background: transparent;
+}
+.settingsBody.appearance input[type="checkbox"] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--tinta);
+}
+.select {
+  width: 100%;
+  height: 32px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--bordo-forte);
+  border-radius: 6px;
+  background-color: var(--carta);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='none' stroke='%23516679' stroke-width='1.6' d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  appearance: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--testo);
+  cursor: pointer;
+}
+.select:hover {
+  border-color: var(--tinta-linea);
+}
+.studioSwitch {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--bordo-forte);
+  border-radius: 999px;
+  background: var(--carta);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--testo-tenue);
+  cursor: pointer;
+}
+.studioSwitch:hover {
+  border-color: var(--tinta-linea);
+  color: var(--testo);
+}
+.studioSwitch[aria-pressed="true"] {
+  background: var(--tinta-tenue);
+  border-color: var(--tinta-linea);
+  color: var(--tinta);
+}
+.lightModes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
+}
+.lightModes button {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--bordo);
+  border-radius: 6px;
+  background: var(--carta);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--testo-tenue);
+  cursor: pointer;
+}
+.lightModes button:hover {
+  border-color: var(--tinta-linea);
+  color: var(--testo);
+}
+.lightModes button[aria-pressed="true"] {
+  background: var(--tinta-tenue);
+  border-color: var(--tinta-linea);
+  color: var(--tinta);
+  font-weight: 620;
+}
+.hint {
+  padding: 6px 2px 2px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--testo-fioco);
 }
 label.rangeRow {
   display: grid;
-  grid-template-columns: 34px 1fr 46px;
+  grid-template-columns: 32px 1fr 44px;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 30px;
-  padding: 0 4px;
+  margin: 0;
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--testo-tenue);
 }
 .rangeRow input[type="range"] {
   width: 100%;
@@ -951,4 +1238,27 @@ label.rangeRow {
   font-size: 10.5px;
   letter-spacing: 0.03em;
   color: rgb(255 255 255 / 58%);
+}
+/* F4: fotografia del render raster corrente, sopra il canvas. */
+.photoShot {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #e9e7e2;
+  pointer-events: none;
+}
+.photoHudRow .photoSave {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font-size: 11.5px;
+  text-decoration: none;
+}
+.photoHudRow .photoSave:hover {
+  background: rgb(255 255 255 / 22%);
 }

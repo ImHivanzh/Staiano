@@ -14,19 +14,27 @@ const headers = { "Cache-Control": "private, no-store" };
 
 /** Porta il visore in una stanza: solo dal computer, con sessione e stessa origine. */
 export async function POST(request: NextRequest) {
-  const user = getSessionUser(
-    request.cookies.get(SESSION_COOKIE)?.value,
-    await getAccessConfig(),
-  );
-  if (!user || user.mustChangePassword)
-    return NextResponse.json(
-      { message: "Accesso richiesto." },
-      { status: 401, headers },
-    );
   if (!isSameOrigin(request))
     return NextResponse.json(
       { message: "Origine non valida." },
       { status: 403, headers },
+    );
+  let user;
+  try {
+    user = getSessionUser(
+      request.cookies.get(SESSION_COOKIE)?.value,
+      await getAccessConfig(),
+    );
+  } catch {
+    return NextResponse.json(
+      { message: "Configurazione di accesso non disponibile." },
+      { status: 503, headers },
+    );
+  }
+  if (!user || user.mustChangePassword)
+    return NextResponse.json(
+      { message: "Accesso richiesto." },
+      { status: 401, headers },
     );
   let body: { token?: unknown; roomId?: unknown };
   try {

@@ -22,12 +22,15 @@ test("Easyfatt exports every material grouped by room, including items without c
   await expect(prices).not.toBeChecked();
   await prices.check();
   await expect(prices).toBeChecked();
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page
-      .getByRole("button", { name: "Materiali per Danea Easyfatt · Excel" })
-      .click(),
-  ]);
+  const waiting = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Materiali per Danea Easyfatt · Excel" })
+    .click();
+  const gate = page.getByTestId("controlli-esportazione");
+  await expect(gate).toBeVisible();
+  await expect(gate).toContainText("Controlli");
+  await gate.getByRole("button", { name: /^Esporta/ }).click();
+  const download = await waiting;
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
   const files = unzipSync(
     new Uint8Array(await readFile((await download.path())!)),

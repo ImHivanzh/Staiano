@@ -59,6 +59,18 @@ export function checkLockedObjects(before: Project, after: Project) {
   }
 }
 
+/** Accende o spegne i controlli pre-esportazione per questo progetto. */
+export function withExportChecks(project: Project, enabled: boolean): Project {
+  const projectSettings = { ...project.projectSettings };
+  delete projectSettings.exportChecksEnabled;
+  return {
+    ...project,
+    projectSettings: enabled
+      ? projectSettings
+      : { ...projectSettings, exportChecksEnabled: false },
+  };
+}
+
 /** Record manual decisions from every editor, without marking derived flow changes. */
 export function recordOperatorChanges(
   before: Project,

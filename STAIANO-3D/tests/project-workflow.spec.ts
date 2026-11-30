@@ -114,7 +114,7 @@ for (const recovery of ["copy", "reload"] as const) {
     await expect(second.locator(".errore-app")).toHaveCount(0);
     const download = second.waitForEvent("download");
     await openDisclosure(second, "File");
-    await second.getByRole("button", { name: "Esporta", exact: true }).click();
+    await second.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
     const saved = JSON.parse(
       readFileSync((await (await download).path())!, "utf8"),
     );

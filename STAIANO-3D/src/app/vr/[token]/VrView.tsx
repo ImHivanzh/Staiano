@@ -167,7 +167,7 @@ export function VrView({ token }: { token: string }) {
         {hud.inSession && (
           <ul className={styles.hints}>
             <li>Grilletto destro su un punto a terra: teletrasporto.</li>
-            <li>Thumbstick: rotazione a scatti di 30°.</li>
+            <li>Levetta analogica: rotazione a scatti di 30°.</li>
             <li>B / Y: menù da polso del controller sinistro.</li>
             <li>Il computer può portarti in una stanza della casa.</li>
           </ul>
@@ -249,7 +249,7 @@ export function VrView({ token }: { token: string }) {
               {hud.mode === "table" ? "Scala 1:1" : "Tavolo"}
             </button>
             <button type="button" className={styles.chip} onClick={recenter}>
-              Recenter
+              Ricentra
             </button>
             <button
               type="button"
@@ -257,7 +257,7 @@ export function VrView({ token }: { token: string }) {
               aria-pressed={hud.grid}
               onClick={toggleGrid}
             >
-              Griglia {hud.grid ? "on" : "off"}
+              Griglia {hud.grid ? "attiva" : "nascosta"}
             </button>
             <button
               type="button"
@@ -273,7 +273,7 @@ export function VrView({ token }: { token: string }) {
               aria-pressed={hud.guideOn}
               onClick={toggleGuide}
             >
-              Guida {hud.guideOn ? "ON" : "OFF"}
+              Guida {hud.guideOn ? "attiva" : "in pausa"}
             </button>
           </div>
           {hud.groups.length > 0 && (
@@ -286,7 +286,7 @@ export function VrView({ token }: { token: string }) {
                   aria-pressed={group.visible}
                   onClick={() => api.current?.toggleGroup(group.kind)}
                 >
-                  {group.label} {group.visible ? "on" : "off"}
+                  {group.label} {group.visible ? "visibile" : "nascosto"}
                 </button>
               ))}
             </div>

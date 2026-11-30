@@ -104,7 +104,7 @@ export function CustomerView() {
       }
       if (event.data?.type !== "snapshot") return;
       lastSeen = Date.now();
-      setStatus("Aggiornamento live");
+      setStatus("Aggiornamento in diretta");
       if (
         lastRevision === event.data.revision &&
         lastFloor === event.data.activeFloorId
@@ -143,7 +143,7 @@ export function CustomerView() {
             selection: [],
             dirty: false,
           }));
-          setStatus("Aggiornamento live");
+          setStatus("Aggiornamento in diretta");
         })
         .catch(() => {
           if (!closed && generation === update)
@@ -421,7 +421,7 @@ export function CustomerView() {
             <span>
               {project.floors.find((floor) => floor.id === activeFloor)?.name}
             </span>
-            <span className={styles.credit}>made by ivanbuonocore.dev</span>
+            <span className={styles.credit}>realizzato da ivanbuonocore.dev</span>
             <small>Finiture illustrative · modello di progetto</small>
           </footer>
         </div>

@@ -81,7 +81,7 @@ for (const historical of [false, true])
     await expect(page.getByTestId("save-status")).toHaveText("Salvato");
     await openDisclosure(page, "File");
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Esporta", exact: true }).click();
+    await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
     const loaded: Project = JSON.parse(
       readFileSync((await (await download).path())!, "utf8"),
     );

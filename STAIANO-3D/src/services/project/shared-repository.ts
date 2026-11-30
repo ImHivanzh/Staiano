@@ -11,23 +11,57 @@ export type SharedDetails = {
   audit: { at: string; username: string; action: string; revision: number }[];
   editingBy?: string | null;
 };
-export async function sharedRequest(path = "", body?: object) {
-  const response = await fetch(`/api/projects${path}`, {
-    cache: "no-store",
-    ...(body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: assertPayloadSize(
-            JSON.stringify(body),
-            MAX_PROJECT_BYTES,
-            "Il progetto",
-          ),
-        }
-      : {}),
+// Le letture dall'archivio condiviso non devono congelare l'app se il servizio
+// locale non risponde: scadono e il chiamante ripiega sui progetti locali.
+const SHARED_READ_TIMEOUT_MS = 8_000;
+// Anche acquisire/rilasciare la modifica è una richiesta breve: se resta appesa
+// bloccherebbe l'apertura di un progetto condiviso. I salvataggi no: hanno un
+// corpo grande e non vanno annullati a metà.
+const SHARED_CONTROL_ACTIONS = new Set(["acquire", "release", "renew"]);
+async function fetchSharedRead(url: string, init: RequestInit = {}) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("Archivio condiviso non disponibile."));
+    }, SHARED_READ_TIMEOUT_MS);
   });
+  const work = (async () => {
+    const response = await fetch(url, {
+      cache: "no-store",
+      ...init,
+      signal: controller.signal,
+    });
+    return { response, result: await response.json().catch(() => null) };
+  })();
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+export async function sharedRequest(path = "", body?: object) {
+  const url = `/api/projects${path}`;
+  const post: RequestInit = body
+    ? {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: assertPayloadSize(
+          JSON.stringify(body),
+          MAX_PROJECT_BYTES,
+          "Il progetto",
+        ),
+      }
+    : {};
+  const action = (body as { action?: string } | undefined)?.action;
+  const timed =
+    !body || (action !== undefined && SHARED_CONTROL_ACTIONS.has(action));
+  const read = timed ? await fetchSharedRead(url, post) : null;
+  const response =
+    read?.response ?? (await fetch(url, { cache: "no-store", ...post }));
   // Una risposta non JSON (errore del proxy, pagina HTML) non deve mostrare un errore di sintassi.
-  const result = await response.json().catch(() => null);
+  const result = read ? read.result : await response.json().catch(() => null);
   if (!response.ok || !result) {
     const error =
       response.status === 409 || response.status === 423
@@ -171,8 +205,8 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
     }
     return this.openShared(details);
   }
-  async save(project: Project) {
-    if (!this.isShared(project.id)) return super.save(project);
+  async save(project: Project, options?: { asIs?: boolean }) {
+    if (!this.isShared(project.id)) return super.save(project, options);
     const details = this.shared.get(project.id)!;
     if (this.isReadOnly(project.id)) throw new ProjectConflictError();
     try {

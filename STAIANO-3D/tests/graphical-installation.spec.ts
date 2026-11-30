@@ -84,7 +84,7 @@ test.describe("tablet touch", () => {
     await expect(page.getByTestId("save-status")).toHaveText("Salvato");
     const download = page.waitForEvent("download");
     await openDisclosure(page, "File");
-    await page.getByRole("button", { name: "Esporta", exact: true }).tap();
+    await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).tap();
     const saved = projectSchema.parse(
       JSON.parse(readFileSync((await (await download).path())!, "utf8")),
     );

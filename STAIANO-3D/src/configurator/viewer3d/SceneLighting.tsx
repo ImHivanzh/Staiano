@@ -1,9 +1,11 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Environment, Lightformer, ContactShadows } from "@react-three/drei";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SceneFrame } from "./scene-layout";
 import type { Room } from "@/schemas/project";
+import { InteriorLights } from "./InteriorLights";
 import { SiteContext } from "./SiteContext";
 import { HORIZON_COLOR, SkyDome, SkyGlow } from "./SkyDome";
 import type { GroundKind } from "./site-geometry";
@@ -19,6 +21,9 @@ export function SceneLighting({
   sun = null,
   shadowMapSize = 2048,
   dome = true,
+  shadowFrozen = false,
+  stage = "site",
+  interiorLights = true,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -32,7 +37,14 @@ export function SceneLighting({
   shadowMapSize?: number;
   /** Cupola visibile: spenta nel path tracing, dove l'ambiente arriva dalla mappa. */
   dome?: boolean;
+  /** Trascinamento in corso: la mappa d'ombra resta ferma e si rifà al rilascio. */
+  shadowFrozen?: boolean;
+  /** "studio": fondale neutro per il dossier, senza prato, cielo e zoccoli. */
+  stage?: "site" | "studio";
+  /** Luci d'ambiente dei locali: il tasto L le spegne. */
+  interiorLights?: boolean;
 }) {
+  const studio = stage === "studio";
   const x = (frame.minX + frame.maxX) / 2,
     z = (frame.minZ + frame.maxZ) / 2;
   const span = Math.max(6, frame.maxX - frame.minX, frame.maxZ - frame.minZ);
@@ -79,6 +91,20 @@ export function SceneLighting({
     object.position.set(x, 0, z);
     return object;
   }, [x, z]);
+  // Durante un trascinamento la mappa d'ombra del sole non si rifà a ogni
+  // movimento (costa un passaggio in profondità per fotogramma e fa lampeggiare
+  // l'ombra): si aggiorna una volta, al rilascio.
+  const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    const light = sunLightRef.current;
+    if (!light) return;
+    light.shadow.autoUpdate = !shadowFrozen;
+    // Un passaggio garantito: senza, resterebbe senza ombra anche il caso in cui
+    // il componente nascesse già congelato.
+    light.shadow.needsUpdate = true;
+    if (!shadowFrozen) invalidate();
+  }, [shadowFrozen, invalidate]);
   const shadows = useMemo(
     () => (
       <ContactShadows
@@ -99,12 +125,18 @@ export function SceneLighting({
     <>
       <color
         attach="background"
-        args={[solar ? solar.sky.horizon : HORIZON_COLOR]}
+        args={[studio ? "#e9e7e2" : solar ? solar.sky.horizon : HORIZON_COLOR]}
       />
-      <fog
-        attach="fog"
-        args={[solar ? solar.sky.horizon : HORIZON_COLOR, span * 3, span * 16]}
-      />
+      {!studio && (
+        <fog
+          attach="fog"
+          args={[
+            solar ? solar.sky.horizon : HORIZON_COLOR,
+            span * 3,
+            span * 16,
+          ]}
+        />
+      )}
       {!printMode && dome && (
         <SkyDome
           center={[x, 0, z]}
@@ -121,8 +153,10 @@ export function SceneLighting({
         intensity={solar ? 0.3 : 1.0}
       />
       <ambientLight intensity={solar ? 0.05 : 0.12} />
+      <InteriorLights rooms={rooms} enabled={interiorLights} />
       <primitive object={target} />
       <directionalLight
+        ref={sunLightRef}
         target={target}
         position={
           sunOffset
@@ -187,17 +221,19 @@ export function SceneLighting({
           </>
         )}
       </Environment>
-      <SiteContext
-        rooms={rooms}
-        x={x}
-        z={z}
-        span={span}
-        showGround={!printMode}
-        ground={ground}
-      />
+      {!studio && (
+        <SiteContext
+          rooms={rooms}
+          x={x}
+          z={z}
+          span={span}
+          showGround={!printMode}
+          ground={ground}
+        />
+      )}
       {/* Rimonta solo quando cambia shadowKey (geometria), non a ogni commit: il memo evita che
           un re-render del padre rifaccia il depth pass e il render target 1024². */}
-      {shadows}
+      {!studio && shadows}
     </>
   );
 }

@@ -1,14 +1,54 @@
 import "fake-indexeddb/auto";
 import { afterEach, expect, it, vi } from "vitest";
 import { createProject } from "@/domain/project";
-import { SharedProjectRepository } from "./shared-repository";
+import { SharedProjectRepository, sharedRequest } from "./shared-repository";
 import {
   acquireLease,
   requireLease,
   type SharedRecord,
 } from "@/server/project-sharing";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+it("una lettura dell'archivio condiviso scade invece di restare appesa", async () => {
+  vi.useFakeTimers();
+  const requests: { url: string; options?: RequestInit }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      (url: string, options?: RequestInit) =>
+        new Promise<Response>(() => {
+          requests.push({ url, options });
+        }),
+    ),
+  );
+  const pending = sharedRequest();
+  const failure = expect(pending).rejects.toThrow(
+    "Archivio condiviso non disponibile",
+  );
+  await vi.advanceTimersByTimeAsync(8_000);
+  await failure;
+  // La richiesta viene davvero annullata, non solo abbandonata.
+  expect(requests[0]?.options?.signal?.aborted).toBe(true);
+});
+it("un salvataggio lento non viene annullato dal timeout delle letture", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+  let settled = false;
+  void sharedRequest("", {
+    action: "save",
+    id: "p1",
+    token: "t",
+    revision: 1,
+    project: {},
+  }).finally(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(settled).toBe(false);
+});
 it("distinguishes an unavailable shared list from an empty one and keeps local projects usable", async () => {
   const { project } = server();
   const repository = new SharedProjectRepository(

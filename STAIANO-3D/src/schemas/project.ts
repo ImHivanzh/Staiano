@@ -633,6 +633,8 @@ export const projectSchema = z
       coefficientWm3: finite.positive().default(37),
       maxNoiseDbA: z.literal(37),
       dimensionMode: z.enum(DIMENSION_MODES).default("internal"),
+      /** Mostra il riepilogo dei controlli prima di esportare; `false` lo salta per questo progetto. */
+      exportChecksEnabled: z.boolean().optional(),
     }),
     catalogVersions: z.record(z.string().max(100), z.string().max(100)),
     sourceFilesMetadata: z

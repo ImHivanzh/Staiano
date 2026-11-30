@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseProject } from "@/services/project/format";
+import { pointInPolygon } from "@/domain/geometry/primitives";
 import { pdfQaFixture } from "../../../scripts/verification/pdf-fixture";
 import { comfortFields } from "./comfort-fields";
 
@@ -142,6 +143,33 @@ it("rises in heating and sinks in cooling for real split, ceiling and wall outle
   expect(heat.filter((f) => f.kind === "return")).toEqual(
     cool.filter((f) => f.kind === "return"),
   );
+});
+
+it("il getto a soffitto aderisce al piano (Coandă) e non attraversa i divisori", () => {
+  const project = pdfQaFixture();
+  const base = project.airTerminals.find((t) => t.use === "supply")!;
+  project.airTerminals.push({
+    ...base,
+    id: "coanda",
+    systemId: null,
+    mounting: "ceiling",
+  });
+  const fields = comfortFields(project, project.floors[0].id, "cool").filter(
+    (field) => field.deviceId === "coanda",
+  );
+  expect(fields).toHaveLength(3);
+  const room = project.rooms.find((r) => r.id === base.roomId)!;
+  for (const field of fields) {
+    expect(field.coanda).toBe(true);
+    // Aderisce al soffitto nel primo tratto (controllo a filo piano) e poi
+    // scende verso l'ambiente, invece di restare appeso in avanti.
+    expect(field.control[1]).toBeGreaterThan(field.end[1] + 0.8);
+    expect(field.start[1] - field.end[1]).toBeGreaterThan(0.6);
+    // La vena si ferma dentro il contorno della stanza.
+    expect(
+      pointInPolygon({ x: field.end[0], y: field.end[2] }, room.polygon),
+    ).toBe(true);
+  }
 });
 
 it("never blows air from a ducted fan coil body, even before vents are connected", async () => {

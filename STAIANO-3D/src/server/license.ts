@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -283,7 +283,7 @@ function restrictToCurrentUser(path: string): void {
 export async function writeLicenseFile(state: LicenseFileState): Promise<void> {
   const target = licenseFilePath();
   await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-  const temporary = `${target}.tmp`;
+  const temporary = `${target}.${randomBytes(8).toString("hex")}.tmp`;
   await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, {
     mode: 0o600,
   });

@@ -34,13 +34,14 @@ const result = await build({
 });
 const projectWorker =
   result.metafile.outputs["public/workers/project.worker.js"];
-if (
-  Object.keys(projectWorker.inputs).some((file) =>
-    file.includes("catalog-data/"),
-  )
-)
+// I cataloghi correnti servono al calcolo dei percorsi dentro il worker; gli
+// storici (oltre 150 MB) restano caricati a richiesta, mai incorporati.
+const archived = Object.keys(projectWorker.inputs).filter((file) =>
+  /catalog-data\/generated\/[^/]*-history\.json$/.test(file),
+);
+if (archived.length)
   throw new Error(
-    "Il worker di importazione non deve incorporare cataloghi o storici.",
+    `Il worker di importazione non deve incorporare gli storici dei cataloghi: ${archived.join(", ")}`,
   );
 await mkdir(".cache", { recursive: true });
 await writeFile(

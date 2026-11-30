@@ -3,81 +3,155 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Project } from "@/schemas/project";
-import { comfortFields, type ComfortMode } from "./comfort-fields";
+import { comfortFields, type ComfortField, type ComfortMode } from "./comfort-fields";
 import { comfortFlowCurve } from "./comfort-curve";
 
-const STRANDS = 5;
-const SEGMENTS = 48;
+/** Vene interne al getto e ventaglio: più vene, getto più leggibile. */
+const STRANDS = 6;
+const SEGMENTS = 56;
+const VEIL_SEGMENTS = 40;
 
-const vertexShader = /* glsl */ `
+/**
+ * Fisica del getto, in forma qualitativa ma non arbitraria:
+ * - un getto libero si allarga di ~12,5° (tan 0,22) e rallenta allontanandosi;
+ * - vicino a un soffitto aderisce al piano (effetto Coandă) invece di cadere;
+ * - l'aria calda è più leggera e sale, quella fredda scende piano;
+ * - una ripresa è un pozzo: le linee convergono e accelerano verso la griglia.
+ * Le gittate di catalogo restano fuori da qui: le distanze sono illustrate.
+ */
+const wispVertex = /* glsl */ `
   attribute vec3 aTangent;
-  attribute vec3 aFlow; // x: side -1..1, y: position along the flow 0..1, z: strand seed
+  attribute vec3 aFlow; // x: lato -1..1, y: posizione sul getto 0..1, z: anello (-1 = asse)
   uniform float uWidth;
+  uniform float uRadius;
+  uniform float uTime;
+  uniform float uTurbulence;
   varying vec3 vFlow;
   void main() {
     vFlow = aFlow;
     vec4 view = modelViewMatrix * vec4(position, 1.0);
     vec3 along = normalize((modelViewMatrix * vec4(aTangent, 0.0)).xyz);
     vec3 across = normalize(cross(along, vec3(0.0, 0.0, 1.0)));
+    vec3 up = normalize(cross(along, across));
     float t = aFlow.y;
-    float taper = pow(sin(3.14159265 * t), 0.7) * (0.45 + 0.55 * t);
-    view.xyz += across * aFlow.x * uWidth * taper * (0.65 + 0.35 * aFlow.z);
+    // Turbolenza: oscillazione che cresce lontano dalla bocca.
+    float flutter = sin(t * 11.0 + uTime * 1.6 + aFlow.z * 6.2831853) * uTurbulence * t;
+    // Vena centrale sull'asse, le altre su un ventaglio quasi orizzontale:
+    // le alette della macchina diffondono l'aria di lato e appena in basso,
+    // non a fontana verso l'alto.
+    float spread = uRadius * (0.25 + 0.55 * t);
+    vec3 swing = vec3(0.0);
+    if (aFlow.z >= 0.0) {
+      float angle = aFlow.z * 6.2831853;
+      swing =
+        across * cos(angle) * spread +
+        up * (sin(angle) * spread * 0.12 - spread * 0.06);
+    }
+    // La vena resta sottile: largo è il getto, non il filamento.
+    view.xyz += swing + across * (aFlow.x * uWidth * (0.6 + 0.8 * t) + flutter);
     gl_Position = projectionMatrix * view;
   }
 `;
 
-const fragmentShader = /* glsl */ `
-  uniform vec3 uColor;
+const wispFragment = /* glsl */ `
+  uniform vec3 uColorNear;
+  uniform vec3 uColorFar;
+  uniform float uTime;
+  uniform float uPhase;
+  uniform float uOpacity;
+  uniform float uSpeed;
+  uniform float uReturn;
+  varying vec3 vFlow;
+  void main() {
+    float t = vFlow.y;
+    // Velocità locale: il getto rallenta decayendo, la ripresa accelera avvicinandosi.
+    float speed = mix(1.0 - 0.55 * t, 0.45 + 0.55 * t, uReturn);
+    float head = fract(uTime * uSpeed * speed + uPhase + vFlow.z * 0.37);
+    float behind = fract(head - t);
+    float comet = exp(-behind * 2.6);
+    float core = smoothstep(0.55, 1.0, comet);
+    float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 1.7);
+    float ends = smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.88, t);
+    // Bagliore all'uscita: la bocca è il punto più energico del getto.
+    float glow = exp(-t * 9.0);
+    // Miscelazione: il colore si smorza man mano che il getto si mescola all'ambiente.
+    vec3 color = mix(uColorNear, uColorFar, t);
+    color = mix(color, vec3(1.0), max(core * 0.4, glow * 0.45));
+    float alpha = (0.2 + comet * 1.15 + glow * 0.5) * edge * ends * uOpacity;
+    gl_FragColor = vec4(color, alpha);
+  }
+`;
+
+const veilVertex = /* glsl */ `
+  attribute vec3 aTangent;
+  attribute vec3 aFlow; // x: -1..1 attraverso il getto, y: posizione 0..1
+  uniform float uWidth;
+  varying vec3 vFlow;
+  void main() {
+    vFlow = aFlow;
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    // Larghezza del cono: sottile alla bocca, pari alla diffusione del getto in fondo.
+    float spread = 0.3 + 0.7 * aFlow.y;
+    vec3 across = normalize(cross(
+      normalize((modelViewMatrix * vec4(aTangent, 0.0)).xyz),
+      vec3(0.0, 0.0, 1.0)
+    ));
+    view.xyz += across * aFlow.x * uWidth * spread;
+    gl_Position = projectionMatrix * view;
+  }
+`;
+
+const veilFragment = /* glsl */ `
+  uniform vec3 uColorNear;
+  uniform vec3 uColorFar;
   uniform float uTime;
   uniform float uPhase;
   uniform float uOpacity;
   varying vec3 vFlow;
   void main() {
     float t = vFlow.y;
-    float head = fract(uTime * (0.16 + 0.05 * vFlow.z) + uPhase + vFlow.z);
-    float behind = fract(head - t);
-    float comet = exp(-behind * 3.2);
-    float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 1.6);
-    float ends = smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.82, t);
-    float alpha = (0.1 + comet) * edge * ends * uOpacity;
-    vec3 color = mix(uColor, vec3(1.0), edge * comet * 0.35);
-    gl_FragColor = vec4(color, alpha);
+    float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 2.4);
+    float ends = smoothstep(0.0, 0.14, t) * smoothstep(1.0, 0.8, t);
+    // Respiro lento: il volume non è una superficie rigida.
+    float breathe = 0.8 + 0.2 * sin(uTime * 0.8 + uPhase * 6.2831853);
+    vec3 color = mix(uColorNear, uColorFar, t);
+    gl_FragColor = vec4(color, edge * ends * (0.03 + 0.1 * t) * uOpacity * breathe);
   }
 `;
 
-/** Soft ribbon wisps follow each curve; placement always comes from Project. */
+type Palette = { near: string; far: string; opacity: number };
+
+function palette(field: ComfortField, mode: ComfortMode): Palette {
+  if (field.kind === "return")
+    return { near: "#8fb2bc", far: "#cfe2e7", opacity: 0.55 };
+  if (field.kind === "convection")
+    return { near: "#ff9a4a", far: "#ffe7d2", opacity: 0.85 };
+  return mode === "heat"
+    ? { near: "#ff7a2f", far: "#ffdcb8", opacity: 1 }
+    : { near: "#1fb6ff", far: "#c3ecff", opacity: 1 };
+}
+
+/** Vene del getto: anelli concentrici che si allargano lungo la curva. */
 function wispGeometry(curve: THREE.Curve<THREE.Vector3>) {
   const vertices = STRANDS * (SEGMENTS + 1) * 2;
   const position = new Float32Array(vertices * 3);
   const tangent = new Float32Array(vertices * 3);
   const flow = new Float32Array(vertices * 3);
   const index: number[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
   const point = new THREE.Vector3();
   const direction = new THREE.Vector3();
-  const lateral = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-  const spread = Math.min(0.22, curve.getLength() * 0.12);
   let v = 0;
   for (let strand = 0; strand < STRANDS; strand++) {
-    const k = (strand - (STRANDS - 1) / 2) / ((STRANDS - 1) / 2);
-    const seed = (strand * 0.37) % 1;
+    // Prima vena sull'asse, le altre distribuite sull'anello del getto.
+    const ring = strand === 0 ? -1 : (strand - 1) / (STRANDS - 1);
     for (let s = 0; s <= SEGMENTS; s++) {
       const t = s / SEGMENTS;
       curve.getPoint(t, point);
       curve.getTangent(t, direction).normalize();
-      lateral.crossVectors(direction, up);
-      if (lateral.lengthSq() < 1e-6) lateral.set(1, 0, 0);
-      lateral.normalize();
-      normal.crossVectors(lateral, direction);
-      const fan = Math.pow(t, 1.2);
-      point
-        .addScaledVector(lateral, k * spread * fan)
-        .addScaledVector(normal, Math.sin(strand * 1.7) * 0.4 * spread * fan);
       for (const side of [-1, 1]) {
         point.toArray(position, v * 3);
         direction.toArray(tangent, v * 3);
-        flow.set([side, t, seed], v * 3);
+        flow.set([side, t, ring], v * 3);
         v++;
       }
       if (s < SEGMENTS) {
@@ -90,6 +164,54 @@ function wispGeometry(curve: THREE.Curve<THREE.Vector3>) {
   geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
   geometry.setAttribute("aTangent", new THREE.BufferAttribute(tangent, 3));
   geometry.setAttribute("aFlow", new THREE.BufferAttribute(flow, 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+/**
+ * Volume del getto: due nastri incrociati lungo la curva, non una superficie
+ * chiusa, così legge da ogni lato senza facce nere.
+ */
+function veilGeometry(curve: THREE.Curve<THREE.Vector3>) {
+  const position: number[] = [];
+  const tangent: number[] = [];
+  const flow: number[] = [];
+  const index: number[] = [];
+  const point = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const lateral = new THREE.Vector3();
+  for (const side of [0, 1]) {
+    const base = position.length / 3;
+    for (let s = 0; s <= VEIL_SEGMENTS; s++) {
+      const t = s / VEIL_SEGMENTS;
+      curve.getPoint(t, point);
+      curve.getTangent(t, direction).normalize();
+      lateral.crossVectors(direction, up);
+      if (lateral.lengthSq() < 1e-6) lateral.set(1, 0, 0);
+      lateral.normalize();
+      if (side === 1) lateral.crossVectors(direction, lateral).normalize();
+      for (const edge of [-1, 1]) {
+        point.toArray(position, position.length);
+        direction.toArray(tangent, tangent.length);
+        flow.push(edge, t);
+      }
+      if (s < VEIL_SEGMENTS) {
+        const a = base + s * 2;
+        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(position, 3),
+  );
+  geometry.setAttribute(
+    "aTangent",
+    new THREE.Float32BufferAttribute(tangent, 3),
+  );
+  geometry.setAttribute("aFlow", new THREE.Float32BufferAttribute(flow, 2));
   geometry.setIndex(index);
   return geometry;
 }
@@ -116,30 +238,48 @@ export function ComfortFlows({
     () =>
       comfortFields(project, floorId, mode, roomId, includeDucted).map(
         (field, i) => {
+          const curve = comfortFlowCurve(field);
+          const colors = palette(field, mode);
+          const width = Math.max(0.06, (field.widthM ?? 0.6) * 0.5);
+          // Diffusione del getto a ~12,5°: il velo non supera il cono fisico.
+          const length = curve.getLength();
           const returned = field.kind === "return";
           return {
             field,
-            geometry: wispGeometry(comfortFlowCurve(field)),
-            material: new THREE.ShaderMaterial({
-              vertexShader,
-              fragmentShader,
+            geometry: wispGeometry(curve),
+            veil: veilGeometry(curve),
+            wisp: new THREE.ShaderMaterial({
+              vertexShader: wispVertex,
+              fragmentShader: wispFragment,
               transparent: true,
               depthWrite: false,
               side: THREE.DoubleSide,
               uniforms: {
-                uColor: {
-                  value: new THREE.Color(
-                    returned
-                      ? "#6f9aa3"
-                      : mode === "heat"
-                        ? "#f0883a"
-                        : "#2f9fe0",
-                  ),
-                },
+                uColorNear: { value: new THREE.Color(colors.near) },
+                uColorFar: { value: new THREE.Color(colors.far) },
                 uTime: { value: 0 },
-                uPhase: { value: (i * 0.13) % 1 },
-                uOpacity: { value: returned ? 0.6 : 0.95 },
-                uWidth: { value: returned ? 0.045 : 0.065 },
+                uPhase: { value: ((i * 0.13) % 1) },
+                uOpacity: { value: colors.opacity },
+                uWidth: { value: 0.035 + width * 0.05 },
+                uRadius: { value: width },
+                uSpeed: { value: returned ? 0.22 : 0.2 },
+                uReturn: { value: returned ? 1 : 0 },
+                uTurbulence: { value: Math.min(0.02, width * 0.12) },
+              },
+            }),
+            veilMaterial: new THREE.ShaderMaterial({
+              vertexShader: veilVertex,
+              fragmentShader: veilFragment,
+              transparent: true,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+              uniforms: {
+                uColorNear: { value: new THREE.Color(colors.near) },
+                uColorFar: { value: new THREE.Color(colors.far) },
+                uTime: { value: 0 },
+                uPhase: { value: (i * 0.21) % 1 },
+                uOpacity: { value: returned ? 0.7 : 1 },
+                uWidth: { value: Math.max(0.1, length * 0.22) },
               },
             }),
           };
@@ -157,27 +297,38 @@ export function ComfortFlows({
   }, [gl, mode, paths]);
   useEffect(
     () => () =>
-      paths.forEach(({ geometry, material }) => {
+      paths.forEach(({ geometry, veil, wisp, veilMaterial }) => {
         geometry.dispose();
-        material.dispose();
+        veil.dispose();
+        wisp.dispose();
+        veilMaterial.dispose();
       }),
     [paths],
   );
   useFrame(({ clock, invalidate }) => {
     const time = reduced ? 3.2 : clock.elapsedTime;
-    for (const mesh of group.current?.children ?? [])
-      (
-        (mesh as THREE.Mesh).material as THREE.ShaderMaterial
-      ).uniforms.uTime.value = time;
+    for (const { wisp, veilMaterial } of paths) {
+      wisp.uniforms.uTime.value = time;
+      veilMaterial.uniforms.uTime.value = time;
+    }
     if (!reduced && paths.length > 0) invalidate();
   });
   return (
     <group ref={group}>
-      {paths.map(({ field, geometry, material }, i) => (
+      {paths.map(({ field, veil, veilMaterial }, i) => (
+        <mesh
+          key={`veil:${field.deviceId}:${i}`}
+          geometry={veil}
+          material={veilMaterial}
+          frustumCulled={false}
+          renderOrder={4}
+        />
+      ))}
+      {paths.map(({ field, geometry, wisp }, i) => (
         <mesh
           key={`${field.deviceId}:${i}`}
           geometry={geometry}
-          material={material}
+          material={wisp}
           frustumCulled={false}
           renderOrder={5}
         />

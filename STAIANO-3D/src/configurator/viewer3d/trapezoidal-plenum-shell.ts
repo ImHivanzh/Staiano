@@ -1,11 +1,33 @@
 import * as THREE from "three";
 import {
+  isTrapezoidalPlenumFamily,
   TRAPEZOIDAL_PLENUM_MM,
   trapezoidalPlenumPath,
 } from "@/domain/air-terminals/trapezoidal-plenum";
+import type { Plenum, Project } from "@/schemas/project";
 import { plenumFaceGeometry } from "./plenum-shell";
 
 const SHEET_M = 0.0015;
+
+/**
+ * Il corpo del disegno Ecoclima è un'opzione: di default il plenum è la
+ * scatola dritta a sei lamiere, e il trapezio compare solo se l'operatore
+ * sceglie Forma = Trapezoidale (bocchetta EDLS/EDLH, P 240 di catalogo).
+ */
+export function usesTrapezoidalShell(
+  plenum: Pick<Plenum, "shape" | "model" | "depthMm" | "heightMm">,
+  terminal:
+    Pick<Project["airTerminals"][number], "family" | "mounting"> | undefined,
+): boolean {
+  if (!terminal || plenum.shape !== "trapezoidal" || !plenum.model)
+    return false;
+  if (!isTrapezoidalPlenumFamily(terminal.family)) return false;
+  const { wideMm, heightMm } = TRAPEZOIDAL_PLENUM_MM;
+  const ceiling = terminal.mounting === "ceiling";
+  return ceiling
+    ? plenum.depthMm === wideMm && plenum.heightMm === heightMm
+    : plenum.depthMm === heightMm && plenum.heightMm === wideMm;
+}
 
 export type TrapezoidalHole = { x: number; radius: number };
 export type TrapezoidalPlenumPiece = {
@@ -70,7 +92,9 @@ export function trapezoidalPlenumPieces(
     pieces.push({ geometry, kind: "sheet" });
   });
   // Testate: sagoma del profilo, spessa quanto la lamiera, ai due estremi.
-  const outline = new THREE.Shape(path.map((p) => new THREE.Vector2(-p.y, p.x)));
+  const outline = new THREE.Shape(
+    path.map((p) => new THREE.Vector2(-p.y, p.x)),
+  );
   for (const end of [-1, 1]) {
     const geometry = new THREE.ExtrudeGeometry(outline, {
       depth: SHEET_M,

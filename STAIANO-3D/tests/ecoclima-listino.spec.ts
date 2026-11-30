@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { test, expect } from "./browser-test";
-import { openDisclosure } from "./ui-helpers";
+import { openDisclosure, proceedPastExportChecks } from "./ui-helpers";
 import { projectSchema } from "../src/schemas/project";
 import { unzipSync, strFromU8 } from "three/addons/libs/fflate.module.js";
 
@@ -46,7 +46,7 @@ test("official Ecoclima model and insulated plenum create an itemized list-price
   await expect(page.getByLabel("Plenum isolato Ecoclima")).toHaveCount(0);
   const waiting = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const file = await (await waiting).path();
   const project = projectSchema.parse(JSON.parse(readFileSync(file!, "utf8")));
   expect(project.plenums.find((p) => p.attachmentId === terminalId)).toEqual(
@@ -86,6 +86,7 @@ test("official Ecoclima model and insulated plenum create an itemized list-price
   await expect(dialog).toContainText(/ponte/i);
   const csvDownload = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Esporta distinta CSV" }).click();
+  await proceedPastExportChecks(page);
   const csvFile = await (await csvDownload).path();
   const csv = readFileSync(csvFile!, "utf8");
   expect(csv.startsWith('\uFEFF"Codice";"Articolo";"Quantità"')).toBe(true);
@@ -98,6 +99,7 @@ test("official Ecoclima model and insulated plenum create an itemized list-price
   await dialog
     .getByRole("button", { name: "Esporta Excel per Easyfatt" })
     .click();
+  await proceedPastExportChecks(page);
   const excel = await excelDownload;
   expect(excel.suggestedFilename()).toMatch(/-preventivo-easyfatt\.xlsx$/);
   const workbook = unzipSync(readFileSync((await excel.path())!));

@@ -116,7 +116,7 @@ test("separate customer window receives edits and undo without exposing editor c
   const errors: string[] = [];
   client.on("pageerror", (error) => errors.push(error.message));
   await client.setViewportSize({ width: 1920, height: 1080 });
-  await expect(client.getByRole("status")).toHaveText("Aggiornamento live");
+  await expect(client.getByRole("status")).toHaveText("Aggiornamento in diretta");
   await expect(client.locator("canvas")).toHaveAttribute(
     "data-rendered",
     "true",
@@ -223,7 +223,7 @@ test("separate customer window receives edits and undo without exposing editor c
     .getByRole("button", { name: "Apri vista cliente", exact: true })
     .click();
   const second = await reopened;
-  await expect(second.getByRole("status")).toHaveText("Aggiornamento live");
+  await expect(second.getByRole("status")).toHaveText("Aggiornamento in diretta");
   await page.reload();
   await expect(second.getByRole("status")).toContainText("scollegato");
   await second.close();

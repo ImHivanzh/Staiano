@@ -139,7 +139,7 @@ for (const device of [
     });
     const download = page.waitForEvent("download");
     await openDisclosure(page, "File");
-    await page.getByRole("button", { name: "Esporta", exact: true }).click();
+    await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
     const changed = JSON.parse(
       readFileSync((await (await download).path())!, "utf8"),
     );
@@ -281,7 +281,7 @@ test("raising the outdoor unit preserves the operator camera", async ({
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
   const download = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const moved = JSON.parse(
     readFileSync((await (await download).path())!, "utf8"),
   );

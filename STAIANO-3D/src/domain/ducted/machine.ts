@@ -44,6 +44,11 @@ export function ductedMachineElevationM(
       (fanCoil.mounting === "ceiling" ? fanCoil.depthMm / 2000 : 0)
     );
   const room = project.rooms.find((item) => item.id === unit.roomId)!;
+  // Macchina al centro del vuoto sotto il solaio: con il controsoffitto il
+  // corpo sta a metà fra pannello e solaio, non appoggiato in alto.
+  const ceiling = room.ceilingHeightM;
+  if (ceiling != null && ceiling < room.heightM)
+    return (ceiling + room.heightM) / 2;
   return room.heightM - unit.heightMm / 2000 - 0.05;
 }
 

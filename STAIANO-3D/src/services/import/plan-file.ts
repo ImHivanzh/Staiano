@@ -1,7 +1,12 @@
 import type { ParsedPlan } from "./plan-types";
 import { readRaster } from "./raster";
 import { extractPdfVectors } from "./pdf-vectors";
+import { withTimeout } from "./with-timeout";
 import { pdfWallSegments } from "@/domain/geometry/pdf-wall-segments";
+
+// Un render pdf.js che fallisce internamente non risolve mai la sua promise: il limite deve rifiutare la lettura.
+const PDF_TIMEOUT_MESSAGE =
+  "PDF troppo complesso o danneggiato. Esporta dal CAD solo la pagina della planimetria, oppure importala come immagine (PNG/JPEG).";
 
 export function validatePlanFile(
   file: Pick<File, "name" | "size" | "type">,
@@ -170,8 +175,7 @@ async function readPdf(file: File, pageNumber: number): Promise<ParsedPlan> {
     maxImageSize: 40_000_000,
     stopAtErrors: true,
   });
-  const timeout = setTimeout(() => void task.destroy(), 30000);
-  try {
+  const work = async (): Promise<ParsedPlan> => {
     const pdf = await task.promise;
     if (pageNumber < 1 || pageNumber > pdf.numPages)
       throw new Error(`Selezionare una pagina tra 1 e ${pdf.numPages}.`);
@@ -312,6 +316,9 @@ async function readPdf(file: File, pageNumber: number): Promise<ParsedPlan> {
         filename: `${file.name} · pagina ${pageNumber}`,
       },
     };
+  };
+  try {
+    return await withTimeout(work(), 60_000, PDF_TIMEOUT_MESSAGE);
   } catch (error) {
     if (error instanceof Error && error.name === "PasswordException")
       throw new Error(
@@ -328,8 +335,12 @@ async function readPdf(file: File, pageNumber: number): Promise<ParsedPlan> {
       error instanceof Error ? error.message : "PDF non leggibile.",
     );
   } finally {
-    clearTimeout(timeout);
-    await task.destroy();
+    // Un lettore pdf.js incastrato non deve riappendere l'attesa dopo il timeout.
+    await withTimeout(
+      Promise.resolve().then(() => task.destroy()),
+      2000,
+      "Chiusura del lettore PDF scaduta.",
+    ).catch(() => {});
   }
 }
 export async function readPlanFile(

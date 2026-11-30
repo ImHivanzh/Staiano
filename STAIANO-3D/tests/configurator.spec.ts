@@ -94,7 +94,7 @@ test("creazione manuale, quote, altezza, autosave, import/export e 3D", async ({
   await expect(page.getByTestId("room-area")).toContainText("24,00");
   const downloadPromise = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.hvacproj$/);
   const path = testInfo.outputPath("roundtrip.hvacproj");
@@ -113,7 +113,6 @@ test("creazione manuale, quote, altezza, autosave, import/export e 3D", async ({
     "true",
   );
   await page.screenshot({ path: "test-results/manual-3d.png", fullPage: true });
-  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
   await page.getByRole("button", { name: "Vista dall'alto" }).click();
   await page.getByRole("button", { name: "2D", exact: true }).click();
   await expect(page.getByTestId("editor-2d")).toBeVisible();

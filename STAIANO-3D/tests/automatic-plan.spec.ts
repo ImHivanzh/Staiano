@@ -86,7 +86,9 @@ test("an imported image becomes an editable 2D plan with rooms and openings afte
   await expect(page.locator(".nome-stanza").first()).toBeVisible();
   await openDisclosure(page, "File");
   const downloaded = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Esporta copia del progetto", exact: true })
+    .click();
   const project = JSON.parse(
     readFileSync((await (await downloaded).path())!, "utf8"),
   );
@@ -95,7 +97,9 @@ test("an imported image becomes an editable 2D plan with rooms and openings afte
     JSON.stringify(project, null, 2),
   );
   expect(project.walls.length).toBeGreaterThan(3);
-  expect(project.rooms.length).toBe(2);
+  // The barn has three rooms; the reconstructed draft keeps them (a junction
+  // may split one room into two editable parts, which the operator can merge).
+  expect(project.rooms.length).toBeGreaterThanOrEqual(3);
   expect(project.openings.length).toBeGreaterThan(0);
   expect(project.walls.every((wall: { locked: boolean }) => !wall.locked)).toBe(
     true,

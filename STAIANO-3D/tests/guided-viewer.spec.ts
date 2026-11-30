@@ -8,7 +8,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./browser-test";
 import { projectSchema, type Project } from "../src/schemas/project";
 import { splitCatalogSchema } from "../src/domain/catalogs/split-schema";
-import { openDisclosure } from "./ui-helpers";
+import { openDisclosure, proceedPastExportChecks } from "./ui-helpers";
 
 async function exportProject(
   page: Page,
@@ -17,7 +17,7 @@ async function exportProject(
 ): Promise<Project> {
   const waiting = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta", exact: true }).click();
+  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
   const download = await waiting;
   const path = testInfo.outputPath(`${name}.hvacproj`);
   await download.saveAs(path);
@@ -45,7 +45,7 @@ test("novice places a verified tubular radiator on the plan and saves a GPU JPG"
   await page.setViewportSize({ width: 1680, height: 1050 });
   await page.goto("/");
   let meaningfulClicks = 0;
-  await page.getByRole("button", { name: "Nuovo", exact: true }).click();
+  await page.getByRole("button", { name: "Nuovo progetto", exact: true }).click();
   meaningfulClicks++;
   await page
     .getByRole("dialog", { name: "Nuovo progetto" })
@@ -426,6 +426,7 @@ test("two independently configured ducted zones keep each terminal assigned afte
   const dossierWaiting = page.waitForEvent("download");
   await openDisclosure(page, "File");
   await page.getByRole("button", { name: "Dossier PDF", exact: true }).click();
+  await proceedPastExportChecks(page);
   await (
     await dossierWaiting
   ).saveAs(testInfo.outputPath("autonomous-plenum-render.pdf"));

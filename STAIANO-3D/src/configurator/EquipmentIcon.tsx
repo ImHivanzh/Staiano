@@ -1,72 +1,90 @@
 const shapes = {
-  // Cassa con bocchelli per canali ai lati e ventola al centro.
+  // Plenum: cassa con attacco tondo sopra e canale rettangolare di fianco.
   plenum: (
     <>
-      <rect x="5" y="8" width="14" height="11" rx="1.5" />
-      <circle cx="8.5" cy="5" r="1.7" />
-      <circle cx="15.5" cy="5" r="1.7" />
-      <path d="M2 13.5h3M8.5 6.7V8m7-1.3V8" />
+      <rect x="4" y="9" width="14" height="10" rx="1.5" />
+      <circle cx="9.5" cy="9" r="2.6" />
+      <path d="M18 12h5v4h-5" />
     </>
   ),
+  // Pilastro: colonna con base e sommità.
   pillar: (
     <>
       <rect x="7" y="3" width="10" height="18" rx="1" />
       <path d="M5 21h14M7 7h10m-10 10h10" />
     </>
   ),
-  // Macchina canalizzata: corpo, flange dei canali e ventola.
+  // Trave: corpo orizzontale appoggiato su due sostegni.
+  beam: (
+    <>
+      <rect x="3" y="9" width="18" height="6" rx="1" />
+      <path d="M3 6v12m18-12v12" />
+    </>
+  ),
+  // Finto pilastro: due lastre con l'intercapedine in mezzo.
+  drywall: (
+    <>
+      <rect x="5" y="3" width="4" height="18" rx="1" />
+      <rect x="15" y="3" width="4" height="18" rx="1" />
+      <path d="M12 7v10" />
+    </>
+  ),
+  // Macchina canalizzata: corpo con i due canali in linea e ventola.
   machine: (
     <>
-      <rect x="6" y="6" width="12" height="12" rx="1.5" />
-      <path d="M2 9h4m-4 6h4m12-6h4m-4 6h4" />
-      <circle cx="12" cy="12" r="1" />
-      <path d="M12 11V8.5m-.9 3.6-2.2 1.3m3.2-1.3 2.2 1.3" />
+      <rect x="1.5" y="9.5" width="4.5" height="5" rx="0.8" />
+      <rect x="18" y="9.5" width="4.5" height="5" rx="0.8" />
+      <rect x="6" y="7" width="12" height="10" rx="1.5" />
+      <circle cx="12" cy="12" r="2.2" />
     </>
   ),
-  // Radiatore a elementi con attacchi laterali.
+  // Radiatore a elementi con piedini.
   radiator: (
     <>
-      <rect x="4" y="5" width="16" height="12" rx="2" />
-      <path d="M8 5v12m4-12v12m4-12v12M7 17v3m10-3v3M2 8h2m16 8h2" />
+      <rect x="3" y="5" width="18" height="11" rx="2" />
+      <path d="M8 5v11m4-11v11m4-11v11M6.5 16v3m11-3v3" />
     </>
   ),
-  // Ventilconvettore a cassetta: pannello quadrato con quattro alette.
+  // Ventilconvettore a cassetta: pannello quadro con ventola e aria sui 4 lati.
   fanCoil: (
     <>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <rect x="8" y="8" width="8" height="8" rx="1" />
-      <path d="m3 3 5 5m8 0 5-5M3 21l5-5m8 0 5 5" />
+      <rect x="5.5" y="5.5" width="13" height="13" rx="2" />
+      <circle cx="12" cy="12" r="3.6" />
+      <path d="M12 8.4V12l2.6 1.5" />
+      <path d="M2 2l2.6 2.6M22 2l-2.6 2.6M2 22l2.6-2.6M22 22l-2.6-2.6" />
     </>
   ),
-  // Split a parete: unità interna con flusso d’aria verso il basso.
+  // Split a parete: unità bassa con flusso d'aria verso il basso.
   split: (
     <>
-      <rect x="2" y="4" width="20" height="9" rx="2" />
-      <path d="M5 10h14M7 16c0 1.5 1.5 1.5 1.5 3M12 16c0 1.5 1.5 1.5 1.5 3m3.5-3c0 1.5 1.5 1.5 1.5 3" />
+      <rect x="2" y="3.5" width="20" height="8" rx="2" />
+      <path d="M5 11.5h14M7 15c0 2 1.5 2 1.5 4M12 15c0 2 1.5 2 1.5 4m2.5-4c0 2 1.5 2 1.5 4" />
     </>
   ),
-  // VRV/VRF: unità esterna con due ventole e linea frigorifera.
+  // VRV/VRF: unità esterna larga con due ventole.
   vrv: (
     <>
-      <rect x="3" y="2" width="18" height="17" rx="2" />
-      <circle cx="12" cy="7.5" r="2.7" />
-      <circle cx="12" cy="14" r="2.7" />
-      <path d="M12 5v5m-2.5-2.5h5M12 11.5v5m-2.5-2.5h5M7 19v3m10-3v3" />
+      <rect x="1.5" y="5.5" width="21" height="13" rx="2" />
+      <circle cx="8" cy="12" r="3.4" />
+      <circle cx="16" cy="12" r="3.4" />
+      <path d="M6 18.5v2.5m12-2.5v2.5" />
     </>
   ),
-  // Pompa di calore: unità esterna con ventola e simbolo di scambio termico.
+  // Pompa di calore: unità esterna verticale con ventola e calore.
   heatPump: (
     <>
-      <rect x="3" y="3" width="18" height="16" rx="2" />
-      <circle cx="10" cy="11" r="4.5" />
-      <path d="M10 11V7.5m0 3.5 3 1.8M10 11l-3 1.8M18 7c1 1 1 2 0 3m0 1c1 1 1 2 0 3M7 19v2m10-2v2" />
+      <rect x="2" y="3" width="13" height="18" rx="2" />
+      <circle cx="8.5" cy="12" r="4.2" />
+      <path d="M8.5 7.8V12l3 1.8" />
+      <path d="M18 8c2.2 1.3 2.2 2.7 0 4s-2.2 2.7 0 4" />
+      <path d="M5.5 21v1.5m6-1.5v1.5" />
     </>
   ),
   // Bocchetta/griglia di mandata con lamelle verticali.
   terminal: (
     <>
-      <rect x="3" y="6" width="18" height="12" rx="1.5" />
-      <path d="M7 9v6m3-6v6m3-6v6m3-6v6" />
+      <rect x="3" y="7" width="18" height="10" rx="1.5" />
+      <path d="M7.5 10v4m3-4v4m3-4v4m3-4v4" />
     </>
   ),
 };
@@ -74,13 +92,13 @@ const shapes = {
 export function EquipmentIcon({ type }: { type: keyof typeof shapes }) {
   return (
     <svg
-      width="22"
-      height="22"
+      width="24"
+      height="24"
       viewBox="0 0 24 24"
       fill="none"
-      style={{ fill: "none", stroke: "currentColor", strokeWidth: 1.7 }}
+      style={{ fill: "none", stroke: "currentColor", strokeWidth: 2 }}
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

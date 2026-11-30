@@ -1,13 +1,21 @@
 "use client";
 import type { Project } from "@/schemas/project";
 import { calculateEcoclimaBom } from "@/domain/air-terminals/commercial-bom";
-import { quoteLineFor, withoutQuoteLine, withQuoteLine } from "@/domain/quote/lines";
+import {
+  quoteLineFor,
+  withoutQuoteLine,
+  withQuoteLine,
+} from "@/domain/quote/lines";
 import { buildDossier, type MaterialRow } from "@/services/pdf/dossier";
 import { ecoclimaBomCsv } from "@/services/export/ecoclima-csv";
 import { materialsEasyfattXlsx } from "@/services/export/materials-easyfatt";
+import { exportIssues } from "@/services/export/checks";
 import { downloadFile } from "@/services/project/format";
 import { loadEasyfattMappings } from "@/services/export/easyfatt-mappings";
+import { withExportChecks } from "@/domain/project-commands";
+import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { useProjectStore } from "@/stores/project-store";
+import { useExportGate } from "../ExportChecks";
 import { EasyfattMappingsEditor } from "./EasyfattMappings";
 import { EasyfattXmlExport } from "./EasyfattXmlExport";
 import { useState } from "react";
@@ -122,7 +130,21 @@ function QuoteRow({
 
 export function EcoclimaBill({ project }: { project: Project }) {
   const [exportError, setExportError] = useState("");
+  const gate = useExportGate();
+  const commit = useProjectStore((state) => state.commit);
   const bill = calculateEcoclimaBom(project);
+  function runChecked(
+    run: () => void | Promise<void>,
+    mappings?: EasyfattMappings,
+  ) {
+    if (project.projectSettings.exportChecksEnabled === false) {
+      void run();
+      return;
+    }
+    gate.request(exportIssues(project, { scope: "quote", mappings }), run, () =>
+      commit((p) => withExportChecks(p, false)),
+    );
+  }
   let rows: MaterialRow[] = [];
   let dossierError = "";
   try {
@@ -152,127 +174,141 @@ export function EcoclimaBill({ project }: { project: Project }) {
     project.name.replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 100) ||
     "progetto";
   return (
-    <section aria-label="Preventivo materiali">
-      <h3>Preventivo materiali</h3>
-      <p className="nota">
-        Quota il prezzo unitario e la descrizione che andranno in Danea: la
-        modifica resta nel progetto. Le righe senza prezzo restano “da quotare”
-        e il totale è parziale.
-      </p>
-      {dossierError && <p role="alert">{dossierError}</p>}
-      {!rows.length && !dossierError && (
-        <p className="nota">Nessun materiale da quotare nel progetto.</p>
-      )}
-      <div className="tabella-listino preventivo">
-        <table>
-          <thead>
-            <tr>
-              <th>Codice</th>
-              <th>Articolo</th>
-              <th>Q.tà</th>
-              <th>U.M.</th>
-              <th>Prezzo unitario</th>
-              <th>Totale</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <QuoteRow
-                key={row.mappingKey}
-                row={row}
-                project={project}
-                catalogue={row.sku ? (prices.get(row.sku) ?? null) : null}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p>
-        <strong>Totale preventivo: {money(total)}</strong>
-        {missing > 0 && (
-          <span className="nota"> · {missing} voci da quotare</span>
-        )}
-      </p>
-      <div className="azioni-preventivo">
-        <button
-          type="button"
-          className="bottone piccolo"
-          onClick={() => {
-            downloadFile(
-              `${name}-distinta-ecoclima.csv`,
-              new Blob([ecoclimaBomCsv(bill)], {
-                type: "text/csv;charset=utf-8",
-              }),
-            );
-          }}
-        >
-          Esporta distinta CSV
-        </button>
-        <button
-          type="button"
-          className="bottone piccolo"
-          onClick={async () => {
-            try {
-              const mappings = await loadEasyfattMappings();
-              downloadFile(
-                `${name}-preventivo-easyfatt.xlsx`,
-                new Blob([materialsEasyfattXlsx(project, mappings)], {
-                  type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                }),
-              );
-              setExportError("");
-            } catch {
-              setExportError(
-                "Esportazione non riuscita: codici condivisi non disponibili.",
-              );
-            }
-          }}
-        >
-          Esporta Excel per Easyfatt
-        </button>
-      </div>
-      {exportError && <p role="alert">{exportError}</p>}
-      <EasyfattXmlExport project={project} />
-      <EasyfattMappingsEditor project={project} />
-      <p className="nota">
-        Excel e XML per Danea usano i prezzi e le descrizioni quotati qui. I
-        codici gestionali associati restano quelli del pannello sotto; i prezzi
-        quotati vincono sul listino. IVA da impostare in Easyfatt.
-      </p>
-      <details>
-        <summary>Come importare il preventivo in Easyfatt</summary>
+    <>
+      <section aria-label="Preventivo materiali">
+        <h3>Preventivo materiali</h3>
         <p className="nota">
-          Nel preventivo Easyfatt scegli Utilità → Importa righe da
-          Excel/OpenOffice/LibreOffice e “Prepara modello vuoto di
-          importazione”. Apri l’Excel esportato e copia le righe del foglio
-          “Righe preventivo” nelle colonne corrispondenti del modello: codice,
-          descrizione, quantità e prezzo unitario. Per gli articoli associati
-          usa invece il foglio “Codici Easyfatt”: copia solo codice e quantità,
-          lasciando vuoti descrizione e prezzo. Non importare due volte le
-          stesse righe. Per i documenti di acquisto, il foglio “Codici fornitori”
-          contiene i codici disponibili per tutti gli articoli: seleziona solo le
-          righe del fornitore associato al documento e copia codice prodotto
-          fornitore e quantità nelle rispettive colonne del modello. Mantieni le
-          intestazioni originali del modello, salva e importalo. Verifica i
-          codici articolo e imposta l’IVA corretta: la colonna “Cod.” è il
-          codice articolo Easyfatt (quello caricato a magazzino), non il codice
-          fornitore; le righe senza codice vanno associate a mano. Le voci nel
-          foglio “Da completare” richiedono verifica prima dell’importazione.
+          Quota il prezzo unitario e la descrizione che andranno in Danea: la
+          modifica resta nel progetto. Le righe senza prezzo restano “da
+          quotare” e il totale è parziale.
         </p>
-        <a
-          href="https://help.danea.it/easyfatt/html/Microsoft_Excel.htm"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Guida ufficiale Danea
-        </a>
-      </details>
-      <p className="nota">
-        Prezzi di catalogo pubblicati dal produttore, senza sconti.{" "}
-        {bill.revision ? `Listino ${bill.revision}.` : "Revisione non indicata."}{" "}
-        Trattamento IVA da confermare sulla fonte.
-      </p>
-    </section>
+        {dossierError && <p role="alert">{dossierError}</p>}
+        {!rows.length && !dossierError && (
+          <p className="nota">Nessun materiale da quotare nel progetto.</p>
+        )}
+        <div className="tabella-listino preventivo">
+          <table>
+            <thead>
+              <tr>
+                <th>Codice</th>
+                <th>Articolo</th>
+                <th>Q.tà</th>
+                <th>U.M.</th>
+                <th>Prezzo unitario</th>
+                <th>Totale</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <QuoteRow
+                  key={row.mappingKey}
+                  row={row}
+                  project={project}
+                  catalogue={row.sku ? (prices.get(row.sku) ?? null) : null}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>Totale preventivo: {money(total)}</strong>
+          {missing > 0 && (
+            <span className="nota"> · {missing} voci da quotare</span>
+          )}
+        </p>
+        <div className="azioni-preventivo">
+          <button
+            type="button"
+            className="bottone piccolo"
+            onClick={() =>
+              runChecked(() => {
+                downloadFile(
+                  `${name}-distinta-ecoclima.csv`,
+                  new Blob([ecoclimaBomCsv(bill)], {
+                    type: "text/csv;charset=utf-8",
+                  }),
+                );
+              })
+            }
+          >
+            Esporta distinta CSV
+          </button>
+          <button
+            type="button"
+            className="bottone piccolo"
+            onClick={async () => {
+              try {
+                const mappings = await loadEasyfattMappings();
+                runChecked(() => {
+                  try {
+                    downloadFile(
+                      `${name}-preventivo-easyfatt.xlsx`,
+                      new Blob([materialsEasyfattXlsx(project, mappings)], {
+                        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                      }),
+                    );
+                    setExportError("");
+                  } catch {
+                    setExportError("Esportazione non riuscita.");
+                  }
+                }, mappings);
+              } catch {
+                setExportError(
+                  "Esportazione non riuscita: codici condivisi non disponibili.",
+                );
+              }
+            }}
+          >
+            Esporta Excel per Easyfatt
+          </button>
+        </div>
+        {exportError && <p role="alert">{exportError}</p>}
+        <EasyfattXmlExport project={project} />
+        <EasyfattMappingsEditor project={project} />
+        <p className="nota">
+          Excel e XML per Danea usano i prezzi e le descrizioni quotati qui. I
+          codici gestionali associati restano quelli del pannello sotto; i
+          prezzi quotati vincono sul listino. IVA da impostare in Easyfatt.
+        </p>
+        <details>
+          <summary>Come importare il preventivo in Easyfatt</summary>
+          <p className="nota">
+            Nel preventivo Easyfatt scegli Utilità → Importa righe da
+            Excel/OpenOffice/LibreOffice e “Prepara modello vuoto di
+            importazione”. Apri l’Excel esportato e copia le righe del foglio
+            “Righe preventivo” nelle colonne corrispondenti del modello: codice,
+            descrizione, quantità e prezzo unitario. Per gli articoli associati
+            usa invece il foglio “Codici Easyfatt”: copia solo codice e
+            quantità, lasciando vuoti descrizione e prezzo. Non importare due
+            volte le stesse righe. Per i documenti di acquisto, il foglio
+            “Codici fornitori” contiene i codici disponibili per tutti gli
+            articoli: seleziona solo le righe del fornitore associato al
+            documento e copia codice prodotto fornitore e quantità nelle
+            rispettive colonne del modello. Mantieni le intestazioni originali
+            del modello, salva e importalo. Verifica i codici articolo e imposta
+            l’IVA corretta: la colonna “Cod.” è il codice articolo Easyfatt
+            (quello caricato a magazzino), non il codice fornitore; le righe
+            senza codice vanno associate a mano. Le voci nel foglio “Da
+            completare” richiedono verifica prima dell’importazione.
+          </p>
+          <a
+            href="https://help.danea.it/easyfatt/html/Microsoft_Excel.htm"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Guida ufficiale Danea
+          </a>
+        </details>
+        <p className="nota">
+          Prezzi di catalogo pubblicati dal produttore, senza sconti.{" "}
+          {bill.revision
+            ? `Listino ${bill.revision}.`
+            : "Revisione non indicata."}{" "}
+          Trattamento IVA da confermare sulla fonte.
+        </p>
+      </section>
+      {gate.dialog}
+    </>
   );
 }

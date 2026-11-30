@@ -137,7 +137,6 @@ for (const width of [1920, 1024])
       "true",
     );
     await page.screenshot({ path: `.cache/tetto-esterno-${width}.png` });
-    await openDisclosure(viewer, "Vista 3D");
     await viewer
       .getByRole("button", { name: "Vista interna", exact: true })
       .click();

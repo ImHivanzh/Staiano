@@ -127,7 +127,8 @@ export function AdminUsers({ username }: { username: string }) {
               </label>
               <p className="nota">
                 Password di 12–256 caratteri. Il nuovo account può usare il
-                configuratore; la gestione utenti resta riservata all’admin.
+                configuratore; la gestione utenti resta riservata
+                all’amministratore.
               </p>
               <button className="bottone pieno" type="submit">
                 <UserPlus aria-hidden="true" />
@@ -147,7 +148,7 @@ export function AdminUsers({ username }: { username: string }) {
               <header>
                 <strong>{user.displayName}</strong>
                 <span className="nota">
-                  {user.role === "admin" ? "Admin" : "Operatore"}
+                  {user.role === "admin" ? "Amministratore" : "Operatore"}
                 </span>
               </header>
               <p className="nota">
@@ -218,7 +219,7 @@ export function AdminUsers({ username }: { username: string }) {
                           />
                         </label>
                         <p className="nota">
-                          Il reset chiude le sessioni di questo utente e
+                          La reimpostazione chiude le sessioni di questo utente e
                           richiede il cambio password al prossimo accesso.
                         </p>
                         <button className="bottone piccolo" type="submit">

@@ -968,7 +968,11 @@ function flexibleRouteTier(
           high = Math.min(high, roof - hoseRadius - margin);
         }
       }
-      return [low, high];
+      // Il pavimento è un limite fisico: una stanza senza controsoffitto
+      // dichiarato lascia aperto il vuoto sopra i muri, ma il tubo non può
+      // scendere sotto la quota del piano. Senza questo limite la quota
+      // candidata `ostacolo - raggio` finiva sotto lo zero.
+      return [Math.max(low, floorElevation + hoseRadius), high];
     };
     const inVoid = (elevation: number, point: Point) => {
       const [low, high] = spanAt(point);

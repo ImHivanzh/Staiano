@@ -56,8 +56,8 @@
 .toolbar .iconButton :global(svg),
 .toolbar .iconSummary :global(svg),
 .toolbar :global(.menu-progetto > summary svg) {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 .toolSeparator {
   height: 24px;
@@ -307,6 +307,39 @@
     bottom: 0;
     left: calc(100% + 8px);
     right: auto;
+  }
+  /* Etichetta immediata: chi non conosce il programma legge il nome
+     dell'apparecchio accanto all'icona appena la punta. */
+  .mainPlan > .toolbar > button[aria-label] {
+    position: relative;
+  }
+  .mainPlan > .toolbar > button[aria-label]:hover,
+  .mainPlan > .toolbar > button[aria-label]:focus-visible {
+    z-index: 31;
+  }
+  .mainPlan > .toolbar > button[aria-label]::after {
+    content: attr(aria-label);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: var(--nav-alto);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px #1832492e;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.08s ease;
+    z-index: 30;
+  }
+  .mainPlan > .toolbar > button[aria-label]:hover::after,
+  .mainPlan > .toolbar > button[aria-label]:focus-visible::after {
+    opacity: 1;
   }
   .mainPlan .toolbar :global(.menu-progetto > .strumenti-disegno) {
     position: absolute;

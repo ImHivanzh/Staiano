@@ -196,6 +196,28 @@ describe("a duct crossing a wall cuts its panels", () => {
     expect((holes[0].bottom + holes[0].top) / 2).toBeCloseTo(2.4, 6);
   });
 
+  it("fora il flessibile con la calza isolata, non col solo diametro nominale", () => {
+    const { project, wall } = setup();
+    const holes = wallPenetrations(
+      withDuct(
+        project,
+        wall,
+        [
+          { x: 2, y: 1, elevationM: 2.4 },
+          { x: 2, y: -1, elevationM: 2.4 },
+        ],
+        145,
+        { x: 1, y: -2 },
+        { kind: "flexible" },
+      ),
+      wall,
+    );
+    expect(holes).toHaveLength(1);
+    // 145 nominale + 25 di calza per lato + 30 di gioco.
+    expect(holes[0].right - holes[0].left).toBeCloseTo(0.225, 6);
+    expect(holes[0].top - holes[0].bottom).toBeCloseTo(0.225, 6);
+  });
+
   it("cuts a rectangular duct with its own width and height", () => {
     const { project, wall } = setup();
     const holes = wallPenetrations(

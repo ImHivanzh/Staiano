@@ -44,7 +44,7 @@ test("access protects pages, APIs and catalog assets; signed session and logout 
   ]);
   await page.goto("/");
   await expect(
-    page.getByRole("button", { name: "Nuovo", exact: true }),
+    page.getByRole("button", { name: "Nuovo progetto", exact: true }),
   ).toBeVisible();
   await openDisclosure(page, "File");
   await page.getByRole("button", { name: "Esci", exact: true }).click();

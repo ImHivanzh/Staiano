@@ -884,7 +884,9 @@ export function DeviceMeshes({
               item.position.x,
               item.elevationM! +
                 (item.mounting === "ceiling"
-                  ? terminalRenderDepthMm(item) / 2000
+                  ? // 1,5 mm sotto il controsoffitto: a filo piano la faccia della
+                    // bocchetta e il soffitto combattono nello z-buffer.
+                    terminalRenderDepthMm(item) / 2000 - 0.0015
                   : 0),
               item.position.y,
             ]}

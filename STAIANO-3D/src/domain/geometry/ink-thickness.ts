@@ -83,6 +83,7 @@ export function withMeasuredThickness(
   return {
     ...analysis,
     walls: analysis.walls.map((wall): WallCandidate => {
+      if (wall.thicknessUnits !== null) return wall;
       const measured = measureInkThickness(
         pixels,
         width,
@@ -90,7 +91,11 @@ export function withMeasuredThickness(
         wall.start,
         wall.end,
       );
-      return measured === null ? wall : { ...wall, thicknessUnits: measured };
+      // A double-line wall reads as a 2-3 px stroke; that is the drawn line, not
+      // the masonry thickness. Leave it to the operator/global setting.
+      return measured === null || measured < 4
+        ? wall
+        : { ...wall, thicknessUnits: measured };
     }),
   };
 }

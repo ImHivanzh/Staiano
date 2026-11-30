@@ -1,7 +1,82 @@
 import "fake-indexeddb/auto";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { addRectangle, createProject } from "@/domain/project";
 import { IndexedDbProjectRepository } from "./repository";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it("una richiesta IndexedDB bloccata scade invece di lasciare l'app in attesa", async () => {
+  vi.useFakeTimers();
+  const responder = () => ({}) as IDBRequest;
+  const db = {
+    transaction: () => ({ objectStore: () => ({ getAll: responder }) }),
+  } as unknown as IDBDatabase;
+  vi.spyOn(indexedDB, "open").mockImplementation(() => {
+    const req = {} as {
+      result?: IDBDatabase;
+      onsuccess?: () => void;
+      onupgradeneeded?: () => void;
+    };
+    queueMicrotask(() => {
+      req.result = db;
+      req.onsuccess?.();
+    });
+    return req as unknown as IDBOpenDBRequest;
+  });
+  const repository = new IndexedDbProjectRepository(
+    `stallo-${crypto.randomUUID()}`,
+  );
+  const pending = repository.list();
+  const failure = expect(pending).rejects.toThrow(
+    "Archivio locale non risponde",
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+  await failure;
+});
+
+it("la connessione che arriva dopo il timeout viene chiusa e il tentativo successivo funziona", async () => {
+  vi.useFakeTimers();
+  const database = `stallo-ritenta-${crypto.randomUUID()}`;
+  const original = indexedDB.open.bind(indexedDB);
+  let calls = 0;
+  let closes = 0;
+  vi.spyOn(indexedDB, "open").mockImplementation(((
+    name: string,
+    version?: number,
+  ) => {
+    calls += 1;
+    if (calls > 1) return original(name, version);
+    const req = {} as {
+      result?: { close: () => void };
+      onsuccess?: () => void;
+      onupgradeneeded?: () => void;
+      onerror?: () => void;
+      onblocked?: () => void;
+    };
+    setTimeout(() => {
+      req.result = {
+        close: () => {
+          closes += 1;
+        },
+      };
+      req.onsuccess?.();
+    }, 12_000);
+    return req as unknown as IDBOpenDBRequest;
+  }) as typeof indexedDB.open);
+  const repository = new IndexedDbProjectRepository(database);
+  const pending = repository.list();
+  const failure = expect(pending).rejects.toThrow(
+    "Archivio locale non risponde",
+  );
+  await vi.advanceTimersByTimeAsync(20_000);
+  await failure;
+  expect(closes).toBe(1);
+  vi.useRealTimers();
+  expect(await repository.list()).toEqual([]);
+});
 
 it("un progetto illeggibile non nasconde gli altri nell'elenco", async () => {
   const name = `list-${crypto.randomUUID()}`;
@@ -99,4 +174,9 @@ it("l'elenco resta leggero ma l'apertura normalizza il progetto", async () => {
   expect(opened?.rooms[0].netAreaM2).toBeGreaterThan(0);
   expect(opened?.walls).toHaveLength(saved.walls.length);
   expect(opened?.floors).toHaveLength(saved.floors.length);
+  // Apertura rapida: il record corrente si restituisce com'è, senza ricalcolo.
+  const stored = await repository.getStored(saved.id);
+  expect(stored?.rooms[0].designLoadW).toBe(0);
+  expect(stored?.rooms[0].netAreaM2).toBe(0);
+  expect(stored?.walls).toHaveLength(saved.walls.length);
 });
