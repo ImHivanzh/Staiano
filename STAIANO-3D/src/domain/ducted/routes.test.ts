@@ -24,6 +24,7 @@ import {
   ductRoute,
   ductLength,
   moveDuctWaypoint,
+  plenumRouteRooms,
   removeDuctWaypoint,
   setDuctKind,
   uncrossedPairs,
@@ -56,6 +57,28 @@ function fixture(mounting: "wall" | "ceiling" = "ceiling") {
   p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
   return placeSupplyPlenum(p, p.hvacSystems[0].id);
 }
+
+it("eredita la restrizione delle stanze dal plenum macchina", () => {
+  const terminalPlenum = {
+    routeRoomIds: undefined,
+    preferSameRoom: undefined,
+    roomId: "corridoio",
+  };
+  const machinePlenum = {
+    routeRoomIds: undefined,
+    preferSameRoom: true,
+    roomId: "corridoio",
+  };
+  expect(plenumRouteRooms(terminalPlenum)).toEqual([]);
+  expect(
+    [
+      ...new Set([
+        ...plenumRouteRooms(terminalPlenum),
+        ...plenumRouteRooms(machinePlenum),
+      ]),
+    ],
+  ).toEqual(["corridoio"]);
+});
 
 it("removes an OEM flexible-tube choice when converting the duct to rigid", () => {
   const p = fixture();

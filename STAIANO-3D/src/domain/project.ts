@@ -94,7 +94,8 @@ export function createProject(
     airTerminals: [],
     projectSettings: {
       radiatorDeltaTK: 50,
-      defaultHeightM: 3,
+      defaultHeightM: 3.2,
+      defaultCeilingHeightM: 2.7,
       internalWallThicknessM: 0.1,
       externalWallThicknessM: 0.5,
       coefficientWm3,
@@ -190,6 +191,7 @@ export function recomputeProject(project: Project): Project {
       f.id,
       p.projectSettings.defaultHeightM,
       p.projectSettings.coefficientWm3,
+      p.projectSettings.defaultCeilingHeightM ?? null,
     ),
   );
   p.rooms = p.rooms.map((room) => {
@@ -577,6 +579,8 @@ export function addRectangle(
     );
   room.name = input.name.trim() || "Nuovo ambiente";
   room.heightM = input.height;
+  if (room.ceilingHeightM !== null && room.ceilingHeightM >= input.height)
+    room.ceilingHeightM = null;
   Object.assign(room, calculateRoomThermal(result, room));
   return result;
 }

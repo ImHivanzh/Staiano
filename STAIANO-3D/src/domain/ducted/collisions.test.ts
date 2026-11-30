@@ -25,12 +25,16 @@ import { bodies } from "./duct-bodies";
 
 function fixture() {
   const p = createProject();
-  return addRectangle(p, p.floors[0].id, {
+  const room = addRectangle(p, p.floors[0].id, {
     width: 12,
     length: 10,
     height: 4,
     name: "Locale",
   });
+  // I test qui sotto descrivono un locale senza controsoffitto: il predefinito
+  // del nuovo progetto (2,7 m) creerebbe una superficie in più.
+  room.rooms[0].ceilingHeightM = null;
+  return room;
 }
 const point = (x: number, y: number, elevationM = 2) => ({ x, y, elevationM });
 

@@ -2044,6 +2044,22 @@ export function ductRoute(
   return route.map((point) => ({ ...point }));
 }
 
+type RoutePlenum = Pick<
+  Project["plenums"][number],
+  "routeRoomIds" | "preferSameRoom" | "roomId"
+>;
+
+/** Stanze richieste da un corpo: selezione esplicita o vecchia "stessa stanza". */
+export function plenumRouteRooms(
+  plenum: RoutePlenum | null | undefined,
+): string[] {
+  return plenum?.routeRoomIds?.length
+    ? plenum.routeRoomIds
+    : plenum?.preferSameRoom && plenum.roomId
+      ? [plenum.roomId]
+      : [];
+}
+
 export function computeDuctRoute(
   project: Project,
   duct: Duct,
@@ -2053,23 +2069,22 @@ export function computeDuctRoute(
   const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
   if (!plenum) return [];
   const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
-  // Le stanze scelte sono opzionali: senza selezione il percorso resta quello
-  // automatico. Le stanze dei due estremi si aggiungono solo quando il vincolo
-  // è attivo, altrimenti il percorso verrebbe chiuso in una sola stanza.
-  const routeRoomIds = plenum.routeRoomIds?.length
-    ? [
-        ...new Set([
-          ...(plenum.roomId ? [plenum.roomId] : []),
-          ...plenum.routeRoomIds,
-          ...(terminal?.roomId ? [terminal.roomId] : []),
-        ]),
-      ]
-    : plenum.preferSameRoom && plenum.roomId
-      ? [
-          plenum.roomId,
-          ...(terminal?.roomId ? [terminal.roomId] : []),
-        ]
-      : undefined;
+  const restrictRooms = (body: RoutePlenum | null | undefined) =>
+    plenumRouteRooms(body);
+  // La restrizione impostata sul plenum macchina vale anche per i flessibili
+  // che partono dai plenum delle bocchette: il plenum della bocchetta è solo
+  // il raccordo di estremità, non il titolare della scelta.
+  const machineBody =
+    plenum.attachmentId && terminal
+      ? machinePlenum(project, duct.systemId, terminal.use)
+      : null;
+  const selectedRooms = [
+    ...new Set([
+      ...restrictRooms(plenum),
+      ...restrictRooms(machineBody),
+    ]),
+  ];
+  const routeRoomIds = selectedRooms.length ? selectedRooms : undefined;
   if (duct.terminalId && (!terminal || !terminalPlenum(project, terminal)))
     return [];
   if (
@@ -2539,6 +2554,20 @@ function proposedWaypoints(
   flexibleProductId?: string,
 ): RoutePoint[] | null {
   const body = terminalPlenum(project, terminal);
+  const source = machinePlenum(project, terminal.systemId!, terminal.use);
+  const restrict = (
+    plenum: RoutePlenum | null | undefined,
+  ) => plenumRouteRooms(plenum);
+  const selected = [...restrict(body), ...restrict(source)];
+  const routeRooms = selected.length
+    ? [
+        ...new Set([
+          ...(body?.roomId ? [body.roomId] : []),
+          terminal.roomId,
+          ...selected,
+        ]),
+      ]
+    : undefined;
   const route = flexibleConnectionRoute(
     project,
     terminal.systemId!,
@@ -2552,17 +2581,7 @@ function proposedWaypoints(
     undefined,
     true,
     false,
-    body?.routeRoomIds?.length
-      ? [
-          ...new Set([
-            ...(body.roomId ? [body.roomId] : []),
-            ...body.routeRoomIds,
-            terminal.roomId,
-          ]),
-        ]
-      : body?.preferSameRoom && body.roomId
-        ? [body.roomId, terminal.roomId]
-        : undefined,
+    routeRooms,
   );
   if (route.length > 1) return route.slice(1, -1);
   // Conserva un tracciato modificabile anche quando la proposta geometrica fallisce.

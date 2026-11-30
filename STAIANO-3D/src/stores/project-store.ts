@@ -2,6 +2,7 @@ import {
   removedMachineSides,
   syncAttachedPlenums,
 } from "@/domain/ducted/attached-plenums";
+import { optimizePlenumPortOrders } from "@/domain/ducted/auto-ports";
 import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
@@ -197,8 +198,18 @@ export const useProjectStore = create<State>((set, get) => ({
         syncCeilingTerminals(fn(structuredClone(state.project))),
         state.project,
       );
+      // Incroci fra flessibili: prova a spostare gli stacchi prima di salvare.
+      let optimized = changed;
+      try {
+        optimized = optimizePlenumPortOrders(changed);
+      } catch {
+        // L'ottimizzazione non deve impedire la modifica richiesta.
+      }
       // Macchina o plenum spostati: i percorsi a mano non valgono più.
-      const routed = clearManualRoutesForMovedMachines(state.project, changed);
+      const routed = clearManualRoutesForMovedMachines(
+        state.project,
+        optimized,
+      );
       const removedSides = removedMachineSides(routed, state.project);
       checkLockedObjects(state.project, routed);
       const next = refreshVrvBindings(
@@ -249,7 +260,15 @@ export const useProjectStore = create<State>((set, get) => ({
   repairRoutes() {
     const state = get();
     if (!state.project || state.readOnly) return;
-    const repaired = repairCollidingRoutes(state.project);
+    let repaired = repairCollidingRoutes(state.project);
+    try {
+      repaired = syncAttachedPlenums(
+        optimizePlenumPortOrders(repaired),
+        state.project,
+      );
+    } catch {
+      // Riparazione percorsi: l'ordine stacchi è un tentativo in più.
+    }
     if (repaired === state.project) return;
     set({
       project: { ...repaired, updatedAt: new Date().toISOString() },

@@ -135,6 +135,8 @@ describe("Importazione locale planimetrie", () => {
       origin: { x: 0, y: 0 },
     });
     const project = createProject();
+    project.projectSettings.defaultHeightM = 3;
+    project.projectSettings.defaultCeilingHeightM = undefined;
     const result = applyPlanImport(project, project.floors[0].id, imported);
     expect(result.rooms).toHaveLength(1);
     expect(result.rooms[0].netAreaM2).toBeCloseTo(4.2 * 3.8, 7);

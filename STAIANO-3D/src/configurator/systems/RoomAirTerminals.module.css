@@ -273,6 +273,19 @@
   font-weight: 500;
   opacity: 0.8;
 }
+.sizeNoise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--testo-tenue);
+}
+.sizeNoise select {
+  height: 32px;
+  min-width: 110px;
+}
 .sizeTable {
   max-width: 100%;
   overflow-x: auto;

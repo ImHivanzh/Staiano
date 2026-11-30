@@ -4,6 +4,7 @@ import { roomLabelPointAvoiding } from "@/domain/geometry/room-label";
 import { roomTone } from "@/domain/room-tone";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { DrywallLayer } from "./DrywallLayer";
+import { hasVisibleModal } from "@/configurator/visible-modal";
 import { useWaypointDelete } from "../useWaypointDelete";
 import {
   Fragment,
@@ -413,9 +414,7 @@ export function Editor2D({
         event.metaKey ||
         event.altKey ||
         event.isComposing ||
-        document.querySelector(
-          'dialog[open],[role="dialog"][aria-modal="true"]',
-        )
+        hasVisibleModal()
       )
         return;
       const element = event.target instanceof HTMLElement ? event.target : null;
@@ -805,6 +804,15 @@ export function Editor2D({
     return snapped;
   }
   function onDown(e: React.PointerEvent<SVGSVGElement>) {
+    // Dopo l'importazione planimetria il focus può restare su un campo nascosto:
+    // il Numpad + / − deve tornare al muro in traccia, non al campo.
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== exactInput.current &&
+      (active.matches("input,select,textarea") || active.isContentEditable)
+    )
+      active.blur();
     if (e.button === 1 || tool === "pan") {
       e.preventDefault();
       svg.current?.setPointerCapture(e.pointerId);

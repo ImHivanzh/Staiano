@@ -1,4 +1,8 @@
-import type { AirTerminalSolution } from "@/domain/air-terminals/size";
+import { useState } from "react";
+import {
+  acousticUpperBound,
+  type AirTerminalSolution,
+} from "@/domain/air-terminals/size";
 import styles from "./RoomAirTerminals.module.css";
 
 export function SizeButtons({
@@ -69,6 +73,25 @@ export function TerminalSolutionChoices({
             (other) => other.variant.id === item.variant.id,
           ) === index,
       );
+  // Il selettore del rumore ricalcola la portata nominale di TUTTE le taglie
+  // allo stesso dB, non solo della taglia scelta.
+  const noiseValues = [
+    ...new Set(
+      solutions
+        .map((item) => acousticUpperBound(item.operatingPoint))
+        .filter((value): value is number => value !== null),
+    ),
+  ].sort((a, b) => a - b);
+  const [noise, setNoise] = useState<number | null>(null);
+  const activeNoise =
+    noise ?? acousticUpperBound(value.operatingPoint) ?? noiseValues.at(-1) ?? null;
+  const atNoise = (variantId: string) =>
+    solutions.find(
+      (item) =>
+        item.variant.id === variantId &&
+        (activeNoise === null ||
+          acousticUpperBound(item.operatingPoint) === activeNoise),
+    );
   // Punti della taglia scelta divisi per apertura (EDSC-C: D0…D7), senza mescolare le portate.
   const openingGroups: { code: string; items: AirTerminalSolution[] }[] = [];
   for (const item of solutions) {
@@ -84,8 +107,9 @@ export function TerminalSolutionChoices({
     choices.every((item) => item.variant.widthMm && item.variant.heightMm) &&
     choices.some((item) => item.variant.widthMm !== item.variant.heightMm);
   const button = (item: AirTerminalSolution) => {
+    const shown = linear ? item : (atNoise(item.variant.id) ?? item);
     const text = linear
-      ? `${item.variant.slotCount ?? 1} ${(item.variant.slotCount ?? 1) === 1 ? "feritoia" : "feritoie"} · ${item.variant.slotWidthMm ?? "—"} mm · ${item.operatingPoint.airflowPerMeterM3h} m³/h per metro · ${item.operatingPoint.noiseLabel} dB(A)`
+      ? `${shown.variant.slotCount ?? 1} ${(shown.variant.slotCount ?? 1) === 1 ? "feritoia" : "feritoie"} · ${shown.variant.slotWidthMm ?? "—"} mm · ${shown.operatingPoint.airflowPerMeterM3h} m³/h per metro · ${shown.operatingPoint.noiseLabel} dB(A)`
       : item.variant.nominalDiameterMm || circular
         ? `Ø ${item.variant.nominalDiameterMm ?? item.variant.widthMm ?? item.variant.heightMm ?? "—"} mm`
         : item.variant.widthMm && item.variant.heightMm
@@ -102,17 +126,17 @@ export function TerminalSolutionChoices({
         type="button"
         aria-label={
           rectangular
-            ? `${text} · ${item.operatingPoint.airflowM3h} m³/h`
+            ? `${text} · ${shown.operatingPoint.airflowM3h} m³/h`
             : text
         }
         aria-pressed={selected}
         data-recommended={advised ? "true" : undefined}
-        onClick={() => onChange(solutions.indexOf(item))}
+        onClick={() => onChange(solutions.indexOf(linear ? item : shown))}
       >
         {text}
         {rectangular && (
           <small className={styles.sizeFlow}>
-            {item.operatingPoint.airflowM3h} m³/h
+            {shown.operatingPoint.airflowM3h} m³/h
           </small>
         )}
         {advised && <span className={styles.sizeBadge}>Consigliata</span>}
@@ -167,11 +191,28 @@ export function TerminalSolutionChoices({
       role="group"
       aria-label="Soluzione terminale"
     >
+      {!linear && noiseValues.length > 1 && (
+        <label className={styles.sizeNoise}>
+          <span>Rumore massimo</span>
+          <select
+            aria-label="Rumore massimo della lista taglie"
+            value={activeNoise ?? ""}
+            onChange={(event) => setNoise(Number(event.target.value))}
+          >
+            {noiseValues.map((value) => (
+              <option key={value} value={value}>
+                {value} dB(A)
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {rectangular ? (
         <div className={styles.sizeTable}>
           <table>
             <caption>
               Taglie nominali · larghezza × altezza (mm) · portata (m³/h)
+              {activeNoise !== null ? ` a ${activeNoise} dB(A)` : ""}
             </caption>
             <thead>
               <tr>
@@ -193,7 +234,10 @@ export function TerminalSolutionChoices({
                         choice.variant.widthMm === width &&
                         choice.variant.heightMm === height,
                     );
-                    return <td key={width}>{item ? button(item) : "—"}</td>;
+                    const shown = item && atNoise(item.variant.id);
+                    return (
+                      <td key={width}>{shown ? button(shown) : "—"}</td>
+                    );
                   })}
                 </tr>
               ))}

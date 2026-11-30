@@ -640,6 +640,7 @@ export const projectSchema = z
     projectSettings: z.object({
       radiatorDeltaTK: finite.min(1).max(100),
       defaultHeightM: finite.positive().max(30),
+      defaultCeilingHeightM: finite.positive().max(30).optional(),
       internalWallThicknessM: finite.min(0.01).max(2),
       externalWallThicknessM: finite.min(0.01).max(2).default(0.5),
       coefficientWm3: finite.positive().default(37),

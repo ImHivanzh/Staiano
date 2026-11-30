@@ -184,6 +184,7 @@ export function reconcileRooms(
   floorId: string,
   defaultHeightM: number,
   coefficientWm3: number = THERMAL_COEFFICIENT_W_M3,
+  defaultCeilingHeightM: number | null = null,
 ): Room[] {
   const used = new Set<string>();
   return detectRoomFaces(walls.filter((w) => w.floorId === floorId)).map(
@@ -223,7 +224,10 @@ export function reconcileRooms(
             room.floorId === floorId && pointInPolygon(center, room.polygon),
         );
       const netAreaM2 = area(face.polygon),
-        heightM = parent?.heightM ?? defaultHeightM;
+        heightM = parent?.heightM ?? defaultHeightM,
+        inheritedCeilingM = parent
+          ? parent.ceilingHeightM
+          : defaultCeilingHeightM;
       return {
         id: old?.id ?? crypto.randomUUID(),
         floorId,
@@ -237,7 +241,10 @@ export function reconcileRooms(
         perimeterM: perimeter(face.polygon),
         centroid: center,
         heightM,
-        ceilingHeightM: parent?.ceilingHeightM ?? null,
+        ceilingHeightM:
+          inheritedCeilingM !== null && inheritedCeilingM < heightM
+            ? inheritedCeilingM
+            : null,
         ceilingBands: parent?.ceilingBands?.filter((band) =>
           face.wallIds.includes(band.wallId),
         ),

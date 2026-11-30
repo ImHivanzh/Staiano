@@ -117,6 +117,7 @@ import type { Project } from "@/schemas/project";
 import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { checkHelp, genericHelp } from "@/domain/check-help";
 import { withExportChecks } from "@/domain/project-commands";
+import { hasVisibleModal } from "@/configurator/visible-modal";
 import { LengthInput } from "./LengthInput";
 import { ProjectSharing } from "./ProjectSharing";
 
@@ -506,14 +507,7 @@ export function Configurator() {
       )
         return;
       const store = useProjectStore.getState();
-      if (
-        e.altKey ||
-        (e.key !== "Escape" &&
-          document.querySelector(
-            'dialog[open],[role="dialog"][aria-modal="true"]',
-          ))
-      )
-        return;
+      if (e.altKey || (e.key !== "Escape" && hasVisibleModal())) return;
       if (e.key === " " && !e.ctrlKey && !e.metaKey) {
         if (
           e.target instanceof Element &&
@@ -1156,11 +1150,20 @@ export function Configurator() {
     );
   const propertySelection = p ? selectionWithProperties(p, s.selection) : [];
   const inspectorAvailable = propertySelection.length > 0 && !ductedSelection;
+  const pillarSelected = !!p?.pillars?.some((pillar) =>
+    s.selection.some((item) => item.id === pillar.id),
+  );
+  useEffect(() => {
+    // Falsa trave/pilastro: il clic apre subito la scheda dove si cambia lo
+    // spessore, anche dalla vista 3D.
+    if (pillarSelected) setInspectorOpen(true);
+  }, [pillarSelected]);
   const closeFlexible = () => {
     setFlexibleOpen(false);
     s.select(null);
   };
-  const showInspector = inspectorOpen && s.view !== "3d" && inspectorAvailable;
+  const showInspector =
+    inspectorOpen && (s.view !== "3d" || pillarSelected) && inspectorAvailable;
   const ActiveDrawingIcon =
     tools.find((tool) => tool.id === s.tool && tool.id !== "select")?.icon ??
     PencilSimple;

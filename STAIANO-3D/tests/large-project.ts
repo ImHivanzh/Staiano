@@ -30,6 +30,15 @@ export function largeProjectFixture() {
     );
   }
   p = recomputeProject({ ...p, walls });
+  p = {
+    ...p,
+    rooms: p.rooms.map((room) => ({
+      ...room,
+      heightM: 3,
+      ceilingHeightM: null,
+    })),
+  };
+  p = recomputeProject(p);
   p.rooms = p.rooms.map((room, i) => ({ ...room, name: `Ambiente ${i + 1}` }));
   const variants = radiatorProducts.filter(
     (v) => v.manufacturer === "Global" && v.family === "VIP",
