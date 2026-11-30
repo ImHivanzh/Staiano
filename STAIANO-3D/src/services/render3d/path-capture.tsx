@@ -7,12 +7,21 @@ import { encodeJpeg, flipRows } from "./jpeg";
 import { withPathScene } from "./path-scene";
 import { createDenoiseQuad } from "./photo-denoise";
 import { patchPathCompile } from "./path-compile";
+import {
+  flipFloatRows,
+  oidnAvailable,
+  oidnTexture,
+  startOidnDenoise,
+} from "./photo-oidn";
 
 /**
  * Path tracer progressivo (three-gpu-pathtracer) come motore alternativo del
  * dossier: illuminazione globale, ombre morbide e riflessi veri. Il pacchetto è
- * importato solo quando serve: la vista 3D resta sul raster. La cattura passa
- * dallo stesso denoise della vista F4: senza, 96 campioni restavano graniglia.
+ * importato solo quando serve: la vista 3D resta sul raster.
+ *
+ * La cattura usa lo stesso OIDN della vista F4: a 96 campioni il solo filtro
+ * bilaterale lasciava puntini nelle ombre. Se WebGPU manca si torna al filtro
+ * bilaterale, come prima.
  */
 type Tracer = {
   samples: number;
@@ -21,7 +30,10 @@ type Tracer = {
   renderDelay: number;
   fadeDuration: number;
   minSamples: number;
-  target: { texture: THREE.Texture };
+  target: THREE.WebGLRenderTarget;
+  bounces: number;
+  transmissiveBounces: number;
+  filterGlossyFactor: number;
   dispose: () => void;
   renderToCanvas: boolean;
 };
@@ -43,6 +55,7 @@ export function PathCapture({
   const tracer = useRef<Tracer | null>(null);
   const quad = useRef<ReturnType<typeof createDenoiseQuad> | null>(null);
   const capture = useRef<THREE.WebGLRenderTarget | null>(null);
+  const oidnAbort = useRef<(() => void) | null>(null);
   const buildStarted = useRef(false);
   const completed = useRef(false);
   const disposed = useRef(false);
@@ -58,6 +71,8 @@ export function PathCapture({
   useEffect(
     () => () => {
       disposed.current = true;
+      oidnAbort.current?.();
+      oidnAbort.current = null;
       capture.current?.dispose();
       capture.current = null;
       quad.current?.dispose();
@@ -67,6 +82,100 @@ export function PathCapture({
     },
     [],
   );
+
+  /** Denoise/tonemap in un target LDR, poi JPEG. `filter` sceglie il bilaterale. */
+  const renderAndEncode = (
+    texture: THREE.Texture,
+    sourceWidth: number,
+    sourceHeight: number,
+    filter: boolean,
+  ) => {
+    if (disposed.current) return;
+    const width = gl.domElement.width;
+    const height = gl.domElement.height;
+    if (!quad.current) quad.current = createDenoiseQuad();
+    if (
+      !capture.current ||
+      capture.current.width !== width ||
+      capture.current.height !== height
+    ) {
+      capture.current?.dispose();
+      capture.current = new THREE.WebGLRenderTarget(width, height, {
+        depthBuffer: false,
+      });
+    }
+    const material = quad.current.material as THREE.ShaderMaterial;
+    material.uniforms.map.value = texture;
+    material.uniforms.uInputLdr.value = 0;
+    material.uniforms.uFilter.value = filter ? 1 : 0;
+    material.uniforms.invResolution.value.set(
+      1 / Math.max(1, sourceWidth),
+      1 / Math.max(1, sourceHeight),
+    );
+    gl.setRenderTarget(capture.current);
+    gl.clear();
+    quad.current.render(gl);
+    gl.setRenderTarget(null);
+    const pixels = new Uint8Array(width * height * 4);
+    gl.readRenderTargetPixels(capture.current, 0, 0, width, height, pixels);
+    const flipped = flipRows(pixels, width, height);
+    for (let index = 3; index < flipped.length; index += 4)
+      flipped[index] = 255;
+    void encodeJpeg(flipped, width, height).then(
+      (bytes) => onCapture(bytes, width, height),
+      (error: unknown) =>
+        onError(
+          error instanceof Error
+            ? error
+            : new Error("Cattura path tracing non riuscita."),
+        ),
+    );
+  };
+
+  /** OIDN sul target HDR; se non c'è (o fallisce) resta il bilaterale. */
+  const captureCompleted = (active: Tracer) => {
+    const target = active.target;
+    const width = target.width;
+    const height = target.height;
+    const smart = () => renderAndEncode(target.texture, width, height, true);
+    if (!oidnAvailable()) {
+      smart();
+      return;
+    }
+    const raw = new Float32Array(width * height * 4);
+    try {
+      gl.readRenderTargetPixels(target, 0, 0, width, height, raw);
+    } catch {
+      smart();
+      return;
+    }
+    const job = startOidnDenoise(
+      flipFloatRows(raw, width, height),
+      width,
+      height,
+    );
+    oidnAbort.current = job.abort;
+    void job.promise
+      .then((output) => {
+        if (disposed.current) return;
+        if (!output) {
+          smart();
+          return;
+        }
+        const texture = oidnTexture(
+          flipFloatRows(output, width, height),
+          width,
+          height,
+        );
+        renderAndEncode(texture, width, height, false);
+        texture.dispose();
+      })
+      .catch((error: unknown) => {
+        console.warn("Denoise OIDN del dossier non riuscito:", error);
+        if (!disposed.current) smart();
+      });
+  };
+
   useFrame(() => {
     if (completed.current || !ready) return;
     frame.current++;
@@ -81,6 +190,10 @@ export function PathCapture({
           instance.renderDelay = 0;
           instance.fadeDuration = 0;
           instance.minSamples = 1;
+          // Stessi parametri della vista F4.
+          instance.bounces = 10;
+          instance.transmissiveBounces = 1;
+          instance.filterGlossyFactor = 1;
           withPathScene(scene, () => instance.setScene(scene, camera));
           if (disposed.current) {
             instance.dispose();
@@ -105,47 +218,7 @@ export function PathCapture({
     if (active.samples < samples) return;
     completed.current = true;
     try {
-      const width = gl.domElement.width;
-      const height = gl.domElement.height;
-      if (!quad.current) quad.current = createDenoiseQuad();
-      if (
-        !capture.current ||
-        capture.current.width !== width ||
-        capture.current.height !== height
-      ) {
-        capture.current?.dispose();
-        capture.current = new THREE.WebGLRenderTarget(width, height, {
-          depthBuffer: false,
-        });
-      }
-      // Il denoise disegna nel render target: readPixels deve leggere quello,
-      // non il canvas, e i tap stanno sul passo texel della texture tracciata.
-      const texture = active.target.texture;
-      const image = texture.image as { width?: number; height?: number } | null;
-      const material = quad.current.material as THREE.ShaderMaterial;
-      material.uniforms.map.value = texture;
-      material.uniforms.invResolution.value.set(
-        1 / (image?.width || width),
-        1 / (image?.height || height),
-      );
-      gl.setRenderTarget(capture.current);
-      gl.clear();
-      quad.current.render(gl);
-      gl.setRenderTarget(null);
-      const pixels = new Uint8Array(width * height * 4);
-      gl.readRenderTargetPixels(capture.current, 0, 0, width, height, pixels);
-      const flipped = flipRows(pixels, width, height);
-      for (let index = 3; index < flipped.length; index += 4)
-        flipped[index] = 255;
-      void encodeJpeg(flipped, width, height).then(
-        (bytes) => onCapture(bytes, width, height),
-        (error: unknown) =>
-          onError(
-            error instanceof Error
-              ? error
-              : new Error("Cattura path tracing non riuscita."),
-          ),
-      );
+      captureCompleted(active);
     } catch (error) {
       gl.setRenderTarget(null);
       onError(

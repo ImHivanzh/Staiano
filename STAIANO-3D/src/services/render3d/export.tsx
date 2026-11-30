@@ -414,6 +414,7 @@ function PanoramaScene({
           shadowMapSize={4096}
           dome={!pathMode}
           stage={room ? "studio" : "site"}
+          interiorLights={false}
         />
         <ArchitectureMeshes
           walls={walls}
