@@ -11,6 +11,7 @@ import {
 } from "../air-terminals/commercial-bom";
 import {
   TRAPEZOIDAL_PLENUM_MM,
+  isTrapezoidalPlenumFamily,
   trapezoidalNeckMm,
   usesTrapezoidalDrawing,
 } from "../air-terminals/trapezoidal-plenum";
@@ -904,6 +905,9 @@ export function syncAttachedPlenums(
         JSON.stringify(plenum.connectionPositions) ||
       old.connectionPosition !== plenum.connectionPosition ||
       old.connectionMirrored !== plenum.connectionMirrored ||
+      // Cambiare forma sposta la faccia degli stacchi (trapezio a parete),
+      // anche se il lato salvato resta lo stesso.
+      old.shape !== plenum.shape ||
       // Un giro di 180° sposta i collari sulla faccia opposta anche a parità
       // di lato: il percorso manuale ripartirebbe dal collare sbagliato.
       old.rotationOffset !== plenum.rotationOffset ||
@@ -1073,12 +1077,21 @@ export function plenumConnectionSide(
   );
   // La scelta dell'operatore è un lato diverso da quello di scheda: solo quella
   // blocca i ripieghi (es. stacco superiore senza spazio sotto il solaio).
-  const catalogueSide = terminal
-    ? (
-        resolveTerminalAccessorySpecification(terminal)?.plenum ??
-        defaultTerminalPlenumSpecification(terminal)
-      )?.connectionPosition
+  const spec = terminal
+    ? (resolveTerminalAccessorySpecification(terminal)?.plenum ??
+      defaultTerminalPlenumSpecification(terminal))
     : undefined;
+  const catalogueSide = spec?.connectionPosition;
+  // Il trapezio a parete ha il corpo con la faccia larga dietro e lo scalino in
+  // basso: gli stacchi escono dietro, non sopra. La scatola dritta resta con lo
+  // stacco alto di catalogo.
+  const trapezoidalWall =
+    !!terminal &&
+    terminal.mounting !== "ceiling" &&
+    plenum.shape === "trapezoidal" &&
+    isTrapezoidalPlenumFamily(terminal.family) &&
+    plenum.depthMm === TRAPEZOIDAL_PLENUM_MM.heightMm &&
+    plenum.heightMm === TRAPEZOIDAL_PLENUM_MM.wideMm;
   const stored =
     plenum.connectionPosition ?? plenum.connectionPositions?.at(0) ?? undefined;
   // Ogni famiglia Ecoclima pubblica solo alcune facce per il proprio plenum
@@ -1127,9 +1140,11 @@ export function plenumConnectionSide(
     side = normalizedSide("lateral", "rear");
   else
     side = normalizedSide(
-      (wall && position === "lateral" ? "upper" : position) as Parameters<
-        typeof normalizedSide
-      >[0],
+      (wall && position === "lateral"
+        ? trapezoidalWall
+          ? "rear"
+          : "upper"
+        : position) as Parameters<typeof normalizedSide>[0],
       terminal ? "rear" : "right",
     );
   // Faccia lunga opposta: stessa linea d'asse, altro lato del corpo.

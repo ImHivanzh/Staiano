@@ -289,15 +289,21 @@ export function Editor2D({
     : (configuration?.floorId ?? savedFloorId);
   const ductCollisions = useMemo(
     () =>
-      editingFlexible && project
+      editingFlexible && project && !busy?.immediate
         ? findDuctCollisions(project, ductScenePaths(project, activeFloorId))
         : new Map(),
-    [editingFlexible, project, activeFloorId],
+    [editingFlexible, project, activeFloorId, busy?.immediate],
   );
-  const ductLines = useMemo<Map<string, DuctLine>>(
-    () => (project ? ductPolylines(project) : new Map()),
-    [project],
-  );
+  // Durante il ricalcolo fuori thread restano le polilinee precedenti: rifare
+  // i percorsi per disegnare lo skeleton bloccherebbe la pagina per secondi.
+  const ductLinesCache = useRef<Map<string, DuctLine>>(new Map());
+  const ductLines = useMemo<Map<string, DuctLine>>(() => {
+    if (!project) return new Map();
+    if (busy?.immediate) return ductLinesCache.current;
+    const next = ductPolylines(project);
+    ductLinesCache.current = next;
+    return next;
+  }, [project, busy?.immediate]);
   const tool =
     placement || (configuration && !configuration.allowDrawing)
       ? "select"
@@ -1221,7 +1227,7 @@ export function Editor2D({
     [project],
   );
   const selectedDuctRoute =
-    editingFlexible && selectedDuct && project
+    editingFlexible && selectedDuct && project && !busy?.immediate
       ? ductRoute(project, selectedDuct)
       : [];
   const ductWarning =

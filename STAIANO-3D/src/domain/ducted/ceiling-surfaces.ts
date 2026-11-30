@@ -3,6 +3,8 @@ import type { Point, Project } from "@/schemas/project";
 import { ceilingBandPolygon } from "../geometry/ceilings";
 import { ceilingShellPositions } from "../geometry/ceiling-shell";
 import { roomNetPolygon } from "../geometry/drywall";
+import { isHollowBeam, pillarFootprint } from "../geometry/pillars";
+import { pointInPolygon, signedArea } from "../geometry/primitives";
 import { segmentDistance } from "./duct-bodies";
 
 export type CeilingSurface = {
@@ -19,6 +21,11 @@ export function ceilingSurfaces(
   floorId: string,
 ): CeilingSurface[] {
   const result: CeilingSurface[] = [];
+  // La falsa trave cava è un blocco di cartongesso collegato al vuoto: il
+  // controsoffitto non la attraversa, così il flessibile entra e scende.
+  const openings = (project.pillars ?? [])
+    .filter((pillar) => pillar.floorId === floorId && isHollowBeam(pillar))
+    .map(pillarFootprint);
   const add = (deviceId: string, label: string, positions: number[]) => {
     const triangles: CeilingSurface["triangles"] = [];
     for (let i = 0; i < positions.length; i += 9) {
@@ -38,13 +45,30 @@ export function ceilingSurfaces(
     for (const facet of triangles) bounds.union(facet.bounds);
     result.push({ deviceId, floorId, label, bounds, triangles });
   };
-  const flat = (polygon: Point[], height: number) =>
-    ShapeUtils.triangulateShape(
-      polygon.map((p) => new Vector2(p.x, p.y)),
-      [],
-    ).flatMap((face) =>
-      face.flatMap((index) => [polygon[index].x, height, polygon[index].y]),
+  const flat = (polygon: Point[], height: number, withOpenings = false) => {
+    const contour = polygon.map((p) => new Vector2(p.x, p.y));
+    // La falsa trave interrompe il controsoffitto: il suo ingombro è un foro.
+    // Solo i fori interamente dentro la stanza: quelli sul bordo non si chiudono.
+    const holes = withOpenings
+      ? openings
+          .filter((hole) => hole.every((corner) => pointInPolygon(corner, polygon)))
+          .map((hole) => {
+            const points = hole.map((p) => new Vector2(p.x, p.y));
+            return signedArea(hole) * signedArea(polygon) > 0
+              ? points.reverse()
+              : points;
+          })
+      : [];
+    return ShapeUtils.triangulateShape(contour, holes).flatMap((face) =>
+      face.flatMap((index) => {
+        const point =
+          index < polygon.length
+            ? polygon[index]
+            : holes.flatMap((hole) => hole)[index - polygon.length];
+        return [point.x, height, point.y];
+      }),
     );
+  };
   for (const room of project.rooms.filter((room) => room.floorId === floorId)) {
     add(
       `roof:${room.id}`,
@@ -55,7 +79,7 @@ export function ceilingSurfaces(
       add(
         `ceiling:${room.id}`,
         `controsoffitto ${room.name}`,
-        flat(roomNetPolygon(project, room), room.ceilingHeightM),
+        flat(roomNetPolygon(project, room), room.ceilingHeightM, true),
       );
     for (const band of room.ceilingBands ?? [])
       add(

@@ -315,7 +315,7 @@ export type Plenum = z.infer<typeof plenumSchema>;
  * `drywall`: finto pilastro cavo con pannelli perimetrali da 12,5 mm e interno
  * vuoto attraversabile dai flessibili; `heightMm` è l'altezza da terra.
  * `beam` + `hollow`: falsa trave cava in cartongesso, stessi pannelli ma con
- * il fondo chiuso e le testate aperte.
+ * il fondo aperto e le testate aperte.
  */
 export const pillarSchema = z.object({
   id,

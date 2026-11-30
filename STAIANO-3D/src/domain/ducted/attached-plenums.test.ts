@@ -958,6 +958,29 @@ it("con Forma = Trapezoidale il corpo si sposta verso il lato largo", () => {
   }
 });
 
+it("trapezoidale EDLH a parete: gli stacchi escono dietro, non sopra", () => {
+  const base = fixture("wall");
+  const p = {
+    ...base,
+    plenums: base.plenums.map((pl) => ({
+      ...pl,
+      status: "manual" as const,
+      shape: "trapezoidal" as const,
+      model: "EPI-EDL",
+      widthMm: 1000,
+      heightMm: TRAPEZOIDAL_PLENUM_MM.wideMm,
+      depthMm: TRAPEZOIDAL_PLENUM_MM.heightMm,
+      portCount: 1,
+      portDiameterMm: 145,
+    })),
+  };
+  const synced = syncAttachedPlenums(p, p);
+  const plenum = synced.plenums[0];
+  expect(plenum.depthMm).toBe(TRAPEZOIDAL_PLENUM_MM.heightMm);
+  expect(plenum.heightMm).toBe(TRAPEZOIDAL_PLENUM_MM.wideMm);
+  expect(plenumConnectionSide(synced, plenum)).toBe("rear");
+});
+
 it("una bocchetta a parete mantiene il plenum dietro il muro", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });

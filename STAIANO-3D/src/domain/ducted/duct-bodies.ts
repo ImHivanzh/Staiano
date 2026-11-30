@@ -198,7 +198,7 @@ export function bodies(
       const panels = isHollowBeam(p)
         ? beamCasingPanels(p, low, high)
         : casingPanels(p);
-      if (panels.length)
+      if (panels.length) {
         for (const panel of panels)
           add(
             p.id,
@@ -213,7 +213,14 @@ export function bodies(
             panel.highM ?? high,
             label,
           );
-      else full();
+        // Bocchette e plenum serviti dall'interno della falsa trave: il
+        // flessibile può attraversare i pannelli solo per raggiungerli.
+        if (isHollowBeam(p)) {
+          const recessed = beamRecessedIds(project, p);
+          for (let index = before; index < result.length; index++)
+            result[index].recessedIds = recessed;
+        }
+      } else full();
     } else {
       full();
       if (result.length > before && isBeam(p))

@@ -158,11 +158,9 @@ it("il flessibile attraversa il cavo della falsa trave ma non i suoi pannelli", 
   // Un fianco sì: il flessibile attraversa il pannello laterale.
   const side = hose(p, "side", [point(6, 4.5, 2.45), point(6, 5.5, 2.45)]);
   expect(findDuctCollisions(p, [side]).get(side.id)?.withIds).toContain("hollow");
-  // Anche il fondo: chiude solo i primi 12,5 mm della trave.
-  const bottom = hose(p, "bottom", [point(5.6, 5, 2.2), point(6.4, 5, 2.35)]);
-  expect(findDuctCollisions(p, [bottom]).get(bottom.id)?.withIds).toContain(
-    "hollow",
-  );
+  // Il fondo è aperto: da sotto si passa, senza toccare la trave.
+  const below = hose(p, "below", [point(5.6, 5, 2.2), point(6.4, 5, 2.35)]);
+  expect(findDuctCollisions(p, [below]).size).toBe(0);
 });
 
 it("keeps an unobstructed hose clear and checks its full radius against a thin rotated pillar", () => {

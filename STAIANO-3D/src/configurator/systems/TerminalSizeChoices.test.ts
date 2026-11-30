@@ -3,11 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { AirTerminalSolution } from "@/domain/air-terminals/size";
 import { TerminalSolutionChoices } from "./TerminalSizeChoices";
+import { defaultTerminalNoise, terminalNoiseLevels } from "./TerminalSizeChoices";
 
 const operatingPoints: object[] = [];
 const variant = { id: "edsc-c-100", nominalDiameterMm: 100, operatingPoints };
 const solution = (settingCode: string, noiseLabel: string, airflowM3h: number) => {
-  const operatingPoint = { settingCode, noiseLabel, airflowM3h };
+  const operatingPoint = {
+    settingCode,
+    noiseLabel,
+    noiseDbA: Number(noiseLabel),
+    airflowM3h,
+  };
   operatingPoints.push(operatingPoint);
   return { variant, operatingPoint } as unknown as AirTerminalSolution;
 };
@@ -52,4 +58,11 @@ it("il punto scelto resta visibile anche se non è D0", () => {
   const html = render(solutions[2]);
   expect(html).toContain('aria-label="Apertura D3"');
   expect(html).not.toContain("<summary>Altre aperture</summary>");
+});
+
+it("il rumore predefinito è il minimo fra 32 e 39 dB(A)", () => {
+  expect(terminalNoiseLevels(solutions)).toEqual([30, 35]);
+  expect(defaultTerminalNoise([20, 22, 32, 37])).toBe(32);
+  expect(defaultTerminalNoise([20, 22])).toBe(20);
+  expect(defaultTerminalNoise([])).toBeNull();
 });

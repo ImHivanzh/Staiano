@@ -319,7 +319,7 @@ describe("falsa trave cava in cartongesso", () => {
     );
   });
 
-  it("ha tre pannelli: fianchi a tutta altezza, fondo sottile, centro libero", () => {
+  it("ha due pannelli: fianchi a tutta altezza, fondo aperto, centro libero", () => {
     const start = base();
     const p = addPillar(start, start.floors[0].id, {
       kind: "beam",
@@ -333,7 +333,7 @@ describe("falsa trave cava in cartongesso", () => {
     const beam = p.pillars![0];
     const [low, high] = pillarSpanM(p, beam);
     const panels = beamCasingPanels(beam, low, high);
-    expect(panels).toHaveLength(3);
+    expect(panels).toHaveLength(2);
     // Il centro del cavo, a mezza altezza, non è coperto da nessun pannello.
     const mid = (low + high) / 2;
     expect(
@@ -345,11 +345,8 @@ describe("falsa trave cava in cartongesso", () => {
           (panel.highM ?? high) >= mid,
       ),
     ).toBe(false);
-    // Il fondo chiude solo i primi 12,5 mm: da lì in su si passa.
-    const bottom = panels.find((panel) => panel.depthM > 0.02)!;
-    expect(bottom).toBeDefined();
-    expect(bottom.lowM).toBeCloseTo(low);
-    expect(bottom.highM).toBeCloseTo(low + 0.0125);
+    // Nessun pannello orizzontale: il fondo è aperto.
+    expect(panels.some((panel) => panel.depthM > 0.02)).toBe(false);
   });
 
   it("rifiuta sezioni o altezze sotto i 25 mm, accetta una trave normale", () => {

@@ -50,6 +50,22 @@ export function SizeButtons({
 const openingLabel = (code: string) =>
   /^D\d$/.test(code) ? `Apertura ${code}` : code;
 
+/** Livelli di rumore presenti fra le soluzioni, dal più silenzioso. */
+export function terminalNoiseLevels(solutions: AirTerminalSolution[]): number[] {
+  return [
+    ...new Set(
+      solutions
+        .map((item) => acousticUpperBound(item.operatingPoint))
+        .filter((value): value is number => value !== null),
+    ),
+  ].sort((a, b) => a - b);
+}
+
+/** Predefinito: il più silenzioso fra 32 e 39 dB(A), altrimenti il minimo. */
+export function defaultTerminalNoise(levels: number[]): number | null {
+  return levels.find((value) => value >= 32 && value <= 39) ?? levels[0] ?? null;
+}
+
 export function TerminalSolutionChoices({
   solutions,
   value,
@@ -57,6 +73,8 @@ export function TerminalSolutionChoices({
   recommended,
   linear,
   circular = false,
+  noise,
+  onNoiseChange,
 }: {
   solutions: AirTerminalSolution[];
   value: AirTerminalSolution;
@@ -64,27 +82,32 @@ export function TerminalSolutionChoices({
   recommended?: AirTerminalSolution;
   linear: boolean;
   circular?: boolean;
+  /** Rumore scelto dal pannello: i consigli e le misure seguono questo valore. */
+  noise?: number | null;
+  onNoiseChange?: (value: number) => void;
 }) {
+  const noiseValues = terminalNoiseLevels(solutions);
+  const [ownNoise, setOwnNoise] = useState<number | null>(null);
+  const requestedNoise = noise === undefined ? ownNoise : noise;
+  const activeNoise =
+    requestedNoise !== null && noiseValues.includes(requestedNoise)
+      ? requestedNoise
+      : defaultTerminalNoise(noiseValues);
+  const setNoise = onNoiseChange ?? setOwnNoise;
+  // A parità di rumore restano le taglie disponibili a quel livello.
   const choices = linear
-    ? solutions
+    ? solutions.filter(
+        (item) =>
+          activeNoise === null ||
+          acousticUpperBound(item.operatingPoint) === activeNoise ||
+          item === value,
+      )
     : solutions.filter(
         (item, index) =>
           solutions.findIndex(
             (other) => other.variant.id === item.variant.id,
           ) === index,
       );
-  // Il selettore del rumore ricalcola la portata nominale di TUTTE le taglie
-  // allo stesso dB, non solo della taglia scelta.
-  const noiseValues = [
-    ...new Set(
-      solutions
-        .map((item) => acousticUpperBound(item.operatingPoint))
-        .filter((value): value is number => value !== null),
-    ),
-  ].sort((a, b) => a - b);
-  const [noise, setNoise] = useState<number | null>(null);
-  const activeNoise =
-    noise ?? acousticUpperBound(value.operatingPoint) ?? noiseValues.at(-1) ?? null;
   const atNoise = (variantId: string) =>
     solutions.find(
       (item) =>
@@ -191,7 +214,7 @@ export function TerminalSolutionChoices({
       role="group"
       aria-label="Soluzione terminale"
     >
-      {!linear && noiseValues.length > 1 && (
+      {noise === undefined && noiseValues.length > 1 && (
         <label className={styles.sizeNoise}>
           <span>Rumore massimo</span>
           <select

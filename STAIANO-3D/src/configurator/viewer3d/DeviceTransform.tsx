@@ -33,10 +33,11 @@ export function DeviceTransform({
   onPreview: (p: Project | null) => void;
   onGuide: (s: string) => void;
 }) {
-  const { snap, commit, setError } = useProjectStore(
+  const { snap, commit, commitRoutes, setError } = useProjectStore(
     useShallow((state) => ({
       snap: state.snap,
       commit: state.commit,
+      commitRoutes: state.commitRoutes,
       setError: state.setError,
     })),
   );
@@ -246,7 +247,8 @@ export function DeviceTransform({
           if (!dragging.current) return;
           dragging.current = false;
           try {
-            commit(apply);
+            if (mode === "rotate") commitRoutes(apply);
+            else commit(apply);
           } catch (error) {
             setError(
               error instanceof Error

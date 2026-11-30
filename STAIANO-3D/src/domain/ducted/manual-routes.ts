@@ -43,6 +43,7 @@ export function clearManualRoutesForMovedMachines(
       (moved(plenum.position, previous.position) ||
         Math.abs(plenum.rotation - previous.rotation) > 1e-6 ||
         plenum.elevationM !== previous.elevationM ||
+        plenum.shape !== previous.shape ||
         plenum.portCount !== previous.portCount ||
         plenum.portDiameterMm !== previous.portDiameterMm ||
         plenum.connectionMirrored !== previous.connectionMirrored ||

@@ -74,6 +74,8 @@ type State = {
   /** Apertura da archivio: il progetto salvato è già ricalcolato, niente refresh. */
   loadStored(p: Project): void;
   commit(fn: (p: Project) => Project): void;
+  /** Rotazione che invalida i percorsi: skeleton subito e calcolo fuori thread. */
+  commitRoutes(fn: (p: Project) => Project): void;
   /** Ripara i flessibili in collisione senza passare dall'undo: è una correzione automatica. */
   repairRoutes(): void;
   /** Percorsi calcolati fuori thread: il dato cambia, l'undo no. */
@@ -238,6 +240,18 @@ export const useProjectStore = create<State>((set, get) => ({
           ...valid.hvacSystems.flatMap((system) => system.indoorUnits),
         ].map((e) => e.id),
       );
+      // Rotazioni e spostamenti riaprono i percorsi: lo skeleton nasce con la
+      // nuova geometria, così il disegno non ricalcola i tubi sul thread della
+      // pagina mentre l'operatore può ruotare di nuovo.
+      const previousDucts = new Map(
+        (state.project.ducts ?? []).map((duct) => [duct.id, duct] as const),
+      );
+      const routesReset = (valid.ducts ?? []).some((duct) => {
+        if (duct.kind !== "flexible" || duct.routing === "manual" || duct.locked)
+          return false;
+        const before = previousDucts.get(duct.id);
+        return !before || before.routing === "manual" || !before.waypoints.length;
+      });
       set({
         project: valid,
         past: [...state.past.slice(-49), state.project],
@@ -246,6 +260,9 @@ export const useProjectStore = create<State>((set, get) => ({
         revision: state.revision + 1,
         saveStatus: "saving",
         error: null,
+        ...(routesReset
+          ? { busy: { label: "Ricalcolo percorsi…", immediate: true } }
+          : {}),
         selection: state.selection.filter((s) => ids.has(s.id)),
       });
     } catch (e) {
@@ -256,6 +273,18 @@ export const useProjectStore = create<State>((set, get) => ({
             : "Modifica non valida. Controllare misure e campi.",
       });
     }
+  },
+  commitRoutes(fn) {
+    const state = get();
+    if (!state.project || state.readOnly) return state.commit(fn);
+    // Lo skeleton nasce insieme alla nuova geometria: l'editor 2D non ricalcola
+    // le polilinee e il worker prepara i percorsi fuori dal thread della pagina.
+    set({ busy: { label: "Ricalcolo percorsi…", immediate: true } });
+    const revision = state.revision;
+    get().commit(fn);
+    const next = get();
+    // Commit rifiutato: nessuna revisione da attendere, lo skeleton va spento.
+    if (next.error || next.revision === revision) next.endBusy();
   },
   repairRoutes() {
     const state = get();

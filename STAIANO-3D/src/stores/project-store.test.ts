@@ -125,6 +125,32 @@ it("ruota una volta la macchina e il suo plenum manuale", () => {
   );
 });
 
+it("una rotazione che rifà i percorsi accende lo skeleton fuori thread", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const machineId = p.hvacSystems[0].indoorUnits[0].id;
+  const frozen = (p.ducts ?? []).map((duct) => ({
+    ...duct,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: [{ x: 2.5, y: 2.5, elevationM: 2.4 }],
+  }));
+  expect(frozen.length).toBeGreaterThan(0);
+  useProjectStore.getState().load({ ...p, ducts: frozen });
+  useProjectStore
+    .getState()
+    .commitRoutes((project) => rotateDevice90(project, machineId));
+  const state = useProjectStore.getState();
+  expect(state.busy?.label).toBe("Ricalcolo percorsi…");
+  expect(state.project?.ducts?.some((duct) => duct.routing !== "manual")).toBe(
+    true,
+  );
+});
+
 it("applyCalculatedRoutes salva i percorsi senza passare dall'undo", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });

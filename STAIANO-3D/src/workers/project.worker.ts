@@ -6,11 +6,13 @@ import {
   type ProjectOpenPhase,
 } from "@/services/project/format";
 import { frozenDuct, ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
+import { validateProject, type Check } from "@/domain/validation";
 export type ProjectWorkerPhase = "lettura" | ProjectOpenPhase | "percorsi";
-/** Apertura del file, oppure calcolo dei percorsi dei soli canali indicati. */
+/** Apertura del file, calcolo dei percorsi indicati, oppure controlli del progetto. */
 type Request =
   | { buffer: ArrayBuffer }
-  | { kind: "percorsi"; project: Project; ids: string[] };
+  | { kind: "percorsi"; project: Project; ids: string[] }
+  | { kind: "controlli"; project: Project };
 /** Un canale alla volta, così il chiamante vede l'avanzamento. */
 function withCalculatedRoutes(project: Project, ids: string[]): Project {
   const ducts = [...(project.ducts ?? [])];
@@ -58,6 +60,11 @@ self.onmessage = async (event: MessageEvent<Request>) => {
       return;
     }
     await loadProjectCatalogs(data.project);
+    if (data.kind === "controlli") {
+      const checks: Check[] = validateProject(data.project);
+      self.postMessage({ kind: "controlli", checks });
+      return;
+    }
     self.postMessage({
       kind: "percorsi",
       ducts: withCalculatedRoutes(data.project, data.ids).ducts ?? [],

@@ -1885,7 +1885,7 @@ export default function Viewer3D({
                 onClick={() =>
                   useProjectStore
                     .getState()
-                    .commit((p) => rotateDevice90(p, chosenDevice.id))
+                    .commitRoutes((p) => rotateDevice90(p, chosenDevice.id))
                 }
               >
                 <ArrowClockwise size={18} aria-hidden="true" /> Ruota 90°

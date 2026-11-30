@@ -1,14 +1,15 @@
 "use client";
 import { useMemo } from "react";
 import type { Room } from "@/schemas/project";
-import { interiorLightPositions } from "./interior-lights";
+import {
+  interiorLightPositions,
+  interiorLightStrips,
+} from "./interior-lights";
 
 /**
- * Luce soffusa dei locali: punti luce senza corpi visibili (niente lampadario
- * nel render). Niente ombre: costano in raster e nel path tracing. La quota è
- * 1,5 m sotto il soffitto: a 6 cm il bagliore sul gesso diventava un alone
- * bianco, a metà stanza la luce si distribuisce senza macchia. Il tasto L li
- * spegne.
+ * Strisce LED perimetrali: una linea luminosa sottile al filo del soffitto e
+ * una luce diffusa che nasce dal perimetro, senza faretti a vista. Niente
+ * ombre: costano in raster e nel path tracing. Il tasto L spegne tutto.
  */
 export function InteriorLights({
   rooms,
@@ -19,19 +20,36 @@ export function InteriorLights({
   enabled?: boolean;
 }) {
   const lights = useMemo(() => interiorLightPositions(rooms), [rooms]);
+  const strips = useMemo(() => interiorLightStrips(rooms), [rooms]);
   if (!enabled) return null;
   return (
     <>
+      {strips.map((strip) => (
+        <mesh
+          key={strip.key}
+          position={[strip.x, strip.y, strip.z]}
+          rotation={[0, strip.rotation, 0]}
+        >
+          <boxGeometry args={[strip.length, 0.018, 0.03]} />
+          <meshStandardMaterial
+            color="#fff6e8"
+            emissive="#ffdca8"
+            emissiveIntensity={1.3}
+            roughness={0.45}
+            metalness={0}
+          />
+        </mesh>
+      ))}
       {lights.map((light, index) => (
         <group
           key={`${light.roomId}-${index}-${light.x}-${light.z}`}
-          position={[light.x, light.ceilingM - 1.5, light.z]}
+          position={[light.x, light.ceilingM - 0.9, light.z]}
         >
           <pointLight
-            color="#ffe7c2"
-            intensity={5}
+            color="#ffe9c9"
+            intensity={2.2}
             decay={2}
-            distance={12}
+            distance={7}
             castShadow={false}
           />
         </group>

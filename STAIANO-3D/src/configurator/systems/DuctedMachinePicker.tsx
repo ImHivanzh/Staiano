@@ -54,6 +54,7 @@ export function DuctedMachinePicker({
       (!installationId || s.installationId === installationId),
   );
   const commit = useProjectStore((state) => state.commit);
+  const commitRoutes = useProjectStore((state) => state.commitRoutes);
   const placedMachine = savedSystem?.indoorUnits[0];
   const installation = project.installations.find(
     (item) => item.id === installationId,
@@ -220,7 +221,7 @@ export function DuctedMachinePicker({
                     : "Ruota la macchina di 90°; i plenum collegati seguono."
                 }
                 onClick={() =>
-                  commit((p) => rotateDevice90(p, placedMachine.id))
+                  commitRoutes((p) => rotateDevice90(p, placedMachine.id))
                 }
               >
                 <ArrowClockwise size={18} aria-hidden="true" /> Ruota macchina

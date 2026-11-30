@@ -9,7 +9,7 @@ import { footprintCorners } from "./footprint";
 export const isBeam = (p: Pillar) => p.kind === "beam";
 /** Finto pilastro in cartongesso: pannelli perimetrali con interno vuoto. */
 export const isCasing = (p: Pillar) => p.kind === "drywall";
-/** Falsa trave cava in cartongesso: due fianchi e il fondo, interno attraversabile. */
+/** Falsa trave cava in cartongesso: due fianchi, fondo aperto, interno attraversabile. */
 export const isHollowBeam = (p: Pillar) => isBeam(p) && !!p.hollow;
 /** Elemento cavo a pannelli (finto pilastro o falsa trave). */
 export const isPanelled = (p: Pillar) => isCasing(p) || isHollowBeam(p);
@@ -17,7 +17,7 @@ export const isPanelled = (p: Pillar) => isCasing(p) || isHollowBeam(p);
 export const DRYWALL_PANEL_M = 0.0125;
 export const casingTooThin = (widthMm: number, depthMm: number) =>
   widthMm <= DRYWALL_PANEL_M * 2000 || depthMm <= DRYWALL_PANEL_M * 2000;
-/** La falsa trave ha bisogno di 3 pannelli: sezione e altezza oltre 25 mm. */
+/** La falsa trave ha bisogno di 2 pannelli: sezione e altezza oltre 25 mm. */
 export const beamCasingTooThin = (depthMm: number, heightMm: number) =>
   depthMm <= 25 || heightMm <= 25;
 
@@ -96,8 +96,9 @@ export function casingPanels(p: Pillar): CasingPanel[] {
 }
 
 /**
- * Tre pannelli della falsa trave: due fianchi a tutta altezza e il fondo.
- * Le testate restano aperte e i fianchi arrivano al soffitto; il centro è vuoto.
+ * Due pannelli della falsa trave: i fianchi a tutta altezza. Il fondo resta
+ * aperto, così il flessibile può scendere nella trave e uscire verso la
+ * bocchetta; le testate sono aperte e il centro è vuoto.
  */
 export function beamCasingPanels(
   p: Pillar,
@@ -111,14 +112,6 @@ export function beamCasingPanels(
   return [
     { x: 0, y: -(depthM / 2 - t / 2), widthM, depthM: t, lowM: low, highM: high },
     { x: 0, y: depthM / 2 - t / 2, widthM, depthM: t, lowM: low, highM: high },
-    {
-      x: 0,
-      y: 0,
-      widthM,
-      depthM: depthM - 2 * t,
-      lowM: low,
-      highM: low + t,
-    },
   ];
 }
 
@@ -132,16 +125,21 @@ export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
   };
 }
 
-/** Apparecchi (bocchette, plenum, macchine, ventilconvettori, …) con centro dentro la trave, a quota nel suo spessore: sono incassati. */
+/**
+ * Apparecchi (bocchette, plenum, macchine, ventilconvettori, …) serviti
+ * dall'interno della trave: per la cava basta che stiano nel suo ingombro in
+ * pianta e vicini al fondo aperto, non dentro lo spessore dei pannelli.
+ */
 export function beamRecessedIds(project: Project, beam: Pillar): string[] {
-  // La falsa trave è cava: non incassa nulla, i pannelli sono l'ostacolo.
-  if (!isBeam(beam) || isHollowBeam(beam)) return [];
+  if (!isBeam(beam)) return [];
+  const hollow = isHollowBeam(beam);
   const footprint = pillarFootprint(beam);
   const [low, high] = pillarSpanM(project, beam);
+  const floorM = hollow ? 0.5 : 0;
   const inside = (position: Point, z: number | null | undefined, floorId: string) =>
     floorId === beam.floorId &&
     pointInPolygon(position, footprint) &&
-    (z == null || (z >= low - 1e-9 && z <= high + 1e-9));
+    (z == null || (z >= low - floorM - 1e-9 && z <= high + 1e-9));
   const roomHeight = (roomId: string) => {
     const room = project.rooms.find((r) => r.id === roomId);
     return room ? roomCeilingHeightM(room) : null;

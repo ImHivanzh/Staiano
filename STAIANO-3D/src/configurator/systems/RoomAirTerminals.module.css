@@ -131,7 +131,8 @@
   padding-top: 16px;
 }
 .terminalSetup > .sizeChoices,
-.terminalSetup > .mountingChoices {
+.terminalSetup > .mountingChoices,
+.terminalSetup > .sizeNoise {
   grid-column: auto;
   margin: 0;
 }
@@ -334,7 +335,7 @@
 }
 .recommendedFacts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px 18px;
   margin: 12px 0 10px;
   padding: 10px 0;

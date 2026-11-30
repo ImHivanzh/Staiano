@@ -68,12 +68,14 @@ export function Properties() {
     project: p,
     selection: selected,
     commit,
+    commitRoutes,
     setError,
   } = useProjectStore(
     useShallow((state) => ({
       project: state.project,
       selection: state.selection,
       commit: state.commit,
+      commitRoutes: state.commitRoutes,
       setError: state.setError,
     })),
   );
@@ -132,7 +134,7 @@ export function Properties() {
         {deviceId && !p.ducts?.some((duct) => duct.id === deviceId) && (
           <button
             className="bottone piccolo"
-            onClick={() => commit((p) => rotateDevice90(p, deviceId))}
+            onClick={() => commitRoutes((p) => rotateDevice90(p, deviceId))}
           >
             Ruota 90°
           </button>

@@ -75,7 +75,6 @@ import {
   uniqueProjectCode,
 } from "@/domain/project";
 import {
-  validateProject,
   projectProgress,
   resolveCheckTarget,
   filterProjectChecks,
@@ -91,6 +90,7 @@ import { loadProjectCatalogs } from "@/services/project/catalogs";
 import { importProjectFile } from "@/services/import/project-file";
 import { ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
 import { calculateRoutesOffThread } from "@/services/ducted/calculated-routes";
+import { validateProjectOffThread } from "@/services/ducted/calculated-checks";
 import {
   configureProjectSession,
   flushSave,
@@ -995,21 +995,35 @@ export function Configurator() {
       setInspectorOpen(true);
     }
   }
-  // I controlli costano decine di millisecondi: seguono il progetto con calma,
-  // così trascinare o digitare non aspetta la verifica completa a ogni modifica.
+  // I controlli percorrono tutti i flessibili: girano fuori dal thread della
+  // pagina, così ruotare o trascinare non blocca il disegno. Il progetto segue
+  // con calma e i controlli precedenti restano finché non arriva il nuovo esito.
   const checkedProject = useDeferredValue(p);
-  const checks = useMemo(
-      () => (checkedProject ? validateProject(checkedProject) : []),
-      [checkedProject],
-    ),
-    errors = useMemo(
-      () => checks.filter((c) => c.status === "invalid"),
-      [checks],
-    ),
-    warnings = useMemo(
-      () => checks.filter((c) => c.status === "warning"),
-      [checks],
-    );
+  const [checks, setChecks] = useState<Check[]>([]);
+  useEffect(() => {
+    if (!checkedProject) {
+      setChecks([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void validateProjectOffThread(checkedProject).then((next) => {
+        if (!cancelled && next) setChecks(next);
+      });
+    }, 800);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [checkedProject]);
+  const errors = useMemo(
+    () => checks.filter((c) => c.status === "invalid"),
+    [checks],
+  ),
+  warnings = useMemo(
+    () => checks.filter((c) => c.status === "warning"),
+    [checks],
+  );
   const progress = useMemo(
     () => (checkedProject ? projectProgress(checkedProject, checks) : null),
     [checkedProject, checks],
@@ -1027,47 +1041,79 @@ export function Configurator() {
       attemptedRoutes.current.set(p.id, new Set());
     const attempted = attemptedRoutes.current.get(p.id)!;
     const ids = ductsNeedingRoute(p).filter((id) => !attempted.has(id));
-    if (!ids.length || routeRevision.current === s.revision) return;
-    routeRevision.current = s.revision;
-    for (const id of ids) attempted.add(id);
-    const label = "Calcolo dei percorsi dei flessibili";
-    const store = useProjectStore.getState();
-    const ownBusy = !store.busy;
-    if (ownBusy) store.beginBusy(label, true);
-    void (async () => {
-      try {
-        const ducts = await calculateRoutesOffThread(p, ids, (done, total) => {
-          if (ownBusy)
-            useProjectStore
-              .getState()
-              .beginBusy(`${label} (${done}/${total})`, true);
-        });
-        const current = useProjectStore.getState();
-        if (
-          !ducts ||
-          current.project?.id !== p.id ||
-          current.project.updatedAt !== p.updatedAt
-        )
-          return;
-        // Un risultato identico non deve creare una revisione: l'effetto
-        // ripartirebbe e rifarebbe lo stesso calcolo.
-        const changed = ducts.some((duct) => {
-          const before = p.ducts?.find((item) => item.id === duct.id);
-          return (
-            !before ||
-            before.routing !== duct.routing ||
-            before.decisionOrigin !== duct.decisionOrigin ||
-            JSON.stringify(before.waypoints) !== JSON.stringify(duct.waypoints)
-          );
-        });
-        if (changed) current.applyCalculatedRoutes(ducts);
-      } catch {
-        // La validazione resta la fonte degli avvisi.
-      } finally {
-        const current = useProjectStore.getState();
-        if (ownBusy && current.busy?.label.startsWith(label)) current.endBusy();
-      }
-    })();
+    if (!ids.length || routeRevision.current === s.revision) {
+      const busy = useProjectStore.getState().busy;
+      if (busy?.label === "Ricalcolo percorsi…")
+        useProjectStore.getState().endBusy();
+      return;
+    }
+    // Prima di far partire il calcolo si aspetta: due rotazioni di fila non
+    // devono mettere in coda due giri di percorsi, e l'operatore non resta
+    // bloccato sullo skeleton dopo la prima.
+    let cancelled = false;
+    const delay = window.setTimeout(() => {
+      if (cancelled) return;
+      routeRevision.current = s.revision;
+      const label = "Calcolo dei percorsi dei flessibili";
+      const store = useProjectStore.getState();
+      const ownBusy = !store.busy;
+      if (ownBusy) store.beginBusy(label, true);
+      void (async () => {
+        let applied = false;
+        try {
+          const ducts = await calculateRoutesOffThread(p, ids, (done, total) => {
+            if (ownBusy)
+              useProjectStore
+                .getState()
+                .beginBusy(`${label} (${done}/${total})`, true);
+          });
+          const current = useProjectStore.getState();
+          if (
+            cancelled ||
+            !ducts ||
+            current.project?.id !== p.id ||
+            current.project.updatedAt !== p.updatedAt
+          )
+            return;
+          // Un risultato identico non deve creare una revisione: l'effetto
+          // ripartirebbe e rifarebbe lo stesso calcolo.
+          const changed = ducts.some((duct) => {
+            const before = p.ducts?.find((item) => item.id === duct.id);
+            return (
+              !before ||
+              before.routing !== duct.routing ||
+              before.decisionOrigin !== duct.decisionOrigin ||
+              JSON.stringify(before.waypoints) !== JSON.stringify(duct.waypoints)
+            );
+          });
+          if (changed) {
+            current.applyCalculatedRoutes(ducts);
+            applied = true;
+          }
+        } catch {
+          // La validazione resta la fonte degli avvisi.
+        } finally {
+          const current = useProjectStore.getState();
+          if (current.project?.id !== p.id) return;
+          // Una rotazione più recente ha il proprio giro: non spegnere il suo
+          // skeleton con il risultato vecchio. Il risultato appena applicato
+          // invece ha cambiato `updatedAt` ed è ancora nostro.
+          if (!applied && current.project.updatedAt !== p.updatedAt) return;
+          // Solo il giro ancora valido consuma i canali: una rotazione nel
+          // frattempo deve poterli ricalcolare, non trovarli già "provati".
+          for (const id of ids) attempted.add(id);
+          if (
+            current.busy?.label === "Ricalcolo percorsi…" ||
+            (ownBusy && current.busy?.label.startsWith(label))
+          )
+            current.endBusy();
+        }
+      })();
+    }, 900);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(delay);
+    };
   }, [p, checkedProject, page, s.readOnly, s.revision]);
   const effectiveCheckFloor = p?.floors.some((item) => item.id === checkFloor)
     ? checkFloor

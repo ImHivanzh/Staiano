@@ -6,14 +6,19 @@ import {
   airTerminalCatalog,
   airTerminalMountings,
 } from "@/domain/catalogs/air-terminals";
-import { sizeAirTerminal } from "@/domain/air-terminals/size";
+import { sizeAirTerminal, acousticUpperBound } from "@/domain/air-terminals/size";
 import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
 import { OperatorTerminalControls } from "./OperatorTerminalControls";
 import { formatNumber } from "@/utils/format";
 import styles from "./RoomAirTerminals.module.css";
 import { TerminalFamilyPicker } from "./TerminalFamilyPicker";
 import { installationRoom } from "@/domain/installations";
-import { SizeButtons, TerminalSolutionChoices } from "./TerminalSizeChoices";
+import {
+  SizeButtons,
+  TerminalSolutionChoices,
+  defaultTerminalNoise,
+  terminalNoiseLevels,
+} from "./TerminalSizeChoices";
 
 export function RoomAirTerminals({
   project,
@@ -67,6 +72,7 @@ export function RoomAirTerminals({
     existingVariant?.slotWidthMm ?? null,
   );
   const [choice, setChoice] = useState<number | null>(null);
+  const [noise, setNoise] = useState<number | null>(null);
   const [mounting, setMounting] = useState<"wall" | "ceiling">(
     existing?.mounting === "wall" ? "wall" : "ceiling",
   );
@@ -139,7 +145,6 @@ export function RoomAirTerminals({
         .filter((count) => count !== null),
     ),
   ].sort((a, b) => a - b);
-  const overallRecommendation = requiredForSizing ? allSolutions[0] : undefined;
   const countSolutions = allSolutions.filter(
     (item) => slotCount === null || item.variant.slotCount === slotCount,
   );
@@ -158,7 +163,24 @@ export function RoomAirTerminals({
     (item) =>
       selectedWidth === null || item.variant.slotWidthMm === selectedWidth,
   );
-  const recommendedSolution = requiredForSizing ? solutions[0] : undefined;
+  // Il consiglio segue il rumore massimo scelto (default: il minimo fra 32 e
+  // 39 dB). Senza questo filtro vinceva sempre la taglia più grande.
+  const noiseLevels = terminalNoiseLevels(solutions);
+  const activeNoise =
+    noise !== null && noiseLevels.includes(noise)
+      ? noise
+      : defaultTerminalNoise(noiseLevels);
+  const atNoise = (item: (typeof allSolutions)[number]) =>
+    activeNoise === null ||
+    acousticUpperBound(item.operatingPoint) === activeNoise;
+  const preferred = (list: typeof allSolutions) =>
+    list.find(atNoise) ?? list[0];
+  const overallRecommendation = requiredForSizing
+    ? preferred(allSolutions)
+    : undefined;
+  const recommendedSolution = requiredForSizing
+    ? preferred(solutions)
+    : undefined;
   const solution =
     (choice === null && existing
       ? solutions.find(
@@ -173,6 +195,7 @@ export function RoomAirTerminals({
     setSlotCount(null);
     setSlotWidth(null);
     setChoice(0);
+    setNoise(null);
   }
   return (
     <section className={styles.panel} aria-label="Bocchette della stanza">
@@ -256,6 +279,7 @@ export function RoomAirTerminals({
           onSelect={(selected) => {
             setFamilyCode(selected.familyCode);
             setSlotWidth(null);
+            setNoise(null);
             const selectedSolutions = sizeAirTerminal(
               requiredForSizing,
               points,
@@ -376,6 +400,13 @@ export function RoomAirTerminals({
                           <small>m³/h</small>
                         </dd>
                       </div>
+                      <div>
+                        <dt>Rumore</dt>
+                        <dd>
+                          {recommendedSolution.operatingPoint.noiseLabel}{" "}
+                          <small>dB(A)</small>
+                        </dd>
+                      </div>
                     </dl>
                     <p className={styles.recommendedNote}>
                       Stanza {formatNumber(room.netAreaM2)} m² ·{" "}
@@ -422,11 +453,30 @@ export function RoomAirTerminals({
                       }}
                     />
                   )}
+                  {noiseLevels.length > 1 && (
+                    <label className={styles.sizeNoise}>
+                      <span>Rumore massimo</span>
+                      <select
+                        aria-label="Rumore massimo della lista taglie"
+                        value={activeNoise ?? ""}
+                        onChange={(event) =>
+                          setNoise(Number(event.target.value))
+                        }
+                      >
+                        {noiseLevels.map((value) => (
+                          <option key={value} value={value}>
+                            {value} dB(A)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {family.isLinearPerMeter && use === "supply" && (
                     <p className="nota">
                       Rumore di riferimento:{" "}
-                      {solution.operatingPoint.noiseLabel} dB(A). Sono
-                      disponibili soltanto punti di catalogo entro 37 dB(A).
+                      {solution.operatingPoint.noiseLabel} dB(A). La misura
+                      consigliata segue il rumore massimo scelto
+                      {activeNoise !== null ? ` (${activeNoise} dB(A))` : ""}.
                     </p>
                   )}
                   <div
@@ -493,6 +543,8 @@ export function RoomAirTerminals({
                       recommended={recommendedSolution}
                       linear={family.isLinearPerMeter}
                       circular={family.shape === "circle"}
+                      noise={activeNoise}
+                      onNoiseChange={setNoise}
                     />
                     {systemId && use === "return" && (
                       <p className="nota">

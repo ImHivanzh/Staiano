@@ -148,7 +148,9 @@ export function GraphicalDuctedConfigurator({
 }) {
   const {
     commit,
+    commitRoutes,
     error,
+    busy,
     undo,
     past,
     tool: drawingTool,
@@ -156,7 +158,9 @@ export function GraphicalDuctedConfigurator({
   } = useProjectStore(
     useShallow((state) => ({
       commit: state.commit,
+      commitRoutes: state.commitRoutes,
       error: state.error,
+      busy: state.busy,
       undo: state.undo,
       past: state.past,
       tool: state.tool,
@@ -337,8 +341,11 @@ export function GraphicalDuctedConfigurator({
     (item) => linearRunMembers(project, item)[0]?.id === item.id,
   );
   const ductCollisions = useMemo(
-    () => findDuctCollisions(project, ductScenePaths(project, room.floorId)),
-    [project, room.floorId],
+    () =>
+      busy?.immediate
+        ? new Map()
+        : findDuctCollisions(project, ductScenePaths(project, room.floorId)),
+    [project, room.floorId, busy?.immediate],
   );
   // Bilanciamento bocchette: una volta per progetto, non a ogni render.
   const airflowBalance = useMemo(
@@ -374,40 +381,53 @@ export function GraphicalDuctedConfigurator({
       };
   // Canali sul piano, disegnati a doppia linea come in officina. Il percorso
   // dei flessibili costa: si calcola una volta per progetto, non a ogni render.
+  const planDuctsCache = useRef<
+    {
+      duct: NonNullable<Project["ducts"]>[number];
+      points: { x: number; y: number; elevationM: number }[];
+      widthM: number;
+    }[]
+  >([]);
   const planDucts = useMemo(
     () =>
-      (project.ducts ?? []).flatMap((duct) => {
-        const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
-        if (!plenum || plenum.floorId !== room.floorId) return [];
-        const route = ductRoute(project, duct);
-        const curve =
-          duct.kind === "flexible"
-            ? flexibleDuctCurve(
-                route,
-                duct.diameterMm ?? 160,
-                duct.flexibleProductId,
-              )?.curve
-            : null;
-        const points =
-          duct.kind === "flexible"
-            ? curve
-              ? curve
-                  .getSpacedPoints(
-                    Math.max(16, Math.ceil(curve.getLength() * 12)),
-                  )
-                  .map((p) => ({ x: p.x, y: p.z, elevationM: p.y }))
-              : route
-            : route;
-        if (points.length < 2) return [];
-        return [
-          {
-            duct,
-            points,
-            widthM: (duct.widthMm ?? duct.diameterMm ?? 100) / 1000,
-          },
-        ];
-      }),
-    [project, room.floorId],
+      busy?.immediate
+        ? planDuctsCache.current
+        : (() => {
+            const next = (project.ducts ?? []).flatMap((duct) => {
+              const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
+              if (!plenum || plenum.floorId !== room.floorId) return [];
+              const route = ductRoute(project, duct);
+              const curve =
+                duct.kind === "flexible"
+                  ? flexibleDuctCurve(
+                      route,
+                      duct.diameterMm ?? 160,
+                      duct.flexibleProductId,
+                    )?.curve
+                  : null;
+              const points =
+                duct.kind === "flexible"
+                  ? curve
+                    ? curve
+                        .getSpacedPoints(
+                          Math.max(16, Math.ceil(curve.getLength() * 12)),
+                        )
+                        .map((p) => ({ x: p.x, y: p.z, elevationM: p.y }))
+                    : route
+                  : route;
+              if (points.length < 2) return [];
+              return [
+                {
+                  duct,
+                  points,
+                  widthM: (duct.widthMm ?? duct.diameterMm ?? 100) / 1000,
+                },
+              ];
+            });
+            planDuctsCache.current = next;
+            return next;
+          })(),
+    [project, room.floorId, busy?.immediate],
   );
   const instruction =
     mode === "duct"
@@ -1445,7 +1465,7 @@ export function GraphicalDuctedConfigurator({
                 className={`bottone ${styles.iconButton}`}
                 aria-label="Ruota 90°"
                 title="Ruota elemento di 90°"
-                onClick={() => commit((p) => rotateDevice90(p, selectedId))}
+                onClick={() => commitRoutes((p) => rotateDevice90(p, selectedId))}
               >
                 <ArrowClockwise size={22} aria-hidden="true" />
               </button>
