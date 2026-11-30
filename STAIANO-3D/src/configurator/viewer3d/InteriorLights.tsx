@@ -32,9 +32,9 @@ export function InteriorLights({
         >
           <boxGeometry args={[strip.length, 0.018, 0.03]} />
           <meshStandardMaterial
-            color="#fff6e8"
-            emissive="#ffdca8"
-            emissiveIntensity={1.3}
+            color="#fff3dd"
+            emissive="#ffd9a0"
+            emissiveIntensity={2.2}
             roughness={0.45}
             metalness={0}
           />
