@@ -602,9 +602,10 @@ export function Editor2D({
     return map;
   }, [project, activeFloorId, showDimensions]);
   const u = Math.max(view.w / size.width, view.h / size.height);
-  // Sotto una certa scala le etichette si accavallano: restano leggibili i volumi.
-  const pixelsPerMetre = u > 0 ? 1 / u : 0;
-  const labelsHidden = pixelsPerMetre > 0 && pixelsPerMetre < 55;
+  // Le etichette restano sempre visibili: sotto una certa scala crescono in
+  // metri e rimpiccioliscono sullo schermo insieme alla pianta, senza sparire.
+  const labelSize = (pixels: number, maxMetres: number) =>
+    Math.min(u * pixels, maxMetres);
   const fitRef = useRef(fit);
   useEffect(() => {
     const node = svg.current;
@@ -1448,7 +1449,7 @@ export function Editor2D({
           strokeDasharray={casing ? `${u * 5} ${u * 4}` : undefined}
         />
         <text
-          fontSize={u * 11}
+          fontSize={labelSize(11, 0.13)}
           textAnchor="middle"
           dominantBaseline="central"
           y={0}
@@ -1598,7 +1599,7 @@ export function Editor2D({
           setRunPreview([]);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${turnPlenum ? " strumento-gira-plenum" : ""}${labelsHidden ? " zoom-lontano" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
+        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${turnPlenum ? " strumento-gira-plenum" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
       >
         <defs>
           <pattern
@@ -1744,7 +1745,7 @@ export function Editor2D({
             <text
               x={roomLabels.get(r.id)!.x}
               y={roomLabels.get(r.id)!.y - u * 15}
-              fontSize={u * 14}
+              fontSize={labelSize(14, 0.18)}
               textAnchor="middle"
               className="nome-stanza"
             >
@@ -1753,7 +1754,7 @@ export function Editor2D({
             <text
               x={roomLabels.get(r.id)!.x}
               y={roomLabels.get(r.id)!.y + u * 5}
-              fontSize={u * 12}
+              fontSize={labelSize(12, 0.16)}
               textAnchor="middle"
               className="dato-stanza"
             >
@@ -1762,7 +1763,7 @@ export function Editor2D({
             <text
               x={roomLabels.get(r.id)!.x}
               y={roomLabels.get(r.id)!.y + u * 24}
-              fontSize={u * 12}
+              fontSize={labelSize(12, 0.16)}
               textAnchor="middle"
               className="potenza-stanza"
             >
@@ -1948,7 +1949,7 @@ export function Editor2D({
                   x={quota.x}
                   y={quota.y}
                   textAnchor="middle"
-                  fontSize={u * 11}
+                  fontSize={labelSize(11, 0.13)}
                   className="quota-pianta"
                 >
                   {formatNumber(quota.value)} m
@@ -2153,7 +2154,7 @@ export function Editor2D({
                           d.depthMm / 2000 + u * 13 - u * 4.5,
                         )
                   }
-                  fontSize={u * 11}
+                  fontSize={labelSize(11, 0.13)}
                   className="quota-pianta"
                 >
                   {codes.get(d.id)}
@@ -2233,7 +2234,7 @@ export function Editor2D({
                         )
                   }
                   textAnchor="middle"
-                  fontSize={u * 11}
+                  fontSize={labelSize(11, 0.13)}
                   className="quota-pianta"
                 >
                   {code}
@@ -2280,7 +2281,10 @@ export function Editor2D({
               system.type === "split" &&
               splitIndoorAtVersion(d.productId, d.catalogVersion)?.shape ===
                 "round";
-            const airflowSize = airflowFontSize(u, d.widthMm, d.depthMm);
+            const airflowSize = Math.min(
+              airflowFontSize(u, d.widthMm, d.depthMm),
+              0.13,
+            );
             return (
               <g
                 key={d.id}
@@ -2382,7 +2386,7 @@ export function Editor2D({
                         )
                   }
                   textAnchor="middle"
-                  fontSize={u * 11}
+                  fontSize={labelSize(11, 0.13)}
                   className="quota-pianta"
                 >
                   {codes.get(d.id)}
@@ -2436,7 +2440,7 @@ export function Editor2D({
                 />
                 <text
                   textAnchor="middle"
-                  fontSize={u * 11}
+                  fontSize={labelSize(11, 0.13)}
                   y={depth / 2000 + u * 13}
                   transform={
                     configuration
@@ -2456,7 +2460,10 @@ export function Editor2D({
                       project={project}
                       systemId={airSystem.id}
                       rotation={unit.rotation}
-                      fontSize={airflowFontSize(u, unit.widthMm, depth)}
+                      fontSize={Math.min(
+                        airflowFontSize(u, unit.widthMm, depth),
+                        0.13,
+                      )}
                     />
                   ) : null;
                 })()}
@@ -2533,7 +2540,7 @@ export function Editor2D({
                   />
                   <text
                     textAnchor="middle"
-                    fontSize={u * 11}
+                    fontSize={labelSize(11, 0.13)}
                     y={unit.depthMm / 2000 + u * 13}
                     transform={
                       configuration
@@ -2630,7 +2637,7 @@ export function Editor2D({
                   />
                   <text
                     textAnchor="middle"
-                    fontSize={u * 11}
+                    fontSize={labelSize(11, 0.13)}
                     y={unit.depthMm / 2000 + u * 13}
                     transform={
                       configuration
@@ -2695,7 +2702,7 @@ export function Editor2D({
               x={(anchor.x + cursor.point.x) / 2}
               y={(anchor.y + cursor.point.y) / 2 - u * 14}
               textAnchor="middle"
-              fontSize={u * 13}
+              fontSize={labelSize(13, 0.16)}
               className="quota-pianta"
             >
               {formatNumber(distance(anchor, cursor.point))} m
@@ -2738,7 +2745,7 @@ export function Editor2D({
             <text
               x={(measure[0].x + measure[1].x) / 2}
               y={(measure[0].y + measure[1].y) / 2 - u * 14}
-              fontSize={u * 14}
+              fontSize={labelSize(14, 0.18)}
               textAnchor="middle"
               className="quota-pianta"
             >

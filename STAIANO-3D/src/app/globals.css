@@ -828,10 +828,6 @@ input[type="checkbox"] {
 .pianta.strumento-gira-plenum {
   cursor: crosshair;
 }
-/* A scala ridotta le etichette si accavallano: si leggono solo i volumi. */
-.pianta.zoom-lontano text {
-  display: none;
-}
 /* Vista in trasparenza: il disegno sbiadisce e resta leggibile la planimetria
    importata sotto; lo sfondo e l'immagine restano pieni. */
 .pianta.vista-trasparente > :not(defs):not(.fondo-pianta):not(image) {
