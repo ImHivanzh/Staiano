@@ -16,7 +16,13 @@ import { trapezoidalPlenumPieces, usesTrapezoidalShell } from "./trapezoidal-ple
 import { plenumTransitionGeometry } from "./plenum-transition";
 import { layoutFromMachineGeometry, portRotation, type PlenumLayout } from "./plenum-layout";
 import { DuctedMachineBody } from "./DuctedMachineBody";
-import { casingPanels, isCasing, pillarSpanM } from "@/domain/geometry/pillars";
+import {
+  beamCasingPanels,
+  casingPanels,
+  isHollowBeam,
+  isPanelled,
+  pillarSpanM,
+} from "@/domain/geometry/pillars";
 import { plenumMaterial } from "@/domain/ducted/plenum-material";
 import { attachedPlenumFaces, plenumFaceGeometry, type PlenumOpening } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
@@ -383,15 +389,19 @@ export function SystemMeshes({
   return (
     <group userData={{ [XRAY_TAG]: "system" }}>
       {(project.pillars ?? [])
-        .filter((c) => c.floorId === activeFloorId && isCasing(c))
+        .filter((c) => c.floorId === activeFloorId && isPanelled(c))
         .map((c) => {
           const [low, high] = pillarSpanM(project, c);
-          const panels = casingPanels(c);
-          // Finto pilastro cavo: quattro pannelli, l'interno resta libero.
+          const hollow = isHollowBeam(c);
+          const panels = hollow
+            ? beamCasingPanels(c, low, high)
+            : casingPanels(c);
+          // Elemento cavo a pannelli: l'interno resta libero.
+          const name = hollow ? "Falsa trave" : "Finto pilastro";
           return (
             <group
               key={c.id}
-              name={`Finto pilastro ${c.id}`}
+              name={`${name} ${c.id}`}
               userData={{ sketchupGroup: true }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
@@ -403,28 +413,39 @@ export function SystemMeshes({
               {(panels.length
                 ? panels
                 : [{ x: 0, y: 0, widthM: c.widthMm / 1000, depthM: c.depthMm / 1000 }]
-              ).map((panel, index) => (
-                <mesh
-                  key={index}
-                  position={[panel.x, 0, panel.y]}
-                  castShadow
-                  receiveShadow
-                >
-                  <boxGeometry args={[panel.widthM, high - low, panel.depthM]} />
-                  <meshStandardMaterial
-                    color={chosen(c.id) ? "#8fbbc4" : "#e8e1d1"}
-                    roughness={0.91}
-                  />
-                </mesh>
-              ))}
+              ).map((panel, index) => {
+                const panelLow = panel.lowM ?? low,
+                  panelHigh = panel.highM ?? high;
+                return (
+                  <mesh
+                    key={index}
+                    position={[
+                      panel.x,
+                      (panelLow + panelHigh) / 2 - (low + high) / 2,
+                      panel.y,
+                    ]}
+                    castShadow
+                    receiveShadow
+                  >
+                    <boxGeometry
+                      args={[panel.widthM, panelHigh - panelLow, panel.depthM]}
+                    />
+                    <meshStandardMaterial
+                      color={chosen(c.id) ? "#8fbbc4" : "#e8e1d1"}
+                      roughness={0.91}
+                    />
+                  </mesh>
+                );
+              })}
             </group>
           );
         })}
       {(project.pillars ?? [])
-        .filter((c) => c.floorId === activeFloorId && !isCasing(c))
+        .filter((c) => c.floorId === activeFloorId && !isPanelled(c))
         .map((c) => {
-          // Nel render le travi non si mostrano affatto: come vetro il tracer
-          // le fa lastre piene e il raster le tinge sopra gli impianti.
+          // Nel render le travi piene non si mostrano affatto: come vetro il
+          // tracer le fa lastre piene e il raster le tinge sopra gli impianti.
+          // La falsa trave è cartongesso vero e resta visibile.
           if (ghostBeams && c.kind === "beam") return null;
           const [low, high] = pillarSpanM(project, c);
           return (

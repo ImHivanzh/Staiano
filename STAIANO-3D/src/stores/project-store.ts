@@ -20,6 +20,8 @@ import {
 
 export type Tool =
   "select" | "wall" | "beam" | "wall-curve" | "measure" | "pan" | "calibrate";
+/** Tipo di elemento disegnato dallo strumento muro (solo stato UI, non nel progetto). */
+export type DrawKind = "wall" | "beam" | "pillar" | "drywall" | "beamCasing";
 export type PlanPlacementTool =
   | "select"
   | "machine"
@@ -40,6 +42,8 @@ type State = {
   activeFloorId: string;
   selection: Selection[];
   tool: Tool;
+  /** Elemento del selettore "Elemento da disegnare": muro, trave, pilastro o cavo. */
+  drawKind: DrawKind;
   /** "ibrida": 3D con modellazione libera e gli elementi della pianta (quote, codici, portate) sovrapposti. */
   view: "2d" | "3d" | "ibrida";
   past: Project[];
@@ -78,6 +82,7 @@ type State = {
   select(s: Selection | null, multiple?: boolean): void;
   setFloor(id: string): void;
   setTool(tool: Tool): void;
+  setDrawKind(kind: DrawKind): void;
   setView(view: State["view"]): void;
   setError(error: string | null): void;
   markSaved(revision: number): void;
@@ -88,6 +93,7 @@ export const useProjectStore = create<State>((set, get) => ({
   activeFloorId: "",
   selection: [],
   tool: "select",
+  drawKind: "wall",
   view: "2d",
   past: [],
   future: [],
@@ -318,6 +324,9 @@ export const useProjectStore = create<State>((set, get) => ({
   },
   setTool(tool) {
     set({ tool });
+  },
+  setDrawKind(kind) {
+    set({ drawKind: kind });
   },
   setView(view) {
     set({ view, installationPlanId: null, planPlacementTool: "select" });

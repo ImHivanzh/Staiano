@@ -100,12 +100,21 @@ export function TerminalSolutionChoices({
     return (
       <button
         type="button"
-        aria-label={text}
+        aria-label={
+          rectangular
+            ? `${text} · ${item.operatingPoint.airflowM3h} m³/h`
+            : text
+        }
         aria-pressed={selected}
         data-recommended={advised ? "true" : undefined}
         onClick={() => onChange(solutions.indexOf(item))}
       >
         {text}
+        {rectangular && (
+          <small className={styles.sizeFlow}>
+            {item.operatingPoint.airflowM3h} m³/h
+          </small>
+        )}
         {advised && <span className={styles.sizeBadge}>Consigliata</span>}
       </button>
     );
@@ -161,7 +170,9 @@ export function TerminalSolutionChoices({
       {rectangular ? (
         <div className={styles.sizeTable}>
           <table>
-            <caption>Taglie nominali · larghezza × altezza (mm)</caption>
+            <caption>
+              Taglie nominali · larghezza × altezza (mm) · portata (m³/h)
+            </caption>
             <thead>
               <tr>
                 <th scope="col">H / L</th>

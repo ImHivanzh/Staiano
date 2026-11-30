@@ -277,6 +277,8 @@ export const plenumSchema = z.object({
   use: z.enum(["supply", "return"]).default("supply"),
   floorId: id,
   roomId: id.nullable(),
+  /** Preferenza del singolo plenum: il flessibile resta nella sua stanza; assente = comportamento storico. */
+  preferSameRoom: z.boolean().optional(),
   position: pointSchema,
   rotation: finite,
   /** Rotazione propria del corpo rispetto al titolare (0 = posa di catalogo). */
@@ -306,11 +308,15 @@ export type Plenum = z.infer<typeof plenumSchema>;
  * assente); `heightMm` è lo spessore verso il basso.
  * `drywall`: finto pilastro cavo con pannelli perimetrali da 12,5 mm e interno
  * vuoto attraversabile dai flessibili; `heightMm` è l'altezza da terra.
+ * `beam` + `hollow`: falsa trave cava in cartongesso, stessi pannelli ma con
+ * il fondo chiuso e le testate aperte.
  */
 export const pillarSchema = z.object({
   id,
   floorId: id,
   kind: z.enum(["pillar", "beam", "drywall"]).optional(),
+  /** Falsa trave cava: pannelli di cartongesso con interno attraversabile. */
+  hollow: z.boolean().optional(),
   position: pointSchema,
   rotation: finite,
   widthMm: finite.positive().max(10000),

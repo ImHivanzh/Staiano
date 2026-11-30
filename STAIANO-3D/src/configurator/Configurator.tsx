@@ -200,6 +200,7 @@ export function Configurator() {
         activeFloorId: state.activeFloorId,
         busy: state.busy,
         commit: state.commit,
+        drawKind: state.drawKind,
         error: state.error,
         future: state.future,
         installationPlanId: state.installationPlanId,
@@ -216,6 +217,7 @@ export function Configurator() {
         select: state.select,
         selection: state.selection,
         setError: state.setError,
+        setDrawKind: state.setDrawKind,
         setFloor: state.setFloor,
         setTool: state.setTool,
         setView: state.setView,
@@ -583,6 +585,8 @@ export function Configurator() {
       if (tool) {
         e.preventDefault();
         store.setTool(tool.id);
+        // La matita ricorda l'ultimo elemento: il tasto del muro torna al muro.
+        if (tool.id === "wall") store.setDrawKind("wall");
       }
       if (e.key.toLowerCase() === "r" && store.view !== "3d") {
         e.preventDefault();
@@ -1186,9 +1190,14 @@ export function Configurator() {
             title={`${t.label} (${t.shortcut})`}
             aria-label={t.label}
             aria-keyshortcuts={t.id === "select" ? "Space" : t.shortcut}
-            aria-pressed={s.tool === t.id}
+            aria-pressed={
+              t.id === "wall"
+                ? s.tool === "wall" && s.drawKind === "wall"
+                : s.tool === t.id
+            }
             onClick={(event) => {
               s.setTool(t.id);
+              if (t.id === "wall") s.setDrawKind("wall");
               const menu = event.currentTarget.closest("details");
               if (menu) {
                 menu.open = false;
@@ -1201,6 +1210,44 @@ export function Configurator() {
             <kbd>{t.shortcut}</kbd>
           </button>
         ))}
+        <button
+          type="button"
+          className={`bottone piccolo ${s.tool === "wall" && s.drawKind === "beamCasing" ? "chiara" : "tenue"}`}
+          aria-label="Falsa trave"
+          title="Disegna una falsa trave cava in cartongesso"
+          aria-pressed={s.tool === "wall" && s.drawKind === "beamCasing"}
+          onClick={(event) => {
+            s.setDrawKind("beamCasing");
+            s.setTool("wall");
+            const menu = event.currentTarget.closest("details");
+            if (menu) {
+              menu.open = false;
+              menu.querySelector("summary")?.focus();
+            }
+          }}
+        >
+          <Columns aria-hidden="true" />
+          <span>Falsa trave</span>
+        </button>
+        <button
+          type="button"
+          className={`bottone piccolo ${s.tool === "wall" && s.drawKind === "drywall" ? "chiara" : "tenue"}`}
+          aria-label="Falso pilastro"
+          title="Disegna un finto pilastro cavo in cartongesso"
+          aria-pressed={s.tool === "wall" && s.drawKind === "drywall"}
+          onClick={(event) => {
+            s.setDrawKind("drywall");
+            s.setTool("wall");
+            const menu = event.currentTarget.closest("details");
+            if (menu) {
+              menu.open = false;
+              menu.querySelector("summary")?.focus();
+            }
+          }}
+        >
+          <Columns aria-hidden="true" />
+          <span>Falso pilastro</span>
+        </button>
         <button
           type="button"
           className="bottone piccolo strumento-stanza"

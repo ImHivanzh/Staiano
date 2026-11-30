@@ -50,6 +50,7 @@ import {
   beamRecessedIds,
   isBeam,
   isCasing,
+  isPanelled,
   pillarFootprint,
   pillarFootprintContains,
   pillarNoun,
@@ -1104,9 +1105,10 @@ function collectChecks(p: Project): Check[] {
         entityId: pillar.id,
         message: `${codes.get(pillar.id)}: ${noun} esterno alla geometria utile; verificare posizione e misure.`,
       });
-    // L'interno del finto pilastro è un vuoto: gli apparecchi al suo interno non
-    // sono interferenze. I flessibili restano verificati dai corpi dei pannelli.
-    if (!isCasing(pillar))
+    // L'interno dell'elemento cavo (finto pilastro o falsa trave) è un vuoto:
+    // gli apparecchi al suo interno non sono interferenze. I flessibili restano
+    // verificati dai corpi dei pannelli.
+    if (!isPanelled(pillar))
       for (const e of envelopes.filter((e) => e.floorId === pillar.floorId))
         if (
           e.minZ < high &&

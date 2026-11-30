@@ -9,15 +9,34 @@ import { footprintCorners } from "./footprint";
 export const isBeam = (p: Pillar) => p.kind === "beam";
 /** Finto pilastro in cartongesso: pannelli perimetrali con interno vuoto. */
 export const isCasing = (p: Pillar) => p.kind === "drywall";
+/** Falsa trave cava in cartongesso: due fianchi e il fondo, interno attraversabile. */
+export const isHollowBeam = (p: Pillar) => isBeam(p) && !!p.hollow;
+/** Elemento cavo a pannelli (finto pilastro o falsa trave). */
+export const isPanelled = (p: Pillar) => isCasing(p) || isHollowBeam(p);
 /** Spessore dei pannelli del finto pilastro. */
 export const DRYWALL_PANEL_M = 0.0125;
 export const casingTooThin = (widthMm: number, depthMm: number) =>
   widthMm <= DRYWALL_PANEL_M * 2000 || depthMm <= DRYWALL_PANEL_M * 2000;
+/** La falsa trave ha bisogno di 3 pannelli: sezione e altezza oltre 25 mm. */
+export const beamCasingTooThin = (depthMm: number, heightMm: number) =>
+  depthMm <= 25 || heightMm <= 25;
 
 export const pillarNoun = (p: Pillar) =>
-  isBeam(p) ? "trave" : isCasing(p) ? "finto pilastro" : "pilastro";
+  isHollowBeam(p)
+    ? "falsa trave"
+    : isBeam(p)
+      ? "trave"
+      : isCasing(p)
+        ? "finto pilastro"
+        : "pilastro";
 export const pillarPlural = (p: Pillar) =>
-  isBeam(p) ? "travi" : isCasing(p) ? "finti pilastri" : "pilastri";
+  isHollowBeam(p)
+    ? "false travi"
+    : isBeam(p)
+      ? "travi"
+      : isCasing(p)
+        ? "finti pilastri"
+        : "pilastri";
 
 /**
  * Quote [min, max] del volume: pilastro e finto pilastro partono dal pavimento,
@@ -54,6 +73,9 @@ export type CasingPanel = {
   y: number;
   widthM: number;
   depthM: number;
+  /** Banda verticale del pannello: se assente vale quella dell'elemento. */
+  lowM?: number;
+  highM?: number;
 };
 
 /**
@@ -73,6 +95,33 @@ export function casingPanels(p: Pillar): CasingPanel[] {
   ];
 }
 
+/**
+ * Tre pannelli della falsa trave: due fianchi a tutta altezza e il fondo.
+ * Le testate restano aperte e i fianchi arrivano al soffitto; il centro è vuoto.
+ */
+export function beamCasingPanels(
+  p: Pillar,
+  low: number,
+  high: number,
+): CasingPanel[] {
+  const t = DRYWALL_PANEL_M;
+  const widthM = p.widthMm / 1000,
+    depthM = p.depthMm / 1000;
+  if (depthM <= 2 * t || high - low <= t) return [];
+  return [
+    { x: 0, y: -(depthM / 2 - t / 2), widthM, depthM: t, lowM: low, highM: high },
+    { x: 0, y: depthM / 2 - t / 2, widthM, depthM: t, lowM: low, highM: high },
+    {
+      x: 0,
+      y: 0,
+      widthM,
+      depthM: depthM - 2 * t,
+      lowM: low,
+      highM: low + t,
+    },
+  ];
+}
+
 /** Centro del pannello in coordinate mondo, ruotato secondo il pilastro. */
 export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
   const cos = Math.cos(p.rotation),
@@ -85,7 +134,8 @@ export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
 
 /** Apparecchi (bocchette, plenum, macchine, ventilconvettori, …) con centro dentro la trave, a quota nel suo spessore: sono incassati. */
 export function beamRecessedIds(project: Project, beam: Pillar): string[] {
-  if (!isBeam(beam)) return [];
+  // La falsa trave è cava: non incassa nulla, i pannelli sono l'ostacolo.
+  if (!isBeam(beam) || isHollowBeam(beam)) return [];
   const footprint = pillarFootprint(beam);
   const [low, high] = pillarSpanM(project, beam);
   const inside = (position: Point, z: number | null | undefined, floorId: string) =>
@@ -217,7 +267,7 @@ export const structuralSnapSegments = (project: Project, floorId: string) =>
 export function addPillarFromSegment(
   project: Project,
   floorId: string,
-  kind: "pillar" | "beam" | "drywall",
+  kind: "pillar" | "beam" | "drywall" | "beamCasing",
   start: Point,
   end: Point,
   sectionMm: number,
@@ -233,17 +283,19 @@ export function addPillarFromSegment(
   );
   const rotation = Math.atan2(end.y - start.y, end.x - start.x);
   return addPillar(project, floorId, {
-    ...(kind === "beam"
-      ? { kind: "beam" as const }
-      : kind === "drywall"
-        ? { kind: "drywall" as const }
-        : {}),
+    ...(kind === "beamCasing"
+      ? { kind: "beam" as const, hollow: true }
+      : kind === "beam"
+        ? { kind: "beam" as const }
+        : kind === "drywall"
+          ? { kind: "drywall" as const }
+          : {}),
     position,
     rotation,
     widthMm: lengthMm,
     depthMm: sectionMm,
     heightMm:
-      kind === "beam"
+      kind === "beam" || kind === "beamCasing"
         ? 300
         : kind === "drywall"
           ? Math.round(
@@ -282,6 +334,14 @@ export function addPillar(
     casingTooThin(input.widthMm, input.depthMm)
   )
     throw new Error("Il finto pilastro deve essere più largo di 25 mm.");
+  if (
+    input.kind === "beam" &&
+    input.hollow &&
+    beamCasingTooThin(input.depthMm, input.heightMm)
+  )
+    throw new Error(
+      "La falsa trave deve avere sezione e altezza maggiori di 25 mm.",
+    );
   return {
     ...project,
     pillars: [

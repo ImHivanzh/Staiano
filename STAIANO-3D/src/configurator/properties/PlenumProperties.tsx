@@ -38,6 +38,11 @@ export function PlenumProperties({
   const modulePlenumIds = new Set(
     modulePlenums(project, plenum).map((item) => item.id),
   );
+  // Senza la stanza di riferimento la preferenza non ha un poligono su cui
+  // vincolare il percorso: la casella resta, il calcolo la ignora.
+  const plenumRoomKnown =
+    !!plenum.roomId &&
+    project.rooms.some((room) => room.id === plenum.roomId);
   const machineAttached =
     !!plenum.attachmentId &&
     project.hvacSystems.some((s) =>
@@ -261,6 +266,10 @@ export function PlenumProperties({
           const connectionMirrored = machineFaces
             ? plenum.connectionMirrored
             : data.get("mirror") !== null || undefined;
+          // Preferenza di percorso: solo il valore attivo viene salvato, così un
+          // progetto che non la usa resta identico.
+          const preferSameRoom =
+            data.get("same-room") !== null || undefined;
           // Il punto composto è un solo corpo: se un modulo è bloccato non si
           // cambia la direzione a metà gruppo.
           if (
@@ -305,6 +314,7 @@ export function PlenumProperties({
                       connectionPosition: positions[0],
                       connectionPositions: positions,
                       connectionMirrored,
+                      preferSameRoom,
                       status: "manual",
                     }
                   : modulePlenumIds.has(pl.id)
@@ -316,6 +326,7 @@ export function PlenumProperties({
                           () => side,
                         ),
                         connectionMirrored,
+                        preferSameRoom,
                         status: "manual",
                       }
                     : pl,
@@ -503,6 +514,29 @@ export function PlenumProperties({
                 quotazione segue il materiale scelto.
               </small>
             </label>
+          </section>
+          <section className="gruppo-campi">
+            <h4>Percorso</h4>
+            <label className="campo campo-largo">
+              <span>
+                <input
+                  name="same-room"
+                  type="checkbox"
+                  defaultChecked={plenum.preferSameRoom === true}
+                />{" "}
+                Preferisci il percorso nella stessa stanza
+              </span>
+              <small>
+                Il flessibile resta nella stanza del plenum e in quella della
+                bocchetta. Se non esiste un varco, usa il percorso più breve.
+              </small>
+            </label>
+            {!plenumRoomKnown && (
+              <p className="nota" role="status">
+                La stanza del plenum non è riconosciuta: la preferenza non si
+                applica.
+              </p>
+            )}
           </section>
           <button className="bottone chiara" type="submit">
             Applica plenum

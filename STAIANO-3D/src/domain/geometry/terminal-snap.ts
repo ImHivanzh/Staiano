@@ -16,7 +16,7 @@ import {
 } from "./placement";
 import { ceilingFrontPose } from "./ceilings";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
-import { isCasing } from "./pillars";
+import { isCasing, isHollowBeam } from "./pillars";
 
 export function snapTerminalPose(
   project: Project,
@@ -81,7 +81,13 @@ export function snapTerminalPose(
           room,
           span: { start, end: corner, lengthM: distance(start, corner) },
           nearest: projection(target, start, corner),
-          name: p.kind === "beam" ? "Trave" : isCasing(p) ? "Finto pilastro" : "Pilastro",
+          name: isHollowBeam(p)
+            ? "Falsa trave"
+            : p.kind === "beam"
+              ? "Trave"
+              : isCasing(p)
+                ? "Finto pilastro"
+                : "Pilastro",
         };
       });
     });

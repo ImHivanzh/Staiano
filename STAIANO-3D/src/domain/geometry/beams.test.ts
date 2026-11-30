@@ -3,7 +3,7 @@ import { addRectangle, createProject, recomputeProject } from "@/domain/project"
 import { insertPlenum } from "@/domain/ducted/attached-plenums";
 import { bodies } from "@/domain/ducted/duct-bodies";
 import { validateProject } from "@/domain/validation";
-import { addPillar, addPillarFromSegment, beamRecessedIds, clipToConvex, pillarFootprint, pillarSpanM } from "./pillars";
+import { addPillar, addPillarFromSegment, beamCasingPanels, beamRecessedIds, clipToConvex, pillarFootprint, pillarSpanM } from "./pillars";
 import { ceilingBandPolygon } from "./ceilings";
 import { area, pointInPolygon } from "./primitives";
 
@@ -283,5 +283,122 @@ describe("finto pilastro in cartongesso", () => {
       200,
     );
     expect(p.pillars![0].heightMm).toBe(2200);
+  });
+});
+
+describe("falsa trave cava in cartongesso", () => {
+  const segment = [{ x: 2, y: 4 }, { x: 8, y: 4 }] as const;
+
+  it("disegnata col muro è una trave cava con span e sezione del segmento", () => {
+    const start = base();
+    const solid = addPillarFromSegment(
+      start,
+      start.floors[0].id,
+      "beam",
+      segment[0],
+      segment[1],
+      200,
+    );
+    const hollow = addPillarFromSegment(
+      start,
+      start.floors[0].id,
+      "beamCasing",
+      segment[0],
+      segment[1],
+      200,
+    );
+    const fake = hollow.pillars![0];
+    expect(fake.kind).toBe("beam");
+    expect(fake.hollow).toBe(true);
+    expect(fake.widthMm).toBe(6000);
+    expect(fake.depthMm).toBe(200);
+    expect(fake.heightMm).toBe(300);
+    // Stesso segmento della trave solida: stessa quota, stesso ingombro.
+    expect(pillarSpanM(hollow, fake)).toEqual(
+      pillarSpanM(solid, solid.pillars![0]),
+    );
+  });
+
+  it("ha tre pannelli: fianchi a tutta altezza, fondo sottile, centro libero", () => {
+    const start = base();
+    const p = addPillar(start, start.floors[0].id, {
+      kind: "beam",
+      hollow: true,
+      position: { x: 5, y: 4 },
+      rotation: 0,
+      widthMm: 4000,
+      depthMm: 300,
+      heightMm: 300,
+    });
+    const beam = p.pillars![0];
+    const [low, high] = pillarSpanM(p, beam);
+    const panels = beamCasingPanels(beam, low, high);
+    expect(panels).toHaveLength(3);
+    // Il centro del cavo, a mezza altezza, non è coperto da nessun pannello.
+    const mid = (low + high) / 2;
+    expect(
+      panels.some(
+        (panel) =>
+          Math.abs(panel.x) < 1e-9 &&
+          Math.abs(panel.y) < 1e-9 &&
+          (panel.lowM ?? low) <= mid &&
+          (panel.highM ?? high) >= mid,
+      ),
+    ).toBe(false);
+    // Il fondo chiude solo i primi 12,5 mm: da lì in su si passa.
+    const bottom = panels.find((panel) => panel.depthM > 0.02)!;
+    expect(bottom).toBeDefined();
+    expect(bottom.lowM).toBeCloseTo(low);
+    expect(bottom.highM).toBeCloseTo(low + 0.0125);
+  });
+
+  it("rifiuta sezioni o altezze sotto i 25 mm, accetta una trave normale", () => {
+    const p = base();
+    const input = {
+      kind: "beam" as const,
+      hollow: true,
+      position: { x: 5, y: 4 },
+      rotation: 0,
+      widthMm: 4000,
+      depthMm: 300,
+      heightMm: 300,
+    };
+    expect(() => addPillar(p, p.floors[0].id, { ...input, depthMm: 20 })).toThrow(
+      /25 mm/,
+    );
+    expect(() => addPillar(p, p.floors[0].id, { ...input, heightMm: 10 })).toThrow(
+      /25 mm/,
+    );
+    expect(() => addPillar(p, p.floors[0].id, input)).not.toThrow();
+  });
+
+  it("non toglie area né volume, come la trave solida", () => {
+    const plain = recomputeProject(base());
+    const solidBase = base();
+    const solid = recomputeProject(
+      addPillarFromSegment(
+        solidBase,
+        solidBase.floors[0].id,
+        "beam",
+        segment[0],
+        segment[1],
+        200,
+      ),
+    );
+    const hollowBase = base();
+    const hollow = recomputeProject(
+      addPillarFromSegment(
+        hollowBase,
+        hollowBase.floors[0].id,
+        "beamCasing",
+        segment[0],
+        segment[1],
+        200,
+      ),
+    );
+    expect(hollow.rooms[0].netAreaM2).toBeCloseTo(plain.rooms[0].netAreaM2, 9);
+    expect(hollow.rooms[0].volumeM3).toBeCloseTo(solid.rooms[0].volumeM3, 9);
+    // La falsa trave non è un volume pieno: non incassa apparecchi.
+    expect(beamRecessedIds(hollow, hollow.pillars![0])).toEqual([]);
   });
 });

@@ -22,6 +22,7 @@ import { addWall, moveWall } from "@/domain/project";
 import {
   addPillarFromSegment,
   isCasing,
+  isHollowBeam,
   structuralSnapSegments,
 } from "@/domain/geometry/pillars";
 import { addCurvedWall, curvedWallPoints } from "@/domain/geometry/curved-wall";
@@ -372,12 +373,12 @@ export function Editor2D({
     [exact, setExact] = useState("");
   const exactInput = useRef<HTMLInputElement>(null);
   const [wallDirection, setWallDirection] = useState<Point | null>(null);
-  // Lo strumento muro disegna anche travi e pilastri: stesso segmento, stesso snap.
-  const [drawChoice, setDrawChoice] = useState<"wall" | "beam" | "pillar" | "drywall">(
-    "wall",
-  );
+  // Lo strumento muro disegna anche travi, pilastri e cavi: stesso segmento, stesso snap.
+  // Il tipo scelto vive nello store così menu e selettore in basso restano allineati.
+  const drawKindChoice = useProjectStore((state) => state.drawKind);
+  const setDrawKind = useProjectStore((state) => state.setDrawKind);
   // Lo strumento Trave (menu Disegno) è lo stesso gesto con il tipo già scelto.
-  const drawKind = tool === "beam" ? "beam" : drawChoice;
+  const drawKind = tool === "beam" ? "beam" : drawKindChoice;
   const drawing = tool === "wall" || tool === "beam";
   const [sectionMm, setSectionMm] = useState(300);
   // Spessore del muro in traccia: Numpad + / − lo cambia e la preview si allarga.
@@ -389,6 +390,14 @@ export function Editor2D({
   useEffect(() => {
     refreshCursor();
   }, [wallDirection, exact, anchor]);
+  useEffect(() => {
+    if (!turnPlenum) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setTurnPlenum(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [turnPlenum]);
   const finishExactWall = useEffectEvent((end: Point) => finishWall(end));
   useEffect(() => {
     if (!drawing || readOnly) return;
@@ -593,6 +602,9 @@ export function Editor2D({
     return map;
   }, [project, activeFloorId, showDimensions]);
   const u = Math.max(view.w / size.width, view.h / size.height);
+  // Sotto una certa scala le etichette si accavallano: restano leggibili i volumi.
+  const pixelsPerMetre = u > 0 ? 1 / u : 0;
+  const labelsHidden = pixelsPerMetre > 0 && pixelsPerMetre < 55;
   const fitRef = useRef(fit);
   useEffect(() => {
     const node = svg.current;
@@ -871,8 +883,11 @@ export function Editor2D({
         ),
       );
       if (useProjectStore.getState().error) return;
-      // Le travi si concatenano come i muri; il pilastro riparte dal clic successivo.
-      if (drawKind === "beam" && !(chainStart && samePoint(end, chainStart)))
+      // Travi e false travi si concatenano come i muri; gli altri ripartono dal clic successivo.
+      if (
+        (drawKind === "beam" || drawKind === "beamCasing") &&
+        !(chainStart && samePoint(end, chainStart))
+      )
         setAnchor(end);
       else {
         setAnchor(null);
@@ -1291,21 +1306,23 @@ export function Editor2D({
     configuration?.instruction ??
     (placement
       ? "Clicca nell’ambiente e trascina la bocchetta. Conferma posizione per aggiornare il totale."
-      : tool === "wall-curve"
-        ? !anchor
-          ? "Muro curvo: scegli il punto iniziale."
-          : !curveEnd
-            ? "Muro curvo: scegli il punto finale."
-            : "Scegli un punto attraversato dalla curva. Esc annulla."
-        : drawing
-          ? drawKind === "wall"
-            ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
-            : `${drawKind === "beam" ? "Trave" : drawKind === "drywall" ? "Finto pilastro" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.`
-          : tool === "measure"
-            ? "Seleziona due punti per misurare."
-            : tool === "calibrate"
-              ? "Seleziona due punti noti della planimetria."
-              : "Seleziona una stanza o trascina una parete. Rotella per zoom.");
+      : turnPlenum
+        ? "Gira plenum: clicca il plenum da ribaltare di 180°. Esc per uscire."
+        : tool === "wall-curve"
+          ? !anchor
+            ? "Muro curvo: scegli il punto iniziale."
+            : !curveEnd
+              ? "Muro curvo: scegli il punto finale."
+              : "Scegli un punto attraversato dalla curva. Esc annulla."
+          : drawing
+            ? drawKind === "wall"
+              ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
+              : `${drawKind === "beam" ? "Trave" : drawKind === "beamCasing" ? "Falsa trave" : drawKind === "drywall" ? "Finto pilastro" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" || drawKind === "beamCasing" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.`
+            : tool === "measure"
+              ? "Seleziona due punti per misurare."
+              : tool === "calibrate"
+                ? "Seleziona due punti noti della planimetria."
+                : "Seleziona una stanza o trascina una parete. Rotella per zoom.");
   let curvePreview: Point[] = [];
   if (tool === "wall-curve" && anchor && curveEnd && cursor) {
     try {
@@ -1385,7 +1402,8 @@ export function Editor2D({
       });
     const rotation = followed?.rotation ?? o.rotation;
     const plenum = "systemId" in o;
-    const casing = "kind" in o && isCasing(o);
+    const hollow = "kind" in o && isHollowBeam(o);
+    const casing = hollow || ("kind" in o && isCasing(o));
     const moving =
       !!followed ||
       movingDevice({
@@ -1402,7 +1420,7 @@ export function Editor2D({
         className={moving ? "trascinamento" : undefined}
         role="button"
         tabIndex={0}
-        aria-label={`${plenum ? "Plenum" : casing ? "Finto pilastro" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
+        aria-label={`${plenum ? "Plenum" : hollow ? "Falsa trave" : casing ? "Finto pilastro" : "Pilastro"} ${codes.get(o.id) ?? ""}`}
         onKeyDown={(e) => {
           if (configuration && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
@@ -1580,7 +1598,7 @@ export function Editor2D({
           setRunPreview([]);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
+        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${turnPlenum ? " strumento-gira-plenum" : ""}${labelsHidden ? " zoom-lontano" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
       >
         <defs>
           <pattern
@@ -3094,8 +3112,15 @@ export function Editor2D({
           )}
         </div>
       )}
-      {!!instructions && (!editingFlexible || !!configuration?.instruction) && (
-        <div className="indicazione-editor">{instructions}</div>
+      {turnPlenum ? (
+        <div className="indicazione-editor" role="status">
+          Gira plenum: clicca il plenum da ribaltare di 180° · Esc per uscire
+        </div>
+      ) : (
+        !!instructions &&
+        (!editingFlexible || !!configuration?.instruction) && (
+          <div className="indicazione-editor">{instructions}</div>
+        )
       )}
       {calibrationDistance !== null && project && (
         <RecalibrationDialog
@@ -3111,13 +3136,12 @@ export function Editor2D({
           {tool === "wall" && (
             <select
               aria-label="Elemento da disegnare"
-              value={drawChoice}
-              onChange={(e) =>
-                setDrawChoice(e.target.value as typeof drawChoice)
-              }
+              value={drawKindChoice}
+              onChange={(e) => setDrawKind(e.target.value as typeof drawKindChoice)}
             >
               <option value="wall">Muro</option>
               <option value="beam">Trave</option>
+              <option value="beamCasing">Falsa trave</option>
               <option value="pillar">Pilastro</option>
               <option value="drywall">Finto pilastro</option>
             </select>

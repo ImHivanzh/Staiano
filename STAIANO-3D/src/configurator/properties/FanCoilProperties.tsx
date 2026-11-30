@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { LengthInput } from "../LengthInput";
 import Image from "next/image";
 import type { Project } from "@/schemas/project";
@@ -58,6 +59,7 @@ export function FanCoilProperties({
   id: string;
 }) {
   const commit = useProjectStore((state) => state.commit);
+  const [aligning, setAligning] = useState(false);
   const unit = project.fanCoils?.find((u) => u.id === id);
   if (!unit) return null;
   const room = project.rooms.find((r) => r.id === unit.roomId);
@@ -435,17 +437,30 @@ export function FanCoilProperties({
                 <button
                   type="button"
                   className="bottone chiara"
-                  disabled={!ceilingRange}
-                  onClick={() => {
-                    if (ceilingRange)
+                  disabled={!ceilingRange || aligning}
+                  onClick={async () => {
+                    if (!ceilingRange || aligning) return;
+                    setAligning(true);
+                    const store = useProjectStore.getState();
+                    // Il commit ricalcola i percorsi in modo sincrono: senza un
+                    // frame di respiro lo skeleton non farebbe in tempo a comparire.
+                    store.beginBusy("Allineamento al soffitto…", true);
+                    try {
+                      await new Promise((resolve) =>
+                        requestAnimationFrame(() => setTimeout(resolve, 0)),
+                      );
                       commit((p) =>
                         updateFanCoil(p, id, {
                           elevationM: ceilingRange.defaultM,
                         }),
                       );
+                    } finally {
+                      store.endBusy();
+                      setAligning(false);
+                    }
                   }}
                 >
-                  Allinea al soffitto
+                  {aligning ? "Allineamento al soffitto…" : "Allinea al soffitto"}
                 </button>
               </>
             )}

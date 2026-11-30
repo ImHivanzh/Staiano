@@ -4,7 +4,11 @@ import type { Project } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
-import { casingTooThin } from "@/domain/geometry/pillars";
+import {
+  beamCasingTooThin,
+  casingTooThin,
+  isHollowBeam,
+} from "@/domain/geometry/pillars";
 
 import { PlenumProperties } from "./PlenumProperties";
 import { ductedMachineElevationM } from "@/domain/ducted/machine";
@@ -39,11 +43,13 @@ export function StructuralProperties({
         {plenum
           ? "Plenum dedicato"
           : pillar
-            ? pillar.kind === "beam"
-              ? "Trave"
-              : pillar.kind === "drywall"
-                ? "Finto pilastro"
-                : "Pilastro"
+            ? isHollowBeam(pillar)
+              ? "Falsa trave"
+              : pillar.kind === "beam"
+                ? "Trave"
+                : pillar.kind === "drywall"
+                  ? "Finto pilastro"
+                  : "Pilastro"
             : "Macchina canalizzata"}
       </h3>
       {system && project.rooms.find((room) => room.id === machine?.roomId) && (
@@ -81,6 +87,18 @@ export function StructuralProperties({
               ? machine.depthMm
               : numberFromForm(data.get("depth")),
           };
+          if (
+            pillar &&
+            isHollowBeam(pillar) &&
+            beamCasingTooThin(patch.depthMm, patch.heightMm)
+          ) {
+            useProjectStore
+              .getState()
+              .setError(
+                "La falsa trave deve avere sezione e altezza maggiori di 25 mm.",
+              );
+            return;
+          }
           if (
             pillar?.kind === "drywall" &&
             casingTooThin(patch.widthMm, patch.depthMm)

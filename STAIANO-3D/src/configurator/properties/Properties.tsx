@@ -686,6 +686,7 @@ export function Properties() {
             className="bottone tenue"
             onClick={() => {
               useProjectStore.getState().setTool("wall");
+              useProjectStore.getState().setDrawKind("wall");
               setError(null);
             }}
           >

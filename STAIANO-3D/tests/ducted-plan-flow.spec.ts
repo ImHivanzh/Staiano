@@ -114,6 +114,37 @@ test("SketchUp shortcuts activate matching plan tools and ignore open dialogs", 
   await expect(rectangle).toHaveCount(0);
 });
 
+test("pencil draws a hollow fake pillar and a hollow fake beam", async ({
+  page,
+}) => {
+  await load(page);
+  const plan = await launch(page);
+  const drawing = plan.locator('summary[aria-label="Disegno e misure"]');
+  await drawing.click();
+  await plan
+    .getByRole("button", { name: "Falso pilastro", exact: true })
+    .click();
+  await expect(plan.getByLabel("Elemento da disegnare")).toHaveValue("drywall");
+  await point(plan, 2, 2);
+  await point(plan, 2.4, 2);
+  await expect(
+    plan.locator('[data-testid="pillar-2d"][aria-label^="Finto pilastro"]'),
+  ).toHaveCount(1);
+  await drawing.click();
+  await plan.getByRole("button", { name: "Falsa trave", exact: true }).click();
+  await expect(plan.getByLabel("Elemento da disegnare")).toHaveValue(
+    "beamCasing",
+  );
+  await point(plan, 2, 3);
+  await point(plan, 5, 3);
+  await expect(
+    plan.locator('[data-testid="pillar-2d"][aria-label^="Falsa trave"]'),
+  ).toHaveCount(1);
+  // Il tasto del muro torna al muro anche dopo aver scelto un cavo.
+  await page.keyboard.press("l");
+  await expect(plan.getByLabel("Elemento da disegnare")).toHaveValue("wall");
+});
+
 for (const width of [1920, 1024]) {
   test(`places and moves fan coils and heat pumps on the plan at ${width}`, async ({
     page,

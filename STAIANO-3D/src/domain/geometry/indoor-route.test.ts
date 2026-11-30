@@ -10,6 +10,7 @@ import {
   nearestIndoorPoint,
   segmentInsideFloor,
 } from "./indoor-route";
+import { sameRoomRoutingPolygons } from "@/domain/ducted/routes";
 
 function fixture() {
   const empty = createProject();
@@ -87,6 +88,50 @@ it("connects devices when no plan geometry is drawn at all", () => {
   const start = { x: 0, y: 0 },
     end = { x: 3, y: 2 };
   expect(indoorRoute(p, floorId, start, end)).toEqual([start, end]);
+});
+
+it("restricts the routing polygons to one room when asked", () => {
+  const p = fixture(),
+    floorId = p.floors[0].id;
+  p.walls = [];
+  const roomA = {
+    ...p.rooms[0],
+    id: "a",
+    polygon: [
+      { x: 0, y: 0 },
+      { x: 6, y: 0 },
+      { x: 6, y: 4 },
+      { x: 0, y: 4 },
+    ],
+  };
+  p.rooms = [
+    roomA,
+    {
+      ...p.rooms[0],
+      id: "b",
+      polygon: [
+        { x: 0, y: 4 },
+        { x: 6, y: 4 },
+        { x: 6, y: 8 },
+        { x: 0, y: 8 },
+      ],
+    },
+  ];
+  // Stanza assente o non chiusa: il chiamante resta sul comportamento normale.
+  expect(sameRoomRoutingPolygons(p, floorId, "missing")).toBeNull();
+  const restricted = sameRoomRoutingPolygons(p, floorId, "a")!;
+  expect(restricted[0]).toBe(roomA.polygon);
+  expect(restricted).toHaveLength(1);
+  // Dentro la stanza il percorso c'è e resta nel poligono.
+  const start = { x: 1, y: 1 },
+    end = { x: 5, y: 1 };
+  expect(indoorRoute(p, floorId, start, end, restricted)).toEqual([start, end]);
+  expect(segmentInsideFloor(start, end, restricted)).toBe(true);
+  // Verso l'altra stanza non si scorcia: il segmento esce dal poligono, quindi
+  // il tentativo vincolato non risulta pulito e il chiamante ripiega.
+  const away = { x: 5, y: 7 };
+  expect(indoorRoute(p, floorId, start, away, restricted)).toEqual([start, away]);
+  expect(segmentInsideFloor(start, away, restricted)).toBe(false);
 });
 
 it("keeps generated ducts and the interior part of hydronic pipes inside the actual floor", () => {

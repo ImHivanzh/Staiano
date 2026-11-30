@@ -7,11 +7,13 @@ import {
 import { footprintCorners } from "../geometry/footprint";
 import { drywallGeometries } from "../geometry/drywall";
 import {
+  beamCasingPanels,
   beamRecessedIds,
   casingPanelCenter,
   casingPanels,
   isBeam,
-  isCasing,
+  isHollowBeam,
+  isPanelled,
   pillarNoun,
   pillarSpanM,
 } from "../geometry/pillars";
@@ -191,9 +193,11 @@ export function bodies(
         label,
       );
     const before = result.length;
-    if (isCasing(p)) {
-      // Finto pilastro cavo: soltanto i quattro pannelli sono ostacolo, il centro resta libero.
-      const panels = casingPanels(p);
+    if (isPanelled(p)) {
+      // Elemento cavo: soltanto i pannelli sono ostacolo, il centro resta libero.
+      const panels = isHollowBeam(p)
+        ? beamCasingPanels(p, low, high)
+        : casingPanels(p);
       if (panels.length)
         for (const panel of panels)
           add(
@@ -205,8 +209,8 @@ export function bodies(
               panel.depthM,
               p.rotation,
             ),
-            low,
-            high,
+            panel.lowM ?? low,
+            panel.highM ?? high,
             label,
           );
       else full();

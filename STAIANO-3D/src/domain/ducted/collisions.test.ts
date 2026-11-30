@@ -131,6 +131,36 @@ it("il flessibile attraversa il vuoto del finto pilastro ma non i suoi pannelli"
   expect(findDuctCollisions(p, [inside]).size).toBe(0);
 });
 
+it("il flessibile attraversa il cavo della falsa trave ma non i suoi pannelli", () => {
+  const p = fixture();
+  p.rooms[0].ceilingHeightM = 2.6;
+  p.pillars = [
+    {
+      id: "hollow",
+      floorId: p.floors[0].id,
+      kind: "beam",
+      hollow: true,
+      position: { x: 6, y: 5 },
+      rotation: 0,
+      widthMm: 4000,
+      depthMm: 300,
+      heightMm: 300,
+      locked: false,
+    },
+  ];
+  // Sul soffitto la trave pende da 2,3 a 2,6 m: a mezza altezza il centro è vuoto.
+  const along = hose(p, "along", [point(4.5, 5, 2.45), point(7.5, 5, 2.45)]);
+  expect(findDuctCollisions(p, [along]).size).toBe(0);
+  // Un fianco sì: il flessibile attraversa il pannello laterale.
+  const side = hose(p, "side", [point(6, 4.5, 2.45), point(6, 5.5, 2.45)]);
+  expect(findDuctCollisions(p, [side]).get(side.id)?.withIds).toContain("hollow");
+  // Anche il fondo: chiude solo i primi 12,5 mm della trave.
+  const bottom = hose(p, "bottom", [point(5.6, 5, 2.2), point(6.4, 5, 2.35)]);
+  expect(findDuctCollisions(p, [bottom]).get(bottom.id)?.withIds).toContain(
+    "hollow",
+  );
+});
+
 it("keeps an unobstructed hose clear and checks its full radius against a thin rotated pillar", () => {
   const p = fixture(),
     path = hose(p);
