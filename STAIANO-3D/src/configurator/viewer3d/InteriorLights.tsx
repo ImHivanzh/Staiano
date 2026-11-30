@@ -2,14 +2,28 @@
 import { useMemo } from "react";
 import type { Room } from "@/schemas/project";
 import {
+  INTERIOR_STRIP,
+  interiorLightCorners,
   interiorLightPositions,
   interiorLightStrips,
 } from "./interior-lights";
 
+function StripMaterial() {
+  return (
+    <meshStandardMaterial
+      color="#fff3dd"
+      emissive="#ffd9a0"
+      emissiveIntensity={2.2}
+      roughness={0.45}
+      metalness={0}
+    />
+  );
+}
+
 /**
- * Strisce LED perimetrali: una linea luminosa sottile al filo del soffitto e
- * una luce diffusa che nasce dal perimetro, senza faretti a vista. Niente
- * ombre: costano in raster e nel path tracing. Il tasto L spegne tutto.
+ * Strisce LED perimetrali: una linea luminosa sottile al filo del soffitto,
+ * chiusa da raccordi sugli angoli, e una luce diffusa che nasce dal perimetro.
+ * Niente ombre: costano in raster e nel path tracing. Il tasto L spegne tutto.
  */
 export function InteriorLights({
   rooms,
@@ -21,6 +35,7 @@ export function InteriorLights({
 }) {
   const lights = useMemo(() => interiorLightPositions(rooms), [rooms]);
   const strips = useMemo(() => interiorLightStrips(rooms), [rooms]);
+  const corners = useMemo(() => interiorLightCorners(rooms), [rooms]);
   if (!enabled) return null;
   return (
     <>
@@ -30,14 +45,27 @@ export function InteriorLights({
           position={[strip.x, strip.y, strip.z]}
           rotation={[0, strip.rotation, 0]}
         >
-          <boxGeometry args={[strip.length, 0.018, 0.03]} />
-          <meshStandardMaterial
-            color="#fff3dd"
-            emissive="#ffd9a0"
-            emissiveIntensity={2.2}
-            roughness={0.45}
-            metalness={0}
+          <boxGeometry
+            args={[
+              strip.length,
+              INTERIOR_STRIP.heightM,
+              INTERIOR_STRIP.depthM,
+            ]}
           />
+          <StripMaterial />
+        </mesh>
+      ))}
+      {corners.map((corner) => (
+        <mesh key={corner.key} position={[corner.x, corner.y, corner.z]}>
+          <cylinderGeometry
+            args={[
+              corner.radiusM,
+              corner.radiusM,
+              corner.heightM,
+              14,
+            ]}
+          />
+          <StripMaterial />
         </mesh>
       ))}
       {lights.map((light, index) => (

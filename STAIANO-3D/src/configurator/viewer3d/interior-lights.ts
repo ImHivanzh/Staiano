@@ -1,5 +1,17 @@
-import { distance, signedArea } from "@/domain/geometry/primitives";
+import { distance, lineIntersection, pointInPolygon, signedArea } from "@/domain/geometry/primitives";
 import type { Point, Room } from "@/schemas/project";
+
+/** Sezione della striscia LED e raccordo d'angolo, in metri. */
+export const INTERIOR_STRIP = {
+  /** Distanza del centro della striscia dal filo del muro. */
+  insetM: 0.055,
+  heightM: 0.018,
+  depthM: 0.03,
+  /** Raggio del raccordo che copre l'incrocio delle due strisce. */
+  cornerRadiusM: 0.024,
+  /** Il raccordo è un filo più alto della striscia per coprirne gli spigoli. */
+  cornerHeightM: 0.021,
+} as const;
 
 /** Un punto luce della striscia LED perimetrale, in coordinate di pianta. */
 export type InteriorLightPosition = {
@@ -7,6 +19,16 @@ export type InteriorLightPosition = {
   x: number;
   z: number;
   ceilingM: number;
+};
+
+/** Raccordo verticale che chiude l'angolo fra due strisce. */
+export type InteriorLightCorner = {
+  key: string;
+  x: number;
+  z: number;
+  y: number;
+  radiusM: number;
+  heightM: number;
 };
 
 const clamp = (value: number, min: number, max: number) =>
@@ -76,6 +98,16 @@ export function interiorLightPositions(
   return result;
 }
 
+function inwardNormal(a: Point, b: Point, counterClockwise: boolean) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-9) return null;
+  return counterClockwise
+    ? { x: -dy / length, y: dx / length }
+    : { x: dy / length, y: -dx / length };
+}
+
 /** Segmenti della striscia LED lungo il perimetro interno, alla quota del soffitto. */
 export function interiorLightStrips(rooms: readonly Room[]) {
   return rooms.flatMap((room) => {
@@ -84,22 +116,80 @@ export function interiorLightStrips(rooms: readonly Room[]) {
     const counterClockwise = signedArea(room.polygon) >= 0;
     return room.polygon.flatMap((a, index) => {
       const b = room.polygon[(index + 1) % room.polygon.length];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const length = Math.hypot(dx, dy);
+      const normal = inwardNormal(a, b, counterClockwise);
+      if (!normal) return [];
+      const length = distance(a, b);
       if (length < 0.25) return [];
-      const nx = counterClockwise ? -dy / length : dy / length;
-      const ny = counterClockwise ? dx / length : -dx / length;
       return [
         {
           key: `${room.id}-${index}`,
-          x: (a.x + b.x) / 2 + nx * 0.055,
-          z: (a.y + b.y) / 2 + ny * 0.055,
+          x: (a.x + b.x) / 2 + normal.x * INTERIOR_STRIP.insetM,
+          z: (a.y + b.y) / 2 + normal.y * INTERIOR_STRIP.insetM,
           y: ceilingM - 0.025,
           length,
-          rotation: -Math.atan2(dy, dx),
+          rotation: -Math.atan2(b.y - a.y, b.x - a.x),
         },
       ];
     });
+  });
+}
+
+/**
+ * Raccordi d'angolo: un cilindro sul punto d'incontro delle due strisce copre
+ * l'incrocio dei due segmenti, che altrimenti si compenetrano nello spigolo.
+ */
+export function interiorLightCorners(
+  rooms: readonly Room[],
+): InteriorLightCorner[] {
+  return rooms.flatMap((room) => {
+    const ceilingM = room.ceilingHeightM ?? room.heightM;
+    if (ceilingM <= 0 || room.polygon.length < 3) return [];
+    const counterClockwise = signedArea(room.polygon) >= 0;
+    const count = room.polygon.length;
+    const corners: InteriorLightCorner[] = [];
+    for (let index = 0; index < count; index++) {
+      const prev = room.polygon[(index - 1 + count) % count];
+      const here = room.polygon[index];
+      const next = room.polygon[(index + 1) % count];
+      const before = inwardNormal(prev, here, counterClockwise);
+      const after = inwardNormal(here, next, counterClockwise);
+      if (!before || !after) continue;
+      const inset = INTERIOR_STRIP.insetM;
+      const beforeStart = {
+        x: prev.x + before.x * inset,
+        y: prev.y + before.y * inset,
+      };
+      const beforeEnd = {
+        x: here.x + before.x * inset,
+        y: here.y + before.y * inset,
+      };
+      const afterStart = {
+        x: here.x + after.x * inset,
+        y: here.y + after.y * inset,
+      };
+      const afterEnd = {
+        x: next.x + after.x * inset,
+        y: next.y + after.y * inset,
+      };
+      const corner = lineIntersection(
+        beforeStart,
+        beforeEnd,
+        afterStart,
+        afterEnd,
+      );
+      if (!corner) continue;
+      // Spigoli quasi piatti: le strisce si toccano senza incrociarsi.
+      if (distance(corner, here) > 0.5) continue;
+      if (!pointInPolygon(corner, room.polygon)) continue;
+      corners.push({
+        key: `${room.id}-corner-${index}`,
+        x: corner.x,
+        z: corner.y,
+        y: ceilingM - 0.025,
+        radiusM: INTERIOR_STRIP.cornerRadiusM,
+        heightM: INTERIOR_STRIP.cornerHeightM,
+      });
+    }
+    return corners;
   });
 }

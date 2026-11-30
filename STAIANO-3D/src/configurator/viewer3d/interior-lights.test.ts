@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Point, Room } from "@/schemas/project";
 import { pointInPolygon } from "@/domain/geometry/primitives";
-import { interiorLightPositions, interiorLightStrips } from "./interior-lights";
+import {
+  interiorLightCorners,
+  interiorLightPositions,
+  interiorLightStrips,
+} from "./interior-lights";
 
 const room = (overrides: Partial<Room> & { polygon: Point[] }): Room =>
   ({
@@ -113,6 +117,19 @@ describe("interiorLightPositions", () => {
       strips.every((strip) =>
         pointInPolygon({ x: strip.x, y: strip.z }, polygon),
       ),
+    ).toBe(true);
+
+    const corners = interiorLightCorners([
+      room({ polygon, netAreaM2: 12, ceilingHeightM: 2.7 }),
+    ]);
+    expect(corners).toHaveLength(4);
+    expect(
+      corners.every((corner) =>
+        pointInPolygon({ x: corner.x, y: corner.z }, polygon),
+      ),
+    ).toBe(true);
+    expect(
+      corners.every((corner) => Math.abs(corner.y - 2.675) < 1e-9),
     ).toBe(true);
   });
 });
