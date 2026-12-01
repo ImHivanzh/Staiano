@@ -447,8 +447,24 @@ function manualFlexibleRoute(
     1.1,
     targetPortIndex,
   );
+  // Nessun punto salvato dentro il margine del collare: altrimenti il tubo
+  // rientra verso la bocca e arriva storto. Il tratto finale resta il raccordo
+  // dritto, lungo quanto basta a entrare in asse.
+  const margin = Math.max(0.1, (1.1 * (duct.diameterMm ?? 160)) / 1000) * 1.05;
+  const clearOfCollar = (point: RoutePoint) =>
+    Math.hypot(
+      point.x - start.x,
+      point.y - start.y,
+      point.elevationM - start.elevationM,
+    ) > margin &&
+    Math.hypot(
+      point.x - end.x,
+      point.y - end.y,
+      point.elevationM - end.elevationM,
+    ) > margin;
+  const waypoints = duct.waypoints.filter(clearOfCollar);
   // Senza curve resta il tubo dritto fra i collari, così non sparisce dalla scena.
-  return leads ? [start, leads.from, ...duct.waypoints, leads.to, end] : [];
+  return leads ? [start, leads.from, ...waypoints, leads.to, end] : [];
 }
 
 /**
@@ -1795,6 +1811,60 @@ function frozenRoute(
     : null;
 }
 
+/**
+ * Il percorso congelato arriva dritto nei due collari? Se l'ultimo (o il primo)
+ * tratto è obliquo, il tubo entra di traverso nel plenum, tocca il corpo e
+ * sembra in collisione. In quel caso il percorso si rifà con i raccordi di
+ * collare: un tratto dritto di margine prima di ogni bocca.
+ */
+function frozenRouteStraight(
+  project: Project,
+  duct: Duct,
+  terminal: Project["airTerminals"][number],
+  points: RoutePoint[],
+  start: RoutePoint,
+  end: RoutePoint,
+  targetPortIndex: number,
+): boolean {
+  if (points.length < 3) return false;
+  const leads = flexibleCollarLeads(
+    project,
+    duct.systemId,
+    terminal,
+    start,
+    end,
+    duct.diameterMm ?? 160,
+    1.1,
+    targetPortIndex,
+    1.1,
+  );
+  if (!leads) return false;
+  const straight = (
+    fromA: RoutePoint,
+    toA: RoutePoint,
+    fromB: RoutePoint,
+    toB: RoutePoint,
+  ) => {
+    const ax = toA.x - fromA.x,
+      ay = toA.y - fromA.y,
+      az = toA.elevationM - fromA.elevationM;
+    const bx = toB.x - fromB.x,
+      by = toB.y - fromB.y,
+      bz = toB.elevationM - fromB.elevationM;
+    const la = Math.hypot(ax, ay, az),
+      lb = Math.hypot(bx, by, bz);
+    return (
+      la > 0.05 &&
+      lb > 0.05 &&
+      (ax * bx + ay * by + az * bz) / (la * lb) > 0.985
+    );
+  };
+  return (
+    straight(start, points[1], start, leads.from) &&
+    straight(points[points.length - 2], end, leads.to, end)
+  );
+}
+
 export function airConnectionRoutes(project: Project, floorId: string) {
   // I tubi salvati e quelli già proposti sono ostacoli per i successivi.
   const prior = priorHoses(project, floorId);
@@ -2105,7 +2175,12 @@ export function computeDuctRoute(
       // collare compresi (lead e quota scelti dal calcolo). Rifarli con il lead
       // standard cambierebbe la forma del tubo.
       const frozen = frozenRoute(duct, start, end);
-      if (duct.kind === "flexible" && frozen) return frozen;
+      if (
+        duct.kind === "flexible" &&
+        frozen &&
+        frozenRouteStraight(project, duct, terminal, frozen, start, end, index)
+      )
+        return frozen;
       // Percorso tracciato a mano: tubo da plenum a plenum lungo i punti salvati.
       return duct.kind === "flexible"
         ? manualFlexibleRoute(project, duct, terminal, start, end, index)
@@ -2146,7 +2221,11 @@ export function computeDuctRoute(
     if (!end) return [];
     if (duct.kind === "flexible" && duct.routing === "manual") {
       const frozen = frozenRoute(duct, start, end);
-      if (frozen) return frozen;
+      if (
+        frozen &&
+        frozenRouteStraight(project, duct, terminal, frozen, start, end, targetIndex)
+      )
+        return frozen;
       return manualFlexibleRoute(
         project,
         duct,

@@ -259,6 +259,66 @@ it.each(
   },
 );
 
+it("scarta un punto troppo vicino al collare e il tubo entra dritto", () => {
+  const p = fixture("ceiling");
+  const terminal = p.airTerminals[0];
+  const result = createDuctFromEndpoints(p, terminal.id, p.hvacSystems[0].id);
+  const duct = result.project.ducts![0];
+  const target = terminalPlenum(result.project, terminal)!;
+  const end = attachedPlenumPorts(result.project, target)[0];
+  // Punto a pochi centimetri dalla bocca, fuori asse.
+  const near = {
+    x: end.x + 0.05,
+    y: end.y + 0.03,
+    elevationM: end.elevationM - 0.05,
+  };
+  const edited = {
+    ...result.project,
+    ducts: result.project.ducts!.map((item) =>
+      item.id === duct.id
+        ? { ...item, waypoints: [...item.waypoints, near] }
+        : item,
+    ),
+  };
+  const editedDuct = edited.ducts!.find((item) => item.id === duct.id)!;
+  const route = ductRoute(edited, editedDuct);
+  expect(
+    route.some(
+      (point) =>
+        Math.hypot(
+          point.x - near.x,
+          point.y - near.y,
+          point.elevationM - near.elevationM,
+        ) < 1e-6,
+    ),
+  ).toBe(false);
+  // L'ultimo tratto è in asse col collare, verso l'interno.
+  const last = route.at(-1)!,
+    prev = route.at(-2)!;
+  const side = plenumConnectionSide(edited, target);
+  const outward =
+    side === "top"
+      ? [0, 1, 0]
+      : side === "bottom"
+        ? [0, -1, 0]
+        : side === "left"
+          ? [-Math.cos(target.rotation), 0, -Math.sin(target.rotation)]
+          : side === "right"
+            ? [Math.cos(target.rotation), 0, Math.sin(target.rotation)]
+            : side === "front"
+              ? [-Math.sin(target.rotation), 0, Math.cos(target.rotation)]
+              : [Math.sin(target.rotation), 0, -Math.cos(target.rotation)];
+  const dx = last.x - prev.x,
+    dy = last.y - prev.y,
+    dz = last.elevationM - prev.elevationM;
+  const length = Math.hypot(dx, dy, dz);
+  expect(length).toBeGreaterThan(0.1);
+  // Tre assi: x in pianta, y in pianta, z in quota.
+  expect(
+    (dx * outward[0] + dy * outward[2] + dz * outward[1]) / length,
+  ).toBeLessThan(-0.99);
+});
+
 it.each([0, Math.PI / 2, Math.PI].flatMap((rotation) =>
   (["upper", "lower", "left", "right", "rear", "front"] as const).map((position) => ({ rotation, position })),
 ))("mates the hose exactly to both visible mouths: $position, rotation $rotation", ({ rotation, position }) => {
