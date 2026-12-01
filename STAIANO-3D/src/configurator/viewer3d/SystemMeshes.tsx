@@ -629,6 +629,27 @@ function PlenumMesh({
             ),
           };
     const green = plenumMaterial(plenum) === "insulated";
+    // Collo fino alla griglia: il corpo sta sopra il controsoffitto, ma la
+    // griglia resta appesa alla quota del soffitto. Senza questo pezzo si vede
+    // lo spazio vuoto fra plenum e griglia.
+    const neck = (() => {
+      if (
+        !terminal ||
+        !inlet ||
+        inlet.side !== "bottom" ||
+        terminal.mounting !== "ceiling" ||
+        usesTrapezoidalShell(plenum, terminal)
+      )
+        return null;
+      const bottom = (plenum.elevationM ?? 0) - plenum.heightMm / 2000;
+      const face = terminal.elevationM;
+      if (face === null || face === undefined) return null;
+      const length = bottom - face;
+      if (!(length > 0.005)) return null;
+      return "radius" in inlet
+        ? { length, radius: inlet.radius }
+        : { length, width: inlet.width, depth: inlet.height };
+    })();
     return (
       <group>
         {terminal && usesTrapezoidalShell(plenum, terminal) ? (
@@ -650,6 +671,37 @@ function PlenumMesh({
             inlet={inlet}
             realistic={realistic}
           />
+        )}
+        {neck && (
+          <mesh
+            position={[0, -plenum.heightMm / 2000 - neck.length / 2, 0]}
+            castShadow
+            receiveShadow
+          >
+            {"radius" in neck ? (
+              <cylinderGeometry
+                args={[neck.radius, neck.radius, neck.length, 32]}
+              />
+            ) : (
+              <boxGeometry args={[neck.width, neck.length, neck.depth]} />
+            )}
+            <meshStandardMaterial
+              color={
+                realistic
+                  ? green
+                    ? "#e5e5df"
+                    : "#c6cbcc"
+                  : selected
+                    ? "#67c8de"
+                    : green
+                      ? "#a6c77a"
+                      : "#aebbbd"
+              }
+              metalness={realistic ? 0.62 : 0.65}
+              roughness={realistic ? 0.38 : 0.4}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
         )}
         {/* Bocca incassata: resta il solo foro della lamiera. Il flessibile lo
             attraversa e lo riempie; una boccola sporgente o un collare interno
