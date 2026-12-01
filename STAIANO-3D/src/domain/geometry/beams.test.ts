@@ -6,6 +6,7 @@ import { validateProject } from "@/domain/validation";
 import { addPillar, addPillarFromSegment, beamCasingPanels, beamRecessedIds, clipToConvex, pillarFootprint, pillarSpanM } from "./pillars";
 import { ceilingBandPolygon } from "./ceilings";
 import { area, pointInPolygon } from "./primitives";
+import { deviceCodes } from "@/services/export/device-codes";
 
 function base() {
   let p = createProject("Travi");
@@ -397,5 +398,31 @@ describe("falsa trave cava in cartongesso", () => {
     expect(hollow.rooms[0].volumeM3).toBeCloseTo(solid.rooms[0].volumeM3, 9);
     // La falsa trave non è un volume pieno: non incassa apparecchi.
     expect(beamRecessedIds(hollow, hollow.pillars![0])).toEqual([]);
+  });
+
+  it("disegnare la falsa trave a tratti tiene una sola catena e un solo TRV", () => {
+    const start = base();
+    const first = addPillarFromSegment(
+      start,
+      start.floors[0].id,
+      "beamCasing",
+      { x: 1, y: 1 },
+      { x: 4, y: 1 },
+      300,
+      "catena-1",
+    );
+    const next = addPillarFromSegment(
+      first,
+      first.floors[0].id,
+      "beamCasing",
+      { x: 4, y: 1 },
+      { x: 4, y: 4 },
+      300,
+      "catena-1",
+    );
+    expect(next.pillars!.map((p) => p.chainId)).toEqual(["catena-1", "catena-1"]);
+    const codes = deviceCodes(next);
+    expect(codes.get(next.pillars![0].id)).toBe(codes.get(next.pillars![1].id));
+    expect(codes.get(next.pillars![0].id)).toBe("TRV1");
   });
 });

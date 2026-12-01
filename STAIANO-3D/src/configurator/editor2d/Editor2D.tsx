@@ -381,6 +381,8 @@ export function Editor2D({
   const [turnPlenum, setTurnPlenum] = useState(false);
   const [anchor, setAnchor] = useState<Point | null>(null),
     [chainStart, setChainStart] = useState<Point | null>(null);
+  /** Catena della falsa trave disegnata a tratti: stessa TRV fino alla chiusura. */
+  const beamChainId = useRef<string | null>(null);
   const [curveEnd, setCurveEnd] = useState<Point | null>(null);
   const [cursor, setCursor] = useState<{ point: Point; kind: string } | null>(
       null,
@@ -706,9 +708,10 @@ export function Editor2D({
       setMeasure(null);
       setExact("");
       setWallDirection(null);
+      beamChainId.current = null;
     };
     reset();
-  }, [tool, activeFloorId]);
+  }, [tool, activeFloorId, drawKind]);
   function flushZoom() {
     zoomFrame.current = 0;
     const pending = pendingZoom.current;
@@ -911,6 +914,13 @@ export function Editor2D({
   function finishWall(end: Point) {
     if (!anchor || distance(anchor, end) < 0.05) return;
     if (drawKind !== "wall") {
+      // La falsa trave disegnata a tratti è una sola: stessa catena finché il
+      // contorno non si chiude, come una stanza che stanza non è.
+      const chainId =
+        drawKind === "beamCasing"
+          ? (beamChainId.current ?? crypto.randomUUID())
+          : undefined;
+      if (chainId) beamChainId.current = chainId;
       commit((p) =>
         addPillarFromSegment(
           p,
@@ -919,6 +929,7 @@ export function Editor2D({
           anchor,
           end,
           sectionMm,
+          chainId,
         ),
       );
       if (useProjectStore.getState().error) return;
@@ -931,6 +942,7 @@ export function Editor2D({
       else {
         setAnchor(null);
         setChainStart(null);
+        beamChainId.current = null;
       }
       setExact("");
       setWallDirection(null);

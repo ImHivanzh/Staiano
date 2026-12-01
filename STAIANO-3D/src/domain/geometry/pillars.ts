@@ -269,6 +269,8 @@ export function addPillarFromSegment(
   start: Point,
   end: Point,
   sectionMm: number,
+  /** Catena della falsa trave disegnata a più tratti: un solo TRV. */
+  chainId?: string,
 ): Project {
   const lengthMm = Math.round(Math.hypot(end.x - start.x, end.y - start.y) * 1000);
   if (lengthMm < 50 || lengthMm > 10000)
@@ -288,6 +290,7 @@ export function addPillarFromSegment(
         : kind === "drywall"
           ? { kind: "drywall" as const }
           : {}),
+    ...(chainId ? { chainId } : {}),
     position,
     rotation,
     widthMm: lengthMm,

@@ -1,13 +1,24 @@
 import { expect, test } from "./browser-test";
+import type { Page } from "@playwright/test";
+
+/** La sessione arriva dopo l'idratazione: senza attesa il file cade nel vuoto. */
+async function openProject(page: Page) {
+  await page.goto("/");
+  await page.waitForFunction(
+    () => !document.body.innerText.includes("Lettura della sessione"),
+  );
+  await page
+    .getByTestId("project-file")
+    .setInputFiles("tests/fixtures/realistic-home.hvacproj");
+  await expect(page.locator(".nome-stanza")).toHaveCount(4);
+}
 
 test("falsa trave continua dai tre muri selezionati", async ({
   page,
 }, testInfo) => {
   test.setTimeout(150000);
   await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto("/");
-  await page.getByTestId("project-file").setInputFiles("tests/fixtures/realistic-home.hvacproj");
-  await expect(page.locator(".nome-stanza")).toHaveCount(4);
+  await openProject(page);
   await page.getByRole("button", { name: "2D", exact: true }).click();
   await page.waitForTimeout(600);
 
@@ -79,4 +90,48 @@ test("falsa trave continua dai tre muri selezionati", async ({
   );
   await page.waitForTimeout(1500);
   await page.screenshot({ path: testInfo.outputPath("beam-chain-3d.png") });
+});
+test("falsa trave disegnata come una stanza: un solo TRV e nessuna stanza", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openProject(page);
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await page.waitForTimeout(600);
+
+  const map = await page.evaluate(() => {
+    const svg = document.querySelector("svg.pianta") as SVGSVGElement;
+    const rect = svg.getBoundingClientRect();
+    const [vx, vy, vw, vh] = svg
+      .getAttribute("viewBox")!
+      .split(/\s+/)
+      .map(Number);
+    return { x: rect.x, y: rect.y, sx: rect.width / vw, sy: rect.height / vh, vx, vy };
+  });
+  const click = async (wx: number, wy: number) => {
+    await page.mouse.click(
+      map.x + (wx - map.vx) * map.sx,
+      map.y + (wy - map.vy) * map.sy,
+    );
+    await page.waitForTimeout(250);
+  };
+
+  await page.locator('summary[aria-label="Disegno e misure"]').click();
+  await page.getByRole("button", { name: "Falsa trave", exact: true }).click();
+  // Contorno chiuso come una stanza: quattro lati, l'ultimo torna sul primo punto.
+  for (const [x, y] of [
+    [1, 6],
+    [4, 6],
+    [4, 8],
+    [1, 8],
+    [1, 6],
+  ])
+    await click(x, y);
+
+  // Quattro segmenti, un solo codice e nessuna stanza nuova.
+  await expect(page.locator('[aria-label^="Falsa trave TRV"]')).toHaveCount(4);
+  await expect(page.locator('[aria-label="Falsa trave TRV1"]')).toHaveCount(4);
+  await expect(page.locator(".nome-stanza")).toHaveCount(4);
+  await page.screenshot({ path: testInfo.outputPath("beam-drawn.png") });
 });
