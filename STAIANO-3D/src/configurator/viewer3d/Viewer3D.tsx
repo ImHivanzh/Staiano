@@ -2114,8 +2114,17 @@ export default function Viewer3D({
                   ),
                 }}
                 frameloop="demand"
-                onPointerMissed={() => {
-                  if (!transforming.current && !editFlexible) select(null);
+                onPointerMissed={(event) => {
+                  // Le etichette della pianta sono HTML sopra il canvas: il
+                  // loro clic arriva qui come «a vuoto» e cancellerebbe la
+                  // selezione appena fatta (scheda TRV1 vuota). Solo il canvas
+                  // vero deseleziona.
+                  if (
+                    event.target instanceof HTMLCanvasElement &&
+                    !transforming.current &&
+                    !editFlexible
+                  )
+                    select(null);
                 }}
                 fallback={
                   <div className="vuoto">

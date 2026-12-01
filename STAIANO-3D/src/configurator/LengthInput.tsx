@@ -8,6 +8,9 @@ export function convertLength(value: number, from: LengthUnit, to: LengthUnit) {
   return Number(((value * LENGTH_UNITS[from]) / LENGTH_UNITS[to]).toFixed(3));
 }
 
+/** Nei campi si mostrano due decimali: il resto è rumore del calcolo. */
+const shown = (value: number) => Number(value.toFixed(2));
+
 type Props = Omit<
   InputHTMLAttributes<HTMLInputElement>,
   "value" | "defaultValue" | "onChange" | "type"
@@ -32,9 +35,16 @@ export function LengthInput({
 }: Props) {
   const [unit, setUnit] = useState<LengthUnit>(baseUnit);
   const [value, setValue] = useState(String(defaultValue));
+  const [editing, setEditing] = useState(false);
+  // Il valore mostrato è arrotondato, quello inviato resta esatto finché
+  // l'operatore non modifica il campo.
+  const [dirty, setDirty] = useState(false);
   const parsed = Number(value.replace(",", "."));
   const readable = value.trim() !== "" && Number.isFinite(parsed);
   const numeric = readable ? convertLength(parsed, unit, baseUnit) : "";
+  const display = !editing && readable ? String(shown(parsed)) : value;
+  const submitted =
+    !dirty && typeof defaultValue === "number" ? defaultValue : numeric;
   // I limiti arrivano in unità base: si convertono solo se sono numeri, altrimenti
   // l'attributo diventerebbe NaN e il campo rifiuterebbe ogni valore.
   const limit = (bound: number | string | undefined) =>
@@ -53,21 +63,27 @@ export function LengthInput({
       >
         <input
           {...props}
-          name={unit === baseUnit ? name : undefined}
           type="number"
           aria-label={
             props["aria-label"]?.replace(/\((m|cm|mm)\)$/, `(${unit})`) ??
             `${label} (${unit})`
           }
-          value={value}
+          value={display}
           min={limit(min)}
           max={limit(max)}
           step="any"
+          onFocus={(event) => {
+            props.onFocus?.(event);
+            setEditing(true);
+          }}
           onBlur={(event) => {
             props.onBlur?.(event);
+            setEditing(false);
             onValueBlur?.(numeric === "" ? NaN : numeric);
           }}
           onChange={(event) => {
+            setEditing(true);
+            setDirty(true);
             setValue(event.target.value);
             onValueChange?.(
               event.target.value === ""
@@ -75,6 +91,12 @@ export function LengthInput({
                 : convertLength(Number(event.target.value), unit, baseUnit),
             );
           }}
+        />
+        <input
+          type="hidden"
+          name={name}
+          value={submitted}
+          disabled={props.disabled}
         />
         <select
           aria-label={`Unità di misura per ${label}`}
@@ -84,7 +106,8 @@ export function LengthInput({
             const next = event.target.value as LengthUnit;
             // Un valore incompleto ("-", ",", "1,") non si converte: resta com'è
             // invece di diventare "NaN" nel campo.
-            if (readable) setValue(String(convertLength(parsed, unit, next)));
+            if (readable)
+              setValue(String(convertLength(parsed, unit, next)));
             setUnit(next);
           }}
         >
@@ -93,17 +116,9 @@ export function LengthInput({
           <option value="mm">mm</option>
         </select>
       </div>
-      {unit !== baseUnit && (
-        <input
-          type="hidden"
-          name={name}
-          value={numeric}
-          disabled={props.disabled}
-        />
-      )}
       {unit !== baseUnit && numeric !== "" && Number.isFinite(numeric) && (
         <small>
-          {numeric.toLocaleString("it-IT", { maximumFractionDigits: 8 })}{" "}
+          {numeric.toLocaleString("it-IT", { maximumFractionDigits: 2 })}{" "}
           {baseUnit}
         </small>
       )}

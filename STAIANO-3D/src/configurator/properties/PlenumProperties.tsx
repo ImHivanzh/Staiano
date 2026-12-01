@@ -16,6 +16,7 @@ import {
 } from "@/domain/ducted/attached-plenums";
 import { linearRunMembers } from "@/domain/air-terminals/linear-run";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
+import { usesTrapezoidalPlenumBody } from "@/domain/air-terminals/trapezoidal-plenum";
 import {
   cataloguePlenumFitIssue,
   terminalPlenumConnections,
@@ -196,9 +197,13 @@ export function PlenumProperties({
     draftSide === "right";
   const publishedValue =
     publishedSides.find((side) => side === selectedSide) ?? publishedSides[0];
+  // Il trapezio non ha una faccia lunga opposta praticabile: lo specchio
+  // salvato da una versione precedente non si mostra né si riapplica.
+  const trapezoidalBody = usesTrapezoidalPlenumBody(plenum, terminal);
+  const mirrorApplied = !trapezoidalBody && plenum.connectionMirrored === true;
   const connectionPositions = Array.from(
     { length: portCount },
-    () => (plenum.connectionMirrored ? mirrorSide(staccoSide) : staccoSide),
+    () => (mirrorApplied ? mirrorSide(staccoSide) : staccoSide),
   ) as PlenumPortSide[];
   // Lato rivolto alla macchina: vettore plenum→macchina nel riferimento del plenum.
   const machine = project.hvacSystems
@@ -216,8 +221,7 @@ export function PlenumProperties({
     if (Math.abs(front) >= Math.abs(right)) return front > 0 ? "front" : "rear";
     return right > 0 ? "right" : "left";
   })();
-  const checkedMirror =
-    draft?.id === id ? draft.mirrored : plenum.connectionMirrored === true;
+  const checkedMirror = draft?.id === id ? draft.mirrored : mirrorApplied;
   const sketchSides = (
     draft?.id === id ? draft.sides : connectionPositions
   ).map((side) => (checkedMirror ? mirrorSide(side) : side));
@@ -612,7 +616,7 @@ export function PlenumProperties({
                     dichiarate.
                   </small>
                 </label>
-                {!machineFaces && longFace && (
+                {!machineFaces && longFace && !trapezoidalBody && (
                   <label className="campo campo-largo">
                     <span>
                       <input

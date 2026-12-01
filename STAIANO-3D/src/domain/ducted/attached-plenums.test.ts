@@ -978,7 +978,27 @@ it("con Forma = Trapezoidale il corpo si sposta verso il lato largo", () => {
   }
 });
 
-it("trapezoidale EDLH a parete: gli stacchi escono dietro, non sopra", () => {
+it("il trapezio a soffitto non specchia gli stacchi sulla bocca", () => {
+  const base = ceilingTerminalFixture();
+  const p = {
+    ...base,
+    plenums: base.plenums.map((pl) => ({
+      ...pl,
+      status: "manual" as const,
+      shape: "trapezoidal" as const,
+      connectionPosition: "lateral" as const,
+      connectionMirrored: true,
+    })),
+  };
+  const synced = syncAttachedPlenums(p, p);
+  const plenum = synced.plenums[0];
+  // La faccia opposta del trapezio è la bocca del diffusore: lo specchio non
+  // deve portare il collare lì.
+  expect(plenum.shape).toBe("trapezoidal");
+  expect(plenumConnectionSide(synced, plenum)).toBe("rear");
+});
+
+it("trapezoidale EDLH a parete: gli stacchi escono sopra, verso il vuoto", () => {
   const base = fixture("wall");
   const p = {
     ...base,
@@ -998,7 +1018,16 @@ it("trapezoidale EDLH a parete: gli stacchi escono dietro, non sopra", () => {
   const plenum = synced.plenums[0];
   expect(plenum.depthMm).toBe(TRAPEZOIDAL_PLENUM_MM.heightMm);
   expect(plenum.heightMm).toBe(TRAPEZOIDAL_PLENUM_MM.wideMm);
-  expect(plenumConnectionSide(synced, plenum)).toBe("rear");
+  // La faccia larga del trapezio a parete guarda in alto: il collare deve
+  // uscire da lì, non dal fondo pieno verso la stanza.
+  expect(plenumConnectionSide(synced, plenum)).toBe("top");
+  const [port] = attachedPlenumPorts(synced, plenum);
+  expect(port.elevationM).toBeCloseTo(
+    (plenum.elevationM ?? 2) +
+      plenum.heightMm / 2000 +
+      ATTACHED_PLENUM_COLLAR_LENGTH_M,
+    9,
+  );
 });
 
 it("una bocchetta a parete mantiene il plenum dietro il muro", () => {

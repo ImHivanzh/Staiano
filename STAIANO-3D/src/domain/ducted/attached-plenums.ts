@@ -14,6 +14,7 @@ import {
   isTrapezoidalPlenumFamily,
   trapezoidalNeckMm,
   usesTrapezoidalDrawing,
+  usesTrapezoidalPlenumBody,
 } from "../air-terminals/trapezoidal-plenum";
 import {
   addMachinePlenum,
@@ -1082,16 +1083,6 @@ export function plenumConnectionSide(
       defaultTerminalPlenumSpecification(terminal))
     : undefined;
   const catalogueSide = spec?.connectionPosition;
-  // Il trapezio a parete ha il corpo con la faccia larga dietro e lo scalino in
-  // basso: gli stacchi escono dietro, non sopra. La scatola dritta resta con lo
-  // stacco alto di catalogo.
-  const trapezoidalWall =
-    !!terminal &&
-    terminal.mounting !== "ceiling" &&
-    plenum.shape === "trapezoidal" &&
-    isTrapezoidalPlenumFamily(terminal.family) &&
-    plenum.depthMm === TRAPEZOIDAL_PLENUM_MM.heightMm &&
-    plenum.heightMm === TRAPEZOIDAL_PLENUM_MM.wideMm;
   const stored =
     plenum.connectionPosition ?? plenum.connectionPositions?.at(0) ?? undefined;
   // Ogni famiglia Ecoclima pubblica solo alcune facce per il proprio plenum
@@ -1139,16 +1130,22 @@ export function plenumConnectionSide(
   )
     side = normalizedSide("lateral", "rear");
   else
+    // A parete il corpo è girato: la faccia lunga (quella che a soffitto è
+    // dietro) guarda in alto, verso il vuoto sopra il controsoffitto. Anche il
+    // trapezio esce da lì: il corpo pieno dietro non ha un collare praticabile.
     side = normalizedSide(
-      (wall && position === "lateral"
-        ? trapezoidalWall
-          ? "rear"
-          : "upper"
-        : position) as Parameters<typeof normalizedSide>[0],
+      (wall && position === "lateral" ? "upper" : position) as Parameters<
+        typeof normalizedSide
+      >[0],
       terminal ? "rear" : "right",
     );
-  // Faccia lunga opposta: stessa linea d'asse, altro lato del corpo.
-  return plenum.connectionMirrored ? mirroredSide(side) : side;
+  // Faccia lunga opposta: stessa linea d'asse, altro lato del corpo. Il
+  // trapezio ha una sola faccia lunga piana (l'altra è la bocca o lo scalino),
+  // quindi lo specchio non ha un secondo lato praticabile.
+  return plenum.connectionMirrored &&
+    !usesTrapezoidalPlenumBody(plenum, terminal)
+    ? mirroredSide(side)
+    : side;
 }
 
 /** Same physical collar length for route endpoints and the visible terminal-plenum sleeves. */

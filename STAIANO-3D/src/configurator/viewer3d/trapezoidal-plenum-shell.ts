@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import {
-  isTrapezoidalPlenumFamily,
   TRAPEZOIDAL_PLENUM_MM,
   trapezoidalPlenumPath,
+  usesTrapezoidalPlenumBody,
 } from "@/domain/air-terminals/trapezoidal-plenum";
 import type { Plenum, Project } from "@/schemas/project";
 import { plenumFaceGeometry } from "./plenum-shell";
@@ -19,14 +19,7 @@ export function usesTrapezoidalShell(
   terminal:
     Pick<Project["airTerminals"][number], "family" | "mounting"> | undefined,
 ): boolean {
-  if (!terminal || plenum.shape !== "trapezoidal" || !plenum.model)
-    return false;
-  if (!isTrapezoidalPlenumFamily(terminal.family)) return false;
-  const { wideMm, heightMm } = TRAPEZOIDAL_PLENUM_MM;
-  const ceiling = terminal.mounting === "ceiling";
-  return ceiling
-    ? plenum.depthMm === wideMm && plenum.heightMm === heightMm
-    : plenum.depthMm === heightMm && plenum.heightMm === wideMm;
+  return usesTrapezoidalPlenumBody(plenum, terminal);
 }
 
 export type TrapezoidalHole = { x: number; radius: number };

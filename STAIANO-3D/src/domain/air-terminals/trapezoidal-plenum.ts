@@ -26,6 +26,24 @@ export function isTrapezoidalPlenumFamily(family: string) {
 }
 
 /**
+ * Il corpo 3D è davvero il trapezio del disegno: serve la forma scelta, la
+ * famiglia EDLS/EDLH, il modello di catalogo e le quote 240×149 (ruotate a
+ * parete). Senza tutte le condizioni il corpo resta la scatola a sei lamiere.
+ */
+export function usesTrapezoidalPlenumBody(
+  plenum: { shape?: string; model?: string; depthMm: number; heightMm: number },
+  terminal: { family: string; mounting: string } | undefined,
+) {
+  if (!terminal || plenum.shape !== "trapezoidal" || !plenum.model)
+    return false;
+  if (!isTrapezoidalPlenumFamily(terminal.family)) return false;
+  const { wideMm, heightMm } = TRAPEZOIDAL_PLENUM_MM;
+  return terminal.mounting === "ceiling"
+    ? plenum.depthMm === wideMm && plenum.heightMm === heightMm
+    : plenum.depthMm === heightMm && plenum.heightMm === wideMm;
+}
+
+/**
  * Il disegno è dell'EPI-EDL-FB (collo 75, P 240, Ø145); l'EPI-EDL-FA ha la stessa
  * serie P 240 con collo 65 (stessa parte alta, collo ridotto: assunzione).
  * Le misure con P 300 (collo 105-165, Ø198) non hanno disegno e restano scatole.
