@@ -9,7 +9,6 @@ import {
   plenumConnectionSide,
   plenumPortLocal,
   type PlenumConnectionSide,
-  ATTACHED_PLENUM_COLLAR_LENGTH_M,
   trapezoidalNeckForTerminal,
   withCatalogueBody,
 } from "@/domain/ducted/attached-plenums";
@@ -447,46 +446,15 @@ export function PlenumBody({
         direct={direct}
       />
       {layout.ports.map((port) => {
-        // 1,5 mm in meno della bocca del tubo: il flessibile ci scivola sopra
-        // senza compenetrare il collare. Il foro nella lamiera resta pieno.
-        const collar = Math.max(port.diameterM / 2 - 0.0015, 0.001);
         return (
           <group
             key={port.branch.id}
             position={port.position}
             rotation={portRotation(port)}
           >
-            {/* Collare incassato: cilindro verso l'interno, anello sulla faccia. */}
-            <mesh
-              position={[0, 0, -port.collarLengthM / 2]}
-              rotation={[Math.PI / 2, 0, 0]}
-            >
-              <cylinderGeometry
-                args={[collar, collar, port.collarLengthM, 32, 1, true]}
-              />
-              <meshStandardMaterial
-                color="#d1dde0"
-                metalness={0.68}
-                roughness={0.22}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
-            <mesh position={[0, 0, 0]}>
-              <ringGeometry args={[collar - 0.0015, collar, 32]} />
-              <meshStandardMaterial
-                color="#b8c6c8"
-                metalness={0.7}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
-            <mesh position={[0, 0, -port.collarLengthM * 0.35]}>
-              <torusGeometry args={[collar, 0.002, 6, 32]} />
-              <meshStandardMaterial
-                color="#b8c6c8"
-                metalness={0.7}
-                roughness={0.35}
-              />
-            </mesh>
+            {/* Bocca incassata: solo il foro nella lamiera. Il collare non si
+                disegna perché il flessibile lo attraversa e riempie la bocca;
+                una boccola sporgente lascerebbe un anello bianco nel tubo. */}
             {labels && (
               <NumberLabel
                 label={`${port.number} · Ø${port.branch.diameterMm}`}
@@ -660,17 +628,6 @@ function PlenumMesh({
                 0.024,
             ),
           };
-    const renderPorts =
-      inlet && "radius" in inlet
-        ? [
-            ...ports,
-            {
-              side: inlet.side,
-              ...plenumPortLocal(plenum, inlet.side, 0, 1, 0),
-              radius: inlet.radius,
-            },
-          ]
-        : ports;
     const green = plenumMaterial(plenum) === "insulated";
     return (
       <group>
@@ -694,75 +651,9 @@ function PlenumMesh({
             realistic={realistic}
           />
         )}
-        {renderPorts.map((local, i) => {
-          const side = local.side;
-          // 1,5 mm in meno della bocca del tubo: il flessibile ci scivola sopra
-          // senza compenetrare il collare (le superfici coincidenti sfarfallano).
-          const radius = Math.max(local.radius - 0.0015, 0.001);
-          // Collare incassato dentro il corpo: l'asse locale del gruppo punta
-          // fuori solo su alcune facce, quindi il verso va scelto per lato.
-          const inward =
-            side === "right" || side === "rear" || side === "bottom" ? 1 : -1;
-          return (
-            <group
-              key={i}
-              position={[local.x, local.z, local.y]}
-              rotation={
-                side === "top" || side === "bottom"
-                  ? [0, 0, 0]
-                  : side === "left" || side === "right"
-                    ? [0, 0, Math.PI / 2]
-                    : [Math.PI / 2, 0, 0]
-              }
-            >
-              <mesh
-                position={[
-                  0,
-                  (inward * ATTACHED_PLENUM_COLLAR_LENGTH_M) / 2,
-                  0,
-                ]}
-              >
-                <cylinderGeometry
-                  args={[
-                    radius,
-                    radius,
-                    ATTACHED_PLENUM_COLLAR_LENGTH_M,
-                    40,
-                    1,
-                    true,
-                  ]}
-                />
-                <meshStandardMaterial
-                  color="#b8c1c2"
-                  metalness={0.7}
-                  roughness={0.35}
-                  side={THREE.DoubleSide}
-                />
-              </mesh>
-              <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-                <ringGeometry args={[radius - 0.0015, radius, 40]} />
-                <meshStandardMaterial
-                  color="#d0d4d4"
-                  metalness={0.7}
-                  roughness={0.3}
-                  side={THREE.DoubleSide}
-                />
-              </mesh>
-              <mesh
-                rotation={[Math.PI / 2, 0, 0]}
-                position={[0, inward * ATTACHED_PLENUM_COLLAR_LENGTH_M, 0]}
-              >
-                <ringGeometry args={[radius - 0.0015, radius, 40]} />
-                <meshStandardMaterial
-                  color="#d0d4d4"
-                  metalness={0.7}
-                  roughness={0.3}
-                  side={THREE.DoubleSide}
-                />
-              </mesh>
-            </group>
-          );
-        })}
+        {/* Bocca incassata: resta il solo foro della lamiera. Il flessibile lo
+            attraversa e lo riempie; una boccola sporgente o un collare interno
+            lascerebbe un anello bianco visibile dentro il tubo. */}
       </group>
     );
   }
