@@ -96,5 +96,12 @@
     "sourceType": "pdf",
     "sha256": "9f999d99303cd130a3c33ca87907d64a698716796430870322fc133344a92740",
     "retrievedAt": "2026-11-27T18:43:23.188010+00:00"
+  },
+  {
+    "name": "innova-filoterra-2026",
+    "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20FILOTERRA%202026.pdf",
+    "sourceType": "pdf",
+    "sha256": "877449162af9ed9808c4d98940a253bd3b48564630e60a3ff0aeebccdf0ca9cd",
+    "retrievedAt": "2026-12-01T22:02:38.897380+00:00"
   }
 ]

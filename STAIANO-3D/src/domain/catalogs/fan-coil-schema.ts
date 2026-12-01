@@ -17,7 +17,7 @@ export const fanCoilProductSchema = z.object({
   heightMm: positive,
   depthMm: positive,
   recessDepthMm: positive.optional(),
-  mountings: z.array(z.enum(["wall", "ceiling"])).min(1),
+  mountings: z.array(z.enum(["wall", "ceiling", "floor"])).min(1),
   dimensionNote: z.string(),
   features: z.array(z.string()),
   productPhoto: productPhotoSchema.nullable(),

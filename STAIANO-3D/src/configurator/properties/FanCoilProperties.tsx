@@ -18,6 +18,7 @@ import {
   fanCoilPanelTypeLabel,
   fanCoilRecessDepthMm,
   fanCoilPanelDimensions,
+  placeableFanCoilMountings,
 } from "@/domain/catalogs/fan-coils";
 import { updateFanCoil } from "@/domain/fan-coils/apply";
 import {
@@ -117,6 +118,7 @@ export function FanCoilProperties({
     model && catalog ? compatibleFanCoilControls(model, catalog) : [];
   const controller = controls.find((c) => c.id === unit.controllerId);
   const panelOptions = model ? fanCoilPanelOptions(model, unit.mounting) : [];
+  const mountings = model ? placeableFanCoilMountings(model) : [];
   const panelType =
     model &&
     panelOptions.includes(unit.panelType as NonNullable<typeof unit.panelType>)
@@ -205,9 +207,9 @@ export function FanCoilProperties({
             <small>Quota, ingombri e allineamento al soffitto</small>
           </span>
         </summary>
-        {model && model.mountings.length > 1 ? (
+        {mountings.length > 1 ? (
           <div className="scelta-montaggio" role="group" aria-label="Montaggio">
-            {model.mountings.map((m) => (
+            {mountings.map((m) => (
               <button
                 key={m}
                 type="button"

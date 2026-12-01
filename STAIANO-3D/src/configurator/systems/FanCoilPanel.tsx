@@ -18,6 +18,7 @@ import {
   isConcealedFanCoil,
   isDuctedFanCoil,
   isRecessedFanCoil,
+  placeableFanCoilMountings,
   type FanCoilCoverType,
   type FanCoilPanelType,
 } from "@/domain/catalogs/fan-coils";
@@ -99,7 +100,11 @@ export function FanCoilPanel({
     existingDevice?.coverType ?? null,
   );
   const brandProducts = fanCoilCatalog.products.filter(
-    (p) => p.manufacturer === manufacturer,
+    // Filoterra si incassa solo a pavimento: fuori dal configuratore finché il
+    // progetto non rappresenta quella posa.
+    (p) =>
+      p.manufacturer === manufacturer &&
+      placeableFanCoilMountings(p).length > 0,
   );
   const availablePipes = [...new Set(brandProducts.map((p) => p.pipes))];
   const pipeProducts = brandProducts.filter((p) => !pipes || p.pipes === pipes);
@@ -169,7 +174,7 @@ export function FanCoilPanel({
   const suggestion =
     family && !sizeLocked ? suggest(family, mounting) : undefined;
   const mountings = [
-    ...new Set(familyProducts.flatMap((item) => item.mountings)),
+    ...new Set(familyProducts.flatMap((item) => placeableFanCoilMountings(item))),
   ];
   const pose = product
     ? initialFanCoilPose(
@@ -205,7 +210,7 @@ export function FanCoilPanel({
         p.pipes === pipes,
     );
     const nextMountings = [
-      ...new Set(nextProducts.flatMap((item) => item.mountings)),
+      ...new Set(nextProducts.flatMap((item) => placeableFanCoilMountings(item))),
     ];
     const nextMounting = nextMountings.includes(mounting)
       ? mounting
@@ -239,7 +244,7 @@ export function FanCoilPanel({
   function chooseTaglia(next: string) {
     const nextProduct = familyProducts.find((item) => item.id === next);
     if (nextProduct && !nextProduct.mountings.includes(mounting))
-      setMounting(nextProduct.mountings[0]);
+      setMounting(placeableFanCoilMountings(nextProduct)[0]);
     setProductId(next);
     setControllerId("");
     setPanelType(
@@ -248,7 +253,7 @@ export function FanCoilPanel({
             nextProduct,
             nextProduct.mountings.includes(mounting)
               ? mounting
-              : nextProduct.mountings[0],
+              : placeableFanCoilMountings(nextProduct)[0],
           )
         : null,
     );

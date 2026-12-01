@@ -114,6 +114,19 @@ export const fanCoilCategories: readonly FanCoilCategory[] = [
   "ambient",
 ];
 
+/**
+ * Posa che il progetto sa rappresentare: lo schema ammette parete e soffitto,
+ * quindi il solo incasso a pavimento (Innova Filoterra) resta nel catalogo ma
+ * non si posa finché lo schema di progetto non lo prevede.
+ */
+export function placeableFanCoilMountings(
+  product: Pick<FanCoilProduct, "mountings">,
+): ("wall" | "ceiling")[] {
+  return product.mountings.filter(
+    (mounting): mounting is "wall" | "ceiling" => mounting !== "floor",
+  );
+}
+
 /** Only the documented M7 families and board/pipe pairings can be associated. */
 export function controllerBoardFor(
   product: FanCoilProduct,

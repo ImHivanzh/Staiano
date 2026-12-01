@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-01T20:03:52.900Z",
+  "generatedAt": "2026-12-01T22:06:19.165Z",
   "documents": [
     {
       "sha256": "1ec5da0080c1d57539bc778b29531a481e33430524426f0854770f4359333927",
@@ -2559,6 +2559,12 @@
       "page": 20
     },
     {
+      "sha256": "877449162af9ed9808c4d98940a253bd3b48564630e60a3ff0aeebccdf0ca9cd",
+      "manufacturer": "Innova",
+      "sourceUrl": "https://rep.innova.it/downloads/cataloghi/Catalogo%20FILOTERRA%202026.pdf",
+      "page": 20
+    },
+    {
       "sha256": "89c6885acfd5169015afaf7b4c45f7872edb4b19bf32738251e4d9b2266ee66a",
       "manufacturer": "Innova",
       "sourceUrl": "https://www.innova.it/prodotti/fancoils/airleaf/airleaf-sli/",
@@ -3558,7 +3564,7 @@
       "sha256": "a6376706f895e9beaf9e5f0a5b955abb8ae9142944af8f5b49cc5455b412ffb0",
       "manufacturer": "Olimpia Splendid",
       "sourceUrl": "https://www.olimpiasplendid.it/Downloadfile/IT_Bi2",
-      "page": 14
+      "page": 20
     },
     {
       "sha256": "0324fa37650d65e4f10bec5e39011de14a41e39b56811210cc2aa2b206769bc4",

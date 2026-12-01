@@ -50,7 +50,8 @@ def metadata(name, manufacturer, page=None):
             "Catalogo gennaio 2026" if name == "olimpia-bi2" else
             "FCZ_I_UN50_16 / dati Eurovent 2025" if name == "aermec-fcz" else
             "FCZ-P_I_UN50_16 / dati Eurovent 2025" if name == "aermec-fcz-p" else
-            "Catalogo Ducto 2026, edizione 2026/1" if name == "innova-ducto-2026" else "Pagina prodotto acquisita 07/10/2026",
+            "Catalogo Ducto 2026, edizione 2026/1" if name == "innova-ducto-2026" else
+            "Catalogo FILOTERRA 2026" if name == "innova-filoterra-2026" else "Pagina prodotto acquisita 07/10/2026",
             "importedAt": m["retrievedAt"], "page": page}
 
 
@@ -777,6 +778,117 @@ if not update_aermec_p:
             } for j, label in enumerate(["Bassa", "Media", "Alta"])],
             "sourceMetadata": metadata("olimpia-bi2", "Olimpia Splendid", 14),
         })
+
+    # Innova Filoterra: terminale da incasso a pavimento con griglia calpestabile
+    # (catalogo FILOTERRA 2026, scheda tecnica PDF p. 20 = catalogo P.18).
+    # Il produttore non pubblica una resa di riscaldamento a 50 °C: non si deduce.
+    filoterra_text = PdfReader(source_file("innova-filoterra-2026", "Innova")).pages[19].extract_text()
+    filoterra_meta = metadata("innova-filoterra-2026", "Innova", 20)
+    for size, length, cooling, heating, airflow, noise in (
+        (400, 895.5, 1210, 1510, 228, 40),
+        (600, 1095.5, 1620, 2030, 331, 41),
+        (800, 1295.5, 2120, 2620, 440, 42),
+    ):
+        published = [f"{length:g}".replace(".", ","), f"{cooling / 1000:.2f}".replace(".", ","),
+                     f"{heating / 1000:.2f}".replace(".", ","), str(airflow)]
+        if not all(value in filoterra_text for value in published):
+            raise ValueError(f"Filoterra: riga di catalogo cambiata per SLF {size}")
+        products.append({
+            "id": f"innova-filoterra-slf-{size}", "manufacturer": "Innova", "family": "Filoterra",
+            "model": f"SLF {size}", "pipes": "2",
+            "widthMm": length, "heightMm": 190, "depthMm": 431,
+            "mountings": ["floor"],
+            "dimensionNote": f"Unità {length:g}×190×431 mm (L×H×P) da incassare a pavimento: 190 mm di altezza "
+                             "e 431 mm di profondità nel massetto. Griglia di copertura calpestabile e cassaforma "
+                             "ad incasso sono accessori dedicati della stessa grandezza.",
+            "features": ["Incasso a pavimento", "Griglia di copertura calpestabile removibile",
+                         "Cassaforma per installazione ad incasso", "Deflettore fisso di mandata",
+                         'Attacchi idraulici Eurokonus 3/4"', "Scarico condensa"],
+            "productPhoto": None,
+            "operatingPoints": [{
+                "label": "Massima · 0 Pa",
+                "coolingW": float(cooling), "heatingW": float(heating),
+                "airflowM3h": float(airflow), "noiseDbA": float(noise),
+                "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.; velocità massima, "
+                                     "prevalenza utile 0 Pa (EN 1397).",
+                "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.; velocità massima, "
+                                     "prevalenza utile 0 Pa (EN 1397).",
+                "noiseConditions": "Pressione sonora alla massima portata aria; la scheda pubblica anche la "
+                                   "potenza sonora (EN 16583). Non è potenza sonora.",
+            }],
+            "sourceMetadata": filoterra_meta,
+        })
+
+    # Olimpia Splendid Bi2 SLR (pannello radiante): le rese sono quelle della
+    # versione SL, pubblicate nella stessa tabella (catalogo gennaio 2026,
+    # PDF pp. 12, 14 e 20 = pagine 151, 153 e 159). SLR non è compatibile con il
+    # kit di posa a soffitto: parete bassa o pavimento. Una voce per taglia (TR),
+    # come per Bi2 Air e Bi2 Smart S1.
+    def slr_row(text, label, count):
+        line = next(line for line in text.splitlines() if line.startswith(label))
+        unit = "dB(A)" if "dB(A)" in line else "m3/h" if "m3/h" in line else "kW"
+        values = [float(value.replace(",", ".")) for value in
+                  re.findall(r"(?<!\w)\d+(?:[.,]\d+)?", line.split(unit, 1)[-1])]
+        if len(values) != count * 3:
+            raise ValueError(f"Riga Bi2 SLR incompleta: {label}, {values}")
+        return values
+
+    # Rese di punta dichiarate (velocità Alta), controllo di deriva del PDF.
+    slr_maxima = {
+        12: ([820, 1740, 2540, 3290], [160, 320, 460, 575]),
+        14: ([3850, 4450, 4850], [765, 765, 820]),
+        20: ([820, 1740, 2540, 3290], [160, 320, 460, 575]),
+    }
+    # Resa statica del pannello radiante a 50 °C e 70 °C: non è un punto EN 1397
+    # della batteria, quindi va in nota e non fra i punti di funzionamento.
+    slr_panel = {200: (370, 590), 400: (420, 710), 600: (500, 840), 800: (620, 1040),
+                 1100: (450, 800), 1400: (450, 800), 1600: (500, 900)}
+    for page_number, family, prefix, suffix, sizes, widths, height, depth, published_depth in (
+        (12, "Bi2 SLR Air", "SLR AIR", "DC TR", [200, 400, 600, 800], [695, 895, 1095, 1295], 599, 150, "129/150"),
+        (14, "Bi2 SLR Air", "SLR AIR", "DC TR", [1100, 1400, 1600], [1345, 1345, 1415], 599, 200, "179/200"),
+        (20, "Bi2 SLR SMART S1", "SLR SMART S1", "B DC", [200, 400, 600, 800], [759, 959, 1159, 1359], 579, 150, "129/150"),
+    ):
+        text = olimpia_pages[page_number - 1]
+        cooling = slr_row(text, "Potenza resa totale in raffreddamento", len(sizes))
+        heating = slr_row(text, "Potenza resa totale in riscaldamento a20/15 - w45/40", len(sizes))
+        noise = slr_row(text, "Pressione sonora", len(sizes))
+        airflow = slr_row(text, "Portata d’aria", len(sizes))
+        expected_cooling, expected_airflow = slr_maxima[page_number]
+        if [round(value * 1000) for value in cooling[2::3]] != expected_cooling or \
+                [round(value) for value in airflow[2::3]] != expected_airflow:
+            raise ValueError(f"Bi2 SLR: rese di punta cambiate a pagina {page_number}")
+        for i, size in enumerate(sizes):
+            static_50, static_70 = slr_panel[size]
+            points = []
+            for j, label in enumerate(["Bassa", "Media", "Alta"]):
+                index = i * 3 + j
+                points.append({
+                    "label": label, "coolingW": round(cooling[index] * 1000),
+                    "heatingW": round(heating[index] * 1000),
+                    "airflowM3h": airflow[index], "noiseDbA": noise[index],
+                    "coolingConditions": "Acqua 7/12 °C; aria 27 °C b.s. / 19 °C b.u.",
+                    "heatingConditions": "Acqua 45/40 °C; aria 20 °C b.s. / 15 °C b.u.",
+                    "noiseConditions": "Pressione sonora: ambiente 100 m³, riverbero 0,5 s, "
+                                       "installazione a pavimento/soffitto, 1/4 sfera a 3 m.",
+                })
+            products.append({
+                "id": f"olimpia-bi2-slr-{'smart-s1' if 'SMART' in family else 'air'}-{size}",
+                "manufacturer": "Olimpia Splendid", "family": family,
+                "model": f"{prefix} {size} {suffix}", "pipes": "2",
+                "widthMm": widths[i], "heightMm": height, "depthMm": depth,
+                "mountings": ["wall", "floor"],
+                "dimensionNote": f"Corpo {widths[i]}×{height}×{depth} mm: la scheda riporta profondità "
+                                 f"{published_depth} mm e si rappresenta l'ingombro cautelativo. Pannello radiante: "
+                                 f"resa statica {static_50} W a 50 °C e {static_70} W a 70 °C, fuori dai punti "
+                                 "EN 1397 della batteria e non sommata alla resa dell'aria.",
+                "features": ["Motore DC brushless", "Pannello frontale radiante",
+                             "Controllo touch a bordo", "Telecomando di serie",
+                             "Design total flat" if "SMART" in family else "Multiset Control",
+                             "Stesse rese della versione SL"],
+                "productPhoto": None,
+                "operatingPoints": points,
+                "sourceMetadata": metadata("olimpia-bi2", "Olimpia Splendid", page_number),
+            })
 
 data = {"products": products, "controls": controls}
 version = "fan-coils-" + hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
