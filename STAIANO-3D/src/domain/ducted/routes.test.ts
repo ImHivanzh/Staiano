@@ -29,6 +29,7 @@ import {
   setDuctKind,
   uncrossedPairs,
   plenumLocalToPlan,
+  plenumFanRouting,
 } from "./routes";
 import { projectSchema } from "@/schemas/project";
 import { movePlacedDevice } from "../geometry/move-device";
@@ -57,6 +58,20 @@ function fixture(mounting: "wall" | "ceiling" = "ceiling") {
   p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
   return placeSupplyPlenum(p, p.hvacSystems[0].id);
 }
+
+it("preferisce il ventaglio solo se il plenum lo chiede", () => {
+  expect(plenumFanRouting(undefined)).toBe(false);
+  expect(plenumFanRouting({ fanRouting: undefined, roomId: "sala" })).toBe(
+    false,
+  );
+  expect(plenumFanRouting({ fanRouting: true, roomId: "sala" })).toBe(true);
+});
+
+it("salva la preferenza del ventaglio con il progetto", () => {
+  const p = fixture();
+  p.plenums[0].fanRouting = true;
+  expect(decodeProject(encodeProject(p)).plenums[0].fanRouting).toBe(true);
+});
 
 it("eredita la restrizione delle stanze dal plenum macchina", () => {
   const terminalPlenum = {

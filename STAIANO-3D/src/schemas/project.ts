@@ -283,6 +283,8 @@ export const plenumSchema = z.object({
   roomId: id.nullable(),
   /** Preferenza del singolo plenum: il flessibile resta nella sua stanza; assente = comportamento storico. */
   preferSameRoom: z.boolean().optional(),
+  /** Percorso a ventaglio: i rami escono dritti dallo stacco e si distanziano. */
+  fanRouting: z.boolean().optional(),
   /** Stanze extra in cui deve passare il flessibile; le stanze degli estremi sono sempre incluse. */
   routeRoomIds: z.array(id).max(50).optional(),
   position: pointSchema,

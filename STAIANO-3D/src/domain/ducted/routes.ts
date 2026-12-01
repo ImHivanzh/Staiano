@@ -50,6 +50,34 @@ import { segmentDistance } from "../geometry/segment-distance";
 
 export type RoutePoint = Point & { elevationM: number };
 
+/** Il tratto entra nel poligono, anche solo tagliandone un angolo. */
+function segmentEntersPolygon(a: Point, b: Point, polygon: Point[]) {
+  if (pointInPolygon(a, polygon) || pointInPolygon(b, polygon)) return true;
+  for (let i = 0; i < polygon.length; i++) {
+    const c = polygon[i],
+      d = polygon[(i + 1) % polygon.length],
+      hit = lineIntersection(a, b, c, d);
+    if (hit && onSegment(hit, a, b) && onSegment(hit, c, d)) return true;
+  }
+  return false;
+}
+
+/** Il tubo (asse più raggio) entra o sfiora il poligono? */
+function hoseEntersPolygon(a: Point, b: Point, polygon: Point[], radius: number) {
+  if (segmentEntersPolygon(a, b, polygon)) return true;
+  if (radius <= 0) return false;
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    length = Math.hypot(dx, dy);
+  if (length < 1e-9) return false;
+  const nx = (-dy / length) * radius,
+    ny = (dx / length) * radius;
+  return (
+    segmentEntersPolygon({ x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, polygon) ||
+    segmentEntersPolygon({ x: a.x - nx, y: a.y - ny }, { x: b.x - nx, y: b.y - ny }, polygon)
+  );
+}
+
 const portMouthM = (port: MachinePlenumPort) =>
   portMouthMm(port).map((v) => v / 1000) as [number, number, number];
 
@@ -814,6 +842,8 @@ function flexibleConnectionRoute(
   strictLane = false,
   /** Stanze in cui il tubo deve restare, se esiste un percorso che ci sta. */
   routeRoomIds?: string[],
+  /** Ventaglio: i rami escono dritti e si distanziano invece di convergere. */
+  fanRouting = false,
 ): RoutePoint[] {
   const attempt = (voidPartitions: boolean, roomIds?: string[]) =>
     flexibleRouteTier(
@@ -831,11 +861,13 @@ function flexibleConnectionRoute(
       allowLoops,
       strictLane,
       roomIds,
+      fanRouting,
     );
-  // Stanze scelte: il percorso deve restare lì. Se il vincolo non lascia un
-  // percorso pulito si tiene il migliore vincolato solo come ultima risorsa:
-  // un tubo in collisione è peggio di uno che allarga il giro in un'altra
-  // stanza, e l'operatore vede comunque il percorso.
+  // Stanze scelte: il percorso resta lì. Col ventaglio non si allarga alle
+  // stanze confinanti per avere un giro «pulito»: il tubo che esce dalla
+  // selezione è l'errore che l'operatore vede, mentre una piega in più dentro
+  // le stanze scelte si può spostare. Il ripiego vincolato è quindi il
+  // risultato. Senza ventaglio resta il comportamento storico.
   let restrictedFallback:
     | { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number }
     | undefined;
@@ -844,19 +876,21 @@ function flexibleConnectionRoute(
     if (restrictedStrict.clean) return restrictedStrict.points;
     const restrictedRelaxed = attempt(true, routeRoomIds);
     if (restrictedRelaxed.clean) return restrictedRelaxed.points;
-    // Vincolo troppo stretto: si prova ad allargare di un anello (le stanze che
-    // condividono un muro), come farebbe l'operatore includendo la stanza di
-    // passaggio. Il percorso resta vicino alla selezione.
-    const widened = widenedRouteRooms(
-      project,
-      terminal.floorId,
-      routeRoomIds,
-    );
-    if (widened.length > routeRoomIds.length) {
-      const widenedStrict = attempt(false, widened);
-      if (widenedStrict.clean) return widenedStrict.points;
-      const widenedRelaxed = attempt(true, widened);
-      if (widenedRelaxed.clean) return widenedRelaxed.points;
+    if (!fanRouting) {
+      // Vincolo troppo stretto: si prova ad allargare di un anello (le stanze
+      // che condividono un muro), come farebbe l'operatore includendo la stanza
+      // di passaggio. Il percorso resta vicino alla selezione.
+      const widened = widenedRouteRooms(
+        project,
+        terminal.floorId,
+        routeRoomIds,
+      );
+      if (widened.length > routeRoomIds.length) {
+        const widenedStrict = attempt(false, widened);
+        if (widenedStrict.clean) return widenedStrict.points;
+        const widenedRelaxed = attempt(true, widened);
+        if (widenedRelaxed.clean) return widenedRelaxed.points;
+      }
     }
     restrictedFallback =
       restrictedStrict.points.length &&
@@ -875,9 +909,43 @@ function flexibleConnectionRoute(
   const straight = Math.hypot(end.x - start.x, end.y - start.y);
   const looped = strict.clean && strict.cost > straight + 0.5;
   const relaxed = strict.clean && !looped ? null : attempt(true);
-  if (relaxed?.clean && (!strict.clean || relaxed.cost < strict.cost - 0.05))
-    return relaxed.points;
-  if (strict.clean) return strict.points;
+  // Il percorso libero più corto non vale un tubo dentro una stanza che
+  // l'operatore non ha scelto: se ne taglia una e il vincolo ha un percorso,
+  // vince quello (anche solo sfiorando un corpo: si vede e si sposta).
+  const otherRooms = routeRoomIds?.length
+    ? project.rooms
+        .filter(
+          (room) =>
+            room.floorId === terminal.floorId &&
+            room.geometryStatus === "closed" &&
+            !routeRoomIds.includes(room.id),
+        )
+        .map((room) => room.polygon)
+    : [];
+  const leavesRooms = (points: RoutePoint[]) =>
+    otherRooms.length > 0 &&
+    points.some(
+      (point, index) =>
+        index > 0 &&
+        otherRooms.some((polygon) =>
+          hoseEntersPolygon(points[index - 1], point, polygon, 0.02),
+        ),
+    );
+  const preferred =
+    relaxed?.clean && (!strict.clean || relaxed.cost < strict.cost - 0.05)
+      ? relaxed.points
+      : strict.clean
+        ? strict.points
+        : null;
+  // Col ventaglio la stanza scelta vale più di un giro libero più corto.
+  if (
+    fanRouting &&
+    preferred &&
+    restrictedFallback?.points.length &&
+    leavesRooms(preferred)
+  )
+    return restrictedFallback.points;
+  if (preferred) return preferred;
   // Nessun percorso pulito: meglio restare nelle stanze scelte con un corpo
   // sfiorato che uscire, ma solo se il vincolo era esplicito.
   if (restrictedFallback?.points.length) return restrictedFallback.points;
@@ -907,6 +975,8 @@ function flexibleRouteTier(
   strictLane = false,
   /** Se valorizzato, il percorso resta nelle stanze indicate (se esistono). */
   routeRoomIds?: string[],
+  /** Ventaglio: i rami escono dritti e si distanziano invece di convergere. */
+  fanRouting = false,
 ): { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number } {
   // Plenum a parete senza intercapedine: resta dietro il muro e il flessibile
   // non può attraversarlo. Prima la geometria mancante mascherava il caso con
@@ -1002,6 +1072,20 @@ function flexibleRouteTier(
     ...floorRoutingPolygons(project, terminal.floorId),
     ...wallCavityPolygons(project, terminal.floorId, terminal.roomId),
   ];
+  // Stanze che l'operatore non ha scelto: col ventaglio il flessibile non ci
+  // entra nemmeno tagliandone l'angolo. Il plenum e la bocchetta sono sempre in
+  // `routeRoomIds`, quindi qui restano solo gli ambienti di passaggio.
+  const forbidden =
+    fanRouting && routePolygons?.length
+      ? project.rooms
+          .filter(
+            (room) =>
+              room.floorId === terminal.floorId &&
+              room.geometryStatus === "closed" &&
+              !routeRoomIds?.includes(room.id),
+          )
+          .map((room) => room.polygon)
+      : undefined;
   const floorRooms = project.rooms.filter((room) => room.floorId === terminal.floorId);
   // Si provano tutte le uscite del collare, dalla più corta, e si tiene la
   // migliore: la prima che si raccorda non è necessariamente la più semplice.
@@ -1024,7 +1108,9 @@ function flexibleRouteTier(
     );
   // Due tubi sullo stesso terminale devono uscire paralleli dal plenum:
   // l'uscita corta li fa convergere subito.
-  for (const leadMultiplier of twin ? [3, 4] : [1.1, 2, 3, 4]) {
+  // Ventaglio: raccordo lungo dal collare e corsie parallele, così i rami si
+  // aprono subito invece di convergere davanti agli stacchi vicini.
+  for (const leadMultiplier of twin || fanRouting ? [3, 4] : [1.1, 2, 3, 4]) {
     const leads = flexibleCollarLeads(
       project,
       systemId,
@@ -1338,6 +1424,23 @@ function flexibleRouteTier(
         rounded = build(points);
       }
       if (!rounded) return;
+      // Il campionamento a 15 cm può saltare uno sconfinamento di pochi
+      // centimetri: la traccia in pianta si controlla tratto per tratto.
+      const atCollar = (point: Point) =>
+        Math.hypot(point.x - start.x, point.y - start.y) < hoseRadius + 0.35 ||
+        Math.hypot(point.x - end.x, point.y - end.y) < hoseRadius + 0.35;
+      if (
+        forbidden?.some((polygon) =>
+          plan.some(
+            (point, index) =>
+              index > 0 &&
+              !atCollar(point) &&
+              !atCollar(plan[index - 1]) &&
+              hoseEntersPolygon(plan[index - 1], point, polygon, hoseRadius),
+          ),
+        )
+      )
+        return;
       const length = rounded.curve.getLength();
       // Collari alla stessa quota: una salita e discesa a metà percorso è un
       // artefatto, non una necessità. Costa più di un percorso in piano.
@@ -1519,8 +1622,9 @@ function flexibleRouteTier(
           // linea; altrimenti i due tubi si taglierebbero davanti al plenum.
           ...(!strictLane || slip < 0.05 ? [[a, b]] : []),
         ].sort((x, y) => planLength(x) - planLength(y));
-        // Con altri tubi già tracciati si provano anche corsie parallele.
-        if (prior.length && !strictLane) {
+        // Con altri tubi già tracciati (o col ventaglio richiesto) si provano
+        // anche corsie parallele.
+        if ((prior.length || fanRouting) && !strictLane) {
           // Corsia assegnata allo stacco macchina: due rami vicini non devono
           // scegliere tutti la stessa linea. Il segno e la distanza vengono
           // dalla posizione reale dello stacco rispetto al centro del plenum.
@@ -2199,8 +2303,13 @@ export function ductRoute(
 
 type RoutePlenum = Pick<
   Project["plenums"][number],
-  "routeRoomIds" | "preferSameRoom" | "roomId"
+  "routeRoomIds" | "preferSameRoom" | "roomId" | "fanRouting"
 >;
+
+/** Il corpo (o il plenum macchina che lo serve) chiede il percorso a ventaglio. */
+export function plenumFanRouting(plenum: RoutePlenum | null | undefined) {
+  return !!plenum?.fanRouting;
+}
 
 /** Stanze richieste da un corpo: selezione esplicita o vecchia "stessa stanza". */
 export function plenumRouteRooms(
@@ -2261,6 +2370,9 @@ export function computeDuctRoute(
         room.geometryStatus === "closed",
     ),
   );
+  // Il ventaglio si imposta sul plenum macchina; vale anche per i rami che
+  // finiscono nei plenum delle bocchette.
+  const fanRouting = plenumFanRouting(machineBody) || plenumFanRouting(plenum);
   if (duct.terminalId && (!terminal || !terminalPlenum(project, terminal)))
     return [];
   if (
@@ -2308,6 +2420,7 @@ export function computeDuctRoute(
       false,
       strictLane,
       routeRoomIds,
+      fanRouting,
     );
   }
   const geometry =
@@ -2356,6 +2469,7 @@ export function computeDuctRoute(
         false,
         strictLane,
         routeRoomIds,
+        fanRouting,
       );
     const automatic =
       duct.routing === "manual"

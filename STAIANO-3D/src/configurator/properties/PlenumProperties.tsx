@@ -751,6 +751,30 @@ export function PlenumProperties({
               Il flessibile passa solo nelle stanze scelte qui in pianta. La
               stanza del plenum e quella della bocchetta sono sempre incluse.
             </p>
+            <button
+              type="button"
+              className="bottone chiara"
+              aria-pressed={!!plenum.fanRouting}
+              onClick={() =>
+                commit((p) => ({
+                  ...p,
+                  plenums: p.plenums.map((item) =>
+                    modulePlenumIds.has(item.id)
+                      ? { ...item, fanRouting: !plenum.fanRouting || undefined }
+                      : item,
+                  ),
+                }))
+              }
+            >
+              {plenum.fanRouting
+                ? "Ventaglio attivo"
+                : "Percorso a ventaglio"}
+            </button>
+            <p className="nota">
+              Con il ventaglio i flessibili escono dritti dal proprio stacco e
+              si aprono distanziati: il ramo più esterno prende la corsia più
+              larga, quelli interni si scostano man mano.
+            </p>
             {plenumRoomKnown ? (
               <button
                 type="button"
