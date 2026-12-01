@@ -1221,6 +1221,23 @@ export function Editor2D({
       commit((current) => rotatePlenum180(current, id));
       return;
     }
+    // Travi e pilastri non sono estremi di un canale: anche nel piano della
+    // configurazione grafica il clic deve aprire la loro scheda.
+    const structural = project?.pillars?.find((p) => p.id === id);
+    if (configuration && structural) {
+      e.stopPropagation();
+      useProjectStore.setState({
+        selection: structural.chainId
+          ? expandPillarSelection(
+              project!,
+              structural,
+              e.shiftKey,
+              useProjectStore.getState().selection,
+            )
+          : [{ kind: "device", id }],
+      });
+      return;
+    }
     if (tool !== "select" || !canMove) return;
     e.stopPropagation();
     // Falsa trave continua: il clic su un segmento sceglie tutta la catena.
@@ -1493,6 +1510,12 @@ export function Editor2D({
     const plenum = "systemId" in o;
     const hollow = "kind" in o && isHollowBeam(o);
     const casing = hollow || ("kind" in o && isCasing(o));
+    // Una falsa trave a catena è un solo oggetto: l'etichetta sta su un
+    // segmento, non ripetuta su ogni lato del perimetro.
+    const chainLabel =
+      !hollow || !("chainId" in o) || !o.chainId
+        ? true
+        : project?.pillars?.find((p) => p.chainId === o.chainId)?.id === o.id;
     const moving =
       !!followed ||
       movingDevice({
@@ -1536,15 +1559,17 @@ export function Editor2D({
           strokeWidth={u * 2}
           strokeDasharray={casing ? `${u * 5} ${u * 4}` : undefined}
         />
-        <text
-          fontSize={labelSize(11, 0.13)}
-          textAnchor="middle"
-          dominantBaseline="central"
-          y={0}
-          transform={`rotate(${(-rotation * 180) / Math.PI} 0 0)`}
-        >
-          {codes.get(o.id)}
-        </text>
+        {chainLabel && (
+          <text
+            fontSize={labelSize(11, 0.13)}
+            textAnchor="middle"
+            dominantBaseline="central"
+            y={0}
+            transform={`rotate(${(-rotation * 180) / Math.PI} 0 0)`}
+          >
+            {codes.get(o.id)}
+          </text>
+        )}
       </g>
     );
   };

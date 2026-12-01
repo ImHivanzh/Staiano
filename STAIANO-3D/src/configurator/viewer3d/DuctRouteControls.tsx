@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { Project } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { moveDuctWaypoint } from "@/domain/ducted/routes";
+import { flexibleDuctInsulationMm } from "@/domain/catalogs/flexible-ducts";
 import { alignTranslateArrows } from "./translate-arrows";
 
 export function DuctRouteControls({
@@ -34,6 +35,14 @@ export function DuctRouteControls({
   }, [point]);
   useEffect(() => () => onPreview(null), [onPreview]);
   if (!duct || duct.locked) return null;
+  // Maniglia più larga del tubo: se resta dentro la guaina il raggio di click
+  // colpisce sempre il flessibile e il punto non si riesce a selezionare.
+  const handleRadius =
+    Math.max(
+      0.06,
+      (duct.diameterMm ?? 160) / 2000 +
+        flexibleDuctInsulationMm(duct.flexibleProductId) / 1000,
+    ) + 0.025;
   const apply = (p: Project): Project =>
     index === null
       ? p
@@ -45,20 +54,36 @@ export function DuctRouteControls({
   return (
     <group>
       {duct.waypoints.map((p, i) => (
-        <mesh
-          key={i}
-          position={[p.x, p.elevationM, p.y]}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(i);
-          }}
-        >
-          <sphereGeometry args={[i === index ? 0.075 : 0.055, 16, 12]} />
-          <meshBasicMaterial
-            color={i === index ? "#f9ad45" : "#1288a3"}
-            depthTest={false}
-          />
-        </mesh>
+        <group key={i} position={[p.x, p.elevationM, p.y]}>
+          <mesh
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(i);
+            }}
+          >
+            <sphereGeometry args={[i === index ? 0.075 : 0.055, 16, 12]} />
+            <meshBasicMaterial
+              color={i === index ? "#f9ad45" : "#1288a3"}
+              depthTest={false}
+            />
+          </mesh>
+          {/* Zona di click più larga del tubo: la sfera del punto deve
+              precedere la guaina nel raggio, altrimenti seleziona il tubo. */}
+          <mesh
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(i);
+            }}
+          >
+            <sphereGeometry args={[handleRadius, 16, 12]} />
+            <meshBasicMaterial
+              transparent
+              opacity={0}
+              depthWrite={false}
+              colorWrite={false}
+            />
+          </mesh>
+        </group>
       ))}
       {point && (
         <>
