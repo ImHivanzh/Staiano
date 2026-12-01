@@ -179,15 +179,6 @@
   background: rgb(255 255 255 / 60%);
   color: var(--testo-tenue);
 }
-.footer .credit {
-  pointer-events: auto;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 60%);
-  color: var(--testo-tenue);
-  font-size: 12px;
-  cursor: default;
-}
 @media (max-width: 1100px) {
   .header {
     gap: 16px;

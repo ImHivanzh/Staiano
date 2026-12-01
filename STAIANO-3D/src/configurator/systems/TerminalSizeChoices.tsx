@@ -61,9 +61,42 @@ export function terminalNoiseLevels(solutions: AirTerminalSolution[]): number[] 
   ].sort((a, b) => a - b);
 }
 
-/** Predefinito: il più silenzioso fra 32 e 39 dB(A), altrimenti il minimo. */
-export function defaultTerminalNoise(levels: number[]): number | null {
+/**
+ * Predefinito per famiglia: EDSC a 30 dB(A), lineari EDLS a 37 dB(A) — la riga
+ * di progetto del catalogo. Altrove il più silenzioso fra 32 e 39 dB(A).
+ */
+export function defaultTerminalNoise(
+  levels: number[],
+  familyCode?: string,
+): number | null {
+  const familyLevel = familyCode?.startsWith("EDSC")
+    ? 30
+    : familyCode === "EDLS"
+      ? 37
+      : null;
+  if (familyLevel !== null && levels.includes(familyLevel)) return familyLevel;
   return levels.find((value) => value >= 32 && value <= 39) ?? levels[0] ?? null;
+}
+
+/**
+ * A parità di rumore l'apertura di progetto è D0 (EDSC-C/EDSC-Q): la taglia
+ * resta la più piccola disponibile a quel livello, mai D1…D7 di default.
+ */
+export function preferredTerminalSolution(
+  solutions: AirTerminalSolution[],
+  noise: number | null,
+): AirTerminalSolution | undefined {
+  const atNoise =
+    noise === null
+      ? solutions
+      : solutions.filter(
+          (item) => acousticUpperBound(item.operatingPoint) === noise,
+        );
+  return (
+    atNoise.find((item) => item.operatingPoint.settingCode === "D0") ??
+    atNoise[0] ??
+    solutions[0]
+  );
 }
 
 export function TerminalSolutionChoices({
@@ -73,6 +106,7 @@ export function TerminalSolutionChoices({
   recommended,
   linear,
   circular = false,
+  familyCode,
   noise,
   onNoiseChange,
 }: {
@@ -82,6 +116,8 @@ export function TerminalSolutionChoices({
   recommended?: AirTerminalSolution;
   linear: boolean;
   circular?: boolean;
+  /** Famiglia del catalogo: decide il rumore predefinito (EDSC 30, EDLS 37). */
+  familyCode?: string;
   /** Rumore scelto dal pannello: i consigli e le misure seguono questo valore. */
   noise?: number | null;
   onNoiseChange?: (value: number) => void;
@@ -92,7 +128,7 @@ export function TerminalSolutionChoices({
   const activeNoise =
     requestedNoise !== null && noiseValues.includes(requestedNoise)
       ? requestedNoise
-      : defaultTerminalNoise(noiseValues);
+      : defaultTerminalNoise(noiseValues, familyCode);
   const setNoise = onNoiseChange ?? setOwnNoise;
   // A parità di rumore restano le taglie disponibili a quel livello.
   const choices = linear
@@ -107,13 +143,18 @@ export function TerminalSolutionChoices({
             (other) => other.variant.id === item.variant.id,
           ) === index,
       );
-  const atNoise = (variantId: string) =>
-    solutions.find(
+  const atNoise = (variantId: string) => {
+    const candidates = solutions.filter(
       (item) =>
         item.variant.id === variantId &&
         (activeNoise === null ||
           acousticUpperBound(item.operatingPoint) === activeNoise),
     );
+    return (
+      candidates.find((item) => item.operatingPoint.settingCode === "D0") ??
+      candidates[0]
+    );
+  };
   // Punti della taglia scelta divisi per apertura (EDSC-C: D0…D7), senza mescolare le portate.
   const openingGroups: { code: string; items: AirTerminalSolution[] }[] = [];
   for (const item of solutions) {

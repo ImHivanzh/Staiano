@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Point, Room } from "@/schemas/project";
 import { pointInPolygon } from "@/domain/geometry/primitives";
-import {
-  interiorLightCorners,
-  interiorLightPositions,
-  interiorLightStrips,
-} from "./interior-lights";
+import { interiorLightPositions } from "./interior-lights";
 
 const room = (overrides: Partial<Room> & { polygon: Point[] }): Room =>
   ({
@@ -99,37 +95,6 @@ describe("interiorLightPositions", () => {
         lights.map((light) => ({ x: light.x, y: light.z })),
         polygon,
       ),
-    ).toBe(true);
-  });
-
-  it("mette le strisce LED lungo il perimetro interno, sotto il soffitto", () => {
-    const polygon = rect(4, 3);
-    const strips = interiorLightStrips([
-      room({ polygon, netAreaM2: 12, ceilingHeightM: 2.7 }),
-    ]);
-
-    expect(strips).toHaveLength(4);
-    expect(strips.map((strip) => Math.round(strip.length))).toEqual([4, 3, 4, 3]);
-    expect(
-      strips.every((strip) => Math.abs(strip.y - 2.675) < 1e-9),
-    ).toBe(true);
-    expect(
-      strips.every((strip) =>
-        pointInPolygon({ x: strip.x, y: strip.z }, polygon),
-      ),
-    ).toBe(true);
-
-    const corners = interiorLightCorners([
-      room({ polygon, netAreaM2: 12, ceilingHeightM: 2.7 }),
-    ]);
-    expect(corners).toHaveLength(4);
-    expect(
-      corners.every((corner) =>
-        pointInPolygon({ x: corner.x, y: corner.z }, polygon),
-      ),
-    ).toBe(true);
-    expect(
-      corners.every((corner) => Math.abs(corner.y - 2.675) < 1e-9),
     ).toBe(true);
   });
 });

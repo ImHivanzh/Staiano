@@ -17,6 +17,7 @@ import {
   SizeButtons,
   TerminalSolutionChoices,
   defaultTerminalNoise,
+  preferredTerminalSolution,
   terminalNoiseLevels,
 } from "./TerminalSizeChoices";
 
@@ -182,12 +183,9 @@ export function RoomAirTerminals({
       ? noise
       : ((existingSolution
           ? acousticUpperBound(existingSolution.operatingPoint)
-          : null) ?? defaultTerminalNoise(noiseLevels));
-  const atNoise = (item: (typeof allSolutions)[number]) =>
-    activeNoise === null ||
-    acousticUpperBound(item.operatingPoint) === activeNoise;
+          : null) ?? defaultTerminalNoise(noiseLevels, family?.familyCode));
   const preferred = (list: typeof allSolutions) =>
-    list.find(atNoise) ?? list[0];
+    preferredTerminalSolution(list, activeNoise) ?? list[0];
   const overallRecommendation = requiredForSizing
     ? preferred(allSolutions)
     : undefined;
@@ -560,6 +558,7 @@ export function RoomAirTerminals({
                       recommended={recommendedSolution}
                       linear={family.isLinearPerMeter}
                       circular={family.shape === "circle"}
+                      familyCode={family.familyCode}
                       noise={activeNoise}
                       onNoiseChange={setNoise}
                     />

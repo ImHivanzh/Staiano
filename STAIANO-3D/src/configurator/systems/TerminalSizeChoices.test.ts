@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { AirTerminalSolution } from "@/domain/air-terminals/size";
 import { TerminalSolutionChoices } from "./TerminalSizeChoices";
-import { defaultTerminalNoise, terminalNoiseLevels } from "./TerminalSizeChoices";
+import {
+  defaultTerminalNoise,
+  preferredTerminalSolution,
+  terminalNoiseLevels,
+} from "./TerminalSizeChoices";
 
 const operatingPoints: object[] = [];
 const variant = { id: "edsc-c-100", nominalDiameterMm: 100, operatingPoints };
@@ -65,4 +69,25 @@ it("il rumore predefinito è il minimo fra 32 e 39 dB(A)", () => {
   expect(defaultTerminalNoise([20, 22, 32, 37])).toBe(32);
   expect(defaultTerminalNoise([20, 22])).toBe(20);
   expect(defaultTerminalNoise([])).toBeNull();
+});
+
+it("EDSC parte da 30 dB(A) ed EDLS da 37 dB(A), il resto resta com'era", () => {
+  expect(defaultTerminalNoise([20, 25, 30, 35], "EDSC-C")).toBe(30);
+  expect(defaultTerminalNoise([20, 25, 30, 35], "EDSC-Q")).toBe(30);
+  expect(defaultTerminalNoise([20, 30, 37], "EDLS")).toBe(37);
+  expect(defaultTerminalNoise([20, 30, 37], "EGA6")).toBe(37);
+  // Famiglia richiesta ma livello assente: si ricade sulla regola generale.
+  expect(defaultTerminalNoise([20, 25, 35], "EDSC-C")).toBe(35);
+});
+
+it("a parità di rumore l'apertura predefinita è D0", () => {
+  expect(preferredTerminalSolution(solutions, 30)?.operatingPoint.settingCode).toBe(
+    "D0",
+  );
+  expect(preferredTerminalSolution(solutions, 35)?.operatingPoint.settingCode).toBe(
+    "D0",
+  );
+  // Nessun D0 a 35 dB: resta il primo punto disponibile a quel livello.
+  const noD0 = [solution("D2", "30", 31), solution("D3", "30", 42)];
+  expect(preferredTerminalSolution(noD0, 30)).toBe(noD0[0]);
 });

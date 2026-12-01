@@ -2,12 +2,6 @@ import * as THREE from "three";
 import { XRAY_TAG } from "@/configurator/viewer3d/xray";
 
 /**
- * Superfici che devono illuminare senza vedersi: le strisce LED restano fuori
- * dalla camera e la stanza è accesa dalle point light del perimetro.
- */
-export const PATH_CAMERA_HIDDEN = "staianoPathCameraHidden";
-
-/**
  * Il path tracer accetta un solo materiale per mesh: nasconde per un istante
  * cielo procedurale, flussi, contorni e instanze, poi ripristina tutto.
  * Non si toccano i materiali: il tracer li cattura alla costruzione della scena
@@ -25,11 +19,6 @@ export function withPathScene<T>(scene: THREE.Scene, run: () => T): T {
     bumpMap: THREE.Texture | null;
   }[] = [];
   scene.traverseVisible((object) => {
-    if (object.userData?.[PATH_CAMERA_HIDDEN] === true) {
-      hidden.push(object);
-      object.visible = false;
-      return;
-    }
     // I soffitti nel 3D sono riferimenti semitrasparenti; nel tracer la loro
     // copia opaca è una superficie vera, illuminata dai faretti: è l'alone
     // bianco. Si tolgono come nel render del dossier.
