@@ -29,6 +29,21 @@ function fixture() {
 }
 
 describe("VRV/VRF con dati ufficiali Daikin", () => {
+  it("segnala l'unità esterna non posizionata se il piano non è tutto chiuso", () => {
+    let p = fixture();
+    p = {
+      ...p,
+      rooms: p.rooms.map((room, i) =>
+        i === 1 ? { ...room, geometryStatus: "unresolved" as const } : room,
+      ),
+    };
+    p = applyVrvSystem(p, [p.rooms[0].id], null);
+    const system = p.hvacSystems[0];
+    expect(system.outdoorUnit).toBeNull();
+    expect(validateVrvSystem(p, system)).toContainEqual(
+      expect.objectContaining({ code: "vrv-outdoor-unit", status: "warning" }),
+    );
+  });
   it("aggiorna l’ingombro al cambio modello conservando identità, posa e distanza dal terreno", () => {
     let p = fixture();
     const ids = p.rooms.map((room) => room.id);

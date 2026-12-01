@@ -1030,6 +1030,42 @@ it("trapezoidale EDLH a parete: gli stacchi escono sopra, verso il vuoto", () =>
   );
 });
 
+it("il trapezio a parete porta la bocca sulla bocchetta, non 42 mm più in alto", () => {
+  const base = fixture("wall");
+  const terminal = base.airTerminals[0];
+  const shift = mouthShiftM(terminal);
+  expect(shift).toBeGreaterThan(0);
+  // Posa della scatola dritta: centro del corpo alla quota della bocchetta.
+  const p = {
+    ...base,
+    plenums: base.plenums.map((pl) => ({
+      ...pl,
+      status: "manual" as const,
+      shape: "trapezoidal" as const,
+      model: "EPI-EDL",
+      widthMm: 1000,
+      heightMm: TRAPEZOIDAL_PLENUM_MM.wideMm,
+      depthMm: TRAPEZOIDAL_PLENUM_MM.heightMm,
+      elevationM: terminal.elevationM ?? 2,
+    })),
+  };
+  for (const synced of [
+    syncAttachedPlenums(p, p),
+    syncAttachedPlenums(p),
+    decodeProject(JSON.stringify(projectSchema.parse(p))),
+  ]) {
+    const plenum = synced.plenums[0];
+    // La bocca del trapezio sta (larga - collo) / 2 sopra il centro: il corpo
+    // scende di tanto per restare a contatto del diffusore.
+    expect(plenum.elevationM).toBeCloseTo(terminal.elevationM! - shift, 9);
+    // Il distacco dal muro resta quello della bocchetta.
+    expect(ceilingOffset(synced).gap).toBeCloseTo(
+      ((terminal.depthMm ?? 0) + plenum.depthMm) / 2000,
+      9,
+    );
+  }
+});
+
 it("una bocchetta a parete mantiene il plenum dietro il muro", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });

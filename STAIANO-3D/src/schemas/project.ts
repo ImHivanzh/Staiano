@@ -1070,7 +1070,7 @@ export const projectSchema = z
       if (system.outdoorUnit && !floors.has(system.outdoorUnit.floorId))
         ctx.addIssue({
           code: "custom",
-          message: "Unità esterna split/VRV senza piano coerente",
+          message: "Unità esterna split/VRV/canalizzato senza piano coerente",
         });
     for (const system of p.hydronicSystems ?? []) {
       if (

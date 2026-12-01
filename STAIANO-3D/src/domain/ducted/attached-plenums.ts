@@ -523,13 +523,21 @@ export function syncAttachedPlenums(
       !!terminalOwnerBody &&
       !!owner &&
       terminalOwnerBody.mounting === "ceiling";
+    // Il trapezio anche a parete ha la bocca in alto, non al centro del corpo:
+    // la quota è un vincolo come a soffitto, altrimenti il corpo resta 42 mm
+    // sopra la bocchetta e la bocca non tocca il diffusore.
+    const trapezoidalWallPose =
+      !!terminalOwnerBody &&
+      !!owner &&
+      terminalOwnerBody.mounting !== "ceiling" &&
+      usesTrapezoidalPlenumBody(plenum, terminalOwnerBody);
     // Il plenum della macchina non ha un distacco scelto: la faccia di
     // aspirazione resta a filo della bocca macchina. Anche qui la posa si
     // ricalcola, così un progetto salvato con la profondità vecchia non resta
     // compenetrato nella macchina.
     const machinePose =
       !!plenum.attachmentId && !!owner && !terminalOwner;
-    const fixedPose = ceilingPose || machinePose;
+    const fixedPose = ceilingPose || machinePose || trapezoidalWallPose;
     // Agganciato come il plenum della macchina: conserva il distacco scelto,
     // ma segue spostamenti e rotazioni del titolare. La sola proposta iniziale
     // usa la posa di catalogo calcolata qui sotto.
@@ -657,7 +665,13 @@ export function syncAttachedPlenums(
       plenum.elevationM != null &&
       Math.abs(plenum.elevationM - terminal.elevationM) >
         (plenum.heightMm + (terminal.heightMm ?? 0)) / 2000
-      ? { ...plenum, elevationM: terminal.elevationM }
+      ? {
+          ...plenum,
+          // Il trapezio a parete ha la bocca 42 mm sopra il centro del corpo.
+          elevationM:
+            attachedPlenumPose(project, plenum)?.elevationM ??
+            terminal.elevationM,
+        }
       : plenum;
   }).map((plenum) => {
     // Vincolo: il plenum della macchina resta attaccato alla macchina anche in
@@ -1388,13 +1402,23 @@ export function healProposedPlenums(project: Project): Project {
         ) > 0.002
       );
     }
-    if (terminal.mounting === "ceiling") {
+    if (
+      terminal.mounting === "ceiling" ||
+      usesTrapezoidalPlenumBody(plenum, terminal)
+    ) {
       const expected = attachedPlenumPose(project, plenum);
+      // A parete solo il trapezio ha la quota vincolata (la bocca è in alto);
+      // il corpo dritto conserva il distacco scelto dall'operatore.
+      const quotaMoved =
+        terminal.mounting !== "ceiling" &&
+        Math.abs((expected?.elevationM ?? 0) - (plenum.elevationM ?? 0)) >
+          0.002;
       return (
         !!expected &&
         (expected.widthMm !== plenum.widthMm ||
           expected.heightMm !== plenum.heightMm ||
           expected.depthMm !== plenum.depthMm ||
+          quotaMoved ||
           Math.hypot(
             expected.position.x - plenum.position.x,
             expected.position.y - plenum.position.y,

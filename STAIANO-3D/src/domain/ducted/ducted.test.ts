@@ -4,6 +4,7 @@ import { selectDuctedMachine, distributeAirflow } from "./calculate";
 import { createProject, addRectangle } from "@/domain/project";
 import {
   applyDuctedSystem,
+  applyManualDuctedSystem,
   ductedRoomAllocation,
   removeHvacSystem,
 } from "./apply";
@@ -19,6 +20,9 @@ import { radiatorProducts } from "@/domain/catalogs/radiators";
 import { projectSchema, CURRENT_SCHEMA_VERSION } from "@/schemas/project";
 import { maximumAirflowOption } from "@/domain/catalogs/hvac-airflow";
 import { validateProject } from "@/domain/validation";
+import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
+import { hvacOutdoorDimensions } from "@/domain/air-conditioning/outdoor";
+import { pointInPolygon } from "@/domain/geometry/primitives";
 describe("canalizzato, portate e terminali persistenti", () => {
   it("new systems, geometry refresh and legacy reload always use maximum flow", () => {
     let p = createProject();
@@ -396,6 +400,127 @@ describe("canalizzato, portate e terminali persistenti", () => {
     expect(
       restored.airTerminals.reduce((n, t) => n + t.requiredAirflowM3h, 0),
     ).toBeCloseTo(840);
+  });
+  it("posiziona da sola l'unità esterna della macchina canalizzata di catalogo", () => {
+    let p = createProject();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4.2,
+      length: 3.8,
+      height: 2.7,
+      name: "Camera",
+    });
+    p = applyDuctedSystem(p, [p.rooms[0].id], "Mitsubishi Electric", null);
+    const system = p.hvacSystems[0],
+      product = hvacProductAtVersion(system.productId, system.catalogVersion)!;
+    expect(system.fanCoilId).toBeUndefined();
+    expect(product.outdoorModel).toBeTruthy();
+    const outdoor = system.outdoorUnit;
+    expect(outdoor).not.toBeNull();
+    expect(hvacOutdoorDimensions(system)?.model).toBe(product.outdoorModel);
+    expect(
+      p.rooms.some((room) => pointInPolygon(outdoor!.position, room.polygon)),
+    ).toBe(false);
+    // Il ventilconvettore canalizzato non è a espansione diretta: nessuna esterna.
+    expect(hvacOutdoorDimensions({ ...system, fanCoilId: crypto.randomUUID() }))
+      .toBeNull();
+  });
+  it("avvisa se l'esterna della canalizzata non trova posto fuori dall'edificio", () => {
+    let p = createProject();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4.2,
+      length: 3.8,
+      height: 2.7,
+      name: "Camera",
+    });
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4,
+      length: 3.5,
+      height: 2.7,
+      name: "Camera2",
+    });
+    p = {
+      ...p,
+      rooms: p.rooms.map((r, i) =>
+        i === 1 ? { ...r, geometryStatus: "unresolved" as const } : r,
+      ),
+    };
+    p = applyDuctedSystem(p, [p.rooms[0].id], "Mitsubishi Electric", null);
+    const system = p.hvacSystems[0];
+    expect(system.outdoorUnit).toBeNull();
+    expect(
+      validateProject(p).find((check) => check.code === "ducted-outdoor-unit"),
+    ).toMatchObject({ status: "warning", entityId: system.id });
+  });
+  it("non blocca il cambio macchina se l'esterna bloccata non entra più", () => {
+    let p = createProject();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4.2,
+      length: 3.8,
+      height: 2.7,
+      name: "Camera",
+    });
+    const roomIds = [p.rooms[0].id];
+    p = applyDuctedSystem(p, roomIds, "Mitsubishi Electric", null);
+    const id = p.hvacSystems[0].id,
+      unit = p.hvacSystems[0].outdoorUnit!;
+    const bigger = hvacCatalog.products.find(
+      (product) =>
+        product.manufacturer === "Mitsubishi Electric" &&
+        product.widthMm !== unit.widthMm &&
+        product.heightMm !== unit.heightMm,
+    )!;
+    p = {
+      ...p,
+      hvacSystems: p.hvacSystems.map((system) =>
+        system.id === id
+          ? { ...system, outdoorUnit: { ...unit, locked: true } }
+          : system,
+      ),
+      // Un pilastro occupa la posa esistente: col blocco l'esterna non entra più.
+      pillars: [
+        {
+          id: crypto.randomUUID(),
+          floorId: unit.floorId,
+          kind: "pillar" as const,
+          position: unit.position,
+          rotation: 0,
+          widthMm: 1200,
+          depthMm: 1200,
+          heightMm: 2700,
+          locked: true,
+        },
+      ],
+    };
+    const next = applyDuctedSystem(
+      p,
+      roomIds,
+      "Mitsubishi Electric",
+      id,
+      bigger.id,
+    );
+    expect(next.hvacSystems[0].productId).toBe(bigger.id);
+    expect(next.hvacSystems[0].outdoorUnit).toEqual({ ...unit, locked: true });
+  });
+  it("passando alla macchina manuale l'esterna della canalizzata sparisce", () => {
+    let p = createProject();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4.2,
+      length: 3.8,
+      height: 2.7,
+      name: "Camera",
+    });
+    const roomIds = [p.rooms[0].id];
+    p = applyDuctedSystem(p, roomIds, "Mitsubishi Electric", null);
+    const id = p.hvacSystems[0].id;
+    expect(p.hvacSystems[0].outdoorUnit).not.toBeNull();
+    p = applyManualDuctedSystem(
+      p,
+      roomIds,
+      { manufacturer: "Mitsubishi Electric", model: "PEAD-M50", maxAirflowM3h: 720 },
+      id,
+    );
+    expect(p.hvacSystems[0].outdoorUnit).toBeNull();
+    expect(hvacOutdoorDimensions(p.hvacSystems[0])).toBeNull();
   });
   it("rifiuta montaggio incompatibile e scala non verificata", () => {
     let p = createProject();

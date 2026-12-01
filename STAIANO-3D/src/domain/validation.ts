@@ -32,6 +32,10 @@ import {
 import { validateSplitSystem } from "./air-conditioning/validate";
 import { validateVrvSystem } from "./air-conditioning/vrv-validate";
 import {
+  hvacOutdoorDimensions,
+  outdoorNotPlacedMessage,
+} from "./air-conditioning/outdoor";
+import {
   projectDeviceEnvelopes,
   deviceEnvelopeInsideRoom,
   deviceEnvelopesOverlap,
@@ -638,6 +642,14 @@ function collectChecks(p: Project): Check[] {
   for (const system of p.hvacSystems.filter((s) => s.type === "vrv"))
     checks.push(...validateVrvSystem(p, system));
   for (const system of p.hvacSystems.filter((s) => s.type === "ducted")) {
+    const outdoor = hvacOutdoorDimensions(system);
+    if (outdoor && !system.outdoorUnit)
+      checks.push({
+        code: "ducted-outdoor-unit",
+        status: "warning",
+        entityId: system.id,
+        message: outdoorNotPlacedMessage(outdoor.model),
+      });
     for (const balance of systemLinearBalances(p, system.id))
       checks.push({
         code: "linearMeters",

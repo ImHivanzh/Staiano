@@ -150,7 +150,7 @@ export function GraphicalDuctedConfigurator({
     commit,
     commitRoutes,
     error,
-    busy,
+    busyImmediate,
     undo,
     past,
     tool: drawingTool,
@@ -160,7 +160,8 @@ export function GraphicalDuctedConfigurator({
       commit: state.commit,
       commitRoutes: state.commitRoutes,
       error: state.error,
-      busy: state.busy,
+      // Il progresso del ricalcolo aggiorna solo la scheda d'attesa.
+      busyImmediate: Boolean(state.busy?.immediate),
       undo: state.undo,
       past: state.past,
       tool: state.tool,
@@ -342,10 +343,10 @@ export function GraphicalDuctedConfigurator({
   );
   const ductCollisions = useMemo(
     () =>
-      busy?.immediate
+      busyImmediate
         ? new Map()
         : findDuctCollisions(project, ductScenePaths(project, room.floorId)),
-    [project, room.floorId, busy?.immediate],
+    [project, room.floorId, busyImmediate],
   );
   // Bilanciamento bocchette: una volta per progetto, non a ogni render.
   const airflowBalance = useMemo(
@@ -390,7 +391,7 @@ export function GraphicalDuctedConfigurator({
   >([]);
   const planDucts = useMemo(
     () =>
-      busy?.immediate
+      busyImmediate
         ? planDuctsCache.current
         : (() => {
             const next = (project.ducts ?? []).flatMap((duct) => {
@@ -427,7 +428,7 @@ export function GraphicalDuctedConfigurator({
             planDuctsCache.current = next;
             return next;
           })(),
-    [project, room.floorId, busy?.immediate],
+    [project, room.floorId, busyImmediate],
   );
   const instruction =
     mode === "duct"

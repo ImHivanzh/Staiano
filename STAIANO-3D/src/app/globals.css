@@ -3312,13 +3312,15 @@ input[type="checkbox"] {
 /* Skeleton degli apparecchi durante il ricalcolo: corpi grigi pulsanti, così lo
    spostamento mostra che la geometria si sta rifacendo. I riempimenti degli
    apparecchi sono attributi di presentazione, quindi il foglio vince. */
+/* Solo il riempimento: il contorno resta quello del corpo. Un `stroke` qui
+   aggiungerebbe lo spessore predefinito (una unità = un metro in pianta) alle
+   frecce piene, come il fronte della macchina, che diventerebbe enorme. */
 .pianta.ricalcolo-percorsi
   :is([data-device-id], [data-point-id])
   :is(rect, circle, path, line, polyline):not([fill="none"]):not(
     [fill="transparent"]
   ) {
   fill: #e7ecef;
-  stroke: #c7d0d4;
   animation: skeleton-corpo 0.9s ease-in-out infinite;
 }
 

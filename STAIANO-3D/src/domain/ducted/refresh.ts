@@ -8,6 +8,7 @@ import { selectDuctedMachine, distributeAirflow } from "./calculate";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { ductedMaximumAirflow, machineLoadDivisor } from "./machine";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
+import { hvacOutdoorDimensions } from "@/domain/air-conditioning/outdoor";
 import { hydronicRoomIds } from "./plan-connections";
 import { ceilingHeightAt } from "@/domain/geometry/ceilings";
 import { syncFanCoilAirSystems } from "@/domain/fan-coils/air";
@@ -274,7 +275,15 @@ export function refreshDuctedBindings(project: Project): Project {
   }
   return {
     ...project,
-    hvacSystems: systems,
+    // Un'esterna rimasta senza un modello che la dichiari non giustifica più il
+    // suo spazio in pianta.
+    hvacSystems: systems.map((system) =>
+      system.type === "ducted" &&
+      system.outdoorUnit &&
+      !hvacOutdoorDimensions(system)
+        ? { ...system, outdoorUnit: null }
+        : system,
+    ),
     airTerminals,
     hydronicSystems: project.hydronicSystems?.map((pump) => {
       if (!pump.terminalIds) return pump;

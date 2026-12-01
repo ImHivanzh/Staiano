@@ -6,6 +6,7 @@ import {
 } from "@/domain/catalogs/splits";
 import type { SplitOutdoor } from "@/domain/catalogs/split-schema";
 import { vrvOutdoorAtVersion } from "@/domain/catalogs/vrv";
+import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import {
   fitOutdoorUnit,
   initialOutdoorPose,
@@ -33,7 +34,7 @@ export type RefrigerantRoutePoint = Point & { elevationM: number };
 /**
  * Historic revisions without outdoor tables retain their indicative footprint.
  */
-function splitOutdoorDimensions(
+function indicativeOutdoorDimensions(
   coolingCapacityW: number,
 ): Pick<HvacOutdoorDimensions, "widthMm" | "heightMm" | "depthMm"> {
   if (coolingCapacityW <= 2500)
@@ -72,6 +73,29 @@ export function hvacOutdoorDimensions(
         }
       : null;
   }
+  if (system.type === "ducted") {
+    // Il canalizzato a espansione diretta dichiara la sua esterna; il
+    // ventilconvettore canalizzato no: lo serve la pompa di calore.
+    if (system.fanCoilId || system.genericMachine) return null;
+    const product = hvacProductAtVersion(
+      system.productId,
+      system.catalogVersion,
+    );
+    if (
+      product?.kind !== "ducted" ||
+      !product.pairingVerified ||
+      !product.outdoorModel
+    )
+      return null;
+    return {
+      model: product.outdoorModel,
+      manufacturer: product.manufacturer,
+      ...indicativeOutdoorDimensions(product.coolingCapacityW),
+      dimensionStatus: "indicative",
+      dimensionNote:
+        "Ingombro dell'unità esterna indicativo per fascia di potenza: verificare le quote sul disegno del produttore.",
+    };
+  }
   if (system.type !== "split") return null;
   const combination = splitCombinationAtVersion(
     system.productId,
@@ -94,7 +118,7 @@ export function hvacOutdoorDimensions(
           sourceMetadata: published.sourceMetadata,
           dimensionNote: published.dimensionNote,
         }
-      : splitOutdoorDimensions(combination.coolingCapacityW)),
+      : indicativeOutdoorDimensions(combination.coolingCapacityW)),
     dimensionStatus: published ? "published" : "indicative",
   };
 }
@@ -104,6 +128,10 @@ export function hvacOutdoorModel(
 ): string | null {
   return hvacOutdoorDimensions(system)?.model ?? null;
 }
+
+/** Warning shared by split and VRV checks when automatic outdoor placement failed. */
+export const outdoorNotPlacedMessage = (model: string) =>
+  `${model}: unità esterna non posizionata in pianta; serve una posizione libera fuori dall'edificio: verificare che l'intero piano abbia stanze chiuse, scala verificata e spazio attorno alla costruzione.`;
 
 /** Add a saved outdoor unit on first sizing; a user-moved one is preserved. */
 export function withHvacOutdoorUnit(

@@ -1,7 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { Project } from "@/schemas/project";
-import { validateProject } from "@/domain/validation";
 import { checkHelp, genericHelp } from "@/domain/check-help";
 import {
   addDuctWaypoint,
@@ -34,23 +33,37 @@ export function DuctPanel({
   selectedDuctId?: string;
 }) {
   const commit = useProjectStore((state) => state.commit);
+  // Controlli già calcolati fuori thread dall'app: ricalcolare qui l'intero
+  // progetto bloccava la pagina per secondi a ogni spostamento della macchina.
+  const checks = useProjectStore((state) => state.checks);
   const [fixNote, setFixNote] = useState<Record<string, string>>({});
-  const ducts = project.ducts?.filter((d) => d.systemId === systemId) ?? [];
+  const ducts = useMemo(
+    () => project.ducts?.filter((d) => d.systemId === systemId) ?? [],
+    [project, systemId],
+  );
   const codes = deviceCodes(project);
   const problems = useMemo(
+    () => checks.filter((check) => check.status !== "valid" && check.entityId),
+    [checks],
+  );
+  const lengths = useMemo(
     () =>
-      validateProject(project).filter(
-        (check) => check.status !== "valid" && check.entityId,
+      ducts.map((duct) =>
+        // Flessibile senza percorso memorizzato: lo sta calcolando il worker.
+        // Calcolarlo qui sul thread della pagina la bloccherebbe per secondi.
+        duct.kind === "flexible" && duct.routing !== "manual"
+          ? null
+          : ductLength(
+              ductRoute(project, duct),
+              duct.kind === "flexible" ? (duct.diameterMm ?? 160) : undefined,
+              duct.flexibleProductId,
+            ),
       ),
-    [project],
+    [project, ducts],
   );
-  const lengths = ducts.map((duct) =>
-    ductLength(
-      ductRoute(project, duct),
-      duct.kind === "flexible" ? (duct.diameterMm ?? 160) : undefined,
-      duct.flexibleProductId,
-    ),
-  );
+  const pending = ducts.filter(
+    (duct) => duct.kind === "flexible" && duct.routing !== "manual",
+  ).length;
   const unmeasurable = lengths.filter((length) => length === null).length;
   return (
     <section className="pannello-canali" aria-label="Canalizzazione collegata">
@@ -70,7 +83,9 @@ export function DuctPanel({
             lengths.reduce<number>((sum, length) => sum + (length ?? 0), 0),
           )}{" "}
           m misurabili lungo l’asse dei canali
-          {unmeasurable > 0 && ` · ${unmeasurable} percorsi da correggere`}
+          {pending > 0 && ` · ${pending} percorsi da calcolare`}
+          {unmeasurable - pending > 0 &&
+            ` · ${unmeasurable - pending} percorsi da correggere`}
         </span>
       </p>
       {ducts.map((duct, index) => {

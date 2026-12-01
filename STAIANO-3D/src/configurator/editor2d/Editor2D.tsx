@@ -66,6 +66,7 @@ import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 import { refrigerantRoute } from "@/domain/air-conditioning/outdoor";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { pendingConnections } from "@/domain/ducted/plan-connections";
+import { ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
 import { followAttachmentPose } from "@/domain/ducted/attached-plenums";
 import { splitIndoorAtVersion } from "@/domain/catalogs/splits";
 
@@ -225,7 +226,7 @@ export function Editor2D({
     activeFloorId: savedFloorId,
     tool: savedTool,
     snap,
-    busy,
+    busyImmediate,
     showGrid,
     showDimensions,
     selection: savedSelection,
@@ -241,7 +242,9 @@ export function Editor2D({
       activeFloorId: state.activeFloorId,
       tool: state.tool,
       snap: state.snap,
-      busy: state.busy,
+      // Solo il booleano: il progresso del ricalcolo cambia l'etichetta della
+      // scheda d'attesa, non deve ridisegnare l'intera pianta.
+      busyImmediate: Boolean(state.busy?.immediate),
       showGrid: state.showGrid,
       showDimensions: state.showDimensions,
       selection: state.selection,
@@ -293,21 +296,21 @@ export function Editor2D({
     : (configuration?.floorId ?? savedFloorId);
   const ductCollisions = useMemo(
     () =>
-      editingFlexible && project && !busy?.immediate
+      editingFlexible && project && !busyImmediate
         ? findDuctCollisions(project, ductScenePaths(project, activeFloorId))
         : new Map(),
-    [editingFlexible, project, activeFloorId, busy?.immediate],
+    [editingFlexible, project, activeFloorId, busyImmediate],
   );
   // Durante il ricalcolo fuori thread restano le polilinee precedenti: rifare
   // i percorsi per disegnare lo skeleton bloccherebbe la pagina per secondi.
   const ductLinesCache = useRef<Map<string, DuctLine>>(new Map());
   const ductLines = useMemo<Map<string, DuctLine>>(() => {
     if (!project) return new Map();
-    if (busy?.immediate) return ductLinesCache.current;
+    if (busyImmediate) return ductLinesCache.current;
     const next = ductPolylines(project);
     ductLinesCache.current = next;
     return next;
-  }, [project, busy?.immediate]);
+  }, [project, busyImmediate]);
   const tool =
     placement || (configuration && !configuration.allowDrawing)
       ? "select"
@@ -1150,6 +1153,7 @@ export function Editor2D({
   function settleDevice(dragged: Drag, apply: () => void) {
     const started = performance.now();
     const token = ++busyToken.current;
+    const revisionBefore = useProjectStore.getState().revision;
     useProjectStore.getState().beginBusy("Ricalcolo percorsi…", true);
     const frames = () =>
       new Promise<void>((resolve) =>
@@ -1168,11 +1172,19 @@ export function Editor2D({
         window.setTimeout(() => {
           // Un nuovo rilascio, o un'altra operazione pesante avviata nel
           // frattempo, comanda il proprio indicatore.
+          if (busyToken.current !== token) return;
+          const current = useProjectStore.getState();
+          if (current.busy?.label !== "Ricalcolo percorsi…") return;
+          // Canali ancora da calcolare dopo un commit riuscito: lo skeleton
+          // resta finché il worker non consegna i percorsi, così la pianta non
+          // li rifà sul thread della pagina mentre l'operatore si muove.
           if (
-            busyToken.current === token &&
-            useProjectStore.getState().busy?.label === "Ricalcolo percorsi…"
+            current.revision !== revisionBefore &&
+            current.project &&
+            ductsNeedingRoute(current.project).length
           )
-            useProjectStore.getState().endBusy();
+            return;
+          current.endBusy();
         }, remaining);
         // Un nuovo trascinamento nel frattempo comanda la propria anteprima.
         if (drag.current === dragged) {
@@ -1245,7 +1257,7 @@ export function Editor2D({
     [project],
   );
   const selectedDuctRoute =
-    editingFlexible && selectedDuct && project && !busy?.immediate
+    editingFlexible && selectedDuct && project && !busyImmediate
       ? ductRoute(project, selectedDuct)
       : [];
   const ductWarning =
@@ -1640,7 +1652,7 @@ export function Editor2D({
           setRunPreview([]);
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${turnPlenum ? " strumento-gira-plenum" : ""}${busy?.immediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
+        className={`pianta strumento-${tool}${canMove ? " strumento-muovi" : ""}${turnPlenum ? " strumento-gira-plenum" : ""}${busyImmediate ? " ricalcolo-percorsi" : ""}${transparent ? " vista-trasparente" : ""}`}
       >
         <defs>
           <pattern
@@ -2614,11 +2626,7 @@ export function Editor2D({
             );
           })}
         {project?.hvacSystems
-          .filter(
-            (system) =>
-              system.outdoorUnit?.floorId === activeFloorId &&
-              (system.type === "split" || system.type === "vrv"),
-          )
+          .filter((system) => system.outdoorUnit?.floorId === activeFloorId)
           .map((system) => {
             const unit = system.outdoorUnit!;
             const pos = previewDevice({ ...unit, roomId: "", wallId: null });

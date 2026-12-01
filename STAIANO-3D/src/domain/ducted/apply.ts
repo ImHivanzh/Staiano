@@ -9,6 +9,7 @@ import { selectDuctedMachine, distributeAirflow } from "./calculate";
 import { ductedMaximumAirflow, machineLoadDivisor } from "./machine";
 import { refreshDuctedBindings } from "./refresh";
 import { assignInstallationRooms, installationRoom } from "../installations";
+import { withHvacOutdoorUnit } from "../air-conditioning/outdoor";
 export function applyDuctedSystem(
   project: Project,
   roomIds: string[],
@@ -68,7 +69,12 @@ export function applyDuctedSystem(
   const id = existingId ?? crypto.randomUUID(),
     previous = project.hvacSystems.find((s) => s.id === existingId),
     removedRoomIds =
-      previous?.roomIds.filter((r) => !roomIds.includes(r)) ?? [];
+      previous?.roomIds.filter((r) => !roomIds.includes(r)) ?? [],
+    // Solo una canalizzata di catalogo ha un'esterna propria da conservare.
+    previousOutdoor =
+      previous?.type === "ducted" && !previous.fanCoilId && !previous.genericMachine
+        ? (previous.outdoorUnit ?? null)
+        : null;
   if (
     installationId &&
     previous?.installationId &&
@@ -78,7 +84,9 @@ export function applyDuctedSystem(
   const system: Project["hvacSystems"][number] = {
     id,
     type: "ducted",
-    outdoorUnit: null,
+    // L'esterna dichiarata dal catalogo si posa da sola; il ventilconvettore
+    // canalizzato e la macchina manuale non hanno una motocondensante propria.
+    outdoorUnit: previousOutdoor,
     ...(installationId
       ? { installationId }
       : previous?.installationId
@@ -117,9 +125,20 @@ export function applyDuctedSystem(
     decisionOrigin: "confirmed",
     linearPlan: previous?.linearPlan ?? null,
   };
+  // Il cambio macchina non deve bloccare il salvataggio: se l'esterna già posata
+  // non entra nel nuovo ingombro resta dov'era e l'avviso lo segnala.
+  let sized = system;
+  try {
+    sized = withHvacOutdoorUnit(project, system);
+  } catch {
+    sized = system;
+  }
   return refreshDuctedBindings({
     ...project,
-    hvacSystems: [...project.hvacSystems.filter((s) => s.id !== id), system],
+    hvacSystems: [
+      ...project.hvacSystems.filter((s) => s.id !== id),
+      sized,
+    ],
     rooms: project.rooms.map((r) =>
       roomIds.includes(r.id)
         ? { ...r, systemType: "ducted" }

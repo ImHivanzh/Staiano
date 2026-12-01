@@ -14,6 +14,7 @@ export function deviceCodes(project: Project): Map<string, string> {
   project.hvacSystems.forEach((s, i) => {
     codes.set(s.id, `HVAC${i + 1}`);
     s.indoorUnits.forEach((d) => codes.set(d.id, `UI${++indoor}`));
+    if (s.outdoorUnit) codes.set(s.outdoorUnit.id, `UE${i + 1}`);
   });
   project.plenums.forEach((pl, i) => codes.set(pl.id, `PL${i + 1}`));
   {

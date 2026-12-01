@@ -197,10 +197,18 @@ export function DuctMeshes({
   const selectedId = useProjectStore((state) => state.selection[0]?.id);
   // Ricalcolo percorsi in corso: i tubi diventano segnaposto.
   const loading = useProjectStore((state) => Boolean(state.busy?.immediate));
-  const paths = useMemo(
-    () => ductScenePaths(project, activeFloorId),
-    [project, activeFloorId],
-  );
+  // I percorsi automatici costano ~1 s a tubo: finché lo skeleton è acceso
+  // restano le polilinee precedenti, e la scena resta orbitabile.
+  const holdPaths = loading;
+  const pathsCache = useRef<ReturnType<typeof ductScenePaths>>([]);
+  const paths = useMemo(() => {
+    // eslint-disable-next-line react-hooks/refs -- cache delle polilinee congelate durante il ricalcolo
+    if (holdPaths) return pathsCache.current;
+    const next = ductScenePaths(project, activeFloorId);
+    // eslint-disable-next-line react-hooks/refs -- idem
+    pathsCache.current = next;
+    return next;
+  }, [project, activeFloorId, holdPaths]);
   const visiblePaths = useMemo(
     () => ductPathsForRoom(paths, project, roomId),
     [paths, project, roomId],
@@ -209,8 +217,8 @@ export function DuctMeshes({
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const collisions = useMemo(
-    () => findDuctCollisions(project, visiblePaths),
-    [project, visiblePaths],
+    () => (holdPaths ? new Map() : findDuctCollisions(project, visiblePaths)),
+    [project, visiblePaths, holdPaths],
   );
   const connections = visiblePaths.filter((path) => !path.duct);
   const ducts = visiblePaths.flatMap((path) =>

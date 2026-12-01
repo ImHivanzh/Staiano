@@ -409,7 +409,7 @@ export function buildDossier(project: Project) {
         dimensions: s.outdoorUnit
           ? `Unità esterna L × H × P: ${s.outdoorUnit.widthMm} × ${s.outdoorUnit.heightMm} × ${s.outdoorUnit.depthMm} mm`
           : undefined,
-        details: `Unità esterna: ${product?.outdoorModel ?? vrvOutdoor?.model ?? combination?.outdoorModel ?? "non dichiarata"}; ${s.type === "ducted" ? "canalizzato" : s.type === "vrv" ? "VRV/VRF" : (combination?.mode ?? "split")}; ${s.capacityW === null ? "potenza non dichiarata" : `${s.capacityW} W`}${s.airflowM3h !== null ? `; ${s.airflowM3h} m³/h massimi` : ""}${s.genericMachine ? "; dati inseriti dall’operatore" : ""}${s.type === "split" && s.outdoorUnit && outdoorDimensions?.dimensionStatus !== "published" ? "; ingombro esterno indicativo, misure e distanze di servizio da verificare sul disegno del produttore" : ""}`,
+        details: `Unità esterna: ${product?.outdoorModel ?? vrvOutdoor?.model ?? combination?.outdoorModel ?? "non dichiarata"}; ${s.type === "ducted" ? "canalizzato" : s.type === "vrv" ? "VRV/VRF" : (combination?.mode ?? "split")}; ${s.capacityW === null ? "potenza non dichiarata" : `${s.capacityW} W`}${s.airflowM3h !== null ? `; ${s.airflowM3h} m³/h massimi` : ""}${s.genericMachine ? "; dati inseriti dall’operatore" : ""}${s.outdoorUnit && outdoorDimensions && outdoorDimensions.dimensionStatus !== "published" ? "; ingombro esterno indicativo, misure e distanze di servizio da verificare sul disegno del produttore" : ""}`,
       },
       codes.get(s.id)!,
     );

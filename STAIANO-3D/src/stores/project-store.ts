@@ -10,6 +10,7 @@ import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 import { create } from "zustand";
 import type { Duct, Project, Selection } from "@/schemas/project";
 import { projectSchema } from "@/schemas/project";
+import type { Check } from "@/domain/validation";
 import { recomputeProject } from "@/domain/project";
 import { refreshDuctedBindings } from "@/domain/ducted/refresh";
 import { refreshSplitBindings } from "@/domain/air-conditioning/refresh";
@@ -56,6 +57,9 @@ type State = {
   saveStatus: "loading" | "saving" | "saved" | "error";
   saveConflict: boolean;
   error: string | null;
+  /** Controlli del progetto, calcolati fuori thread: i pannelli li condividono. */
+  checks: Check[];
+  setChecks(checks: Check[]): void;
   /** Operazione pesante in corso. `immediate` salta il ritardo anti-lampeggio. */
   busy: { label: string; immediate?: boolean } | null;
   beginBusy(label: string, immediate?: boolean): void;
@@ -113,6 +117,10 @@ export const useProjectStore = create<State>((set, get) => ({
   saveConflict: false,
   error: null,
   busy: null,
+  checks: [],
+  setChecks(checks) {
+    set({ checks });
+  },
   snap: {
     enabled: true,
     orthogonal: true,

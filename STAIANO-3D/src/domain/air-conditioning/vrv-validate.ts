@@ -4,6 +4,7 @@ import { vrvCatalogAtVersion } from "@/domain/catalogs/vrv";
 import { footprintInsideRoom } from "@/domain/geometry/footprint";
 import { roomWallSpan } from "@/domain/geometry/placement";
 import { indoorUnitFitsBelowCeiling } from "./elevation";
+import { outdoorNotPlacedMessage } from "./outdoor";
 
 export function vrvConnectedW(
   project: Project,
@@ -59,6 +60,12 @@ export function validateVrvSystem(
     system.compatibilityStatus === "verified" ? "valid" : "invalid",
     `${outdoor.model}: abbinamento VRV/VRF verificato sul catalogo ufficiale.`,
   );
+  if (!system.outdoorUnit)
+    emit(
+      "vrv-outdoor-unit",
+      "warning",
+      outdoorNotPlacedMessage(outdoor.model),
+    );
   const rooms = project.rooms.filter((room) =>
       system.roomIds.includes(room.id),
     ),

@@ -102,3 +102,39 @@ test("Muovi: skeleton su apparecchio e percorsi durante il ricalcolo", async ({
     .toBe(0);
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
 });
+
+test("Lo skeleton non trasforma il fronte della macchina in una freccia gigante", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const project = JSON.parse(
+    readFileSync("tests/fixtures/realistic-home.hvacproj", "utf8"),
+  );
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles({
+    name: "fronte.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  const arrow = page
+    .getByTestId("split-2d")
+    .first()
+    .locator('path[fill="#00aeef"]')
+    .first();
+  await expect(arrow).toBeVisible();
+  const before = (await arrow.boundingBox())!;
+  await arrow.evaluate((element) => {
+    element.closest(".pianta")?.classList.add("ricalcolo-percorsi");
+  });
+  // Il segnaposto cambia solo il riempimento: aggiungere uno `stroke` darebbe
+  // alla freccia piena lo spessore predefinito di una unità (un metro in pianta).
+  await expect
+    .poll(() => arrow.evaluate((element) => getComputedStyle(element).stroke))
+    .toBe("none");
+  const during = (await arrow.boundingBox())!;
+  expect(Math.abs(during.width - before.width)).toBeLessThan(4);
+  expect(Math.abs(during.height - before.height)).toBeLessThan(4);
+  await arrow.evaluate((element) => {
+    element.closest(".pianta")?.classList.remove("ricalcolo-percorsi");
+  });
+});

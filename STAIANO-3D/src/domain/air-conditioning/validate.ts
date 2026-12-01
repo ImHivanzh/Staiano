@@ -3,7 +3,7 @@ import type { Check } from "@/domain/validation";
 import { splitCatalogAtVersion } from "@/domain/catalogs/splits";
 import { footprintInsideRoom } from "@/domain/geometry/footprint";
 import { roomWallSpan } from "@/domain/geometry/placement";
-import { hvacOutdoorDimensions } from "./outdoor";
+import { hvacOutdoorDimensions, outdoorNotPlacedMessage } from "./outdoor";
 import { indoorUnitFitsBelowCeiling } from "./elevation";
 export function validateSplitSystem(
   project: Project,
@@ -41,7 +41,13 @@ export function validateSplitSystem(
       "SKU Mitsubishi del catalogo UK: verificare disponibilità italiana; nessuna sostituzione automatica con VGKP o VGK2.",
     );
   const dimensions = hvacOutdoorDimensions(system);
-  if (system.outdoorUnit && dimensions?.dimensionStatus === "published")
+  if (!system.outdoorUnit)
+    emit(
+      "split-outdoor-unit",
+      "warning",
+      outdoorNotPlacedMessage(combination.outdoorModel),
+    );
+  else if (dimensions?.dimensionStatus === "published")
     emit(
       "split-outdoor-dimensions",
       system.outdoorUnit.widthMm === dimensions.widthMm &&
@@ -52,7 +58,7 @@ export function validateSplitSystem(
       `${combination.outdoorModel}: verifica dell'ingombro esterno contro le misure pubblicate.`,
       system.outdoorUnit.id,
     );
-  else if (system.outdoorUnit)
+  else
     emit(
       "split-outdoor-dimensions",
       "warning",

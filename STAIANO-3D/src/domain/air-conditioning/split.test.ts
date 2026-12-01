@@ -60,6 +60,30 @@ describe("split con combinazioni originali", () => {
       refrigerantRoute(p, system, system.indoorUnits[0].id).length,
     ).toBeGreaterThanOrEqual(2);
   });
+  it("segnala l'unità esterna non posizionata se il piano non è tutto chiuso", () => {
+    let p = fixture();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4,
+      length: 3.5,
+      height: 2.7,
+      name: "Camera2",
+    });
+    p = {
+      ...p,
+      rooms: p.rooms.map((r, i) =>
+        i === 1 ? { ...r, geometryStatus: "unresolved" as const } : r,
+      ),
+    };
+    p = applySplitSystem(p, [p.rooms[0].id], "Daikin", null);
+    const system = p.hvacSystems[0];
+    expect(system.outdoorUnit).toBeNull();
+    expect(validateSplitSystem(p, system)).toContainEqual(
+      expect.objectContaining({
+        code: "split-outdoor-unit",
+        status: "warning",
+      }),
+    );
+  });
   it("scala non verificata blocca selezione split senza perdere la configurazione salvata", () => {
     let p = fixture();
     p = applySplitSystem(p, [p.rooms[0].id], "Daikin", null);

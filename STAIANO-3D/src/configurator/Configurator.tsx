@@ -199,7 +199,6 @@ export function Configurator() {
   const s = useProjectStore(
       useShallow((state) => ({
         activeFloorId: state.activeFloorId,
-        busy: state.busy,
         commit: state.commit,
         drawKind: state.drawKind,
         error: state.error,
@@ -998,8 +997,11 @@ export function Configurator() {
   // I controlli percorrono tutti i flessibili: girano fuori dal thread della
   // pagina, così ruotare o trascinare non blocca il disegno. Il progetto segue
   // con calma e i controlli precedenti restano finché non arriva il nuovo esito.
+  // Stanno nello store: anche i pannelli delle proprietà li riusano invece di
+  // ricalcolare l'intero progetto sul thread della pagina.
   const checkedProject = useDeferredValue(p);
-  const [checks, setChecks] = useState<Check[]>([]);
+  const checks = useProjectStore((state) => state.checks);
+  const setChecks = useProjectStore((state) => state.setChecks);
   useEffect(() => {
     if (!checkedProject) {
       setChecks([]);
@@ -1015,7 +1017,7 @@ export function Configurator() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [checkedProject]);
+  }, [checkedProject, setChecks]);
   const errors = useMemo(
     () => checks.filter((c) => c.status === "invalid"),
     [checks],
@@ -1032,11 +1034,24 @@ export function Configurator() {
   // fuori dal thread della pagina. Il risultato diventa il dato e da lì non si
   // ricalcola più: la riparazione delle collisioni non gira a ogni revisione.
   const routeRevision = useRef(-1);
+  // Giro corrente del calcolo percorsi: l'ultimo comanda la scheda d'attesa.
+  const routeRun = useRef(0);
   // Canali già provati senza esito (curva impossibile, catalogo assente): non
   // si ritenta a ogni modifica, altrimenti ogni commit ricrea il worker.
   const attemptedRoutes = useRef(new Map<string, Set<string>>());
   useEffect(() => {
-    if (!p || checkedProject !== p || page !== "editor" || s.readOnly) return;
+    if (!p || checkedProject !== p) return;
+    if (page !== "editor" || s.readOnly) {
+      // Fuori dall'editor nessun worker rifà i percorsi: non lasciare acceso
+      // lo skeleton di un calcolo che non partirà.
+      const busy = useProjectStore.getState().busy;
+      if (
+        busy?.label === "Ricalcolo percorsi…" ||
+        busy?.label.startsWith("Calcolo dei percorsi dei flessibili")
+      )
+        useProjectStore.getState().endBusy();
+      return;
+    }
     if (!attemptedRoutes.current.has(p.id))
       attemptedRoutes.current.set(p.id, new Set());
     const attempted = attemptedRoutes.current.get(p.id)!;
@@ -1055,14 +1070,13 @@ export function Configurator() {
       if (cancelled) return;
       routeRevision.current = s.revision;
       const label = "Calcolo dei percorsi dei flessibili";
-      const store = useProjectStore.getState();
-      const ownBusy = !store.busy;
-      if (ownBusy) store.beginBusy(label, true);
+      const run = ++routeRun.current;
+      useProjectStore.getState().beginBusy(label, true);
       void (async () => {
         let applied = false;
         try {
           const ducts = await calculateRoutesOffThread(p, ids, (done, total) => {
-            if (ownBusy)
+            if (routeRun.current === run)
               useProjectStore
                 .getState()
                 .beginBusy(`${label} (${done}/${total})`, true);
@@ -1094,19 +1108,21 @@ export function Configurator() {
           // La validazione resta la fonte degli avvisi.
         } finally {
           const current = useProjectStore.getState();
-          if (current.project?.id !== p.id) return;
-          // Una rotazione più recente ha il proprio giro: non spegnere il suo
-          // skeleton con il risultato vecchio. Il risultato appena applicato
-          // invece ha cambiato `updatedAt` ed è ancora nostro.
-          if (!applied && current.project.updatedAt !== p.updatedAt) return;
-          // Solo il giro ancora valido consuma i canali: una rotazione nel
-          // frattempo deve poterli ricalcolare, non trovarli già "provati".
-          for (const id of ids) attempted.add(id);
-          if (
-            current.busy?.label === "Ricalcolo percorsi…" ||
-            (ownBusy && current.busy?.label.startsWith(label))
-          )
-            current.endBusy();
+          // Un giro più recente ha la sua scheda: non spegnerla con il
+          // risultato vecchio. L'ultimo giro invece la spegne sempre.
+          if (routeRun.current !== run) return;
+          // "Ricalcolo percorsi…" acceso da un nuovo rilascio mentre questo
+          // giro era in volo: lo spegnerà il giro del rilascio, non il vecchio.
+          // Altrimenti la pianta ricalcolerebbe i percorsi sul thread della
+          // pagina proprio nel momento che lo skeleton vuole evitare.
+          if (current.busy?.label === "Ricalcolo percorsi…") return;
+          if (current.project?.id === p.id) {
+            // Il risultato appena applicato ha cambiato `updatedAt` ed è
+            // ancora nostro; altrimenti i canali restano da calcolare.
+            if (applied || current.project.updatedAt === p.updatedAt)
+              for (const id of ids) attempted.add(id);
+          }
+          current.endBusy();
         }
       })();
     }, 900);
@@ -1332,7 +1348,8 @@ export function Configurator() {
   // Indicatore d'attesa: chip immediato al drop, scheda centrata dopo 150 ms
   // per non lampeggiare sulle operazioni veloci. Il salvataggio ha già il suo
   // stato in testata: qui coprirebbe la pianta a ogni tratto tracciato.
-  const attesa: { label: string; immediate?: boolean } | null = s.busy;
+  // È un componente a sé: il progresso del ricalcolo aggiorna lui solo, non
+  // l'applicazione intera, così la pianta resta navigabile.
   return (
     <div
       className={`app hvac-app ${navigationOpen ? "" : "navigazione-compatta"} ${s.presentation ? "modo-cliente" : ""}`}
@@ -3100,19 +3117,26 @@ export function Configurator() {
           </section>
         </div>
       )}
-      {attesa && (
-        <div
-          className={`attesa-operazione${attesa.immediate ? " immediata" : ""}`}
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          <span className="scheda-attesa">
-            <span className="barra-attesa" aria-hidden="true" />
-            <span className="testo-attesa">{attesa.label}</span>
-          </span>
-        </div>
-      )}
+      <OperationStatus />
+    </div>
+  );
+}
+
+/** Attesa delle operazioni pesanti, isolata dall'app: il progresso non ridisegna la pianta. */
+function OperationStatus() {
+  const attesa = useProjectStore((state) => state.busy);
+  if (!attesa) return null;
+  return (
+    <div
+      className={`attesa-operazione${attesa.immediate ? " immediata" : ""}`}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span className="scheda-attesa">
+        <span className="barra-attesa" aria-hidden="true" />
+        <span className="testo-attesa">{attesa.label}</span>
+      </span>
     </div>
   );
 }
