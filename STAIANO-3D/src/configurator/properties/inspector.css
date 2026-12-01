@@ -793,3 +793,88 @@ dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
   margin: 10px 0 4px;
   font-size: 12.5px;
 }
+
+/* ====================================== colonna 2D: scheda della parete ==
+   Stessa grammatica della scheda plenum: testata corta, sezioni dichiarate,
+   campi corti a coppie e comando che chiude il form. */
+.pannello-progetto .proprieta > .titolo-pannello {
+  padding: 16px 20px 12px;
+}
+.pannello-progetto .proprieta > .titolo-pannello h2 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.pannello-progetto .proprieta .tipo-selezione {
+  margin-top: 3px;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+}
+.pannello-progetto .proprieta > .azioni-elemento {
+  margin: 10px 20px 0;
+}
+.pannello-progetto .proprieta > .azioni-elemento .campo > span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--testo-tenue);
+}
+/* Le sezioni richiudibili sono la mappa della scheda: riga bassa e filetto. */
+.pannello-progetto .proprieta .corpo-proprieta > details > summary {
+  padding: 12px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pannello-progetto .proprieta .corpo-proprieta > details > summary::after {
+  font-size: 18px;
+}
+.pannello-progetto .proprieta .titolo-gruppo {
+  margin: 2px 0 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.pannello-progetto .proprieta form.campi-muro {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin: 0 0 18px;
+}
+.pannello-progetto .proprieta form.campi-muro > * {
+  min-width: 0;
+}
+.pannello-progetto
+  .proprieta
+  form.campi-muro
+  > :is(.titolo-gruppo, p, .nota, .bottone) {
+  grid-column: 1 / -1;
+}
+.pannello-progetto .proprieta form.campi-muro > .campo-lungo {
+  grid-column: 1 / -1;
+}
+.pannello-progetto .proprieta form.campi-muro > .campo {
+  margin: 0 0 12px;
+}
+.pannello-progetto .proprieta form.campi-muro > .nota {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+/* Il comando che chiude il form porta il blu di marca, su tutta la colonna. */
+.pannello-progetto .proprieta form.campi-muro > .bottone[type="submit"] {
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-p);
+  background: var(--tinta);
+  color: var(--su-tinta);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pannello-progetto
+  .proprieta
+  form.campi-muro
+  > .bottone[type="submit"]:hover {
+  background: var(--tinta-scura);
+  color: var(--su-tinta);
+}

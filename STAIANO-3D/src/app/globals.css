@@ -61,43 +61,62 @@
 }
 .hvac-app .barra-lato {
   background: var(--nav-alto);
-  padding: 22px 12px 16px;
+  padding: 18px 10px 14px;
 }
+/* Intestazione: marchio e sottotitolo su un filetto, il resto della colonna
+   parte da qui con un ritmo unico. */
 .hvac-app .marchio {
-  padding: 0 8px 25px;
-  font-size: 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .hvac-app .marchio small,
 .hvac-app .gruppo-voci {
   color: var(--nav-testo);
 }
+.hvac-app .marchio small {
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 450;
+  letter-spacing: 0.02em;
+  color: rgb(187 207 223 / 72%);
+}
 .hvac-app .credito-sviluppatore {
   display: block;
-  margin: -14px 8px 16px;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--nav-testo);
-  opacity: 0.72;
+  margin: 8px 0 0;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: rgb(187 207 223 / 55%);
   text-decoration: none;
   cursor: default;
 }
 .hvac-app .voci {
-  gap: 5px;
+  gap: 2px;
 }
 .hvac-app .voce-nav {
-  min-height: 42px;
-  white-space: nowrap;
-  padding: 10px;
-  font-size: 12px;
-  border-radius: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--r-p);
   color: var(--nav-testo);
 }
+.hvac-app .voce-nav:hover {
+  background: rgb(255 255 255 / 7%);
+  color: var(--su-tinta);
+}
 .hvac-app .voce-nav.attiva {
-  background: var(--nav-basso);
-  color: #fff;
+  background: rgb(105 202 250 / 16%);
+  color: #f3f9fe;
+  font-weight: 600;
 }
 .hvac-app .voce-nav.attiva > svg {
-  color: #69cafa;
+  color: #7ad4ff;
 }
 /* Icone della barra laterale più chiare del testo: sul blu scuro il
    tratto sottile sbiadisce accanto alle etichette. */
@@ -105,16 +124,28 @@
 .hvac-app .barra-lato .aggiungi-piano > svg {
   color: var(--nav-icona);
 }
+.hvac-app .barra-lato .conta {
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  background: rgb(255 255 255 / 12%);
+  color: #dbe7f1;
+}
+/* Etichette di gruppo: piccole, maiuscole, con più aria sopra che sotto. */
 .hvac-app .gruppo-voci {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 12px 10px 8px;
+  padding: 18px 10px 6px;
+  font-size: 10px;
+  font-weight: 620;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(187 207 223 / 72%);
 }
 .hvac-app .piede-lato {
-  padding-top: 16px;
-  line-height: 1.7;
+  margin-top: auto;
+  padding: 12px 6px 2px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  line-height: 1.45;
 }
 .hvac-app .pagina > h2,
 .hvac-app .titolo-archivio h2 {
@@ -290,8 +321,8 @@
   cursor: pointer;
 }
 .voce-nav svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex: none;
 }
 .voce-nav:disabled {
@@ -302,44 +333,59 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  margin-top: 18px;
+  margin-top: 6px;
 }
 .navigazione-piano select {
-  margin: 0 8px;
-  border: 1px solid #47657c;
-  background-color: var(--nav-basso);
+  height: 32px;
+  margin: 0 6px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background-color: rgb(255 255 255 / 6%);
   color: var(--su-tinta);
-  padding: 8px;
+  padding: 0 28px 0 9px;
+  font-size: 12.5px;
   border-radius: var(--r-p);
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - 12px);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='none' stroke='%23bbcfdf' stroke-width='1.6' d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
 }
 .aggiungi-piano {
   color: var(--nav-testo);
   background: transparent;
   border: 0;
-  padding: 10px 16px;
+  margin: 2px 6px 6px;
+  padding: 0 6px;
+  min-height: 30px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  border-radius: var(--r-p);
   cursor: pointer;
   font-size: 12px;
 }
+.aggiungi-piano:hover {
+  background: rgb(255 255 255 / 6%);
+  color: var(--su-tinta);
+}
 .aggiungi-piano svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 .stanze-nav {
-  overflow-y: auto;
-  min-height: 0;
-  padding: 4px 0;
-}
-.stanza-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 2px 0;
+}
+/* Una riga per ambiente: icona, nome, superficie a destra. */
+.stanza-nav {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  padding: 10px;
+  min-height: 32px;
+  padding: 0 9px;
   background: transparent;
   border: 1px solid transparent;
   color: var(--su-tinta);
@@ -347,20 +393,41 @@
   cursor: pointer;
   text-align: left;
 }
+.stanza-nav .nome-ambiente-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stanza-nav svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
 .stanza-nav small {
-  color: var(--nav-testo);
-  font-size: 11px;
+  color: rgb(187 207 223 / 80%);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .stanza-nav.attiva,
 .stanza-nav:hover:not(:disabled) {
-  background: var(--nav-basso);
-  border-color: #47657c;
+  background: rgb(255 255 255 / 7%);
+  border-color: transparent;
+}
+.stanza-nav.attiva {
+  background: rgb(105 202 250 / 16%);
+  border-color: rgb(105 202 250 / 35%);
+  color: #f3f9fe;
 }
 .stanza-nav.attiva .nome-ambiente-nav > svg {
-  color: #69cafa;
-}
-.stanza-nav small {
-  padding-left: 25px;
+  color: #7ad4ff;
 }
 .nome-ambiente-nav {
   overflow-wrap: anywhere;
@@ -371,13 +438,15 @@
   padding: 8px;
 }
 .locale-indicatore {
-  color: var(--su-tinta);
+  color: #eaf2f8;
   font-size: 12px;
+  font-weight: 600;
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 .piede-lato small {
-  font-size: 11px;
+  font-size: 10.5px;
+  color: rgb(187 207 223 / 72%);
 }
 .configuratore {
   flex: 1;
@@ -1911,6 +1980,7 @@ input[type="checkbox"] {
   }
   .hvac-app .marchio {
     padding: 0;
+    border: 0;
     font-size: 14px;
   }
   .hvac-app .marchio small {

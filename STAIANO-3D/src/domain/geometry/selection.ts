@@ -1,4 +1,4 @@
-import type { Point, Project, Selection } from "@/schemas/project";
+import type { Pillar, Point, Project, Selection } from "@/schemas/project";
 import { newId, recomputeProject } from "@/domain/project";
 import { add, bounds, samePoint, pointInPolygon } from "./primitives";
 import { followWallTransforms } from "./follow-walls";
@@ -28,6 +28,33 @@ function validDelta(delta: Point) {
     )
   )
     throw new Error("Spostamento non valido.");
+}
+
+/** Segmenti della stessa falsa trave continua (`chainId`): si scelgono insieme. */
+export function pillarChainSelection(
+  project: Project,
+  pillar: Pillar,
+): Selection[] {
+  const group = pillar.chainId
+    ? (project.pillars ?? []).filter((p) => p.chainId === pillar.chainId)
+    : [pillar];
+  return group.map((p) => ({ kind: "device", id: p.id }));
+}
+
+/**
+ * Clic su un segmento della falsa trave: senza Shift il gruppo sostituisce la
+ * selezione, con Shift si aggiunge (i segmenti già scelti restano).
+ */
+export function expandPillarSelection(
+  project: Project,
+  pillar: Pillar,
+  multiple: boolean,
+  prior: Selection[],
+): Selection[] {
+  const group = pillarChainSelection(project, pillar);
+  if (!multiple) return group;
+  const selected = new Set(prior.map((item) => item.id));
+  return [...prior, ...group.filter((item) => !selected.has(item.id))];
 }
 
 /** Move shared junctions once; wall-attached devices follow wall frames. */
@@ -464,6 +491,46 @@ export function duplicateSelection(
       )
       .map((pl, i) => [pl.id, copiedPlenums[i].id]),
   );
+  // Una catena copiata per intero resta una catena, con un id nuovo: mai lo
+  // stesso degli originali, altrimenti selezione e codice TRV si confondono.
+  // Catena copiata a metà: i segmenti copiati restano liberi.
+  const chainCopies = new Map<string, string | undefined>();
+  const copiedPillars = (project.pillars ?? [])
+    .filter(
+      (c) =>
+        deviceIds.has(c.id) ||
+        rooms.some(
+          (r) => r.floorId === c.floorId && pointInPolygon(c.position, r.polygon),
+        ),
+    )
+    .map((c) => {
+      const { chainId: originalChain, ...rest } = c;
+      let chainId: string | undefined;
+      if (originalChain) {
+        if (!chainCopies.has(originalChain)) {
+          const complete = (project.pillars ?? [])
+            .filter((p) => p.chainId === originalChain)
+            .every(
+              (p) =>
+                deviceIds.has(p.id) ||
+                rooms.some(
+                  (r) =>
+                    r.floorId === p.floorId &&
+                    pointInPolygon(p.position, r.polygon),
+                ),
+            );
+          chainCopies.set(originalChain, complete ? newId() : undefined);
+        }
+        chainId = chainCopies.get(originalChain);
+      }
+      return {
+        ...rest,
+        id: newId(),
+        position: add(c.position, offset),
+        locked: false,
+        ...(chainId ? { chainId } : {}),
+      };
+    });
   for (const t of copiedTerminals)
     t.plenumId =
       t.plenumId &&
@@ -544,25 +611,7 @@ export function duplicateSelection(
     })),
     hvacSystems: [...systems, ...copiedSystems],
     plenums: [...project.plenums, ...copiedPlenums],
-    pillars: [
-      ...(project.pillars ?? []),
-      ...(project.pillars ?? [])
-        .filter(
-          (c) =>
-            deviceIds.has(c.id) ||
-            rooms.some(
-              (r) =>
-                r.floorId === c.floorId &&
-                pointInPolygon(c.position, r.polygon),
-            ),
-        )
-        .map((c) => ({
-          ...c,
-          id: newId(),
-          position: add(c.position, offset),
-          locked: false,
-        })),
-    ],
+    pillars: [...(project.pillars ?? []), ...copiedPillars],
     openings: [...project.openings, ...copiedOpenings],
   });
   for (const device of allDevices.filter(

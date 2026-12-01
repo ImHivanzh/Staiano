@@ -20,8 +20,18 @@ export function deviceCodes(project: Project): Map<string, string> {
   {
     let pillars = 0,
       beams = 0;
-    for (const c of project.pillars ?? [])
-      codes.set(c.id, c.kind === "beam" ? `TRV${++beams}` : `PIL${++pillars}`);
+    const chains = new Map<string, string>();
+    for (const c of project.pillars ?? []) {
+      if (c.kind !== "beam") {
+        codes.set(c.id, `PIL${++pillars}`);
+        continue;
+      }
+      // Falsa trave continua: un solo TRV per tutti i segmenti della catena.
+      const shared = c.chainId ? chains.get(c.chainId) : undefined;
+      const code = shared ?? `TRV${++beams}`;
+      if (c.chainId && !shared) chains.set(c.chainId, code);
+      codes.set(c.id, code);
+    }
   }
   project.ducts?.forEach((c, i) => codes.set(c.id, `CAN${i + 1}`));
   project.hydronicSystems?.forEach((s, i) => {

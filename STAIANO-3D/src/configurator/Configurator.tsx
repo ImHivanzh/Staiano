@@ -83,6 +83,7 @@ import {
 } from "@/domain/validation";
 import {
   duplicateSelection,
+  expandPillarSelection,
   removeSelection,
 } from "@/domain/geometry/selection";
 import { exportProject, downloadFile } from "@/services/project/format";
@@ -99,6 +100,7 @@ import {
   settlePendingSaves,
 } from "@/services/project/session";
 import { deleteTemporaryProjects } from "@/services/project/temporary";
+import { addBeamChain, canBeamChain } from "@/domain/geometry/beam-chain";
 import { applyPlanImport } from "@/domain/geometry/import-plan";
 import {
   growWallThickness,
@@ -1194,6 +1196,27 @@ export function Configurator() {
   }
   const floor = p?.floors.find((f) => f.id === s.activeFloorId),
     rooms = p?.rooms.filter((r) => r.floorId === s.activeFloorId) ?? [];
+  /** Muri del piano attivo scelti per la falsa trave continua. */
+  const chainWallIds = p
+    ? s.selection
+        .filter((item) => item.kind === "wall")
+        .map((item) => item.id)
+        .filter((id) =>
+          p.walls.some(
+            (wall) => wall.id === id && wall.floorId === s.activeFloorId,
+          ),
+        )
+    : [];
+  /** I muri scelti formano davvero una fila? Il comando si spegne se no. */
+  const chainReady = p
+    ? canBeamChain(p, s.activeFloorId, chainWallIds)
+    : false;
+  const chainReason =
+    chainWallIds.length < 2
+      ? "servono almeno due muri del piano attivo"
+      : chainReady
+        ? "catena pronta"
+        : "i muri scelti non sono una fila continua";
   const ductedSelection =
     s.selection.length > 0 &&
     s.selection.every(
@@ -1393,9 +1416,6 @@ export function Configurator() {
             Staiano HVAC<small>Configuratore tecnico</small>
           </span>
         </div>
-        <span className="credito-sviluppatore">
-          realizzato da ivanbuonocore.dev
-        </span>
         <div className="gruppo-voci">Progettazione</div>
         <nav className="voci" aria-label="Navigazione principale">
           <button
@@ -1546,6 +1566,9 @@ export function Configurator() {
             {userName || "Staiano HVAC"}
           </span>
           <small>Archivio sul dispositivo</small>
+          <span className="credito-sviluppatore">
+            realizzato da ivanbuonocore.dev
+          </span>
         </div>
       </aside>
       <div className="contenuto contenuto-hvac">
@@ -2548,6 +2571,40 @@ export function Configurator() {
                         Aggiungi trave
                       </button>
                       <button
+                        className="bottone piccolo tenue strumento-trave"
+                        title={`Falsa trave continua sui muri selezionati: ${chainReason}.`}
+                        aria-label={`Falsa trave sui muri: ${chainReason} (${chainWallIds.length} selezionati).`}
+                        disabled={!chainReady}
+                        onClick={(event) => {
+                          const known = new Set(
+                            (p.pillars ?? []).map((pillar) => pillar.id),
+                          );
+                          s.commit((project) =>
+                            addBeamChain(
+                              project,
+                              s.activeFloorId,
+                              chainWallIds,
+                            ),
+                          );
+                          const created = (
+                            useProjectStore.getState().project?.pillars ?? []
+                          ).filter((pillar) => !known.has(pillar.id));
+                          if (created.length)
+                            useProjectStore.setState({
+                              selection: created.map((pillar) => ({
+                                kind: "device" as const,
+                                id: pillar.id,
+                              })),
+                            });
+                          event.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open");
+                        }}
+                      >
+                        <Columns aria-hidden="true" />
+                        Falsa trave sui muri · {chainWallIds.length}
+                      </button>
+                      <button
                         className="bottone piccolo tenue strumento-pilastro"
                         onClick={() =>
                           useProjectStore.setState({ pillarDialog: "drywall" })
@@ -2588,11 +2645,23 @@ export function Configurator() {
                             : ""
                         }
                         onChange={(e) => {
-                          s.select(
-                            e.target.value
-                              ? { kind: "device", id: e.target.value }
-                              : null,
-                          );
+                          const chosen = e.target.value,
+                            pillar = p.pillars?.find(
+                              (item) => item.id === chosen,
+                            );
+                          if (pillar?.chainId)
+                            useProjectStore.setState({
+                              selection: expandPillarSelection(
+                                p,
+                                pillar,
+                                false,
+                                [],
+                              ),
+                            });
+                          else
+                            s.select(
+                              chosen ? { kind: "device", id: chosen } : null,
+                            );
                           e.currentTarget
                             .closest("details")
                             ?.removeAttribute("open");

@@ -40,7 +40,10 @@ import {
 import { formatNumber } from "@/utils/format";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { rotatePlenum180 } from "@/domain/geometry/rotate-device";
-import { translateSelection } from "@/domain/geometry/selection";
+import {
+  expandPillarSelection,
+  translateSelection,
+} from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import { ArrowsOut, ArrowsClockwise, Minus, Plus } from "@phosphor-icons/react";
 import {
@@ -1208,6 +1211,35 @@ export function Editor2D({
     }
     if (tool !== "select" || !canMove) return;
     e.stopPropagation();
+    // Falsa trave continua: il clic su un segmento sceglie tutta la catena.
+    const chainPillar = project?.pillars?.find((p) => p.id === id);
+    if (chainPillar?.chainId && !configuration) {
+      const selected = expandPillarSelection(
+        project!,
+        chainPillar,
+        e.shiftKey,
+        useProjectStore.getState().selection,
+      );
+      useProjectStore.setState({ selection: selected });
+      if (
+        e.shiftKey ||
+        (project?.pillars ?? []).some(
+          (p) => p.chainId === chainPillar.chainId && p.locked,
+        )
+      )
+        return;
+      svg.current?.setPointerCapture(e.pointerId);
+      drag.current = {
+        type: "group",
+        selection: selected,
+        deviceId: id,
+        pointerId: e.pointerId,
+        anchor: world(e.clientX, e.clientY),
+        view,
+        delta: { x: 0, y: 0 },
+      };
+      return;
+    }
     const prior = useProjectStore.getState().selection;
     const group =
       !e.shiftKey && prior.length > 1 && prior.some((s) => s.id === id);

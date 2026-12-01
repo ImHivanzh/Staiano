@@ -471,6 +471,77 @@ export function Properties() {
               Unisci segmenti collineari
             </button>
           )}
+          <form
+            className="campi-muro"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget),
+                thickness = numberFromForm(data.get("thickness")) / 1000,
+                type = String(data.get("type")) as "INTERNO" | "ESTERNO";
+              commit((p) => {
+                const resized =
+                  walls.length === 1
+                    ? resizeWallRunInternal(
+                        p,
+                        w.id,
+                        numberFromForm(data.get("length")),
+                      )
+                    : p;
+                const ids = new Set(walls.map((w) => w.id));
+                return recomputeProject(
+                  followWallTransforms(
+                    resized,
+                    resized.walls.map((v) =>
+                      ids.has(v.id) ? { ...v, thickness, type } : v,
+                    ),
+                  ),
+                );
+              });
+            }}
+          >
+            <h3 className="titolo-gruppo">Dimensioni</h3>
+            {walls.length === 1 && (
+              <LengthInput
+                label="Lunghezza interna utile"
+                baseUnit="m"
+                name="length"
+                min="0.05"
+                max="100"
+                step="0.01"
+                defaultValue={wallInternal.toFixed(3)}
+                required
+                aria-label="Lunghezza muro"
+                className="campo-lungo"
+              />
+            )}
+            <label className="campo">
+              <span>Tipo muro</span>
+              <select name="type" defaultValue={w.type}>
+                <option value="INTERNO">Interno</option>
+                <option value="ESTERNO">Esterno</option>
+              </select>
+            </label>
+            <LengthInput
+              label="Spessore"
+              baseUnit="mm"
+              name="thickness"
+              min="10"
+              max="2000"
+              step="1"
+              defaultValue={w.thickness * 1000}
+              required
+            />
+            <p className="nota">
+              Quote e superficie stanza riferite alle facce interne dei muri.
+              {wallChain && wallChain.walls.length > 1
+                ? ` La misura vale per l’intera fila di ${wallChain.walls.length} segmenti collineari: modificarla sposta l’estremo finale della fila.`
+                : ""}
+            </p>
+            <button className="bottone chiara" type="submit">
+              Applica parete{walls.length > 1 ? " a tutti" : ""}
+            </button>
+          </form>
+
           {walls.length === 1 && (
             <details>
               <summary>Estremi, angolo e divisione muro</summary>
@@ -553,73 +624,6 @@ export function Properties() {
               </form>
             </details>
           )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget),
-                thickness = numberFromForm(data.get("thickness")) / 1000,
-                type = String(data.get("type")) as "INTERNO" | "ESTERNO";
-              commit((p) => {
-                const resized =
-                  walls.length === 1
-                    ? resizeWallRunInternal(
-                        p,
-                        w.id,
-                        numberFromForm(data.get("length")),
-                      )
-                    : p;
-                const ids = new Set(walls.map((w) => w.id));
-                return recomputeProject(
-                  followWallTransforms(
-                    resized,
-                    resized.walls.map((v) =>
-                      ids.has(v.id) ? { ...v, thickness, type } : v,
-                    ),
-                  ),
-                );
-              });
-            }}
-          >
-            {walls.length === 1 && (
-              <LengthInput
-                label="Lunghezza interna utile"
-                baseUnit="m"
-                name="length"
-                min="0.05"
-                max="100"
-                step="0.01"
-                defaultValue={wallInternal.toFixed(3)}
-                required
-                aria-label="Lunghezza muro"
-              />
-            )}
-            <label className="campo">
-              <span>Tipo muro</span>
-              <select name="type" defaultValue={w.type}>
-                <option value="INTERNO">Interno</option>
-                <option value="ESTERNO">Esterno</option>
-              </select>
-            </label>
-            <LengthInput
-              label="Spessore"
-              baseUnit="mm"
-              name="thickness"
-              min="10"
-              max="2000"
-              step="1"
-              defaultValue={w.thickness * 1000}
-              required
-            />
-            <p className="nota">
-              Quote e superficie stanza riferite alle facce interne dei muri.
-              {wallChain && wallChain.walls.length > 1
-                ? ` La misura vale per l’intera fila di ${wallChain.walls.length} segmenti collineari: modificarla sposta l’estremo finale della fila.`
-                : ""}
-            </p>
-            <button className="bottone chiara" type="submit">
-              Applica parete{walls.length > 1 ? " a tutti" : ""}
-            </button>
-          </form>
           {walls.length === 1 && (
             <DrywallProperties key={`${w.id}-drywall`} project={p} wall={w} />
           )}

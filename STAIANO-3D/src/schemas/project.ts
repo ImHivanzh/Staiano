@@ -323,6 +323,8 @@ export const pillarSchema = z.object({
   kind: z.enum(["pillar", "beam", "drywall"]).optional(),
   /** Falsa trave cava: pannelli di cartongesso con interno attraversabile. */
   hollow: z.boolean().optional(),
+  /** Segmenti della stessa falsa trave che segue più muri. */
+  chainId: id.optional(),
   position: pointSchema,
   rotation: finite,
   widthMm: finite.positive().max(10000),
