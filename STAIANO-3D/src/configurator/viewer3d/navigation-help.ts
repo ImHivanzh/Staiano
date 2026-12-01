@@ -29,7 +29,7 @@ export function navigationHint(mode: ViewerMode, coarsePointer: boolean) {
         ? "Un dito: sposta la pianta · pizzica: zoom"
         : "Un dito: orbita · due dita: sposta · pizzica: zoom";
   return mode === "interior"
-    ? "Trascina: guarda intorno · WASD: cammina · rotella: avanti/indietro"
+    ? "Trascina o frecce: guarda intorno · WASD: cammina · rotella: avanti/indietro"
     : mode === "top"
       ? "Trascina: sposta la pianta · rotella: zoom · clic: seleziona"
       : "Trascina: orbita · destro: sposta · rotella: zoom · WASD: muovi";
@@ -57,6 +57,7 @@ export function navigationRows(mode: ViewerMode, coarsePointer: boolean) {
   if (mode === "interior")
     return [
       { keys: "Trascina", action: "guarda intorno" },
+      { keys: "Frecce", action: "ruota in asse e guarda il soffitto" },
       { keys: "WASD", action: "cammina · Shift per correre" },
       { keys: "Rotella", action: "avanti e indietro" },
       { keys: "Q / E", action: "sali e scendi di quota" },

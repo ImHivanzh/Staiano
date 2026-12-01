@@ -10,6 +10,7 @@ import { useCustomerCamera } from "./customer-camera";
 import { bounds, pointInPolygon } from "@/domain/geometry/primitives";
 import { cameraMoveVector } from "./camera-move";
 import {
+  INTERIOR_PITCH_LIMIT,
   interiorForward,
   interiorLookFromDrag,
   type InteriorLook,
@@ -155,7 +156,10 @@ export function CameraRig({
       )
         return;
       const shift = event.code === "ShiftLeft" || event.code === "ShiftRight";
-      if (!MOVE_CODES.has(event.code) && !shift) return;
+      // Frecce solo in Vista interna: ruotano lo sguardo sull'asse verticale
+      // (destra/sinistra) e verso il soffitto (su/giù), senza muovere la camera.
+      const arrow = interiorId !== "" && event.code.startsWith("Arrow");
+      if (!MOVE_CODES.has(event.code) && !shift && !arrow) return;
       if (!shift) {
         event.preventDefault();
         event.stopPropagation();
@@ -173,7 +177,7 @@ export function CameraRig({
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [invalidate]);
+  }, [invalidate, interiorId]);
   const lastCutPosition = useRef(new THREE.Vector2(NaN, NaN));
   useEffect(() => {
     lastCutPosition.current.set(NaN, NaN);
@@ -531,6 +535,32 @@ export function CameraRig({
     if (interiorRoom && !motion.current && controls.current) {
       // La prop disattiva l'orbita, ma il volo di fine animazione la riaccende.
       controls.current.enabled = false;
+      // Frecce: rotazione sull'asse verticale della camera, senza spostarla.
+      const keys = pressed.current;
+      const turn = 1.8 * Math.min(delta, 0.1);
+      if (
+        keys.has("ArrowLeft") ||
+        keys.has("ArrowRight") ||
+        keys.has("ArrowUp") ||
+        keys.has("ArrowDown")
+      ) {
+        look.current = {
+          yaw:
+            look.current.yaw +
+            (keys.has("ArrowLeft") ? turn : 0) -
+            (keys.has("ArrowRight") ? turn : 0),
+          pitch: Math.min(
+            INTERIOR_PITCH_LIMIT,
+            Math.max(
+              -INTERIOR_PITCH_LIMIT,
+              look.current.pitch +
+                (keys.has("ArrowUp") ? turn : 0) -
+                (keys.has("ArrowDown") ? turn : 0),
+            ),
+          ),
+        };
+        invalidate();
+      }
       camera.quaternion.setFromEuler(
         new THREE.Euler(look.current.pitch, look.current.yaw, 0, "YXZ"),
       );
