@@ -13,6 +13,7 @@ import Image from "next/image";
 import {
   ArrowCounterClockwise,
   ArrowClockwise,
+  CaretDown,
   Cursor,
   Hand,
   LineSegment,
@@ -2517,11 +2518,19 @@ export function Configurator() {
                   </span>
                 </div>
                 <div className="opzioni-vista">
+                  <div
+                    className="gruppo-comandi"
+                    role="group"
+                    aria-label="Comandi del progetto"
+                  >
                   <details
                     className="menu-progetto menu-modifica"
                     name="workspace-menus"
                   >
-                    <summary className="bottone piccolo">Modifica</summary>
+                    <summary className="bottone piccolo">
+                      Modifica
+                      <CaretDown aria-hidden="true" />
+                    </summary>
                     <div className="comandi-progetto">
                       <h2 className="titolo-menu">Aggiungi</h2>
                       <button
@@ -2734,7 +2743,10 @@ export function Configurator() {
                   </details>
                   {s.view !== "3d" && (
                     <details className="menu-progetto" name="workspace-menus">
-                      <summary className="bottone piccolo">Opzioni 2D</summary>
+                      <summary className="bottone piccolo">
+                        Opzioni 2D
+                        <CaretDown aria-hidden="true" />
+                      </summary>
                       <div className="comandi-progetto">
                         <label>
                           <input
@@ -2815,6 +2827,13 @@ export function Configurator() {
                     <Path aria-hidden="true" />
                     Flessibili
                   </button>
+                  </div>
+                  <span className="divisore-vista" aria-hidden="true" />
+                  <div
+                    className="gruppo-vista"
+                    role="group"
+                    aria-label="Modalità di vista"
+                  >
                   <div className="selettore-vista">
                     <button
                       aria-pressed={s.view === "2d"}
@@ -2844,9 +2863,16 @@ export function Configurator() {
                       Ibrida
                     </button>
                   </div>
+                  </div>
+                  <span className="divisore-vista" aria-hidden="true" />
+                  <div
+                    className="gruppo-schermo"
+                    role="group"
+                    aria-label="Schermo e pannelli"
+                  >
                   {s.view !== "3d" && (
                     <button
-                      className={`bottone piccolo ${s.planTransparency ? "" : "tenue"}`}
+                      className={`bottone piccolo comando-trasparenza ${s.planTransparency ? "chiara" : "tenue"}`}
                       aria-label="Vista in trasparenza"
                       aria-pressed={s.planTransparency}
                       title="Vista in trasparenza: mostra la planimetria sotto il disegno"
@@ -2861,6 +2887,7 @@ export function Configurator() {
                       ) : (
                         <Eye aria-hidden="true" />
                       )}
+                      <span className="etichetta-comando">Trasparenza</span>
                     </button>
                   )}
                   {s.view !== "3d" && (
@@ -2882,6 +2909,7 @@ export function Configurator() {
                     </button>
                   )}
                   <CustomerViewButton />
+                  </div>
                 </div>
               </div>
             )}

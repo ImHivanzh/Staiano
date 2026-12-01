@@ -164,8 +164,7 @@
 }
 .balance select {
   max-width: 360px;
-}
-.canvas {
+}.canvas {
   min-width: 0;
 }
 .canvas > :global(.area-editor) {
@@ -181,16 +180,155 @@
   stroke-width: 3px;
   vector-effect: non-scaling-stroke;
 }
+/* Bilancio aeraulico: una riga di stato, non una frase da leggere.
+   Identità macchina a sinistra, due contatori con barra e mancanza a destra. */
 .balance {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
   margin: 0;
-  padding: 10px 0;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--bordo);
-  font-size: 13px;
+  background: #fff;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
-.balance strong {
-  color: var(--tinta-scura);
+.balanceIdentity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.balanceCode {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--bordo-forte);
+  border-radius: 4px;
+  background: var(--carta-2);
+  color: var(--tinta);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.balanceIdentity > strong {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--testo);
+}
+.balanceSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.balanceSelect > span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.balanceMeters {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.balanceMeters li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 196px;
+  padding: 6px 10px 5px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-p);
+  background: var(--carta-2);
+}
+.balanceMeters .meterText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.balanceMeters .meterLabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.balanceMeters .meterValue {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--testo);
+}
+.balanceMeters .meterTrack {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #d9e2ea;
+}
+.balanceMeters .meterTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tinta);
+}
+.balanceMeters .meterNote {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--testo-tenue);
+}
+.balanceMeters .meterNote strong {
+  color: inherit;
+  font-weight: 700;
+}
+.balanceMeters .meterShort {
+  border-color: #e8cfa7;
+  background: var(--ambra-tenue);
+}
+.balanceMeters .meterShort .meterValue,
+.balanceMeters .meterShort .meterNote,
+.balanceMeters .meterShort .meterNote strong {
+  color: var(--ambra);
+}
+.balanceMeters .meterShort .meterTrack > span {
+  background: var(--ambra);
+}
+.balanceMeters .meterOk {
+  border-color: #cbe3ce;
+  background: var(--verde-tenue);
+}
+.balanceMeters .meterOk .meterValue,
+.balanceMeters .meterOk .meterNote {
+  color: var(--verde);
+}
+.balanceMeters .meterOk .meterTrack > span {
+  background: var(--verde);
+}
+.balanceAlert {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ambra);
+}
+.balanceAlert svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
 .status {
   flex-shrink: 0;

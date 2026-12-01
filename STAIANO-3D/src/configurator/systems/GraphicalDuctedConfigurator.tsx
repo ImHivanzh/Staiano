@@ -24,6 +24,7 @@ import {
   Copy,
   Path as PathIcon,
   Trash,
+  WarningCircle,
 } from "@phosphor-icons/react";
 import type { Point, Project, Room } from "@/schemas/project";
 import type { Installation } from "@/domain/installations";
@@ -1594,55 +1595,83 @@ export function GraphicalDuctedConfigurator({
           </div>
           {system && balance && returnBalance && (
             <div className={styles.balance} role="status">
-              {systems.length === 1 && (
-                <strong>
-                  {system.genericMachine?.model ??
-                    system.name ??
-                    system.manufacturer}{" "}
-                  ·{" "}
-                </strong>
-              )}
-              {systems.length > 1 && (
-                <label className="campo">
-                  <span>Bilancio</span>
-                  <select
-                    aria-label="Bilancio della macchina"
-                    value={system.id}
-                    onChange={(event) => setActiveSystemId(event.target.value)}
-                  >
-                    {systems.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {machineCodes.get(item.id) ?? item.name} ·{" "}
-                        {item.genericMachine?.model ?? item.productId} ·{" "}
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              Mandata:{" "}
-              <strong>
-                {formatNumber(balance.installed, 0)} /{" "}
-                {formatNumber(balance.required, 0)} m³/h
-              </strong>{" "}
-              · Mancano{" "}
-              <strong>{formatNumber(balance.remaining, 0)} m³/h</strong>.
-              Ripresa:{" "}
-              <strong>
-                {formatNumber(returnBalance.installed, 0)} /{" "}
-                {formatNumber(returnBalance.required, 0)} m³/h
-              </strong>{" "}
-              · Mancano{" "}
-              <strong>{formatNumber(returnBalance.remaining, 0)} m³/h</strong>.
+              <div className={styles.balanceIdentity}>
+                {systems.length === 1 ? (
+                  <>
+                    <span className={styles.balanceCode}>
+                      {machineCodes.get(system.id) ?? "Macchina"}
+                    </span>
+                    <strong>
+                      {system.genericMachine?.model ??
+                        system.name ??
+                        system.manufacturer}
+                    </strong>
+                  </>
+                ) : (
+                  <label className={styles.balanceSelect}>
+                    <span>Bilancio</span>
+                    <select
+                      aria-label="Bilancio della macchina"
+                      value={system.id}
+                      onChange={(event) => setActiveSystemId(event.target.value)}
+                    >
+                      {systems.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {machineCodes.get(item.id) ?? item.name} ·{" "}
+                          {item.genericMachine?.model ?? item.productId} ·{" "}
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <ul className={styles.balanceMeters}>
+                {[
+                  { label: "Mandata", meter: balance },
+                  { label: "Ripresa", meter: returnBalance },
+                ].map(({ label, meter }) => {
+                  const short = meter.remaining > 0;
+                  const share =
+                    meter.required > 0
+                      ? Math.min(100, (meter.installed / meter.required) * 100)
+                      : 100;
+                  return (
+                    <li
+                      key={label}
+                      className={short ? styles.meterShort : styles.meterOk}
+                    >
+                      <div className={styles.meterText}>
+                        <span className={styles.meterLabel}>{label}</span>
+                        <span className={styles.meterValue}>
+                          {formatNumber(meter.installed, 0)} /{" "}
+                          {formatNumber(meter.required, 0)} m³/h
+                        </span>
+                      </div>
+                      <span className={styles.meterTrack} aria-hidden="true">
+                        <span style={{ width: `${share}%` }} />
+                      </span>
+                      <span className={styles.meterNote}>
+                        {short ? (
+                          <>
+                            Mancano{" "}
+                            <strong>{formatNumber(meter.remaining, 0)} m³/h</strong>
+                          </>
+                        ) : (
+                          "Portata coperta"
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
               {missingMachinePlenums(project, system.id).map((use) => (
-                <strong key={use} role="alert">
-                  {" "}
-                  Manca il plenum di {use === "supply"
-                    ? "mandata"
-                    : "ripresa"}{" "}
-                  davanti alla macchina: i flessibili restano agganciati in
-                  aria.
-                </strong>
+                <p className={styles.balanceAlert} key={use} role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  Manca il plenum di{" "}
+                  {use === "supply" ? "mandata" : "ripresa"} davanti alla
+                  macchina: i flessibili restano agganciati in aria.
+                </p>
               ))}
             </div>
           )}

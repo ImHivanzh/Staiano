@@ -594,8 +594,14 @@
   .titolo-vista > span {
     display: none;
   }
+  .barra-vista .etichetta-comando {
+    display: none;
+  }
+  .divisore-vista {
+    margin: 0 5px;
+  }
   .barra-vista .opzioni-vista {
-    gap: 8px;
+    gap: 2px;
   }
 }
 .strumenti-cronologia {
@@ -610,8 +616,10 @@
 .barra-vista {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--bordo);
   flex-wrap: wrap;
   flex: none;
@@ -620,17 +628,80 @@
 .titolo-vista {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
+}
+.titolo-vista strong {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--testo);
+  white-space: nowrap;
 }
 .titolo-vista span {
   color: var(--testo-tenue);
   font-size: 12px;
+  white-space: nowrap;
 }
 .opzioni-vista {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 2px;
   flex-wrap: wrap;
+}
+/* Tre gruppi dichiarati: comandi, vista, schermo. Il filetto li separa
+   senza aggiungere un altro bordo alla barra. */
+.gruppo-comandi,
+.gruppo-vista,
+.gruppo-schermo {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.divisore-vista {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 8px;
+  background: var(--bordo);
+}
+.barra-vista .bottone.piccolo {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--r-p);
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  flex: none;
+}
+.opzioni-vista > .gruppo-comandi,
+.opzioni-vista > .gruppo-vista,
+.opzioni-vista > .gruppo-schermo {
+  flex: none;
+}
+/* I menu della barra sono comandi, non card: fuori dal menu restano quieti. */
+.barra-vista .menu-progetto > summary.bottone {
+  border-color: transparent;
+  background: transparent;
+  color: var(--testo);
+}
+.barra-vista .menu-progetto > summary.bottone:hover {
+  border-color: var(--bordo);
+  background: var(--carta-2);
+}
+.barra-vista .menu-progetto[open] > summary.bottone {
+  border-color: var(--tinta-linea);
+  background: var(--tinta-tenue);
+  color: var(--tinta);
+}
+.barra-vista .menu-progetto > summary.bottone > svg {
+  width: 12px;
+  height: 12px;
+  color: var(--testo-tenue);
+}
+.barra-vista .menu-progetto[open] > summary.bottone > svg {
+  color: var(--tinta);
 }
 .piano-mobile {
   display: none;
@@ -650,21 +721,28 @@ input[type="checkbox"] {
 .selettore-vista {
   border: 0;
   display: flex;
-  border-radius: var(--r-p);
+  gap: 2px;
+  border-radius: 7px;
   background: var(--carta-3);
   padding: 3px;
 }
 .selettore-vista button {
   border: 0;
   background: transparent;
-  height: 24px;
-  padding: 0 12px;
+  height: 26px;
+  padding: 0 11px;
   display: flex;
   gap: 5px;
   align-items: center;
-  border-radius: 4px;
+  border-radius: 5px;
   cursor: pointer;
   font-size: 12px;
+  font-weight: 600;
+  color: var(--testo-tenue);
+}
+.selettore-vista button:hover {
+  background: rgb(255 255 255 / 70%);
+  color: var(--testo);
 }
 .selettore-vista svg {
   width: 16px;
@@ -673,7 +751,20 @@ input[type="checkbox"] {
 .selettore-vista .attivo {
   background: var(--tinta);
   color: var(--su-tinta);
-  box-shadow: var(--ombra-1);
+  box-shadow: 0 1px 2px rgb(24 50 73 / 20%);
+}
+.selettore-vista .attivo:hover {
+  background: var(--tinta-scura);
+  color: var(--su-tinta);
+}
+/* Il comando di trasparenza è un interruttore: si legge anche da spento. */
+.barra-vista .comando-trasparenza .etichetta-comando {
+  margin-left: 1px;
+}
+.barra-vista .comando-trasparenza[aria-pressed="true"] {
+  border-color: var(--tinta-linea);
+  background: var(--tinta-tenue);
+  color: var(--tinta);
 }
 .spazio-progetto {
   display: grid;
@@ -1967,6 +2058,29 @@ input[type="checkbox"] {
   .sottotitolo-progetto {
     display: none;
   }
+  /* La barra resta su una riga: l'azione secondaria tiene la sola icona. */
+  .hvac-app .barra-vista {
+    gap: 8px;
+    padding: 6px 12px;
+  }
+  .barra-vista .etichetta-cliente {
+    display: none;
+  }
+  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
+  }
+  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] svg {
+    width: 18px;
+    height: 18px;
+  }
+  .barra-vista .divisore-vista {
+    margin: 0 4px;
+  }
 }
 @media (max-width: 900px) {
   .hvac-app > .barra-lato {
@@ -2818,7 +2932,7 @@ input[type="checkbox"] {
     padding: 0;
     justify-content: center;
   }
-  .barra-vista button[aria-label="Mostra proprietà"] {
+  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] {
     width: 30px;
     min-width: 30px;
     height: 30px;
@@ -2826,13 +2940,13 @@ input[type="checkbox"] {
     justify-content: center;
   }
   .testata-hvac .nuovo-progetto,
-  .barra-vista button[aria-label="Mostra proprietà"] {
+  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] {
     font-size: 0;
     gap: 0;
   }
   .hvac-app .comando-icona svg,
   .testata-hvac .nuovo-progetto svg,
-  .barra-vista button[aria-label="Mostra proprietà"] svg {
+  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] svg {
     width: 19px;
     height: 19px;
   }

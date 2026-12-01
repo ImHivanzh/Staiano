@@ -44,6 +44,7 @@ import { distance, projection } from "@/domain/geometry/primitives";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { AirflowBalanceLines } from "../systems/AirflowBalanceLines";
+import { CheckCircle } from "@phosphor-icons/react";
 
 const formatElevation = (value: number) =>
   value.toLocaleString("it-IT", {
@@ -132,12 +133,24 @@ export function FanCoilProperties({
       )
     : 1;
   return (
-    <div className="corpo-proprieta">
-      <h3>
-        {unit.sizePending
-          ? `${model?.family ?? "Ventilconvettore"} · taglia da scegliere`
-          : (model?.model ?? unit.productId)}
-      </h3>
+    <div className="corpo-proprieta fancoil-scheda">
+      <div className="testata-elemento">
+        <div className="testo-elemento">
+          <div className="riga-nome">
+            <h3>
+              {unit.sizePending
+                ? `${model?.family ?? "Ventilconvettore"} · taglia da scegliere`
+                : (model?.model ?? unit.productId)}
+            </h3>
+            <span className="targhetta">
+              {model?.family ?? "Ventilconvettore"}
+            </span>
+          </div>
+          <p className="relazione-elemento">
+            {room.name} ·{" "}
+            {model?.manufacturer ?? "Catalogo originale non disponibile"} ·{" "}
+            {unit.mounting === "wall" ? "a parete" : "a soffitto"}
+          </p>
           {unit.sizePending && (
             <p role="status" className="nota">
               Canalizzato: collega le bocchette di mandata e di ripresa con
@@ -145,166 +158,157 @@ export function FanCoilProperties({
               carico degli ambienti serviti.
             </p>
           )}
-      <p>
-        {room.name} ·{" "}
-        {model?.manufacturer ?? "Catalogo originale non disponibile"}
-      </p>
-      {model?.productPhoto && (
-        <Image
-          unoptimized
-          src={model.productPhoto.localPath}
-          alt={model.productPhoto.caption}
-          width={400}
-          height={170}
-          style={{ width: "100%", height: 150, objectFit: "contain" }}
-        />
-      )}
-      <p className="riepilogo-apparecchio" hidden={unit.sizePending}>
-        {point
-          ? `${point.label} · ${formatNumber(point.coolingW / 1000)} kW freddo · ${formatNumber(point.heatingW / 1000)} kW caldo`
-          : "Capacità non verificabile"}
-        {airPoint?.airflowM3h
-          ? ` · ${formatNumber(airPoint.airflowM3h)} m³/h`
-          : ""}
-        <br />
-        {point?.noiseDbA == null
-          ? "Rumore non pubblicato / non verificabile"
-          : `${formatNumber(point.noiseDbA)} dB(A) alla massima velocità`}
-      </p>
-      <p className="nota" data-testid="fan-coil-geometry-disclosure">
+        </div>
+      </div>
+
+      <dl className="dati-secondari dati-apparecchio">
+        <div>
+          <dt>Resa massima</dt>
+          <dd>
+            {point
+              ? `${formatNumber(point.coolingW / 1000)} kW freddo · ${formatNumber(point.heatingW / 1000)} kW caldo`
+              : "Capacità non verificabile"}
+          </dd>
+        </div>
+        <div>
+          <dt>Portata</dt>
+          <dd>
+            {airPoint?.airflowM3h
+              ? `${formatNumber(airPoint.airflowM3h)} m³/h`
+              : "Non dichiarata"}
+          </dd>
+        </div>
+        <div>
+          <dt>Rumore</dt>
+          <dd>
+            {point?.noiseDbA == null
+              ? "Non pubblicato"
+              : `${formatNumber(point.noiseDbA)} dB(A)`}
+          </dd>
+        </div>
+        <div>
+          <dt>Massima velocità</dt>
+          <dd>{point?.label ?? "Non dichiarata"}</dd>
+        </div>
+      </dl>
+
+      <p className="nota nota-fonte" data-testid="fan-coil-geometry-disclosure">
         Geometria 3D orientativa: corpo e griglie sono schematici. Le quote
         seguono il dato catalogo disponibile; verificare sulla scheda ufficiale
         attacchi e spazi di manutenzione.
       </p>
-      <label className="campo">
-        <span>Montaggio</span>
-        <select
-          disabled={!model || unit.locked}
-          value={unit.mounting}
-          onChange={(e) =>
-            commit((p) =>
-              updateFanCoil(p, id, {
-                mounting: e.target.value as "wall" | "ceiling",
-              }),
-            )
-          }
-        >
-          {model?.mountings.map((m) => (
-            <option key={m} value={m}>
-              {m === "wall" ? "Parete" : "Soffitto"}
-            </option>
-          ))}
-        </select>
-      </label>
-      {model && panelOptions.length > 0 && (
-        <label className="campo">
-          <span>
-            {model.family.startsWith("AirLeaf")
-              ? "Finitura incasso"
-              : "Configurazione incasso"}
+
+      <details className="azione-inspector sezione-posa" open>
+        <summary>
+          <span className="riepilogo-sezione">
+            Posizione · misure interne
+            <small>Quota, ingombri e allineamento al soffitto</small>
           </span>
-          <select
-            disabled={unit.locked || model.pipes !== "2"}
-            value={panelType ?? ""}
-            onChange={(e) =>
-              commit((p) =>
-                updateFanCoil(p, id, {
-                  panelType: e.target.value as NonNullable<
-                    typeof unit.panelType
-                  >,
-                }),
-              )
-            }
-          >
-            {panelOptions.map((option) => (
-              <option key={option} value={option}>
-                {fanCoilPanelTypeLabel(option)}
-              </option>
+        </summary>
+        {model && model.mountings.length > 1 ? (
+          <div className="scelta-montaggio" role="group" aria-label="Montaggio">
+            {model.mountings.map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={unit.mounting === m}
+                disabled={unit.locked}
+                onClick={() =>
+                  commit((p) => updateFanCoil(p, id, { mounting: m }))
+                }
+              >
+                {m === "wall" ? "A parete" : "A soffitto"}
+              </button>
             ))}
-          </select>
-          <small>
-            {unit.mounting === "wall" && recessed
-              ? `${fanCoilRecessDepthMm(model, panelType ?? fanCoilDefaultPanelType(model, unit.mounting))} mm di profondità installata · `
-              : ""}
-            {fanCoilInstallationAccessories(
-              model,
-              unit.mounting,
-              panelType,
-              unit.coverType,
-            )
-              .filter((item) => item.code)
-              .map((item) => item.code)
-              .join(" · ")}
-          </small>
-          {model.family.startsWith("Bi2 Naked") &&
-            panelType?.startsWith("grilles") && (
-              <small>Il pannello di copertura va realizzato in cantiere.</small>
-            )}
-        </label>
-      )}
-      {model?.family === "FCZ P" && (
-        <label className="campo">
-          <span>Mobile di copertura Aermec</span>
-          <select
-            disabled={unit.locked}
-            value={unit.coverType ?? ""}
-            onChange={(event) =>
-              commit((p) =>
-                updateFanCoil(p, id, {
-                  coverType: event.target.value
-                    ? (event.target.value as "fixed" | "adjustable")
-                    : null,
-                }),
-              )
-            }
-          >
-            <option value="">Senza mobile</option>
-            <option value="fixed">
-              {fanCoilCoverAccessory(model, "fixed")?.code} · alette fisse
-            </option>
-            <option value="adjustable">
-              {fanCoilCoverAccessory(model, "adjustable")?.code} · alette
-              orientabili
-            </option>
-          </select>
-          <small>
-            La quota del mobile non è pubblicata: non cambia mesh e collisioni.
-          </small>
-        </label>
-      )}
-      <FanCoilSketch
-        mounting={unit.mounting}
-        elevationM={unit.elevationM}
-        heightMm={visibleHeightMm}
-        depthMm={unit.depthMm}
-        roomHeightM={room.heightM}
-      />
-      <details className="azione-inspector">
-        <summary>Posizione · misure interne</summary>
-        <p className="nota">
-          Ingombro macchina {unit.widthMm}×{unit.heightMm}×{unit.depthMm} mm
-          {panel &&
-            ` · pannello ${panel.widthMm}×${panel.heightMm}×${panel.depthMm} mm`}
-          . Quota {unit.mounting === "wall" ? "centro" : "faccia inferiore"}{" "}
-          {formatNumber(unit.elevationM)} m dal pavimento.
-        </p>
-        {recessed && unit.mounting === "wall" && (
-          <p className="nota" data-testid="fan-coil-recess-note">
-            Modello ad incasso: il corpo resta nella parete e la faccia
-            anteriore è a filo. Serve una parete o controparete di almeno{" "}
-            {model ? fanCoilRecessDepthMm(model, unit.panelType) : unit.depthMm}{" "}
-            mm; la posizione non sporge nella stanza.
+          </div>
+        ) : (
+          <p className="montaggio-fisso">
+            <span className="targhetta">
+              {unit.mounting === "wall" ? "A parete" : "A soffitto"}
+            </span>
+            <span>Unica posa pubblicata per questo modello.</span>
           </p>
         )}
-        {!recessed && isConcealedFanCoil(model) && (
-          <p className="nota" data-testid="fan-coil-ducted-note">
-            Modello canalizzabile senza mobile: il corpo va in un vano o vuoto
-            tecnico e la distribuzione è a canali o bocchette. Non ha pannello
-            frontale a filo muro e la profondità dichiarata è quella della
-            macchina, non di una nicchia.
-          </p>
+        {model && panelOptions.length > 0 && (
+          <label className="campo">
+            <span>
+              {model.family.startsWith("AirLeaf")
+                ? "Finitura incasso"
+                : "Configurazione incasso"}
+            </span>
+            <select
+              disabled={unit.locked || model.pipes !== "2"}
+              value={panelType ?? ""}
+              onChange={(e) =>
+                commit((p) =>
+                  updateFanCoil(p, id, {
+                    panelType: e.target.value as NonNullable<
+                      typeof unit.panelType
+                    >,
+                  }),
+                )
+              }
+            >
+              {panelOptions.map((option) => (
+                <option key={option} value={option}>
+                  {fanCoilPanelTypeLabel(option)}
+                </option>
+              ))}
+            </select>
+            <small>
+              {unit.mounting === "wall" && recessed
+                ? `${fanCoilRecessDepthMm(model, panelType ?? fanCoilDefaultPanelType(model, unit.mounting))} mm di profondità installata · `
+                : ""}
+              {fanCoilInstallationAccessories(
+                model,
+                unit.mounting,
+                panelType,
+                unit.coverType,
+              )
+                .filter((item) => item.code)
+                .map((item) => item.code)
+                .join(" · ")}
+            </small>
+            {model.family.startsWith("Bi2 Naked") &&
+              panelType?.startsWith("grilles") && (
+                <small>
+                  Il pannello di copertura va realizzato in cantiere.
+                </small>
+              )}
+          </label>
+        )}
+        {model?.family === "FCZ P" && (
+          <label className="campo">
+            <span>Mobile di copertura Aermec</span>
+            <select
+              disabled={unit.locked}
+              value={unit.coverType ?? ""}
+              onChange={(event) =>
+                commit((p) =>
+                  updateFanCoil(p, id, {
+                    coverType: event.target.value
+                      ? (event.target.value as "fixed" | "adjustable")
+                      : null,
+                  }),
+                )
+              }
+            >
+              <option value="">Senza mobile</option>
+              <option value="fixed">
+                {fanCoilCoverAccessory(model, "fixed")?.code} · alette fisse
+              </option>
+              <option value="adjustable">
+                {fanCoilCoverAccessory(model, "adjustable")?.code} · alette
+                orientabili
+              </option>
+            </select>
+            <small>
+              La quota del mobile non è pubblicata: non cambia mesh e collisioni.
+            </small>
+          </label>
         )}
         <form
+          className="form-posa"
           key={`${unit.id}-${unit.mounting}-${unit.position.x}-${unit.position.y}-${unit.elevationM}`}
           onSubmit={(e) => {
             e.preventDefault();
@@ -350,54 +354,55 @@ export function FanCoilProperties({
           }}
         >
           <fieldset disabled={unit.locked}>
-            <legend>Posizione ventilconvettore</legend>
-            {unit.mounting === "wall" ? (
-              <>
-                <label className="campo">
-                  <span>Parete</span>
-                  <select name="wall" defaultValue={unit.wallId ?? ""}>
-                    {project.walls
-                      .filter(
-                        (w) =>
-                          room.wallIds.includes(w.id) &&
-                          roomWallSpan(room, w) &&
-                          (!recessed || wallFitsRecess(w)),
-                      )
-                      .map((w, i) => (
-                        <option key={w.id} value={w.id}>
-                          Parete {i + 1}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <LengthInput
-                  label="Distanza centro dall’inizio interno"
-                  baseUnit="m"
-                  name="offset"
-                  min="0"
-                  defaultValue={currentOffset}
-                  required
-                />
-              </>
-            ) : (
-              <>
-                <LengthInput
-                  label="Posizione X"
-                  baseUnit="m"
-                  name="x"
-                  defaultValue={unit.position.x}
-                  required
-                />
-                <LengthInput
-                  label="Posizione Y"
-                  baseUnit="m"
-                  name="y"
-                  defaultValue={unit.position.y}
-                  required
-                />
-              </>
-            )}
-            <label className="campo">
+            <div className="coppia-campi">
+              {unit.mounting === "wall" ? (
+                <>
+                  <label className="campo">
+                    <span>Parete</span>
+                    <select name="wall" defaultValue={unit.wallId ?? ""}>
+                      {project.walls
+                        .filter(
+                          (w) =>
+                            room.wallIds.includes(w.id) &&
+                            roomWallSpan(room, w) &&
+                            (!recessed || wallFitsRecess(w)),
+                        )
+                        .map((w, i) => (
+                          <option key={w.id} value={w.id}>
+                            Parete {i + 1}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <LengthInput
+                    label="Distanza centro dall’inizio interno"
+                    baseUnit="m"
+                    name="offset"
+                    min="0"
+                    defaultValue={currentOffset}
+                    required
+                  />
+                </>
+              ) : (
+                <>
+                  <LengthInput
+                    label="Posizione X"
+                    baseUnit="m"
+                    name="x"
+                    defaultValue={unit.position.x}
+                    required
+                  />
+                  <LengthInput
+                    label="Posizione Y"
+                    baseUnit="m"
+                    name="y"
+                    defaultValue={unit.position.y}
+                    required
+                  />
+                </>
+              )}
+            </div>
+            <label className="campo campo-quota">
               <span>
                 Quota {unit.mounting === "wall" ? "centro" : "faccia inferiore"}{" "}
                 dal pavimento (m)
@@ -413,7 +418,10 @@ export function FanCoilProperties({
               />
             </label>
             {ceilingRange && (
-              <p className="nota" data-testid="fan-coil-elevation-ranges">
+              <p
+                className="nota quote-consentite"
+                data-testid="fan-coil-elevation-ranges"
+              >
                 Quote {unit.mounting === "wall" ? "centro" : "faccia inferiore"}{" "}
                 consentite:{" "}
                 {ceilingRange.ranges
@@ -426,6 +434,52 @@ export function FanCoilProperties({
             )}
             {unit.mounting === "ceiling" && (
               <>
+                <div className="allineamento-soffitto">
+                  <div>
+                    <strong>
+                      {ceilingRange
+                        ? `${formatElevation(ceilingRange.defaultM)} m`
+                        : "Quota non disponibile"}
+                    </strong>
+                    <span>Quota consigliata per la faccia inferiore</span>
+                  </div>
+                  {ceilingRange &&
+                  Math.abs(unit.elevationM - ceilingRange.defaultM) < 0.0005 ? (
+                    <span className="allineato-stato">
+                      <CheckCircle aria-hidden="true" />
+                      Allineato al soffitto
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="bottone chiara"
+                      disabled={!ceilingRange || aligning}
+                      onClick={async () => {
+                        if (!ceilingRange || aligning) return;
+                        setAligning(true);
+                        const store = useProjectStore.getState();
+                        // Il commit ricalcola i percorsi in modo sincrono: senza un
+                        // frame di respiro lo skeleton non farebbe in tempo a comparire.
+                        store.beginBusy("Allineamento al soffitto…", true);
+                        try {
+                          await new Promise((resolve) =>
+                            requestAnimationFrame(() => setTimeout(resolve, 0)),
+                          );
+                          commit((p) =>
+                            updateFanCoil(p, id, {
+                              elevationM: ceilingRange.defaultM,
+                            }),
+                          );
+                        } finally {
+                          store.endBusy();
+                          setAligning(false);
+                        }
+                      }}
+                    >
+                      {aligning ? "Allineamento…" : "Allinea al soffitto"}
+                    </button>
+                  )}
+                </div>
                 <p className="nota">
                   {recessed
                     ? "Modello ad incasso: la posa a soffitto è ammessa solo dentro un controsoffitto o un vuoto tecnico; non viene appeso a vista. Verifica pannelli e accessori del modello."
@@ -434,41 +488,60 @@ export function FanCoilProperties({
                       : "Posa a vista: tutto il corpo resta sotto il soffitto."}{" "}
                   {model?.ceilingInstallation?.note}
                 </p>
-                <button
-                  type="button"
-                  className="bottone chiara"
-                  disabled={!ceilingRange || aligning}
-                  onClick={async () => {
-                    if (!ceilingRange || aligning) return;
-                    setAligning(true);
-                    const store = useProjectStore.getState();
-                    // Il commit ricalcola i percorsi in modo sincrono: senza un
-                    // frame di respiro lo skeleton non farebbe in tempo a comparire.
-                    store.beginBusy("Allineamento al soffitto…", true);
-                    try {
-                      await new Promise((resolve) =>
-                        requestAnimationFrame(() => setTimeout(resolve, 0)),
-                      );
-                      commit((p) =>
-                        updateFanCoil(p, id, {
-                          elevationM: ceilingRange.defaultM,
-                        }),
-                      );
-                    } finally {
-                      store.endBusy();
-                      setAligning(false);
-                    }
-                  }}
-                >
-                  {aligning ? "Allineamento al soffitto…" : "Allinea al soffitto"}
-                </button>
               </>
             )}
-            <button type="submit" className="bottone chiara">
+            <button type="submit" className="bottone chiara azione-posa">
               Aggiorna posizione
             </button>
           </fieldset>
         </form>
+        <FanCoilSketch
+          mounting={unit.mounting}
+          elevationM={unit.elevationM}
+          heightMm={visibleHeightMm}
+          depthMm={unit.depthMm}
+          roomHeightM={room.heightM}
+        />
+      </details>
+
+      <details className="azione-inspector">
+        <summary>Ingombri, foto e scheda tecnica</summary>
+        {model?.productPhoto && (
+          <figure className="foto-catalogo">
+            <Image
+              unoptimized
+              src={model.productPhoto.localPath}
+              alt={model.productPhoto.caption}
+              width={400}
+              height={170}
+              style={{ width: "100%", height: 120, objectFit: "contain" }}
+            />
+            <figcaption>Foto di catalogo · {model.model}</figcaption>
+          </figure>
+        )}
+        <p className="nota">
+          Ingombro macchina {unit.widthMm}×{unit.heightMm}×{unit.depthMm} mm
+          {panel &&
+            ` · pannello ${panel.widthMm}×${panel.heightMm}×${panel.depthMm} mm`}
+          . Quota {unit.mounting === "wall" ? "centro" : "faccia inferiore"}{" "}
+          {formatNumber(unit.elevationM)} m dal pavimento.
+        </p>
+        {recessed && unit.mounting === "wall" && (
+          <p className="nota" data-testid="fan-coil-recess-note">
+            Modello ad incasso: il corpo resta nella parete e la faccia anteriore
+            è a filo. Serve una parete o controparete di almeno{" "}
+            {model ? fanCoilRecessDepthMm(model, unit.panelType) : unit.depthMm}{" "}
+            mm; la posizione non sporge nella stanza.
+          </p>
+        )}
+        {!recessed && isConcealedFanCoil(model) && (
+          <p className="nota" data-testid="fan-coil-ducted-note">
+            Modello canalizzabile senza mobile: il corpo va in un vano o vuoto
+            tecnico e la distribuzione è a canali o bocchette. Non ha pannello
+            frontale a filo muro e la profondità dichiarata è quella della
+            macchina, non di una nicchia.
+          </p>
+        )}
       </details>
       <details className="azione-inspector">
         <summary>Distribuzione aeraulica · plenum e canali</summary>

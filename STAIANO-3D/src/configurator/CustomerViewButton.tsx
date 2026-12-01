@@ -16,6 +16,7 @@ export function CustomerViewButton() {
   return (
     <button
       className="bottone piccolo tenue"
+      aria-label="Apri vista cliente"
       title="Apri una finestra separata da spostare sulla TV collegata al PC"
       onClick={() => {
         if (connection.current && !connection.current.window.closed) {
@@ -108,7 +109,8 @@ export function CustomerViewButton() {
         connection.current = { window: customer, close };
       }}
     >
-      <Monitor aria-hidden="true" /> Apri vista cliente
+      <Monitor aria-hidden="true" />{" "}
+      <span className="etichetta-cliente">Apri vista cliente</span>
     </button>
   );
 }

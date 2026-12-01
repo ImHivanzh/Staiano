@@ -878,3 +878,213 @@ dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
   background: var(--tinta-scura);
   color: var(--su-tinta);
 }
+/* ============================ scheda ventilconvettore nella colonna 2D ==
+   Stessa grammatica della scheda plenum: identità in testa, dati in tabella,
+   posa dichiarata e allineamento al soffitto come azione evidente. */
+.pannello-progetto .fancoil-scheda .testata-elemento {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--bordo);
+}
+.pannello-progetto .fancoil-scheda .riga-nome h3 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.pannello-progetto .fancoil-scheda .relazione-elemento {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--testo-tenue);
+}
+.pannello-progetto .fancoil-scheda .dati-apparecchio {
+  margin: 12px 0 0;
+}
+.pannello-progetto .fancoil-scheda .dati-apparecchio > div {
+  padding: 7px 0;
+}
+.pannello-progetto .fancoil-scheda .dati-apparecchio dt {
+  font-size: 11.5px;
+}
+.pannello-progetto .fancoil-scheda .dati-apparecchio dd {
+  max-width: 64%;
+  font-size: 12.5px;
+}
+.pannello-progetto .fancoil-scheda .nota-fonte {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--testo-fioco);
+}
+.pannello-progetto .fancoil-scheda .sezione-posa {
+  margin-top: 12px;
+  border-top: 1px solid var(--bordo);
+}
+.pannello-progetto .fancoil-scheda .sezione-posa > summary {
+  font-size: 13px;
+  font-weight: 650;
+}
+.pannello-progetto .fancoil-scheda .sezione-posa > summary small {
+  font-size: 11.5px;
+}
+.pannello-progetto .fancoil-scheda .sezione-posa .riepilogo-sezione {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* Posa: due scelte dichiarate, non un menu da aprire. */
+.pannello-progetto .fancoil-scheda .scelta-montaggio {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border: 1px solid var(--bordo);
+  border-radius: 7px;
+  background: var(--carta-3);
+}
+.pannello-progetto .fancoil-scheda .scelta-montaggio button {
+  height: 32px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--testo-tenue);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pannello-progetto .fancoil-scheda .scelta-montaggio button:hover {
+  background: rgb(255 255 255 / 70%);
+  color: var(--testo);
+}
+.pannello-progetto
+  .fancoil-scheda
+  .scelta-montaggio
+  button[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--su-tinta);
+  box-shadow: 0 1px 2px rgb(24 50 73 / 20%);
+}
+.pannello-progetto .fancoil-scheda .scelta-montaggio button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.pannello-progetto .fancoil-scheda .montaggio-fisso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  color: var(--testo-tenue);
+}
+/* Disegno della sezione in cornice: è la tavola della posa. */
+.pannello-progetto .fancoil-scheda .anteprima-schema {
+  margin: 16px 0 0;
+  padding: 10px 8px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  background: var(--carta-2);
+}
+.pannello-progetto .fancoil-scheda .form-posa {
+  margin: 0;
+}
+.pannello-progetto .fancoil-scheda .coppia-campi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.pannello-progetto .fancoil-scheda .coppia-campi .campo {
+  margin-bottom: 12px;
+}
+.pannello-progetto .fancoil-scheda .campo-quota input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pannello-progetto .fancoil-scheda .quote-consentite {
+  margin: 6px 0 12px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+/* L'allineamento al soffitto è il punto della scheda per la posa a soffitto. */
+.pannello-progetto .fancoil-scheda .allineamento-soffitto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--tinta-linea);
+  border-radius: var(--r);
+  background: var(--tinta-tenue);
+}
+.pannello-progetto .fancoil-scheda .allineamento-soffitto strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+.pannello-progetto .fancoil-scheda .allineamento-soffitto span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--testo-tenue);
+}
+.pannello-progetto .fancoil-scheda .allineamento-soffitto .bottone {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pannello-progetto .fancoil-scheda .allineato-stato {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--verde);
+}
+.pannello-progetto .fancoil-scheda .allineato-stato svg {
+  width: 16px;
+  height: 16px;
+}
+.pannello-progetto .fancoil-scheda .azione-posa {
+  width: 100%;
+  height: 38px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Foto di catalogo in cornice, con didascalia: tavola, non hero image. */
+.pannello-progetto .fancoil-scheda .foto-catalogo {
+  margin: 0 0 12px;
+  padding: 8px 8px 6px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  background: var(--carta-2);
+}
+.pannello-progetto .fancoil-scheda .foto-catalogo img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: contain;
+}
+.pannello-progetto .fancoil-scheda .foto-catalogo figcaption {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bordo);
+  text-align: center;
+  font-size: 11px;
+  color: var(--testo-tenue);
+}
+/* Pannello da 300 px (iPad e finestre strette): due campi numerici con unità
+   non ci stanno, il valore si taglia. Una colonna sola. */
+@media (max-width: 1200px) {
+  .pannello-progetto .fancoil-scheda .coppia-campi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

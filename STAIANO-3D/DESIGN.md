@@ -338,3 +338,14 @@ L'altezza complessiva coincide con l'ingombro salvato: il carter raggiunge la
 quota superiore e poggia sugli appoggi illustrativi senza distacco. Geometria
 e materiali sono condivisi; selezione e colori delle famiglie restano quelli
 esistenti. I dettagli visivi non sostituiscono il disegno costruttivo del modello.
+
+La barra del 2D raggruppa i comandi per compito (Comandi, Vista, Schermo) e
+separa i gruppi con un filetto da 22 px; i menu hanno un caret disegnato, il
+segmento di vista tiene l'attivo in `--tinta`, le azioni secondarie restano
+fantasma. A 1024 px la barra resta su una riga con le sole icone per Proprietà e
+Vista cliente. La scheda del ventilconvettore usa la stessa grammatica del
+plenum: testata con targhetta, dati in tabella, sezione di posa aperta, riquadro
+di allineamento in `--tinta-tenue` con la quota consigliata e stato «Allineato»
+in `--verde`. Il bilancio aeraulico usa due contatori con barra: `--ambra` per la
+portata mancante, `--verde` per quella coperta, con numeri tabulari e nessuna
+frase da leggere.
