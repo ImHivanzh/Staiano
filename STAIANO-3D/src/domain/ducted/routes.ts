@@ -770,6 +770,35 @@ export function sameRoomRoutingPolygons(
   return routeRoomPolygons(project, floorId, [roomId]);
 }
 
+/**
+ * Allarga la selezione di un anello: le stanze che condividono un muro con
+ * quelle scelte. Serve quando il vincolo stretto non lascia un percorso pulito:
+ * il flessibile passa nella stanza confinante invece di attraversare il piano.
+ */
+function widenedRouteRooms(
+  project: Project,
+  floorId: string,
+  roomIds: string[],
+): string[] {
+  const selected = new Set(roomIds);
+  const rooms = project.rooms.filter(
+    (room) => room.floorId === floorId && room.geometryStatus === "closed",
+  );
+  const walls = new Set(
+    rooms
+      .filter((room) => selected.has(room.id))
+      .flatMap((room) => room.wallIds),
+  );
+  const extra = rooms
+    .filter(
+      (room) =>
+        !selected.has(room.id) &&
+        room.wallIds.some((wallId) => walls.has(wallId)),
+    )
+    .map((room) => room.id);
+  return [...roomIds, ...extra];
+}
+
 function flexibleConnectionRoute(
   project: Project,
   systemId: string,
@@ -803,22 +832,39 @@ function flexibleConnectionRoute(
       strictLane,
       roomIds,
     );
-  // Stanze scelte: il percorso deve restare lì. Senza un percorso pulito si
-  // tiene il migliore vincolato, non quello libero: un tubo che sfora un corpo
-  // è un avviso, un tubo in un'altra stanza è la scelta dell'operatore ignorata.
+  // Stanze scelte: il percorso deve restare lì. Se il vincolo non lascia un
+  // percorso pulito si tiene il migliore vincolato solo come ultima risorsa:
+  // un tubo in collisione è peggio di uno che allarga il giro in un'altra
+  // stanza, e l'operatore vede comunque il percorso.
+  let restrictedFallback:
+    | { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number }
+    | undefined;
   if (routeRoomIds?.length) {
     const restrictedStrict = attempt(false, routeRoomIds);
     if (restrictedStrict.clean) return restrictedStrict.points;
     const restrictedRelaxed = attempt(true, routeRoomIds);
     if (restrictedRelaxed.clean) return restrictedRelaxed.points;
-    const restricted =
+    // Vincolo troppo stretto: si prova ad allargare di un anello (le stanze che
+    // condividono un muro), come farebbe l'operatore includendo la stanza di
+    // passaggio. Il percorso resta vicino alla selezione.
+    const widened = widenedRouteRooms(
+      project,
+      terminal.floorId,
+      routeRoomIds,
+    );
+    if (widened.length > routeRoomIds.length) {
+      const widenedStrict = attempt(false, widened);
+      if (widenedStrict.clean) return widenedStrict.points;
+      const widenedRelaxed = attempt(true, widened);
+      if (widenedRelaxed.clean) return widenedRelaxed.points;
+    }
+    restrictedFallback =
       restrictedStrict.points.length &&
       (restrictedStrict.bodyClear || !restrictedRelaxed.bodyClear)
         ? restrictedStrict
         : restrictedRelaxed.points.length
           ? restrictedRelaxed
           : restrictedStrict;
-    if (restricted.points.length) return restricted.points;
   }
   const strict = attempt(false);
   // Un percorso pulito che gira largo attorno a un corpo non è la risposta: se
@@ -832,6 +878,9 @@ function flexibleConnectionRoute(
   if (relaxed?.clean && (!strict.clean || relaxed.cost < strict.cost - 0.05))
     return relaxed.points;
   if (strict.clean) return strict.points;
+  // Nessun percorso pulito: meglio restare nelle stanze scelte con un corpo
+  // sfiorato che uscire, ma solo se il vincolo era esplicito.
+  if (restrictedFallback?.points.length) return restrictedFallback.points;
   // Se nessuno dei due è pulito resta il percorso stretto senza corpi: non si
   // scavalcano i muri soltanto per evitare un tubo.
   return strict.bodyClear

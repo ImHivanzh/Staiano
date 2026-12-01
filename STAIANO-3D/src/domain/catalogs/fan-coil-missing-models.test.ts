@@ -139,6 +139,41 @@ it("adds the ten Aermec FCZ four-pipe models published in the same sheet", () =>
   });
 });
 
+it("adds the recessed FCZ versions PR, POR and PPC published on page 2", () => {
+  const pr = fanCoilCatalog.products.filter((p) => p.family === "FCZ PR");
+  const por = fanCoilCatalog.products.filter((p) => p.family === "FCZ POR");
+  const ppc = fanCoilCatalog.products.filter((p) => p.family === "FCZ PPC");
+  expect(pr).toHaveLength(26);
+  expect(por).toHaveLength(21);
+  expect(ppc).toHaveLength(19);
+  expect(product("aermec-fcz100pr")).toMatchObject({
+    family: "FCZ PR",
+    model: "FCZ100PR",
+    pipes: "2",
+    widthMm: 452,
+    heightMm: 216,
+    depthMm: 453,
+    mountings: ["wall", "ceiling"],
+    features: expect.arrayContaining(["Attacchi idraulici lato destro"]),
+  });
+  expect(product("aermec-fcz200por")).toMatchObject({
+    family: "FCZ POR",
+    model: "FCZ200POR",
+  });
+  expect(product("aermec-fcz100ppc")).toMatchObject({
+    family: "FCZ PPC",
+    model: "FCZ100PPC",
+    features: expect.arrayContaining(["Depuratore Cold Plasma"]),
+  });
+  // Stesse prestazioni della versione base: il codice cambia, non la resa.
+  expect(product("aermec-fcz100pr").operatingPoints).toEqual(
+    product("aermec-fcz100p").operatingPoints,
+  );
+  expect(product("aermec-fcz100ppc").operatingPoints).toEqual(
+    product("aermec-fcz100p").operatingPoints,
+  );
+});
+
 it("adds the Olimpia Bi2 Air 1100/1400/1600 sizes from the January 2026 catalogue", () => {
   expect(product("olimpia-bi2-air-1100")).toMatchObject({
     family: "Bi2 Air",

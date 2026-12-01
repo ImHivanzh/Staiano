@@ -309,6 +309,31 @@ for page_index in [13, 14, 15]:
 assert len([p for p in products if p["family"] == "FCZ P"]) == 26
 assert len([p for p in products if p["family"] == "FCZ PO"]) == 21
 
+# Versioni da incasso della scheda FCZ P (p. 2): PR e POR hanno gli attacchi
+# idraulici a destra, PPC il depuratore Cold Plasma. Le prestazioni sono quelle
+# della versione base (stesse tabelle P/PO); cambia il codice d'ordine.
+def aermec_variant(base_family, suffix, family, feature, pipes=None):
+    base = [p for p in products if p["family"] == base_family
+            and (pipes is None or p["pipes"] == pipes)]
+    if not base:
+        raise ValueError(f"Versioni Aermec mancanti per {base_family}")
+    for item in base:
+        products.append({
+            **item,
+            "id": f"aermec-{item['model'].lower()}{suffix.lower()}",
+            "family": family,
+            "model": f"{item['model']}{suffix}",
+            "features": [*item["features"], feature],
+            "operatingPoints": [dict(point) for point in item["operatingPoints"]],
+        })
+
+aermec_variant("FCZ P", "R", "FCZ PR", "Attacchi idraulici lato destro")
+aermec_variant("FCZ PO", "R", "FCZ POR", "Attacchi idraulici lato destro")
+aermec_variant("FCZ P", "PC", "FCZ PPC", "Depuratore Cold Plasma", pipes="2")
+assert len([p for p in products if p["family"] == "FCZ PR"]) == 26
+assert len([p for p in products if p["family"] == "FCZ POR"]) == 21
+assert len([p for p in products if p["family"] == "FCZ PPC"]) == 19
+
 if update_aermec_p:
     controls = existing["controls"]
 else:

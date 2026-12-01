@@ -236,6 +236,22 @@ export function GraphicalDuctedConfigurator({
   );
   const system =
     systems.find((item) => item.id === activeSystemId) ?? systems[0];
+  // Il bilancio segue l'ultima stanza scelta: la macchina che la serve diventa
+  // quella attiva. La scelta manuale nel selettore resta finché non cambia la
+  // stanza, così non viene sovrascritta a ogni render.
+  const lastRoom = [...projectSelection]
+    .reverse()
+    .find((item) => item.kind === "room");
+  const roomSystem = lastRoom
+    ? systems.find(
+        (item) =>
+          item.roomIds.includes(lastRoom.id) ||
+          item.indoorUnits.some((unit) => unit.roomId === lastRoom.id),
+      )
+    : undefined;
+  useEffect(() => {
+    if (roomSystem) setActiveSystemId(roomSystem.id);
+  }, [roomSystem?.id, lastRoom?.id]);
   const mode = useProjectStore((state) => state.planPlacementTool);
   const setMode = (planPlacementTool: PlanPlacementTool) =>
     useProjectStore.setState({ planPlacementTool });
