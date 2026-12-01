@@ -863,11 +863,10 @@ function flexibleConnectionRoute(
       roomIds,
       fanRouting,
     );
-  // Stanze scelte: il percorso resta lì. Col ventaglio non si allarga alle
-  // stanze confinanti per avere un giro «pulito»: il tubo che esce dalla
-  // selezione è l'errore che l'operatore vede, mentre una piega in più dentro
-  // le stanze scelte si può spostare. Il ripiego vincolato è quindi il
-  // risultato. Senza ventaglio resta il comportamento storico.
+  // Stanze scelte: il percorso resta lì. Non si allarga alle stanze confinanti
+  // per avere un giro «pulito»: il tubo che entra in una stanza non scelta è
+  // l'errore che l'operatore vede in pianta, mentre una piega in più dentro le
+  // stanze scelte si può spostare. Il ripiego vincolato è quindi il risultato.
   let restrictedFallback:
     | { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number }
     | undefined;
@@ -876,22 +875,6 @@ function flexibleConnectionRoute(
     if (restrictedStrict.clean) return restrictedStrict.points;
     const restrictedRelaxed = attempt(true, routeRoomIds);
     if (restrictedRelaxed.clean) return restrictedRelaxed.points;
-    if (!fanRouting) {
-      // Vincolo troppo stretto: si prova ad allargare di un anello (le stanze
-      // che condividono un muro), come farebbe l'operatore includendo la stanza
-      // di passaggio. Il percorso resta vicino alla selezione.
-      const widened = widenedRouteRooms(
-        project,
-        terminal.floorId,
-        routeRoomIds,
-      );
-      if (widened.length > routeRoomIds.length) {
-        const widenedStrict = attempt(false, widened);
-        if (widenedStrict.clean) return widenedStrict.points;
-        const widenedRelaxed = attempt(true, widened);
-        if (widenedRelaxed.clean) return widenedRelaxed.points;
-      }
-    }
     restrictedFallback =
       restrictedStrict.points.length &&
       (restrictedStrict.bodyClear || !restrictedRelaxed.bodyClear)
@@ -937,13 +920,10 @@ function flexibleConnectionRoute(
       : strict.clean
         ? strict.points
         : null;
-  // Col ventaglio la stanza scelta vale più di un giro libero più corto.
-  if (
-    fanRouting &&
-    preferred &&
-    restrictedFallback?.points.length &&
-    leavesRooms(preferred)
-  )
+  // La stanza scelta vale più di un giro libero più corto: se il percorso libero
+  // attraversa una stanza che l'operatore non ha scelto e il vincolo ne offre uno
+  // dentro le stanze (anche solo sfiorando un corpo), vince quello.
+  if (preferred && restrictedFallback?.points.length && leavesRooms(preferred))
     return restrictedFallback.points;
   if (preferred) return preferred;
   // Nessun percorso pulito: meglio restare nelle stanze scelte con un corpo

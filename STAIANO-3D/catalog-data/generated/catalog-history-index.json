@@ -271,6 +271,10 @@
       "fan-coils-58d368c544d3e040": {
         "file": "72314d11576ca3f70d01dc12bc62ee5cced51edf8a8cdf531f19105de4b10647.json",
         "sha256": "72314d11576ca3f70d01dc12bc62ee5cced51edf8a8cdf531f19105de4b10647"
+      },
+      "fan-coils-a6d242de174748d6": {
+        "file": "cbc5df033454eb0601f9d48e9482637809bceecf01ee4160ffcad2bc85be7e7a.json",
+        "sha256": "cbc5df033454eb0601f9d48e9482637809bceecf01ee4160ffcad2bc85be7e7a"
       }
     },
     "heatPumps": {
