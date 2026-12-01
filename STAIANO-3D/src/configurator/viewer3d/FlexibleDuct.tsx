@@ -135,7 +135,9 @@ export function FlexibleDuct({
       <meshStandardMaterial attach="material-1" color={color} metalness={realistic ? .92 : .9} roughness={realistic ? .2 : .3} side={THREE.DoubleSide} />
     </mesh>}
     {shape.ends.map((end, index) => <mesh key={index} geometry={end}>
-      <meshStandardMaterial color={realistic ? "#d3d1c8" : "#c6bfa5"} roughness={realistic ? .6 : 1} metalness={realistic ? .2 : 0} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.001} />
+      {/* Bordo del tubo dello stesso colore della guaina: alla bocca del plenum
+          un anello chiaro sembrerebbe lo spazio vuoto del collare. */}
+      <meshStandardMaterial color={color} roughness={realistic ? .6 : 1} metalness={realistic ? .55 : .35} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.001} />
     </mesh>)}
     </group>
   ) : points.length > 1 ? (
