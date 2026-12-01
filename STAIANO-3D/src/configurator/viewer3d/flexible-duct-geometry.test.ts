@@ -103,11 +103,12 @@ it("infila il tubo sul collare alle due estremità senza spostare i punti intern
   expect(covered[0]).toMatchObject({ x: -COLLAR_COVER_M, y: 0, elevationM: 2 });
   expect(covered.at(-1)).toMatchObject({ x: 2 + COLLAR_COVER_M, y: 0.5 });
   expect(covered.slice(1, -1)).toEqual(points.slice(1, -1));
-  // Un tratto più corto della copertura si allunga al massimo di quanto è lungo.
+  // Anche un tratto corto si allunga della copertura intera: la parte in più
+  // resta dentro il corpo del plenum e chiude il foro del collare.
   const short = [
     { x: 0, y: 0, elevationM: 2 },
     { x: 0.01, y: 0, elevationM: 2 },
     { x: 0.02, y: 0, elevationM: 2 },
   ];
-  expect(coverCollarEnds(short)[0]).toMatchObject({ x: -0.01 });
+  expect(coverCollarEnds(short)[0]).toMatchObject({ x: -COLLAR_COVER_M });
 });
