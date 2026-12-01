@@ -17,7 +17,7 @@ export function SceneLighting({
   shadowKey,
   rooms,
   printMode = false,
-  ground = "garden",
+  ground = "paved",
   sun = null,
   shadowMapSize = 2048,
   dome = true,

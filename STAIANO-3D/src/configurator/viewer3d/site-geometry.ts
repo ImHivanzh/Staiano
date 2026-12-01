@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Point } from "@/schemas/project";
+import type { Point, Room } from "@/schemas/project";
 
 /** Follow the measured footprint instead of placing the model on a rectangular plinth. */
 export function foundationGeometry(polygon: Point[]) {
@@ -17,6 +17,94 @@ export function foundationGeometry(polygon: Point[]) {
 
 /** Metri di terreno per ogni lato, in multipli della dimensione del modello. */
 export const GROUND_EXTENT = 16;
+
+/** Larghezze della strada davanti alla casa, in metri. */
+export const STREET = {
+  /** Marciapiede fra la casa e la carreggiata. */
+  gapM: 0.8,
+  sidewalkM: 1.5,
+  roadM: 7,
+  /** Linea di mezzeria: larghezza del trattino e passo fra due trattini. */
+  markM: 0.12,
+  markStepM: 6,
+  /** Le fasce si spengono ai due capi, così non finiscono di netto nella nebbia. */
+  fadeShare: 0.18,
+} as const;
+
+/** Fascia orizzontale della strada, in coordinate di pianta. */
+export type StreetBand = {
+  key: "near-sidewalk" | "road" | "far-sidewalk" | "mark";
+  x: number;
+  z: number;
+  /** Lunghezza sull'asse X. */
+  length: number;
+  /** Larghezza sull'asse Z. */
+  depth: number;
+  y: number;
+};
+
+/**
+ * La casa guarda la strada sul lato +Z (il davanti dell'inquadratura iniziale):
+ * marciapiede, carreggiata e marciapiede opposto, centrati sul prospetto.
+ */
+export function streetBands(
+  rooms: readonly Room[],
+  span: number,
+): StreetBand[] {
+  const closed = rooms.filter(
+    (room) => room.geometryStatus === "closed" && room.polygon.length >= 3,
+  );
+  if (!closed.length) return [];
+  const xs = closed.flatMap((room) => room.polygon.map((p) => p.x));
+  const zs = closed.flatMap((room) => room.polygon.map((p) => p.y));
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const front = Math.max(...zs);
+  const length = streetLength(span);
+  const { gapM, sidewalkM, roadM, markM } = STREET;
+  const nearStart = front + gapM;
+  const roadStart = nearStart + sidewalkM;
+  const farStart = roadStart + roadM;
+  return [
+    {
+      key: "near-sidewalk",
+      x,
+      z: nearStart + sidewalkM / 2,
+      length,
+      depth: sidewalkM,
+      y: -0.315,
+    },
+    {
+      key: "road",
+      x,
+      z: roadStart + roadM / 2,
+      length,
+      depth: roadM,
+      y: -0.325,
+    },
+    {
+      key: "far-sidewalk",
+      x,
+      z: farStart + sidewalkM / 2,
+      length,
+      depth: sidewalkM,
+      y: -0.315,
+    },
+    {
+      key: "mark",
+      x,
+      z: roadStart + roadM / 2,
+      length,
+      depth: markM,
+      y: -0.322,
+    },
+  ];
+}
+
+/** Lunghezza della strada: segue il modello, con un tetto per le planimetrie importate. */
+export function streetLength(span: number) {
+  return Math.min(120, Math.max(12, span * 5));
+}
+
 
 /**
  * Terreno senza ripetizioni: una corona di ghiaia chiara attorno alla casa, poi
@@ -86,7 +174,50 @@ export function groundTexture(kind: GroundKind = "garden") {
 }
 
 /**
- * Microdettaglio del terreno, ripetuto: la ghiaia/prato sotto il sole ha una
+ * Alpha delle fasce stradali: pieno al centro, spento ai due capi. Usata come
+ * alphaMap, quindi il canale che conta è il verde.
+ */
+export function streetFadeTexture() {
+  const size = 64,
+    data = new Uint8Array(size * 4);
+  const smooth = (t: number) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
+  for (let i = 0; i < size; i++) {
+    const t = i / (size - 1);
+    const alpha = Math.round(
+      255 * smooth(t / STREET.fadeShare) * smooth((1 - t) / STREET.fadeShare),
+    );
+    data.set([alpha, alpha, alpha, 255], i * 4);
+  }
+  const texture = new THREE.DataTexture(data, size, 1);
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Trattini della mezzeria: metà pieno, metà vuoto, ripetuti ogni passo. */
+export function streetMarkTexture() {
+  const size = 32,
+    data = new Uint8Array(size * 4);
+  for (let i = 0; i < size; i++) {
+    const on = i < size / 2;
+    data.set([255, 255, 255, on ? 255 : 0], i * 4);
+  }
+  const texture = new THREE.DataTexture(data, size, 1);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Microdettaglio del terreno, ripetuto: l'asfalto/prato sotto il sole ha una
  * grana che il solo gradiente radiale non mostra. Rumore periodico, quindi
  * nessuna cucitura visibile fra una mattonella e l'altra.
  */

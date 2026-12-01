@@ -146,8 +146,9 @@ class WebGLError extends Component<
   }
 }
 
-// 50 campioni sono già leggibili col denoise: oltre si aspetta senza guadagno.
-const PHOTO_SAMPLES = 50;
+// 100 campioni col denoise: la striscia LED non è più visibile, il rumore
+// residuo dei rimbalzi sul perimetro scende e l'attesa resta sotto budget.
+const PHOTO_SAMPLES = 100;
 
 function RenderMarker({
   selected,

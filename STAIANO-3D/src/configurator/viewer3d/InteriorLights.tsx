@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import type { Room } from "@/schemas/project";
+import { PATH_CAMERA_HIDDEN } from "@/services/render3d/path-scene";
 import {
   INTERIOR_STRIP,
   interiorLightCorners,
@@ -44,6 +45,7 @@ export function InteriorLights({
           key={strip.key}
           position={[strip.x, strip.y, strip.z]}
           rotation={[0, strip.rotation, 0]}
+          userData={{ [PATH_CAMERA_HIDDEN]: true }}
         >
           <boxGeometry
             args={[
@@ -56,7 +58,11 @@ export function InteriorLights({
         </mesh>
       ))}
       {corners.map((corner) => (
-        <mesh key={corner.key} position={[corner.x, corner.y, corner.z]}>
+        <mesh
+          key={corner.key}
+          position={[corner.x, corner.y, corner.z]}
+          userData={{ [PATH_CAMERA_HIDDEN]: true }}
+        >
           <cylinderGeometry
             args={[
               corner.radiusM,

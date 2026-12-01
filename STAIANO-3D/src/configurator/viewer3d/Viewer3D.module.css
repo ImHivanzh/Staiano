@@ -15,10 +15,11 @@
 .customer .navHelp {
   display: none;
 }
-/* La scena arriva al bordo: didascalia e guida le coprono, nessuna fascia vuota sotto. */
+/* La scena arriva al bordo: la barra inquadratura le resta sopra come overlay,
+   didascalia e guida la coprono, nessuna fascia vuota. */
 .scene {
   position: absolute;
-  inset: 64px 0 0;
+  inset: 0;
 }
 .sceneLabels {
   position: absolute;

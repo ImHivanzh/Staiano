@@ -1,9 +1,15 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
+import type { Room } from "@/schemas/project";
 import {
   foundationGeometry,
   groundDetailTexture,
   groundTexture,
+  STREET,
+  streetBands,
+  streetFadeTexture,
+  streetLength,
+  streetMarkTexture,
 } from "./site-geometry";
 
 it("grounds the measured footprint without filling the courtyard", () => {
@@ -46,4 +52,74 @@ it("ripete il dettaglio del terreno senza cuciture e senza colori", () => {
     expect(data[i + 3]).toBe(255);
   }
   detail.dispose();
+});
+
+it("mette la casa su una strada: marciapiede, carreggiata e mezzeria", () => {
+  const room = {
+    geometryStatus: "closed",
+    polygon: [
+      { x: 0, y: 0 },
+      { x: 9.2, y: 0 },
+      { x: 9.2, y: 8.4 },
+      { x: 0, y: 8.4 },
+    ],
+  } as unknown as Room;
+  const bands = streetBands([room], 9.2);
+  expect(bands.map((band) => band.key)).toEqual([
+    "near-sidewalk",
+    "road",
+    "far-sidewalk",
+    "mark",
+  ]);
+  const [near, road, far] = bands;
+  // Marciapiede attaccato al prospetto, carreggiata larga STREET.roadM, mezzeria al centro.
+  expect(near.z - near.depth / 2).toBeCloseTo(8.4 + STREET.gapM);
+  expect(road.depth).toBe(STREET.roadM);
+  expect(road.z - road.depth / 2).toBeCloseTo(near.z + near.depth / 2);
+  expect(far.z - far.depth / 2).toBeCloseTo(road.z + road.depth / 2);
+  expect(bands[3].z).toBeCloseTo(road.z);
+  expect(bands.every((band) => band.x === 4.6)).toBe(true);
+  expect(streetBands([], 9.2)).toEqual([]);
+});
+
+it("ignora le stanze aperte e limita la lunghezza della strada", () => {
+  const open = {
+    geometryStatus: "open",
+    polygon: [
+      { x: 40, y: 40 },
+      { x: 60, y: 40 },
+      { x: 60, y: 60 },
+    ],
+  } as unknown as Room;
+  const closed = {
+    geometryStatus: "closed",
+    polygon: [
+      { x: 0, y: 0 },
+      { x: 6, y: 0 },
+      { x: 6, y: 4 },
+      { x: 0, y: 4 },
+    ],
+  } as unknown as Room;
+  const [near] = streetBands([open, closed], 6);
+  expect(near.z - near.depth / 2).toBeCloseTo(4 + STREET.gapM);
+  expect(near.x).toBe(3);
+  expect(streetLength(6)).toBe(30);
+  expect(streetLength(500)).toBe(120);
+  expect(streetLength(1)).toBe(12);
+});
+
+it("spegne le fasce della strada ai capi e disegna i trattini", () => {
+  const fade = streetFadeTexture();
+  const alpha = fade.image.data!;
+  // alphaMap legge il canale verde: i capi devono essere spenti.
+  expect(alpha[1]).toBe(0);
+  expect(alpha[alpha.length - 3]).toBe(0);
+  expect(alpha[(alpha.length / 4) * 2 + 1]).toBe(255);
+  fade.dispose();
+  const marks = streetMarkTexture();
+  const data = marks.image.data!;
+  expect(marks.wrapS).toBe(THREE.RepeatWrapping);
+  expect(data[3]).toBe(255);
+  expect(data[data.length - 1]).toBe(0);
+  marks.dispose();
 });
