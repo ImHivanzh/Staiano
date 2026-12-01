@@ -5,6 +5,7 @@ import {
   hvacDischargeConnection,
 } from "@/domain/catalogs/hvac";
 import { machinePlenumGeometry, portMouthMm } from "./machine-plenum";
+import type { ManualDuctedMachine } from "@/schemas/project";
 import type { PlenumBranch } from "./plenum";
 function branch(
   id: string,
@@ -89,7 +90,9 @@ describe("raccordi macchina e plenum su misura", () => {
       const edge = g.settings.edgeClearanceMm;
       // Face-plane coordinate across the collar: X on the front, Z on the sides.
       const across = (p: (typeof g.ports)[number]) =>
-        p.face ? p.centerMm[2] - g.transitionDepthMm! - g.boxDepthMm! / 2 : p.centerMm[0];
+        p.face
+          ? p.centerMm[2] - g.transitionDepthMm! - g.boxDepthMm! / 2
+          : p.centerMm[0];
       for (const p of g.ports) {
         expect(Math.abs(across(p)) + p.diameterMm / 2).toBeLessThanOrEqual(
           (p.face ? g.boxDepthMm! : g.bodyWidthMm!) / 2 - edge + 1e-7,
@@ -104,10 +107,7 @@ describe("raccordi macchina e plenum su misura", () => {
             b = g.ports[j];
           if (a.face !== b.face) continue;
           expect(
-            Math.hypot(
-              across(a) - across(b),
-              a.centerMm[1] - b.centerMm[1],
-            ),
+            Math.hypot(across(a) - across(b), a.centerMm[1] - b.centerMm[1]),
           ).toBeGreaterThanOrEqual(
             (a.diameterMm + b.diameterMm) / 2 +
               g.settings.portClearanceMm -
@@ -150,8 +150,12 @@ describe("raccordi macchina e plenum su misura", () => {
     const box = [g.transitionDepthMm!, g.transitionDepthMm! + g.boxDepthMm!];
     for (const port of g.ports.filter((p) => p.face)) {
       expect(Math.abs(port.centerMm[0])).toBe(g.bodyWidthMm! / 2);
-      expect(port.centerMm[2] - port.diameterMm / 2).toBeGreaterThanOrEqual(box[0]);
-      expect(port.centerMm[2] + port.diameterMm / 2).toBeLessThanOrEqual(box[1]);
+      expect(port.centerMm[2] - port.diameterMm / 2).toBeGreaterThanOrEqual(
+        box[0],
+      );
+      expect(port.centerMm[2] + port.diameterMm / 2).toBeLessThanOrEqual(
+        box[1],
+      );
       expect(port.diameterMm).toBeLessThanOrEqual(g.bodyHeightMm!);
     }
     expect(portMouthMm(g.ports[2])[0]).toBe(
@@ -169,6 +173,63 @@ describe("raccordi macchina e plenum su misura", () => {
     expect(
       machinePlenumGeometry(branches, m, { portClearanceMm: NaN }).status,
     ).toBe("unavailable");
+  });
+  it("con più stacchi frontali il corpo resta nell'ingombro macchina, gli eccedenti sui lati", () => {
+    const machine = hvacCatalog.products.find(
+      (p) => p.indoorModel === "PEAD-M35JA2",
+    )!;
+    const g = machinePlenumGeometry(
+      Array.from({ length: 6 }, (_, i) => branch(String(i), 160)),
+      machine,
+      undefined,
+      undefined,
+      "supply",
+      undefined,
+      false,
+      Array.from({ length: 6 }, () => "front") as "front"[],
+    );
+    const faces = g.ports.map((port) => port.face ?? "front");
+    expect(faces.filter((face) => face === "front")).toHaveLength(4);
+    expect(faces.slice(4)).toEqual(["right", "left"]);
+    expect(g.bodyWidthMm).toBe(
+      hvacDischargeConnection(machine)!.connectionWidthMm,
+    );
+    expect(g.bodyWidthMm!).toBeLessThanOrEqual(machine.widthMm!);
+    expect(g.bodyHeightMm!).toBeLessThanOrEqual(machine.heightMm!);
+  });
+  it("uno stacco oltre l'ingombro macchina resta ma segnala la verifica", () => {
+    const manual: ManualDuctedMachine = {
+      manufacturer: "Daikin",
+      model: "FCZ550PO",
+      maxAirflowM3h: 2000,
+      widthMm: 1013,
+      heightMm: 216,
+      depthMm: 450,
+      dischargeConnection: {
+        connectionWidthMm: 1013,
+        connectionHeightMm: 216,
+        dimensionBasis: "ductOpening",
+      },
+    };
+    const one = machinePlenumGeometry(
+      [branch("a", 145)],
+      null,
+      undefined,
+      manual,
+    );
+    // L'attacco macchina è una quota esatta: niente arrotondamento a 10 mm.
+    expect(one.bodyWidthMm).toBe(1013);
+    expect(one.bodyHeightMm).toBe(216);
+    const big = machinePlenumGeometry(
+      [branch("a", 315)],
+      null,
+      undefined,
+      manual,
+    );
+    expect(big.bodyHeightMm!).toBeGreaterThan(216);
+    expect(big.issues).toContain(
+      "Corpo più largo/alto della macchina: verificare ingombro e quote di fabbricazione.",
+    );
   });
   it("non produce corpo verificato per macchina sconosciuta o stacchi incompleti", () => {
     expect(machinePlenumGeometry([branch("a", 145)], null).ports).toEqual([]);

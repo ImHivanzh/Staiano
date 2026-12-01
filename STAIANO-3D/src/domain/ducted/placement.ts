@@ -9,6 +9,7 @@ import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 import { calculatePlenum } from "./plenum";
 import {
+  DEFAULT_MACHINE_PLENUM_DESIGN,
   machinePlenumGeometry,
   type MachinePlenumGeometry,
 } from "./machine-plenum";
@@ -211,6 +212,8 @@ function provisionalMachineGeometry(
   plenum: Plenum,
   sides: readonly ("front" | "left" | "right" | undefined)[],
   branches: readonly PlenumBranch[],
+  /** Corpo salvato intoccabile: la scatola resta quella, senza transizione. */
+  preserveSavedBody = false,
 ): MachinePlenumGeometry | null {
   if (!plenum.systemId || !plenum.attachmentId) return null;
   const system = project.hvacSystems.find(
@@ -249,11 +252,37 @@ function provisionalMachineGeometry(
         };
   });
   const product = hvacProductAtVersion(system.productId, system.catalogVersion);
+  // Corpo salvato: la scatola resta larga e alta come il plenum e profonda
+  // quanto basta a contenere il collare, senza transizione inventata.
+  const collar =
+    plenum.designSettings?.collarLengthMm ??
+    DEFAULT_MACHINE_PLENUM_DESIGN.collarLengthMm;
+  // Corpo salvato: margini ridotti al minimo di fabbrica solo quanto basta a
+  // far stare il collare nella faccia, senza gonfiare il corpo oltre la macchina.
+  const maxPort = Math.max(0, ...packed.map((port) => port.diameterMm ?? 0));
+  const savedEdge = (Math.min(plenum.widthMm, plenum.heightMm) - maxPort) / 2;
+  const settings = preserveSavedBody
+    ? {
+        ...DEFAULT_MACHINE_PLENUM_DESIGN,
+        ...plenum.designSettings,
+        edgeClearanceMm: Math.max(
+          10,
+          Math.min(
+            DEFAULT_MACHINE_PLENUM_DESIGN.edgeClearanceMm,
+            Number.isFinite(savedEdge) ? savedEdge : 10,
+          ),
+        ),
+        minimumBoxDepthMm: Math.min(
+          2000,
+          Math.max(100, plenum.depthMm - collar),
+        ),
+      }
+    : plenum.designSettings;
   const build = (manual?: ManualDuctedMachine) =>
     machinePlenumGeometry(
       packed,
       product,
-      plenum.designSettings ?? undefined,
+      settings ?? undefined,
       manual ?? system.genericMachine,
       plenum.use,
       system.returnConnection,
@@ -262,14 +291,18 @@ function provisionalMachineGeometry(
     );
   // Con il raccordo macchina quotato vale quello; altrimenti la bocca è il corpo
   // già salvato, così la scatola si quota comunque sugli stacchi.
-  let geometry = build();
-  if (!geometry.bodyWidthMm)
+  let geometry = preserveSavedBody ? null : build();
+  if (!geometry?.bodyWidthMm)
     geometry = build({
       manufacturer: system.genericMachine?.manufacturer ?? "Plenum su misura",
       model: system.genericMachine?.model ?? plenum.model ?? "Plenum su misura",
       maxAirflowM3h: system.genericMachine?.maxAirflowM3h ?? 1,
-      widthMm: system.genericMachine?.widthMm ?? plenum.widthMm,
-      heightMm: system.genericMachine?.heightMm ?? plenum.heightMm,
+      widthMm: preserveSavedBody
+        ? plenum.widthMm
+        : (system.genericMachine?.widthMm ?? plenum.widthMm),
+      heightMm: preserveSavedBody
+        ? plenum.heightMm
+        : (system.genericMachine?.heightMm ?? plenum.heightMm),
       depthMm: system.genericMachine?.depthMm ?? plenum.depthMm,
       dischargeConnection: {
         connectionWidthMm: plenum.widthMm,
@@ -278,7 +311,7 @@ function provisionalMachineGeometry(
       },
       returnConnection: system.returnConnection,
     });
-  return geometry.inlet && geometry.bodyWidthMm ? geometry : null;
+  return geometry?.inlet && geometry.bodyWidthMm ? geometry : null;
 }
 
 /** Faccia salvata per ogni stacco, nell'ordine dei numeri di stacco. */
@@ -336,7 +369,9 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   const declared = Math.max(1, plenum.portCount ?? 1);
   const completeCovers =
     !!complete &&
-    (complete.ports.length ? complete.ports.length >= declared : declared === 1);
+    (complete.ports.length
+      ? complete.ports.length >= declared
+      : declared === 1);
   // La geometria completa si ricalcola sulle facce chieste: gli stacchi laterali
   // si impacchettano lungo la profondità, non restano tutti sullo stesso punto.
   const system = project.hvacSystems.find(
@@ -360,14 +395,20 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
           )
       : // Senza stacchi calcolati la scatola si quota su quelli dichiarati.
         provisionalMachineGeometry(project, plenum, sides, result.branches);
+  // Macchina senza raccordo dichiarato e un solo stacco: il ricalcolo non ha
+  // bocca d'ingresso, quindi vale il corpo salvato come ingresso (stessa via
+  // dei plenum con più stacchi dichiarati) invece del box solo in filo.
+  const withBody = calculated?.bodyWidthMm
+    ? calculated
+    : provisionalMachineGeometry(project, plenum, sides, result.branches, true);
   if (
-    !calculated?.inlet ||
-    !calculated.bodyWidthMm ||
-    !calculated.bodyHeightMm ||
-    !calculated.totalDepthMm
+    !withBody?.inlet ||
+    !withBody.bodyWidthMm ||
+    !withBody.bodyHeightMm ||
+    !withBody.totalDepthMm
   )
     return null;
-  return calculated;
+  return withBody;
 }
 
 /** Saved or catalogue-sized body, shared by the channel view and its endpoints. */

@@ -26,6 +26,16 @@ test("F4: path tracing progressivo e ritorno al 3D", async ({ page }) => {
   // I campioni arrivano e il render si chiude da solo al target.
   await expect(hud).toContainText(/campioni|completo/, { timeout: 220000 });
 
+  // Esporta il PNG denoisato a schermo senza chiudere il render.
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Salva immagine", exact: true })
+    .click();
+  expect((await download).suggestedFilename()).toMatch(
+    /^staiano-render-.*\.png$/,
+  );
+  await expect(hud).toBeVisible();
+
   // Muovere la vista chiude la foto e riporta il 3D vivo.
   const box = (await canvas.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

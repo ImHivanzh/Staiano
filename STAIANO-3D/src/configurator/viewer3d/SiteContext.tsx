@@ -1,7 +1,10 @@
 "use client";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import * as THREE from "three";
 import type { Room } from "@/schemas/project";
 import {
+  brandMarkPose,
+  BRAND_MARK_ASPECT,
   foundationGeometry,
   GROUND_EXTENT,
   groundDetailTexture,
@@ -63,6 +66,30 @@ export function SiteContext({
   useEffect(() => () => fade.dispose(), [fade]);
   useEffect(() => () => marks.dispose(), [marks]);
   useEffect(() => () => foundations.forEach((g) => g.dispose()), [foundations]);
+  // Il marchio a terra è un dettaglio decorativo: la texture si carica dopo il primo
+  // frame con TextureLoader, senza sospendere il Canvas, e si libera quando cambia.
+  const [brand, setBrand] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    if (!showGround) return;
+    let cancelled = false;
+    let current: THREE.Texture | null = null;
+    new THREE.TextureLoader().load("/logo.svg", (loaded) => {
+      if (cancelled) {
+        loaded.dispose();
+        return;
+      }
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.needsUpdate = true;
+      current = loaded;
+      setBrand(loaded);
+    });
+    return () => {
+      cancelled = true;
+      current?.dispose();
+      setBrand(null);
+    };
+  }, [showGround]);
+  const mark = useMemo(() => brandMarkPose(x, z, span), [x, z, span]);
   return (
     <group>
       {showGround && (
@@ -103,6 +130,27 @@ export function SiteContext({
             />
           </mesh>
         ))}
+      {/* Targa del marchio appoggiata al prato, di fianco alla casa: identifica
+          l'azienda senza coprire l'edificio. Fuori dal dossier perché legata a showGround. */}
+      {showGround && brand && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[mark.x, -0.33, mark.z]}
+          renderOrder={3}
+        >
+          <planeGeometry args={[mark.size, mark.size * BRAND_MARK_ASPECT]} />
+          <meshBasicMaterial
+            map={brand}
+            transparent
+            opacity={0.65}
+            depthWrite={false}
+            toneMapped={false}
+            polygonOffset
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
+          />
+        </mesh>
+      )}
       {foundations.map((geometry, index) => (
         <mesh key={index} geometry={geometry} castShadow receiveShadow>
           <meshStandardMaterial color="#b9ad98" roughness={0.94} />

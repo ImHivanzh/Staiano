@@ -49,6 +49,8 @@ export function PhotoMode({
   budgetMs = 15000,
   onSamples,
   onError,
+  capture,
+  onImage,
 }: {
   active: boolean;
   /** Cambia quando cambia la geometria: lì il BVH va ricostruito. */
@@ -61,6 +63,10 @@ export function PhotoMode({
   budgetMs?: number;
   onSamples?: (samples: number, complete: boolean) => void;
   onError?: (message: string) => void;
+  /** Chiamato dal padre per chiedere il PNG del frame a schermo. */
+  capture: { current: (() => void) | null };
+  /** Riceve il PNG: la cattura deve avvenire nello stesso frame del disegno. */
+  onImage?: (dataUrl: string) => void;
 }) {
   const { gl, scene, camera, invalidate } = useThree();
   const tracer = useRef<Tracer | null>(null);
@@ -72,9 +78,11 @@ export function PhotoMode({
   const builtKey = useRef("");
   const ready = useRef(false);
   const frozen = useRef(false);
+  const shot = useRef(false);
   const startedAt = useRef(0);
   const reported = useRef(-1);
   useEffect(() => {
+    shot.current = false;
     startedAt.current = 0;
     reported.current = -1;
     oidnToken.current++;
@@ -85,10 +93,15 @@ export function PhotoMode({
     oidnMap.current = null;
     gl.domElement.dataset.denoise = "smart";
     if (!active) {
+      capture.current = null;
       ready.current = false;
       frozen.current = false;
       return;
     }
+    capture.current = () => {
+      shot.current = true;
+      invalidate();
+    };
     let cancelled = false;
     frozen.current = false;
     if (!tracer.current) {
@@ -135,8 +148,9 @@ export function PhotoMode({
     }
     return () => {
       cancelled = true;
+      capture.current = null;
     };
-  }, [active, scene, camera, gl, sceneKey, invalidate, onError]);
+  }, [active, scene, camera, gl, sceneKey, invalidate, onError, capture]);
   const drawQuad = (
     texture: THREE.Texture,
     filter: boolean,
@@ -197,12 +211,37 @@ export function PhotoMode({
         console.warn("Denoise OIDN non riuscito:", error),
       );
   };
+  /** PNG del canvas: va letto subito dopo drawQuad, finché il buffer è pieno. */
+  const flushShot = () => {
+    if (!shot.current) return;
+    shot.current = false;
+    try {
+      onImage?.(gl.domElement.toDataURL("image/png"));
+    } catch (error) {
+      console.warn("Salvataggio immagine non riuscito:", error);
+    }
+  };
   useFrame(() => {
     const instance = tracer.current;
     if (!active || !ready.current || !instance) return;
     if (frozen.current) {
       const map = oidnMap.current;
       if (map) drawQuad(map, false, map.image.width, map.image.height);
+      else if (shot.current) {
+        // Senza OIDN il buffer è ormai svuotato: ridisegno il frame fermo.
+        const frozenTexture = instance.target.texture;
+        const frozenImage = frozenTexture.image as {
+          width?: number;
+          height?: number;
+        } | null;
+        drawQuad(
+          frozenTexture,
+          true,
+          frozenImage?.width || gl.domElement.width,
+          frozenImage?.height || gl.domElement.height,
+        );
+      }
+      flushShot();
       return;
     }
     instance.renderSample();
@@ -216,6 +255,7 @@ export function PhotoMode({
       image?.width || gl.domElement.width,
       image?.height || gl.domElement.height,
     );
+    flushShot();
     const complete =
       instance.samples >= target ||
       (instance.samples >= Math.min(floorSamples, target) &&

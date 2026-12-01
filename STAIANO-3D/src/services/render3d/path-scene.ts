@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { XRAY_TAG } from "@/configurator/viewer3d/xray";
 
 /**
  * Il path tracer accetta un solo materiale per mesh: nasconde per un istante
@@ -19,17 +18,6 @@ export function withPathScene<T>(scene: THREE.Scene, run: () => T): T {
     bumpMap: THREE.Texture | null;
   }[] = [];
   scene.traverseVisible((object) => {
-    // I soffitti nel 3D sono riferimenti semitrasparenti; nel tracer la loro
-    // copia opaca è una superficie vera, illuminata dai faretti: è l'alone
-    // bianco. Si tolgono come nel render del dossier.
-    if (object.userData?.[XRAY_TAG] === "ceiling") {
-      object.traverse((child) => {
-        if (!child.visible) return;
-        hidden.push(child);
-        child.visible = false;
-      });
-      return;
-    }
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material) return;
     const instanced = (mesh as unknown as { isInstancedMesh?: boolean })
@@ -43,6 +31,10 @@ export function withPathScene<T>(scene: THREE.Scene, run: () => T): T {
     // Il tracer non sa fondere trasparenza e trasmissione: i vetri
     // diventerebbero lastre piene e il terreno/soffitto a copertura parziale
     // diventa sale e pepe. Si tolgono dal percorso tracciato.
+    // Il controsoffitto OPACO invece resta: è il coperchio che chiude la scena
+    // e ferma il sole, altrimenti i flessibili e le macchine sopra la lastra
+    // proiettano ombre nel vuoto. Quello semitrasparente (dossier, riferimento)
+    // cade qui sotto: non è tracciabile e farebbe l'alone bianco dei faretti.
     const opaque = main.transparent !== true;
     if (instanced || !pbr || !opaque || physical.transmission > 0) {
       hidden.push(mesh);

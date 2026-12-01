@@ -292,6 +292,8 @@ export default function Viewer3D({
   const [photoSamples, setPhotoSamples] = useState(0);
   const [photoComplete, setPhotoComplete] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  /** Chiesto dal pulsante «Salva immagine», eseguito nel frame del tracer. */
+  const photoCapture = useRef<(() => void) | null>(null);
   const poseRef = useRef<PhotoPose | null>(null);
   const compassNeedle = useRef<HTMLSpanElement>(null);
   /** Impostazioni di sezione/soffitto da ripristinare uscendo dalla Vista interna. */
@@ -1178,6 +1180,16 @@ export default function Viewer3D({
     setPhotoComplete(false);
     useCustomerView.setState({ photo: false });
   }, []);
+  /** Il PNG arriva già dal canvas WebGL: basta un download, nessun encode extra. */
+  const savePhoto = useCallback((dataUrl: string) => {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const link = document.createElement("a");
+    link.download = `staiano-render-${stamp}.png`;
+    link.href = dataUrl;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }, []);
   const photoRef = useRef(togglePhoto);
   photoRef.current = togglePhoto;
   useEffect(() => {
@@ -1238,6 +1250,12 @@ export default function Viewer3D({
     if (!photoMode) return;
     const leave = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key === "F4") return;
+      // I pulsanti del HUD non sono gesti sulla scena: il salvataggio non chiude il render.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-photo="on"]')
+      )
+        return;
       exitPhoto();
     };
     const options = { passive: true } as const;
@@ -2385,6 +2403,8 @@ export default function Viewer3D({
                       setPhotoComplete(complete);
                     }}
                     onError={setPhotoError}
+                    capture={photoCapture}
+                    onImage={savePhoto}
                   />
                 )}
                 <XrayController
@@ -2419,6 +2439,13 @@ export default function Viewer3D({
                           ? `${Math.floor(photoSamples)} campioni`
                           : "compilazione shader…"}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => photoCapture.current?.()}
+                    disabled={photoSamples <= 0}
+                  >
+                    Salva immagine
+                  </button>
                   <button type="button" onClick={exitPhoto}>
                     Torna al 3D
                   </button>

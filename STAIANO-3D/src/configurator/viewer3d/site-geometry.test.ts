@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 import * as THREE from "three";
 import type { Room } from "@/schemas/project";
 import {
+  brandMarkPose,
   foundationGeometry,
+  GROUND_EXTENT,
   groundDetailTexture,
   groundTexture,
   STREET,
@@ -106,6 +108,24 @@ it("ignora le stanze aperte e limita la lunghezza della strada", () => {
   expect(streetLength(6)).toBe(30);
   expect(streetLength(500)).toBe(120);
   expect(streetLength(1)).toBe(12);
+});
+
+it("appoggia il marchio a terra, sul lato destro e dentro il terreno", () => {
+  for (const span of [10, 40]) {
+    const pose = brandMarkPose(3, -2, span);
+    const dx = Math.abs(pose.x - 3);
+    const dz = Math.abs(pose.z + 2);
+    // Fuori dal rettangolo del modello, sul lato destro della casa...
+    expect(dx > span / 2 || dz > span / 2).toBe(true);
+    expect(pose.x).toBeGreaterThan(3);
+    // ...quasi alla quota del centro del modello, quindi prima della strada.
+    expect(dz).toBeLessThan(span * 0.1);
+    // ...e dentro il terreno (mezzo lato = 8 * span).
+    expect(dx).toBeLessThan(span * GROUND_EXTENT * 0.5);
+    expect(dz).toBeLessThan(span * GROUND_EXTENT * 0.5);
+    expect(pose.size).toBeGreaterThanOrEqual(1.6);
+    expect(pose.size).toBeLessThanOrEqual(3.2);
+  }
 });
 
 it("spegne le fasce della strada ai capi e disegna i trattini", () => {

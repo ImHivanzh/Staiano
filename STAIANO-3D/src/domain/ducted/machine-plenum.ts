@@ -232,27 +232,37 @@ export function machinePlenumGeometry(
     requestedSides?.some((side) => side !== undefined) ?? false;
   const wantedSide = (port: { number: number }) =>
     explicitSides ? requestedSides![port.number - 1] : undefined;
-  const frontPorts = valid.filter((port) => {
+  // Il corpo non si allarga oltre la macchina: la fila frontale non concorre
+  // alla larghezza minima, gli stacchi in eccesso passano sui lati. Un collare
+  // solo laterale chiede altezza, non larghezza.
+  const frontPort = (port: { number: number }) => {
     const side = wantedSide(port);
     return side !== "left" && side !== "right";
-  });
-  const frontRowWidth =
-    frontPorts.reduce((sum, p) => sum + p.diameterMm, 0) +
-    gap * Math.max(0, frontPorts.length - 1) +
-    edge * 2;
-  const minimumWidth = Math.max(
-    inlet.connectionWidthMm,
-    Math.max(...valid.map((p) => p.diameterMm)) + edge * 2,
-    // Una faccia scelta dall'operatore allarga il corpo quanto serve alla fila.
-    explicitSides && settings.faceWidthMm === null ? frontRowWidth : 0,
-  );
+  };
+  const portWidth = valid.some(frontPort)
+    ? Math.max(...valid.map((p) => p.diameterMm)) + edge * 2
+    : 0;
+  const minimumWidth = Math.max(inlet.connectionWidthMm, portWidth);
   if (settings.faceWidthMm !== null && settings.faceWidthMm < minimumWidth) {
     result.issues.push(
       `Larghezza scelta insufficiente: minimo${roundUp10(minimumWidth)}mm per macchina e collari.`,
     );
     return result;
   }
-  const width = roundUp10(settings.faceWidthMm ?? minimumWidth);
+  // L'attacco macchina è una quota esatta; si arrotonda solo la misura che
+  // nasce dai collari, e mai oltre l'ingombro se il minimo ci sta.
+  const envelopeWidth = machine?.widthMm ?? manual?.widthMm;
+  // Fino a 10 mm oltre l'ingombro valgono le quote di lamiera: meglio il corpo
+  // a filo della macchina che un arrotondamento che lo fa sporgere.
+  const fitting = (value: number, limit: number | undefined) =>
+    limit !== undefined && value <= limit + 10 && roundUp10(value) > limit
+      ? limit
+      : roundUp10(value);
+  const width =
+    settings.faceWidthMm ??
+    (minimumWidth === inlet.connectionWidthMm
+      ? inlet.connectionWidthMm
+      : fitting(minimumWidth, envelopeWidth));
   const fits = (row: typeof valid, diameterMm: number) =>
     row.reduce((sum, p) => sum + p.diameterMm, 0) +
       gap * row.length +
@@ -286,23 +296,35 @@ export function machinePlenumGeometry(
     heights.reduce((a, b) => a + b, 0) +
     gap * Math.max(0, rows.length - 1) +
     edge * 2;
-  const height = roundUp10(
-    Math.max(
-      inlet.connectionHeightMm,
-      requiredHeight,
-      ...[...sides.right, ...sides.left].map((p) => p.diameterMm + edge * 2),
-    ),
+  const minimumHeight = Math.max(
+    inlet.connectionHeightMm,
+    requiredHeight,
+    ...[...sides.right, ...sides.left].map((p) => p.diameterMm + edge * 2),
   );
+  const envelopeHeight = machine?.heightMm ?? manual?.heightMm;
+  const height =
+    minimumHeight === inlet.connectionHeightMm
+      ? inlet.connectionHeightMm
+      : fitting(minimumHeight, envelopeHeight);
+  // Tolleranza di lamiera: 3-7 mm di arrotondamento su un corpo vecchio non
+  // meritano un avviso, un collare fuori misura sì.
+  const excess = (value: number, limit: number | undefined) =>
+    limit !== undefined && value > limit + 10;
+  if (excess(width, envelopeWidth) || excess(height, envelopeHeight))
+    result.issues.push(
+      "Corpo più largo/alto della macchina: verificare ingombro e quote di fabbricazione.",
+    );
   const transition = roundUp10(
     Math.max(
       (width - inlet.connectionWidthMm) / 2,
       (height - inlet.connectionHeightMm) / 2,
     ) / Math.tan((settings.expansionHalfAngleDeg * Math.PI) / 180),
   );
+  // La profondità cresce solo per gli stacchi laterali (che corrono lungo di
+  // essa): un collare frontale non impone una scatola profonda quanto il tubo.
   const depth = roundUp10(
     Math.max(
       settings.minimumBoxDepthMm,
-      Math.max(...valid.map((p) => p.diameterMm)),
       columnLength(sides.right),
       columnLength(sides.left),
     ),

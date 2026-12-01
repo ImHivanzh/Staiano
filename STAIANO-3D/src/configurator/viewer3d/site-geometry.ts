@@ -105,6 +105,21 @@ export function streetLength(span: number) {
   return Math.min(120, Math.max(12, span * 5));
 }
 
+/** Rapporto d'aspetto del logo aziendale (817×646). */
+export const BRAND_MARK_ASPECT = 646 / 817;
+
+/**
+ * Marchio a terra sul prato laterale: la vista iniziale guarda la casa dal lato
+ * +Z (e la strada sta lì davanti), quindi il logo va a destra dell'edificio,
+ * fuori dall'ingombro, a z quasi centrale per restare prima della strada.
+ */
+export function brandMarkPose(x: number, z: number, span: number) {
+  return {
+    x: x + span * 0.6,
+    z: z + span * 0.05,
+    size: Math.min(3.2, Math.max(1.6, span * 0.15)),
+  };
+}
 
 /**
  * Terreno senza ripetizioni: una corona di ghiaia chiara attorno alla casa, poi

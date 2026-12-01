@@ -156,10 +156,14 @@ it("la colonna laterale usa tutta la profondità della scatola", () => {
   expect(back - g.transitionDepthMm!).toBeCloseTo(25 + 80);
 });
 
-it("quattro stacchi da 160 sulla faccia frontale: fila dentro la larghezza del corpo", () => {
+it("quattro stacchi da 160 chiesti frontali: gli eccedenti sui lati, corpo = attacco macchina", () => {
+  // Bocca macchina 515: la fila di quattro non entra e non allarga il corpo.
+  const narrow = hvacCatalog.products.find(
+    (product) => product.indoorModel === "FBA35A9",
+  )!;
   const g = machinePlenumGeometry(
     branches(4, 160),
-    MACHINE,
+    narrow,
     undefined,
     undefined,
     "supply",
@@ -167,18 +171,24 @@ it("quattro stacchi da 160 sulla faccia frontale: fila dentro la larghezza del c
     false,
     FOUR_160("front"),
   );
-  expect(g.ports.every((port) => !port.face)).toBe(true);
-  for (const port of g.ports)
-    expect(Math.abs(port.centerMm[0]) + port.diameterMm / 2).toBeLessThanOrEqual(
+  expect(g.bodyWidthMm).toBe(g.inlet!.connectionWidthMm);
+  expect(g.bodyWidthMm).toBeLessThanOrEqual(narrow.widthMm!);
+  expect(g.ports.map((port) => port.face ?? "front")).toEqual([
+    "front",
+    "front",
+    "right",
+    "left",
+  ]);
+  for (const port of g.ports.filter((port) => !port.face))
+    expect(
+      Math.abs(port.centerMm[0]) + port.diameterMm / 2,
+    ).toBeLessThanOrEqual(
       g.bodyWidthMm! / 2 - g.settings.edgeClearanceMm + 1e-6,
     );
-  // Il corpo si allarga oltre la bocca macchina quando serve.
-  expect(g.bodyWidthMm).toBeGreaterThanOrEqual(
-    Math.max(g.inlet!.connectionWidthMm, 4 * 160 + 3 * 30 + 2 * 25),
-  );
+  // Due stacchi per lato: la colonna allunga la profondità, a decine di mm.
   const six = machinePlenumGeometry(
     branches(6, 160),
-    MACHINE,
+    narrow,
     undefined,
     undefined,
     "supply",
@@ -186,7 +196,9 @@ it("quattro stacchi da 160 sulla faccia frontale: fila dentro la larghezza del c
     false,
     Array.from({ length: 6 }, () => "front") as "front"[],
   );
-  expect(six.bodyWidthMm).toBeGreaterThan(six.inlet!.connectionWidthMm);
+  expect(six.bodyWidthMm).toBe(g.bodyWidthMm);
+  expect(six.boxDepthMm).toBe(2 * 160 + 30 + 2 * 25);
+  expect(six.boxDepthMm! % 10).toBe(0);
 });
 
 it("su un corpo largo 1200 i quattro stacchi arrivano ai bordi con passo uniforme", () => {
@@ -211,9 +223,9 @@ it("su un corpo largo 1200 i quattro stacchi arrivano ai bordi con passo uniform
   for (let i = 1; i < x.length; i++)
     expect(x[i] - x[i - 1]).toBeCloseTo(step, 5);
   for (const port of g.ports)
-    expect(Math.abs(port.centerMm[0]) + port.diameterMm / 2).toBeLessThanOrEqual(
-      600,
-    );
+    expect(
+      Math.abs(port.centerMm[0]) + port.diameterMm / 2,
+    ).toBeLessThanOrEqual(600);
 });
 
 it("il plenum salvato prende il corpo comodo: 4 stacchi da 160 sul lato", () => {
@@ -252,7 +264,9 @@ it("il plenum salvato prende il corpo comodo: 4 stacchi da 160 sul lato", () => 
   const ports = geometry.ports;
   expect(ports).toHaveLength(4);
   expect(ports.every((port) => port.face === "left")).toBe(true);
-  expect(new Set(ports.map((port) => port.centerMm[2].toFixed(3))).size).toBe(4);
+  expect(new Set(ports.map((port) => port.centerMm[2].toFixed(3))).size).toBe(
+    4,
+  );
   for (let i = 0; i < ports.length; i++)
     for (let j = i + 1; j < ports.length; j++)
       expect(
@@ -260,7 +274,7 @@ it("il plenum salvato prende il corpo comodo: 4 stacchi da 160 sul lato", () => 
       ).toBeGreaterThanOrEqual(190 - 1e-6);
 });
 
-it("sulla faccia frontale la larghezza salvata contiene la fila di 4 stacchi", () => {
+it("sulla faccia frontale la larghezza salvata resta l'attacco macchina e gli eccedenti vanno sui lati", () => {
   let p = guidedProjectFixture();
   const system = p.hvacSystems[0];
   const room = p.rooms.find((r) => r.id === system.roomIds[0])!;
@@ -277,9 +291,10 @@ it("sulla faccia frontale la larghezza salvata contiene la fila di 4 stacchi", (
             ...pl,
             portCount: 4,
             portDiameterMm: 160,
-            connectionPositions: Array.from({ length: 4 }, () => "front") as (
-              | "front"
-            )[],
+            connectionPositions: Array.from(
+              { length: 4 },
+              () => "front",
+            ) as "front"[],
           }
         : pl,
     ),
@@ -287,11 +302,47 @@ it("sulla faccia frontale la larghezza salvata contiene la fila di 4 stacchi", (
   const synced = syncAttachedPlenums(edited, p);
   const saved = synced.plenums.find((pl) => pl.id === machineId)!;
   const geometry = placedPlenumGeometry(synced, saved)!;
-  expect(saved.widthMm).toBeGreaterThanOrEqual(4 * 160 + 3 * 30 + 2 * 25);
+  // Il corpo non si allarga per la fila: resta la bocca della macchina.
   expect(saved.widthMm).toBe(geometry.bodyWidthMm);
+  expect(saved.widthMm).toBe(geometry.inlet!.connectionWidthMm);
+  expect(saved.widthMm).toBeLessThanOrEqual(
+    synced.hvacSystems[0].genericMachine!.widthMm!,
+  );
   expect(geometry.ports).toHaveLength(4);
-  for (const port of geometry.ports)
-    expect(Math.abs(port.centerMm[0]) + port.diameterMm / 2).toBeLessThanOrEqual(
-      saved.widthMm / 2 - 25 + 1e-6,
-    );
+  const faces = geometry.ports.map((port) => port.face ?? "front");
+  expect(faces.filter((face) => face === "front")).toHaveLength(3);
+  expect(faces).toContain("right");
+  for (const port of geometry.ports.filter((port) => !port.face))
+    expect(
+      Math.abs(port.centerMm[0]) + port.diameterMm / 2,
+    ).toBeLessThanOrEqual(saved.widthMm / 2 - 25 + 1e-6);
+});
+
+it("un solo stacco senza raccordo macchina dichiarato ha ancora il corpo, non il solo filo", () => {
+  let p = guidedProjectFixture();
+  const system = p.hvacSystems[0];
+  const room = p.rooms.find((r) => r.id === system.roomIds[0])!;
+  p = placeMachineOnPlan(p, system.id, room.id, room.centroid);
+  p = placeSupplyPlenum(p, system.id);
+  const machineId = p.plenums.find((pl) => !pl.attachmentId)!.id;
+  p = connectPlenum(p, machineId, p.hvacSystems[0].indoorUnits[0].id);
+  delete p.hvacSystems[0].genericMachine!.dischargeConnection;
+  // Macchina di ventilconvettore: il prodotto non quota la bocca di mandata.
+  const edited = {
+    ...p,
+    hvacSystems: p.hvacSystems.map((s) =>
+      s.id === system.id ? { ...s, productId: "aermec-fcz550po" } : s,
+    ),
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? { ...pl, portCount: 1, connectionPositions: ["front"] as "front"[] }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(edited, p);
+  const saved = synced.plenums.find((pl) => pl.id === machineId)!;
+  const geometry = placedPlenumGeometry(synced, saved);
+  expect(geometry).not.toBeNull();
+  expect(geometry!.bodyWidthMm).toBe(saved.widthMm);
+  expect(geometry!.ports).toHaveLength(1);
 });
