@@ -993,9 +993,9 @@ it("il trapezio a soffitto non specchia gli stacchi sulla bocca", () => {
   const synced = syncAttachedPlenums(p, p);
   const plenum = synced.plenums[0];
   // La faccia opposta del trapezio è la bocca del diffusore: lo specchio non
-  // deve portare il collare lì. Lo stacco resta sulla faccia larga.
+  // deve portare il collare lì. Lo stacco resta sulla parete piana.
   expect(plenum.shape).toBe("trapezoidal");
-  expect(plenumConnectionSide(synced, plenum)).toBe("top");
+  expect(plenumConnectionSide(synced, plenum)).toBe("rear");
 });
 
 it("trapezoidale EDLH a parete: gli stacchi escono sopra, verso il vuoto", () => {

@@ -1117,14 +1117,8 @@ export function plenumConnectionSide(
   const wall = terminal && terminal.mounting !== "ceiling" && !chosen;
   // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
   const room = project.rooms.find((r) => r.id === plenum.roomId);
-  // Il trapezio ha lo stacco sulla faccia che si allarga (il lato alto
-  // piatto), sia a soffitto sia a parete; è l'Attacco laterale del disegno
-  // Ecoclima, non la parete verticale posteriore.
-  const trapezoidalBody =
-    !!terminal && usesTrapezoidalPlenumBody(plenum, terminal);
   // Vale solo per la posizione di catalogo: una scelta dell'operatore resta.
-  if (trapezoidalBody && position === "lateral") side = "top";
-  else if (
+  if (
     !chosen &&
     terminal &&
     position === "upper" &&

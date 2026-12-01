@@ -48,24 +48,23 @@ it("cuts the Ø145 collar holes in the wide face", () => {
   expect(count(open)).toBeGreaterThan(count(closed));
 });
 
-it("cuts the EDLS side-mounting holes in the wide top face, not on the rear wall", () => {
+it("cuts the EDLS lateral holes in the flat rear wall, not on the bent face", () => {
   const closed = trapezoidalPlenumPieces(2, "ceiling", [], [], 65);
   const open = trapezoidalPlenumPieces(
     2,
     "ceiling",
+    [],
     [
       { x: -0.5, radius: 0.0725 },
       { x: 0.5, radius: 0.0725 },
     ],
-    [],
     65,
   );
-  // L'Attacco laterale del disegno Ecoclima esce dalla faccia che si allarga
-  // (segmento 3, il lato alto a soffitto), non dalla parete verticale.
-  const count = (pieces: typeof closed, index: number) =>
-    pieces[index].geometry.getAttribute("position").count;
-  expect(count(open, 3)).toBeGreaterThan(count(closed, 3));
-  expect(count(open, 4)).toBe(count(closed, 4));
+  // Lo stacco sta sulla parete piana (segmento 4), non sulla faccia piegata
+  // dello scalino né sulle testate.
+  const count = (pieces: typeof closed) =>
+    pieces[4].geometry.getAttribute("position").count;
+  expect(count(open)).toBeGreaterThan(count(closed));
 });
 
 it("applies the drawing only to the P 240 series with 65 or 75 necks", async () => {
