@@ -1535,6 +1535,14 @@ export function Configurator() {
                   className={`stanza-nav ${s.selection.some((v) => v.id === r.id) ? "attiva" : ""}`}
                   aria-pressed={s.selection.some((v) => v.id === r.id)}
                   onClick={(e) => {
+                    // Plenum in scelta percorso: il clic sulla stanza aggiunge o
+                    // toglie quella stanza, come in pianta.
+                    const store = useProjectStore.getState();
+                    if (store.routePickPlenumId) {
+                      store.toggleRouteRoom(r.id);
+                      setPage("editor");
+                      return;
+                    }
                     s.select({ kind: "room", id: r.id }, e.shiftKey);
                     setPage("editor");
                   }}
