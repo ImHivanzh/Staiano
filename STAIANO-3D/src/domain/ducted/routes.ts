@@ -730,10 +730,35 @@ export function routeRoomPolygons(
       item.geometryStatus === "closed",
   );
   if (rooms.length !== new Set(roomIds).size) return null;
-  return rooms.flatMap((room) => [
-    room.polygon,
-    ...wallCavityPolygons(project, floorId, room.id),
-  ]);
+  // I muri delle stanze scelte fanno parte del percorso: senza il loro spessore
+  // due stanze adiacenti restano due poligoni separati e il tubo non ha varco
+  // (il vincolo fallirebbe sempre e tornerebbe il percorso libero).
+  const walls = new Map(
+    project.walls
+      .filter(
+        (wall) =>
+          wall.floorId === floorId &&
+          rooms.some((room) => room.wallIds.includes(wall.id)),
+      )
+      .map((wall) => [wall.id, wall]),
+  );
+  return [
+    ...rooms.flatMap((room) => [
+      room.polygon,
+      ...wallCavityPolygons(project, floorId, room.id),
+    ]),
+    ...[...walls.values()].map((wall) =>
+      footprintCorners(
+        {
+          x: (wall.start.x + wall.end.x) / 2,
+          y: (wall.start.y + wall.end.y) / 2,
+        },
+        Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y),
+        wall.thickness,
+        Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x),
+      ),
+    ),
+  ];
 }
 
 /** Compatibilità: la preferenza «stessa stanza» è un percorso di una stanza. */
@@ -778,13 +803,22 @@ function flexibleConnectionRoute(
       strictLane,
       roomIds,
     );
-  // Stanze scelte: si prova prima il percorso vincolato; se non è pulito si
-  // torna alla ricerca normale, così la connessione non si perde.
+  // Stanze scelte: il percorso deve restare lì. Senza un percorso pulito si
+  // tiene il migliore vincolato, non quello libero: un tubo che sfora un corpo
+  // è un avviso, un tubo in un'altra stanza è la scelta dell'operatore ignorata.
   if (routeRoomIds?.length) {
     const restrictedStrict = attempt(false, routeRoomIds);
     if (restrictedStrict.clean) return restrictedStrict.points;
     const restrictedRelaxed = attempt(true, routeRoomIds);
     if (restrictedRelaxed.clean) return restrictedRelaxed.points;
+    const restricted =
+      restrictedStrict.points.length &&
+      (restrictedStrict.bodyClear || !restrictedRelaxed.bodyClear)
+        ? restrictedStrict
+        : restrictedRelaxed.points.length
+          ? restrictedRelaxed
+          : restrictedStrict;
+    if (restricted.points.length) return restricted.points;
   }
   const strict = attempt(false);
   // Un percorso pulito che gira largo attorno a un corpo non è la risposta: se
@@ -2154,7 +2188,30 @@ export function computeDuctRoute(
       ...restrictRooms(machineBody),
     ]),
   ];
-  const routeRoomIds = selectedRooms.length ? selectedRooms : undefined;
+  // Gli estremi sono sempre compresi, come dice la scheda del plenum: senza la
+  // stanza della bocchetta il controllo «entrambi dentro» falliva e il vincolo
+  // veniva ignorato, lasciando il tubo libero di attraversare le altre stanze.
+  const routeRooms = selectedRooms.length
+    ? [
+        ...new Set([
+          ...selectedRooms,
+          ...(plenum.roomId ? [plenum.roomId] : []),
+          ...(machineBody?.roomId ? [machineBody.roomId] : []),
+          ...(terminal?.roomId ? [terminal.roomId] : []),
+        ]),
+      ]
+    : undefined;
+  // Una stanza non chiusa (disegno in corso) non ha poligoni: tenerla
+  // nell'elenco annullerebbe tutto il vincolo. Restano le altre, estremi
+  // compresi, così il tubo non torna libero di girare ovunque.
+  const routeRoomIds = routeRooms?.filter((id) =>
+    project.rooms.some(
+      (room) =>
+        room.id === id &&
+        room.floorId === plenum.floorId &&
+        room.geometryStatus === "closed",
+    ),
+  );
   if (duct.terminalId && (!terminal || !terminalPlenum(project, terminal)))
     return [];
   if (
@@ -2642,6 +2699,7 @@ function proposedWaypoints(
     ? [
         ...new Set([
           ...(body?.roomId ? [body.roomId] : []),
+          ...(source?.roomId ? [source.roomId] : []),
           terminal.roomId,
           ...selected,
         ]),

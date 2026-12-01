@@ -820,6 +820,9 @@ export function updateRoom(
     return next;
   // Keep plenums at the same relative depth under the new ceiling.
   const delta = roomCeilingHeightM(after) - roomCeilingHeightM(before);
+  // La macchina appesa nel vuoto segue il controsoffitto: senza lo spostamento
+  // resterebbe alla quota vecchia e bucerebbe il pannello appena abbassato.
+  const moved = (elevationM: number) => Math.max(0.1, elevationM + delta);
   const shifted =
     delta === 0
       ? next
@@ -829,6 +832,21 @@ export function updateRoom(
             pl.roomId === roomId && pl.elevationM !== undefined
               ? { ...pl, elevationM: Math.max(0.1, pl.elevationM + delta) }
               : pl,
+          ),
+          hvacSystems: next.hvacSystems.map((system) => ({
+            ...system,
+            indoorUnits: system.indoorUnits.map((unit) =>
+              unit.roomId === roomId &&
+              unit.mounting !== "wall" &&
+              unit.elevationOverrideM !== undefined
+                ? { ...unit, elevationOverrideM: moved(unit.elevationOverrideM) }
+                : unit,
+            ),
+          })),
+          fanCoils: next.fanCoils?.map((unit) =>
+            unit.roomId === roomId && unit.mounting === "ceiling"
+              ? { ...unit, elevationM: moved(unit.elevationM) }
+              : unit,
           ),
         };
   const refreshed = refreshDuctedBindings(shifted);

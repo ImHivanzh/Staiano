@@ -101,6 +101,39 @@ it("hangs a flat exposed unit below the lowest roof point over its footprint", (
   expect(fanCoilPlacementValid(placed, unit)).toBe(true);
 });
 
+it("abbassando il controsoffitto la macchina appesa scende con il pannello", () => {
+  const empty = fixture();
+  const raised = updateRoom(empty, empty.rooms[0].id, {
+    heightM: 3.1,
+    ceilingHeightM: 2.8,
+  });
+  const placed = applyFanCoil(
+    raised,
+    raised.rooms[0].id,
+    "innova-airleaf-sli-200-2t",
+    { mounting: "ceiling" },
+  );
+  const withWall = applyFanCoil(placed, raised.rooms[0].id, "innova-airleaf-sl-200-2t", {
+    mounting: "wall",
+  });
+  const ceiling = withWall.fanCoils!.find((f) => f.mounting === "ceiling")!;
+  const wall = withWall.fanCoils!.find((f) => f.mounting === "wall")!;
+  const before = ceiling.elevationM;
+  const low = updateRoom(withWall, withWall.rooms[0].id, {
+    heightM: 3.1,
+    ceilingHeightM: 2.4,
+  });
+  expect(ceiling.elevationM).toBeCloseTo(2.8, 6);
+  expect(
+    low.fanCoils!.find((f) => f.id === ceiling.id)!.elevationM,
+  ).toBeCloseTo(before - 0.4, 6);
+  // La macchina a parete non è appesa al controsoffitto: resta alla sua quota.
+  expect(low.fanCoils!.find((f) => f.id === wall.id)!.elevationM).toBeCloseTo(
+    wall.elevationM,
+    6,
+  );
+});
+
 it("retains saved historical poses and reports a body extending into the structural ceiling", () => {
   let p = fixture();
   p = parseProject(
