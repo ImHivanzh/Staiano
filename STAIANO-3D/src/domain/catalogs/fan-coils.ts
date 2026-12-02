@@ -365,6 +365,64 @@ const AIRLEAF_LIST = {
   telescopicDuct: [130, 150, 180, 190, 210],
 } as const;
 
+/**
+ * Codice di listino e prezzo della macchina (Listino Innova 2026, pp. 194-197),
+ * attacchi idraulici di serie a sinistra; la versione destra aggiunge BB0646II.
+ * Nel prezzo non sono inclusi cassaforma e pannello: restano accessori.
+ */
+const AIRLEAF_UNIT_LIST: Readonly<
+  Record<string, readonly { code: string; priceEuro: number }[]>
+> = {
+  SLI: [
+    { code: "F070000010", priceEuro: 385 },
+    { code: "F070000025", priceEuro: 435 },
+    { code: "F070000041", priceEuro: 505 },
+    { code: "F070000060", priceEuro: 595 },
+    { code: "F070000078", priceEuro: 655 },
+  ],
+  "SLI 4 tubi": [
+    { code: "F210000010", priceEuro: 545 },
+    { code: "F210000025", priceEuro: 605 },
+    { code: "F210000041", priceEuro: 675 },
+    { code: "F210000060", priceEuro: 805 },
+    { code: "F210000078", priceEuro: 885 },
+  ],
+  RSI: [
+    { code: "F180000543", priceEuro: 555 },
+    { code: "F180000322", priceEuro: 655 },
+    { code: "F180000323", priceEuro: 755 },
+    { code: "F180000324", priceEuro: 875 },
+    { code: "F180000629", priceEuro: 975 },
+  ],
+  SLSI: [
+    { code: "F050000543", priceEuro: 545 },
+    { code: "F050000322", priceEuro: 595 },
+    { code: "F050000323", priceEuro: 685 },
+    { code: "F050000324", priceEuro: 785 },
+    { code: "F050000629", priceEuro: 885 },
+  ],
+};
+
+/** Codice e prezzo di listino dell'apparecchio, quando la famiglia è a incasso. */
+export function fanCoilUnitCommercial(
+  product: Pick<FanCoilProduct, "family" | "pipes" | "model">,
+): { code?: string; priceEuro?: number } {
+  const key =
+    product.family === "AirLeaf SLI"
+      ? product.pipes === "4"
+        ? "SLI 4 tubi"
+        : "SLI"
+      : product.family === "AirLeaf RSI"
+        ? "RSI"
+        : product.family === "AirLeaf SLSI"
+          ? "SLSI"
+          : null;
+  if (!key) return {};
+  const size = Number(product.model.match(/\b(200|400|600|800|1000)\b/)?.[1]);
+  const row = size ? AIRLEAF_UNIT_LIST[key]?.[size / 200 - 1] : undefined;
+  return row ? { code: row.code, priceEuro: row.priceEuro } : {};
+}
+
 export function airLeafRecessedAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",

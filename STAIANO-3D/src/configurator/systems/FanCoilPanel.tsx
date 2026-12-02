@@ -41,6 +41,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { formatNumber } from "@/utils/format";
 import { AirflowBalanceLines } from "./AirflowBalanceLines";
 import { BrandLogo } from "./BrandLogo";
+import { FanCoilControlChoice } from "./FanCoilControlChoice";
 import styles from "./SystemConfiguration.module.css";
 import choiceStyles from "./RadiatorPanel.module.css";
 
@@ -738,22 +739,11 @@ export function FanCoilPanel({
                 <>
                   <label className="campo">
                     <span>Comando originale Innova M7</span>
-                    <select
-                      value={controller?.id ?? ""}
-                      onChange={(e) => setControllerId(e.target.value)}
-                    >
-                      <option value="">Da definire</option>
-                      {controls.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.series} {c.model} ·{" "}
-                          {c.connection === "bluetooth"
-                            ? "Bluetooth"
-                            : c.connection === "wifi-wired"
-                              ? "Wi-Fi / cablato"
-                              : "Cablato"}
-                        </option>
-                      ))}
-                    </select>
+                    <FanCoilControlChoice
+                      controls={controls}
+                      value={controllerId}
+                      onChange={(next) => setControllerId(next ?? "")}
+                    />
                   </label>
                   {controller && (
                     <>

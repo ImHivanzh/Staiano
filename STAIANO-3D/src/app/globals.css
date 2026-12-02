@@ -1630,6 +1630,56 @@ input[type="checkbox"] {
   width: 70px;
   flex: 0 0 70px;
 }
+/* Le freccette native del campo numerico rubano ~16 px: con l'unità accanto il
+   valore («15,38») restava tagliato a metà. Nel campo c'è già il selettore m/cm/mm. */
+.misura-con-unita input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.misura-con-unita input[type="number"]::-webkit-outer-spin-button,
+.misura-con-unita input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+/* Comando M7: tessere con il simbolo del collegamento (Wi-Fi, Bluetooth, cavo). */
+.scelta-comando {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 6px;
+}
+.scelta-comando button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-p);
+  background: #fff;
+  color: var(--testo-tenue);
+  cursor: pointer;
+  text-align: center;
+}
+.scelta-comando button strong {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--testo);
+}
+.scelta-comando button small {
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.scelta-comando button:hover:not(:disabled) {
+  background: var(--carta-3);
+}
+.scelta-comando button[aria-pressed="true"] {
+  border-color: var(--tinta-linea);
+  background: var(--tinta-tenue);
+  color: var(--tinta);
+}
+.scelta-comando button[aria-pressed="true"] strong {
+  color: var(--tinta);
+}
 /* Impostazioni progetto: un foglio solo, largo metà pagina, con le sezioni
    separate da filetti. Prima erano tre schede larghe quanto lo schermo, con
    riquadri dentro i riquadri. */

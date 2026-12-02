@@ -18,6 +18,7 @@ import {
   fanCoilPanelOptions,
   fanCoilPanelTypeLabel,
   fanCoilInstallationAccessories,
+  fanCoilUnitCommercial,
   fanCoilCoverAccessory,
   fanCoilRecessDepthMm,
   isDuctedFanCoil,
@@ -159,6 +160,42 @@ describe("ventilconvettori originali", () => {
     expect(ceiling.find((item) => item.code === "DB0161II")).toMatchObject({
       priceEuro: 150,
       sizes: "507,5x302/590x120,5 mm",
+    });
+    // Macchina: codice e prezzo di listino (pp. 194-197), attacchi a sinistra.
+    expect(fanCoilUnitCommercial(sli)).toEqual({
+      code: "F070000025",
+      priceEuro: 435,
+    });
+    const sli600 = fanCoilCatalog.products.find(
+      (item) => item.id === "innova-airleaf-sli-600-2t",
+    )!;
+    expect(fanCoilUnitCommercial(sli600)).toEqual({
+      code: "F070000041",
+      priceEuro: 505,
+    });
+    const sli600Four = fanCoilCatalog.products.find(
+      (item) =>
+        item.family === "AirLeaf SLI" &&
+        item.model === "SLI 600 4 tubi" &&
+        item.pipes === "4",
+    )!;
+    expect(fanCoilUnitCommercial(sli600Four)).toEqual({
+      code: "F210000041",
+      priceEuro: 675,
+    });
+    const rsi = fanCoilCatalog.products.find(
+      (item) => item.family === "AirLeaf RSI" && item.model === "RSI 400",
+    )!;
+    expect(fanCoilUnitCommercial(rsi)).toEqual({
+      code: "F180000322",
+      priceEuro: 655,
+    });
+    const slsi = fanCoilCatalog.products.find(
+      (item) => item.family === "AirLeaf SLSI" && item.model === "SLSI 400",
+    )!;
+    expect(fanCoilUnitCommercial(slsi)).toEqual({
+      code: "F050000322",
+      priceEuro: 595,
     });
     // A parete le griglie del controsoffitto non ci sono.
     expect(

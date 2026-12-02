@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { LengthInput } from "../LengthInput";
+import { FanCoilControlChoice } from "../systems/FanCoilControlChoice";
 import Image from "next/image";
 import type { Project } from "@/schemas/project";
 import {
@@ -13,6 +14,7 @@ import {
   isRecessedFanCoil,
   fanCoilDefaultPanelType,
   fanCoilInstallationAccessories,
+  fanCoilUnitCommercial,
   fanCoilCoverAccessory,
   fanCoilPanelOptions,
   fanCoilPanelTypeLabel,
@@ -67,6 +69,7 @@ export function FanCoilProperties({
   const room = project.rooms.find((r) => r.id === unit.roomId);
   if (!room) return null;
   const model = fanCoilProductAtVersion(unit.productId, unit.catalogVersion);
+  const unitCommercial = model ? fanCoilUnitCommercial(model) : {};
   const panel = model
     ? fanCoilPanelDimensions(
         model,
@@ -152,7 +155,15 @@ export function FanCoilProperties({
             {room.name} ·{" "}
             {model?.manufacturer ?? "Catalogo originale non disponibile"} ·{" "}
             {unit.mounting === "wall" ? "a parete" : "a soffitto"}
+            {model && unitCommercial.code ? ` · ${unitCommercial.code}` : ""}
           </p>
+          {model && unitCommercial.code && (
+            <p className="nota">
+              Listino Innova 2026: {unitCommercial.priceEuro} € netto per
+              l’apparecchio, attacchi a sinistra (a destra + BB0646II).
+              Cassaforma e pannello sono accessori.
+            </p>
+          )}
           {unit.sizePending && (
             <p role="status" className="nota">
               Canalizzato: collega le bocchette di mandata e di ripresa con
@@ -686,27 +697,19 @@ export function FanCoilProperties({
       {controls.length > 0 && (
         <details className="azione-inspector">
           <summary>Comando originale M7</summary>
-          <label className="campo">
+          <div className="campo">
             <span>Comando</span>
-            <select
+            <FanCoilControlChoice
+              controls={controls}
+              value={unit.controllerId}
               disabled={unit.locked}
-              value={unit.controllerId ?? ""}
-              onChange={(e) =>
+              onChange={(next) =>
                 commit((p) =>
-                  updateFanCoil(p, id, {
-                    controllerId: e.target.value || null,
-                  }),
+                  updateFanCoil(p, id, { controllerId: next }),
                 )
               }
-            >
-              <option value="">Da definire</option>
-              {controls.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.series} {c.model}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
           {controller && model && (
             <>
               {controller.productPhoto && (

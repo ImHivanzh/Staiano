@@ -20,6 +20,7 @@ import {
   controllerBoardFor,
   fanCoilDefaultPanelType,
   fanCoilInstallationAccessories,
+  fanCoilUnitCommercial,
 } from "@/domain/catalogs/fan-coils";
 import {
   heatPumpProductAtVersion,
@@ -443,6 +444,7 @@ export function buildDossier(project: Project) {
       unit.productId,
       unit.catalogVersion,
     );
+    const unitCommercial = product ? fanCoilUnitCommercial(product) : {};
     const point = product && fanCoilMaximumPoint(product).point;
     const control = unit.controllerId
       ? fanCoilControlAtVersion(unit.controllerId, unit.catalogVersion)
@@ -457,7 +459,7 @@ export function buildDossier(project: Project) {
     // Taglia non ancora scelta: il modello salvato è solo un ingombro provvisorio, non si ordina.
     if (unit.sizePending) {
       material(
-        `fan-coil-pending:${product?.family ?? unit.productId}:${unit.mounting}`,
+        `fan-coil-pending:${unit.id}`,
         {
           description: `${product ? `${product.manufacturer} ${product.family}` : "Ventilconvettore canalizzato"} · taglia da scegliere`,
           unit: "pezzi",
@@ -468,15 +470,17 @@ export function buildDossier(project: Project) {
       );
     } else {
       material(
-        `fan-coil:${unit.productId}:${unit.catalogVersion}:${unit.mounting}`,
+        `fan-coil:${unit.id}`,
         {
           description: product
             ? `${product.manufacturer} ${product.family} ${product.model}`
             : unit.productId,
-          ...(product?.model ? { supplierCode: product.model } : {}),
+          ...(product?.model
+            ? { supplierCode: unitCommercial.code ?? product.model }
+            : {}),
           unit: "pezzi",
           dimensions: `${unit.widthMm} x ${unit.heightMm} x ${unit.depthMm} mm`,
-          details: `${unit.mounting === "wall" ? "parete" : "soffitto"}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
+          details: `${unit.mounting === "wall" ? "parete" : "soffitto"}${unitCommercial.code ? `; codice ${unitCommercial.code}${unitCommercial.priceEuro ? `, prezzo di listino ${unitCommercial.priceEuro} € netto` : ""} (attacchi a sinistra; a destra + BB0646II; cassaforma e pannello esclusi)` : ""}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
         },
         code,
       );
@@ -489,7 +493,7 @@ export function buildDossier(project: Project) {
           { telescopicDuct: unit.telescopicDuct },
         ))
           accessoryMaterial(
-            `fan-coil-accessory:${accessory.code || accessory.description}`,
+            `fan-coil-accessory:${unit.id}:${accessory.code || accessory.description}`,
             {
               description: accessory.description,
               ...(accessory.code ? { supplierCode: accessory.code } : {}),
