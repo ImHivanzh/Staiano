@@ -587,6 +587,8 @@ export const projectSchema = z
             .nullable()
             .default(null),
           coverType: z.enum(["fixed", "adjustable"]).nullable().default(null),
+          /** Canale telescopico di mandata: accessorio opzionale della posa a soffitto. */
+          telescopicDuct: z.boolean().optional(),
           /** Canalizzato posato senza taglia: si sceglie dopo aver collegato le bocchette. */
           sizePending: z.boolean().optional(),
         }),

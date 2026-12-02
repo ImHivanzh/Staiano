@@ -266,6 +266,7 @@ export function FanCoilProperties({
                 unit.mounting,
                 panelType,
                 unit.coverType,
+                { telescopicDuct: unit.telescopicDuct },
               )
                 .filter((item) => item.code)
                 .map((item) => item.code)
@@ -279,6 +280,35 @@ export function FanCoilProperties({
               )}
           </label>
         )}
+        {model &&
+          unit.mounting === "ceiling" &&
+          ["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(
+            model.family,
+          ) &&
+          (panelType === "traditional" || panelType === "rasomuro") && (
+            <label className="campo">
+              <span>
+                <input
+                  type="checkbox"
+                  disabled={unit.locked}
+                  checked={!!unit.telescopicDuct}
+                  onChange={(event) =>
+                    commit((p) =>
+                      updateFanCoil(p, id, {
+                        telescopicDuct: event.target.checked,
+                      }),
+                    )
+                  }
+                />
+                Canale telescopico di mandata
+              </span>
+              <small>
+                Opzionale nel listino Innova: si aggiunge agli accessori della
+                posa a soffitto. Le griglie a profilo ricurvo grigie e il
+                raccordo di aspirazione ci sono sempre.
+              </small>
+            </label>
+          )}
         {model?.family === "FCZ P" && (
           <label className="campo">
             <span>Mobile di copertura Aermec</span>

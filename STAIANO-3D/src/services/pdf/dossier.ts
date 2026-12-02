@@ -486,6 +486,7 @@ export function buildDossier(project: Project) {
           unit.mounting,
           unit.panelType ?? fanCoilDefaultPanelType(product, unit.mounting),
           unit.coverType,
+          { telescopicDuct: unit.telescopicDuct },
         ))
           accessoryMaterial(
             `fan-coil-accessory:${accessory.code || accessory.description}`,

@@ -88,8 +88,7 @@ describe("ventilconvettori originali", () => {
       fanCoilInstallationAccessories(slir, "wall", "traditional").map(
         (item) => item.code,
       ),
-    ).toEqual(["B0569", "B0951"]);
-    const slim = fanCoilCatalog.products.find(
+    ).toEqual(["B0569", "B0951"]);    const slim = fanCoilCatalog.products.find(
       (item) => item.id === "olimpia-02056",
     )!;
     expect(slim).toMatchObject({
@@ -111,6 +110,32 @@ describe("ventilconvettori originali", () => {
         (item) => item.code,
       ),
     ).toEqual(["B0888", "B0890", "B0880", "B0882", ""]);
+  });
+
+  it("a soffitto lo SLI Innova aggiunge griglie ricurve e raccordo, con il canale telescopico opzionale", () => {
+    const sli = fanCoilCatalog.products.find(
+      (item) => item.id === "innova-airleaf-sli-400-2t",
+    )!;
+    const kit = (telescopicDuct = false) =>
+      fanCoilInstallationAccessories(sli, "ceiling", "traditional", null, {
+        telescopicDuct,
+      }).map((item) => item.code);
+    // Cassaforma, pannello a soffitto, griglia di mandata e di aspirazione a
+    // profilo ricurvo grigie, raccordo di aspirazione (listino Innova 2026).
+    expect(kit()).toEqual([
+      "L00569II",
+      "LC0619II",
+      "DR0551II",
+      "DR0560II",
+      "DB0195II",
+    ]);
+    expect(kit(true)).toContain("DB0161II");
+    // A parete le griglie del controsoffitto non ci sono.
+    expect(
+      fanCoilInstallationAccessories(sli, "wall", "traditional").map(
+        (item) => item.code,
+      ),
+    ).toEqual(["L00569II", "LC0579II"]);
   });
 
   it("richiede tutta la cassaforma BI2 Naked ma non aggiunge profondità ai kit a griglie", () => {
@@ -212,13 +237,25 @@ describe("ventilconvettori originali", () => {
       airLeafRecessedAccessories(sli2, "ceiling", "rasomuro").map(
         (a) => a.code,
       ),
-    ).toEqual(["L01041II", "LC1087II"]);
+    ).toEqual([
+      "L01041II",
+      "LC1087II",
+      "DR0551II",
+      "DR0560II",
+      "DB0195II",
+    ]);
     expect(airLeafRecessedAccessories(sli4, "wall", "rasomuro")).toEqual([]);
     expect(
       airLeafRecessedAccessories(sli4, "ceiling", "traditional").map(
         (a) => a.code,
       ),
-    ).toEqual(["L01065II", "LC0765II"]);
+    ).toEqual([
+      "L01065II",
+      "LC0765II",
+      "DR0551II",
+      "DR0560II",
+      "DB0195II",
+    ]);
     const rsi = fanCoilCatalog.products.find(
       (p) => p.family === "AirLeaf RSI",
     )!;

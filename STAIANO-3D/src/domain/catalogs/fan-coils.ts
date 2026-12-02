@@ -331,6 +331,7 @@ export function airLeafRecessedAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",
   panelType: FanCoilPanelType | null,
+  options: { telescopicDuct?: boolean } = {},
 ) {
   if (
     !["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(product.family) ||
@@ -342,6 +343,34 @@ export function airLeafRecessedAccessories(
   if (!size) return [];
   const index = size / 200 - 1;
   const slim = product.family === "AirLeaf SLSI";
+  // Posa a soffitto (listino Innova 2026, pp. 198-203): oltre a cassaforma e
+  // pannello servono le due griglie a profilo ricurvo color grigio e il raccordo
+  // di aspirazione; il canale telescopico di mandata è opzionale.
+  const ceilingKit =
+    mounting === "ceiling"
+      ? [
+          {
+            code: `DR${String(550 + index).padStart(4, "0")}II`,
+            description: `Griglia di mandata a profilo ricurvo grigia Innova ${product.model}`,
+          },
+          {
+            code: `DR${String(559 + index).padStart(4, "0")}II`,
+            description: `Griglia di aspirazione a profilo ricurvo grigia Innova ${product.model}`,
+          },
+          {
+            code: `DB${String(194 + index).padStart(4, "0")}II`,
+            description: `Raccordo aspirazione aria Innova ${product.model}`,
+          },
+          ...(options.telescopicDuct
+            ? [
+                {
+                  code: `DB${String(160 + index).padStart(4, "0")}II`,
+                  description: `Canale telescopico di mandata aria Innova ${product.model} (opzionale)`,
+                },
+              ]
+            : []),
+        ]
+      : [];
   if (panelType === "rasomuro") {
     if (product.pipes !== "2") return [];
     return [
@@ -353,6 +382,7 @@ export function airLeafRecessedAccessories(
         code: `LC${String((slim ? 1095 : mounting === "wall" ? 1081 : 1086) + index).padStart(4, "0")}II`,
         description: `Pannello estetico RASOMURO Innova AirLeaf ${product.family.replace("AirLeaf ", "")} ${mounting === "wall" ? "verticale" : "orizzontale"}`,
       },
+      ...ceilingKit,
     ];
   }
   return [
@@ -376,6 +406,7 @@ export function airLeafRecessedAccessories(
             : `LC${String(764 + index).padStart(4, "0")}II`,
       description: `Pannello estetico tradizionale Innova ${product.family} ${mounting === "wall" ? "parete" : "soffitto"}`,
     },
+    ...ceilingKit,
   ];
 }
 
@@ -485,13 +516,20 @@ function bi2NakedAccessories(
 export function fanCoilInstallationAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",
-  panelType: FanCoilPanelType | null,
-  coverType: FanCoilCoverType | null = null,
-) {
-  const cover = fanCoilCoverAccessory(product, coverType);
-  return [
-    ...airLeafRecessedAccessories(product, mounting, panelType),
-    ...bi2NakedAccessories(product, panelType),
-    ...(cover ? [cover] : []),
-  ];
-}
+    panelType: FanCoilPanelType | null,
+    coverType: FanCoilCoverType | null = null,
+    options: {
+      /**
+       * Canale telescopico di mandata: nella posa a soffitto il listino lo dà
+       * opzionale, quindi si aggiunge solo se l'operatore lo chiede.
+       */
+      telescopicDuct?: boolean;
+    } = {},
+  ) {
+    const cover = fanCoilCoverAccessory(product, coverType);
+    return [
+      ...airLeafRecessedAccessories(product, mounting, panelType, options),
+      ...bi2NakedAccessories(product, panelType),
+      ...(cover ? [cover] : []),
+    ];
+  }

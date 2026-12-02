@@ -50,6 +50,8 @@ export function applyFanCoil(
     controllerId?: string | null;
     panelType?: FanCoilPlacement["panelType"];
     coverType?: FanCoilPlacement["coverType"];
+    /** Canale telescopico di mandata: opzione della posa a soffitto. */
+    telescopicDuct?: boolean;
     installationId?: string;
     /** Unità sostituita: il nuovo modello occupa il suo posto e cresce verso l'interno. */
     replacing?: FanCoilPlacement;
@@ -122,6 +124,7 @@ export function applyFanCoil(
       controllerBoard: null,
       panelType,
       coverType,
+      telescopicDuct: options.telescopicDuct || undefined,
       // undefined esplicito: sovrascrive il flag dell'unità sostituita.
       sizePending: options.sizePending || undefined,
     },
@@ -146,7 +149,7 @@ export function updateFanCoil(
     FanCoilPose &
       Pick<
         FanCoilPlacement,
-        "controllerId" | "panelType" | "coverType" | "locked"
+        "controllerId" | "panelType" | "coverType" | "locked" | "telescopicDuct"
       >
   >,
 ): Project {
