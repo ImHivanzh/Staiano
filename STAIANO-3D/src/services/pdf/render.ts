@@ -672,16 +672,6 @@ export async function renderDossierPdf(
         1.1,
       );
       txt(`Planimetria - ${floor.name}`, 56, 780, 20, bold, navy);
-      txt(
-        isSummary
-          ? `Quota piano ${n(floor.elevationM)} m; superfici nette e codici apparecchi`
-          : `Quota piano ${n(floor.elevationM)} m; scala ${floor.scaleVerified ? "verificata" : "NON VERIFICATA"}; superfici stanza al netto`,
-        56,
-        760,
-        8.5,
-        font,
-        muted,
-      );
       const walls = p.walls.filter((w) => w.floorId === floor.id),
         rooms = p.rooms.filter((r) => r.floorId === floor.id);
       const points = [
@@ -699,15 +689,40 @@ export async function renderDossierPdf(
         maxX = Math.max(...points.map((v) => v.x)),
         minY = Math.min(...points.map((v) => v.y)),
         maxY = Math.max(...points.map((v) => v.y));
-      const box = { x: 48, y: 138, w: 1094.55, h: 588 },
+      const box = { x: 48, y: 138, w: 1094.55, h: 610 },
+        spanX = Math.max(maxX - minX + 1, 1),
+        spanY = Math.max(maxY - minY + 1, 1),
+        // Edificio più alto che largo su un foglio orizzontale: la pianta gira
+        // di 90° e sfrutta la larghezza del foglio, con una scala più grande.
+        turned =
+          Math.min(box.w / spanY, box.h / spanX) >
+          Math.min(box.w / spanX, box.h / spanY),
         ratio = Math.min(
-          box.w / Math.max(maxX - minX + 1, 1),
-          box.h / Math.max(maxY - minY + 1, 1),
+          box.w / (turned ? spanY : spanX),
+          box.h / (turned ? spanX : spanY),
         );
-      const px = (v: Point) => ({
-        x: box.x + box.w / 2 + (v.x - (minX + maxX) / 2) * ratio,
-        y: box.y + box.h / 2 - (v.y - (minY + maxY) / 2) * ratio,
-      });
+      const px = (v: Point) =>
+        turned
+          ? {
+              x: box.x + box.w / 2 + (v.y - (minY + maxY) / 2) * ratio,
+              y: box.y + box.h / 2 - (v.x - (minX + maxX) / 2) * ratio,
+            }
+          : {
+              x: box.x + box.w / 2 + (v.x - (minX + maxX) / 2) * ratio,
+              y: box.y + box.h / 2 - (v.y - (minY + maxY) / 2) * ratio,
+            };
+      txt(
+        `${
+          isSummary
+            ? `Quota piano ${n(floor.elevationM)} m; superfici nette e codici apparecchi`
+            : `Quota piano ${n(floor.elevationM)} m; scala ${floor.scaleVerified ? "verificata" : "NON VERIFICATA"}; superfici stanza al netto`
+        }${turned ? " · pianta ruotata di 90° per usare il foglio" : ""}`,
+        56,
+        760,
+        8.5,
+        font,
+        muted,
+      );
       const polygon = (
         vertices: Point[],
         color: ReturnType<typeof rgb>,
