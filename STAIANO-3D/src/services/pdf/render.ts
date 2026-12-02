@@ -1,6 +1,7 @@
 import {
   PDFDocument,
   StandardFonts,
+  degrees,
   rgb as pdfRgb,
   type PDFPage,
   type PDFFont,
@@ -43,6 +44,7 @@ import {
 } from "@/domain/catalogs/heat-pumps";
 import { wattsToBtuh } from "@/domain/thermal/calculate";
 import { roomLabelPointAvoiding } from "@/domain/geometry/room-label";
+import { pointInPolygon } from "@/domain/geometry/primitives";
 
 export type DossierRenderOptions = {
   variant?: "complete" | "summary";
@@ -723,21 +725,16 @@ export async function renderDossierPdf(
           borderWidth: 0.8,
         });
       };
-      rooms.forEach((r) => {
-        const tint = roomTonePalette(p.rooms).get(r.id)?.soft;
+      // Un solo tono chiaro per tutti gli ambienti: i colori per stanza
+      // rendevano il disegno un mosaico e rubavano contrasto a muri e percorsi.
+      rooms.forEach((r) =>
         polygon(
           r.polygon,
           !isSummary && r.geometryStatus === "unresolved"
             ? rgb(1, 0.9, 0.75)
-            : tint
-              ? rgb(
-                  parseInt(tint.slice(1, 3), 16) / 255,
-                  parseInt(tint.slice(3, 5), 16) / 255,
-                  parseInt(tint.slice(5, 7), 16) / 255,
-                )
-              : pale,
-        );
-      });
+            : pale,
+        ),
+      );
       walls.forEach((w) => {
         const a = px(w.start),
           b = px(w.end);
@@ -781,20 +778,35 @@ export async function renderDossierPdf(
         )
           continue;
         const route = ductRoute(p, duct);
+        // Percorso con bordo bianco: la linea resta leggibile sopra muri e
+        // riempimenti, come nei disegni impiantistici.
+        for (let i = 1; i < route.length; i++) {
+          page.drawLine({
+            start: px(route[i - 1]),
+            end: px(route[i]),
+            color: white,
+            thickness: 3,
+          });
+        }
         for (let i = 1; i < route.length; i++)
           page.drawLine({
             start: px(route[i - 1]),
             end: px(route[i]),
             color: cyan,
-            thickness: 1,
-            dashArray: duct.decisionOrigin === "suggested" ? [4, 2] : undefined,
+            thickness: 1.3,
+            dashArray: duct.decisionOrigin === "suggested" ? [5, 3] : undefined,
           });
       }
+      // `label` = apparecchio che si cerca in pianta (macchina, ventilconvettore,
+      // radiatore): bocchette e plenum restano simboli, i loro codici sono nelle
+      // tabelle. Prima ogni simbolo aveva targhetta e richiamo: quaranta etichette
+      // rendevano il disegno illeggibile.
       const devices = [
-        ...p.radiators.map((d) => ({ ...d, tint: blue })),
+        ...p.radiators.map((d) => ({ ...d, tint: blue, label: true })),
         ...p.airTerminals.map((d) => ({
           ...d,
           tint: d.use === "supply" ? cyan : green,
+          label: false,
         })),
         ...p.hvacSystems.flatMap((s) =>
           s.fanCoilId
@@ -802,18 +814,30 @@ export async function renderDossierPdf(
             : s.indoorUnits.map((d) => ({
                 ...d,
                 tint: rgb(0.55, 0.32, 0.68),
+                label: true,
               })),
         ),
-        ...p.plenums.map((d) => ({ ...d, tint: rgb(0.3, 0.65, 0.72) })),
+        ...p.plenums.map((d) => ({
+          ...d,
+          tint: rgb(0.3, 0.65, 0.72),
+          outline: true,
+          label: false,
+        })),
         ...(p.fanCoils ?? []).map((d) => ({
           ...d,
           tint: rgb(0.79, 0.45, 0.18),
+          label: true,
         })),
         ...(p.hydronicSystems ?? []).map((system) => ({
           ...system.outdoorUnit,
           tint: rgb(0.45, 0.57, 0.3),
+          label: true,
         })),
-        ...(p.pillars ?? []).map((d) => ({ ...d, tint: rgb(0.5, 0.53, 0.53) })),
+        ...(p.pillars ?? []).map((d) => ({
+          ...d,
+          tint: rgb(0.5, 0.53, 0.53),
+          label: false,
+        })),
       ].filter((d) => d.floorId === floor.id);
       const labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
       const deviceLabels: (() => void)[] = [];
@@ -823,7 +847,11 @@ export async function renderDossierPdf(
       type LabelBox = { x: number; y: number; w: number; h: number };
       const roomLabels: {
         block: LabelBox;
-        lines: { text: string; size: number; bold: boolean }[];
+        code: string;
+        name: string;
+        area: string;
+        rotate: boolean;
+        leader?: { from: Point; to: Point };
       }[] = [];
       // Apparecchi come ostacoli, in metri: il blocco non nasce sopra un simbolo.
       const obstacles = devices.map((d) => ({
@@ -847,59 +875,107 @@ export async function renderDossierPdf(
               Math.max(...rr.map((v) => v.y)) -
               Math.min(...rr.map((v) => v.y)),
           };
-        const areaLine =
+        const name = (r.name || "Senza nome").trim() || "Senza nome";
+        const area =
           r.geometryStatus === "unresolved"
             ? isSummary
-              ? "—"
+              ? ""
               : "DA RICHIUDERE"
-            : `${n(r.netAreaM2)} m² / ${n(r.designLoadW / 1000, 3)} kW`;
-        const lines = [
-          { text: code, size: 11, bold: true },
-          ...wrap(r.name || "Senza nome", 180, 10, bold).map((text) => ({
-            text,
-            size: 10,
-            bold: true,
-          })),
-          ...(roomBox.w > 100 && roomBox.h > 66
-            ? [{ text: areaLine, size: 8.8, bold: false }]
-            : []),
-        ];
-        const w =
-            Math.max(
-              ...lines.map((line) =>
-                (line.bold ? bold : font).widthOfTextAtSize(
-                  safe(line.text),
-                  line.size,
-                ),
-              ),
-            ) + 8,
-          h = 5 + lines.reduce((sum, line, i) => sum + (i ? 12.6 : 15), 0);
-        const point = roomLabelPointAvoiding(
+            : roomBox.w > 96 && roomBox.h > 58
+              ? `${n(r.netAreaM2)} m² · ${n(r.designLoadW / 1000, 3)} kW`
+              : "";
+        const nameW = bold.widthOfTextAtSize(safe(name), 9.6);
+        const codeW = font.widthOfTextAtSize(code, 7.2);
+        const w = Math.max(
+          nameW + codeW + 5,
+          area ? font.widthOfTextAtSize(area, 7.8) : 0,
+        );
+        const h = area ? 20 : 11;
+        // Il punto si giudica sul poligono, non sul rettangolo che lo contiene:
+        // un corridoio a L ha una bbox larga ma la striscia dove passa il testo
+        // è stretta. Se il blocco orizzontale esce dal contorno si prova ruotato
+        // di 90° (corridoi e bagni); in ultima istanza resta orizzontale.
+        const insideAt = (p: Point, halfX: number, halfY: number) =>
+          [
+            [p.x - halfX, p.y - halfY],
+            [p.x + halfX, p.y - halfY],
+            [p.x - halfX, p.y + halfY],
+            [p.x + halfX, p.y + halfY],
+          ].every(([x, y]) => pointInPolygon({ x, y }, r.polygon));
+        const halfW = w / 2 / ratio,
+          halfH = h / 2 / ratio;
+        const flat = roomLabelPointAvoiding(
           r.polygon,
           obstacles,
-          w / 2 / ratio,
-          h / 2 / ratio,
+          halfW,
+          halfH,
         );
+        const flatFits = insideAt(flat, halfW, halfH);
+        const turned = flatFits
+          ? flat
+          : roomLabelPointAvoiding(r.polygon, obstacles, halfH, halfW);
+        const rotate = !flatFits && insideAt(turned, halfH, halfW);
+        const point = rotate ? turned : flat;
         obstacles.push({
           x: point.x,
           y: point.y,
           radius: Math.max(w, h) / 2 / ratio,
         });
-        const at = px(point),
-          block: LabelBox = {
-            x: Math.min(
-              Math.max(at.x - w / 2, box.x + 3),
-              box.x + box.w - w - 3,
-            ),
-            y: Math.min(
-              Math.max(at.y - h / 2, box.y + 3),
-              box.y + box.h - h - 3,
-            ),
-            w,
-            h,
+        const at = px(point);
+        let block: LabelBox = rotate
+          ? { x: at.x - h / 2, y: at.y - w / 2, w: h, h: w }
+          : {
+              x: Math.min(
+                Math.max(at.x - w / 2, box.x + 3),
+                box.x + box.w - w - 3,
+              ),
+              y: Math.min(
+                Math.max(at.y - h / 2, box.y + 3),
+                box.y + box.h - h - 3,
+              ),
+              w,
+              h,
+            };
+        // Nemmeno ruotato ci sta (locale di un metro): targhetta accanto al
+        // contorno con un richiamo sottile, invece di coprire il muro.
+        let leader: { from: Point; to: Point } | undefined;
+        if (!rotate && !flatFits) {
+          const roomPx = {
+            x: Math.min(...rr.map((v) => v.x)),
+            y: Math.min(...rr.map((v) => v.y)),
           };
+          for (const candidate of [
+            { x: roomPx.x + roomBox.w + 6, y: at.y - h / 2, w, h },
+            { x: roomPx.x - w - 6, y: at.y - h / 2, w, h },
+            { x: at.x - w / 2, y: roomPx.y - h - 6, w, h },
+            { x: at.x - w / 2, y: roomPx.y + roomBox.h + 6, w, h },
+          ])
+            if (
+              candidate.x >= box.x + 2 &&
+              candidate.x + w <= box.x + box.w - 2 &&
+              candidate.y >= box.y + 2 &&
+              candidate.y + h <= box.y + box.h - 2 &&
+              !labelBoxes.some(
+                (b) =>
+                  candidate.x < b.x + b.w &&
+                  candidate.x + w > b.x &&
+                  candidate.y < b.y + b.h &&
+                  candidate.y + h > b.y,
+              )
+            ) {
+              block = candidate;
+              leader = {
+                from: { x: at.x, y: at.y },
+                to: {
+                  x: Math.min(Math.max(at.x, candidate.x), candidate.x + w),
+                  y: Math.min(Math.max(at.y, candidate.y), candidate.y + h),
+                },
+              };
+              break;
+            }
+        }
         labelBoxes.push(block);
-        roomLabels.push({ block, lines });
+        roomLabels.push({ block, code, name, area, rotate, leader });
       }
       devices.forEach((d) => {
         const halfW = d.widthMm / 2000,
@@ -937,7 +1013,7 @@ export async function renderDossierPdf(
             x: center.x,
             y: center.y,
             size: halfW * ratio,
-            color: d.tint,
+            color: "outline" in d && d.outline ? white : d.tint,
             borderColor: d.tint,
             borderWidth: 0.8,
           });
@@ -952,9 +1028,10 @@ export async function renderDossierPdf(
               x: d.position.x + u * c - v * s,
               y: d.position.y + u * s + v * c,
             })),
-            d.tint,
+            "outline" in d && d.outline ? white : d.tint,
             d.tint,
           );
+        if (!d.label) return;
         const at = px(d.position),
           code = data.codes.get(d.id)!,
           tw = bold.widthOfTextAtSize(code, 8) + 8;
@@ -1007,35 +1084,41 @@ export async function renderDossierPdf(
       });
       deviceLabels.forEach((draw) => draw());
       const scale = (1000 * 72) / 25.4 / ratio;
-      // Targhette dei locali sopra apparecchi e percorsi: fondo bianco appena
-      // trasparente, filo sottile, testo centrato.
-      for (const { block, lines } of roomLabels) {
+      // Nomi dei locali: codice piccolo + nome, superficie sotto. Il fondo
+      // bianco copre solo il testo: niente targhette con bordo, ma il muro
+      // sotto l'etichetta non attraversa le lettere.
+      for (const { block, code, name, area, rotate, leader } of roomLabels) {
+        if (leader)
+          page.drawLine({
+            start: leader.from,
+            end: leader.to,
+            color: muted,
+            thickness: 0.4,
+            dashArray: [2, 2],
+          });
         page.drawRectangle({
-          x: block.x,
-          y: block.y,
-          width: block.w,
-          height: block.h,
+          x: block.x - 2,
+          y: block.y - 2,
+          width: block.w + 4,
+          height: block.h + 3,
           color: white,
-          borderColor: lineStrong,
-          borderWidth: 0.5,
-          opacity: 0.92,
+          opacity: 0.88,
         });
-        let baseline = block.y + block.h - 12;
-        for (const line of lines) {
-          const width = (line.bold ? bold : font).widthOfTextAtSize(
-            safe(line.text),
-            line.size,
-          );
-          txt(
-            line.text,
-            block.x + (block.w - width) / 2,
-            baseline,
-            line.size,
-            line.bold ? bold : font,
-            line.text === lines[0].text ? navy : blue,
-          );
-          baseline -= line.size === 11 ? 14.4 : 12.6;
+        if (rotate) {
+          page.drawText(`${code}  ${name}`, {
+            x: block.x + block.w / 2 + 3.4,
+            y: block.y + 2,
+            size: 9.2,
+            font: bold,
+            color: navy,
+            rotate: degrees(90),
+          });
+          continue;
         }
+        const codeW = font.widthOfTextAtSize(code, 7.2);
+        txt(code, block.x, block.y + (area ? 9 : 2), 7.2, font, faint);
+        txt(name, block.x + codeW + 5, block.y + (area ? 8 : 1), 9.6, bold, navy);
+        if (area) txt(area, block.x, block.y + 1, 7.8, font, muted);
       }
       txt(
         `Scala grafica 1:${n(scale, 1)} su A3 - stampa al 100%`,
@@ -1078,14 +1161,17 @@ export async function renderDossierPdf(
             y: ly,
             width: 7,
             height: 7,
-            color: tint,
+            // Il plenum è un corpo vuoto in pianta: lo stesso simbolo in legenda.
+            color: label === "Plenum" ? white : tint,
+            borderColor: label === "Plenum" ? tint : undefined,
+            borderWidth: label === "Plenum" ? 0.9 : 0,
           });
         txt(label, lx + 24, ly, 7.8, font, ink);
       });
       txt(
         isSummary
           ? "Contorni degli ambienti, muri e apparecchi del progetto. Misure nelle tabelle."
-          : "Codici nelle tabelle e misure delle stanze nella sezione dedicata. Grigio: contorni netti; arancione: geometria precedente da richiudere; nero: muri.",
+          : "Numeri di bocchette e plenum nelle tabelle per ambiente. Grigio: contorni netti; arancione: geometria da richiudere; nero: muri.",
         420,
         62,
         7.5,
