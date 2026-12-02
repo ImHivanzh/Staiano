@@ -20,6 +20,8 @@ import {
   BezierCurve,
   Ruler,
   Square,
+  Rectangle,
+  FrameCorners,
   Trash,
   Copy,
   FloppyDisk,
@@ -161,8 +163,8 @@ const tools: {
 }[] = [
   { id: "select", label: "Seleziona", shortcut: "Spazio", icon: Cursor },
   { id: "wall", label: "Disegna muro", shortcut: "L", icon: LineSegment },
-  { id: "beam", label: "Disegna trave", shortcut: "G", icon: Columns },
   { id: "wall-curve", label: "Muro curvo", shortcut: "U", icon: BezierCurve },
+  { id: "beam", label: "Disegna trave", shortcut: "G", icon: Rectangle },
   { id: "measure", label: "Misura", shortcut: "T", icon: Ruler },
   { id: "pan", label: "Sposta vista", shortcut: "H", icon: Hand },
 ];
@@ -1253,6 +1255,95 @@ export function Configurator() {
   const ActiveDrawingIcon =
     tools.find((tool) => tool.id === s.tool && tool.id !== "select")?.icon ??
     PencilSimple;
+  const visibleTools = rooms.length
+    ? tools.filter((tool) => tool.id !== "select")
+    : tools;
+  const toolButton = (t: (typeof tools)[number]) => (
+    <button
+      type="button"
+      key={t.id}
+      className="bottone"
+      title={`${t.label} (${t.shortcut})`}
+      aria-label={t.label}
+      aria-keyshortcuts={t.id === "select" ? "Space" : t.shortcut}
+      aria-pressed={
+        t.id === "wall"
+          ? s.tool === "wall" && s.drawKind === "wall"
+          : s.tool === t.id
+      }
+      onClick={(event) => {
+        s.setTool(t.id);
+        if (t.id === "wall") s.setDrawKind("wall");
+        closeMenu(event);
+      }}
+    >
+      <t.icon size={18} aria-hidden="true" />
+      <span>{t.id === "wall" ? "Muro dritto" : t.label}</span>
+      <kbd>{t.shortcut}</kbd>
+    </button>
+  );
+  // Banco da disegno: puntatore, poi i corpi che si tracciano, poi rilievo e
+  // vista. Creare una stanza è un comando a sé, in fondo alla barra.
+  const drawingPalette = (
+    <>
+      {visibleTools.filter((tool) => tool.id === "select").map(toolButton)}
+      {!rooms.length && (
+        <span className="divisore-strumenti" aria-hidden="true" />
+      )}
+      {visibleTools
+        .filter((tool) => ["wall", "wall-curve", "beam"].includes(tool.id))
+        .map(toolButton)}
+      <button
+        type="button"
+        className="bottone"
+        aria-label="Falsa trave"
+        title="Disegna una falsa trave cava in cartongesso"
+        aria-pressed={s.tool === "wall" && s.drawKind === "beamCasing"}
+        onClick={(event) => {
+          s.setDrawKind("beamCasing");
+          s.setTool("wall");
+          closeMenu(event);
+        }}
+      >
+        <FrameCorners size={18} aria-hidden="true" />
+        <span>Falsa trave</span>
+      </button>
+      <button
+        type="button"
+        className="bottone"
+        aria-label="Falso pilastro"
+        title="Disegna un finto pilastro cavo in cartongesso"
+        aria-pressed={s.tool === "wall" && s.drawKind === "drywall"}
+        onClick={(event) => {
+          s.setDrawKind("drywall");
+          s.setTool("wall");
+          closeMenu(event);
+        }}
+      >
+        <Columns size={18} aria-hidden="true" />
+        <span>Falso pilastro</span>
+      </button>
+      <span className="divisore-strumenti" aria-hidden="true" />
+      {visibleTools
+        .filter((tool) => ["measure", "pan"].includes(tool.id))
+        .map(toolButton)}
+      <button
+        type="button"
+        className="bottone strumento-stanza"
+        aria-label="Stanza rettangolare"
+        title="Stanza rettangolare (R)"
+        aria-keyshortcuts="R"
+        onClick={(event) => {
+          closeMenu(event);
+          setRectangleOpen(true);
+        }}
+      >
+        <Square size={18} aria-hidden="true" />
+        <span>Stanza rettangolare</span>
+        <kbd>R</kbd>
+      </button>
+    </>
+  );
   const drawingTools = (
     <details className="menu-progetto" name="workspace-menus">
       <summary
@@ -1267,92 +1358,7 @@ export function Configurator() {
       >
         <ActiveDrawingIcon size={20} aria-hidden="true" />
       </summary>
-      <div className="strumenti-disegno">
-        {(rooms.length
-          ? tools.filter((tool) => tool.id !== "select")
-          : tools
-        ).map((t) => (
-          <button
-            type="button"
-            key={t.id}
-            className={`bottone piccolo ${s.tool === t.id ? "chiara" : "tenue"}`}
-            title={`${t.label} (${t.shortcut})`}
-            aria-label={t.label}
-            aria-keyshortcuts={t.id === "select" ? "Space" : t.shortcut}
-            aria-pressed={
-              t.id === "wall"
-                ? s.tool === "wall" && s.drawKind === "wall"
-                : s.tool === t.id
-            }
-            onClick={(event) => {
-              s.setTool(t.id);
-              if (t.id === "wall") s.setDrawKind("wall");
-              const menu = event.currentTarget.closest("details");
-              if (menu) {
-                menu.open = false;
-                menu.querySelector("summary")?.focus();
-              }
-            }}
-          >
-            <t.icon aria-hidden="true" />
-            <span>{t.id === "wall" ? "Muro dritto" : t.label}</span>
-            <kbd>{t.shortcut}</kbd>
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`bottone piccolo ${s.tool === "wall" && s.drawKind === "beamCasing" ? "chiara" : "tenue"}`}
-          aria-label="Falsa trave"
-          title="Disegna una falsa trave cava in cartongesso"
-          aria-pressed={s.tool === "wall" && s.drawKind === "beamCasing"}
-          onClick={(event) => {
-            s.setDrawKind("beamCasing");
-            s.setTool("wall");
-            const menu = event.currentTarget.closest("details");
-            if (menu) {
-              menu.open = false;
-              menu.querySelector("summary")?.focus();
-            }
-          }}
-        >
-          <Columns aria-hidden="true" />
-          <span>Falsa trave</span>
-        </button>
-        <button
-          type="button"
-          className={`bottone piccolo ${s.tool === "wall" && s.drawKind === "drywall" ? "chiara" : "tenue"}`}
-          aria-label="Falso pilastro"
-          title="Disegna un finto pilastro cavo in cartongesso"
-          aria-pressed={s.tool === "wall" && s.drawKind === "drywall"}
-          onClick={(event) => {
-            s.setDrawKind("drywall");
-            s.setTool("wall");
-            const menu = event.currentTarget.closest("details");
-            if (menu) {
-              menu.open = false;
-              menu.querySelector("summary")?.focus();
-            }
-          }}
-        >
-          <Columns aria-hidden="true" />
-          <span>Falso pilastro</span>
-        </button>
-        <button
-          type="button"
-          className="bottone piccolo strumento-stanza"
-          aria-label="Stanza rettangolare"
-          title="Stanza rettangolare (R)"
-          aria-keyshortcuts="R"
-          onClick={(event) => {
-            const menu = event.currentTarget.closest("details");
-            if (menu) menu.open = false;
-            setRectangleOpen(true);
-          }}
-        >
-          <Square aria-hidden="true" />
-          Stanza rettangolare <kbd>R</kbd>
-        </button>
-      </div>
+      <div className="strumenti-disegno">{drawingPalette}</div>
     </details>
   );
   // Pianta con strumenti di posa (vista 2D).
@@ -2070,6 +2076,7 @@ export function Configurator() {
           <ProjectSettings
             project={p}
             takenCodes={projects.map((project) => project.code)}
+            onBack={() => setPage("editor")}
           />
         ) : page === "users" && identity?.role === "admin" ? (
           <AdminUsers username={identity.username} />
@@ -2478,7 +2485,15 @@ export function Configurator() {
             className={`configuratore ${showInspector ? "" : "inspector-chiuso"} ${s.view === "3d" ? "modo-3d" : ""}`}
           >
             {s.view !== "3d" && !s.installationPlanId && rooms.length === 0 && (
-              <div className="barra-strumenti">{drawingTools}</div>
+              <div className="barra-strumenti">
+                <div
+                  className="strumenti-disegno"
+                  role="group"
+                  aria-label="Strumenti di disegno"
+                >
+                  {drawingPalette}
+                </div>
+              </div>
             )}
             {!s.installationPlanId && (
               <div className="barra-vista">
