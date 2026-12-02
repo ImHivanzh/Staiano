@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Operatori di Termoidraulica Staiano che progettano impianti HVAC. Priorità confermata: progettazione quotidiana 2D/3D, più spazio per il modello e comandi chiari.
+Operatori di Staiano Point che progettano impianti HVAC. Priorità confermata: progettazione quotidiana 2D/3D, più spazio per il modello e comandi chiari.
 Il programma viene usato su PC, solitamente a 1920×1080, e su iPad. Le verifiche dell’interfaccia si concentrano su questi dispositivi; gli smartphone sono fuori dallo scope richiesto.
 
 ## Product Purpose

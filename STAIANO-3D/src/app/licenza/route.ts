@@ -157,9 +157,9 @@ button:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
 </style></head>
 <body><main>
 <section class="identity" aria-label="Staiano HVAC">
-  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Staiano HVAC<small>Termoidraulica Staiano</small></span></div>
+  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Staiano HVAC<small>Staiano Point</small></span></div>
   <div class="identity-copy"><h2>Licenza collegata alla postazione.</h2><p>Il configuratore verifica la licenza con il server remoto e resta attivo solo sulla macchina autorizzata.</p></div>
-  <p class="local-note">Assistenza: Termoidraulica Staiano.</p>
+  <p class="local-note">Assistenza: Staiano Point.</p>
 </section>
 <section class="entry" aria-labelledby="license-title">
   <h1 id="license-title">${updateRequired ? "Aggiorna Staiano HVAC" : status.ok ? "Licenza" : "Attivazione licenza"}</h1>

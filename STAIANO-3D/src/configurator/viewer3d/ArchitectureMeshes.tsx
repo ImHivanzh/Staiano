@@ -27,6 +27,7 @@ import { drywallGeometries } from "@/domain/geometry/drywall";
 import { drywallSides } from "@/domain/geometry/drywall-sides";
 import { doorThresholdGeometry } from "./door-threshold-geometry";
 import { XRAY_TAG } from "./xray";
+import { PATH_FLOOR } from "@/services/render3d/path-scene";
 
 export type ArchitectureMeshesProps = {
   walls: readonly Wall[];
@@ -155,6 +156,7 @@ function RoomFloor({
         position={[0, -0.057, 0]}
         castShadow
         receiveShadow
+        userData={{ [PATH_FLOOR]: true }}
         onClick={(e) => {
           e.stopPropagation();
           onSelect({ kind: "room", id: room.id });

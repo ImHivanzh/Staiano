@@ -46,6 +46,7 @@ import { terminalFaceDetail } from "./terminal-detail";
 import { Html, Line, MeshReflectorMaterial } from "@react-three/drei";
 import { pendingConnections } from "@/domain/ducted/plan-connections";
 import { XRAY_TAG } from "./xray";
+import { NO_PATH_SHADOW } from "@/services/render3d/path-scene";
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const rounded = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
@@ -727,7 +728,10 @@ export function DeviceMeshes({
     onSelect({ kind: "device", id });
   };
   return (
-    <group dispose={null} userData={{ [XRAY_TAG]: "system" }}>
+    <group
+      dispose={null}
+      userData={{ [XRAY_TAG]: "system", [NO_PATH_SHADOW]: true }}
+    >
       <SystemMeshes
         project={project}
         activeFloorId={activeFloorId}

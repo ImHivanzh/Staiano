@@ -60,6 +60,7 @@ import { SceneLighting } from "./SceneLighting";
 import { SceneEffects } from "./SceneEffects";
 import { XrayController } from "./XrayController";
 import { PhotoMode } from "./PhotoMode";
+import { brandPhoto } from "./photo-brand";
 import { NavigationHint, CompassProbe } from "./NavigationHint";
 import { viewerMode, type ViewerMode } from "./navigation-help";
 import {
@@ -1180,15 +1181,22 @@ export default function Viewer3D({
     setPhotoComplete(false);
     useCustomerView.setState({ photo: false });
   }, []);
-  /** Il PNG arriva già dal canvas WebGL: basta un download, nessun encode extra. */
+  /** PNG del canvas dentro la cornice del marchio; senza cornice resta il raw. */
   const savePhoto = useCallback((dataUrl: string) => {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const link = document.createElement("a");
-    link.download = `staiano-render-${stamp}.png`;
-    link.href = dataUrl;
-    document.body.append(link);
-    link.click();
-    link.remove();
+    const download = (href: string) => {
+      const link = document.createElement("a");
+      link.download = `staiano-render-${stamp}.png`;
+      link.href = href;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    };
+    void brandPhoto(dataUrl).then(
+      // Canvas troppo grande: toDataURL restituisce "data:," e il file sarebbe vuoto.
+      (png) => download(png.startsWith("data:image/png") ? png : dataUrl),
+      () => download(dataUrl),
+    );
   }, []);
   const photoRef = useRef(togglePhoto);
   photoRef.current = togglePhoto;
@@ -2041,7 +2049,7 @@ export default function Viewer3D({
           )}
           {!readOnly && presentation && p && (
             <div className={styles.clientHeader}>
-              <span>TERMOIDRAULICA STAIANO / PROGETTAZIONE 3D</span>
+              <span>STAIANO POINT / PROGETTAZIONE 3D</span>
               <h2>{p.name}</h2>
               <p>
                 {channelView

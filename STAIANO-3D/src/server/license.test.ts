@@ -44,7 +44,7 @@ function payload(overrides: Partial<LicenseTokenPayload> = {}) {
   return {
     v: 1,
     licenseId: "lic_test",
-    customer: "Termoidraulica Staiano",
+    customer: "Staiano Point",
     plan: "standard",
     seats: 1,
     machineId,
@@ -107,7 +107,7 @@ async function writeToken(
       machineId,
       token,
       serverUrl: "https://license.example.workers.dev",
-      customer: "Termoidraulica Staiano",
+      customer: "Staiano Point",
       plan: "standard",
       activatedAt: Date.now() - 86_400_000,
       lastVerifiedAt: options.lastVerifiedAt ?? Date.now(),
@@ -219,7 +219,7 @@ describe("stato della licenza", () => {
     expect(status).toMatchObject({
       ok: true,
       state: "active",
-      customer: "Termoidraulica Staiano",
+      customer: "Staiano Point",
       licenseId: "lic_test",
     });
   });

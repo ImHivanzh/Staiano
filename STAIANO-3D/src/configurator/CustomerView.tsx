@@ -171,7 +171,7 @@ export function CustomerView() {
         <header className={styles.socialBar}>
           <Image
             src="/logo.svg"
-            alt="Termoidraulica Staiano"
+            alt="Staiano Point"
             width={150}
             height={52}
             priority
@@ -180,12 +180,7 @@ export function CustomerView() {
         </header>
       )}
       <header className={styles.header}>
-        <Image
-          src="/logo.svg"
-          alt="Termoidraulica Staiano"
-          width={116}
-          height={40}
-        />
+        <Image src="/logo.svg" alt="Staiano Point" width={116} height={40} />
         <div>
           <h1>{project?.name ?? "Vista cliente"}</h1>
           <p role="status">{status}</p>

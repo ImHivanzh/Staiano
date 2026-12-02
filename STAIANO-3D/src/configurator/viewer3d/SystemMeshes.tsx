@@ -41,6 +41,9 @@ import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { XRAY_TAG } from "./xray";
 
+/** Verde dell'isolamento: anche in F4 il plenum isolato resta verde. */
+const INSULATED_GREEN = "#8fbe6d";
+
 function AttachedPlenumShell({
   plenum,
   ports,
@@ -75,10 +78,10 @@ function AttachedPlenumShell({
     },
     [faces],
   );
-  // Render: lamiera zincata chiara o isolamento bianco, mai il verde di modifica.
+  // Render: lamiera zincata chiara o isolamento verde, mai il ciano di modifica.
   const bodyColor = realistic
     ? green
-      ? "#e5e5df"
+      ? INSULATED_GREEN
       : "#c6cbcc"
     : selected
       ? "#67c8de"
@@ -156,7 +159,7 @@ function TrapezoidalPlenumShell({
   );
   const bodyColor = realistic
     ? green
-      ? "#e5e5df"
+      ? INSULATED_GREEN
       : "#c6cbcc"
     : selected
       ? "#67c8de"
@@ -204,10 +207,13 @@ export function MachinePlenumShell({
   selected,
   realistic = false,
   direct = null,
+  insulated = false,
 }: {
   layout: PlenumLayout;
   selected: boolean;
   realistic?: boolean;
+  /** Corpo isolato: in F4 la lamiera lascia il posto al verde dell'isolamento. */
+  insulated?: boolean;
   /** Bocchetta applicata direttamente: apertura sul fondo o sulla faccia frontale. */
   direct?: {
     side: "bottom" | "front";
@@ -291,9 +297,15 @@ export function MachinePlenumShell({
   );
   useEffect(() => () => bottom?.dispose(), [bottom]);
   const color =
-    selected && !realistic ? "#67c8de" : realistic ? "#c6cbcc" : "#aebdc0";
-  const metalness = realistic ? 0.62 : 0.65;
-  const roughness = realistic ? 0.38 : 0.4;
+    selected && !realistic
+      ? "#67c8de"
+      : realistic
+        ? insulated
+          ? INSULATED_GREEN
+          : "#c6cbcc"
+        : "#aebdc0";
+  const metalness = !realistic ? 0.65 : insulated ? 0.05 : 0.62;
+  const roughness = !realistic ? 0.4 : insulated ? 0.82 : 0.38;
   return (
     <group position={[0, 0, layout.transitionDepthM]}>
       <mesh geometry={face} position={[0, 0, depth]} castShadow receiveShadow>
@@ -402,6 +414,7 @@ export function PlenumBody({
   labelRotation = 0,
   realistic = false,
   direct = null,
+  insulated = false,
 }: {
   layout: PlenumLayout;
   labels?: boolean;
@@ -410,6 +423,8 @@ export function PlenumBody({
   labelRotation?: number;
   /** Render F4/dossier: lamiera fotografica, selezione ignorata. */
   realistic?: boolean;
+  /** Corpo isolato: in F4 la lamiera lascia il posto al verde dell'isolamento. */
+  insulated?: boolean;
   /** Bocchetta applicata direttamente: apertura sul corpo. */
   direct?: {
     side: "bottom" | "front";
@@ -432,9 +447,11 @@ export function PlenumBody({
       {layout.transitionDepthM > 0 && (
         <mesh geometry={transition}>
           <meshStandardMaterial
-            color={realistic ? "#b9c1c3" : "#aebfc6"}
-            metalness={realistic ? 0.62 : 0.6}
-            roughness={realistic ? 0.34 : 0.32}
+            color={
+              realistic ? (insulated ? INSULATED_GREEN : "#b9c1c3") : "#aebfc6"
+            }
+            metalness={realistic ? (insulated ? 0.05 : 0.62) : 0.6}
+            roughness={realistic ? (insulated ? 0.82 : 0.34) : 0.32}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -444,6 +461,7 @@ export function PlenumBody({
         selected={selected}
         realistic={realistic}
         direct={direct}
+        insulated={insulated}
       />
       {layout.ports.map((port) => {
         return (
@@ -689,7 +707,7 @@ function PlenumMesh({
               color={
                 realistic
                   ? green
-                    ? "#e5e5df"
+                    ? INSULATED_GREEN
                     : "#c6cbcc"
                   : selected
                     ? "#67c8de"
@@ -697,8 +715,8 @@ function PlenumMesh({
                       ? "#a6c77a"
                       : "#aebbbd"
               }
-              metalness={realistic ? 0.62 : 0.65}
-              roughness={realistic ? 0.38 : 0.4}
+              metalness={realistic ? (green ? 0.05 : 0.62) : 0.65}
+              roughness={realistic ? (green ? 0.82 : 0.38) : 0.4}
               side={THREE.DoubleSide}
             />
           </mesh>
@@ -719,6 +737,7 @@ function PlenumMesh({
           labelRotation={readableRotation(-plenum.rotation)}
           realistic={realistic}
           direct={direct}
+          insulated={plenumMaterial(plenum) === "insulated"}
         />
       ) : (
         <mesh position={[0, 0, plenum.depthMm / 2000]}>

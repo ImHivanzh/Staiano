@@ -126,3 +126,13 @@ Le impostazioni progetto sono un foglio unico largo metà pagina (max(680px, 50v
 Verifiche: `tsc --noEmit` pulito; `tests/plan-settings-chrome.spec.ts` (barra a 1920 e 1024, stati premuto/hover, foglio entro metà pagina a 1920, nessuno scorrimento orizzontale a 390, ritorno all'editor) e 65 test unitari dei ventilconvettori verdi. Evidenze: `.impeccable/review/strumenti-1920.png`, `strumenti-stati-1920.png`, `strumenti-1024.png`, `impostazioni-1920.png`, `impostazioni-1024.png`, `impostazioni-390.png`.
 
 Nella stessa consegna, la taglia consigliata del ventilconvettore divide il carico dell'ambiente per gli apparecchi presenti (`shareUnits` in `sizeFanCoils`): due ventilconvettori nella stessa stanza prendono una taglia a testa anche quando il primo copre già tutto il carico, e l'etichetta dice «Taglia consigliata · 2 apparecchi». Copre `tests/fan-coil-share.spec.ts` con il flusso reale del pannello.
+
+## Render F4, plenum verdi e cornice dell'esportazione
+
+Nel render F4 i plenum isolati escono verdi (`#8fbe6d`, metallo 0.05, rugosità 0.82) invece di lamiera chiara: vale per plenum attaccati alla bocchetta, trapezoidali EDLS/EDLH, collo fino alla griglia e corpo del plenum macchina. Il plenum in ripresa resta zincato; la vista di modifica non cambia.
+
+Il pavimento della vista non mostra più l'ombra di macchine, plenum e flessibili, che stanno sopra il controsoffitto. `withPathScene(..., { cleanFloor: true })` marca `castShadow = false` sui materiali degli impianti (`NO_PATH_SHADOW` su `DeviceMeshes` e `DuctMeshes`) e rende opaco il pavimento durante la cattura (`PATH_FLOOR` su `RoomFloor`: rugosità 1, metallo 0, clearcoat 0, `envMapIntensity` 0). Il render del dossier mantiene ombre e riflesso.
+
+«Salva immagine» compone il PNG in una cornice di carta (`photo-brand.ts`): passe-partout pari su tre lati, filetto attorno alla fotografia, fascia con logo, STAIANO / POINT a sinistra e telefono 351 805 1095, expo@staianopoint.com, Via Scafati 311 · Sant'Antonio Abate (NA) a destra. Il nome del file resta `staiano-render-*.png`; se la composizione fallisce scarica il PNG del canvas.
+
+Verifiche: `tsc --noEmit` pulito; unitari `path-scene` (flag ombra e pavimento, ripristino) e `photo-brand` (proporzioni, recapiti); F4 completo sul progetto reale in 1,7 minuti con export a 1684×1050. Evidenze: `tmp/preview/f4-branded.png`, `f4-floor-crop.png`, `f4-footer-zoom.png`.

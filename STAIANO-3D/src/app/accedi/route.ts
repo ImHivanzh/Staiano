@@ -104,7 +104,7 @@ button.secondary:hover{background:#edf2f6;color:#183249}
 </style></head>
 <body><main>
 <section class="identity" aria-label="Staiano HVAC">
-  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Staiano HVAC<small>Termoidraulica Staiano</small></span></div>
+  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Staiano HVAC<small>Staiano Point</small></span></div>
   <span class="credit">made by ivanbuonocore.dev</span>
   <div class="identity-copy"><h2>Dal disegno all’impianto.</h2><p>Planimetrie 2D, vista 3D e cataloghi tecnici per configurare il tuo impianto.</p></div>
   <p class="local-note">Progetti salvati sul dispositivo.</p>

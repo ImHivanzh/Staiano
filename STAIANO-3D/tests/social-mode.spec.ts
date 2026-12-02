@@ -22,7 +22,7 @@ test("modalità social: colonna 9:16 con logo, orbita automatica e video scarica
   const box = (await main.boundingBox())!;
   expect(box.width / box.height).toBeCloseTo(9 / 16, 2);
   await expect(
-    client.getByRole("img", { name: "Termoidraulica Staiano" }),
+    client.getByRole("img", { name: "Staiano Point" }),
   ).toBeVisible();
   await expect(
     client.getByRole("navigation", { name: "Comandi presentazione" }),

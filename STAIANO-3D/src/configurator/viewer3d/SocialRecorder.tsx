@@ -24,7 +24,7 @@ const INK = "#183249";
 const GREEN = "#3aa64a";
 const BLUE = "#365aa8";
 /** Nel video compare solo il negozio: il nome del progetto è quello del cliente. */
-const SHOP_NAME = "Termoidraulica Staiano";
+const SHOP_NAME = "Staiano Point";
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 /** Schermata finale: logo, nome e invito, sopra la casa che sfuma. */
 const END_CARD_SECONDS = 3.2;

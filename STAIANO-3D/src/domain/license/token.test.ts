@@ -30,7 +30,7 @@ const otherKey = generateKeyPairSync("ed25519");
 const payload: LicenseTokenPayload = {
   v: 1,
   licenseId: "lic_test",
-  customer: "Termoidraulica Staiano",
+  customer: "Staiano Point",
   plan: "standard",
   seats: 1,
   machineId: "mch_0123456789abcdef0123456789abcdef",

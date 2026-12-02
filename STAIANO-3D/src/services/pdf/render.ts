@@ -141,7 +141,7 @@ export async function renderDossierPdf(
   doc.setTitle(
     `Dossier ${options.variant === "summary" ? "sintetico" : "tecnico"}${options.monochrome ? " - bianco e nero" : ""} - ${p.name}`,
   );
-  doc.setAuthor("Termoidraulica Staiano");
+  doc.setAuthor("Staiano Point");
   doc.setSubject("Configurazione HVAC e dimensionamento convenzionale");
   doc.setCreationDate(date);
   let page!: PDFPage,
@@ -1162,15 +1162,7 @@ export async function renderDossierPdf(
       height: 26,
       color: band,
     });
-    tracked(
-      "TERMOIDRAULICA STAIANO",
-      56,
-      height - 17,
-      6.8,
-      bold,
-      bandText,
-      1.5,
-    );
+    tracked("STAIANO POINT", 56, height - 17, 6.8, bold, bandText, 1.5);
     const bandRight = variantLabel.toUpperCase();
     tracked(
       bandRight,

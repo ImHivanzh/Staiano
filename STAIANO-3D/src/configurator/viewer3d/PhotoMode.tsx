@@ -126,7 +126,9 @@ export function PhotoMode({
             Math.min(1, Math.sqrt(TRACE_PIXELS / pixels)),
           );
           instance.renderToCanvas = false;
-          withPathScene(scene, () => instance.setScene(scene, camera));
+          withPathScene(scene, () => instance.setScene(scene, camera), {
+            cleanFloor: true,
+          });
           builtKey.current = sceneKey;
           tracer.current = instance;
           ready.current = true;
@@ -138,7 +140,9 @@ export function PhotoMode({
         });
     } else {
       if (builtKey.current !== sceneKey) {
-        withPathScene(scene, () => tracer.current?.setScene(scene, camera));
+        withPathScene(scene, () => tracer.current?.setScene(scene, camera), {
+          cleanFloor: true,
+        });
         builtKey.current = sceneKey;
       } else {
         tracer.current.updateCamera();

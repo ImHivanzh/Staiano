@@ -8,7 +8,7 @@ nella barra della vista. Spostare la nuova finestra sullo schermo TV e premere
 il modello automaticamente; la finestra cliente non salva né modifica il progetto.
 La sincronizzazione funziona fra finestre dello stesso browser e computer.
 
-Configuratore HVAC locale per Termoidraulica Staiano.
+Configuratore HVAC locale per Staiano Point.
 
 All’avvio scegli il **coefficiente termico in W/m³**, prima di disegnare o
 importare la planimetria. Il fabbisogno è il volume netto × il coefficiente

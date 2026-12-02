@@ -1617,7 +1617,7 @@ export function Configurator() {
             <p className="sottotitolo-progetto">
               {page === "editor"
                 ? "Planimetrie, ambienti e impianti"
-                : "Termoidraulica Staiano"}
+                : "Staiano Point"}
             </p>
           </div>
           <div className="azioni-testata">
