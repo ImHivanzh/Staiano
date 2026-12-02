@@ -42,7 +42,7 @@ import {
   heatPumpCapacity,
 } from "@/domain/catalogs/heat-pumps";
 import { wattsToBtuh } from "@/domain/thermal/calculate";
-import { roomLabelPoint } from "@/domain/geometry/room-label";
+import { roomLabelPointAvoiding } from "@/domain/geometry/room-label";
 
 export type DossierRenderOptions = {
   variant?: "complete" | "summary";
@@ -697,7 +697,7 @@ export async function renderDossierPdf(
         maxX = Math.max(...points.map((v) => v.x)),
         minY = Math.min(...points.map((v) => v.y)),
         maxY = Math.max(...points.map((v) => v.y));
-      const box = { x: 56, y: 155, w: 1078.55, h: 545 },
+      const box = { x: 48, y: 138, w: 1094.55, h: 588 },
         ratio = Math.min(
           box.w / Math.max(maxX - minX + 1, 1),
           box.h / Math.max(maxY - minY + 1, 1),
@@ -817,6 +817,90 @@ export async function renderDossierPdf(
       ].filter((d) => d.floorId === floor.id);
       const labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
       const deviceLabels: (() => void)[] = [];
+      // Nomi delle stanze prima dei codici apparecchio: l'ambiente si legge per
+      // primo, le sigle si spostano attorno. Il punto è quello libero più vicino
+      // al centro del locale (roomLabelPointAvoiding), non un salto fuori pianta.
+      type LabelBox = { x: number; y: number; w: number; h: number };
+      const roomLabels: {
+        block: LabelBox;
+        lines: { text: string; size: number; bold: boolean }[];
+      }[] = [];
+      // Apparecchi come ostacoli, in metri: il blocco non nasce sopra un simbolo.
+      const obstacles = devices.map((d) => ({
+        x: d.position.x,
+        y: d.position.y,
+        radius:
+          Math.max(d.widthMm, ("depthMm" in d ? (d.depthMm ?? 0) : 0), 400) /
+            2000 +
+          0.15,
+      }));
+      for (const r of [...rooms].sort((a, b) => b.netAreaM2 - a.netAreaM2)) {
+        const code = `A${p.rooms.findIndex((v) => v.id === r.id) + 1}`,
+          rr = r.polygon.map(px),
+          roomBox = {
+            x: Math.min(...rr.map((v) => v.x)),
+            y: Math.min(...rr.map((v) => v.y)),
+            w:
+              Math.max(...rr.map((v) => v.x)) -
+              Math.min(...rr.map((v) => v.x)),
+            h:
+              Math.max(...rr.map((v) => v.y)) -
+              Math.min(...rr.map((v) => v.y)),
+          };
+        const areaLine =
+          r.geometryStatus === "unresolved"
+            ? isSummary
+              ? "—"
+              : "DA RICHIUDERE"
+            : `${n(r.netAreaM2)} m² / ${n(r.designLoadW / 1000, 3)} kW`;
+        const lines = [
+          { text: code, size: 11, bold: true },
+          ...wrap(r.name || "Senza nome", 180, 10, bold).map((text) => ({
+            text,
+            size: 10,
+            bold: true,
+          })),
+          ...(roomBox.w > 100 && roomBox.h > 66
+            ? [{ text: areaLine, size: 8.8, bold: false }]
+            : []),
+        ];
+        const w =
+            Math.max(
+              ...lines.map((line) =>
+                (line.bold ? bold : font).widthOfTextAtSize(
+                  safe(line.text),
+                  line.size,
+                ),
+              ),
+            ) + 8,
+          h = 5 + lines.reduce((sum, line, i) => sum + (i ? 12.6 : 15), 0);
+        const point = roomLabelPointAvoiding(
+          r.polygon,
+          obstacles,
+          w / 2 / ratio,
+          h / 2 / ratio,
+        );
+        obstacles.push({
+          x: point.x,
+          y: point.y,
+          radius: Math.max(w, h) / 2 / ratio,
+        });
+        const at = px(point),
+          block: LabelBox = {
+            x: Math.min(
+              Math.max(at.x - w / 2, box.x + 3),
+              box.x + box.w - w - 3,
+            ),
+            y: Math.min(
+              Math.max(at.y - h / 2, box.y + 3),
+              box.y + box.h - h - 3,
+            ),
+            w,
+            h,
+          };
+        labelBoxes.push(block);
+        roomLabels.push({ block, lines });
+      }
       devices.forEach((d) => {
         const halfW = d.widthMm / 2000,
           depth =
@@ -880,10 +964,13 @@ export async function renderDossierPdf(
             radius = 12 + Math.floor(attempt / 8) * 12;
           const candidate = {
             x: Math.min(
-              1134.55 - tw,
-              Math.max(56, at.x + Math.cos(angle) * radius),
+              box.x + box.w - tw,
+              Math.max(box.x, at.x + Math.cos(angle) * radius),
             ),
-            y: Math.min(720, Math.max(145, at.y + Math.sin(angle) * radius)),
+            y: Math.min(
+              box.y + box.h,
+              Math.max(box.y, at.y + Math.sin(angle) * radius),
+            ),
             w: tw,
             h: 12,
           };
@@ -920,83 +1007,35 @@ export async function renderDossierPdf(
       });
       deviceLabels.forEach((draw) => draw());
       const scale = (1000 * 72) / 25.4 / ratio;
-      for (const r of rooms) {
-        const at = px(roomLabelPoint(r.polygon)),
-          code = `A${p.rooms.findIndex((v) => v.id === r.id) + 1}`;
-        const rr = r.polygon.map(px),
-          roomWidth =
-            Math.max(...rr.map((v) => v.x)) - Math.min(...rr.map((v) => v.x)),
-          roomHeight =
-            Math.max(...rr.map((v) => v.y)) - Math.min(...rr.map((v) => v.y));
-        // Ogni stanza porta il suo nome: le sigle A1, A2 da sole non bastano a
-        // riconoscere un locale piccolo nella planimetria.
-        const showName = true;
-        const labelLines = [
-          code,
-          ...(showName ? wrap(r.name || "Senza nome", 180, 10, bold) : []),
-          ...(roomWidth > 160 && roomHeight > 100
-            ? [
-                r.geometryStatus === "unresolved"
-                  ? isSummary
-                    ? "—"
-                    : "DA RICHIUDERE"
-                  : `${n(r.netAreaM2)} m² / ${n(r.designLoadW / 1000, 3)} kW`,
-              ]
-            : []),
-        ];
-        const labelWidth = Math.max(
-          ...labelLines.map((line, i) =>
-            (i < labelLines.length - 1 ? bold : font).widthOfTextAtSize(
-              safe(line),
-              i === 0 ? 11 : 10,
-            ),
-          ),
-        );
-        let yy = at.y - 25;
-        for (let attempt = 0; attempt < 12; attempt++) {
-          const candidate = at.y - 25 - attempt * 16;
-          if (
-            !labelBoxes.some(
-              (b) =>
-                at.x - labelWidth / 2 - 3 < b.x + b.w &&
-                at.x + labelWidth / 2 + 3 > b.x &&
-                candidate - labelLines.length * 13 < b.y + b.h &&
-                candidate + 12 > b.y,
-            )
-          ) {
-            yy = candidate;
-            break;
-          }
-        }
-        // I nomi dei locali hanno la precedenza sui codici apparecchio.
-        labelBoxes.push({
-          x: at.x - labelWidth / 2 - 3,
-          y: yy - (labelLines.length - 1) * 14 - 3,
-          w: labelWidth + 6,
-          h: labelLines.length * 14,
+      // Targhette dei locali sopra apparecchi e percorsi: fondo bianco appena
+      // trasparente, filo sottile, testo centrato.
+      for (const { block, lines } of roomLabels) {
+        page.drawRectangle({
+          x: block.x,
+          y: block.y,
+          width: block.w,
+          height: block.h,
+          color: white,
+          borderColor: lineStrong,
+          borderWidth: 0.5,
+          opacity: 0.92,
         });
-        labelLines.forEach((line, i) => {
-          const size = i === 0 ? 11 : 10,
-            tw = (i < labelLines.length - 1 ? bold : font).widthOfTextAtSize(
-              safe(line),
-              size,
-            );
-          page.drawRectangle({
-            x: at.x - tw / 2 - 3,
-            y: yy - i * 14 - 3,
-            width: tw + 6,
-            height: 13,
-            color: pale,
-          });
-          txt(
-            line,
-            at.x - tw / 2,
-            yy - i * 14,
-            size,
-            i < labelLines.length - 1 ? bold : font,
-            blue,
+        let baseline = block.y + block.h - 12;
+        for (const line of lines) {
+          const width = (line.bold ? bold : font).widthOfTextAtSize(
+            safe(line.text),
+            line.size,
           );
-        });
+          txt(
+            line.text,
+            block.x + (block.w - width) / 2,
+            baseline,
+            line.size,
+            line.bold ? bold : font,
+            line.text === lines[0].text ? navy : blue,
+          );
+          baseline -= line.size === 11 ? 14.4 : 12.6;
+        }
       }
       txt(
         `Scala grafica 1:${n(scale, 1)} su A3 - stampa al 100%`,
