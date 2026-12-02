@@ -1548,7 +1548,10 @@ export function Editor2D({
           width={o.widthMm / 1000}
           height={o.depthMm / 1000}
           fill={plenum ? "#d2f0f4" : casing ? "#d6edf0" : "#929b9b"}
-          fillOpacity={casing ? 0.35 : undefined}
+          // Falsa trave e finto pilastro non chiudono il locale: il riempimento
+          // resta un velo, così il pavimento dentro le quattro mura è un blocco
+          // solo e l'oggetto si prende comunque dal centro.
+          fillOpacity={casing ? 0.1 : undefined}
           stroke={
             selection.some((s) => s.id === o.id)
               ? "#00aeef"
@@ -1556,8 +1559,8 @@ export function Editor2D({
                 ? "#6f9ca4"
                 : "#43656e"
           }
-          // Falsa trave e finto pilastro sono un corpo unico: filo continuo e
-          // sottile, il tratteggio li faceva leggere come due linee separate.
+          // Un corpo unico: filo continuo e sottile, il tratteggio lo faceva
+          // leggere come due linee con due maniglie.
           strokeWidth={casing ? u * 1.2 : u * 2}
         />
         {chainLabel && (
