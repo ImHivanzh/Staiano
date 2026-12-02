@@ -30,6 +30,7 @@ const wispVertex = /* glsl */ `
   uniform float uRadius;
   uniform float uTime;
   uniform float uTurbulence;
+  uniform float uReturn;
   varying vec3 vFlow;
   void main() {
     vFlow = aFlow;
