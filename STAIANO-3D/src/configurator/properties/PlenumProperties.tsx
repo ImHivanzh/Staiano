@@ -538,6 +538,8 @@ export function PlenumProperties({
                           connectionMirrored,
                           preferSameRoom: undefined,
                           status: "manual",
+                          // Quote scritte dall'operatore: non sono più quelle di catalogo.
+                          catalogueBody: false,
                         }
                       : modulePlenumIds.has(pl.id)
                         ? {

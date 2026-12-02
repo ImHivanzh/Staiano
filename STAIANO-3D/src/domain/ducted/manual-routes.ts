@@ -68,8 +68,13 @@ export function clearManualRoutesForMovedMachines(
         Math.abs(plenum.rotation - previous.rotation) > 1e-6 ||
         plenum.elevationM !== previous.elevationM ||
         plenum.shape !== previous.shape ||
-        plenum.portCount !== previous.portCount ||
-        plenum.portDiameterMm !== previous.portDiameterMm ||
+        // Gli stacchi di una bocchetta seguono il catalogo e quelli del plenum
+        // macchina automatico seguono le bocchette: il percorso manuale resta.
+        // Solo un corpo dichiarato dall'operatore cambia i raccordi a mano.
+        (!after.airTerminals.some((t) => t.id === plenum.attachmentId) &&
+          plenum.status === "manual" &&
+          (plenum.portCount !== previous.portCount ||
+            plenum.portDiameterMm !== previous.portDiameterMm)) ||
         plenum.connectionMirrored !== previous.connectionMirrored ||
         // Le opzioni di percorso cambiano le regole: i flessibili congelati
         // vanno rifatti anche se il percorso attuale è ancora valido.

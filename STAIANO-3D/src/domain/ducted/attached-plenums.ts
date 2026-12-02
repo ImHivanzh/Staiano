@@ -706,13 +706,25 @@ export function syncAttachedPlenums(
       .map((plenum) => plenum.directTerminalId)
       .filter((id): id is string => !!id),
   );
+  // Il plenum della bocchetta si salva col corpo di catalogo: calculatePlenum legge
+  // stacchi e diametro dal corpo salvato, senza questo passaggio il plenum macchina
+  // resta con gli stacchi della misura vecchia.
+  for (let i = 0; i < plenums.length; i++) {
+    const plenum = plenums[i];
+    if (plenum.locked || plenum.directTerminalId || !plenum.attachmentId)
+      continue;
+    if (!project.airTerminals.some((t) => t.id === plenum.attachmentId))
+      continue;
+    plenums[i] = withCatalogueBody(project, plenum);
+  }
   for (let i = 0; i < plenums.length; i++) {
     const plenum = plenums[i];
     if (plenum.attachmentId === undefined && plenum.systemId)
       plenums[i] = machinePlenum(posed, plenum.systemId, plenum.use) ?? plenum;
   }
-  // Un tubo per ogni stacco: il plenum della macchina cresce fino a tanti stacchi
-  // quanti sono i rami, nei limiti della sua larghezza. Non si riduce mai.
+  // Un tubo per ogni stacco: il plenum macchina segue i rami in entrambe le
+  // direzioni, nei limiti della sua larghezza. Se l'operatore ha dichiarato il
+  // corpo (status "manual") il numero di stacchi resta suo.
   for (let i = 0; i < plenums.length; i++) {
     const body = plenums[i];
     if (
@@ -735,8 +747,10 @@ export function syncAttachedPlenums(
       1,
       Math.floor(body.widthMm / ((body.portDiameterMm ?? 160) + 30)),
     );
-    const wanted = Math.min(branches, capacity);
-    if (wanted > (body.portCount ?? 1)) plenums[i] = { ...body, portCount: wanted };
+    // Un plenum senza stacchi non esiste: con zero rami resta uno.
+    const wanted = Math.max(1, Math.min(branches, capacity));
+    if (body.status !== "manual" && wanted !== (body.portCount ?? 1))
+      plenums[i] = { ...body, portCount: wanted };
   }
   // Corpo comodo calcolato dagli stacchi: il plenum salvato prende larghezza,
   // altezza e profondità della geometria (transizione dalla bocca macchina), così
@@ -904,10 +918,10 @@ export function syncAttachedPlenums(
     }
   }
   // Cambiare faccia sposta i raccordi: un percorso tracciato a mano per la posa
-  // vecchia non vale più e creerebbe un cappio. Stesso discorso per numero e
-  // diametro degli stacchi del plenum macchina, che sono una scelta
-  // dell'operatore. Il plenum di una bocchetta segue invece il corpo di catalogo:
-  // quando la bocchetta cambia misura i percorsi tracciati a mano restano.
+  // vecchia non vale più e creerebbe un cappio. Lo stesso vale per numero e
+  // diametro degli stacchi quando il corpo è dichiarato dall'operatore: il
+  // plenum macchina automatico, invece, segue le bocchette come il loro plenum,
+  // quindi i percorsi tracciati a mano restano.
   const resetPorts = new Set<string>();
   for (const plenum of plenums) {
     const old = previous?.plenums.find((item) => item.id === plenum.id);
@@ -927,6 +941,7 @@ export function syncAttachedPlenums(
       // di lato: il percorso manuale ripartirebbe dal collare sbagliato.
       old.rotationOffset !== plenum.rotationOffset ||
       (!ownedByTerminal &&
+        plenum.status === "manual" &&
         (old.portCount !== plenum.portCount ||
           old.portDiameterMm !== plenum.portDiameterMm))
     )
@@ -1233,6 +1248,8 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
   // definizione quello del catalogo, anche quando la bocchetta ha già cambiato
   // modello o lunghezza: le misure salvate sono quelle di *prima* e vanno
   // riportate alla scheda corrente insieme a stacchi e canna.
+  // Bloccato: la posa resta vincolata alla bocchetta, il corpo resta di catalogo
+  // (il lock ferma lo spostamento interattivo, non la scheda).
   const provisional = plenum.status === "proposed";
   const catalogue =
     provisional ||
@@ -1248,8 +1265,20 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
           plenum.heightMm === candidate.heightMm &&
           plenum.depthMm === candidate.depthMm,
       );
-  if (!catalogue) return plenum;
   const body = terminalPlenumBody(terminal, sizes);
+  // Plenum di catalogo solo spostato: la sezione trasversale è ancora quella di
+  // tabella, la lunghezza è quella vecchia, quindi il corpo segue comunque la
+  // nuova misura della bocchetta. Il corpo che l'operatore ha quotato a mano
+  // (`catalogueBody: false`) resta suo; per i progetti vecchi vale il modello.
+  const moved =
+    !plenum.locked &&
+    plenum.status === "manual" &&
+    plenum.catalogueBody !== false &&
+    (plenum.catalogueBody === true || plenum.model === spec.modelCode) &&
+    plenum.heightMm === body.heightMm &&
+    plenum.depthMm === body.depthMm &&
+    plenum.widthMm !== body.widthMm;
+  if (!catalogue && !moved) return plenum;
   const changed =
     plenum.widthMm !== body.widthMm ||
     plenum.heightMm !== body.heightMm ||
@@ -1257,6 +1286,7 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
   if (!changed)
     return {
       ...plenum,
+      catalogueBody: true,
       ...(plenum.model === spec.modelCode ? {} : { model: spec.modelCode }),
       ...(plenum.portCount === spec.portCount
         ? {}
@@ -1272,6 +1302,7 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
     model: spec.modelCode,
     portCount: spec.portCount,
     portDiameterMm: spec.portDiameterMm,
+    catalogueBody: true,
   };
 }
 
@@ -1521,6 +1552,7 @@ function catalogueTerminalPlenum(
     connectionPosition: spec.connectionPosition,
     shape: "rectangular",
     status: "proposed",
+    catalogueBody: true,
     locked: terminal.locked,
     designSettings: null,
   });

@@ -245,6 +245,7 @@ it("il plenum salvato prende il corpo comodo: 4 stacchi da 160 sul lato", () => 
       pl.id === machineId
         ? {
             ...pl,
+            status: "manual" as const,
             portCount: 4,
             portDiameterMm: 160,
             connectionPositions: FOUR_160("left"),
@@ -289,6 +290,7 @@ it("sulla faccia frontale la larghezza salvata resta l'attacco macchina e gli ec
       pl.id === machineId
         ? {
             ...pl,
+            status: "manual" as const,
             portCount: 4,
             portDiameterMm: 160,
             connectionPositions: Array.from(
@@ -335,7 +337,12 @@ it("un solo stacco senza raccordo macchina dichiarato ha ancora il corpo, non il
     ),
     plenums: p.plenums.map((pl) =>
       pl.id === machineId
-        ? { ...pl, portCount: 1, connectionPositions: ["front"] as "front"[] }
+        ? {
+            ...pl,
+            status: "manual" as const,
+            portCount: 1,
+            connectionPositions: ["front"] as "front"[],
+          }
         : pl,
     ),
   };

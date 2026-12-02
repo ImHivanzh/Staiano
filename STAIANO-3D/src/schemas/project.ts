@@ -295,6 +295,8 @@ export const plenumSchema = z.object({
   heightMm: finite.positive().max(10000),
   depthMm: finite.positive().max(10000),
   status: z.enum(["proposed", "confirmed", "manual"]),
+  /** Corpo preso dal catalogo della bocchetta: segue le sue misure, non quelle dell'operatore. */
+  catalogueBody: z.boolean().optional(),
   elevationM: finite.positive().max(30).optional(),
   model: z.string().max(100).optional(),
   locked: z.boolean().default(false),
