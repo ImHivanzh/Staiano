@@ -71,6 +71,7 @@ export function PhotoMode({
   const { gl, scene, camera, invalidate } = useThree();
   const tracer = useRef<Tracer | null>(null);
   const quad = useRef<ReturnType<typeof createDenoiseQuad> | null>(null);
+  const smoothTarget = useRef<THREE.WebGLRenderTarget | null>(null);
   const oidnMap = useRef<THREE.DataTexture | null>(null);
   const oidnStarted = useRef(false);
   const oidnAbort = useRef<(() => void) | null>(null);
@@ -160,18 +161,63 @@ export function PhotoMode({
     filter: boolean,
     sourceWidth: number,
     sourceHeight: number,
+    /**
+     * Frame fermo: due passate. La prima è quella di sempre (OIDN o filtro
+     * bilaterale), la seconda è una pulizia leggera del residuo che resta nelle
+     * zone in penombra, senza il raggio largo che stemperava i dettagli.
+     */
+    smooth = false,
   ) => {
     if (!quad.current) quad.current = createDenoiseQuad();
     const material = quad.current.material as THREE.ShaderMaterial;
-    material.uniforms.map.value = texture;
-    material.uniforms.uInputLdr.value = 0;
-    material.uniforms.uFilter.value = filter ? 1 : 0;
-    material.uniforms.invResolution.value.set(
-      1 / Math.max(1, sourceWidth),
-      1 / Math.max(1, sourceHeight),
-    );
     const previous = gl.autoClear;
     gl.autoClear = false;
+    const params = (sigma: number, kSigma: number, threshold: number) => {
+      material.uniforms.sigma.value = sigma;
+      material.uniforms.kSigma.value = kSigma;
+      material.uniforms.threshold.value = threshold;
+    };
+    const target = (map: THREE.Texture, ldr: boolean) => {
+      material.uniforms.map.value = map;
+      material.uniforms.uInputLdr.value = ldr ? 1 : 0;
+      material.uniforms.uFilter.value = filter ? 1 : 0;
+      material.uniforms.invResolution.value.set(
+        1 / Math.max(1, sourceWidth),
+        1 / Math.max(1, sourceHeight),
+      );
+    };
+    if (!smooth) {
+      params(5, 2.5, 0.3);
+      target(texture, false);
+      gl.setRenderTarget(null);
+      gl.clear();
+      quad.current.render(gl);
+      gl.autoClear = previous;
+      return;
+    }
+    const size = gl.getDrawingBufferSize(new THREE.Vector2());
+    if (
+      !smoothTarget.current ||
+      smoothTarget.current.width !== size.x ||
+      smoothTarget.current.height !== size.y
+    ) {
+      smoothTarget.current?.dispose();
+      smoothTarget.current = new THREE.WebGLRenderTarget(size.x, size.y, {
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
+    }
+    params(5, 2.5, 0.3);
+    target(texture, false);
+    gl.setRenderTarget(smoothTarget.current);
+    gl.clear();
+    quad.current.render(gl);
+    // Pulizia del residuo già in LDR: raggio corto, così i bordi restano.
+    params(1.8, 2, 0.18);
+    material.uniforms.map.value = smoothTarget.current.texture;
+    material.uniforms.uInputLdr.value = 1;
+    material.uniforms.uFilter.value = 1;
+    material.uniforms.invResolution.value.set(1 / size.x, 1 / size.y);
     gl.setRenderTarget(null);
     gl.clear();
     quad.current.render(gl);
@@ -192,11 +238,11 @@ export function PhotoMode({
       return;
     }
     const token = oidnToken.current;
-    const job = startOidnDenoise(
-      flipFloatRows(pixels, width, height),
-      width,
-      height,
-    );
+    const input = flipFloatRows(pixels, width, height);
+    // Un solo NaN/Inf basta a rovinare l'intera tile di OIDN: si azzera prima.
+    for (let i = 0; i < input.length; i++)
+      if (!Number.isFinite(input[i])) input[i] = 0;
+    const job = startOidnDenoise(input, width, height);
     oidnAbort.current = job.abort;
     void job.promise
       .then((output) => {
@@ -230,9 +276,11 @@ export function PhotoMode({
     if (!active || !ready.current || !instance) return;
     if (frozen.current) {
       const map = oidnMap.current;
-      if (map) drawQuad(map, false, map.image.width, map.image.height);
+      if (map)
+        drawQuad(map, false, map.image.width, map.image.height, true);
       else if (shot.current) {
-        // Senza OIDN il buffer è ormai svuotato: ridisegno il frame fermo.
+        // Senza OIDN il buffer è ormai svuotato: ridisegno il frame fermo con
+        // la doppia passata, la stessa immagine che l'operatore vede a schermo.
         const frozenTexture = instance.target.texture;
         const frozenImage = frozenTexture.image as {
           width?: number;
@@ -243,6 +291,7 @@ export function PhotoMode({
           true,
           frozenImage?.width || gl.domElement.width,
           frozenImage?.height || gl.domElement.height,
+          true,
         );
       }
       flushShot();
@@ -267,6 +316,16 @@ export function PhotoMode({
     if (complete) {
       frozen.current = true;
       startOidn(instance.target);
+      // Il frame fermo va già ripulito: OIDN arriva dopo (o non arriva affatto)
+      // e nel frattempo l'operatore guarda e salva questa immagine.
+      if (!oidnMap.current)
+        drawQuad(
+          texture,
+          true,
+          image?.width || gl.domElement.width,
+          image?.height || gl.domElement.height,
+          true,
+        );
     }
     // Il padre non deve rirendere a ogni fotogramma: basta un aggiornamento per
     // campione intero (o alla chiusura).
@@ -285,6 +344,8 @@ export function PhotoMode({
       oidnMap.current = null;
       quad.current?.dispose();
       quad.current = null;
+      smoothTarget.current?.dispose();
+      smoothTarget.current = null;
       tracer.current?.dispose();
       tracer.current = null;
     },

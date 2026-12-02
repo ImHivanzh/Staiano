@@ -25,15 +25,25 @@ const FRAGMENT = /* glsl */ `
     return mix( color * 12.92, 1.055 * pow( color, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, color ) );
   }
 
+  // NaN e Inf (firefly speculari, raggi intrappolati) non sono colore: un solo
+  // valore non finito diventa un puntino bianco/nero e, con più campioni, una
+  // macchia. Il confronto con un limite li intercetta entrambi, NaN compreso.
+  bool finiteColor( vec3 color ) {
+    const float limit = 1000.0;
+    return color.r <= limit && color.g <= limit && color.b <= limit &&
+      color.r >= -limit && color.g >= -limit && color.b >= -limit;
+  }
+
+  vec3 tone( vec3 color ) {
+    if ( !finiteColor( color ) ) return vec3( 0.0 );
+    color = min( max( color, vec3( 0.0 ) ), vec3( 2.0 ) );
+    return aces( color * exposure );
+  }
+
   vec3 ldr( sampler2D tex, vec2 uv ) {
     vec3 color = texture2D( tex, uv ).rgb;
     // Seconda passata: il dato è già LDR, si filtra e basta.
-    if ( uInputLdr > 0.5 ) return color;
-    // NaN/Inf dai campioni speculari e firefly: senza guardia il denoise li
-    // propaga come puntini bianchi/neri, che sono esattamente il difetto visto.
-    if ( !( color.r == color.r ) || !( color.g == color.g ) || !( color.b == color.b ) ) return vec3( 0.0 );
-    color = min( max( color, vec3( 0.0 ) ), vec3( 2.0 ) );
-    return aces( color * exposure );
+    return uInputLdr > 0.5 ? color : tone( color );
   }
 
   vec4 smartDeNoise( sampler2D tex, vec2 uv, float sigma, float kSigma, float threshold ) {
@@ -43,7 +53,11 @@ const FRAGMENT = /* glsl */ `
     float invThresholdQx2 = 0.5 / ( threshold * threshold );
     // Il confronto avviene dopo il tonemapping: sul radiance HDR il rumore è
     // fuori scala, ogni vicino batteva exp(-huge) e restava il grano del pixel.
-    vec3 centerSample = ldr( tex, uv );
+    vec3 rawCenter = texture2D( tex, uv ).rgb;
+    bool centerOk = finiteColor( rawCenter );
+    vec3 centerSample = centerOk
+      ? ( uInputLdr > 0.5 ? rawCenter : tone( rawCenter ) )
+      : vec3( 0.0 );
     vec3 accum = vec3( 0.0 );
     float weight = 0.0;
     // Cerchio invece del quadrato: ~80 tap a sigma 2.6, gli stessi del 441
@@ -53,10 +67,16 @@ const FRAGMENT = /* glsl */ `
       float dyLimit = floor( sqrt( max( radQ - dx * dx, 0.0 ) ) );
       for ( float dy = -radius; dy <= radius; dy += 1.0 ) {
         if ( abs( dy ) > dyLimit ) continue;
+        vec3 raw = texture2D( tex, uv + vec2( dx, dy ) * invResolution ).rgb;
+        // Un campione non finito non contribuisce: prima veniva tonemappato a
+        // nero e trascinava con sé il peso del centro.
+        if ( !finiteColor( raw ) ) continue;
+        vec3 sampleColor = uInputLdr > 0.5 ? raw : tone( raw );
         float distQ = dx * dx + dy * dy;
-        vec3 sampleColor = ldr( tex, uv + vec2( dx, dy ) * invResolution );
-        vec3 diff = sampleColor - centerSample;
-        float w = exp( -distQ * invSigmaQx2 ) * exp( -dot( diff, diff ) * invThresholdQx2 );
+        // Centro non finito: si pesa solo per distanza, così il buco si riempie
+        // con i vicini invece di restare nero.
+        vec3 diff = centerOk ? sampleColor - centerSample : vec3( 0.0 );
+        float w = exp( -distQ * invSigmaQx2 ) * ( centerOk ? exp( -dot( diff, diff ) * invThresholdQx2 ) : 1.0 );
         accum += sampleColor * w;
         weight += w;
       }

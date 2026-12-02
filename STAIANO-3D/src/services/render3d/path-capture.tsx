@@ -150,7 +150,9 @@ export function PathCapture({
       return;
     }
     const job = startOidnDenoise(
-      flipFloatRows(raw, width, height),
+      flipFloatRows(raw, width, height).map((value) =>
+        Number.isFinite(value) ? value : 0,
+      ),
       width,
       height,
     );
