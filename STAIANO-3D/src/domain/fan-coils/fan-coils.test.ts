@@ -130,6 +130,36 @@ describe("ventilconvettori originali", () => {
       "DB0195II",
     ]);
     expect(kit(true)).toContain("DB0161II");
+    // Dati di listino: prezzo netto e ingombro per ogni accessorio.
+    const ceiling = fanCoilInstallationAccessories(
+      sli,
+      "ceiling",
+      "traditional",
+      null,
+      { telescopicDuct: true },
+    );
+    expect(ceiling.find((item) => item.code === "L00569II")).toMatchObject({
+      priceEuro: 150,
+      sizes: "914x725x142 mm",
+    });
+    expect(ceiling.find((item) => item.code === "LC0619II")).toMatchObject({
+      priceEuro: 310,
+    });
+    expect(ceiling.find((item) => item.code === "DR0551II")).toMatchObject({
+      priceEuro: 120,
+      sizes: "foro 504x98 mm · griglia 534x128x40 mm",
+    });
+    expect(ceiling.find((item) => item.code === "DR0560II")).toMatchObject({
+      priceEuro: 150,
+    });
+    expect(ceiling.find((item) => item.code === "DB0195II")).toMatchObject({
+      priceEuro: 80,
+      sizes: "505x143x108 mm",
+    });
+    expect(ceiling.find((item) => item.code === "DB0161II")).toMatchObject({
+      priceEuro: 150,
+      sizes: "507,5x302/590x120,5 mm",
+    });
     // A parete le griglie del controsoffitto non ci sono.
     expect(
       fanCoilInstallationAccessories(sli, "wall", "traditional").map(

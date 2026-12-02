@@ -269,7 +269,11 @@ export function FanCoilProperties({
                 { telescopicDuct: unit.telescopicDuct },
               )
                 .filter((item) => item.code)
-                .map((item) => item.code)
+                .map((item) =>
+                  item.priceEuro
+                    ? `${item.code} ${item.priceEuro} €`
+                    : item.code,
+                )
                 .join(" · ")}
             </small>
             {model.family.startsWith("Bi2 Naked") &&

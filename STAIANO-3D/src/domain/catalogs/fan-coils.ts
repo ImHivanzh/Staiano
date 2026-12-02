@@ -327,12 +327,50 @@ export function fanCoilCoverTypeValid(
   );
 }
 
+/** Accessorio di installazione: codice di listino, ingombro e prezzo netto. */
+export type FanCoilAccessory = {
+  code: string;
+  description: string;
+  /** Prezzo netto di listino (Listino Innova 2026), quando il documento lo pubblica. */
+  priceEuro?: number;
+  /** Foro e ingombro come da listino, es. «foro 504x98 mm · griglia 534x128x40 mm». */
+  sizes?: string;
+};
+
+/**
+ * Dati di listino degli accessori AirLeaf incasso (Listino Innova 2026,
+ * pp. 200-204), per taglia 200/400/600/800/1000.
+ */
+const AIRLEAF_LIST = {
+  casing: {
+    traditional: { prices: [140, 150, 160, 180, 190], height: 725 },
+    slim: { prices: [140, 160, 170, 180, 190], height: 525 },
+    fourPipe: { prices: [150, 160, 180, 190, 210], height: 785 },
+    rasomuro: { prices: [240, 270, 310, 330, 360], height: 746, depth: 162 },
+    rasomuroSlim: { prices: [140, 160, 170, 190, 200], height: 546, depth: 142 },
+  },
+  panel: {
+    wall: [270, 310, 340, 390, 420],
+    wallSlim: [310, 350, 390, 420, 470],
+    wallFourPipe: [300, 340, 370, 420, 470],
+    ceiling: [270, 310, 340, 390, 420],
+    ceilingFourPipe: [300, 340, 370, 420, 470],
+    rasomuroWall: [190, 220, 240, 270, 300],
+    rasomuroWallSlim: [320, 350, 390, 420, 480],
+    rasomuroCeiling: [190, 220, 240, 270, 300],
+  },
+  supplyGrille: [110, 120, 130, 140, 160],
+  intakeGrille: [140, 150, 160, 170, 180],
+  intakeAdapter: [70, 80, 90, 100, 110],
+  telescopicDuct: [130, 150, 180, 190, 210],
+} as const;
+
 export function airLeafRecessedAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",
   panelType: FanCoilPanelType | null,
   options: { telescopicDuct?: boolean } = {},
-) {
+): FanCoilAccessory[] {
   if (
     !["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(product.family) ||
     !panelType ||
@@ -343,29 +381,39 @@ export function airLeafRecessedAccessories(
   if (!size) return [];
   const index = size / 200 - 1;
   const slim = product.family === "AirLeaf SLSI";
+  const at = <T,>(values: readonly T[]) => values[index];
+  const widthMm = 714 + 200 * index;
   // Posa a soffitto (listino Innova 2026, pp. 198-203): oltre a cassaforma e
   // pannello servono le due griglie a profilo ricurvo color grigio e il raccordo
   // di aspirazione; il canale telescopico di mandata è opzionale.
-  const ceilingKit =
+  const ceilingKit: FanCoilAccessory[] =
     mounting === "ceiling"
       ? [
           {
             code: `DR${String(550 + index).padStart(4, "0")}II`,
             description: `Griglia di mandata a profilo ricurvo grigia Innova ${product.model}`,
+            priceEuro: at(AIRLEAF_LIST.supplyGrille),
+            sizes: `foro ${304 + 200 * index}x98 mm · griglia ${334 + 200 * index}x128x40 mm`,
           },
           {
             code: `DR${String(559 + index).padStart(4, "0")}II`,
             description: `Griglia di aspirazione a profilo ricurvo grigia Innova ${product.model}`,
+            priceEuro: at(AIRLEAF_LIST.intakeGrille),
+            sizes: `foro ${304 + 200 * index}x120 mm · griglia ${334 + 200 * index}x150x40 mm`,
           },
           {
             code: `DB${String(194 + index).padStart(4, "0")}II`,
             description: `Raccordo aspirazione aria Innova ${product.model}`,
+            priceEuro: at(AIRLEAF_LIST.intakeAdapter),
+            sizes: `${305 + 200 * index}x143x108 mm`,
           },
           ...(options.telescopicDuct
             ? [
                 {
                   code: `DB${String(160 + index).padStart(4, "0")}II`,
                   description: `Canale telescopico di mandata aria Innova ${product.model} (opzionale)`,
+                  priceEuro: at(AIRLEAF_LIST.telescopicDuct),
+                  sizes: `${(307.5 + 200 * index).toFixed(1).replace(".", ",")}x302/590x120,5 mm`,
                 },
               ]
             : []),
@@ -373,18 +421,35 @@ export function airLeafRecessedAccessories(
       : [];
   if (panelType === "rasomuro") {
     if (product.pipes !== "2") return [];
+    const casing = slim
+      ? AIRLEAF_LIST.casing.rasomuroSlim
+      : AIRLEAF_LIST.casing.rasomuro;
     return [
       {
         code: `L${String((slim ? 1049 : 1040) + index).padStart(5, "0")}II`,
         description: `Cassaforma RASOMURO Innova ${product.family}`,
+        priceEuro: at(casing.prices),
+        sizes: `${widthMm + 20}x${casing.height}x${casing.depth} mm`,
       },
       {
         code: `LC${String((slim ? 1095 : mounting === "wall" ? 1081 : 1086) + index).padStart(4, "0")}II`,
         description: `Pannello estetico RASOMURO Innova AirLeaf ${product.family.replace("AirLeaf ", "")} ${mounting === "wall" ? "verticale" : "orizzontale"}`,
+        priceEuro: at(
+          slim
+            ? AIRLEAF_LIST.panel.rasomuroWallSlim
+            : mounting === "wall"
+              ? AIRLEAF_LIST.panel.rasomuroWall
+              : AIRLEAF_LIST.panel.rasomuroCeiling,
+        ),
       },
       ...ceilingKit,
     ];
   }
+  const casing = slim
+    ? AIRLEAF_LIST.casing.slim
+    : product.pipes === "2"
+      ? AIRLEAF_LIST.casing.traditional
+      : AIRLEAF_LIST.casing.fourPipe;
   return [
     {
       code: slim
@@ -393,6 +458,8 @@ export function airLeafRecessedAccessories(
           ? `L${String(568 + index).padStart(5, "0")}II`
           : `L${String(1064 + index).padStart(5, "0")}II`,
       description: `Cassaforma tradizionale Innova ${product.family}`,
+      priceEuro: at(casing.prices),
+      sizes: `${widthMm}x${casing.height}x142 mm`,
     },
     {
       code: slim
@@ -405,6 +472,17 @@ export function airLeafRecessedAccessories(
             ? `LC${String(759 + index).padStart(4, "0")}II`
             : `LC${String(764 + index).padStart(4, "0")}II`,
       description: `Pannello estetico tradizionale Innova ${product.family} ${mounting === "wall" ? "parete" : "soffitto"}`,
+      priceEuro: at(
+        slim
+          ? AIRLEAF_LIST.panel.wallSlim
+          : product.pipes !== "2"
+            ? mounting === "wall"
+              ? AIRLEAF_LIST.panel.wallFourPipe
+              : AIRLEAF_LIST.panel.ceilingFourPipe
+            : mounting === "wall"
+              ? AIRLEAF_LIST.panel.wall
+              : AIRLEAF_LIST.panel.ceiling,
+      ),
     },
     ...ceilingKit,
   ];
@@ -525,7 +603,7 @@ export function fanCoilInstallationAccessories(
        */
       telescopicDuct?: boolean;
     } = {},
-  ) {
+  ): FanCoilAccessory[] {
     const cover = fanCoilCoverAccessory(product, coverType);
     return [
       ...airLeafRecessedAccessories(product, mounting, panelType, options),

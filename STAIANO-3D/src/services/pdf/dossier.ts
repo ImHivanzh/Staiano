@@ -495,7 +495,16 @@ export function buildDossier(project: Project) {
               ...(accessory.code ? { supplierCode: accessory.code } : {}),
               unit: "pezzi",
               details: accessory.code
-                ? `Codice produttore ${accessory.code}; accessorio da ordinare separatamente; prezzo non presente nei dati di catalogo.`
+                ? [
+                    `Codice produttore ${accessory.code}`,
+                    accessory.sizes,
+                    accessory.priceEuro
+                      ? `prezzo di listino ${accessory.priceEuro} € netto`
+                      : "prezzo non presente nei dati di catalogo",
+                    "accessorio da ordinare separatamente",
+                  ]
+                    .filter(Boolean)
+                    .join("; ")
                 : "Pannello previsto dal manuale per la configurazione a griglie; da realizzare in cantiere, senza codice o prezzo di listino.",
             },
             code,
