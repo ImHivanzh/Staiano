@@ -61,6 +61,8 @@ export type MaterialRow = {
   compactDescription?: string;
   sku?: string;
   supplierCode?: string;
+  /** Prezzo netto di listino del produttore, quando il catalogo lo pubblica. */
+  listPriceEuro?: number;
   quantity: number;
   /** Unita di misura della quantita ordinabile (elementi, pezzi, kit, metri). */
   unit: string;
@@ -493,6 +495,9 @@ export function buildDossier(project: Project) {
           ...(product?.model
             ? { supplierCode: unitCommercial.code ?? product.model }
             : {}),
+          ...(unitCommercial.priceEuro
+            ? { listPriceEuro: unitCommercial.priceEuro }
+            : {}),
           unit: "pezzi",
           dimensions: `${unit.widthMm} x ${unit.heightMm} x ${unit.depthMm} mm`,
           details: `${unit.mounting === "wall" ? "parete" : "soffitto"}${unitCommercial.code ? `; codice ${unitCommercial.code}${unitCommercial.priceEuro ? `, prezzo di listino ${unitCommercial.priceEuro} € netto` : ""}${unitCommercial.variant ? `, ${unitCommercial.variant}` : " (attacchi a sinistra; a destra + BB0646II; cassaforma e pannello esclusi)"}` : ""}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
@@ -517,6 +522,9 @@ export function buildDossier(project: Project) {
             {
               description: accessory.description,
               ...(accessory.code ? { supplierCode: accessory.code } : {}),
+              ...(accessory.priceEuro
+                ? { listPriceEuro: accessory.priceEuro }
+                : {}),
               unit: "pezzi",
               details: accessory.code
                 ? [

@@ -2,24 +2,84 @@ import { expect, it } from "vitest";
 import { unzipSync, strFromU8 } from "three/addons/libs/fflate.module.js";
 import { dossierFixture } from "@/services/pdf/fixture";
 import { buildDossier } from "@/services/pdf/dossier";
-import { materialsEasyfattXlsx, materialsEasyfattXml } from "./materials-easyfatt";
+import {
+  materialsEasyfattRows,
+  materialsEasyfattXlsx,
+  materialsEasyfattXml,
+} from "./materials-easyfatt";
+import { applyFanCoil } from "@/domain/fan-coils/apply";
 import { easyfattArticleKey } from "@/domain/catalogs/easyfatt-mapping";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { calculateEcoclimaBom } from "@/domain/air-terminals/commercial-bom";
 
+it("porta in Danea i prezzi di listino Innova di macchina, accessori e scheda", () => {
+  const base = dossierFixture();
+  const room = base.rooms.find((item) => item.name === "Soggiorno")!;
+  const project = applyFanCoil(base, room.id, "innova-airleaf-sli-400-2t", {
+    mounting: "wall",
+    panelType: "traditional",
+    controllerId: "innova-eeb749ii",
+  });
+  const rows = materialsEasyfattRows(project);
+  const rowFor = (text: string) =>
+    rows.find((row) => String(row.cells[1] ?? "").includes(text));
+  // Macchina SLI 400 e scheda M7: prezzo netto di listino, riga completa.
+  expect(rowFor("SLI 400; 725")).toMatchObject({
+    cells: expect.arrayContaining([435]),
+  });
+  expect(rowFor("SLI 400; 725")?.missingPrice).toBe(false);
+  expect(rowFor("ESE745II")).toMatchObject({
+    cells: expect.arrayContaining([170]),
+  });
+  expect(rowFor("ESE745II")?.missingPrice).toBe(false);
+  // Accessorio con prezzo di listino noto: il codice sta in quinta colonna.
+  expect(
+    rows.find((row) => String(row.cells[4] ?? "") === "L00569II"),
+  ).toMatchObject({ cells: expect.arrayContaining([150]) });
+  // La quotazione a mano resta più forte del listino.
+  const quoted = materialsEasyfattRows({
+    ...project,
+    quoteLines: [
+      { key: `fan-coil:${project.fanCoils![0].id}`, unitPriceCents: 30000 },
+    ],
+  }).find((row) => String(row.cells[1] ?? "").includes("SLI 400; 725"));
+  expect(quoted?.cells[3]).toBe(300);
+  // Il prezzo di listino finisce anche nel file XML per Danea.
+  const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-12-02");
+  expect(xml).toContain("<Price>435</Price>");
+  expect(xml).toContain("<Price>170</Price>");
+});
+
 it("creates an Easyfatt XML quote with shared codes, adjusted quantities and escaped text", () => {
   const project = dossierFixture();
   const radiator = project.radiators[0];
-  const row = buildDossier(project).materials.find((item) => item.mappingKey === `rad:${radiator.productId}`)!;
-  const xml = materialsEasyfattXml(project, {
-    [row.mappingKey]: { code: "00&12", supplierCode: "FOR<1", supplier: "Radiatori", multiplier: 2, quantity: "material" },
-  }, "Mario & Figli", "2026-10-27");
+  const row = buildDossier(project).materials.find(
+    (item) => item.mappingKey === `rad:${radiator.productId}`,
+  )!;
+  const xml = materialsEasyfattXml(
+    project,
+    {
+      [row.mappingKey]: {
+        code: "00&12",
+        supplierCode: "FOR<1",
+        supplier: "Radiatori",
+        multiplier: 2,
+        quantity: "material",
+      },
+    },
+    "Mario & Figli",
+    "2026-10-27",
+  );
   expect(xml).toContain("<DocumentType>Q</DocumentType>");
   expect(xml).toContain("<CustomerName>Mario &amp; Figli</CustomerName>");
-  const exported = [...xml.matchAll(/<Row>(.*?)<\/Row>/g)].find((entry) => entry[1].includes("00&amp;12"))![1];
+  const exported = [...xml.matchAll(/<Row>(.*?)<\/Row>/g)].find((entry) =>
+    entry[1].includes("00&amp;12"),
+  )![1];
   expect(exported).toContain("<SupplierCode>FOR&lt;1</SupplierCode>");
-  expect(exported).toContain(`<Qty>${row.roomQuantities[0].quantity * 2}</Qty>`);
+  expect(exported).toContain(
+    `<Qty>${row.roomQuantities[0].quantity * 2}</Qty>`,
+  );
   expect(exported).not.toContain("<Price>");
   // Le righe vuote che separano stanze e categorie non portano il testo «null».
   expect(xml).not.toContain("<Description>null</Description>");
@@ -32,7 +92,9 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   // carica la riga del preventivo invece di lasciarla senza prodotto.
   expect(unmapped).toContain("<Code>");
   expect(unmapped).toContain("<SupplierCode>");
-  for (const entry of unmapped.matchAll(/<SupplierCode>([^<]+)<\/SupplierCode>/g))
+  for (const entry of unmapped.matchAll(
+    /<SupplierCode>([^<]+)<\/SupplierCode>/g,
+  ))
     expect(unmapped).toContain(`<Code>${entry[1]}</Code>`);
   // L'unità sta nella colonna Umb, non nella descrizione: in Danea non deve
   // comparire il vecchio refuso «; PEZZI» dentro la descrizione.
@@ -43,7 +105,9 @@ it("creates an Easyfatt XML quote with shared codes, adjusted quantities and esc
   const coded = materialsEasyfattXml(project, {}, "", "2026-10-27", "125");
   expect(coded).toContain("<CustomerCode>125</CustomerCode>");
   expect(coded).not.toContain("<CustomerName>");
-  expect(materialsEasyfattXml(project, {}, "Rossi", "2026-10-27", "125")).not.toContain("<CustomerName>");
+  expect(
+    materialsEasyfattXml(project, {}, "Rossi", "2026-10-27", "125"),
+  ).not.toContain("<CustomerName>");
 });
 
 it("writes the mapped Easyfatt article code in <Code> and keeps the supplier code separate", () => {
@@ -92,15 +156,23 @@ it("usa il codice fornitore come codice articolo quando manca la mappatura", () 
 it("reuses catalogue supplier codes, writes uppercase articles and names the project for the operator", () => {
   const project = dossierFixture();
   const dossier = buildDossier(project);
-  const coded = [...dossier.materials, ...dossier.accessories].filter((row) => row.supplierCode && !row.sku);
+  const coded = [...dossier.materials, ...dossier.accessories].filter(
+    (row) => row.supplierCode && !row.sku,
+  );
   // Radiatori, ventilconvettori e macchine portano il codice del produttore già caricato in Danea.
   expect(coded.length).toBeGreaterThan(0);
   const xml = materialsEasyfattXml(project, {}, "Rossi", "2026-10-27");
-  for (const row of coded) expect(xml).toContain(`<SupplierCode>${row.supplierCode}</SupplierCode>`);
-  const descriptions = [...xml.matchAll(/<Description>([^<]*)<\/Description>/g)].map((entry) => entry[1]);
+  for (const row of coded)
+    expect(xml).toContain(`<SupplierCode>${row.supplierCode}</SupplierCode>`);
+  const descriptions = [
+    ...xml.matchAll(/<Description>([^<]*)<\/Description>/g),
+  ].map((entry) => entry[1]);
   expect(descriptions.some(Boolean)).toBe(true);
-  for (const text of descriptions) expect(text).toBe(text.toLocaleUpperCase("it-IT"));
-  expect(xml).toContain(`<InternalComment>Progetto Staiano HVAC: ${project.name}</InternalComment>`);
+  for (const text of descriptions)
+    expect(text).toBe(text.toLocaleUpperCase("it-IT"));
+  expect(xml).toContain(
+    `<InternalComment>Progetto Staiano HVAC: ${project.name}</InternalComment>`,
+  );
 });
 
 it("exports shared codes and radiator element quantities without carrying a manufacturer price", () => {
@@ -137,16 +209,32 @@ it("exports shared codes and radiator element quantities without carrying a manu
 it("exports a radiator supplier code separately from its internal code with the mapped quantity", () => {
   const project = dossierFixture();
   const radiator = project.radiators[0];
-  const row = buildDossier(project).materials.find((item) => item.mappingKey === `rad:${radiator.productId}`)!;
-  const files = unzipSync(materialsEasyfattXlsx(project, {
-    [row.mappingKey]: { code: "", supplierCode: "FOR-123", supplier: "Fornitore radiatori", multiplier: 2, quantity: "material" },
-  }));
+  const row = buildDossier(project).materials.find(
+    (item) => item.mappingKey === `rad:${radiator.productId}`,
+  )!;
+  const files = unzipSync(
+    materialsEasyfattXlsx(project, {
+      [row.mappingKey]: {
+        code: "",
+        supplierCode: "FOR-123",
+        supplier: "Fornitore radiatori",
+        multiplier: 2,
+        quantity: "material",
+      },
+    }),
+  );
   const workbook = strFromU8(files["xl/workbook.xml"]);
-  const index = [...workbook.matchAll(/<sheet name="([^"]+)" sheetId="(\d+)"/g)].find((entry) => entry[1] === "Codici fornitori")![2];
+  const index = [
+    ...workbook.matchAll(/<sheet name="([^"]+)" sheetId="(\d+)"/g),
+  ].find((entry) => entry[1] === "Codici fornitori")![2];
   const sheet = strFromU8(files[`xl/worksheets/sheet${index}.xml`]);
-  const exported = [...sheet.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)].find((entry) => entry[2].includes("FOR-123"))!;
+  const exported = [
+    ...sheet.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g),
+  ].find((entry) => entry[2].includes("FOR-123"))!;
   expect(exported[2]).toContain("Fornitore radiatori");
-  expect(exported[2]).toContain(`<c r="B${exported[1]}"><v>${row.roomQuantities[0].quantity * 2}</v></c>`);
+  expect(exported[2]).toContain(
+    `<c r="B${exported[1]}"><v>${row.roomQuantities[0].quantity * 2}</v></c>`,
+  );
 });
 
 it("exports the selected PUSH closure at the standard EGA6 price", () => {
@@ -271,8 +359,6 @@ it("descrive le bocchette in forma compatta per Danea, con modello e feritoie", 
   );
 });
 
-
-
 it("usa prezzi e descrizioni quotati a mano nell'export Danea", () => {
   const project = dossierFixture();
   const row = buildDossier(project).materials.find((item) => item.sku)!;
@@ -317,8 +403,12 @@ it("scrive il prezzo quotato in centesimi come euro a due decimali esatti", () =
 
 it("porta nel XML il prezzo di listino Ecoclima per SKU, in euro a due decimali", () => {
   const project = dossierFixture();
-  const family = airTerminalCatalog.families.find((item) => item.familyCode === "EGA6")!;
-  const variant = family.variants.find((item) => item.widthMm === 600 && item.heightMm === 600)!;
+  const family = airTerminalCatalog.families.find(
+    (item) => item.familyCode === "EGA6",
+  )!;
+  const variant = family.variants.find(
+    (item) => item.widthMm === 600 && item.heightMm === 600,
+  )!;
   const next = addOperatorTerminal(project, {
     roomId: project.rooms[0].id,
     systemId: project.hvacSystems[0].id,
@@ -331,7 +421,8 @@ it("porta nel XML il prezzo di listino Ecoclima per SKU, in euro a due decimali"
   });
   const terminal = next.airTerminals.at(-1)!;
   const line = calculateEcoclimaBom(next).lines.find(
-    (entry) => entry.kind === "terminal" && entry.terminalIds.includes(terminal.id),
+    (entry) =>
+      entry.kind === "terminal" && entry.terminalIds.includes(terminal.id),
   )!;
   expect(line.sku).toBeTruthy();
   expect(line.unitPriceCents).not.toBeNull();
@@ -398,8 +489,12 @@ it("scrive <Price>0</Price> per un prezzo quotato a zero e omette <Price> se man
 
 it("con una mappatura EasyFatt non esporta il prezzo ma tiene codice articolo e fornitore", () => {
   const project = dossierFixture();
-  const family = airTerminalCatalog.families.find((item) => item.familyCode === "EGA6")!;
-  const variant = family.variants.find((item) => item.widthMm === 600 && item.heightMm === 600)!;
+  const family = airTerminalCatalog.families.find(
+    (item) => item.familyCode === "EGA6",
+  )!;
+  const variant = family.variants.find(
+    (item) => item.widthMm === 600 && item.heightMm === 600,
+  )!;
   const next = addOperatorTerminal(project, {
     roomId: project.rooms[0].id,
     systemId: project.hvacSystems[0].id,
@@ -412,7 +507,8 @@ it("con una mappatura EasyFatt non esporta il prezzo ma tiene codice articolo e 
   });
   const terminal = next.airTerminals.at(-1)!;
   const line = calculateEcoclimaBom(next).lines.find(
-    (entry) => entry.kind === "terminal" && entry.terminalIds.includes(terminal.id),
+    (entry) =>
+      entry.kind === "terminal" && entry.terminalIds.includes(terminal.id),
   )!;
   expect(line.unitPriceCents).not.toBeNull();
   const xml = materialsEasyfattXml(
@@ -447,7 +543,10 @@ it("scrive quantità frazionarie col punto, senza rumore binario né zeri inutil
       quantity: "pieces" as const,
     },
   };
-  const half = rowOf(materialsEasyfattXml(project, mapping, "Rossi", "2026-10-27"), "<Code>RAD-1</Code>")[0];
+  const half = rowOf(
+    materialsEasyfattXml(project, mapping, "Rossi", "2026-10-27"),
+    "<Code>RAD-1</Code>",
+  )[0];
   expect(half).toContain("<Qty>2.5</Qty>");
   const thousandths = rowOf(
     materialsEasyfattXml(
@@ -460,7 +559,14 @@ it("scrive quantità frazionarie col punto, senza rumore binario né zeri inutil
   )[0];
   expect(thousandths).toContain("<Qty>2.375</Qty>");
   // Tre pezzi × 1.1 in floating point fa 3.3000000000000003: Danea deve leggere 3.3.
-  const three = { ...project, radiators: [...project.radiators, { ...radiator, id: "rad-2" }, { ...radiator, id: "rad-3" }] };
+  const three = {
+    ...project,
+    radiators: [
+      ...project.radiators,
+      { ...radiator, id: "rad-2" },
+      { ...radiator, id: "rad-3" },
+    ],
+  };
   const noisy = rowOf(
     materialsEasyfattXml(
       three,
@@ -505,10 +611,7 @@ import {
   guidedProjectFixture,
 } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
-import {
-  connectPlenum,
-  insertPlenum,
-} from "@/domain/ducted/attached-plenums";
+import { connectPlenum, insertPlenum } from "@/domain/ducted/attached-plenums";
 import { placeSupplyPlenum } from "@/domain/ducted/placement";
 import { createDuctFromEndpoints } from "@/domain/ducted/routes";
 

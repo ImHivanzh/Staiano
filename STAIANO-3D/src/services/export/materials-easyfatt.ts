@@ -95,7 +95,9 @@ export function materialsEasyfattRows(
             ? undefined
             : row.sku
               ? prices.get(row.sku)
-              : undefined;
+              : row.listPriceEuro !== undefined
+                ? Math.round(row.listPriceEuro * 100)
+                : undefined;
       // Con un codice Easyfatt il prezzo arriva dalla scheda articolo, non dal file.
       const priceInEasyfatt = quoted?.unitPriceCents === undefined && !!mapping;
       const quantity = roundedQty(
