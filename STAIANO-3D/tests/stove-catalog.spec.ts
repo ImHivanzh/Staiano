@@ -98,32 +98,19 @@ test("catalogo stufe: marchio, tecnologia, modello, foto e finiture ufficiali", 
   );
 });
 
-test("vista cliente mostra le stufe anche senza un progetto aperto", async ({
+test("vista cliente: nessun catalogo stufe, solo il progetto", async ({
   page,
 }) => {
   await page.goto("/cliente");
-  await page
-    .getByRole("button", { name: "Catalogo stufe", exact: true })
-    .click();
   await expect(
-    page.getByRole("region", { name: "Catalogo stufe", exact: true }),
-  ).toBeVisible();
-  for (const width of [1440, 768]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-  }
-  await page
-    .getByRole("button", { name: "Mostra progetto", exact: true })
-    .click();
-  await expect(
-    page.getByRole("region", { name: "Catalogo stufe", exact: true }),
+    page.getByRole("button", { name: "Catalogo stufe", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByText("Apri “Vista cliente” dal configuratore.", { exact: false }),
+  ).toBeVisible();
+  // La testata resta quella di prima: logo, titolo e schermo intero.
+  await expect(
+    page.getByRole("button", { name: "Schermo intero", exact: true }),
   ).toBeVisible();
 });
 

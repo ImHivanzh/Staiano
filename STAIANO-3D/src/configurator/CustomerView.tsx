@@ -5,9 +5,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   ArrowsOut,
-  Cube,
   DeviceMobile,
-  Fire,
   MapTrifold,
   Path,
   Power,
@@ -21,7 +19,6 @@ import { useProjectStore } from "@/stores/project-store";
 import styles from "./CustomerView.module.css";
 import { clipFormat } from "./viewer3d/SocialRecorder";
 import { SOCIAL_CLIP_SECONDS } from "./viewer3d/social-shots";
-import { StoveCatalog } from "./systems/StoveCatalog";
 import { CustomerPresentation } from "./CustomerPresentation";
 import { CustomerPlan } from "./CustomerPlan";
 import { loadProjectCatalogs } from "@/services/project/catalogs";
@@ -48,7 +45,6 @@ export function CustomerView() {
   const activeFloor = useProjectStore((state) => state.activeFloorId);
   const [status, setStatus] = useState("In attesa del configuratore…");
   const [fullscreenError, setFullscreenError] = useState("");
-  const [showStoves, setShowStoves] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const [showLight, setShowLight] = useState(false);
   const view = useCustomerView();
@@ -167,7 +163,7 @@ export function CustomerView() {
   }, []);
   return (
     <main className={styles.customer} data-social={view.social || undefined}>
-      {view.social && project && !showStoves && (
+      {view.social && project && (
         <header className={styles.socialBar}>
           <Image
             src="/logo.svg"
@@ -186,19 +182,6 @@ export function CustomerView() {
           <p role="status">{status}</p>
         </div>
         <button
-          type="button"
-          className="bottone piccolo tenue"
-          aria-pressed={showStoves}
-          onClick={() => setShowStoves((value) => !value)}
-        >
-          {showStoves ? (
-            <Cube aria-hidden="true" />
-          ) : (
-            <Fire aria-hidden="true" />
-          )}{" "}
-          {showStoves ? "Mostra progetto" : "Catalogo stufe"}
-        </button>
-        <button
           className="bottone piccolo tenue"
           onClick={() => {
             const action = document.fullscreenElement
@@ -215,10 +198,8 @@ export function CustomerView() {
         </button>
       </header>
       {fullscreenError && <NotificationToast message={fullscreenError} />}
-      <div className={showStoves ? styles.catalog : styles.model}>
-        {showStoves ? (
-          <StoveCatalog />
-        ) : project ? (
+      <div className={styles.model}>
+        {project ? (
           <>
             <Viewer3D key={project.id} readOnly />
             {view.explain && !view.social && (
@@ -237,7 +218,7 @@ export function CustomerView() {
           </div>
         )}
       </div>
-      {project && !showStoves && view.social && (
+      {project && view.social && (
         <div className={styles.socialBarBottom}>
           <button
             type="button"
@@ -281,7 +262,7 @@ export function CustomerView() {
           </button>
         </div>
       )}
-      {project && !showStoves && !view.social && (
+      {project && !view.social && (
         <div className={styles.bottom}>
           {showLight && (
             <div
