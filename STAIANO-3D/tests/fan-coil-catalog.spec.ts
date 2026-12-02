@@ -68,6 +68,7 @@ test("FCZ P e PO sono selezionabili con prestazioni e prevalenza distinte", asyn
   await models
     .getByRole("button", { name: /FCZ PO Ventilconvettori canalizzabili/ })
     .click();
+  await popup.getByRole("button", { name: /^Mostra anche 4 tubi$/ }).click();
   await popup.getByRole("button", { name: "4 tubi", exact: true }).click();
   await models
     .getByRole("button", { name: /FCZ PO Ventilconvettori canalizzabili/ })
@@ -176,6 +177,8 @@ test("dopo Marca e Modello il sistema consiglia la taglia", async ({
   ).toHaveCount(0);
   await popup.getByRole("button", { name: "Aermec", exact: true }).click();
   await popup.getByRole("button", { name: "2 tubi", exact: true }).click();
+  // Aermec con 2 tubi: le altre famiglie si aprono dal pannello.
+  await popup.getByRole("button", { name: /^Mostra anche [A-Z]/ }).click();
   await popup
     .getByRole("group", { name: "Modello" })
     .getByRole("button", { name: /^FCZ Ventilconvettori canalizzabili/ })

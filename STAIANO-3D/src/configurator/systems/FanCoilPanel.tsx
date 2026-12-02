@@ -71,8 +71,12 @@ export function FanCoilPanel({
     existingProduct?.manufacturer ?? "Innova",
   );
   const [pipes, setPipes] = useState<"2" | "4" | "">(
-    existingProduct?.pipes ?? "",
+    existingProduct?.pipes ?? "2",
   );
+  // 2 tubi è la scelta di serie: gli altri circuiti si aprono su richiesta.
+  const [morePipes, setMorePipes] = useState(false);
+  // Aermec: con 2 tubi le famiglie di serie sono FCZ P e FCZ PO; le altre si aprono.
+  const [moreFamilies, setMoreFamilies] = useState(false);
   const [family, setFamily] = useState(existingProduct?.family ?? "");
   const [productId, setProductId] = useState(existingDevice?.productId ?? "");
   const [mounting, setMounting] = useState<"wall" | "ceiling">(
@@ -81,8 +85,7 @@ export function FanCoilPanel({
   // I canalizzati nascono a soffitto: è la posa normale nel vuoto del
   // controsoffitto. Un ventilconvettore già posato conserva la sua scelta.
   useEffect(() => {
-    if (!existingDevice && isDuctedFanCoil({ family }))
-      setMounting("ceiling");
+    if (!existingDevice && isDuctedFanCoil({ family })) setMounting("ceiling");
   }, [existingDevice, family]);
   const [controllerId, setControllerId] = useState(
     existingDevice?.controllerId ?? "",
@@ -109,6 +112,11 @@ export function FanCoilPanel({
   const availablePipes = [...new Set(brandProducts.map((p) => p.pipes))];
   const pipeProducts = brandProducts.filter((p) => !pipes || p.pipes === pipes);
   const families = [...new Set(pipeProducts.map((p) => p.family))];
+  const standardFamilies =
+    manufacturer === "Aermec" && pipes === "2" ? ["FCZ P", "FCZ PO"] : families;
+  const visibleFamilies = families.filter(
+    (name) => standardFamilies.includes(name) || moreFamilies,
+  );
   const familyProducts = brandProducts.filter(
     (p) => p.family === family && p.pipes === pipes,
   );
@@ -174,7 +182,9 @@ export function FanCoilPanel({
   const suggestion =
     family && !sizeLocked ? suggest(family, mounting) : undefined;
   const mountings = [
-    ...new Set(familyProducts.flatMap((item) => placeableFanCoilMountings(item))),
+    ...new Set(
+      familyProducts.flatMap((item) => placeableFanCoilMountings(item)),
+    ),
   ];
   const pose = product
     ? initialFanCoilPose(
@@ -186,8 +196,21 @@ export function FanCoilPanel({
       )
     : null;
   function chooseManufacturer(next: string) {
+    // La marca apre su 2 tubi: è la taglia di serie del ventilconvettore.
+    const nextPipes = [
+      ...new Set(
+        fanCoilCatalog.products
+          .filter(
+            (p) =>
+              p.manufacturer === next && placeableFanCoilMountings(p).length,
+          )
+          .map((p) => p.pipes),
+      ),
+    ];
     setManufacturer(next);
-    setPipes("");
+    setPipes(nextPipes.includes("2") ? "2" : (nextPipes[0] ?? ""));
+    setMorePipes(false);
+    setMoreFamilies(false);
     setFamily("");
     setProductId("");
     setControllerId("");
@@ -196,6 +219,7 @@ export function FanCoilPanel({
   }
   function choosePipes(next: "2" | "4") {
     setPipes(next);
+    setMoreFamilies(false);
     setFamily("");
     setProductId("");
     setControllerId("");
@@ -210,7 +234,9 @@ export function FanCoilPanel({
         p.pipes === pipes,
     );
     const nextMountings = [
-      ...new Set(nextProducts.flatMap((item) => placeableFanCoilMountings(item))),
+      ...new Set(
+        nextProducts.flatMap((item) => placeableFanCoilMountings(item)),
+      ),
     ];
     const nextMounting = nextMountings.includes(mounting)
       ? mounting
@@ -401,31 +427,48 @@ export function FanCoilPanel({
               ))}
             </div>
           </fieldset>
-          <fieldset>
-            <legend>Numero di tubi</legend>
-            <div className={choiceStyles.choices}>
-              {availablePipes.map((count) => (
+          {availablePipes.length > 1 && (
+            <fieldset>
+              <legend>Numero di tubi</legend>
+              <div className={choiceStyles.choices}>
+                {availablePipes
+                  .filter(
+                    (count) => count === "2" || morePipes || pipes === count,
+                  )
+                  .map((count) => (
+                    <button
+                      type="button"
+                      className={choiceStyles.choice}
+                      key={count}
+                      aria-pressed={pipes === count}
+                      onClick={() => choosePipes(count as "2" | "4")}
+                    >
+                      <strong>{count} tubi</strong>
+                      <small aria-hidden="true">
+                        {brandProducts.filter((p) => p.pipes === count).length}{" "}
+                        taglie
+                      </small>
+                    </button>
+                  ))}
+              </div>
+              {!morePipes && availablePipes.some((count) => count !== "2") && (
                 <button
                   type="button"
-                  className={choiceStyles.choice}
-                  key={count}
-                  aria-pressed={pipes === count}
-                  onClick={() => choosePipes(count)}
+                  className="bottone tenue"
+                  onClick={() => setMorePipes(true)}
                 >
-                  <strong>{count} tubi</strong>
-                  <small aria-hidden="true">
-                    {brandProducts.filter((p) => p.pipes === count).length}{" "}
-                    taglie
-                  </small>
+                  Mostra anche{" "}
+                  {availablePipes.filter((count) => count !== "2").join(" e ")}{" "}
+                  tubi
                 </button>
-              ))}
-            </div>
-          </fieldset>
+              )}
+            </fieldset>
+          )}
           {pipes && (
             <fieldset>
               <legend>Modello</legend>
               <div className={choiceStyles.choices}>
-                {families.map((name) => {
+                {visibleFamilies.map((name) => {
                   const sample = pipeProducts.find((p) => p.family === name)!;
                   return (
                     <button
@@ -452,6 +495,18 @@ export function FanCoilPanel({
                   );
                 })}
               </div>
+              {visibleFamilies.length < families.length && (
+                <button
+                  type="button"
+                  className="bottone tenue"
+                  onClick={() => setMoreFamilies(true)}
+                >
+                  Mostra anche{" "}
+                  {families
+                    .filter((name) => !visibleFamilies.includes(name))
+                    .join(", ")}
+                </button>
+              )}
             </fieldset>
           )}
           {family && sizeLocked && (

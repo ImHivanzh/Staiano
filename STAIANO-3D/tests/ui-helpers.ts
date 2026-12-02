@@ -65,13 +65,20 @@ export async function chooseFanCoilModel(
     })
     .click();
   const pipes = options.pipes ?? options.taglia?.match(/-(2|4)t$/)?.[1] ?? "2";
-  await scope
-    .getByRole("button", { name: `${pipes} tubi`, exact: true })
-    .click();
-  await scope
-    .getByRole("group", { name: "Modello" })
-    .getByText(options.model ?? "FCZ", { exact: true })
-    .click();
+  // 2 tubi è di serie: gli altri circuiti si aprono dal pannello.
+  const pipesButton = scope.getByRole("button", {
+    name: `${pipes} tubi`,
+    exact: true,
+  });
+  if (!(await pipesButton.count()))
+    await scope.getByRole("button", { name: /^Mostra anche .* tubi$/ }).click();
+  await pipesButton.click();
+  const models = scope.getByRole("group", { name: "Modello" });
+  const model = models.getByText(options.model ?? "FCZ", { exact: true });
+  // Aermec: con 2 tubi restano di serie FCZ P e FCZ PO, le altre famiglie si aprono.
+  if (!(await model.count()))
+    await scope.getByRole("button", { name: /^Mostra anche [A-Z]/ }).click();
+  await model.click();
   const taglia = scope.getByRole("group", { name: "Taglia" });
   const pending = scope.getByTestId("fan-coil-size-pending");
   // Canalizzato (FCZ): la taglia si sceglie dopo il collegamento, nessun gruppo da cliccare.

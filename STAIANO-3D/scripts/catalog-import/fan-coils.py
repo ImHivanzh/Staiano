@@ -153,6 +153,8 @@ else:
         "SL": acquired_photo("innova-sl", "https://www.innova.it/site/assets/files/1362/panoramica_-_sl.640x0.jpg", "Innova AirLeaf SL, immagine ufficiale della famiglia"),
         "SLS": acquired_photo("innova-sls", "https://www.innova.it/site/assets/files/1372/panoramica_sls.640x0.jpg", "Innova AirLeaf SLS, immagine ufficiale della famiglia"),
         "SLI": acquired_photo("innova-sli", "https://www.innova.it/site/assets/files/1374/panoramica_sli.640x0.jpg", "Innova AirLeaf SLI, immagine ufficiale della famiglia"),
+        "RSI": acquired_photo("innova-airleaf-rsi", "https://www.innova.it/site/assets/files/1251/famiglia_rsi.640x0.jpg", "Innova AirLeaf RSI, immagine ufficiale della famiglia"),
+        "SLSI": acquired_photo("innova-airleaf-slsi", "https://www.innova.it/site/assets/files/1253/airleaf-slsi-1.640x0.jpg", "Innova AirLeaf SLSI, immagine ufficiale della famiglia"),
     }
     products = []
     airleaf = json.loads((ROOT / "catalog-data/curation/innova-airleaf-2026.json").read_text(encoding="utf8"))
@@ -171,7 +173,7 @@ else:
                 "mountings": ["wall"],
                 "dimensionNote": f"Unità da incasso {row['widthMm']}×{height}×{row['depthMm']} mm; posa a parete con cassaforma da verificare per finitura e ingombro.",
                 "features": ["Installazione ad incasso", "Motore DC inverter", *( ["Pannello frontale radiante"] if prefix == "RSI" else ["Profilo ribassato"] )],
-                "productPhoto": None,
+                "productPhoto": photos[prefix],
                 "operatingPoints": [{
                     "label": "Massima · 0 Pa", "coolingW": row["coolingW"], "heatingW": row["heatingW"],
                     "airflowM3h": row["airflowM3h"], "noiseDbA": row["noiseDbA"],
@@ -571,11 +573,13 @@ if not update_aermec_p:
     osmo_widths = [680, 880, 1080, 1280, 1480]
     osmo_photo = embedded_photo_jpeg("innova-osmo-sl-family", "innova-osmo-2026", 21, "Im0.jpg",
                                      "Innova OSMO SL, immagine ufficiale della famiglia")
+    osmo_rs_photo = acquired_photo("innova-osmo-rs", "https://www.innova.it/site/assets/files/5112/sl.640x0.jpg",
+                                  "Innova OSMO RS, immagine ufficiale della famiglia")
     osmo_meta = metadata("innova-osmo-2026", "Innova", 32)
     osmo_meta["documentRevision"] = "Catalogo OSMO 2026, file 261023165919"
     for family, prefix, mountings, depth, photo in [
         ("OSMO SL", "SL", ["wall", "ceiling"], 129, osmo_photo),
-        ("OSMO RS", "RS", ["wall"], 129, None),
+        ("OSMO RS", "RS", ["wall"], 129, osmo_rs_photo),
     ]:
         for i, size in enumerate(osmo_sizes):
             products.append({
@@ -617,6 +621,8 @@ if not update_aermec_p:
     farna_heating = farna_row("Resa in riscaldamento", "kW")
     farna_flow = farna_row("Portata aria massima", "m3/h")
     farna_noise = farna_row("Pressione sonora alla massima portata aria", "dB(A)")
+    farna_photo = acquired_photo("innova-farna", "https://www.innova.it/site/assets/files/5205/small_e_big.640x0.jpg",
+                                 "Innova FÄRNA, immagine ufficiale della famiglia")
     farna_meta = metadata("innova-farna-2026", "Innova", 29)
     farna_meta["documentRevision"] = "Catalogo FÄRNA 2026, file 261023171147"
     for i, (model, width, height) in enumerate([("SMALL", 650, 440), ("BIG", 793, 540)]):
@@ -627,7 +633,7 @@ if not update_aermec_p:
             "mountings": ["wall"],
             "dimensionNote": "Ingombro verticale a parete dalla scheda tecnica; accessori di posa da verificare.",
             "features": ["Motore DC inverter", "Modulazione continua della ventilazione", "Mobile metallico a vista"],
-            "productPhoto": None,
+            "productPhoto": farna_photo,
             "operatingPoints": [{
                 "label": "Massima · 0 Pa",
                 "coolingW": round(farna_cooling[i] * 1000), "heatingW": round(farna_heating[i] * 1000),
@@ -783,6 +789,8 @@ if not update_aermec_p:
     # (catalogo FILOTERRA 2026, scheda tecnica PDF p. 20 = catalogo P.18).
     # Il produttore non pubblica una resa di riscaldamento a 50 °C: non si deduce.
     filoterra_text = PdfReader(source_file("innova-filoterra-2026", "Innova")).pages[19].extract_text()
+    filoterra_photo = acquired_photo("innova-filoterra", "https://www.innova.it/site/assets/files/1382/famiglia-filoterra.640x0.jpg",
+                                     "Innova Filoterra, immagine ufficiale della famiglia")
     filoterra_meta = metadata("innova-filoterra-2026", "Innova", 20)
     for size, length, cooling, heating, airflow, noise in (
         (400, 895.5, 1210, 1510, 228, 40),
@@ -804,7 +812,7 @@ if not update_aermec_p:
             "features": ["Incasso a pavimento", "Griglia di copertura calpestabile removibile",
                          "Cassaforma per installazione ad incasso", "Deflettore fisso di mandata",
                          'Attacchi idraulici Eurokonus 3/4"', "Scarico condensa"],
-            "productPhoto": None,
+            "productPhoto": filoterra_photo,
             "operatingPoints": [{
                 "label": "Massima · 0 Pa",
                 "coolingW": float(cooling), "heatingW": float(heating),
