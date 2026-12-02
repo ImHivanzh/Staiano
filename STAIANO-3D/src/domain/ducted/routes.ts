@@ -905,6 +905,68 @@ function flexibleConnectionRoute(
   /** Ventaglio: i rami escono dritti e si distanziano invece di convergere. */
   fanRouting = false,
 ): RoutePoint[] {
+  const route = flexibleConnectionChoice(
+    project,
+    systemId,
+    terminal,
+    start,
+    end,
+    diameterMm,
+    targetPortIndex,
+    flexibleProductId,
+    prior,
+    excludeDuctId,
+    allowLoops,
+    strictLane,
+    routeRoomIds,
+    fanRouting,
+  );
+  if (!fanRouting || !route.length) return route;
+  // Il ventaglio allarga il raccordo: se il ramo finisce addosso a un tubo già
+  // tracciato, la corsia propria non esiste e si torna al percorso normale.
+  // Toccarsi in due davanti al plenum è peggio di un ramo che converge.
+  const trace = hoseTrace(route, diameterMm, flexibleProductId);
+  if (!trace || !crossesHoses(trace.points, trace.radius, prior)) return route;
+  const plain = flexibleConnectionChoice(
+    project,
+    systemId,
+    terminal,
+    start,
+    end,
+    diameterMm,
+    targetPortIndex,
+    flexibleProductId,
+    prior,
+    excludeDuctId,
+    allowLoops,
+    strictLane,
+    routeRoomIds,
+    false,
+  );
+  if (!plain.length) return route;
+  const plainTrace = hoseTrace(plain, diameterMm, flexibleProductId);
+  return !plainTrace ||
+    !crossesHoses(plainTrace.points, plainTrace.radius, prior)
+    ? plain
+    : route;
+}
+
+function flexibleConnectionChoice(
+  project: Project,
+  systemId: string,
+  terminal: Project["airTerminals"][number],
+  start: RoutePoint,
+  end: RoutePoint,
+  diameterMm: number,
+  targetPortIndex = 0,
+  flexibleProductId?: string,
+  prior: HoseTrace[] = [],
+  excludeDuctId?: string,
+  allowLoops = false,
+  strictLane = false,
+  routeRoomIds?: string[],
+  fanRouting = false,
+): RoutePoint[] {
   const attempt = (voidPartitions: boolean, roomIds?: string[]) =>
     flexibleRouteTier(
       project,
