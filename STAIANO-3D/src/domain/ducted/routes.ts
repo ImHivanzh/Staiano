@@ -927,6 +927,7 @@ function flexibleConnectionRoute(
   // Toccarsi in due davanti al plenum è peggio di un ramo che converge.
   const trace = hoseTrace(route, diameterMm, flexibleProductId);
   if (!trace || !crossesHoses(trace.points, trace.radius, prior)) return route;
+  // Il ripiego resta senza ventaglio (più corto, converge davanti al plenum).
   const plain = flexibleConnectionChoice(
     project,
     systemId,
@@ -1572,10 +1573,27 @@ function flexibleRouteTier(
       const elevationRange =
         Math.max(...points.map((point) => point.elevationM)) -
         Math.min(...points.map((point) => point.elevationM));
+      // Col ventaglio un ramo che taglia in diagonale non è una corsia: se ne
+      // sta dritto sul suo asse e gira. La linea di vista libera accorcia ogni
+      // tratto obliquo e vincerebbe sempre, quindi la si fa pagare cara.
+      const diagonalRun = (plan: Point[]) =>
+        fanRouting && !strictLane
+          ? plan
+              .slice(1)
+              .reduce(
+                (sum, q, i) =>
+                  Math.abs(q.x - plan[i].x) > 0.15 &&
+                  Math.abs(q.y - plan[i].y) > 0.15
+                    ? sum + Math.hypot(q.x - plan[i].x, q.y - plan[i].y)
+                    : sum,
+                0,
+              )
+          : 0;
       const cost =
         length +
         planTurns(plan) * 0.45 +
         (levelRun ? elevationRange * 0.8 : 0) +
+        diagonalRun(plan) * 0.6 +
         extraCost;
       if (hairpin(points, from, to)) {
         if (!hairpinFallback || cost < hairpinFallback.cost)
@@ -1771,9 +1789,10 @@ function flexibleRouteTier(
                 (start.x - source.position.x) * wx +
                 (start.y - source.position.y) * wy;
             if (Math.abs(along) > 0.05) {
-              const laneShift =
-                Math.sign(along) *
-                Math.min(0.6, Math.max(0.3, Math.abs(along)));
+              // Corsia uguale allo stacco: il ramo scende dritto sulla propria
+              // linea. Una corsia più larga dello stacco piega il tubo verso il
+              // vicino e i due si toccano lungo il corridoio.
+              const laneShift = Math.max(-0.6, Math.min(0.6, along));
               const length = Math.hypot(b.x - a.x, b.y - a.y);
               if (length > 0.5) {
                 // Corsia lungo l'asse largo del plenum macchina.
