@@ -55,6 +55,7 @@ export function PathCapture({
   const tracer = useRef<Tracer | null>(null);
   const quad = useRef<ReturnType<typeof createDenoiseQuad> | null>(null);
   const capture = useRef<THREE.WebGLRenderTarget | null>(null);
+  const clean = useRef<THREE.WebGLRenderTarget | null>(null);
   const oidnAbort = useRef<(() => void) | null>(null);
   const buildStarted = useRef(false);
   const completed = useRef(false);
@@ -75,6 +76,8 @@ export function PathCapture({
       oidnAbort.current = null;
       capture.current?.dispose();
       capture.current = null;
+      clean.current?.dispose();
+      clean.current = null;
       quad.current?.dispose();
       quad.current = null;
       tracer.current?.dispose();
@@ -103,21 +106,66 @@ export function PathCapture({
       capture.current = new THREE.WebGLRenderTarget(width, height, {
         depthBuffer: false,
       });
+      clean.current?.dispose();
+      clean.current = null;
     }
+    if (!clean.current)
+      clean.current = new THREE.WebGLRenderTarget(width, height, {
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
     const material = quad.current.material as THREE.ShaderMaterial;
-    material.uniforms.map.value = texture;
-    material.uniforms.uInputLdr.value = 0;
-    material.uniforms.uFilter.value = filter ? 1 : 0;
-    material.uniforms.invResolution.value.set(
-      1 / Math.max(1, sourceWidth),
-      1 / Math.max(1, sourceHeight),
+    const draw = (
+      map: THREE.Texture,
+      ldr: boolean,
+      useFilter: boolean,
+      target: THREE.WebGLRenderTarget,
+      invWidth: number,
+      invHeight: number,
+      sigma: number,
+      kSigma: number,
+      threshold: number,
+    ) => {
+      material.uniforms.map.value = map;
+      material.uniforms.uInputLdr.value = ldr ? 1 : 0;
+      material.uniforms.uFilter.value = useFilter ? 1 : 0;
+      material.uniforms.sigma.value = sigma;
+      material.uniforms.kSigma.value = kSigma;
+      material.uniforms.threshold.value = threshold;
+      material.uniforms.invResolution.value.set(
+        1 / Math.max(1, invWidth),
+        1 / Math.max(1, invHeight),
+      );
+      gl.setRenderTarget(target);
+      gl.clear();
+      quad.current!.render(gl);
+    };
+    draw(
+      texture,
+      false,
+      filter,
+      capture.current,
+      sourceWidth,
+      sourceHeight,
+      5,
+      2.5,
+      0.3,
     );
-    gl.setRenderTarget(capture.current);
-    gl.clear();
-    quad.current.render(gl);
+    // Stessa pulizia del frame F4: il residuo in penombra non arriva al PDF.
+    draw(
+      capture.current.texture,
+      true,
+      true,
+      clean.current,
+      width,
+      height,
+      1.8,
+      2,
+      0.18,
+    );
     gl.setRenderTarget(null);
     const pixels = new Uint8Array(width * height * 4);
-    gl.readRenderTargetPixels(capture.current, 0, 0, width, height, pixels);
+    gl.readRenderTargetPixels(clean.current, 0, 0, width, height, pixels);
     const flipped = flipRows(pixels, width, height);
     for (let index = 3; index < flipped.length; index += 4)
       flipped[index] = 255;
