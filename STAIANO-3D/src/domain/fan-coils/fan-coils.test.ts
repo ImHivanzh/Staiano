@@ -433,6 +433,32 @@ describe("ventilconvettori originali", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("con due apparecchi nella stanza propone la quota, non tutto il residuo", () => {
+    let p = fixture();
+    const roomId = p.rooms[0].id;
+    // Il primo copre già tutta la stanza; il secondo è posato ma senza taglia.
+    p = applyFanCoil(p, roomId, "aermec-fcz600");
+    p = applyFanCoil(p, roomId, "aermec-fcz100", { sizePending: true });
+    const pending = p.fanCoils!.find((unit) => unit.sizePending)!;
+    // Il pannello dimensiona il secondo escludendolo dal conteggio.
+    const sizingProject = {
+      ...p,
+      fanCoils: p.fanCoils!.filter((unit) => unit.id !== pending.id),
+    };
+    const base = { manufacturer: "Aermec", mounting: "wall" as const };
+    // Da solo il residuo è zero: nessun consiglio, ed è il motivo del bug.
+    expect(sizeFanCoils(sizingProject, p.rooms[0], base)).toEqual([]);
+    const [suggestion] = sizeFanCoils(sizingProject, p.rooms[0], {
+      ...base,
+      shareUnits: 2,
+    });
+    expect(suggestion).toBeDefined();
+    expect(suggestion.point.heatingW).toBeGreaterThanOrEqual(
+      p.rooms[0].designLoadW / 2,
+    );
+    expect(suggestion.point.heatingW).toBeLessThan(p.rooms[0].designLoadW);
+  });
+
   it("non consiglia altri apparecchi quando il fabbisogno è già coperto", () => {
     let p = fixture();
     p = applyFanCoil(p, p.rooms[0].id, "aermec-fcz600");

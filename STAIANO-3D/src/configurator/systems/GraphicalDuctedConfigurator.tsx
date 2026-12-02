@@ -2072,16 +2072,14 @@ export function GraphicalDuctedConfigurator({
               className="bottone pieno"
               disabled={selectedEquipment?.locked}
               onClick={() => {
-                if (
-                  saveEquipmentButton.current &&
-                  !saveEquipmentButton.current.disabled
-                )
-                  saveEquipmentButton.current.click();
+                const button = saveEquipmentButton.current;
+                if (button && !button.disabled) button.click();
                 else
                   useProjectStore
                     .getState()
                     .setError(
-                      "Scegli un modello o una soluzione compatibile prima di salvare.",
+                      button?.dataset.blockedReason ??
+                        "Scegli un modello e una taglia prima di salvare: senza il modello non c’è niente da posare.",
                     );
               }}
             >

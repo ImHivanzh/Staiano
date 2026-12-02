@@ -53,15 +53,27 @@ export function sizeFanCoils(
     family?: string;
     mounting?: FanCoilPlacement["mounting"];
     requiredHeatingW?: number;
+    /**
+     * Quanti ventilconvettori si dividono il carico dell'ambiente, questo
+     * compreso. Con più di uno la taglia proposta copre la propria quota e non
+     * tutto il residuo: due apparecchi nella stessa stanza non devono nascere
+     * entrambi da soli. Assente o 1: resta il residuo (comportamento storico).
+     */
+    shareUnits?: number;
   } = {},
   catalog: FanCoilCatalog = fanCoilCatalog,
 ): FanCoilSuggestion[] {
   // All fan coils in the room share its load, even across independent installations.
   const installed = installedFanCoilCapacity(project, room.id);
+  const demandW = options.requiredHeatingW ?? room.designLoadW;
+  const units = Math.max(1, Math.round(options.shareUnits ?? 1));
   // I consigli seguono solo la potenza in riscaldamento: il freddo non entra nella scelta.
-  const heatingW =
-    options.requiredHeatingW ??
-    Math.max(0, room.designLoadW - installed.heatingW);
+  const heatingW = Math.max(
+    0,
+    units > 1
+      ? Math.max(demandW / units, demandW - installed.heatingW)
+      : demandW - installed.heatingW,
+  );
   if (!Number.isFinite(heatingW) || heatingW <= 0) return [];
   const suggestions = catalog.products.flatMap((product) => {
     if (

@@ -1,29 +1,25 @@
-import { expect, test } from "./browser-test";
+import { test, expect } from "./browser-test";
 import { addRectangle, createProject } from "../src/domain/project";
-import { chooseFanCoilModel, pickPlanPoint } from "./ui-helpers";
-import { exportPlenumFixture } from "./plenum-ui-fixture";
-import {
-  distance,
-  projection,
-  scale,
-  subtract,
-} from "../src/domain/geometry/primitives";
-import { roomWallSpan } from "../src/domain/geometry/placement";
+import { pickPlanPoint } from "./ui-helpers";
 
-test("l’Innova SLI ad incasso resta dentro la parete con la faccia a filo", async ({
+// Bi2 Naked SLI si incassa nella parete: con 100 mm di muro il Salva resta
+// spento e il messaggio deve dire quanti millimetri mancano, non «soluzione
+// compatibile».
+test("a parete, un modello ad incasso spiega lo spessore che manca", async ({
   page,
 }) => {
-  const empty = createProject();
-  const project = addRectangle(empty, empty.floors[0].id, {
-    width: 5,
+  let project = createProject("SLI incasso", 35);
+  project.projectSettings.externalWallThicknessM = 0.1;
+  project = addRectangle(project, project.floors[0].id, {
+    width: 4,
     length: 4,
     height: 2.7,
-    name: "Sala",
+    name: "Salone",
   });
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1680, height: 1050 });
   await page.goto("/");
   await page.getByTestId("project-file").setInputFiles({
-    name: "incasso.hvacproj",
+    name: "sli-incasso.hvacproj",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(project)),
   });
@@ -39,41 +35,28 @@ test("l’Innova SLI ad incasso resta dentro la parete con la faccia a filo", as
     name: "Configura apparecchio",
     exact: true,
   });
-  await chooseFanCoilModel(popup, {
-    manufacturer: "Innova",
-    model: "AirLeaf SLI",
-    taglia: "innova-airleaf-sli-200-2t",
-  });
-  await expect(popup.getByTestId("fan-coil-recess-panel-note")).toContainText(
-    "ad incasso",
-  );
   await popup
-    .locator("footer")
-    .getByRole("button", { name: "Salva", exact: true })
+    .getByRole("group", { name: "Marca" })
+    .getByRole("button", { name: /Olimpia/ })
     .click();
-  await expect(popup).toHaveCount(0);
-  await plan.getByTestId("fan-coil-2d").click();
-  await expect(page.getByTestId("fan-coil-geometry-disclosure")).toContainText(
-    "corpo e griglie sono schematici",
-  );
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("dialog", { name: "Configura apparecchio" }),
-  ).toHaveCount(0);
-
-  const saved = await exportPlenumFixture(page);
-  const unit = saved.fanCoils![0];
-  const room = saved.rooms[0];
-  const wall = saved.walls.find((item) => item.id === unit.wallId)!;
-  const span = roomWallSpan(room, wall)!;
-  const direction = scale(subtract(span.end, span.start), 1 / span.lengthM);
-  const normal = { x: -direction.y, y: direction.x };
-  const frontCenter = {
-    x: unit.position.x + (normal.x * unit.depthMm) / 2000,
-    y: unit.position.y + (normal.y * unit.depthMm) / 2000,
-  };
-  // La faccia anteriore è a filo (2 mm nella stanza), non a 126 mm.
-  expect(
-    distance(frontCenter, projection(frontCenter, span.start, span.end)),
-  ).toBeCloseTo(0.002, 4);
+  await popup
+    .getByRole("group", { name: "Modello" })
+    .getByRole("button", {
+      name: "Bi2 Naked SLI Ventilconvettori a parete e a soffitto",
+      exact: true,
+    })
+    .click();
+  await popup
+    .getByRole("group", { name: "Taglia" })
+    .getByRole("button")
+    .first()
+    .click();
+  // Il pannello spiega già perché non si può posare.
+  await expect(popup.getByText(/è ad incasso: vuole 142 mm/)).toBeVisible();
+  // E il Salva del dialogo ripete il motivo vero, non la frase generica.
+  await popup.getByRole("button", { name: "Salva", exact: true }).click();
+  const alert = page.locator(".notifica-toast.errore-app");
+  await expect(alert).toContainText("142 mm");
+  await expect(alert).toContainText("100 mm");
+  await expect(alert).not.toContainText("soluzione compatibile");
 });

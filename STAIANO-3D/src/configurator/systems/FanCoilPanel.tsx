@@ -13,6 +13,7 @@ import {
   fanCoilDefaultPanelType,
   fanCoilCoverAccessory,
   fanCoilPanelOptions,
+  fanCoilPanelDimensions,
   fanCoilPanelTypeLabel,
   fanCoilRecessDepthMm,
   isConcealedFanCoil,
@@ -33,6 +34,8 @@ import {
   sizeFanCoils,
 } from "@/domain/fan-coils/size";
 import { initialFanCoilPose } from "@/domain/fan-coils/placement";
+import { availableWallDepthM } from "@/domain/fan-coils/placement";
+import { roomWallSpan } from "@/domain/geometry/placement";
 import { connectedRoomIds } from "@/domain/ducted/plan-connections";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber } from "@/utils/format";
@@ -161,6 +164,16 @@ export function FanCoilPanel({
     (terminal) => terminal.systemId === airSystem?.id,
   );
   const remainingHeatingW = Math.max(0, room.designLoadW - totals.heatingW);
+  // Quanti apparecchi si dividono il carico della stanza, questo compreso: due
+  // ventilconvettori posati nella stessa stanza prendono una taglia a testa,
+  // anche quando l'altro non è ancora configurato.
+  const unitsInRoom = (project.fanCoils ?? []).filter(
+    (unit) => unit.roomId === room.id,
+  ).length;
+  const shareUnits = Math.max(
+    1,
+    existingDevice ? unitsInRoom : unitsInRoom + 1,
+  );
   const sizingProject = existingDevice
     ? {
         ...project,
@@ -174,6 +187,7 @@ export function FanCoilPanel({
       manufacturer,
       family: nextFamily,
       mounting: nextMounting,
+      shareUnits,
       requiredHeatingW:
         isDuctedFanCoil({ family: nextFamily }) && servedRoomIds.length
           ? servedLoadW
@@ -195,6 +209,44 @@ export function FanCoilPanel({
         selectedPanelType,
       )
     : null;
+  // Perché la posa non regge: il Salva del dialogo mostrerebbe altrimenti una
+  // frase generica. Numeri veri dell'ambiente, così la scelta successiva è ovvia.
+  const roomWalls = project.walls.filter((wall) =>
+    room.wallIds.includes(wall.id),
+  );
+  const wallDepthMm = Math.round(
+    Math.max(
+      0,
+      ...roomWalls.map((wall) => availableWallDepthM(wall, room.id) * 1000),
+    ),
+  );
+  const longestWallMm = Math.round(
+    Math.max(
+      0,
+      ...roomWalls.map(
+        (wall) => (roomWallSpan(room, wall)?.lengthM ?? 0) * 1000,
+      ),
+    ),
+  );
+  const neededDepthMm = product
+    ? fanCoilRecessDepthMm(product, selectedPanelType)
+    : 0;
+  const neededWidthMm = product
+    ? Math.round(
+        (fanCoilPanelDimensions(product, selectedPanelType)?.widthMm ??
+          product.widthMm) + 80,
+      )
+    : 0;
+  const poseIssue =
+    !product || pose
+      ? ""
+      : isRecessedFanCoil(product)
+        ? mounting === "ceiling"
+          ? "Questo modello è ad incasso: a soffitto serve un controsoffitto o un vuoto tecnico abbastanza profondo, non si appende a vista. Aggiungi il controsoffitto o scegli un modello a vista."
+          : `${product.family} ${product.model} è ad incasso: vuole ${neededDepthMm} mm fra muro e controparete. La parete più spessa qui è ${wallDepthMm} mm. Ispessisci la parete, aggiungi una controparete, oppure scegli un modello a vista della stessa marca.`
+        : mounting === "ceiling"
+          ? "Nessuno spazio libero a soffitto per questo ingombro: controlla la quota del controsoffitto e il vuoto tecnico, oppure cambia montaggio."
+          : `Serve una parete libera lunga almeno ${neededWidthMm} mm: qui la più lunga è ${longestWallMm} mm. Scegli un’altra parete o un modello più piccolo.`;
   function chooseManufacturer(next: string) {
     // La marca apre su 2 tubi: è la taglia di serie del ventilconvettore.
     const nextPipes = [
@@ -302,9 +354,9 @@ export function FanCoilPanel({
       <header className={styles.heading}>
         <h3>Ventilconvettori</h3>
         <p className="nota">
-          Il sistema consiglia la taglia che copre il fabbisogno residuo,
-          contando la potenza già installata nell’ambiente. Puoi aggiungere più
-          apparecchi.
+          Il sistema consiglia la taglia che copre la quota dell’apparecchio,
+          contando gli altri ventilconvettori dell’ambiente e la potenza già
+          installata. Puoi aggiungere più apparecchi.
         </p>
       </header>
       {existingDevice && (
@@ -397,7 +449,7 @@ export function FanCoilPanel({
           <h4>Seleziona ventilconvettore</h4>
           <p className="nota">
             Scegli marca, numero di tubi e modello. La taglia consigliata copre
-            il fabbisogno residuo; puoi selezionarne un’altra.
+            la quota dell’apparecchio; puoi selezionarne un’altra.
           </p>
           <fieldset>
             <legend>Marca</legend>
@@ -749,7 +801,10 @@ export function FanCoilPanel({
               className={styles.recommendation}
               aria-label="Ventilconvettore consigliato"
             >
-              <strong>Taglia consigliata</strong>
+              <strong>
+                Taglia consigliata
+                {shareUnits > 1 ? ` · ${shareUnits} apparecchi` : ""}
+              </strong>
               <button
                 className="bottone piccolo"
                 type="button"
@@ -814,6 +869,7 @@ export function FanCoilPanel({
                 type="button"
                 className="bottone chiara"
                 disabled={!pose}
+                data-blocked-reason={pose ? undefined : poseIssue || undefined}
                 ref={saveButtonRef}
                 hidden={!!saveButtonRef}
                 style={saveButtonRef ? { display: "none" } : undefined}
@@ -861,15 +917,7 @@ export function FanCoilPanel({
               </dl>
               {!pose && (
                 <p role="status" className="nota">
-                  {product && isRecessedFanCoil(product)
-                    ? mounting === "ceiling"
-                      ? "Modello ad incasso: serve un controsoffitto o un vuoto tecnico abbastanza profondo; non viene appeso a vista. Aggiungi il controsoffitto o scegli un altro montaggio."
-                      : `Modello ad incasso: nessuna parete ha i ${fanCoilRecessDepthMm(product, selectedPanelType)} mm necessari. Ispessisci la parete o aggiungi una controparete.`
-                    : `Nessuno spazio libero per questo ingombro. ${
-                        mounting === "ceiling"
-                          ? "Controlla quota del soffitto, vuoto tecnico e vincoli di posa, oppure cambia montaggio."
-                          : "Cambia modello o montaggio."
-                      }`}
+                  {poseIssue}
                 </p>
               )}
               <p className="nota">

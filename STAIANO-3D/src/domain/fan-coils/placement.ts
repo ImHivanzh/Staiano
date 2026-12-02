@@ -57,6 +57,9 @@ function availableWallDepthM(wall: Wall, roomId: string): number {
   return wall.thickness + (drywallSideForRoom(wall, roomId)?.offsetM ?? 0);
 }
 
+/** Spessore utile del muro per un incasso: muro più controparete sul lato stanza. */
+export { availableWallDepthM };
+
 /** Innova Filomuro (Slim Fit): ventilconvettore a parete in alto, come uno split. */
 export const isHighWallFanCoil = (product: Pick<FanCoilProduct, "family"> | null) =>
   !!product?.family.startsWith("Filomuro");
