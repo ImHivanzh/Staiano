@@ -9,4 +9,4 @@ export const stoveCatalog = {
   products: snapshot.products.map((product) => ({ ...product, technical: stoveTechnicalById.get(product.id) ?? null })),
 };
 export type StoveProduct = (typeof stoveCatalog.products)[number];
-export const stoveBrands = ["Ravelli", "La Nordica Extraflame"] as const;
+export const stoveBrands = ["La Nordica Extraflame"] as const;

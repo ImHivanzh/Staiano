@@ -11,7 +11,7 @@ describe("catalogo stufe ufficiale", () => {
       expect(stoveBrands).toContain(item.brand);
       expect(item.sourceSha256).toMatch(/^[a-f0-9]{64}$/);
       expect(new URL(item.sourceUrl).hostname).toMatch(
-        /^(ita\.ravelligroup\.it|www\.lanordica-extraflame\.com)$/,
+        /^www\.lanordica-extraflame\.com$/,
       );
       expect(existsSync(`public${item.photo}`)).toBe(true);
       expect(item.colors.some((color) => color.includes("optional"))).toBe(
@@ -19,7 +19,7 @@ describe("catalogo stufe ufficiale", () => {
       );
     }
   });
-  it("comprende pellet, legna e termostufe di entrambi i marchi", () => {
+  it("comprende pellet, legna e termostufe del marchio", () => {
     for (const brand of stoveBrands) {
       for (const fuel of ["Pellet", "Legna"]) {
         expect(
@@ -35,25 +35,17 @@ describe("catalogo stufe ufficiale", () => {
       ).toBe(true);
     }
     expect(
-      stoveCatalog.products.find((item) => item.id === "ravelli-flexi-7")
-        ?.colors,
-    ).toEqual(["Bianco", "Nero"]);
-    expect(
       stoveCatalog.products.find(
         (item) => item.id === "nordica-termorossella-plus-dsa16-cera",
       )?.technology,
     ).toBe("Idro");
   });
   it("mostra ingombri e potenze ufficiali solo per i modelli verificati", () => {
-    expect(stoveCatalog.products).toHaveLength(170);
-    expect(stoveTechnicalCatalog.products).toHaveLength(170);
-    const flexi = stoveCatalog.products.find((item) => item.id === "ravelli-flexi-7")!;
-    expect(flexi.technical).toMatchObject({
-      dimensionsMm: { widthMm: 530, heightMm: 1050, depthMm: 570 },
-      nominalPowerW: { minW: 3300, maxW: 7100 },
-      weightKg: 193,
-    });
-    const isetta = stoveCatalog.products.find((item) => item.id === "nordica-isetta-cc165")!;
+    expect(stoveCatalog.products).toHaveLength(111);
+    expect(stoveTechnicalCatalog.products).toHaveLength(111);
+    const isetta = stoveCatalog.products.find(
+      (item) => item.id === "nordica-isetta-cc165",
+    )!;
     expect(isetta.technical).toMatchObject({
       dimensionsMm: { widthMm: 661, heightMm: 898, depthMm: 594 },
       nominalPowerW: { minW: 8200, maxW: 8200 },
@@ -66,12 +58,5 @@ describe("catalogo stufe ufficiale", () => {
     });
     expect(isetta.technical!.supportingSources.map((source) => source.sourceMetadata.sourceType)).toEqual(["json", "pdf", "html"]);
     expect(isetta.technical!.supportingSources.find((source) => source.sourceMetadata.sourceType === "json")?.sourceMetadata.sha256).toBe("c92a07b30ba72aaa44430a46cf8de2fab8684bfdfa638f7c22f06f7ab2bf43ea");
-  });
-  it.each(["ravelli-easy-7", "ravelli-easy-9"])("uses the PDF millimetres for %s despite the HTML cm label", (id) => {
-    const product = stoveCatalog.products.find((item) => item.id === id)!;
-    expect(product.technical?.dimensionsMm).toEqual({ widthMm: 525, heightMm: 1030, depthMm: 480 });
-    expect(product.technical?.supportingSources).toEqual([
-      { sourceMetadata: expect.objectContaining({ sourceType: "pdf", page: 1, manufacturer: "Ravelli" }) },
-    ]);
   });
 });
