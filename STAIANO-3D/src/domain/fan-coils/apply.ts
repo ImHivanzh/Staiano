@@ -149,7 +149,12 @@ export function updateFanCoil(
     FanCoilPose &
       Pick<
         FanCoilPlacement,
-        "controllerId" | "panelType" | "coverType" | "locked" | "telescopicDuct"
+        | "controllerId"
+        | "panelType"
+        | "coverType"
+        | "locked"
+        | "telescopicDuct"
+        | "accessoriesOff"
       >
   >,
 ): Project {

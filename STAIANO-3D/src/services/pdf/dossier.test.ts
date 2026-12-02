@@ -12,6 +12,7 @@ import { applyAirTerminalSolution } from "@/domain/air-terminals/apply";
 import { validateProject } from "@/domain/validation";
 import { applyFanCoil } from "@/domain/fan-coils/apply";
 import { fanCoilCatalog } from "@/domain/catalogs/fan-coils";
+import { fanCoilInstallationAccessories } from "@/domain/catalogs/fan-coils";
 import {
   radiatorProducts,
   radiatorCatalogs,
@@ -172,6 +173,31 @@ describe("Dossier tecnico locale", () => {
       accessories.find((item) => item.description.includes("ESE745II"))
         ?.quantity,
     ).toBe(1);
+  });
+  it("un accessorio tolto in scheda non entra nella distinta", () => {
+    const base = dossierFixture();
+    const room = base.rooms.find((item) => item.name === "Soggiorno")!;
+    const sli = fanCoilCatalog.products.find(
+      (item) => item.id === "innova-airleaf-sli-400-2t",
+    )!;
+    const panel = fanCoilInstallationAccessories(
+      sli,
+      "wall",
+      "traditional",
+    ).find((item) => item.role === "panel")!;
+    const project = applyFanCoil(base, room.id, sli.id, {
+      mounting: "wall",
+      panelType: "traditional",
+    });
+    const complete = buildDossier(project).accessories;
+    expect(complete.map((item) => item.supplierCode)).toContain(panel.code);
+    const unit = project.fanCoils![0];
+    const stripped = buildDossier({
+      ...project,
+      fanCoils: [{ ...unit, accessoriesOff: [panel.code] }],
+    }).accessories;
+    expect(stripped.map((item) => item.supplierCode)).not.toContain(panel.code);
+    expect(stripped).toHaveLength(complete.length - 1);
   });
   it("riporta i kit RASOMURO RSI e tradizionale SLSI con le relative taglie", () => {
     const base = dossierFixture();

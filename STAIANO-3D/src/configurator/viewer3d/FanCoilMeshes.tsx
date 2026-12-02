@@ -11,6 +11,10 @@ import {
   fanCoilProductAtVersion,
   isConcealedFanCoil,
   isDuctedFanCoil,
+  fanCoilInstallationAccessories,
+  fanCoilAccessoryKey,
+  airLeafCeilingGrilleMm,
+  type FanCoilProduct,
 } from "@/domain/catalogs/fan-coils";
 import type { FanCoilPlacement } from "@/domain/fan-coils/placement";
 import { airMachineDimensions } from "@/domain/fan-coils/air";
@@ -133,6 +137,68 @@ export function createFanCoilGrilleBars({
   return result;
 }
 
+/**
+ * Posa a soffitto senza pannello estetico: dal basso restano solo le due griglie
+ * a profilo ricurvo montate nel cartongesso. Il corpo è dentro il controsoffitto
+ * e non viene disegnato, così non spunta fuori dalla stanza.
+ */
+function CeilingGrilles({
+  product,
+  depthM,
+  supply,
+  intake,
+}: {
+  product: FanCoilProduct;
+  depthM: number;
+  supply: boolean;
+  intake: boolean;
+}) {
+  const grille = airLeafCeilingGrilleMm(product);
+  if (!grille) return null;
+  const plate = (
+    key: string,
+    widthMm: number,
+    heightMm: number,
+    side: -1 | 1,
+  ) => {
+    const height = heightMm / 1000;
+    return (
+      <group
+        key={key}
+        position={[
+          0,
+          side * (depthM / 2 + 0.06 + height / 2),
+          depthM / 2 + 0.004,
+        ]}
+      >
+        <mesh
+          geometry={box}
+          material={topGrille}
+          scale={[widthMm / 1000, height, grille.depthMm / 1000]}
+          castShadow
+        />
+        {[-1.5, -0.5, 0.5, 1.5].map((row) => (
+          <mesh
+            key={row}
+            geometry={box}
+            material={recess}
+            position={[0, row * height * 0.19, grille.depthMm / 2000 + 0.001]}
+            scale={[(widthMm / 1000) * 0.92, height * 0.06, 0.002]}
+          />
+        ))}
+      </group>
+    );
+  };
+  return (
+    <>
+      {supply &&
+        plate("mandata", grille.supply.widthMm, grille.supply.heightMm, -1)}
+      {intake &&
+        plate("ripresa", grille.intake.widthMm, grille.intake.heightMm, 1)}
+    </>
+  );
+}
+
 /** Body and grilles are schematic; AirLeaf cover panels use official dimensions. */
 function FanCoilBody({
   unit,
@@ -147,12 +213,14 @@ function FanCoilBody({
   const ceiling = unit.mounting === "ceiling";
   const product = fanCoilProductAtVersion(unit.productId, unit.catalogVersion);
   const concealed: boolean = Boolean(isConcealedFanCoil(product));
-  const concealedDucted: boolean = concealed && Boolean(isDuctedFanCoil(product));
+  const concealedDucted: boolean =
+    concealed && Boolean(isDuctedFanCoil(product));
   const aermec = product?.manufacturer === "Aermec" && !concealed;
   const innova = product?.manufacturer === "Innova";
   // Foto Innova SL/SLS: fronte liscio con una sola feritoia bassa. Disegno Olimpia Bi2: fronte liscio.
   const slimInnova = innova && !concealed && !ceiling;
-  const smoothFront = product?.manufacturer === "Olimpia Splendid" && !concealed && !ceiling;
+  const smoothFront =
+    product?.manufacturer === "Olimpia Splendid" && !concealed && !ceiling;
   const slim = slimInnova || smoothFront;
   const shell = concealed ? concealedShell : coating;
   // Foto Aermec FCZ: due piedini cilindrici sotto il mobile, dentro l'ingombro salvato.
@@ -164,6 +232,25 @@ function FanCoilBody({
       )
     : null;
   const hasPanel = panel !== null;
+  // Un accessorio deselezionato in scheda sparisce anche dal disegno: senza
+  // pannello estetico la posa a soffitto mostra solo le griglie nel cartongesso.
+  const removedAccessories = unit.accessoriesOff ?? [];
+  const accessories = product
+    ? fanCoilInstallationAccessories(
+        product,
+        unit.mounting,
+        unit.panelType ?? fanCoilDefaultPanelType(product, unit.mounting),
+        unit.coverType,
+        { telescopicDuct: unit.telescopicDuct },
+      )
+    : [];
+  const accessoryShown = (role: "panel" | "supply-grille" | "intake-grille") =>
+    accessories.some(
+      (item) =>
+        item.role === role &&
+        !removedAccessories.includes(fanCoilAccessoryKey(item)),
+    );
+  const panelShown = hasPanel && accessoryShown("panel");
   const faceW = (panel?.widthMm ?? unit.widthMm) / 1000;
   const faceH = (panel?.heightMm ?? unit.heightMm) / 1000;
   const faceD = (panel?.depthMm ?? unit.depthMm) / 1000;
@@ -187,9 +274,9 @@ function FanCoilBody({
     return result;
   }, [faceW, faceH, faceD]);
   const cover = useMemo(() => {
-    if (!hasPanel) return null;
+    if (!panelShown) return null;
     return new RoundedBoxGeometry(faceW, faceH, faceD, 3, 0.004);
-  }, [hasPanel, faceW, faceH, faceD]);
+  }, [panelShown, faceW, faceH, faceD]);
   useEffect(
     () => () => {
       body.dispose();
@@ -263,66 +350,169 @@ function FanCoilBody({
     [bars],
   );
   // RSI e SLSI condividono cassaforma e pannello estetico della SLI (stesse quote di catalogo).
-  const sliLike = ["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(product?.family ?? "");
-  if (sliLike && hasPanel) {
-    const fallback = cover && <mesh geometry={cover} material={recessedPanel} />;
-    return <>
-      {/* A soffitto il corpo è dentro il controsoffitto: dal basso si vede solo
+  const sliLike = ["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(
+    product?.family ?? "",
+  );
+  if (sliLike && panelShown) {
+    const fallback = cover && (
+      <mesh geometry={cover} material={recessedPanel} />
+    );
+    return (
+      <>
+        {/* A soffitto il corpo è dentro il controsoffitto: dal basso si vede solo
           il pannello a filo, non la scatola appoggiata sopra il cartongesso. */}
-      {!ceiling && (
-        <ModelAssetBoundary fallback={<mesh geometry={body} material={shell} />}><Suspense fallback={<mesh geometry={body} material={shell} />}>
-          <GreeDuctedBody url="/models/hvac/innova-sli-core-realistic.glb" width={w} height={h} depth={d} selected={selected} />
-        </Suspense></ModelAssetBoundary>
-      )}
-      <group position={[0, 0, d / 2 - faceD / 2]}>
-        <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-          <GreeDuctedBody url="/models/hvac/innova-sli-panel-realistic.glb" width={faceW} height={faceH} depth={faceD} selected={selected} />
-        </Suspense></ModelAssetBoundary>
-      </group>
-      {selected && <lineSegments geometry={edges} material={outline} renderOrder={3} />}
-    </>;
+        {!ceiling && (
+          <ModelAssetBoundary
+            fallback={<mesh geometry={body} material={shell} />}
+          >
+            <Suspense fallback={<mesh geometry={body} material={shell} />}>
+              <GreeDuctedBody
+                url="/models/hvac/innova-sli-core-realistic.glb"
+                width={w}
+                height={h}
+                depth={d}
+                selected={selected}
+              />
+            </Suspense>
+          </ModelAssetBoundary>
+        )}
+        <group position={[0, 0, d / 2 - faceD / 2]}>
+          <ModelAssetBoundary fallback={fallback}>
+            <Suspense fallback={fallback}>
+              <GreeDuctedBody
+                url="/models/hvac/innova-sli-panel-realistic.glb"
+                width={faceW}
+                height={faceH}
+                depth={faceD}
+                selected={selected}
+              />
+            </Suspense>
+          </ModelAssetBoundary>
+        </group>
+        {selected && (
+          <lineSegments geometry={edges} material={outline} renderOrder={3} />
+        )}
+      </>
+    );
   }
   if (product?.family.startsWith("Filomuro")) {
     const fallback = <mesh geometry={body} material={shell} />;
-    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-      <GreeDuctedBody url={product.family === "Filomuro Incasso" ? "/models/hvac/innova-filomuro-incasso-realistic.glb" : "/models/hvac/innova-filomuro-realistic.glb"} width={w} height={h} depth={d} selected={selected} />
-    </Suspense></ModelAssetBoundary>;
+    return (
+      <ModelAssetBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GreeDuctedBody
+            url={
+              product.family === "Filomuro Incasso"
+                ? "/models/hvac/innova-filomuro-incasso-realistic.glb"
+                : "/models/hvac/innova-filomuro-realistic.glb"
+            }
+            width={w}
+            height={h}
+            depth={d}
+            selected={selected}
+          />
+        </Suspense>
+      </ModelAssetBoundary>
+    );
   }
   if (product?.family === "AirLeaf SL" || product?.family === "AirLeaf SLS") {
     const fallback = <mesh geometry={body} material={shell} />;
     const variant = product.family === "AirLeaf SL" ? "sl" : "sls";
-    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-      <GreeDuctedBody url={`/models/hvac/innova-airleaf-${variant}-realistic.glb`} width={w} height={h} depth={d} selected={selected} />
-    </Suspense></ModelAssetBoundary>;
+    return (
+      <ModelAssetBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GreeDuctedBody
+            url={`/models/hvac/innova-airleaf-${variant}-realistic.glb`}
+            width={w}
+            height={h}
+            depth={d}
+            selected={selected}
+          />
+        </Suspense>
+      </ModelAssetBoundary>
+    );
   }
   if (product?.family === "OSMO SL") {
     const fallback = <mesh geometry={body} material={shell} />;
-    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-      <GreeDuctedBody url="/models/hvac/innova-osmo-sl-realistic.glb" width={w} height={h} depth={d} selected={selected} />
-    </Suspense></ModelAssetBoundary>;
+    return (
+      <ModelAssetBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GreeDuctedBody
+            url="/models/hvac/innova-osmo-sl-realistic.glb"
+            width={w}
+            height={h}
+            depth={d}
+            selected={selected}
+          />
+        </Suspense>
+      </ModelAssetBoundary>
+    );
   }
-  if (sliLike && !hasPanel) {
+  if (sliLike && !panelShown && ceiling && product) {
+    return (
+      <CeilingGrilles
+        product={product}
+        depthM={d}
+        supply={accessoryShown("supply-grille")}
+        intake={accessoryShown("intake-grille")}
+      />
+    );
+  }
+  if (sliLike && !panelShown) {
     const fallback = <mesh geometry={body} material={shell} />;
-    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-      <GreeDuctedBody url="/models/hvac/innova-sli-core-realistic.glb" width={w} height={h} depth={d} selected={selected} />
-    </Suspense></ModelAssetBoundary>;
+    return (
+      <ModelAssetBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GreeDuctedBody
+            url="/models/hvac/innova-sli-core-realistic.glb"
+            width={w}
+            height={h}
+            depth={d}
+            selected={selected}
+          />
+        </Suspense>
+      </ModelAssetBoundary>
+    );
   }
-  const olimpiaModel = !concealed && product?.manufacturer === "Olimpia Splendid"
-    ? { "Bi2 Air": "olimpia-bi2-air", "Bi2 Smart S1": "olimpia-bi2-smart" }[product.family]
-    : undefined;
+  const olimpiaModel =
+    !concealed && product?.manufacturer === "Olimpia Splendid"
+      ? { "Bi2 Air": "olimpia-bi2-air", "Bi2 Smart S1": "olimpia-bi2-smart" }[
+          product.family
+        ]
+      : undefined;
   if (olimpiaModel) {
     const fallback = <mesh geometry={body} material={shell} />;
-    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-      <GreeDuctedBody url={`/models/hvac/${olimpiaModel}-realistic.glb`} width={w} height={h} depth={d} selected={selected} />
-    </Suspense></ModelAssetBoundary>;
+    return (
+      <ModelAssetBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GreeDuctedBody
+            url={`/models/hvac/${olimpiaModel}-realistic.glb`}
+            width={w}
+            height={h}
+            depth={d}
+            selected={selected}
+          />
+        </Suspense>
+      </ModelAssetBoundary>
+    );
   }
   // FÄRNA e famiglia Ducto: GLB da scripts/blender/innova-farna.py e innova-ducto.py.
   const dedicated = fanCoilModelUrl(product);
   if (dedicated) {
     const fallback = <mesh geometry={body} material={shell} />;
-    return <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
-      <GreeDuctedBody url={dedicated} width={w} height={h} depth={d} selected={selected} />
-    </Suspense></ModelAssetBoundary>;
+    return (
+      <ModelAssetBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GreeDuctedBody
+            url={dedicated}
+            width={w}
+            height={h}
+            depth={d}
+            selected={selected}
+          />
+        </Suspense>
+      </ModelAssetBoundary>
+    );
   }
   return (
     <>
@@ -467,8 +657,10 @@ export function FanCoilMeshes({
             }
             onClick={choose(unit.id)}
           >
-            {["FCZ P", "FCZ PO"].includes(fanCoilProductAtVersion(unit.productId, unit.catalogVersion)
-              ?.family ?? "") ? (
+            {["FCZ P", "FCZ PO"].includes(
+              fanCoilProductAtVersion(unit.productId, unit.catalogVersion)
+                ?.family ?? "",
+            ) ? (
               <FanCoilDuctedBody
                 unit={unit}
                 selected={selection.some(

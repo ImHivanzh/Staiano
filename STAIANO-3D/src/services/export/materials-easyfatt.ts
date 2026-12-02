@@ -12,7 +12,6 @@ const categoryPrefixes = [
   "fan-coil-pending",
   "fan-coil-accessory",
   "fan-coil-control",
-  "fan-coil-board",
   "air",
   "plenum",
   "ecoclima",

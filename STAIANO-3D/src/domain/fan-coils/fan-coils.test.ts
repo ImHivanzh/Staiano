@@ -89,7 +89,8 @@ describe("ventilconvettori originali", () => {
       fanCoilInstallationAccessories(slir, "wall", "traditional").map(
         (item) => item.code,
       ),
-    ).toEqual(["B0569", "B0951"]);    const slim = fanCoilCatalog.products.find(
+    ).toEqual(["B0569", "B0951"]);
+    const slim = fanCoilCatalog.products.find(
       (item) => item.id === "olimpia-02056",
     )!;
     expect(slim).toMatchObject({
@@ -161,6 +162,14 @@ describe("ventilconvettori originali", () => {
       priceEuro: 150,
       sizes: "507,5x302/590x120,5 mm",
     });
+    // La spunta in scheda toglie la voce da preventivo e disegno.
+    const panel = ceiling.find((item) => item.code === "LC0619II")!;
+    expect(panel.role).toBe("panel");
+    expect(
+      fanCoilInstallationAccessories(sli, "ceiling", "traditional", null, {
+        removed: ["LC0619II"],
+      }).map((item) => item.code),
+    ).toEqual(["L00569II", "DR0551II", "DR0560II", "DB0195II"]);
     // Macchina: codice e prezzo di listino (pp. 194-197), attacchi a sinistra.
     expect(fanCoilUnitCommercial(sli)).toEqual({
       code: "F070000025",
@@ -341,25 +350,13 @@ describe("ventilconvettori originali", () => {
       airLeafRecessedAccessories(sli2, "ceiling", "rasomuro").map(
         (a) => a.code,
       ),
-    ).toEqual([
-      "L01041II",
-      "LC1087II",
-      "DR0551II",
-      "DR0560II",
-      "DB0195II",
-    ]);
+    ).toEqual(["L01041II", "LC1087II", "DR0551II", "DR0560II", "DB0195II"]);
     expect(airLeafRecessedAccessories(sli4, "wall", "rasomuro")).toEqual([]);
     expect(
       airLeafRecessedAccessories(sli4, "ceiling", "traditional").map(
         (a) => a.code,
       ),
-    ).toEqual([
-      "L01065II",
-      "LC0765II",
-      "DR0551II",
-      "DR0560II",
-      "DB0195II",
-    ]);
+    ).toEqual(["L01065II", "LC0765II", "DR0551II", "DR0560II", "DB0195II"]);
     const rsi = fanCoilCatalog.products.find(
       (p) => p.family === "AirLeaf RSI",
     )!;

@@ -1641,7 +1641,8 @@ input[type="checkbox"] {
   -webkit-appearance: none;
   margin: 0;
 }
-/* Comando M7: tessere con il simbolo del collegamento (Wi-Fi, Bluetooth, cavo). */.scelta-comando {
+/* Comando M7: tessere con il simbolo del collegamento (Wi-Fi, Bluetooth, cavo). */
+.scelta-comando {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 6px;
@@ -1679,7 +1680,8 @@ input[type="checkbox"] {
 .scelta-comando button[aria-pressed="true"] strong {
   color: var(--tinta);
 }
-/* Accessori di installazione: descrizione a sinistra, codice e prezzo a destra. */
+/* Accessori di installazione: righe da preventivo, con la spunta che toglie la
+   voce dal documento e dal disegno; codice e prezzo allineati a destra. */
 .accessori-installazione {
   list-style: none;
   margin: 0;
@@ -1689,31 +1691,116 @@ input[type="checkbox"] {
 }
 .accessori-installazione li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: 8px;
-  padding: 6px 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "testo codice"
+    "testo prezzo";
+  align-items: start;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 8px;
   border-top: 1px solid var(--bordo);
+  border-radius: 6px;
   font-size: 12.5px;
+  transition: background 120ms ease-out;
 }
 .accessori-installazione li:first-child {
   border-top: 0;
 }
-.accessori-installazione li span {
+.accessori-installazione li:hover {
+  background: var(--carta-2);
+}
+.accessorio {
+  grid-area: testo;
+  display: flex;
+  align-items: start;
+  gap: 8px;
   min-width: 0;
+  cursor: pointer;
+}
+.accessorio input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--tinta);
+}
+.accessorio-testo {
+  grid-area: testo;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.accessorio-testo > span {
   color: var(--testo);
+  line-height: 1.35;
+}
+.accessorio-testo small {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--testo-tenue);
 }
 .accessori-installazione code {
+  grid-area: codice;
+  justify-self: end;
   font-family: inherit;
   font-weight: 600;
   color: var(--tinta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  line-height: 1.35;
 }
-.accessori-installazione small {
-  color: var(--testo-tenue);
+.accessorio-prezzo {
+  grid-area: prezzo;
+  justify-self: end;
+  color: var(--testo);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  line-height: 1.35;
+}
+.accessori-installazione li[data-escluso] .accessorio-testo > span {
+  color: var(--testo-tenue);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.accessori-installazione li[data-escluso] code,
+.accessori-installazione li[data-escluso] .accessorio-prezzo {
+  color: var(--testo-tenue);
+  font-weight: 500;
+}
+.accessori-comando {
+  padding-bottom: 4px;
+}
+.accessori-scheda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+  background: var(--carta-2);
+}
+.accessori-scheda > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.accessori-scheda strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+.accessori-scheda span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--testo-tenue);
+}
+.accessori-scheda a {
+  font-size: 11.5px;
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 /* Impostazioni progetto: un foglio solo, largo metà pagina, con le sezioni
    separate da filetti. Prima erano tre schede larghe quanto lo schermo, con
@@ -3371,13 +3458,17 @@ input[type="checkbox"] {
 }
 
 /* Menu File/Modifica: voci allineate a sinistra, tutte con lo stesso peso. */
-.menu-progetto .comandi-progetto > .bottone:not(.pieno):not(.chiara):not(.pericolo) {
+.menu-progetto
+  .comandi-progetto
+  > .bottone:not(.pieno):not(.chiara):not(.pericolo) {
   justify-content: flex-start;
   border-color: transparent;
   background: transparent;
   color: var(--testo);
 }
-.menu-progetto .comandi-progetto > .bottone:not(.pieno):not(.chiara):not(.pericolo):hover:not(:disabled) {
+.menu-progetto
+  .comandi-progetto
+  > .bottone:not(.pieno):not(.chiara):not(.pericolo):hover:not(:disabled) {
   border-color: var(--bordo);
   background: var(--carta-3);
 }
@@ -3617,10 +3708,7 @@ input[type="checkbox"] {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: conic-gradient(
-    var(--tinta-linea) 0 25%,
-    var(--tinta) 25% 100%
-  );
+  background: conic-gradient(var(--tinta-linea) 0 25%, var(--tinta) 25% 100%);
   animation: attesa-giro 0.8s linear infinite;
 }
 .testo-attesa {
@@ -3737,4 +3825,3 @@ input[type="checkbox"] {
     opacity: 0.6;
   }
 }
-

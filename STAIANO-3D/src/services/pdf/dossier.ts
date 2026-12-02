@@ -346,7 +346,9 @@ export function buildDossier(project: Project) {
   // vecchi, che ne hanno lasciato l'impianto) non si ordina: fuori con i suoi plenum.
   const withoutMachine = new Set(
     p.hvacSystems
-      .filter((s) => s.type === "ducted" && !s.fanCoilId && !s.indoorUnits.length)
+      .filter(
+        (s) => s.type === "ducted" && !s.fanCoilId && !s.indoorUnits.length,
+      )
       .map((s) => s.id),
   );
   for (const plenum of p.plenums) {
@@ -403,8 +405,16 @@ export function buildDossier(project: Project) {
       {
         description: `${s.manufacturer} ${s.genericMachine?.model ?? (vrvOutdoor ? vrvOutdoor.model : combination ? combination.outdoorModel : (product?.indoorModel ?? s.productId))}`,
         // Il modello del produttore è il «codice prodotto fornitore» del gestionale; le unità interne hanno righe proprie.
-        ...((s.genericMachine?.model ?? vrvOutdoor?.model ?? combination?.outdoorModel ?? product?.outdoorModel)
-          ? { supplierCode: (s.genericMachine?.model ?? vrvOutdoor?.model ?? combination?.outdoorModel ?? product?.outdoorModel)! }
+        ...((s.genericMachine?.model ??
+        vrvOutdoor?.model ??
+        combination?.outdoorModel ??
+        product?.outdoorModel)
+          ? {
+              supplierCode: (s.genericMachine?.model ??
+                vrvOutdoor?.model ??
+                combination?.outdoorModel ??
+                product?.outdoorModel)!,
+            }
           : {}),
         unit: "sistemi",
         dimensions: s.outdoorUnit
@@ -429,7 +439,10 @@ export function buildDossier(project: Project) {
         {
           description: `${s.manufacturer} ${indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model ?? d.productId} - unità interna`,
           ...((indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model)
-            ? { supplierCode: indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model }
+            ? {
+                supplierCode:
+                  indoor?.indoorModel ?? vrvIndoor?.model ?? splitIndoor?.model,
+              }
             : {}),
           unit: "pezzi",
           dimensions: `${d.widthMm} x ${d.heightMm} x ${d.depthMm} mm`,
@@ -448,7 +461,9 @@ export function buildDossier(project: Project) {
     const control = unit.controllerId
       ? fanCoilControlAtVersion(unit.controllerId, unit.catalogVersion)
       : null;
-    const unitCommercial = product ? fanCoilUnitCommercial(product, control) : {};
+    const unitCommercial = product
+      ? fanCoilUnitCommercial(product, control)
+      : {};
     const code = codes.get(unit.id)!;
     addSource(
       product?.sourceMetadata,
@@ -490,7 +505,11 @@ export function buildDossier(project: Project) {
           unit.mounting,
           unit.panelType ?? fanCoilDefaultPanelType(product, unit.mounting),
           unit.coverType,
-          { telescopicDuct: unit.telescopicDuct },
+          {
+            telescopicDuct: unit.telescopicDuct,
+            removed: unit.accessoriesOff,
+            control: control ?? null,
+          },
         ))
           accessoryMaterial(
             `fan-coil-accessory:${unit.id}:${accessory.code || accessory.description}`,
@@ -533,17 +552,6 @@ export function buildDossier(project: Project) {
         },
         code,
       );
-      if (expectedBoard)
-        accessoryMaterial(
-          `fan-coil-board:${expectedBoard}`,
-          {
-            description: `Scheda interfaccia comando Innova ${expectedBoard}`,
-            supplierCode: expectedBoard,
-            unit: "pezzi",
-            details: `Scheda richiesta per il comando ${control?.model ?? unit.controllerId}; codice produttore ${expectedBoard}; verificare inclusione nella fornitura prima dell'ordine.`,
-          },
-          code,
-        );
     }
   }
   for (const system of p.hydronicSystems ?? []) {

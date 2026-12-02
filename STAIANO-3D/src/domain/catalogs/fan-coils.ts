@@ -141,9 +141,7 @@ export function controllerBoardFor(
   // Filomuro Slim Fit / XL: schede M7 dedicate (Listino 2026, p. 165), una per
   // il collegamento via cavo e una per il Bluetooth; il listino le dà per tutti
   // i modelli della serie, quindi non passa dall'elenco delle famiglie AirLeaf.
-  if (
-    ["Filomuro Slim Fit", "Filomuro Slim Fit XL"].includes(product.family)
-  )
+  if (["Filomuro Slim Fit", "Filomuro Slim Fit XL"].includes(product.family))
     return control.connection === "bluetooth" ? "ESE791II" : "ESE790II";
   if (
     !["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(product.family) ||
@@ -345,7 +343,20 @@ export type FanCoilAccessory = {
   priceEuro?: number;
   /** Foro e ingombro come da listino, es. «foro 504x98 mm · griglia 534x128x40 mm». */
   sizes?: string;
+  /** Ruolo nella posa: la vista 3D sa cosa disegnare e cosa togliere. */
+  role?: "panel" | "supply-grille" | "intake-grille";
 };
+
+/** Chiave stabile di un accessorio, usata per escluderlo dalla lista. */
+export function fanCoilAccessoryKey(accessory: FanCoilAccessory): string {
+  return accessory.code || accessory.description;
+}
+
+const AIRLEAF_RECESSED_FAMILIES: readonly string[] = [
+  "AirLeaf SLI",
+  "AirLeaf RSI",
+  "AirLeaf SLSI",
+];
 
 /**
  * Dati di listino degli accessori AirLeaf incasso (Listino Innova 2026,
@@ -357,7 +368,11 @@ const AIRLEAF_LIST = {
     slim: { prices: [140, 160, 170, 180, 190], height: 525 },
     fourPipe: { prices: [150, 160, 180, 190, 210], height: 785 },
     rasomuro: { prices: [240, 270, 310, 330, 360], height: 746, depth: 162 },
-    rasomuroSlim: { prices: [140, 160, 170, 190, 200], height: 546, depth: 142 },
+    rasomuroSlim: {
+      prices: [140, 160, 170, 190, 200],
+      height: 546,
+      depth: 142,
+    },
   },
   panel: {
     wall: [270, 310, 340, 390, 420],
@@ -462,7 +477,10 @@ export function fanCoilUnitCommercial(
   product: Pick<FanCoilProduct, "family" | "pipes" | "model">,
   control?: Pick<FanCoilControl, "series"> | null,
 ): { code?: string; priceEuro?: number; variant?: string } {
-  if (product.family === "Filomuro Slim Fit" || product.family === "Filomuro Slim Fit XL") {
+  if (
+    product.family === "Filomuro Slim Fit" ||
+    product.family === "Filomuro Slim Fit XL"
+  ) {
     const list = FILOMURO_UNIT_LIST[product.family];
     const index = list.sizes.indexOf(product.model);
     if (index < 0) return {};
@@ -494,6 +512,19 @@ export function fanCoilUnitCommercial(
   return row ? { code: row.code, priceEuro: row.priceEuro } : {};
 }
 
+/** Griglie a profilo ricurvo della posa a soffitto: ingombri per taglia (listino Innova). */
+export function airLeafCeilingGrilleMm(product: FanCoilProduct) {
+  if (!AIRLEAF_RECESSED_FAMILIES.includes(product.family)) return null;
+  const size = Number(product.model.match(/\b(200|400|600|800|1000)\b/)?.[1]);
+  if (!size) return null;
+  const widthMm = 334 + 200 * (size / 200 - 1);
+  return {
+    supply: { widthMm, heightMm: 128 },
+    intake: { widthMm, heightMm: 150 },
+    depthMm: 40,
+  };
+}
+
 export function airLeafRecessedAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",
@@ -501,16 +532,17 @@ export function airLeafRecessedAccessories(
   options: { telescopicDuct?: boolean } = {},
 ): FanCoilAccessory[] {
   if (
-    !["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(product.family) ||
+    !AIRLEAF_RECESSED_FAMILIES.includes(product.family) ||
     !panelType ||
     !["traditional", "rasomuro"].includes(panelType)
   )
     return [];
   const size = Number(product.model.match(/\b(200|400|600|800|1000)\b/)?.[1]);
-  if (!size) return [];
+  const grille = airLeafCeilingGrilleMm(product);
+  if (!size || !grille) return [];
   const index = size / 200 - 1;
   const slim = product.family === "AirLeaf SLSI";
-  const at = <T,>(values: readonly T[]) => values[index];
+  const at = <T>(values: readonly T[]) => values[index];
   const widthMm = 714 + 200 * index;
   // Posa a soffitto (listino Innova 2026, pp. 198-203): oltre a cassaforma e
   // pannello servono le due griglie a profilo ricurvo color grigio e il raccordo
@@ -522,13 +554,15 @@ export function airLeafRecessedAccessories(
             code: `DR${String(550 + index).padStart(4, "0")}II`,
             description: `Griglia di mandata a profilo ricurvo grigia Innova ${product.model}`,
             priceEuro: at(AIRLEAF_LIST.supplyGrille),
-            sizes: `foro ${304 + 200 * index}x98 mm · griglia ${334 + 200 * index}x128x40 mm`,
+            role: "supply-grille",
+            sizes: `foro ${grille.supply.widthMm - 30}x${grille.supply.heightMm - 30} mm · griglia ${grille.supply.widthMm}x${grille.supply.heightMm}x${grille.depthMm} mm`,
           },
           {
             code: `DR${String(559 + index).padStart(4, "0")}II`,
             description: `Griglia di aspirazione a profilo ricurvo grigia Innova ${product.model}`,
             priceEuro: at(AIRLEAF_LIST.intakeGrille),
-            sizes: `foro ${304 + 200 * index}x120 mm · griglia ${334 + 200 * index}x150x40 mm`,
+            role: "intake-grille",
+            sizes: `foro ${grille.intake.widthMm - 30}x${grille.intake.heightMm - 30} mm · griglia ${grille.intake.widthMm}x${grille.intake.heightMm}x${grille.depthMm} mm`,
           },
           {
             code: `DB${String(194 + index).padStart(4, "0")}II`,
@@ -563,6 +597,7 @@ export function airLeafRecessedAccessories(
       {
         code: `LC${String((slim ? 1095 : mounting === "wall" ? 1081 : 1086) + index).padStart(4, "0")}II`,
         description: `Pannello estetico RASOMURO Innova AirLeaf ${product.family.replace("AirLeaf ", "")} ${mounting === "wall" ? "verticale" : "orizzontale"}`,
+        role: "panel",
         priceEuro: at(
           slim
             ? AIRLEAF_LIST.panel.rasomuroWallSlim
@@ -601,6 +636,7 @@ export function airLeafRecessedAccessories(
             ? `LC${String(759 + index).padStart(4, "0")}II`
             : `LC${String(764 + index).padStart(4, "0")}II`,
       description: `Pannello estetico tradizionale Innova ${product.family} ${mounting === "wall" ? "parete" : "soffitto"}`,
+      role: "panel",
       priceEuro: at(
         slim
           ? AIRLEAF_LIST.panel.wallSlim
@@ -720,23 +756,56 @@ function bi2NakedAccessories(
   ];
 }
 
+/** Schede M7 a bordo macchina per famiglia (Listino Innova 2026, pp. 165-166). */
+const M7_BOARD_PRICES: Readonly<Record<string, number>> = {
+  ESE745II: 170,
+  ESE746II: 200,
+  ESE748II: 190,
+  ESE741II: 220,
+  ESE790II: 170,
+  ESE791II: 200,
+};
+
 export function fanCoilInstallationAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",
-    panelType: FanCoilPanelType | null,
-    coverType: FanCoilCoverType | null = null,
-    options: {
-      /**
-       * Canale telescopico di mandata: nella posa a soffitto il listino lo dà
-       * opzionale, quindi si aggiunge solo se l'operatore lo chiede.
-       */
-      telescopicDuct?: boolean;
-    } = {},
-  ): FanCoilAccessory[] {
-    const cover = fanCoilCoverAccessory(product, coverType);
-    return [
-      ...airLeafRecessedAccessories(product, mounting, panelType, options),
-      ...bi2NakedAccessories(product, panelType),
-      ...(cover ? [cover] : []),
-    ];
-  }
+  panelType: FanCoilPanelType | null,
+  coverType: FanCoilCoverType | null = null,
+  options: {
+    /**
+     * Canale telescopico di mandata: nella posa a soffitto il listino lo dà
+     * opzionale, quindi si aggiunge solo se l'operatore lo chiede.
+     */
+    telescopicDuct?: boolean;
+    /** Chiavi degli accessori tolti dall'operatore (checkbox deselezionata). */
+    removed?: readonly string[];
+    /** Comando M7 scelto: la scheda di collegamento che gli spetta sta in lista. */
+    control?: FanCoilControl | null;
+  } = {},
+): FanCoilAccessory[] {
+  const cover = fanCoilCoverAccessory(product, coverType);
+  const board = options.control
+    ? controllerBoardFor(product, options.control)
+    : null;
+  const boardAccessory: FanCoilAccessory[] =
+    board && M7_BOARD_PRICES[board]
+      ? [
+          {
+            code: board,
+            description: `Scheda di collegamento comando Innova ${board}`,
+            priceEuro: M7_BOARD_PRICES[board],
+          },
+        ]
+      : [];
+  const all = [
+    ...airLeafRecessedAccessories(product, mounting, panelType, options),
+    ...bi2NakedAccessories(product, panelType),
+    ...(cover ? [cover] : []),
+    ...boardAccessory,
+  ];
+  return options.removed?.length
+    ? all.filter(
+        (item) => !options.removed!.includes(fanCoilAccessoryKey(item)),
+      )
+    : all;
+}

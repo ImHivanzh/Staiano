@@ -9,11 +9,11 @@ import {
   fanCoilMaximumPoint,
   fanCoilProductAtVersion,
   compatibleFanCoilControls,
-  controllerBoardFor,
   isConcealedFanCoil,
   isRecessedFanCoil,
   fanCoilDefaultPanelType,
   fanCoilInstallationAccessories,
+  fanCoilAccessoryKey,
   fanCoilUnitCommercial,
   fanCoilCoverAccessory,
   fanCoilPanelOptions,
@@ -165,41 +165,11 @@ export function FanCoilProperties({
                 : `Listino Innova 2026: ${unitCommercial.priceEuro} € netto per l’apparecchio, attacchi a sinistra (a destra + BB0646II). Cassaforma e pannello sono accessori.`}
             </p>
           )}
-          {model &&
-            (() => {
-              const accessories = fanCoilInstallationAccessories(
-                model,
-                unit.mounting,
-                panelType,
-                unit.coverType,
-                { telescopicDuct: unit.telescopicDuct },
-              );
-              return accessories.length ? (
-                <details className="azione-inspector" open>
-                  <summary>Accessori di installazione</summary>
-                  <ul className="accessori-installazione">
-                    {accessories.map((item) => (
-                      <li key={item.code || item.description}>
-                        <span>{item.description}</span>
-                        {item.code && <code>{item.code}</code>}
-                        {item.priceEuro ? (
-                          <small>{item.priceEuro} €</small>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="nota">
-                    Da ordinare separatamente; prezzi di listino al netto di IVA,
-                    RAEE e trasporto.
-                  </p>
-                </details>
-              ) : null;
-            })()}
           {unit.sizePending && (
             <p role="status" className="nota">
               Canalizzato: collega le bocchette di mandata e di ripresa con
-              Collega in pianta, poi riapri Configura per scegliere la taglia sul
-              carico degli ambienti serviti.
+              Collega in pianta, poi riapri Configura per scegliere la taglia
+              sul carico degli ambienti serviti.
             </p>
           )}
         </div>
@@ -308,7 +278,10 @@ export function FanCoilProperties({
                 unit.mounting,
                 panelType,
                 unit.coverType,
-                { telescopicDuct: unit.telescopicDuct },
+                {
+                  telescopicDuct: unit.telescopicDuct,
+                  removed: unit.accessoriesOff,
+                },
               )
                 .filter((item) => item.code)
                 .map((item) =>
@@ -381,7 +354,8 @@ export function FanCoilProperties({
               </option>
             </select>
             <small>
-              La quota del mobile non è pubblicata: non cambia mesh e collisioni.
+              La quota del mobile non è pubblicata: non cambia mesh e
+              collisioni.
             </small>
           </label>
         )}
@@ -606,8 +580,8 @@ export function FanCoilProperties({
         </p>
         {recessed && unit.mounting === "wall" && (
           <p className="nota" data-testid="fan-coil-recess-note">
-            Modello ad incasso: il corpo resta nella parete e la faccia anteriore
-            è a filo. Serve una parete o controparete di almeno{" "}
+            Modello ad incasso: il corpo resta nella parete e la faccia
+            anteriore è a filo. Serve una parete o controparete di almeno{" "}
             {model ? fanCoilRecessDepthMm(model, unit.panelType) : unit.depthMm}{" "}
             mm; la posizione non sporge nella stanza.
           </p>
@@ -621,6 +595,140 @@ export function FanCoilProperties({
           </p>
         )}
       </details>
+      {model &&
+        (() => {
+          const accessories = fanCoilInstallationAccessories(
+            model,
+            unit.mounting,
+            panelType,
+            unit.coverType,
+            {
+              telescopicDuct: unit.telescopicDuct,
+              control: controller ?? null,
+            },
+          );
+          const removed = unit.accessoriesOff ?? [];
+          const included = accessories.filter(
+            (item) => !removed.includes(fanCoilAccessoryKey(item)),
+          );
+          const totalEuro = included.reduce(
+            (sum, item) => sum + (item.priceEuro ?? 0),
+            0,
+          );
+          if (!accessories.length && !controls.length) return null;
+          const toggle = (key: string, next: boolean) =>
+            commit((p) => {
+              // La lista corrente si legge dal progetto, non dalla chiusura del
+              // render: due spunte ravvicinate non devono perdere una voce.
+              const current =
+                p.fanCoils?.find((item) => item.id === id)?.accessoriesOff ??
+                [];
+              return updateFanCoil(p, id, {
+                accessoriesOff: next
+                  ? current.filter((other) => other !== key)
+                  : [...current, key],
+              });
+            });
+          return (
+            <details className="azione-inspector accessori-sezione" open>
+              <summary>
+                <span className="riepilogo-sezione">
+                  Accessori di installazione e comando
+                  <small>
+                    {included.length} di {accessories.length} voci · {totalEuro}{" "}
+                    € di listino
+                  </small>
+                </span>
+              </summary>
+              {controls.length > 0 && (
+                <div className="accessori-comando">
+                  <h3 className="titolo-gruppo">Comando originale M7</h3>
+                  <FanCoilControlChoice
+                    controls={controls}
+                    value={unit.controllerId}
+                    disabled={unit.locked}
+                    onChange={(next) =>
+                      commit((p) =>
+                        updateFanCoil(p, id, { controllerId: next }),
+                      )
+                    }
+                  />
+                  {controller && (
+                    <div className="accessori-scheda">
+                      {controller.productPhoto && (
+                        <Image
+                          unoptimized
+                          src={controller.productPhoto.localPath}
+                          alt={controller.productPhoto.caption}
+                          width={160}
+                          height={80}
+                          style={{
+                            width: 76,
+                            height: 44,
+                            objectFit: "contain",
+                          }}
+                        />
+                      )}
+                      <div>
+                        <strong>
+                          {controller.series} {controller.model}
+                        </strong>
+                        <span>
+                          {model.pipes} tubi · {controller.features.join(" · ")}
+                        </span>
+                        <a
+                          href={controller.sourceMetadata.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Manuale originale comandi
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {accessories.length > 0 && (
+                <>
+                  <h3 className="titolo-gruppo">Da ordinare a parte</h3>
+                  <ul className="accessori-installazione">
+                    {accessories.map((item) => {
+                      const key = fanCoilAccessoryKey(item);
+                      const incluso = !removed.includes(key);
+                      return (
+                        <li key={key} data-escluso={!incluso || undefined}>
+                          <label className="accessorio">
+                            <input
+                              type="checkbox"
+                              checked={incluso}
+                              disabled={unit.locked}
+                              onChange={(event) =>
+                                toggle(key, event.target.checked)
+                              }
+                            />
+                            <span className="accessorio-testo">
+                              <span>{item.description}</span>
+                              {item.sizes && <small>{item.sizes}</small>}
+                            </span>
+                          </label>
+                          {item.code && <code>{item.code}</code>}
+                          <small className="accessorio-prezzo">
+                            {item.priceEuro ? `${item.priceEuro} €` : "—"}
+                          </small>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="nota">
+                    Deseleziona una voce per toglierla dal preventivo e dal
+                    disegno. Prezzi di listino al netto di IVA, RAEE e
+                    trasporto.
+                  </p>
+                </>
+              )}
+            </details>
+          );
+        })()}
       <details className="azione-inspector">
         <summary>Distribuzione aeraulica · plenum e canali</summary>
         {!airPoint?.airflowM3h ? (
@@ -633,9 +741,9 @@ export function FanCoilProperties({
             <p className="nota">
               Questo ventilconvettore è canalizzabile: può alimentare plenum,
               canali e bocchette di mandata e di ripresa. La portata è quella
-              della massima velocità (
-              {formatNumber(airPoint.airflowM3h)} m³/h); prevalenza utile, motore
-              e accessori di canalizzazione vanno verificati sulla scheda Aermec.
+              della massima velocità ({formatNumber(airPoint.airflowM3h)} m³/h);
+              prevalenza utile, motore e accessori di canalizzazione vanno
+              verificati sulla scheda Aermec.
             </p>
             <button
               type="button"
@@ -725,51 +833,6 @@ export function FanCoilProperties({
           </>
         )}
       </details>
-      {controls.length > 0 && (
-        <details className="azione-inspector">
-          <summary>Comando originale M7</summary>
-          <div className="campo">
-            <span>Comando</span>
-            <FanCoilControlChoice
-              controls={controls}
-              value={unit.controllerId}
-              disabled={unit.locked}
-              onChange={(next) =>
-                commit((p) =>
-                  updateFanCoil(p, id, { controllerId: next }),
-                )
-              }
-            />
-          </div>
-          {controller && model && (
-            <>
-              {controller.productPhoto && (
-                <Image
-                  unoptimized
-                  src={controller.productPhoto.localPath}
-                  alt={controller.productPhoto.caption}
-                  width={240}
-                  height={120}
-                  style={{ width: "100%", height: 100, objectFit: "contain" }}
-                />
-              )}
-              <p className="nota">
-                {controller.features.join(" · ")}
-                <br />
-                Scheda richiesta {controllerBoardFor(model, controller)} ·{" "}
-                {model.pipes} tubi.
-              </p>
-              <a
-                href={controller.sourceMetadata.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Manuale originale comandi
-              </a>
-            </>
-          )}
-        </details>
-      )}
       <details className="azione-inspector">
         <summary>Condizioni e fonte ufficiale</summary>
         <p className="nota">

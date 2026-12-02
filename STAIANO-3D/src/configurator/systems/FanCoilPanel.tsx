@@ -664,17 +664,20 @@ export function FanCoilPanel({
                   <ul className="accessori-installazione">
                     {accessories.map((item) => (
                       <li key={item.code || item.description}>
-                        <span>{item.description}</span>
+                        <span className="accessorio-testo">
+                          <span>{item.description}</span>
+                          {item.sizes && <small>{item.sizes}</small>}
+                        </span>
                         {item.code && <code>{item.code}</code>}
-                        {item.priceEuro ? (
-                          <small>{item.priceEuro} €</small>
-                        ) : null}
+                        <small className="accessorio-prezzo">
+                          {item.priceEuro ? `${item.priceEuro} €` : "—"}
+                        </small>
                       </li>
                     ))}
                   </ul>
                   <p className="nota">
-                    Da ordinare separatamente; prezzi di listino al netto di IVA,
-                    RAEE e trasporto. Il canale telescopico di mandata si
+                    Da ordinare separatamente; prezzi di listino al netto di
+                    IVA, RAEE e trasporto. Il canale telescopico di mandata si
                     aggiunge dalla scheda dell’apparecchio.
                   </p>
                 </details>
