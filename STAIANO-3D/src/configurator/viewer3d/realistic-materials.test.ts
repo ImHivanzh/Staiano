@@ -7,7 +7,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 it("ships valid GLBs with dielectric paint and glazing across every product variant", () => {
   const paths = readdirSync("public", { recursive: true })
     .filter((path) => typeof path === "string" && path.endsWith(".glb")) as string[];
-  expect(paths.length).toBeGreaterThan(1700);
+  // Guardia sulla copertura del catalogo (111 stufe La Nordica, senza Ravelli).
+  expect(paths.length).toBeGreaterThan(1600);
   for (const path of paths) {
     const data = readFileSync(join("public", path));
     expect(data.toString("ascii", 0, 4), path).toBe("glTF");
