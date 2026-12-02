@@ -90,6 +90,12 @@ for (const recovery of ["copy", "reload"] as const) {
     await expect(second.locator(".errore-app")).toContainText(
       "un’altra scheda",
     );
+    // Il messaggio deve leggersi su una riga larga: con i pulsanti nella stessa
+    // riga si stringeva a una lettera per riga e la notifica diventava una
+    // colonna alta tutto lo schermo.
+    const conflictText = second.locator(".errore-app > span");
+    await expect(conflictText).toBeVisible();
+    expect((await conflictText.boundingBox())?.width ?? 0).toBeGreaterThan(240);
     await second.screenshot({
       path: info.outputPath(`conflict-${recovery}.png`),
       fullPage: true,

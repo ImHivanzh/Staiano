@@ -3023,12 +3023,22 @@ input[type="checkbox"] {
   color: #842222;
 }
 .notifica-toast > span {
-  flex: 1;
+  /* Base di una dozzina di caratteri: con i pulsanti nella stessa riga il
+     messaggio si stringeva a una lettera per riga e la notifica diventava
+     una colonna alta tutto lo schermo. */
+  flex: 1 1 12ch;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .notifica-toast > button {
   flex-shrink: 0;
+}
+/* Azioni della notifica (conflitto di salvataggio) sempre su una riga propria. */
+.notifica-toast > .azioni {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 @media (max-width: 600px) {
   .notifica-toast {
