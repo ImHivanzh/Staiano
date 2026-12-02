@@ -1556,8 +1556,9 @@ export function Editor2D({
                 ? "#6f9ca4"
                 : "#43656e"
           }
-          strokeWidth={u * 2}
-          strokeDasharray={casing ? `${u * 5} ${u * 4}` : undefined}
+          // Falsa trave e finto pilastro sono un corpo unico: filo continuo e
+          // sottile, il tratteggio li faceva leggere come due linee separate.
+          strokeWidth={casing ? u * 1.2 : u * 2}
         />
         {chainLabel && (
           <text
