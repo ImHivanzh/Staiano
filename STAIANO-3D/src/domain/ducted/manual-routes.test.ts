@@ -1,0 +1,62 @@
+import { expect, it } from "vitest";
+import type { Project } from "@/schemas/project";
+import {
+  clearManualRoutesForMovedMachines,
+  releaseFlexibleRoutes,
+} from "./manual-routes";
+
+const project = (plenum: Partial<Project["plenums"][number]> = {}) =>
+  ({
+    hvacSystems: [],
+    fanCoils: [],
+    plenums: [
+      {
+        id: "p",
+        systemId: "s",
+        roomId: "r",
+        position: { x: 1, y: 1 },
+        rotation: 0,
+        status: "confirmed",
+        ...plenum,
+      },
+    ],
+    airTerminals: [],
+    ducts: [
+      {
+        id: "d",
+        systemId: "s",
+        plenumId: "p",
+        kind: "flexible",
+        routing: "manual",
+        waypoints: [{ x: 2, y: 2, elevationM: 2.6 }],
+        decisionOrigin: "calculated",
+        locked: false,
+      },
+    ],
+  }) as unknown as Project;
+
+const routed = (before: Project, after: Project) =>
+  clearManualRoutesForMovedMachines(before, after).ducts![0].routing;
+
+it("cambiare le stanze del percorso rifà i flessibili congelati", () => {
+  expect(routed(project(), project({ routeRoomIds: ["r"] }))).toBe(
+    "orthogonal",
+  );
+});
+
+it("cambiare il ventaglio rifà i flessibili congelati", () => {
+  expect(routed(project(), project({ fanRouting: true }))).toBe("orthogonal");
+});
+
+it("senza cambi di percorso il flessibile resta com'è", () => {
+  expect(routed(project(), project())).toBe("manual");
+});
+
+it("applicare il plenum rifà i flessibili anche se il percorso è valido", () => {
+  const released = releaseFlexibleRoutes(project(), "s").ducts![0];
+  expect(released.routing).toBe("orthogonal");
+  expect(released.waypoints).toEqual([]);
+  expect(releaseFlexibleRoutes(project(), "altro").ducts![0].routing).toBe(
+    "manual",
+  );
+});

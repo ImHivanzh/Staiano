@@ -4,6 +4,30 @@ const moved = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y) > 1e-6;
 
 /**
+ * Rifà i flessibili automatici di un impianto: «Applica plenum» li riposa con
+ * le nuove regole anche quando il percorso attuale è ancora valido.
+ */
+export function releaseFlexibleRoutes(
+  project: Project,
+  systemId: string | null | undefined,
+): Project {
+  if (!systemId) return project;
+  return {
+    ...project,
+    ducts: (project.ducts ?? []).map((duct) =>
+      duct.kind === "flexible" && !duct.locked && duct.systemId === systemId
+        ? {
+            ...duct,
+            routing: "orthogonal" as const,
+            waypoints: [],
+            decisionOrigin: "suggested" as const,
+          }
+        : duct,
+    ),
+  };
+}
+
+/**
  * Spostare macchina o plenum cambia gli estacchi: i percorsi tracciati a mano
  * non valgono più e tornano automatici. I canali bloccati restano com'erano.
  */
@@ -47,6 +71,14 @@ export function clearManualRoutesForMovedMachines(
         plenum.portCount !== previous.portCount ||
         plenum.portDiameterMm !== previous.portDiameterMm ||
         plenum.connectionMirrored !== previous.connectionMirrored ||
+        // Le opzioni di percorso cambiano le regole: i flessibili congelati
+        // vanno rifatti anche se il percorso attuale è ancora valido.
+        (plenum.routeRoomIds !== previous.routeRoomIds &&
+          JSON.stringify(plenum.routeRoomIds ?? null) !==
+            JSON.stringify(previous.routeRoomIds ?? null)) ||
+        plenum.fanRouting !== previous.fanRouting ||
+        plenum.preferSameRoom !== previous.preferSameRoom ||
+        plenum.roomId !== previous.roomId ||
         JSON.stringify(plenum.connectionPositions) !==
           JSON.stringify(previous.connectionPositions))
     )
@@ -55,7 +87,9 @@ export function clearManualRoutesForMovedMachines(
   // Bocchetta spostata o cambiata di quota: il collare d'arrivo si è mosso, il
   // percorso salvato (anche quello congelato) non regge più.
   for (const terminal of after.airTerminals) {
-    const previous = before.airTerminals.find((item) => item.id === terminal.id);
+    const previous = before.airTerminals.find(
+      (item) => item.id === terminal.id,
+    );
     if (
       previous &&
       (moved(terminal.position, previous.position) ||
@@ -73,9 +107,7 @@ export function clearManualRoutesForMovedMachines(
   return {
     ...after,
     ducts: (after.ducts ?? []).map((duct) =>
-      duct.routing === "manual" &&
-      !duct.locked &&
-      systems.has(duct.systemId)
+      duct.routing === "manual" && !duct.locked && systems.has(duct.systemId)
         ? {
             ...duct,
             routing: "orthogonal" as const,

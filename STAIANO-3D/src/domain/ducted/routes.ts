@@ -1,4 +1,4 @@
-import type { Duct, Plenum, Point, Project } from "@/schemas/project";
+﻿import type { Duct, Plenum, Point, Project } from "@/schemas/project";
 import { Box3, Vector3 } from "three";
 import { newId } from "@/domain/project";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
@@ -63,7 +63,12 @@ function segmentEntersPolygon(a: Point, b: Point, polygon: Point[]) {
 }
 
 /** Il tubo (asse più raggio) entra o sfiora il poligono? */
-function hoseEntersPolygon(a: Point, b: Point, polygon: Point[], radius: number) {
+function hoseEntersPolygon(
+  a: Point,
+  b: Point,
+  polygon: Point[],
+  radius: number,
+) {
   if (segmentEntersPolygon(a, b, polygon)) return true;
   if (radius <= 0) return false;
   const dx = b.x - a.x,
@@ -73,8 +78,16 @@ function hoseEntersPolygon(a: Point, b: Point, polygon: Point[], radius: number)
   const nx = (-dy / length) * radius,
     ny = (dx / length) * radius;
   return (
-    segmentEntersPolygon({ x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, polygon) ||
-    segmentEntersPolygon({ x: a.x - nx, y: a.y - ny }, { x: b.x - nx, y: b.y - ny }, polygon)
+    segmentEntersPolygon(
+      { x: a.x + nx, y: a.y + ny },
+      { x: b.x + nx, y: b.y + ny },
+      polygon,
+    ) ||
+    segmentEntersPolygon(
+      { x: a.x - nx, y: a.y - ny },
+      { x: b.x - nx, y: b.y - ny },
+      polygon,
+    )
   );
 }
 
@@ -84,7 +97,7 @@ const portMouthM = (port: MachinePlenumPort) =>
 /**
  * Abbina gli stacchi per posizione, non per indice: se i due corpi si guardano
  * "sinistra" e "destra" locali si scambiano e i tubi si incrocerebbero. Ordina
- * entrambi i lati trasversalmente alla direzione macchina→plenum e li accoppia
+ * entrambi i lati trasversalmente alla direzione macchinaâ†’plenum e li accoppia
  * per rango. Restituisce, per ogni stacco di partenza, l'indice d'arrivo.
  */
 export function uncrossedPairs(
@@ -124,7 +137,7 @@ export function uncrossedPairs(
   return pairs;
 }
 
-/** Prova ogni abbinamento: tubo = stacco → tratto d'uscita → arrivo in linea retta; vince il minimo di incroci, poi la lunghezza. */
+/** Prova ogni abbinamento: tubo = stacco â†’ tratto d'uscita â†’ arrivo in linea retta; vince il minimo di incroci, poi la lunghezza. */
 function fewestCrossings(
   starts: RoutePoint[],
   ends: RoutePoint[],
@@ -135,7 +148,9 @@ function fewestCrossings(
   const crosses = (a: Point, b: Point, c: Point, d: Point) => {
     const side = (p: Point, q: Point, r: Point) =>
       Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
-    return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+    return (
+      side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+    );
   };
   const legs = (i: number, j: number): [Point, Point, Point] => [
     starts[i],
@@ -152,11 +167,18 @@ function fewestCrossings(
         length = 0;
       for (let i = 0; i < k; i++) {
         const [s, m, e] = legs(i, pick[i]);
-        length += Math.hypot(m.x - s.x, m.y - s.y) + Math.hypot(e.x - m.x, e.y - m.y);
+        length +=
+          Math.hypot(m.x - s.x, m.y - s.y) + Math.hypot(e.x - m.x, e.y - m.y);
         for (let j = i + 1; j < k; j++) {
           const [s2, m2, e2] = legs(j, pick[j]);
-          for (const [a, b] of [[s, m], [m, e]] as const)
-            for (const [c, d] of [[s2, m2], [m2, e2]] as const)
+          for (const [a, b] of [
+            [s, m],
+            [m, e],
+          ] as const)
+            for (const [c, d] of [
+              [s2, m2],
+              [m2, e2],
+            ] as const)
               if (crosses(a, b, c, d)) crossings++;
         }
       }
@@ -197,9 +219,7 @@ function machineStarts(
   return (
     placedPlenumGeometry(project, plenum)
       ?.ports.filter((p) => p.branch.terminalIds.includes(terminalId))
-      .map((port) =>
-        plenumLocalToPlan(plenum, portMouthM(port)),
-      ) ?? []
+      .map((port) => plenumLocalToPlan(plenum, portMouthM(port))) ?? []
   );
 }
 
@@ -216,7 +236,11 @@ function sharedMachineStart(
   starts: RoutePoint[],
 ): RoutePoint | undefined {
   const plenum = machinePlenum(project, systemId, terminal.use);
-  if (!plenum?.attachmentId || starts.length < 2 || placedPlenumGeometry(project, plenum))
+  if (
+    !plenum?.attachmentId ||
+    starts.length < 2 ||
+    placedPlenumGeometry(project, plenum)
+  )
     return undefined;
   const ends = project.airTerminals
     .filter((t) => t.systemId === systemId && t.use === terminal.use)
@@ -233,7 +257,8 @@ function sharedMachineStart(
   if (index < 0) return undefined;
   const side = plenumConnectionSide(project, plenum, 0);
   const direction = collarLead({ x: 0, y: 0, elevationM: 0 }, plenum, side, 1);
-  const exit = Math.hypot(direction.x, direction.y) > 0.5 ? direction : undefined;
+  const exit =
+    Math.hypot(direction.x, direction.y) > 0.5 ? direction : undefined;
   const paired = uncrossedPairs(starts, ends, exit).indexOf(index);
   return starts[paired >= 0 ? paired : index % starts.length];
 }
@@ -251,7 +276,9 @@ function machineDuctStart(
 ): RoutePoint | null {
   const starts = machineStarts(project, systemId, terminalId);
   const terminal = project.airTerminals.find((t) => t.id === terminalId);
-  const shared = terminal && sharedMachineStart(project, systemId, terminal, portIndex, starts);
+  const shared =
+    terminal &&
+    sharedMachineStart(project, systemId, terminal, portIndex, starts);
   if (shared) return shared;
   const body = terminal && terminalPlenum(project, terminal);
   const source = terminal && machinePlenum(project, systemId, terminal.use);
@@ -353,7 +380,12 @@ function routingBodies(
   if (!volumes)
     floors.set(
       key,
-      (volumes = bodies(project, new Set([floorId]), new Map(), voidPartitions)),
+      (volumes = bodies(
+        project,
+        new Set([floorId]),
+        new Map(),
+        voidPartitions,
+      )),
     );
   return volumes;
 }
@@ -433,9 +465,15 @@ function crossesBody(
     for (let i = 1; i < samples.length; i++) {
       let lo = lengths[i - 1],
         hi = lengths[i];
-      if (startIds.includes(body.deviceId) || body.deviceId.startsWith("ceiling:"))
+      if (
+        startIds.includes(body.deviceId) ||
+        body.deviceId.startsWith("ceiling:")
+      )
         lo = Math.max(lo, radius + 0.065);
-      if (endIds.includes(body.deviceId) || body.deviceId.startsWith("ceiling:"))
+      if (
+        endIds.includes(body.deviceId) ||
+        body.deviceId.startsWith("ceiling:")
+      )
         hi = Math.min(hi, total - radius - 0.065);
       if (hi <= lo) continue;
       const span = lengths[i] - lengths[i - 1];
@@ -449,7 +487,10 @@ function crossesBody(
         "triangles" in body
           ? segmentHitsCeilingSurface(a, b, radius, body)
           : segmentBodyDistance(a, b, body) <
-            (radius - 1e-5 - (endIds.includes(body.deviceId) ? SOFT_HOSE_CONTACT_M : 0)) ** 2
+            (radius -
+              1e-5 -
+              (endIds.includes(body.deviceId) ? SOFT_HOSE_CONTACT_M : 0)) **
+              2
       )
         return true;
     }
@@ -504,7 +545,7 @@ type HoseTrace = {
   points: Vector3[];
   radius: number;
   bounds: Box3;
-  /** Chiave della cella → indici `j` dei tratti (tratto `j-1` → `j`). */
+  /** Chiave della cella â†’ indici `j` dei tratti (tratto `j-1` â†’ `j`). */
   cells: Map<number, number[]>;
   /** AABB di ogni tratto (3 valori per tratto): scarta le coppie lontane senza calcolare la distanza. */
   low: Float64Array;
@@ -519,9 +560,18 @@ const HOSE_CELL_OFFSET = HOSE_CELLS_PER_AXIS >> 1;
 
 /** Chiave numerica della cella: fuori scala le celle si fondono, mai si perdono coppie. */
 function hoseCellKey(ix: number, iy: number, iz: number): number {
-  const x = Math.min(HOSE_CELLS_PER_AXIS - 1, Math.max(0, ix + HOSE_CELL_OFFSET));
-  const y = Math.min(HOSE_CELLS_PER_AXIS - 1, Math.max(0, iy + HOSE_CELL_OFFSET));
-  const z = Math.min(HOSE_CELLS_PER_AXIS - 1, Math.max(0, iz + HOSE_CELL_OFFSET));
+  const x = Math.min(
+    HOSE_CELLS_PER_AXIS - 1,
+    Math.max(0, ix + HOSE_CELL_OFFSET),
+  );
+  const y = Math.min(
+    HOSE_CELLS_PER_AXIS - 1,
+    Math.max(0, iy + HOSE_CELL_OFFSET),
+  );
+  const z = Math.min(
+    HOSE_CELLS_PER_AXIS - 1,
+    Math.max(0, iz + HOSE_CELL_OFFSET),
+  );
   return (x * HOSE_CELLS_PER_AXIS + y) * HOSE_CELLS_PER_AXIS + z;
 }
 
@@ -592,11 +642,7 @@ function hoseTrace(
  * tratti: la formula resta la stessa e l'esito è identico, cambia solo quante
  * coppie si provano.
  */
-function crossesHoses(
-  samples: Vector3[],
-  radius: number,
-  prior: HoseTrace[],
-) {
+function crossesHoses(samples: Vector3[], radius: number, prior: HoseTrace[]) {
   if (!prior.length) return false;
   const bounds = new Box3().setFromPoints(samples).expandByScalar(radius);
   for (const other of prior) {
@@ -645,7 +691,8 @@ function crossesHoses(
               const gz = Math.max(low[at + 2] - az1, az0 - high[at + 2], 0);
               if (gx * gx + gy * gy + gz * gz >= limit) continue;
               if (
-                segmentDistance(a, b, otherPoints[j - 1], otherPoints[j]) < limit
+                segmentDistance(a, b, otherPoints[j - 1], otherPoints[j]) <
+                limit
               )
                 return true;
             }
@@ -703,7 +750,7 @@ function straightLane(route: Point[], offset: number): Point[] | null {
  */
 /**
  * Cappio sul collare di partenza: il tubo esce, si allontana e poi torna verso
- * il plenum. È la «U» che non si può installare; una curva normale verso il
+ * il plenum. Ãˆ la «U» che non si può installare; una curva normale verso il
  * percorso non torna indietro.
  */
 function loopsAtStart(points: RoutePoint[], start: RoutePoint) {
@@ -716,11 +763,9 @@ function loopsAtStart(points: RoutePoint[], start: RoutePoint) {
   const ux = ox / length,
     uy = oy / length;
   for (let i = 2; i < Math.min(5, points.length - 1); i++) {
-    const along =
-        (points[i].x - start.x) * ux + (points[i].y - start.y) * uy,
+    const along = (points[i].x - start.x) * ux + (points[i].y - start.y) * uy,
       next =
-        (points[i + 1].x - start.x) * ux +
-        (points[i + 1].y - start.y) * uy;
+        (points[i + 1].x - start.x) * ux + (points[i + 1].y - start.y) * uy;
     // Esce oltre il lead lungo la direzione del collare e poi torna indietro:
     // è la «U». Un percorso che gira verso il terminale non rientra.
     if (along > length + 0.1 && next < along - 0.1) return true;
@@ -739,6 +784,62 @@ function loopsAtEnd(points: RoutePoint[], end: RoutePoint) {
     if (current > before + 0.1 && current > after + 0.1) return true;
   }
   return false;
+}
+
+/**
+ * Ingombro del muro per il percorso. Un muro divisorio con una stanza non
+ * scelta si usa solo dalla metà della stanza scelta: il tubo non deve
+ * camminare nel muro della stanza accanto, che l'operatore non ha incluso.
+ */
+function routeWallPolygons(
+  project: Project,
+  floorId: string,
+  wall: Project["walls"][number],
+  selected: Set<string>,
+): Point[][] {
+  const dx = wall.end.x - wall.start.x,
+    dy = wall.end.y - wall.start.y,
+    length = Math.hypot(dx, dy);
+  if (length < 1e-6) return [];
+  const center = {
+      x: (wall.start.x + wall.end.x) / 2,
+      y: (wall.start.y + wall.end.y) / 2,
+    },
+    angle = Math.atan2(dy, dx),
+    full = [footprintCorners(center, length, wall.thickness, angle)];
+  const rooms = project.rooms.filter(
+    (room) =>
+      room.floorId === floorId &&
+      room.geometryStatus === "closed" &&
+      room.wallIds.includes(wall.id),
+  );
+  // Muro solo di stanze scelte (o esterno): tutto lo spessore è percorso.
+  if (!rooms.some((room) => !selected.has(room.id))) return full;
+  const nx = -dy / length,
+    ny = dx / length,
+    sides = new Set(
+      rooms
+        .filter((room) => selected.has(room.id))
+        .map((room) =>
+          Math.sign(
+            (room.centroid.x - center.x) * nx +
+              (room.centroid.y - center.y) * ny,
+          ),
+        )
+        .filter((side) => side !== 0),
+    );
+  if (!sides.size) return full;
+  return [...sides].map((side) =>
+    footprintCorners(
+      {
+        x: center.x + (nx * side * wall.thickness) / 4,
+        y: center.y + (ny * side * wall.thickness) / 4,
+      },
+      length,
+      wall.thickness / 2,
+      angle,
+    ),
+  );
 }
 
 /**
@@ -761,30 +862,19 @@ export function routeRoomPolygons(
   // I muri delle stanze scelte fanno parte del percorso: senza il loro spessore
   // due stanze adiacenti restano due poligoni separati e il tubo non ha varco
   // (il vincolo fallirebbe sempre e tornerebbe il percorso libero).
-  const walls = new Map(
-    project.walls
-      .filter(
-        (wall) =>
-          wall.floorId === floorId &&
-          rooms.some((room) => room.wallIds.includes(wall.id)),
-      )
-      .map((wall) => [wall.id, wall]),
+  const selected = new Set(rooms.map((room) => room.id));
+  const walls = project.walls.filter(
+    (wall) =>
+      wall.floorId === floorId &&
+      rooms.some((room) => room.wallIds.includes(wall.id)),
   );
   return [
     ...rooms.flatMap((room) => [
       room.polygon,
       ...wallCavityPolygons(project, floorId, room.id),
     ]),
-    ...[...walls.values()].map((wall) =>
-      footprintCorners(
-        {
-          x: (wall.start.x + wall.end.x) / 2,
-          y: (wall.start.y + wall.end.y) / 2,
-        },
-        Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y),
-        wall.thickness,
-        Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x),
-      ),
+    ...walls.flatMap((wall) =>
+      routeWallPolygons(project, floorId, wall, selected),
     ),
   ];
 }
@@ -797,36 +887,6 @@ export function sameRoomRoutingPolygons(
 ): Point[][] | null {
   return routeRoomPolygons(project, floorId, [roomId]);
 }
-
-/**
- * Allarga la selezione di un anello: le stanze che condividono un muro con
- * quelle scelte. Serve quando il vincolo stretto non lascia un percorso pulito:
- * il flessibile passa nella stanza confinante invece di attraversare il piano.
- */
-function widenedRouteRooms(
-  project: Project,
-  floorId: string,
-  roomIds: string[],
-): string[] {
-  const selected = new Set(roomIds);
-  const rooms = project.rooms.filter(
-    (room) => room.floorId === floorId && room.geometryStatus === "closed",
-  );
-  const walls = new Set(
-    rooms
-      .filter((room) => selected.has(room.id))
-      .flatMap((room) => room.wallIds),
-  );
-  const extra = rooms
-    .filter(
-      (room) =>
-        !selected.has(room.id) &&
-        room.wallIds.some((wallId) => walls.has(wallId)),
-    )
-    .map((room) => room.id);
-  return [...roomIds, ...extra];
-}
-
 function flexibleConnectionRoute(
   project: Project,
   systemId: string,
@@ -964,7 +1024,8 @@ function flexibleRouteTier(
   // cartongesso (o si sposta il plenum dalla parte della stanza).
   if (terminal.mounting === "wall") {
     const wall = project.walls.find(
-      (item) => item.id === terminal.wallId && item.floorId === terminal.floorId,
+      (item) =>
+        item.id === terminal.wallId && item.floorId === terminal.floorId,
     );
     const body = terminalPlenum(project, terminal);
     if (wall && body && !wallCavityGeometry(project, terminal)) {
@@ -997,25 +1058,28 @@ function flexibleRouteTier(
             portSide !== "bottom" &&
             plenumDistance < wall.thickness / 2 - 0.02
           )
-            return { points: [], clean: false, bodyClear: false, cost: Infinity };
+            return {
+              points: [],
+              clean: false,
+              bodyClear: false,
+              cost: Infinity,
+            };
         }
       }
     }
   }
-  let fallback: { points: RoutePoint[]; length: number; cost: number } | undefined;
+  let fallback:
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
   // Percorso a V scartato: si usa solo se nessun'altra traccia esiste, per non
   // lasciare il tubo senza percorso.
   let hairpinFallback:
-    | { points: RoutePoint[]; length: number; cost: number }
-    | undefined;
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
   // Corpo sfiorato ma nessun altro tubo incrociato: meglio del percorso più corto.
   let fallbackHoseFree:
-    | { points: RoutePoint[]; length: number; cost: number }
-    | undefined;
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
   // Libero da corpi ma a contatto con un altro tubo: meglio di un percorso che attraversa un muro.
   let hoseTouching:
-    | { points: RoutePoint[]; length: number; cost: number }
-    | undefined;
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
   const volumes = [
     ...routingBodies(project, terminal.floorId, voidPartitions),
     ...rigidDuctVolumes(project, terminal.floorId, excludeDuctId),
@@ -1038,11 +1102,7 @@ function flexibleRouteTier(
             (polygon) =>
               pointInPolygon(point, polygon) ||
               polygon.some((a, index) =>
-                onSegment(
-                  point,
-                  a,
-                  polygon[(index + 1) % polygon.length],
-                ),
+                onSegment(point, a, polygon[(index + 1) % polygon.length]),
               ),
           );
         return polygons && inside(start) && inside(end) ? polygons : null;
@@ -1066,7 +1126,9 @@ function flexibleRouteTier(
           )
           .map((room) => room.polygon)
       : undefined;
-  const floorRooms = project.rooms.filter((room) => room.floorId === terminal.floorId);
+  const floorRooms = project.rooms.filter(
+    (room) => room.floorId === terminal.floorId,
+  );
   // Si provano tutte le uscite del collare, dalla più corta, e si tiene la
   // migliore: la prima che si raccorda non è necessariamente la più semplice.
   let bestRouteClean:
@@ -1104,7 +1166,8 @@ function flexibleRouteTier(
       // raccordo lungo li riporterebbe sulla corsia del ramo gemello.
       twin ? 1.1 : undefined,
     );
-    if (!leads) return { points: [], clean: false, bodyClear: false, cost: Infinity };
+    if (!leads)
+      return { points: [], clean: false, bodyClear: false, cost: Infinity };
     const { source, target, from, to, lead, sourceSide, targetSide } = leads;
     const cavityGeometry = wallCavityGeometry(project, terminal);
     const cavity = cavityGeometry?.polygon;
@@ -1166,21 +1229,26 @@ function flexibleRouteTier(
     const spanAt = (point: Point, forceVoid = false): [number, number] => {
       let low = -Infinity,
         high = Infinity;
-      const here = floorRooms.filter((room) => pointInPolygon(point, room.polygon));
+      const here = floorRooms.filter((room) =>
+        pointInPolygon(point, room.polygon),
+      );
       // Nel vuoto del muro il punto può non stare in nessun poligono: valgono le
       // stanze vicine, così la quota rispetta anche il controsoffitto più basso.
       const near = here.length
         ? here
-        : floorRooms.filter(
-            (room) => ringDistance(point, room.polygon) < 0.45,
-          );
+        : floorRooms.filter((room) => ringDistance(point, room.polygon) < 0.45);
       const floorElevation =
         project.floors.find((floor) => floor.id === terminal.floorId)
           ?.elevationM ?? 0;
-      for (const room of near.length ? near : floorRooms.filter((room) => room.id === terminal.roomId)) {
+      for (const room of near.length
+        ? near
+        : floorRooms.filter((room) => room.id === terminal.roomId)) {
         const roof = roofHeightAt(project, room, point);
         const ceiling = room.ceilingHeightM ?? -Infinity;
-        const margin = Math.min(0.02, Math.max(0.002, (roof - ceiling - 2 * hoseRadius) / 2));
+        const margin = Math.min(
+          0.02,
+          Math.max(0.002, (roof - ceiling - 2 * hoseRadius) / 2),
+        );
         // Se i due collari sono sotto il controsoffitto il tubo non deve essere
         // spinto nel vuoto sopra il pannello: resta nella stanza, sul pavimento.
         // Nel tier rilassato il vuoto sopra i muri deve restare raggiungibile:
@@ -1225,7 +1293,10 @@ function flexibleRouteTier(
       return Number.isFinite(low) ? low : elevation;
     };
     // Gli stacchi dall'alto o dal basso restano verticali; quelli laterali si alzano nel vuoto.
-    const leadInVoid = (point: RoutePoint, side: PlenumConnectionSide): RoutePoint =>
+    const leadInVoid = (
+      point: RoutePoint,
+      side: PlenumConnectionSide,
+    ): RoutePoint =>
       side === "top" || side === "bottom"
         ? point
         : { ...point, elevationM: inVoid(point.elevationM, point) };
@@ -1235,11 +1306,16 @@ function flexibleRouteTier(
     // controsoffitto e scende solo nell'intercapedine, dove il controsoffitto non c'è.
     const terminalRoom = floorRooms.find((room) => room.id === terminal.roomId);
     const restLevel =
-      cavity && terminal.mounting === "wall" && terminalRoom?.ceilingHeightM != null
+      cavity &&
+      terminal.mounting === "wall" &&
+      terminalRoom?.ceilingHeightM != null
         ? terminalRoom.ceilingHeightM + hoseRadius + 0.005
         : null;
     // Quote d'appoggio dalla più bassa: la curva che scende nell'intercapedine sfiora il bordo del pannello.
-    const restProfiles = restLevel === null ? [] : [0, 0.025, 0.05, 0.08].map((extra) => `rest:${restLevel + extra}`);
+    const restProfiles =
+      restLevel === null
+        ? []
+        : [0, 0.025, 0.05, 0.08].map((extra) => `rest:${restLevel + extra}`);
     // Bocchetta a parete su muro pieno: il tubo resta nel vuoto fino a sopra il
     // collare e scende in verticale. La discesa dolce del flessibile non serve,
     // e con un salto alto le due corse parallele si toccherebbero.
@@ -1291,7 +1367,10 @@ function flexibleRouteTier(
       const count = route.length;
       const result = route.map((point, i) => ({
         ...point,
-        elevationM: inVoid(i === count - 1 ? to.elevationM : from.elevationM, point),
+        elevationM: inVoid(
+          i === count - 1 ? to.elevationM : from.elevationM,
+          point,
+        ),
       }));
       const last = route[count - 1],
         before = route[count - 2],
@@ -1371,7 +1450,11 @@ function flexibleRouteTier(
       // e restava solo il giro lungo, che è il cappio da evitare. Si toglie il
       // vertice con la tratta più corta finché la curva si costruisce; il
       // percorso resta poi verificato da corpi, tubi e poligoni qui sotto.
-      for (let dropped = 0; !rounded && points.length > 5 && dropped < 12; dropped++) {
+      for (
+        let dropped = 0;
+        !rounded && points.length > 5 && dropped < 12;
+        dropped++
+      ) {
         let at = -1,
           shortest = Infinity;
         for (let i = 1; i < points.length - 1; i++) {
@@ -1455,7 +1538,9 @@ function flexibleRouteTier(
             : project.rooms.filter((room) => room.id === terminal.roomId);
           return (
             point.y + hoseRadius >
-            Math.max(...rooms.map((room) => roofHeightAt(project, room, here))) +
+            Math.max(
+              ...rooms.map((room) => roofHeightAt(project, room, here)),
+            ) +
               1e-6
           );
         })
@@ -1464,8 +1549,7 @@ function flexibleRouteTier(
       // Il collare può stare nel corpo del plenum, oltre il filo del muro:
       // lì l'ingombro del tubo è coperto dal plenum stesso.
       const nearCollar = (point: { x: number; z: number }) =>
-        Math.hypot(point.x - start.x, point.z - start.y) <
-          hoseRadius + 0.12 ||
+        Math.hypot(point.x - start.x, point.z - start.y) < hoseRadius + 0.12 ||
         Math.hypot(point.x - end.x, point.z - end.y) < hoseRadius + 0.12;
       // L'asse è già campionato fitto; l'ingombro laterale si controlla ogni
       // 15 cm, sufficiente per muri e pilastri e molto più economico.
@@ -1507,7 +1591,10 @@ function flexibleRouteTier(
       }
       const candidate = { points, length, cost };
       const trace = rounded.curve.getSpacedPoints(
-        Math.min(4096, Math.max(2, Math.ceil(length / Math.max(0.04, hoseRadius / 2)))),
+        Math.min(
+          4096,
+          Math.max(2, Math.ceil(length / Math.max(0.04, hoseRadius / 2))),
+        ),
       );
       // Fra due curve di pari lunghezza vince quella che non attraversa un
       // corpo: il percorso proposto non nasce già in collisione.
@@ -1589,7 +1676,13 @@ function flexibleRouteTier(
         };
         // Dalla più corta: trovata una variante pulita, le più lunghe non possono batterla.
         const planLength = (route: Point[]) =>
-          route.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - route[i].x, q.y - route[i].y), 0);
+          route
+            .slice(1)
+            .reduce(
+              (sum, q, i) =>
+                sum + Math.hypot(q.x - route[i].x, q.y - route[i].y),
+              0,
+            );
         // Scarto laterale fra la corsia di partenza e il raccordo d'arrivo.
         const slip = Math.abs(
           (b.x - a.x) * Math.cos(sourceAngle) +
@@ -1617,7 +1710,8 @@ function flexibleRouteTier(
                 (start.y - source.position.y) * wy;
             if (Math.abs(along) > 0.05) {
               const laneShift =
-                Math.sign(along) * Math.min(0.6, Math.max(0.3, Math.abs(along)));
+                Math.sign(along) *
+                Math.min(0.6, Math.max(0.3, Math.abs(along)));
               const length = Math.hypot(b.x - a.x, b.y - a.y);
               if (length > 0.5) {
                 // Corsia lungo l'asse largo del plenum macchina.
@@ -1627,14 +1721,21 @@ function flexibleRouteTier(
                 };
                 routes.unshift([
                   ...indoorRoute(project, terminal.floorId, a, mid, polygons),
-                  ...indoorRoute(project, terminal.floorId, mid, b, polygons).slice(1),
+                  ...indoorRoute(
+                    project,
+                    terminal.floorId,
+                    mid,
+                    b,
+                    polygons,
+                  ).slice(1),
                 ]);
               }
             }
           }
           for (const shift of [0.15, -0.15, 0.3, -0.3, 0.45, -0.45])
             for (const base of routes.slice(0, 2)) {
-              const lane = laneShifted(base, shift) ?? straightLane(base, shift);
+              const lane =
+                laneShifted(base, shift) ?? straightLane(base, shift);
               if (lane) routes.push(lane);
             }
         }
@@ -1649,11 +1750,7 @@ function flexibleRouteTier(
             const points = withoutRepeats([
               start,
               leadInVoid(from, sourceSide),
-              ...straightOut(
-                leadInVoid(from, sourceSide),
-                start,
-                sourceOffset,
-              ),
+              ...straightOut(leadInVoid(from, sourceSide), start, sourceOffset),
               ...(profile === "late"
                 ? lateDescent(shaped)
                 : profile === "rise"
@@ -1762,7 +1859,7 @@ function flexibleRouteTier(
         y: point.y,
         elevationM: inVoid(point.elevationM, point),
       }));
-      // La corsia (`lane`) sposta il tracciato in quota di lato: con lane ≠ 0 il
+      // La corsia (`lane`) sposta il tracciato in quota di lato: con lane â‰  0 il
       // percorso non parte né arriva più sulla bocca del collare, e chiudere
       // direttamente sulla bocca faceva entrare il tubo obliquo (collare che
       // sbuca da un lato, tubo «non collegato»). Il raccordo assiale si aggiunge
@@ -1832,7 +1929,9 @@ function flexibleRouteTier(
     !!bestRouteClean && bestRouteClean.length > bestRouteClean.span + 0.5;
   if (
     bestRouteClean &&
-    (!bestRouteTurn || !cleanIsLoop || bestRouteClean.length <= bestRouteTurn.length + 0.3)
+    (!bestRouteTurn ||
+      !cleanIsLoop ||
+      bestRouteClean.length <= bestRouteTurn.length + 0.3)
   )
     return {
       points: bestRouteClean.points,
@@ -1848,7 +1947,8 @@ function flexibleRouteTier(
       cost: bestRouteTurn.cost,
     };
   // Senza un percorso pulito: prima si evitano gli incroci fra tubi, poi i corpi.
-  const chosen = fallbackHoseFree ?? hoseTouching ?? fallback ?? hairpinFallback;
+  const chosen =
+    fallbackHoseFree ?? hoseTouching ?? fallback ?? hairpinFallback;
   return {
     points: chosen?.points ?? [],
     clean: false,
@@ -2130,8 +2230,7 @@ function branchPriority(project: Project, duct: Duct): number {
     ? project.airTerminals.find((t) => t.id === duct.terminalId)
     : undefined;
   const plenum = project.plenums.find((p) => p.id === duct.plenumId);
-  const unit = project.hvacSystems
-    .find((s) => s.id === duct.systemId)
+  const unit = project.hvacSystems.find((s) => s.id === duct.systemId)
     ?.indoorUnits[0];
   if (terminal && unit)
     return Math.hypot(
@@ -2321,10 +2420,7 @@ export function computeDuctRoute(
       ? machinePlenum(project, duct.systemId, terminal.use)
       : null;
   const selectedRooms = [
-    ...new Set([
-      ...restrictRooms(plenum),
-      ...restrictRooms(machineBody),
-    ]),
+    ...new Set([...restrictRooms(plenum), ...restrictRooms(machineBody)]),
   ];
   // Gli estremi sono sempre compresi, come dice la scheda del plenum: senza la
   // stanza della bocchetta il controllo «entrambi dentro» falliva e il vincolo
@@ -2422,7 +2518,15 @@ export function computeDuctRoute(
       const frozen = frozenRoute(duct, start, end);
       if (
         frozen &&
-        frozenRouteStraight(project, duct, terminal, frozen, start, end, targetIndex)
+        frozenRouteStraight(
+          project,
+          duct,
+          terminal,
+          frozen,
+          start,
+          end,
+          targetIndex,
+        )
       )
         return frozen;
       return manualFlexibleRoute(
@@ -2834,9 +2938,8 @@ function proposedWaypoints(
 ): RoutePoint[] | null {
   const body = terminalPlenum(project, terminal);
   const source = machinePlenum(project, terminal.systemId!, terminal.use);
-  const restrict = (
-    plenum: RoutePlenum | null | undefined,
-  ) => plenumRouteRooms(plenum);
+  const restrict = (plenum: RoutePlenum | null | undefined) =>
+    plenumRouteRooms(plenum);
   const selected = [...restrict(body), ...restrict(source)];
   const routeRooms = selected.length
     ? [

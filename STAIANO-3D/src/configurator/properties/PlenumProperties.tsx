@@ -15,6 +15,7 @@ import {
   trapezoidalPlenumBodyFor,
 } from "@/domain/ducted/attached-plenums";
 import { linearRunMembers } from "@/domain/air-terminals/linear-run";
+import { releaseFlexibleRoutes } from "@/domain/ducted/manual-routes";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { usesTrapezoidalPlenumBody } from "@/domain/air-terminals/trapezoidal-plenum";
 import {
@@ -52,8 +53,7 @@ export function PlenumProperties({
   // Senza la stanza di riferimento la preferenza non ha un poligono su cui
   // vincolare il percorso: la casella resta, il calcolo la ignora.
   const plenumRoomKnown =
-    !!plenum.roomId &&
-    project.rooms.some((room) => room.id === plenum.roomId);
+    !!plenum.roomId && project.rooms.some((room) => room.id === plenum.roomId);
   const floorRooms = project.rooms.filter(
     (room) => room.floorId === plenum.floorId,
   );
@@ -144,7 +144,8 @@ export function PlenumProperties({
   // Uno stacco solo, per tutti: il lato è unico per il corpo.
   const sideOf = (index: number): PlenumPortSide => {
     if (machinePorts.length) {
-      const chosen = plenum.connectionPosition ?? plenum.connectionPositions?.[index];
+      const chosen =
+        plenum.connectionPosition ?? plenum.connectionPositions?.[index];
       return chosen === "front" || chosen === "left" || chosen === "right"
         ? chosen
         : (machinePorts[0]?.face ?? "front");
@@ -201,9 +202,8 @@ export function PlenumProperties({
   // salvato da una versione precedente non si mostra né si riapplica.
   const trapezoidalBody = usesTrapezoidalPlenumBody(plenum, terminal);
   const mirrorApplied = !trapezoidalBody && plenum.connectionMirrored === true;
-  const connectionPositions = Array.from(
-    { length: portCount },
-    () => (mirrorApplied ? mirrorSide(staccoSide) : staccoSide),
+  const connectionPositions = Array.from({ length: portCount }, () =>
+    mirrorApplied ? mirrorSide(staccoSide) : staccoSide,
   ) as PlenumPortSide[];
   // Lato rivolto alla macchina: vettore plenum→macchina nel riferimento del plenum.
   const machine = project.hvacSystems
@@ -354,8 +354,8 @@ export function PlenumProperties({
         <section className="gruppo-campi">
           <h4>Ordine degli stacchi</h4>
           <p className="nota">
-            L&apos;ordine decide da quale stacco parte ogni flessibile. Sposta uno
-            stacco per evitare che i tubi si incrocino.
+            L&apos;ordine decide da quale stacco parte ogni flessibile. Sposta
+            uno stacco per evitare che i tubi si incrocino.
           </p>
           <ol className="elenco-stacchi">
             {orderedPortTerminals.map((terminalId, index) => {
@@ -382,8 +382,7 @@ export function PlenumProperties({
                     className="bottone piccolo tenue"
                     aria-label={`Sposta stacco ${index + 1} giù`}
                     disabled={
-                      plenum.locked ||
-                      index === orderedPortTerminals.length - 1
+                      plenum.locked || index === orderedPortTerminals.length - 1
                     }
                     onClick={() => movePort(index, 1)}
                   >
@@ -445,9 +444,9 @@ export function PlenumProperties({
           const rawSide = String(
             data.get("port-position") ?? staccoSide ?? "rear",
           );
-          const side = (publishedSides.length
-            ? sideAlias(rawSide)
-            : rawSide) as
+          const side = (
+            publishedSides.length ? sideAlias(rawSide) : rawSide
+          ) as
             | "lateral"
             | "upper"
             | "lower"
@@ -464,10 +463,7 @@ export function PlenumProperties({
               );
             return;
           }
-          const positions = Array.from(
-            { length: nextPortCount },
-            () => side,
-          );
+          const positions = Array.from({ length: nextPortCount }, () => side);
           // Lo specchio non è un dato di catalogo: senza la casella il campo
           // resta assente, così un progetto vecchio non cambia.
           const connectionMirrored = machineFaces
@@ -476,8 +472,7 @@ export function PlenumProperties({
           // La forma è del corpo composto: trapezoidale o rettangolare vale per
           // tutti i moduli della stessa linea, come gli stacchi.
           const nextShape = String(data.get("shape")) as
-            | "rectangular"
-            | "trapezoidal";
+            "rectangular" | "trapezoidal";
           // Il trapezio ha le misure del disegno (149 × 240, ruotate a parete):
           // scegliendo la forma il corpo le prende, invece di restare la scatola
           // su misura che il 3D non riconosce.
@@ -509,59 +504,66 @@ export function PlenumProperties({
             await new Promise((resolve) =>
               requestAnimationFrame(() => setTimeout(resolve, 0)),
             );
-            commit((p) => ({
-              ...p,
-              plenums: p.plenums.map((pl) =>
-                pl.id === id
-                  ? {
-                      ...pl,
-                      use: nextUse,
-                      model: String(data.get("model")),
-                      widthMm:
-                        trapezoidalBody?.widthMm ??
-                        numberFromForm(data.get("width")),
-                      heightMm:
-                        trapezoidalBody?.heightMm ??
-                        numberFromForm(data.get("height")),
-                      depthMm:
-                        trapezoidalBody?.depthMm ??
-                        numberFromForm(data.get("depth")),
-                      portCount: nextPortCount,
-                      portDiameterMm: numberFromForm(data.get("diameter")),
-                      material: data.get("material") as
-                        "insulated" | "galvanized",
-                      shape: nextShape,
-                      connectionNote: String(
-                        data.get("connection-note") ?? pl.connectionNote ?? "",
-                      ),
-                      connectionPosition: positions[0],
-                      connectionPositions: positions,
-                      connectionMirrored,
-                      preferSameRoom: undefined,
-                      status: "manual",
-                    }
-                  : modulePlenumIds.has(pl.id)
-                    ? {
-                        ...pl,
-                        shape: nextShape,
-                        ...(trapezoidalBody
-                          ? {
-                              heightMm: trapezoidalBody.heightMm,
-                              depthMm: trapezoidalBody.depthMm,
-                            }
-                          : {}),
-                        connectionPosition: side,
-                        connectionPositions: Array.from(
-                          { length: Math.max(1, pl.portCount ?? 1) },
-                          () => side,
-                        ),
-                        connectionMirrored,
-                        preferSameRoom: undefined,
-                        status: "manual",
-                      }
-                    : pl,
+            commit((p) =>
+              releaseFlexibleRoutes(
+                {
+                  ...p,
+                  plenums: p.plenums.map((pl) =>
+                    pl.id === id
+                      ? {
+                          ...pl,
+                          use: nextUse,
+                          model: String(data.get("model")),
+                          widthMm:
+                            trapezoidalBody?.widthMm ??
+                            numberFromForm(data.get("width")),
+                          heightMm:
+                            trapezoidalBody?.heightMm ??
+                            numberFromForm(data.get("height")),
+                          depthMm:
+                            trapezoidalBody?.depthMm ??
+                            numberFromForm(data.get("depth")),
+                          portCount: nextPortCount,
+                          portDiameterMm: numberFromForm(data.get("diameter")),
+                          material: data.get("material") as
+                            "insulated" | "galvanized",
+                          shape: nextShape,
+                          connectionNote: String(
+                            data.get("connection-note") ??
+                              pl.connectionNote ??
+                              "",
+                          ),
+                          connectionPosition: positions[0],
+                          connectionPositions: positions,
+                          connectionMirrored,
+                          preferSameRoom: undefined,
+                          status: "manual",
+                        }
+                      : modulePlenumIds.has(pl.id)
+                        ? {
+                            ...pl,
+                            shape: nextShape,
+                            ...(trapezoidalBody
+                              ? {
+                                  heightMm: trapezoidalBody.heightMm,
+                                  depthMm: trapezoidalBody.depthMm,
+                                }
+                              : {}),
+                            connectionPosition: side,
+                            connectionPositions: Array.from(
+                              { length: Math.max(1, pl.portCount ?? 1) },
+                              () => side,
+                            ),
+                            connectionMirrored,
+                            preferSameRoom: undefined,
+                            status: "manual",
+                          }
+                        : pl,
+                  ),
+                },
+                plenum.systemId,
               ),
-            }));
+            );
           } finally {
             useProjectStore.getState().endBusy();
           }
@@ -578,12 +580,16 @@ export function PlenumProperties({
                   <select
                     name="port-position"
                     defaultValue={
-                      machineFaces ? staccoSide : (publishedValue ?? selectedSide)
+                      machineFaces
+                        ? staccoSide
+                        : (publishedValue ?? selectedSide)
                     }
                   >
                     {machineFaces ? (
                       <>
-                        <option value="front">Davanti · verso le bocchette</option>
+                        <option value="front">
+                          Davanti · verso le bocchette
+                        </option>
                         <option value="left">Sinistra</option>
                         <option value="right">Destra</option>
                       </>
@@ -678,8 +684,18 @@ export function PlenumProperties({
             </label>
             {(
               [
-                ["width", "Larghezza (mm)", plenum.widthMm, machineAttached && !plenum.directTerminalId],
-                ["height", "Altezza (mm)", plenum.heightMm, machineAttached && !plenum.directTerminalId],
+                [
+                  "width",
+                  "Larghezza (mm)",
+                  plenum.widthMm,
+                  machineAttached && !plenum.directTerminalId,
+                ],
+                [
+                  "height",
+                  "Altezza (mm)",
+                  plenum.heightMm,
+                  machineAttached && !plenum.directTerminalId,
+                ],
                 ["depth", "Profondità (mm)", plenum.depthMm, false],
               ] as const
             ).map(([name, label, value, readOnly]) => (
@@ -712,9 +728,8 @@ export function PlenumProperties({
                   defaultValue={plenum.use}
                   onChange={(event) => {
                     // Il materiale segue il lato: la ripresa nasce zincata, la mandata isolata.
-                    const material = event.currentTarget.form?.elements.namedItem(
-                      "material",
-                    );
+                    const material =
+                      event.currentTarget.form?.elements.namedItem("material");
                     if (material instanceof HTMLSelectElement)
                       material.value = defaultPlenumMaterial(
                         event.target.value === "return" ? "return" : "supply",
@@ -725,8 +740,8 @@ export function PlenumProperties({
                   <option value="return">Ripresa</option>
                 </select>
                 <small>
-                  Massimo due plenums per macchina: mandata e, se serve, ripresa.
-                  Il secondo collegamento prende il lato libero.
+                  Massimo due plenums per macchina: mandata e, se serve,
+                  ripresa. Il secondo collegamento prende il lato libero.
                 </small>
               </label>
             )}
@@ -737,11 +752,11 @@ export function PlenumProperties({
                 <option value="galvanized">Lamiera zincata</option>
               </select>
               <small>
-                Di serie: lamiera zincata per la ripresa, isolato per la mandata.
-                Il materiale cambia l&apos;articolo: il plenum isolato (famiglia
-                EPI, con isolamento) e quello in lamiera zincata (famiglia EPZ)
-                sono due codici di listino distinti, con prezzo diverso. La
-                quotazione segue il materiale scelto.
+                Di serie: lamiera zincata per la ripresa, isolato per la
+                mandata. Il materiale cambia l&apos;articolo: il plenum isolato
+                (famiglia EPI, con isolamento) e quello in lamiera zincata
+                (famiglia EPZ) sono due codici di listino distinti, con prezzo
+                diverso. La quotazione segue il materiale scelto.
               </small>
             </label>
           </section>
@@ -766,9 +781,7 @@ export function PlenumProperties({
                 }))
               }
             >
-              {plenum.fanRouting
-                ? "Ventaglio attivo"
-                : "Percorso a ventaglio"}
+              {plenum.fanRouting ? "Ventaglio attivo" : "Percorso a ventaglio"}
             </button>
             <p className="nota">
               Con il ventaglio i flessibili escono dritti dal proprio stacco e

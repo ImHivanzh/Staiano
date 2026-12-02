@@ -1022,13 +1022,13 @@ export function Configurator() {
     };
   }, [checkedProject, setChecks]);
   const errors = useMemo(
-    () => checks.filter((c) => c.status === "invalid"),
-    [checks],
-  ),
-  warnings = useMemo(
-    () => checks.filter((c) => c.status === "warning"),
-    [checks],
-  );
+      () => checks.filter((c) => c.status === "invalid"),
+      [checks],
+    ),
+    warnings = useMemo(
+      () => checks.filter((c) => c.status === "warning"),
+      [checks],
+    );
   const progress = useMemo(
     () => (checkedProject ? projectProgress(checkedProject, checks) : null),
     [checkedProject, checks],
@@ -1076,14 +1076,17 @@ export function Configurator() {
       const run = ++routeRun.current;
       useProjectStore.getState().beginBusy(label, true);
       void (async () => {
-        let applied = false;
         try {
-          const ducts = await calculateRoutesOffThread(p, ids, (done, total) => {
-            if (routeRun.current === run)
-              useProjectStore
-                .getState()
-                .beginBusy(`${label} (${done}/${total})`, true);
-          });
+          const ducts = await calculateRoutesOffThread(
+            p,
+            ids,
+            (done, total) => {
+              if (routeRun.current === run)
+                useProjectStore
+                  .getState()
+                  .beginBusy(`${label} (${done}/${total})`, true);
+            },
+          );
           const current = useProjectStore.getState();
           if (
             cancelled ||
@@ -1100,13 +1103,11 @@ export function Configurator() {
               !before ||
               before.routing !== duct.routing ||
               before.decisionOrigin !== duct.decisionOrigin ||
-              JSON.stringify(before.waypoints) !== JSON.stringify(duct.waypoints)
+              JSON.stringify(before.waypoints) !==
+                JSON.stringify(duct.waypoints)
             );
           });
-          if (changed) {
-            current.applyCalculatedRoutes(ducts);
-            applied = true;
-          }
+          if (changed) current.applyCalculatedRoutes(ducts);
         } catch {
           // La validazione resta la fonte degli avvisi.
         } finally {
@@ -1120,10 +1121,11 @@ export function Configurator() {
           // pagina proprio nel momento che lo skeleton vuole evitare.
           if (current.busy?.label === "Ricalcolo percorsi…") return;
           if (current.project?.id === p.id) {
-            // Il risultato appena applicato ha cambiato `updatedAt` ed è
-            // ancora nostro; altrimenti i canali restano da calcolare.
-            if (applied || current.project.updatedAt === p.updatedAt)
-              for (const id of ids) attempted.add(id);
+            // Si segnano come provati solo i canali rimasti senza percorso: un
+            // canale congelato non va ricordato, altrimenti una nuova opzione di
+            // percorso (stanze, ventaglio) non lo rifarebbe.
+            const pending = new Set(ductsNeedingRoute(current.project));
+            for (const id of ids) if (pending.has(id)) attempted.add(id);
           }
           current.endBusy();
         }
@@ -1209,9 +1211,7 @@ export function Configurator() {
         )
     : [];
   /** I muri scelti formano davvero una fila? Il comando si spegne se no. */
-  const chainReady = p
-    ? canBeamChain(p, s.activeFloorId, chainWallIds)
-    : false;
+  const chainReady = p ? canBeamChain(p, s.activeFloorId, chainWallIds) : false;
   const chainReason =
     chainWallIds.length < 2
       ? "servono almeno due muri del piano attivo"
@@ -2531,310 +2531,320 @@ export function Configurator() {
                     role="group"
                     aria-label="Comandi del progetto"
                   >
-                  <details
-                    className="menu-progetto menu-modifica"
-                    name="workspace-menus"
-                  >
-                    <summary className="bottone piccolo">
-                      Modifica
-                      <CaretDown aria-hidden="true" />
-                    </summary>
-                    <div className="comandi-progetto">
-                      <h2 className="titolo-menu">Aggiungi</h2>
-                      <button
-                        className="bottone piccolo tenue"
-                        onClick={() => {
-                          setPlanFile(undefined);
-                          setPlanOpen(true);
-                        }}
-                      >
-                        <FileArrowUp aria-hidden="true" />
-                        Importa planimetria
-                      </button>
-                      {floor?.background && (
-                        <button
-                          className="bottone piccolo tenue"
-                          onClick={() => s.setTool("calibrate")}
-                        >
-                          <Ruler aria-hidden="true" />
-                          Ricalibra
-                        </button>
-                      )}
-                      {s.view === "3d" && (
-                        <button
-                          className="bottone piccolo"
-                          onClick={() => setRectangleOpen(true)}
-                        >
-                          <Square aria-hidden="true" />
-                          Aggiungi stanza
-                        </button>
-                      )}
-                      <button
-                        className="bottone piccolo tenue strumento-pilastro"
-                        onClick={() =>
-                          useProjectStore.setState({ pillarDialog: true })
-                        }
-                      >
-                        <Columns aria-hidden="true" />
-                        Aggiungi pilastro
-                      </button>
-                      <button
-                        className="bottone piccolo tenue strumento-trave"
-                        onClick={() =>
-                          useProjectStore.setState({ pillarDialog: "beam" })
-                        }
-                      >
-                        <Columns aria-hidden="true" />
-                        Aggiungi trave
-                      </button>
-                      <button
-                        className="bottone piccolo tenue strumento-trave"
-                        title={`Falsa trave continua sui muri selezionati: ${chainReason}.`}
-                        aria-label={`Falsa trave sui muri: ${chainReason} (${chainWallIds.length} selezionati).`}
-                        disabled={!chainReady}
-                        onClick={(event) => {
-                          const known = new Set(
-                            (p.pillars ?? []).map((pillar) => pillar.id),
-                          );
-                          s.commit((project) =>
-                            addBeamChain(
-                              project,
-                              s.activeFloorId,
-                              chainWallIds,
-                            ),
-                          );
-                          const created = (
-                            useProjectStore.getState().project?.pillars ?? []
-                          ).filter((pillar) => !known.has(pillar.id));
-                          if (created.length)
-                            useProjectStore.setState({
-                              selection: created.map((pillar) => ({
-                                kind: "device" as const,
-                                id: pillar.id,
-                              })),
-                            });
-                          event.currentTarget
-                            .closest("details")
-                            ?.removeAttribute("open");
-                        }}
-                      >
-                        <Columns aria-hidden="true" />
-                        Falsa trave sui muri · {chainWallIds.length}
-                      </button>
-                      <button
-                        className="bottone piccolo tenue strumento-pilastro"
-                        onClick={() =>
-                          useProjectStore.setState({ pillarDialog: "drywall" })
-                        }
-                      >
-                        <Columns aria-hidden="true" />
-                        Aggiungi finto pilastro
-                      </button>
-                      <h2 className="titolo-menu">Cronologia</h2>
-                      <div className="strumenti-cronologia">
-                        <button
-                          className="bottone piccolo tenue"
-                          aria-label="Annulla"
-                          title="Annulla (Ctrl+Z)"
-                          disabled={!s.past.length}
-                          onClick={s.undo}
-                        >
-                          <ArrowCounterClockwise />
-                          Annulla
-                        </button>
-                        <button
-                          className="bottone piccolo tenue"
-                          aria-label="Ripeti"
-                          title="Ripeti (Ctrl+Y)"
-                          disabled={!s.future.length}
-                          onClick={s.redo}
-                        >
-                          <ArrowClockwise />
-                          Ripeti
-                        </button>
-                      </div>
-                      <h2 className="titolo-menu">Selezione</h2>
-                      <select
-                        aria-label="Elemento nel progetto"
-                        value={
-                          s.selection[0]?.kind === "device"
-                            ? s.selection[0].id
-                            : ""
-                        }
-                        onChange={(e) => {
-                          const chosen = e.target.value,
-                            pillar = p.pillars?.find(
-                              (item) => item.id === chosen,
-                            );
-                          if (pillar?.chainId)
-                            useProjectStore.setState({
-                              selection: expandPillarSelection(
-                                p,
-                                pillar,
-                                false,
-                                [],
-                              ),
-                            });
-                          else
-                            s.select(
-                              chosen ? { kind: "device", id: chosen } : null,
-                            );
-                          e.currentTarget
-                            .closest("details")
-                            ?.removeAttribute("open");
-                        }}
-                      >
-                        <option value="">Seleziona apparecchio</option>
-                        {[
-                          ...p.radiators,
-                          ...p.airTerminals,
-                          ...(p.fanCoils ?? []),
-                          ...p.plenums,
-                          ...(p.pillars ?? []),
-                          ...p.hvacSystems.flatMap(
-                            (system) => system.indoorUnits,
-                          ),
-                          ...p.hvacSystems.flatMap((system) =>
-                            system.outdoorUnit ? [system.outdoorUnit] : [],
-                          ),
-                          ...(p.hydronicSystems?.map(
-                            (system) => system.outdoorUnit,
-                          ) ?? []),
-                        ]
-                          .filter((o) => o.floorId === s.activeFloorId)
-                          .map((o) => (
-                            <option value={o.id} key={o.id}>
-                              {deviceCodes(p).get(o.id)} ·{" "}
-                              {"family" in o
-                                ? String(o.family)
-                                : "model" in o
-                                  ? String(o.model ?? "Plenum")
-                                  : "productId" in o
-                                    ? String(o.productId)
-                                    : "Oggetto"}
-                            </option>
-                          ))}
-                      </select>
-                      <div className="strumenti-cronologia">
-                        <button
-                          className="bottone piccolo tenue"
-                          aria-label="Copia selezione"
-                          title="Copia selezione (Ctrl+C)"
-                          aria-keyshortcuts="Control+C"
-                          disabled={!s.selection.length}
-                          onClick={copySelection}
-                        >
-                          <Copy />
-                          Copia
-                        </button>
-                        <button
-                          className="bottone piccolo pericolo"
-                          aria-label="Elimina selezione"
-                          title="Elimina selezione (Canc / Backspace)"
-                          aria-keyshortcuts="Delete Backspace"
-                          disabled={!s.selection.length}
-                          onClick={deleteSelection}
-                        >
-                          <Trash />
-                          Elimina
-                        </button>
-                      </div>
-                      <h2 className="titolo-menu">Impianto</h2>
-                      <button
-                        className="bottone piccolo pericolo"
-                        onClick={deleteSystems}
-                      >
-                        <Trash aria-hidden="true" />
-                        Cancella impianto
-                      </button>
-                    </div>
-                  </details>
-                  {s.view !== "3d" && (
-                    <details className="menu-progetto" name="workspace-menus">
+                    <details
+                      className="menu-progetto menu-modifica"
+                      name="workspace-menus"
+                    >
                       <summary className="bottone piccolo">
-                        Opzioni 2D
+                        Modifica
                         <CaretDown aria-hidden="true" />
                       </summary>
                       <div className="comandi-progetto">
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={s.showGrid}
-                            onChange={(e) =>
+                        <h2 className="titolo-menu">Aggiungi</h2>
+                        <button
+                          className="bottone piccolo tenue"
+                          onClick={() => {
+                            setPlanFile(undefined);
+                            setPlanOpen(true);
+                          }}
+                        >
+                          <FileArrowUp aria-hidden="true" />
+                          Importa planimetria
+                        </button>
+                        {floor?.background && (
+                          <button
+                            className="bottone piccolo tenue"
+                            onClick={() => s.setTool("calibrate")}
+                          >
+                            <Ruler aria-hidden="true" />
+                            Ricalibra
+                          </button>
+                        )}
+                        {s.view === "3d" && (
+                          <button
+                            className="bottone piccolo"
+                            onClick={() => setRectangleOpen(true)}
+                          >
+                            <Square aria-hidden="true" />
+                            Aggiungi stanza
+                          </button>
+                        )}
+                        <button
+                          className="bottone piccolo tenue strumento-pilastro"
+                          onClick={() =>
+                            useProjectStore.setState({ pillarDialog: true })
+                          }
+                        >
+                          <Columns aria-hidden="true" />
+                          Aggiungi pilastro
+                        </button>
+                        <button
+                          className="bottone piccolo tenue strumento-trave"
+                          onClick={() =>
+                            useProjectStore.setState({ pillarDialog: "beam" })
+                          }
+                        >
+                          <Columns aria-hidden="true" />
+                          Aggiungi trave
+                        </button>
+                        <button
+                          className="bottone piccolo tenue strumento-trave"
+                          title={`Falsa trave continua sui muri selezionati: ${chainReason}.`}
+                          aria-label={`Falsa trave sui muri: ${chainReason} (${chainWallIds.length} selezionati).`}
+                          disabled={!chainReady}
+                          onClick={(event) => {
+                            const known = new Set(
+                              (p.pillars ?? []).map((pillar) => pillar.id),
+                            );
+                            s.commit((project) =>
+                              addBeamChain(
+                                project,
+                                s.activeFloorId,
+                                chainWallIds,
+                              ),
+                            );
+                            const created = (
+                              useProjectStore.getState().project?.pillars ?? []
+                            ).filter((pillar) => !known.has(pillar.id));
+                            if (created.length)
                               useProjectStore.setState({
-                                showGrid: e.target.checked,
-                              })
-                            }
-                          />
-                          Griglia
-                        </label>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={s.snap.enabled}
-                            onChange={(e) =>
+                                selection: created.map((pillar) => ({
+                                  kind: "device" as const,
+                                  id: pillar.id,
+                                })),
+                              });
+                            event.currentTarget
+                              .closest("details")
+                              ?.removeAttribute("open");
+                          }}
+                        >
+                          <Columns aria-hidden="true" />
+                          Falsa trave sui muri · {chainWallIds.length}
+                        </button>
+                        <button
+                          className="bottone piccolo tenue strumento-pilastro"
+                          onClick={() =>
+                            useProjectStore.setState({
+                              pillarDialog: "drywall",
+                            })
+                          }
+                        >
+                          <Columns aria-hidden="true" />
+                          Aggiungi finto pilastro
+                        </button>
+                        <h2 className="titolo-menu">Cronologia</h2>
+                        <div className="strumenti-cronologia">
+                          <button
+                            className="bottone piccolo tenue"
+                            aria-label="Annulla"
+                            title="Annulla (Ctrl+Z)"
+                            disabled={!s.past.length}
+                            onClick={s.undo}
+                          >
+                            <ArrowCounterClockwise />
+                            Annulla
+                          </button>
+                          <button
+                            className="bottone piccolo tenue"
+                            aria-label="Ripeti"
+                            title="Ripeti (Ctrl+Y)"
+                            disabled={!s.future.length}
+                            onClick={s.redo}
+                          >
+                            <ArrowClockwise />
+                            Ripeti
+                          </button>
+                        </div>
+                        <h2 className="titolo-menu">Selezione</h2>
+                        <select
+                          aria-label="Elemento nel progetto"
+                          value={
+                            s.selection[0]?.kind === "device"
+                              ? s.selection[0].id
+                              : ""
+                          }
+                          onChange={(e) => {
+                            const chosen = e.target.value,
+                              pillar = p.pillars?.find(
+                                (item) => item.id === chosen,
+                              );
+                            if (pillar?.chainId)
                               useProjectStore.setState({
-                                snap: { ...s.snap, enabled: e.target.checked },
-                              })
-                            }
-                          />
-                          Aggancio
-                        </label>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={s.snap.angle45}
-                            onChange={(e) =>
-                              useProjectStore.setState({
-                                snap: { ...s.snap, angle45: e.target.checked },
-                              })
-                            }
-                          />
-                          45°
-                        </label>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={s.showDimensions}
-                            onChange={(e) =>
-                              useProjectStore.setState({
-                                showDimensions: e.target.checked,
-                              })
-                            }
-                          />
-                          Quote
-                        </label>
+                                selection: expandPillarSelection(
+                                  p,
+                                  pillar,
+                                  false,
+                                  [],
+                                ),
+                              });
+                            else
+                              s.select(
+                                chosen ? { kind: "device", id: chosen } : null,
+                              );
+                            e.currentTarget
+                              .closest("details")
+                              ?.removeAttribute("open");
+                          }}
+                        >
+                          <option value="">Seleziona apparecchio</option>
+                          {[
+                            ...p.radiators,
+                            ...p.airTerminals,
+                            ...(p.fanCoils ?? []),
+                            ...p.plenums,
+                            ...(p.pillars ?? []),
+                            ...p.hvacSystems.flatMap(
+                              (system) => system.indoorUnits,
+                            ),
+                            ...p.hvacSystems.flatMap((system) =>
+                              system.outdoorUnit ? [system.outdoorUnit] : [],
+                            ),
+                            ...(p.hydronicSystems?.map(
+                              (system) => system.outdoorUnit,
+                            ) ?? []),
+                          ]
+                            .filter((o) => o.floorId === s.activeFloorId)
+                            .map((o) => (
+                              <option value={o.id} key={o.id}>
+                                {deviceCodes(p).get(o.id)} ·{" "}
+                                {"family" in o
+                                  ? String(o.family)
+                                  : "model" in o
+                                    ? String(o.model ?? "Plenum")
+                                    : "productId" in o
+                                      ? String(o.productId)
+                                      : "Oggetto"}
+                              </option>
+                            ))}
+                        </select>
+                        <div className="strumenti-cronologia">
+                          <button
+                            className="bottone piccolo tenue"
+                            aria-label="Copia selezione"
+                            title="Copia selezione (Ctrl+C)"
+                            aria-keyshortcuts="Control+C"
+                            disabled={!s.selection.length}
+                            onClick={copySelection}
+                          >
+                            <Copy />
+                            Copia
+                          </button>
+                          <button
+                            className="bottone piccolo pericolo"
+                            aria-label="Elimina selezione"
+                            title="Elimina selezione (Canc / Backspace)"
+                            aria-keyshortcuts="Delete Backspace"
+                            disabled={!s.selection.length}
+                            onClick={deleteSelection}
+                          >
+                            <Trash />
+                            Elimina
+                          </button>
+                        </div>
+                        <h2 className="titolo-menu">Impianto</h2>
+                        <button
+                          className="bottone piccolo pericolo"
+                          onClick={deleteSystems}
+                        >
+                          <Trash aria-hidden="true" />
+                          Cancella impianto
+                        </button>
                       </div>
                     </details>
-                  )}
-                  <button
-                    type="button"
-                    className="bottone piccolo chiara"
-                    aria-pressed={flexibleOpen}
-                    onClick={() => {
-                      setFlexibleOpen(true);
-                      s.setTool("select");
-                      useProjectStore.setState({ planPlacementTool: "select" });
-                      const duct = p.ducts?.find(
-                        (d) =>
-                          d.kind === "flexible" &&
-                          !d.locked &&
-                          p.airTerminals.some(
-                            (t) =>
-                              t.id === d.terminalId && terminalPlenum(p, t),
-                          ) &&
-                          p.plenums.some(
-                            (pl) =>
-                              pl.id === d.plenumId &&
-                              pl.floorId === s.activeFloorId,
-                          ),
-                      );
-                      s.select(duct ? { kind: "device", id: duct.id } : null);
-                    }}
-                  >
-                    <Path aria-hidden="true" />
-                    Flessibili
-                  </button>
+                    {s.view !== "3d" && (
+                      <details className="menu-progetto" name="workspace-menus">
+                        <summary className="bottone piccolo">
+                          Opzioni 2D
+                          <CaretDown aria-hidden="true" />
+                        </summary>
+                        <div className="comandi-progetto">
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={s.showGrid}
+                              onChange={(e) =>
+                                useProjectStore.setState({
+                                  showGrid: e.target.checked,
+                                })
+                              }
+                            />
+                            Griglia
+                          </label>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={s.snap.enabled}
+                              onChange={(e) =>
+                                useProjectStore.setState({
+                                  snap: {
+                                    ...s.snap,
+                                    enabled: e.target.checked,
+                                  },
+                                })
+                              }
+                            />
+                            Aggancio
+                          </label>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={s.snap.angle45}
+                              onChange={(e) =>
+                                useProjectStore.setState({
+                                  snap: {
+                                    ...s.snap,
+                                    angle45: e.target.checked,
+                                  },
+                                })
+                              }
+                            />
+                            45°
+                          </label>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={s.showDimensions}
+                              onChange={(e) =>
+                                useProjectStore.setState({
+                                  showDimensions: e.target.checked,
+                                })
+                              }
+                            />
+                            Quote
+                          </label>
+                        </div>
+                      </details>
+                    )}
+                    <button
+                      type="button"
+                      className="bottone piccolo chiara"
+                      aria-pressed={flexibleOpen}
+                      onClick={() => {
+                        setFlexibleOpen(true);
+                        s.setTool("select");
+                        useProjectStore.setState({
+                          planPlacementTool: "select",
+                        });
+                        const duct = p.ducts?.find(
+                          (d) =>
+                            d.kind === "flexible" &&
+                            !d.locked &&
+                            p.airTerminals.some(
+                              (t) =>
+                                t.id === d.terminalId && terminalPlenum(p, t),
+                            ) &&
+                            p.plenums.some(
+                              (pl) =>
+                                pl.id === d.plenumId &&
+                                pl.floorId === s.activeFloorId,
+                            ),
+                        );
+                        s.select(duct ? { kind: "device", id: duct.id } : null);
+                      }}
+                    >
+                      <Path aria-hidden="true" />
+                      Flessibili
+                    </button>
                   </div>
                   <span className="divisore-vista" aria-hidden="true" />
                   <div
@@ -2842,35 +2852,35 @@ export function Configurator() {
                     role="group"
                     aria-label="Modalità di vista"
                   >
-                  <div className="selettore-vista">
-                    <button
-                      aria-pressed={s.view === "2d"}
-                      className={s.view === "2d" ? "attivo" : ""}
-                      onClick={() => {
-                        s.setView("2d");
-                      }}
-                    >
-                      <GridFour />
-                      2D
-                    </button>
-                    <button
-                      aria-pressed={s.view === "3d"}
-                      className={s.view === "3d" ? "attivo" : ""}
-                      onClick={() => s.setView("3d")}
-                    >
-                      <Cube />
-                      3D
-                    </button>
-                    <button
-                      aria-pressed={s.view === "ibrida"}
-                      className={s.view === "ibrida" ? "attivo" : ""}
-                      title="Vista 3D con modellazione libera e gli elementi della pianta (quote, codici, portate) sopra"
-                      onClick={() => s.setView("ibrida")}
-                    >
-                      <PencilRuler />
-                      Ibrida
-                    </button>
-                  </div>
+                    <div className="selettore-vista">
+                      <button
+                        aria-pressed={s.view === "2d"}
+                        className={s.view === "2d" ? "attivo" : ""}
+                        onClick={() => {
+                          s.setView("2d");
+                        }}
+                      >
+                        <GridFour />
+                        2D
+                      </button>
+                      <button
+                        aria-pressed={s.view === "3d"}
+                        className={s.view === "3d" ? "attivo" : ""}
+                        onClick={() => s.setView("3d")}
+                      >
+                        <Cube />
+                        3D
+                      </button>
+                      <button
+                        aria-pressed={s.view === "ibrida"}
+                        className={s.view === "ibrida" ? "attivo" : ""}
+                        title="Vista 3D con modellazione libera e gli elementi della pianta (quote, codici, portate) sopra"
+                        onClick={() => s.setView("ibrida")}
+                      >
+                        <PencilRuler />
+                        Ibrida
+                      </button>
+                    </div>
                   </div>
                   <span className="divisore-vista" aria-hidden="true" />
                   <div
@@ -2878,45 +2888,45 @@ export function Configurator() {
                     role="group"
                     aria-label="Schermo e pannelli"
                   >
-                  {s.view !== "3d" && (
-                    <button
-                      className={`bottone piccolo comando-trasparenza ${s.planTransparency ? "chiara" : "tenue"}`}
-                      aria-label="Vista in trasparenza"
-                      aria-pressed={s.planTransparency}
-                      title="Vista in trasparenza: mostra la planimetria sotto il disegno"
-                      onClick={() =>
-                        useProjectStore.setState({
-                          planTransparency: !s.planTransparency,
-                        })
-                      }
-                    >
-                      {s.planTransparency ? (
-                        <EyeSlash aria-hidden="true" />
-                      ) : (
-                        <Eye aria-hidden="true" />
-                      )}
-                      <span className="etichetta-comando">Trasparenza</span>
-                    </button>
-                  )}
-                  {s.view !== "3d" && (
-                    <button
-                      className={`bottone piccolo ${showInspector ? "chiara" : "tenue"}`}
-                      aria-label="Mostra proprietà"
-                      title={
-                        inspectorAvailable
-                          ? "Mostra o nascondi proprietà"
-                          : "Seleziona un elemento per vederne le proprietà"
-                      }
-                      disabled={!inspectorAvailable}
-                      aria-expanded={showInspector}
-                      aria-controls="proprieta-progetto"
-                      onClick={() => setInspectorOpen((open) => !open)}
-                    >
-                      <SidebarSimple aria-hidden="true" mirrored />
-                      Proprietà
-                    </button>
-                  )}
-                  <CustomerViewButton />
+                    {s.view !== "3d" && (
+                      <button
+                        className={`bottone piccolo comando-trasparenza ${s.planTransparency ? "chiara" : "tenue"}`}
+                        aria-label="Vista in trasparenza"
+                        aria-pressed={s.planTransparency}
+                        title="Vista in trasparenza: mostra la planimetria sotto il disegno"
+                        onClick={() =>
+                          useProjectStore.setState({
+                            planTransparency: !s.planTransparency,
+                          })
+                        }
+                      >
+                        {s.planTransparency ? (
+                          <EyeSlash aria-hidden="true" />
+                        ) : (
+                          <Eye aria-hidden="true" />
+                        )}
+                        <span className="etichetta-comando">Trasparenza</span>
+                      </button>
+                    )}
+                    {s.view !== "3d" && (
+                      <button
+                        className={`bottone piccolo ${showInspector ? "chiara" : "tenue"}`}
+                        aria-label="Mostra proprietà"
+                        title={
+                          inspectorAvailable
+                            ? "Mostra o nascondi proprietà"
+                            : "Seleziona un elemento per vederne le proprietà"
+                        }
+                        disabled={!inspectorAvailable}
+                        aria-expanded={showInspector}
+                        aria-controls="proprieta-progetto"
+                        onClick={() => setInspectorOpen((open) => !open)}
+                      >
+                        <SidebarSimple aria-hidden="true" mirrored />
+                        Proprietà
+                      </button>
+                    )}
+                    <CustomerViewButton />
                   </div>
                 </div>
               </div>
