@@ -529,7 +529,7 @@ export function airLeafRecessedAccessories(
   product: FanCoilProduct,
   mounting: "wall" | "ceiling",
   panelType: FanCoilPanelType | null,
-  options: { telescopicDuct?: boolean } = {},
+  options: { telescopicDuct?: boolean; grilleColor?: "grey" | "white" } = {},
 ): FanCoilAccessory[] {
   if (
     !AIRLEAF_RECESSED_FAMILIES.includes(product.family) ||
@@ -544,22 +544,28 @@ export function airLeafRecessedAccessories(
   const slim = product.family === "AirLeaf SLSI";
   const at = <T>(values: readonly T[]) => values[index];
   const widthMm = 714 + 200 * index;
+  // Le griglie a profilo ricurvo esistono grigie e bianche con lo stesso prezzo:
+  // il bianco aggiunge 201 al codice (listino Innova 2026, p. 199).
+  const white = options.grilleColor === "white";
+  const grilleCode = (base: number) =>
+    `DR${String(base + index).padStart(4, "0")}II${white ? "201" : ""}`;
+  const grilleColorLabel = white ? "bianca" : "grigia";
   // Posa a soffitto (listino Innova 2026, pp. 198-203): oltre a cassaforma e
-  // pannello servono le due griglie a profilo ricurvo color grigio e il raccordo
-  // di aspirazione; il canale telescopico di mandata è opzionale.
+  // pannello servono le due griglie a profilo ricurvo e il raccordo di
+  // aspirazione; il canale telescopico di mandata è opzionale.
   const ceilingKit: FanCoilAccessory[] =
     mounting === "ceiling"
       ? [
           {
-            code: `DR${String(550 + index).padStart(4, "0")}II`,
-            description: `Griglia di mandata a profilo ricurvo grigia Innova ${product.model}`,
+            code: grilleCode(550),
+            description: `Griglia di mandata a profilo ricurvo ${grilleColorLabel} Innova ${product.model}`,
             priceEuro: at(AIRLEAF_LIST.supplyGrille),
             role: "supply-grille",
             sizes: `foro ${grille.supply.widthMm - 30}x${grille.supply.heightMm - 30} mm · griglia ${grille.supply.widthMm}x${grille.supply.heightMm}x${grille.depthMm} mm`,
           },
           {
-            code: `DR${String(559 + index).padStart(4, "0")}II`,
-            description: `Griglia di aspirazione a profilo ricurvo grigia Innova ${product.model}`,
+            code: grilleCode(559),
+            description: `Griglia di aspirazione a profilo ricurvo ${grilleColorLabel} Innova ${product.model}`,
             priceEuro: at(AIRLEAF_LIST.intakeGrille),
             role: "intake-grille",
             sizes: `foro ${grille.intake.widthMm - 30}x${grille.intake.heightMm - 30} mm · griglia ${grille.intake.widthMm}x${grille.intake.heightMm}x${grille.depthMm} mm`,
@@ -781,6 +787,8 @@ export function fanCoilInstallationAccessories(
     removed?: readonly string[];
     /** Comando M7 scelto: la scheda di collegamento che gli spetta sta in lista. */
     control?: FanCoilControl | null;
+    /** Colore delle griglie a profilo ricurvo della posa a soffitto. */
+    grilleColor?: "grey" | "white";
   } = {},
 ): FanCoilAccessory[] {
   const cover = fanCoilCoverAccessory(product, coverType);

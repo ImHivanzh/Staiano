@@ -103,9 +103,16 @@ test("pannello deselezionato: a soffitto restano le griglie nel cartongesso", as
   await expect(inspector.locator(".accessori-scheda")).toContainText(
     "EGB749II",
   );
+  // Griglie bianche: stesso prezzo, codice con 201 finale.
+  await inspector
+    .getByLabel("Colore griglie a profilo ricurvo")
+    .selectOption("white");
+  await expect(list).toContainText("DR0551II201");
+  await expect(list).toContainText("DR0560II201");
   const saved = await exportPlenumFixture(page);
   expect(saved.fanCoils![0].accessoriesOff).toEqual(["LC0619II"]);
   expect(saved.fanCoils![0].controllerId).toBeTruthy();
+  expect(saved.fanCoils![0].grilleColor).toBe("white");
   await page.screenshot({
     path: ".impeccable/review/sli-accessori-escluso.png",
   });
@@ -124,6 +131,13 @@ test("pannello deselezionato: a soffitto restano le griglie nel cartongesso", as
   await expect(
     page.locator("#proprieta-progetto .accessori-installazione"),
   ).toContainText("LC0619II");
+  // Bianco e spunte restano anche dopo la riapertura.
+  await expect(
+    page.locator("#proprieta-progetto .accessori-installazione"),
+  ).toContainText("DR0551II201");
+  await page
+    .getByLabel("Colore griglie a profilo ricurvo")
+    .selectOption("grey");
 
   await page.getByRole("button", { name: "3D", exact: true }).click();
   const viewer = page.getByTestId("viewer-3d"),

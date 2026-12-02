@@ -507,6 +507,7 @@ export function buildDossier(project: Project) {
           unit.coverType,
           {
             telescopicDuct: unit.telescopicDuct,
+            grilleColor: unit.grilleColor,
             removed: unit.accessoriesOff,
             control: control ?? null,
           },

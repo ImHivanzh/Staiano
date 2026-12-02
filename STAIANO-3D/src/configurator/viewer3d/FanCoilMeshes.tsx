@@ -147,14 +147,17 @@ function CeilingGrilles({
   depthM,
   supply,
   intake,
+  white,
 }: {
   product: FanCoilProduct;
   depthM: number;
   supply: boolean;
   intake: boolean;
+  white: boolean;
 }) {
   const grille = airLeafCeilingGrilleMm(product);
   if (!grille) return null;
+  const plateMaterial = white ? recessedPanel : topGrille;
   const plate = (
     key: string,
     widthMm: number,
@@ -173,7 +176,7 @@ function CeilingGrilles({
       >
         <mesh
           geometry={box}
-          material={topGrille}
+          material={plateMaterial}
           scale={[widthMm / 1000, height, grille.depthMm / 1000]}
           castShadow
         />
@@ -241,7 +244,7 @@ function FanCoilBody({
         unit.mounting,
         unit.panelType ?? fanCoilDefaultPanelType(product, unit.mounting),
         unit.coverType,
-        { telescopicDuct: unit.telescopicDuct },
+        { telescopicDuct: unit.telescopicDuct, grilleColor: unit.grilleColor },
       )
     : [];
   const accessoryShown = (role: "panel" | "supply-grille" | "intake-grille") =>
@@ -455,6 +458,7 @@ function FanCoilBody({
         depthM={d}
         supply={accessoryShown("supply-grille")}
         intake={accessoryShown("intake-grille")}
+        white={unit.grilleColor === "white"}
       />
     );
   }

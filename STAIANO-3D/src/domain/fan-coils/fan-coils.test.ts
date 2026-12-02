@@ -165,6 +165,27 @@ describe("ventilconvettori originali", () => {
     // La spunta in scheda toglie la voce da preventivo e disegno.
     const panel = ceiling.find((item) => item.code === "LC0619II")!;
     expect(panel.role).toBe("panel");
+    // Le griglie bianche hanno lo stesso prezzo e 201 in fondo al codice.
+    const bianche = fanCoilInstallationAccessories(
+      sli,
+      "ceiling",
+      "traditional",
+      null,
+      { grilleColor: "white" },
+    );
+    expect(bianche.map((item) => item.code)).toEqual([
+      "L00569II",
+      "LC0619II",
+      "DR0551II201",
+      "DR0560II201",
+      "DB0195II",
+    ]);
+    expect(bianche.find((item) => item.code === "DR0551II201")).toEqual(
+      expect.objectContaining({
+        priceEuro: 120,
+        description: expect.stringContaining("bianca"),
+      }),
+    );
     expect(
       fanCoilInstallationAccessories(sli, "ceiling", "traditional", null, {
         removed: ["LC0619II"],

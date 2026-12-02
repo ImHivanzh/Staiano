@@ -280,6 +280,7 @@ export function FanCoilProperties({
                 unit.coverType,
                 {
                   telescopicDuct: unit.telescopicDuct,
+                  grilleColor: unit.grilleColor,
                   removed: unit.accessoriesOff,
                 },
               )
@@ -305,28 +306,51 @@ export function FanCoilProperties({
             model.family,
           ) &&
           (panelType === "traditional" || panelType === "rasomuro") && (
-            <label className="campo">
-              <span>
-                <input
-                  type="checkbox"
+            <>
+              <label className="campo">
+                <span>
+                  <input
+                    type="checkbox"
+                    disabled={unit.locked}
+                    checked={!!unit.telescopicDuct}
+                    onChange={(event) =>
+                      commit((p) =>
+                        updateFanCoil(p, id, {
+                          telescopicDuct: event.target.checked,
+                        }),
+                      )
+                    }
+                  />
+                  Canale telescopico di mandata
+                </span>
+                <small>
+                  Opzionale nel listino Innova: si aggiunge agli accessori della
+                  posa a soffitto. Le griglie a profilo ricurvo e il raccordo di
+                  aspirazione ci sono sempre.
+                </small>
+              </label>
+              <label className="campo">
+                <span>Colore griglie a profilo ricurvo</span>
+                <select
                   disabled={unit.locked}
-                  checked={!!unit.telescopicDuct}
+                  value={unit.grilleColor ?? "grey"}
                   onChange={(event) =>
                     commit((p) =>
                       updateFanCoil(p, id, {
-                        telescopicDuct: event.target.checked,
+                        grilleColor: event.target.value as "grey" | "white",
                       }),
                     )
                   }
-                />
-                Canale telescopico di mandata
-              </span>
-              <small>
-                Opzionale nel listino Innova: si aggiunge agli accessori della
-                posa a soffitto. Le griglie a profilo ricurvo grigie e il
-                raccordo di aspirazione ci sono sempre.
-              </small>
-            </label>
+                >
+                  <option value="grey">Grigio</option>
+                  <option value="white">Bianco</option>
+                </select>
+                <small>
+                  Listino Innova: grigie e bianche hanno lo stesso prezzo, il
+                  bianco porta 201 in fondo al codice.
+                </small>
+              </label>
+            </>
           )}
         {model?.family === "FCZ P" && (
           <label className="campo">
@@ -604,6 +628,7 @@ export function FanCoilProperties({
             unit.coverType,
             {
               telescopicDuct: unit.telescopicDuct,
+              grilleColor: unit.grilleColor,
               control: controller ?? null,
             },
           );

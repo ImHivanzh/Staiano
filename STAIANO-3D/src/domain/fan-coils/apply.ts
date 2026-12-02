@@ -154,6 +154,7 @@ export function updateFanCoil(
         | "coverType"
         | "locked"
         | "telescopicDuct"
+        | "grilleColor"
         | "accessoriesOff"
       >
   >,
