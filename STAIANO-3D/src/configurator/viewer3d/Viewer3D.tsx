@@ -2213,7 +2213,6 @@ export default function Viewer3D({
                     onSelect={pickDevice}
                     showHydronicPipes={channelView || systemOn || xray}
                     systemRunning={systemOn}
-                    hideDuctedMachines={readOnly || presentation}
                     openGrilleIds={openGrilleIds}
                     realistic={photoMode}
                   />

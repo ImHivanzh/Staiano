@@ -8,6 +8,7 @@ import { roomNetPolygon } from "@/domain/geometry/drywall";
 import { ceilingShellPositions } from "@/domain/geometry/ceiling-shell";
 import { SuspendedCeiling } from "./CeilingReference";
 import { XRAY_TAG } from "./xray";
+import { ceilingOpenings } from "@/domain/geometry/ceiling-openings";
 
 function CeilingShell({
   project,
@@ -81,6 +82,10 @@ export function RoomCeiling3D({
     () => roomNetPolygon({ walls: project.walls, rooms: project.rooms }, room),
     [project.walls, project.rooms, room],
   );
+  const openings = useMemo(
+    () => ceilingOpenings(project, room),
+    [project, room],
+  );
   return (
     <group userData={{ [XRAY_TAG]: "ceiling" }}>
       {(room.roof ||
@@ -92,7 +97,12 @@ export function RoomCeiling3D({
       {showCeiling && (
         <>
           {room.ceilingHeightM !== null && (
-            <SuspendedCeiling room={room} polygon={net} transparent={transparent} />
+            <SuspendedCeiling
+              room={room}
+              polygon={net}
+              transparent={transparent}
+              openings={openings}
+            />
           )}
           {room.ceilingBands?.map((band) => (
             <CeilingShell

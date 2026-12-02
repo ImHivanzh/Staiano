@@ -75,13 +75,16 @@ export function comfortFields(
     const forward = { x: -Math.sin(item.rotation), y: Math.cos(item.rotation) };
     // Larghezza della bocca: serve a ventagliare le vene lungo il getto.
     const along = { x: Math.cos(item.rotation), y: Math.sin(item.rotation) };
-    const rising = mode === "heat" && !returned;
+    // Il soffitto vero è il controsoffitto: l'aria non ci passa attraverso.
+    const ceilingLimit = room.ceilingHeightM ?? room.heightM;
+    // A soffitto il getto caldo si lancia in ambiente, non sale nel plenum.
+    const rising = mode === "heat" && !returned && !ceiling;
     const startHeight = returned
       ? elevation
-      : Math.min(elevation, room.heightM - 0.08);
+      : Math.min(elevation, ceilingLimit - 0.03);
     // Getto a soffitto: aderisce al piano (Coandă) e scende di pochi centimetri,
     // invece di cadere come un getto libero.
-    const coanda = ceiling && !rising && !returned;
+    const coanda = ceiling && !returned;
     // Getto libero: portata e gittata crescono con la stanza; l'aspirazione è corta.
     const outletPoint = {
       x: item.position.x + forward.x * (outlet.frontM ?? 0),
@@ -98,7 +101,7 @@ export function comfortFields(
       ),
     );
     const endHeight = rising
-      ? Math.min(room.heightM - 0.02, startHeight + 0.95)
+      ? Math.min(ceilingLimit - 0.02, startHeight + 0.95)
       : coanda
         ? // Aderisce al soffitto nel primo tratto, poi scende in ambiente:
           // una vena che resta appesa al piano non si legge come getto.
@@ -134,11 +137,15 @@ export function comfortFields(
       const control: ComfortField["control"] = [
         near.x + forward.x * strandReach * 0.5,
         Math.min(
-          room.heightM - 0.02,
+          ceilingLimit - 0.02,
           // Coandă: il controllo resta a filo soffitto, così la curva scende
           // solo dopo il primo tratto invece di puntare subito al pavimento.
           startHeight +
-            (coanda ? -0.02 : (endHeight - startHeight) * 0.25) +
+            (coanda
+              ? -0.02
+              : rising
+                ? (endHeight - startHeight) * 0.5
+                : (endHeight - startHeight) * 0.25) +
             (outlet.liftM ?? 0),
         ),
         near.z + forward.y * strandReach * 0.5,

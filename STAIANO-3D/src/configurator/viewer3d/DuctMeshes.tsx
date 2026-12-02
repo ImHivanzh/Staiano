@@ -76,11 +76,14 @@ export function FlowParticles({
   }, [points, diameterMm, flexibleProductId]);
   const transform = useMemo(() => new THREE.Object3D(), []);
   useFrame(({ clock, invalidate }) => {
-    if (!animated || !ref.current || curve.getLength() < 0.001) return;
+    if (!animated || !ref.current) return;
     const length = curve.getLength();
+    // Percorso vuoto o con un punto non valido: niente particelle, non un crash.
+    if (!Number.isFinite(length) || length < 0.001) return;
     const rate = speedMps ? speedMps / length : 0.12;
     for (let i = 0; i < count; i++) {
       const p = curve.getPointAt((clock.elapsedTime * rate + i / count) % 1);
+      if (!p || !Number.isFinite(p.x)) continue;
       transform.position.copy(p);
       transform.updateMatrix();
       ref.current.setMatrixAt(i, transform.matrix);

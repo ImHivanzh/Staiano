@@ -2,11 +2,23 @@
 import { useEffect, useMemo } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
-import type { Room } from "@/schemas/project";
+import type { Point, Room } from "@/schemas/project";
+import { ceilingOpenings } from "@/domain/geometry/ceiling-openings";
 import { XRAY_TAG } from "./xray";
 
 /** Toggleable suspended-ceiling layer; visible only where the operator measured one. */
-export function SuspendedCeiling({ room, polygon = room.polygon, transparent = true }: { room: Room; polygon?: Room["polygon"]; transparent?: boolean }) {
+export function SuspendedCeiling({
+  room,
+  polygon = room.polygon,
+  transparent = true,
+  openings = [],
+}: {
+  room: Room;
+  polygon?: Room["polygon"];
+  transparent?: boolean;
+  /** Fori delle bocchette a soffitto: senza, il piano taglia le griglie. */
+  openings?: Point[][];
+}) {
   const height = room.ceilingHeightM;
   const geometry = useMemo(() => {
     if (height === null) return null;
@@ -15,8 +27,16 @@ export function SuspendedCeiling({ room, polygon = room.polygon, transparent = t
       i ? shape.lineTo(p.x, -p.y) : shape.moveTo(p.x, -p.y),
     );
     shape.closePath();
+    for (const points of openings) {
+      const hole = new THREE.Path();
+      points.forEach((p, i) =>
+        i ? hole.lineTo(p.x, -p.y) : hole.moveTo(p.x, -p.y),
+      );
+      hole.closePath();
+      shape.holes.push(hole);
+    }
     return new THREE.ShapeGeometry(shape);
-  }, [polygon, height]);
+  }, [polygon, height, openings]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
   if (height === null || !geometry) return null;
   const points = polygon.map(

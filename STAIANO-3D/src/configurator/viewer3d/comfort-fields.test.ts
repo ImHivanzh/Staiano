@@ -135,9 +135,17 @@ it("rises in heating and sinks in cooling for real split, ceiling and wall outle
       expect(field.end[1]).toBeGreaterThan(0);
     }
     for (const field of heating) {
-      expect(field.end[1]).toBeGreaterThan(field.control[1]);
-      expect(field.control[1]).toBeGreaterThan(field.start[1]);
-      expect(field.end[1]).toBeLessThan(room.heightM);
+      // A soffitto il getto caldo non attraversa il controsoffitto: si lancia
+      // in ambiente (Coandă) e scende, invece di salire nel plenum.
+      if ((outlet as { mounting?: string }).mounting === "ceiling") {
+        expect(field.end[1]).toBeLessThan(field.control[1]);
+        expect(field.control[1]).toBeLessThanOrEqual(field.start[1]);
+        expect(field.end[1]).toBeLessThan(room.heightM);
+      } else {
+        expect(field.end[1]).toBeGreaterThan(field.control[1]);
+        expect(field.control[1]).toBeGreaterThan(field.start[1]);
+        expect(field.end[1]).toBeLessThan(room.heightM);
+      }
     }
   }
   expect(heat.filter((f) => f.kind === "return")).toEqual(

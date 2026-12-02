@@ -3,7 +3,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Project } from "@/schemas/project";
-import { comfortFields, type ComfortField, type ComfortMode } from "./comfort-fields";
+import {
+  comfortFields,
+  type ComfortField,
+  type ComfortMode,
+} from "./comfort-fields";
 import { comfortFlowCurve } from "./comfort-curve";
 
 /** Vene interne al getto e ventaglio: più vene, getto più leggibile. */
@@ -38,8 +42,9 @@ const wispVertex = /* glsl */ `
     float flutter = sin(t * 11.0 + uTime * 1.6 + aFlow.z * 6.2831853) * uTurbulence * t;
     // Vena centrale sull'asse, le altre su un ventaglio quasi orizzontale:
     // le alette della macchina diffondono l'aria di lato e appena in basso,
-    // non a fontana verso l'alto.
-    float spread = uRadius * (0.25 + 0.55 * t);
+    // non a fontana verso l'alto. In ripresa il ventaglio si stringe verso la
+    // griglia, perché lì l'aria converge invece di uscire.
+    float spread = uRadius * mix(0.25 + 0.55 * t, 0.8 - 0.55 * t, uReturn);
     vec3 swing = vec3(0.0);
     if (aFlow.z >= 0.0) {
       float angle = aFlow.z * 6.2831853;
@@ -86,12 +91,13 @@ const veilVertex = /* glsl */ `
   attribute vec3 aTangent;
   attribute vec3 aFlow; // x: -1..1 attraverso il getto, y: posizione 0..1
   uniform float uWidth;
+  uniform float uReturn;
   varying vec3 vFlow;
   void main() {
     vFlow = aFlow;
     vec4 view = modelViewMatrix * vec4(position, 1.0);
     // Larghezza del cono: sottile alla bocca, pari alla diffusione del getto in fondo.
-    float spread = 0.3 + 0.7 * aFlow.y;
+    float spread = mix(0.3 + 0.7 * aFlow.y, 1.0 - 0.7 * aFlow.y, uReturn);
     vec3 across = normalize(cross(
       normalize((modelViewMatrix * vec4(aTangent, 0.0)).xyz),
       vec3(0.0, 0.0, 1.0)
@@ -258,7 +264,7 @@ export function ComfortFlows({
                 uColorNear: { value: new THREE.Color(colors.near) },
                 uColorFar: { value: new THREE.Color(colors.far) },
                 uTime: { value: 0 },
-                uPhase: { value: ((i * 0.13) % 1) },
+                uPhase: { value: (i * 0.13) % 1 },
                 uOpacity: { value: colors.opacity },
                 uWidth: { value: 0.035 + width * 0.05 },
                 uRadius: { value: width },
@@ -280,6 +286,7 @@ export function ComfortFlows({
                 uPhase: { value: (i * 0.21) % 1 },
                 uOpacity: { value: returned ? 0.7 : 1 },
                 uWidth: { value: Math.max(0.1, length * 0.22) },
+                uReturn: { value: returned ? 1 : 0 },
               },
             }),
           };
