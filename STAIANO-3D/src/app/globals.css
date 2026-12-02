@@ -1641,8 +1641,7 @@ input[type="checkbox"] {
   -webkit-appearance: none;
   margin: 0;
 }
-/* Comando M7: tessere con il simbolo del collegamento (Wi-Fi, Bluetooth, cavo). */
-.scelta-comando {
+/* Comando M7: tessere con il simbolo del collegamento (Wi-Fi, Bluetooth, cavo). */.scelta-comando {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 6px;
@@ -1679,6 +1678,42 @@ input[type="checkbox"] {
 }
 .scelta-comando button[aria-pressed="true"] strong {
   color: var(--tinta);
+}
+/* Accessori di installazione: descrizione a sinistra, codice e prezzo a destra. */
+.accessori-installazione {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.accessori-installazione li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--bordo);
+  font-size: 12.5px;
+}
+.accessori-installazione li:first-child {
+  border-top: 0;
+}
+.accessori-installazione li span {
+  min-width: 0;
+  color: var(--testo);
+}
+.accessori-installazione code {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.accessori-installazione small {
+  color: var(--testo-tenue);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 /* Impostazioni progetto: un foglio solo, largo metà pagina, con le sezioni
    separate da filetti. Prima erano tre schede larghe quanto lo schermo, con

@@ -165,6 +165,36 @@ export function FanCoilProperties({
                 : `Listino Innova 2026: ${unitCommercial.priceEuro} € netto per l’apparecchio, attacchi a sinistra (a destra + BB0646II). Cassaforma e pannello sono accessori.`}
             </p>
           )}
+          {model &&
+            (() => {
+              const accessories = fanCoilInstallationAccessories(
+                model,
+                unit.mounting,
+                panelType,
+                unit.coverType,
+                { telescopicDuct: unit.telescopicDuct },
+              );
+              return accessories.length ? (
+                <details className="azione-inspector" open>
+                  <summary>Accessori di installazione</summary>
+                  <ul className="accessori-installazione">
+                    {accessories.map((item) => (
+                      <li key={item.code || item.description}>
+                        <span>{item.description}</span>
+                        {item.code && <code>{item.code}</code>}
+                        {item.priceEuro ? (
+                          <small>{item.priceEuro} €</small>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="nota">
+                    Da ordinare separatamente; prezzi di listino al netto di IVA,
+                    RAEE e trasporto.
+                  </p>
+                </details>
+              ) : null;
+            })()}
           {unit.sizePending && (
             <p role="status" className="nota">
               Canalizzato: collega le bocchette di mandata e di ripresa con

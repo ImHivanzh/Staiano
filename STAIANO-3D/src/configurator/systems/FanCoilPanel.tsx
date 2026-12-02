@@ -13,6 +13,7 @@ import {
   fanCoilDefaultPanelType,
   fanCoilCoverAccessory,
   fanCoilPanelOptions,
+  fanCoilInstallationAccessories,
   fanCoilPanelDimensions,
   fanCoilPanelTypeLabel,
   fanCoilRecessDepthMm,
@@ -649,6 +650,36 @@ export function FanCoilPanel({
               </select>
             </label>
           )}
+          {product &&
+            (() => {
+              const accessories = fanCoilInstallationAccessories(
+                product,
+                mounting,
+                selectedPanelType,
+                coverType,
+              );
+              return accessories.length ? (
+                <details className="azione-inspector" open>
+                  <summary>Accessori di installazione</summary>
+                  <ul className="accessori-installazione">
+                    {accessories.map((item) => (
+                      <li key={item.code || item.description}>
+                        <span>{item.description}</span>
+                        {item.code && <code>{item.code}</code>}
+                        {item.priceEuro ? (
+                          <small>{item.priceEuro} €</small>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="nota">
+                    Da ordinare separatamente; prezzi di listino al netto di IVA,
+                    RAEE e trasporto. Il canale telescopico di mandata si
+                    aggiunge dalla scheda dell’apparecchio.
+                  </p>
+                </details>
+              ) : null;
+            })()}
           {product?.family === "FCZ P" && (
             <label className="campo">
               <span>Mobile di copertura Aermec</span>
