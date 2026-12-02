@@ -135,7 +135,17 @@ export function controllerBoardFor(
   if (
     product.manufacturer !== "Innova" ||
     control.manufacturer !== product.manufacturer ||
-    control.series !== "M7" ||
+    control.series !== "M7"
+  )
+    return null;
+  // Filomuro Slim Fit / XL: schede M7 dedicate (Listino 2026, p. 165), una per
+  // il collegamento via cavo e una per il Bluetooth; il listino le dà per tutti
+  // i modelli della serie, quindi non passa dall'elenco delle famiglie AirLeaf.
+  if (
+    ["Filomuro Slim Fit", "Filomuro Slim Fit XL"].includes(product.family)
+  )
+    return control.connection === "bluetooth" ? "ESE791II" : "ESE790II";
+  if (
     !["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(product.family) ||
     !control.compatibleFamilies.includes(product.family)
   )
@@ -403,10 +413,71 @@ const AIRLEAF_UNIT_LIST: Readonly<
   ],
 };
 
-/** Codice e prezzo di listino dell'apparecchio, quando la famiglia è a incasso. */
+/** Prezzo e codice della macchina Filomuro per versione del comando. */
+const FILOMURO_UNIT_LIST: Readonly<
+  Record<
+    string,
+    {
+      sizes: readonly string[];
+      /** Touchpad a bordo + telecomando (versione autonoma). */
+      touchpad: readonly { code: string; priceEuro: number }[];
+      /** Predisposta per comandi remoti a muro (M7, Smart Touch, 0-10 V). */
+      remote: readonly { code: string; priceEuro: number }[];
+    }
+  >
+> = {
+  "Filomuro Slim Fit": {
+    sizes: ["SW 400", "SW 600", "SW 800"],
+    touchpad: [
+      { code: "F250012012", priceEuro: 790 },
+      { code: "F250012220", priceEuro: 870 },
+      { code: "F250012030", priceEuro: 960 },
+    ],
+    remote: [
+      { code: "F25001236M", priceEuro: 650 },
+      { code: "F25001236N", priceEuro: 730 },
+      { code: "F25001236P", priceEuro: 820 },
+    ],
+  },
+  "Filomuro Slim Fit XL": {
+    sizes: ["SW XL 400", "SW XL 800"],
+    touchpad: [
+      { code: "F280012012", priceEuro: 910 },
+      { code: "F280012030", priceEuro: 1110 },
+    ],
+    remote: [
+      { code: "F28001236M", priceEuro: 770 },
+      { code: "F28001236P", priceEuro: 990 },
+    ],
+  },
+};
+
+/**
+ * Codice e prezzo di listino dell'apparecchio, quando il documento li pubblica.
+ * Sul Filomuro il codice cambia con il comando: con un comando a muro (M7) si
+ * ordina la versione predisposta per comandi remoti, più economica; senza
+ * comando si ordina quella con touchpad e telecomando.
+ */
 export function fanCoilUnitCommercial(
   product: Pick<FanCoilProduct, "family" | "pipes" | "model">,
-): { code?: string; priceEuro?: number } {
+  control?: Pick<FanCoilControl, "series"> | null,
+): { code?: string; priceEuro?: number; variant?: string } {
+  if (product.family === "Filomuro Slim Fit" || product.family === "Filomuro Slim Fit XL") {
+    const list = FILOMURO_UNIT_LIST[product.family];
+    const index = list.sizes.indexOf(product.model);
+    if (index < 0) return {};
+    const remote = !!control;
+    const row = (remote ? list.remote : list.touchpad)[index];
+    return row
+      ? {
+          code: row.code,
+          priceEuro: row.priceEuro,
+          variant: remote
+            ? "predisposto per comandi remoti"
+            : "con touchpad e telecomando",
+        }
+      : {};
+  }
   const key =
     product.family === "AirLeaf SLI"
       ? product.pipes === "4"

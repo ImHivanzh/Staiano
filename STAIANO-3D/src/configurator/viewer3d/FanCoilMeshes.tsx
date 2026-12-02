@@ -267,9 +267,13 @@ function FanCoilBody({
   if (sliLike && hasPanel) {
     const fallback = cover && <mesh geometry={cover} material={recessedPanel} />;
     return <>
-      <ModelAssetBoundary fallback={<mesh geometry={body} material={shell} />}><Suspense fallback={<mesh geometry={body} material={shell} />}>
-        <GreeDuctedBody url="/models/hvac/innova-sli-core-realistic.glb" width={w} height={h} depth={d} selected={selected} />
-      </Suspense></ModelAssetBoundary>
+      {/* A soffitto il corpo è dentro il controsoffitto: dal basso si vede solo
+          il pannello a filo, non la scatola appoggiata sopra il cartongesso. */}
+      {!ceiling && (
+        <ModelAssetBoundary fallback={<mesh geometry={body} material={shell} />}><Suspense fallback={<mesh geometry={body} material={shell} />}>
+          <GreeDuctedBody url="/models/hvac/innova-sli-core-realistic.glb" width={w} height={h} depth={d} selected={selected} />
+        </Suspense></ModelAssetBoundary>
+      )}
       <group position={[0, 0, d / 2 - faceD / 2]}>
         <ModelAssetBoundary fallback={fallback}><Suspense fallback={fallback}>
           <GreeDuctedBody url="/models/hvac/innova-sli-panel-realistic.glb" width={faceW} height={faceH} depth={faceD} selected={selected} />

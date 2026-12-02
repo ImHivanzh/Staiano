@@ -444,11 +444,11 @@ export function buildDossier(project: Project) {
       unit.productId,
       unit.catalogVersion,
     );
-    const unitCommercial = product ? fanCoilUnitCommercial(product) : {};
     const point = product && fanCoilMaximumPoint(product).point;
     const control = unit.controllerId
       ? fanCoilControlAtVersion(unit.controllerId, unit.catalogVersion)
       : null;
+    const unitCommercial = product ? fanCoilUnitCommercial(product, control) : {};
     const code = codes.get(unit.id)!;
     addSource(
       product?.sourceMetadata,
@@ -480,7 +480,7 @@ export function buildDossier(project: Project) {
             : {}),
           unit: "pezzi",
           dimensions: `${unit.widthMm} x ${unit.heightMm} x ${unit.depthMm} mm`,
-          details: `${unit.mounting === "wall" ? "parete" : "soffitto"}${unitCommercial.code ? `; codice ${unitCommercial.code}${unitCommercial.priceEuro ? `, prezzo di listino ${unitCommercial.priceEuro} € netto` : ""} (attacchi a sinistra; a destra + BB0646II; cassaforma e pannello esclusi)` : ""}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
+          details: `${unit.mounting === "wall" ? "parete" : "soffitto"}${unitCommercial.code ? `; codice ${unitCommercial.code}${unitCommercial.priceEuro ? `, prezzo di listino ${unitCommercial.priceEuro} € netto` : ""}${unitCommercial.variant ? `, ${unitCommercial.variant}` : " (attacchi a sinistra; a destra + BB0646II; cassaforma e pannello esclusi)"}` : ""}; ${point ? `${display(point.coolingW)} W freddo / ${display(point.heatingW)} W caldo; ${point.label}` : "punto operativo non verificabile"}; geometria 3D orientativa: corpo e griglie schematici; verificare attacchi e spazi di manutenzione sulla scheda ufficiale${unit.mounting === "ceiling" && product?.ceilingInstallation ? `; ${product.ceilingInstallation.note}` : ""}`,
         },
         code,
       );

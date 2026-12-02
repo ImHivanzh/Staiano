@@ -205,6 +205,43 @@ describe("ventilconvettori originali", () => {
     ).toEqual(["L00569II", "LC0579II"]);
   });
 
+  it("sul Filomuro Slim Fit il codice cambia con il comando M7", () => {
+    const sw400 = fanCoilCatalog.products.find(
+      (item) => item.family === "Filomuro Slim Fit" && item.model === "SW 400",
+    )!;
+    const swXl800 = fanCoilCatalog.products.find(
+      (item) =>
+        item.family === "Filomuro Slim Fit XL" && item.model === "SW XL 800",
+    )!;
+    const m7 = fanCoilCatalog.controls.find(
+      (control) => control.id === "innova-efb749ii",
+    )!;
+    const m7Bluetooth = fanCoilCatalog.controls.find(
+      (control) => control.connection === "bluetooth",
+    )!;
+    // Senza comando a muro: touchpad e telecomando a bordo.
+    expect(fanCoilUnitCommercial(sw400)).toEqual({
+      code: "F250012012",
+      priceEuro: 790,
+      variant: "con touchpad e telecomando",
+    });
+    // Con il comando M7 si ordina la versione predisposta per i comandi remoti.
+    expect(fanCoilUnitCommercial(sw400, m7)).toEqual({
+      code: "F25001236M",
+      priceEuro: 650,
+      variant: "predisposto per comandi remoti",
+    });
+    expect(fanCoilUnitCommercial(swXl800, m7)).toEqual({
+      code: "F28001236P",
+      priceEuro: 990,
+      variant: "predisposto per comandi remoti",
+    });
+    // Schede M7 del Filomuro: una via cavo, una Bluetooth.
+    expect(controllerBoardFor(sw400, m7)).toBe("ESE790II");
+    expect(controllerBoardFor(sw400, m7Bluetooth)).toBe("ESE791II");
+    expect(compatibleFanCoilControls(sw400)).toHaveLength(3);
+  });
+
   it("richiede tutta la cassaforma BI2 Naked ma non aggiunge profondità ai kit a griglie", () => {
     let thinWalls = createProject("Parete sottile", 35);
     thinWalls.projectSettings.externalWallThicknessM = 0.13;

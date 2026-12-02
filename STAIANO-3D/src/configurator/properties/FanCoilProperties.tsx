@@ -69,7 +69,6 @@ export function FanCoilProperties({
   const room = project.rooms.find((r) => r.id === unit.roomId);
   if (!room) return null;
   const model = fanCoilProductAtVersion(unit.productId, unit.catalogVersion);
-  const unitCommercial = model ? fanCoilUnitCommercial(model) : {};
   const panel = model
     ? fanCoilPanelDimensions(
         model,
@@ -120,6 +119,8 @@ export function FanCoilProperties({
   const controls =
     model && catalog ? compatibleFanCoilControls(model, catalog) : [];
   const controller = controls.find((c) => c.id === unit.controllerId);
+  // Sul Filomuro il codice dell'apparecchio dipende dal comando scelto.
+  const unitCommercial = model ? fanCoilUnitCommercial(model, controller) : {};
   const panelOptions = model ? fanCoilPanelOptions(model, unit.mounting) : [];
   const mountings = model ? placeableFanCoilMountings(model) : [];
   const panelType =
@@ -159,9 +160,9 @@ export function FanCoilProperties({
           </p>
           {model && unitCommercial.code && (
             <p className="nota">
-              Listino Innova 2026: {unitCommercial.priceEuro} € netto per
-              l’apparecchio, attacchi a sinistra (a destra + BB0646II).
-              Cassaforma e pannello sono accessori.
+              {unitCommercial.variant
+                ? `Listino Innova 2026: ${unitCommercial.priceEuro} € netto, ${unitCommercial.variant}.`
+                : `Listino Innova 2026: ${unitCommercial.priceEuro} € netto per l’apparecchio, attacchi a sinistra (a destra + BB0646II). Cassaforma e pannello sono accessori.`}
             </p>
           )}
           {unit.sizePending && (
