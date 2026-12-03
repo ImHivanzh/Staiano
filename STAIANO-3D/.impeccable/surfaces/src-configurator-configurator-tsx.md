@@ -141,4 +141,7 @@ Verifiche: `tsc --noEmit` pulito; unitari `path-scene` (flag ombra e pavimento, 
 Nel render F4 il pulsante Salva immagine resta disabilitato finche il denoise non ha prodotto il frame definitivo; l'HUD dichiara denoise OIDN oppure denoise bilaterale, cosi il metodo non e ambiguo. La sezione usata nel render alza i muri tagliati a 1,5 m (0,74 m nella vista normale): le pareti si leggono senza chiudere gli ambienti. Evidenze: tmp/preview/f4/photo-walls.png, test tests/photo-still.spec.ts.
 
 
-Bocchette di ripresa: la misura consigliata resta quella dell'ambiente, bilanciata con la mandata; accanto il pannello dichiara la ripresa della macchina (installata/richiesta) e, quando la macchina serve piu ambienti, avvisa che la somma delle riprese degli ambienti copre la macchina. Un test su tutte le famiglie di ripresa verifica che la misura consigliata al rumore mostrato copra sempre la portata richiesta.
+Bocchette di ripresa: la misura consigliata si dimensiona sul totale macchina (portata residua), non sulla quota del singolo ambiente; la mandata resta per ambiente. Il pannello mostra installati/richiesti/restano e avvisa quando la ripresa della macchina e coperta. Un test su tutte le famiglie di ripresa verifica che la misura consigliata al rumore mostrato copra sempre la portata richiesta.
+
+
+Per le famiglie lineari, in testa al pannello Bocchette compare la lunghezza totale teorica necessaria nella stanza con il modello e la larghezza feritoia scelti (es. 4,007 m), con il dettaglio per punto quando i punti sono piu di uno e la nota che e una lunghezza teorica prima dei moduli commerciali e degli sfridi. Test: src/configurator/systems/RoomAirTerminals.test.ts.

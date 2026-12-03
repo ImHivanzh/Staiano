@@ -121,12 +121,27 @@ export function RoomAirTerminals({
         sizingSystem.id,
       )
     : null;
-  const requiredForSizing = sizingAllocation?.airflowM3h || null;
+  // La ripresa si dimensiona sul totale macchina, non sulla quota del singolo
+  // ambiente: è lo stesso criterio del bilancio "Restano … per la macchina".
+  const returnBalance =
+    systemId && use === "return"
+      ? terminalAirflowBalance(project, systemId, "return")
+      : null;
+  const requiredForSizing =
+    use === "return"
+      ? (returnBalance?.remaining ?? 0) > 0
+        ? returnBalance!.remaining
+        : null
+      : (sizingAllocation?.airflowM3h ?? null);
   const balance = systemId
-    ? terminalAirflowBalance(project, systemId, use, room.id)
+    ? use === "return" && returnBalance
+      ? returnBalance
+      : terminalAirflowBalance(project, systemId, use, room.id)
     : { required: 0, installed: 0, remaining: 0, excess: 0 };
   const total = systemId
-    ? terminalAirflowBalance(project, systemId, use)
+    ? use === "return" && returnBalance
+      ? returnBalance
+      : terminalAirflowBalance(project, systemId, use)
     : balance;
   const points = use === "supply" ? room.supplyPoints : room.returnPoints;
   const options = airTerminalCatalog.families
@@ -210,6 +225,33 @@ export function RoomAirTerminals({
   return (
     <section className={styles.panel} aria-label="Bocchette della stanza">
       <h3>Bocchette · {room.name}</h3>
+      {family?.isLinearPerMeter &&
+      solution &&
+      requiredForSizing &&
+      solution.operatingPoint.airflowPerMeterM3h ? (
+        <div className={styles.linearTotal} role="status">
+          Facendo tutte le bocchette come questa (stessa larghezza feritoia e
+          stesso modello){" "}
+          {use === "supply"
+            ? "in questa stanza"
+            : "per la ripresa della macchina"}{" "}
+          servirebbero{" "}
+          <strong>
+            {formatNumber(
+              requiredForSizing / solution.operatingPoint.airflowPerMeterM3h,
+              3,
+            )}{" "}
+            m
+          </strong>
+          .
+          <small>
+            {points > 1
+              ? `${formatNumber(requiredForSizing / solution.operatingPoint.airflowPerMeterM3h / points, 3)} m per punto · `
+              : ""}
+            Lunghezza teorica, senza sfrido e prima dei moduli commerciali.
+          </small>
+        </div>
+      ) : null}
       {!systemId && (
         <p className="nota">
           Bocchetta indipendente. Configura modello e dimensioni; usa Collega
@@ -262,9 +304,8 @@ export function RoomAirTerminals({
           )}
           {use === "return" && allocation!.system.roomIds.length > 1 && (
             <span>
-              Restano {formatNumber(total.remaining, 0)} m³/h nell’intero
-              impianto. Ogni ambiente servito richiede la propria ripresa: la
-              somma degli ambienti copre la macchina.
+              La ripresa si dimensiona sul totale macchina. Se la distribuisci
+              in più ambienti, la somma resta questa.
             </span>
           )}
         </p>
@@ -435,22 +476,26 @@ export function RoomAirTerminals({
                     </p>
                     {use === "return" && systemId && (
                       <p className={styles.recommendedNote}>
-                        Questa misura copre {room.name}. Ripresa macchina:{" "}
-                        {formatNumber(total.installed, 0)} /{" "}
+                        Questa misura copre la ripresa della macchina. Ripresa
+                        macchina: {formatNumber(total.installed, 0)} /{" "}
                         {formatNumber(total.required, 0)} m³/h installati
                         {total.remaining > 0
-                          ? `, restano ${formatNumber(total.remaining, 0)} m³/h da distribuire negli ambienti.`
+                          ? `, restano ${formatNumber(total.remaining, 0)} m³/h.`
                           : "."}
                       </p>
                     )}
                   </div>
+                ) : use === "return" && systemId && total.remaining === 0 ? (
+                  <p className="nota" role="status">
+                    Ripresa della macchina coperta.
+                  </p>
                 ) : (
                   <p
                     className="nota"
                     aria-label="Portata necessaria per dimensionare"
                   >
                     Collega la bocchetta a una macchina per calcolare la misura
-                    consigliata in base al fabbisogno della stanza.
+                    consigliata.
                   </p>
                 )}
                 <div className={`${styles.selection} ${styles.terminalSetup}`}>
