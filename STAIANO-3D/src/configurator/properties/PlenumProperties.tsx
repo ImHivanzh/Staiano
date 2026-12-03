@@ -45,6 +45,11 @@ export function PlenumProperties({
   const directTerminal = plenum.directTerminalId
     ? project.airTerminals.find((t) => t.id === plenum.directTerminalId)
     : undefined;
+  // Bocchette col flessibile su questo corpo: il loro simbolo in pianta può
+  // finire sotto il plenum, quindi restano raggiungibili da qui.
+  const connectedTerminals = project.airTerminals.filter(
+    (item) => item.plenumId === plenum.id,
+  );
   // Punto composto: la direzione degli stacchi è del corpo intero, non del
   // singolo modulo toccato. Vale per i plenums di tutti i suoi moduli.
   const modulePlenumIds = new Set(
@@ -95,7 +100,7 @@ export function PlenumProperties({
           item.use === plenum.use &&
           (item.id === plenum.directTerminalId ||
             (!item.locked &&
-              !item.plenumId &&
+              (item.plenumId === plenum.id || !item.plenumId) &&
               linearRunMembers(project, item).length === 1 &&
               !project.plenums.some(
                 (other) =>
@@ -261,7 +266,7 @@ export function PlenumProperties({
               {fitIssue}
             </p>
           )}
-          {(terminal || directTerminal) && (
+          {(terminal || directTerminal || connectedTerminals.length > 0) && (
             <div className="azioni-scheda">
               {terminal && (
                 <button
@@ -276,6 +281,25 @@ export function PlenumProperties({
                   Apri la bocchetta {codes.get(terminal.id) ?? ""}
                 </button>
               )}
+              {connectedTerminals
+                .filter(
+                  (item) =>
+                    item.id !== terminal?.id && item.id !== directTerminal?.id,
+                )
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="bottone chiara"
+                    onClick={() =>
+                      useProjectStore
+                        .getState()
+                        .select({ kind: "device", id: item.id })
+                    }
+                  >
+                    Apri la bocchetta {codes.get(item.id) ?? ""}
+                  </button>
+                ))}
               {directTerminal && (
                 <button
                   type="button"

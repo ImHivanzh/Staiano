@@ -145,3 +145,6 @@ Bocchette di ripresa: la misura consigliata si dimensiona sul totale macchina (p
 
 
 Per le famiglie lineari, in testa al pannello Bocchette compare la lunghezza totale teorica necessaria nella stanza con il modello e la larghezza feritoia scelti (es. 4,007 m), con il dettaglio per punto quando i punti sono piu di uno e la nota che e una lunghezza teorica prima dei moduli commerciali e degli sfridi. Test: src/configurator/systems/RoomAirTerminals.test.ts.
+
+
+Plenum: il pannello offre Apri la bocchetta per le bocchette col flessibile (il loro simbolo in pianta puo finire sotto il corpo) e la voce Bocchetta diretta include anche quelle gia sul flessibile, cosi si passa da flessibile a corpo senza flessibile. Elimina plenum lascia la bocchetta in pianta senza corpo. Test: src/configurator/properties/PlenumProperties.test.ts.
