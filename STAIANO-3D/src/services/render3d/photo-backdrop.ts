@@ -62,7 +62,7 @@ function tableMesh(frame: StudioFrame) {
   const centerX = (frame.minX + frame.maxX) / 2;
   const centerZ = (frame.minZ + frame.maxZ) / 2;
   const span = Math.max(frame.maxX - frame.minX, frame.maxZ - frame.minZ, 4);
-  const geometry = new THREE.PlaneGeometry(span * 14, span * 14);
+  const geometry = new THREE.PlaneGeometry(span * 26, span * 26);
   const material = new THREE.MeshStandardMaterial({
     color: new THREE.Color(TABLE),
     roughness: 1,

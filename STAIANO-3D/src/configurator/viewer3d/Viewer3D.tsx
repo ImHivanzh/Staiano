@@ -2172,6 +2172,7 @@ export default function Viewer3D({
                   shadowFrozen={preview !== null}
                   printMode={printMode}
                   sun={light}
+                  photoLight={photoMode}
                   interiorLights={interiorLights}
                 />
                 <ArchitectureMeshes
@@ -2443,6 +2444,7 @@ export default function Viewer3D({
               <div className={styles.photoHud} role="status" data-photo="on">
                 <div className={styles.photoHudRow}>
                   <strong>Path tracing</strong>
+                  <small>luce radente</small>
                   <progress
                     aria-label="Campioni accumulati"
                     value={Math.min(Math.floor(photoSamples), PHOTO_SAMPLES)}

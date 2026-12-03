@@ -9,7 +9,13 @@ import { InteriorLights } from "./InteriorLights";
 import { SiteContext } from "./SiteContext";
 import { HORIZON_COLOR, SkyDome, SkyGlow } from "./SkyDome";
 import type { GroundKind } from "./site-geometry";
-import { skyColors, solarPosition, sunLight, type SunSettings } from "./sun";
+import {
+  photoSunLight,
+  skyColors,
+  solarPosition,
+  sunLight,
+  type SunSettings,
+} from "./sun";
 
 /** A local studio environment: no remote HDRI or runtime network dependency. */
 export function SceneLighting({
@@ -24,6 +30,7 @@ export function SceneLighting({
   shadowFrozen = false,
   stage = "site",
   interiorLights = true,
+  photoLight = false,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -43,6 +50,8 @@ export function SceneLighting({
   stage?: "site" | "studio";
   /** Luci d'ambiente dei locali: il tasto L le spegne. */
   interiorLights?: boolean;
+  /** F4: sole abbassato per la foto, stesso azimuth del progetto. */
+  photoLight?: boolean;
 }) {
   const studio = stage === "studio";
   const x = (frame.minX + frame.maxX) / 2,
@@ -66,6 +75,16 @@ export function SceneLighting({
       latitude: sunLatitude,
       northDeg: sunNorth,
     };
+    if (photoLight) {
+      const light = photoSunLight(settings);
+      return {
+        direction: light.direction,
+        color: light.color,
+        intensity: light.intensity,
+        sky: skyColors(light.elevationDeg),
+        daylight: Math.min(1, Math.max(0, light.elevationDeg / 45)),
+      };
+    }
     const { direction } = solarPosition(settings);
     const { color, intensity, elevationDeg } = sunLight(settings);
     return {
@@ -75,7 +94,7 @@ export function SceneLighting({
       sky: skyColors(elevationDeg),
       daylight: Math.min(1, Math.max(0, elevationDeg / 45)),
     };
-  }, [sunHour, sunDay, sunLatitude, sunNorth]);
+  }, [sunHour, sunDay, sunLatitude, sunNorth, photoLight]);
   const sunOffset: [number, number, number] | null = solar
     ? [
         solar.direction[0] * span * 1.2,
@@ -86,6 +105,14 @@ export function SceneLighting({
         solar.direction[2] * span * 1.2,
       ]
     : null;
+  // Luce da studio: chiave alta da sinistra. In F4 scende (photoLight), perché
+  // un sole a 40° accorcia le ombre e appiattisce il modello: la foto si legge
+  // con la luce che radente attraversa gli ambienti.
+  const keyOffset: [number, number, number] = sunOffset ?? [
+    x - span * 0.8,
+    photoLight ? span * 0.3 : span * 0.9 + frame.height,
+    z - span * 0.6,
+  ];
   const target = useMemo(() => {
     const object = new THREE.Object3D();
     object.position.set(x, 0, z);
@@ -141,9 +168,7 @@ export function SceneLighting({
         <SkyDome
           center={[x, 0, z]}
           radius={span * 12}
-          sun={
-            sunOffset ?? [-0.8 * span, 0.9 * span + frame.height, -0.6 * span]
-          }
+          sun={keyOffset}
           colors={solar?.sky}
         />
       )}
@@ -158,13 +183,9 @@ export function SceneLighting({
       <directionalLight
         ref={sunLightRef}
         target={target}
-        position={
-          sunOffset
-            ? [x + sunOffset[0], sunOffset[1], z + sunOffset[2]]
-            : [x - span * 0.8, span * 0.9 + frame.height, z - span * 0.6]
-        }
-        intensity={solar ? solar.intensity * 2 : 3.2}
-        color={solar?.color ?? "#fff2dc"}
+        position={keyOffset}
+        intensity={solar ? solar.intensity * 2 : photoLight ? 3.6 : 3.2}
+        color={solar?.color ?? (photoLight ? "#ffe6c0" : "#fff2dc")}
         castShadow
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-span * 0.85}

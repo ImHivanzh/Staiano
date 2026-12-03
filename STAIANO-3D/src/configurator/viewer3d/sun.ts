@@ -94,6 +94,13 @@ export function solarPosition(s: SunSettings): {
   };
 }
 
+function lightFromElevation(elevationDeg: number) {
+  return {
+    color: mixHex(SUNSET_LIGHT, DAY_LIGHT, clamp01(elevationDeg / 40)),
+    intensity: 1 + 2.2 * clamp01(elevationDeg / 45),
+  };
+}
+
 /** Luce del sole: più bassa è l'elevazione, più calda e debole. */
 export function sunLight(s: SunSettings): {
   color: string;
@@ -101,10 +108,44 @@ export function sunLight(s: SunSettings): {
   elevationDeg: number;
 } {
   const { elevationDeg } = solarPosition(s);
+  return { ...lightFromElevation(elevationDeg), elevationDeg };
+}
+
+/** Elevazione della luce da fotografia: ombre lunghe, soggetto ancora leggibile. */
+export const PHOTO_ELEVATION_DEG = 18;
+
+/**
+ * Luce da fotografia: **stesso azimuth del progetto** — il lato della casa che
+ * prende luce non cambia — con l'elevazione abbassata, così le ombre si
+ * allungano e il modello acquista peso. Un sole a mezzogiorno, per come cade,
+ * non racconta niente.
+ */
+export function photoSunLight(
+  settings: SunSettings,
+  elevationDeg = PHOTO_ELEVATION_DEG,
+): {
+  direction: [number, number, number];
+  elevationDeg: number;
+  color: string;
+  intensity: number;
+} {
+  const base = solarPosition(settings);
+  // Sole già basso o sotto l'orizzonte: non si inventa niente.
+  const elevation =
+    base.elevationDeg > 3
+      ? Math.min(base.elevationDeg, elevationDeg)
+      : base.elevationDeg;
+  const sceneAzimuth = (base.azimuthDeg + settings.northDeg) * DEG;
+  const elevationRad = Math.max(elevation, MIN_LIGHT_ELEVATION) * DEG;
+  const horizontal = Math.cos(elevationRad);
   return {
-    color: mixHex(SUNSET_LIGHT, DAY_LIGHT, clamp01(elevationDeg / 40)),
-    intensity: 1 + 2.2 * clamp01(elevationDeg / 45),
-    elevationDeg,
+    direction: [
+      Math.sin(sceneAzimuth) * horizontal,
+      Math.sin(elevationRad),
+      -Math.cos(sceneAzimuth) * horizontal,
+    ],
+    elevationDeg: elevation,
+    ...lightFromElevation(elevation),
   };
 }
 
