@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { withPathScene } from "@/services/render3d/path-scene";
 import { createDenoiseQuad } from "@/services/render3d/photo-denoise";
+import { traceScale } from "@/services/render3d/photo-scale";
 import { patchPathCompile } from "@/services/render3d/path-compile";
 import {
   flipFloatRows,
@@ -16,8 +17,9 @@ import {
 
 /**
  * F4 in stile D5: il path tracer accumula campioni sul canvas che l'operatore
- * sta guardando. Ottimizzato per arrivare a molti campioni: si tracciano al
- * massimo 0,4 MP (il denoise porta l'immagine al canvas) e 2 rimbalzi.
+ * sta guardando, alla stessa risoluzione che vede. Tracciare meno pixel e
+ * ingrandirli stempera i bordi, e nessun denoise lo recupera: il tetto di
+ * traceScale interviene solo sui canvas molto grandi.
  * Ogni apertura crea l'istanza e l'unmount la libera.
  */
 type Tracer = {
@@ -38,10 +40,10 @@ type Tracer = {
   dispose: () => void;
 };
 
-/** Pixel tracciati: fino a 1 MP il denoise lavora a piena risoluzione. */
-const TRACE_PIXELS = 1_000_000;
 /** Se OIDN non risponde (WebGPU bloccato) si torna al filtro bilaterale. */
 const OIDN_TIMEOUT_MS = 20_000;
+/** Quanta alta frequenza restituire al frame fermo (0 = nessuna). */
+const SHARPEN = 0.45;
 
 export function PhotoMode({
   active,
@@ -146,10 +148,9 @@ export function PhotoMode({
           instance.bounces = 10;
           instance.transmissiveBounces = 1;
           instance.filterGlossyFactor = 1;
-          const pixels = gl.domElement.width * gl.domElement.height;
-          instance.renderScale = Math.max(
-            0.25,
-            Math.min(1, Math.sqrt(TRACE_PIXELS / pixels)),
+          instance.renderScale = traceScale(
+            gl.domElement.width,
+            gl.domElement.height,
           );
           instance.renderToCanvas = false;
           withPathScene(scene, () => instance.setScene(scene, camera), {
@@ -166,6 +167,11 @@ export function PhotoMode({
         });
     } else {
       if (builtKey.current !== sceneKey) {
+        // Il canvas può essere cambiato (finestra, scala del sistema): il
+        // rapporto si ricalcola qui, dove setScene azzera comunque l'accumulo.
+        const scale = traceScale(gl.domElement.width, gl.domElement.height);
+        if (Math.abs(scale - tracer.current.renderScale) > 0.01)
+          tracer.current.renderScale = scale;
         withPathScene(scene, () => tracer.current?.setScene(scene, camera), {
           cleanFloor: true,
         });
@@ -191,71 +197,81 @@ export function PhotoMode({
     reportDenoise,
     capture,
   ]);
+  /**
+   * Passata a schermo del frame del tracer (o del denoise).
+   * - `preview`: accumulo in corso, filtro edge-aware corto perché i bordi non
+   *   si stemperino mentre i campioni arrivano;
+   * - `denoised`: frame OIDN, resta solo il rumore fine più la nitidezza che la
+   *   rete ha tolto;
+   * - `bilateral`: senza WebGPU, filtro pieno e pulizia in penombra.
+   */
   const drawQuad = (
     texture: THREE.Texture,
-    filter: boolean,
+    pass: "preview" | "denoised" | "bilateral",
     sourceWidth: number,
     sourceHeight: number,
-    /**
-     * Frame fermo: due passate. La prima è quella di sempre (OIDN o filtro
-     * bilaterale), la seconda è una pulizia leggera del residuo che resta nelle
-     * zone in penombra, senza il raggio largo che stemperava i dettagli.
-     */
-    smooth = false,
   ) => {
     if (!quad.current) quad.current = createDenoiseQuad();
     const material = quad.current.material as THREE.ShaderMaterial;
+    const uniforms = material.uniforms;
     const previous = gl.autoClear;
     gl.autoClear = false;
     const params = (sigma: number, kSigma: number, threshold: number) => {
-      material.uniforms.sigma.value = sigma;
-      material.uniforms.kSigma.value = kSigma;
-      material.uniforms.threshold.value = threshold;
+      uniforms.sigma.value = sigma;
+      uniforms.kSigma.value = kSigma;
+      uniforms.threshold.value = threshold;
     };
-    const target = (map: THREE.Texture, ldr: boolean) => {
-      material.uniforms.map.value = map;
-      material.uniforms.uInputLdr.value = ldr ? 1 : 0;
-      material.uniforms.uFilter.value = filter ? 1 : 0;
-      material.uniforms.invResolution.value.set(
+    const target = (map: THREE.Texture, ldr: boolean, bilateral: boolean) => {
+      uniforms.map.value = map;
+      uniforms.uInputLdr.value = ldr ? 1 : 0;
+      uniforms.uFilter.value = bilateral ? 1 : 0;
+      uniforms.invResolution.value.set(
         1 / Math.max(1, sourceWidth),
         1 / Math.max(1, sourceHeight),
       );
     };
-    if (!smooth) {
-      params(5, 2.5, 0.3);
-      target(texture, false);
-      gl.setRenderTarget(null);
+    const blit = (renderTarget: THREE.WebGLRenderTarget | null) => {
+      gl.setRenderTarget(renderTarget);
       gl.clear();
-      quad.current.render(gl);
-      gl.autoClear = previous;
-      return;
+      quad.current?.render(gl);
+    };
+    if (pass === "preview") {
+      params(3.5, 2.5, 0.3);
+      target(texture, false, true);
+      uniforms.uSharpen.value = 0;
+      blit(null);
+    } else if (pass === "denoised") {
+      // La rete ha già tolto il grosso del rumore: un raggio di 3 px spegne il
+      // residuo fine (il reticolo lasciato dal campionamento) senza toccare i
+      // bordi veri, che il filtro pesa per differenza di colore.
+      params(1.2, 2.5, 0.25);
+      target(texture, false, true);
+      uniforms.uSharpen.value = SHARPEN;
+      blit(null);
+    } else {
+      const size = gl.getDrawingBufferSize(new THREE.Vector2());
+      if (
+        !smoothTarget.current ||
+        smoothTarget.current.width !== size.x ||
+        smoothTarget.current.height !== size.y
+      ) {
+        smoothTarget.current?.dispose();
+        smoothTarget.current = new THREE.WebGLRenderTarget(size.x, size.y, {
+          depthBuffer: false,
+          stencilBuffer: false,
+        });
+      }
+      params(5, 2.5, 0.3);
+      target(texture, false, true);
+      uniforms.uSharpen.value = 0;
+      blit(smoothTarget.current);
+      // Pulizia del residuo già in LDR: raggio corto, così i bordi restano.
+      params(1.8, 2, 0.18);
+      target(smoothTarget.current.texture, true, true);
+      uniforms.uSharpen.value = SHARPEN;
+      uniforms.invResolution.value.set(1 / size.x, 1 / size.y);
+      blit(null);
     }
-    const size = gl.getDrawingBufferSize(new THREE.Vector2());
-    if (
-      !smoothTarget.current ||
-      smoothTarget.current.width !== size.x ||
-      smoothTarget.current.height !== size.y
-    ) {
-      smoothTarget.current?.dispose();
-      smoothTarget.current = new THREE.WebGLRenderTarget(size.x, size.y, {
-        depthBuffer: false,
-        stencilBuffer: false,
-      });
-    }
-    params(5, 2.5, 0.3);
-    target(texture, false);
-    gl.setRenderTarget(smoothTarget.current);
-    gl.clear();
-    quad.current.render(gl);
-    // Pulizia del residuo già in LDR: raggio corto, così i bordi restano.
-    params(1.8, 2, 0.18);
-    material.uniforms.map.value = smoothTarget.current.texture;
-    material.uniforms.uInputLdr.value = 1;
-    material.uniforms.uFilter.value = 1;
-    material.uniforms.invResolution.value.set(1 / size.x, 1 / size.y);
-    gl.setRenderTarget(null);
-    gl.clear();
-    quad.current.render(gl);
     gl.autoClear = previous;
   };
   /** Una volta a frame completo: OIDN sul target HDR, senza bloccare il canvas. */
@@ -328,7 +344,7 @@ export function PhotoMode({
     if (!active || !ready.current || !instance) return;
     if (frozen.current) {
       const map = oidnMap.current;
-      if (map) drawQuad(map, false, map.image.width, map.image.height, true);
+      if (map) drawQuad(map, "denoised", map.image.width, map.image.height);
       else if (shot.current) {
         // Senza OIDN il buffer è ormai svuotato: ridisegno il frame fermo con
         // la doppia passata, la stessa immagine che l'operatore vede a schermo.
@@ -339,10 +355,9 @@ export function PhotoMode({
         } | null;
         drawQuad(
           frozenTexture,
-          true,
+          "bilateral",
           frozenImage?.width || gl.domElement.width,
           frozenImage?.height || gl.domElement.height,
-          true,
         );
       }
       flushShot();
@@ -355,7 +370,7 @@ export function PhotoMode({
     const image = texture.image as { width?: number; height?: number } | null;
     drawQuad(
       texture,
-      true,
+      "preview",
       image?.width || gl.domElement.width,
       image?.height || gl.domElement.height,
     );
@@ -372,10 +387,9 @@ export function PhotoMode({
       if (!oidnMap.current)
         drawQuad(
           texture,
-          true,
+          "bilateral",
           image?.width || gl.domElement.width,
           image?.height || gl.domElement.height,
-          true,
         );
       if (oidn === "skipped") reportDenoise(true, "bilateral");
     }

@@ -14,6 +14,7 @@ const FRAGMENT = /* glsl */ `
   uniform float exposure;
   uniform float uInputLdr;
   uniform float uFilter;
+  uniform float uSharpen;
   varying vec2 vUv;
 
   vec3 aces( vec3 x ) {
@@ -44,6 +45,13 @@ const FRAGMENT = /* glsl */ `
     vec3 color = texture2D( tex, uv ).rgb;
     // Seconda passata: il dato è già LDR, si filtra e basta.
     return uInputLdr > 0.5 ? color : tone( color );
+  }
+
+  // Vicino già pronto per il confronto: tonemappato e protetto dai non finiti.
+  vec3 neighbour( sampler2D tex, vec2 uv ) {
+    vec3 raw = texture2D( tex, uv ).rgb;
+    if ( !finiteColor( raw ) ) return vec3( 0.0 );
+    return uInputLdr > 0.5 ? raw : tone( raw );
   }
 
   vec4 smartDeNoise( sampler2D tex, vec2 uv, float sigma, float kSigma, float threshold ) {
@@ -89,6 +97,16 @@ const FRAGMENT = /* glsl */ `
     vec3 filtered = uFilter > 0.5
       ? smartDeNoise( map, vUv, sigma, kSigma, threshold ).rgb
       : ldr( map, vUv );
+    // OIDN toglie il rumore e con esso il contrasto dei dettagli fini: qui si
+    // restituisce solo l'alta frequenza mancante, a raggio 1 px perché il
+    // rumore è già stato filtrato e un alone largo darebbe bordi sporchi.
+    if ( uSharpen > 0.0 ) {
+      vec3 around = neighbour( map, vUv + vec2( invResolution.x, 0.0 ) ) +
+        neighbour( map, vUv - vec2( invResolution.x, 0.0 ) ) +
+        neighbour( map, vUv + vec2( 0.0, invResolution.y ) ) +
+        neighbour( map, vUv - vec2( 0.0, invResolution.y ) );
+      filtered += uSharpen * ( filtered - around * 0.25 );
+    }
     gl_FragColor = vec4( uInputLdr > 0.5 ? filtered : toSrgb( filtered ), 1.0 );
   }
 `;
@@ -105,6 +123,8 @@ export function createDenoiseQuad() {
       uInputLdr: { value: 0 },
       // 1 = filtro bilaterale, 0 = frame OIDN già denoisato.
       uFilter: { value: 1 },
+      // 0 durante l'accumulo: si accende solo sul frame fermo.
+      uSharpen: { value: 0 },
       exposure: { value: 1.05 },
     },
     vertexShader: `
