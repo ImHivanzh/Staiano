@@ -292,6 +292,10 @@ export default function Viewer3D({
   const photoMode = useCustomerView((state) => state.photo);
   const [photoSamples, setPhotoSamples] = useState(0);
   const [photoComplete, setPhotoComplete] = useState(false);
+  const [photoDenoise, setPhotoDenoise] = useState<{
+    ready: boolean;
+    method: "pending" | "oidn" | "bilateral";
+  }>({ ready: false, method: "pending" });
   const [photoError, setPhotoError] = useState("");
   /** Chiesto dal pulsante «Salva immagine», eseguito nel frame del tracer. */
   const photoCapture = useRef<(() => void) | null>(null);
@@ -1174,11 +1178,13 @@ export default function Viewer3D({
   const togglePhoto = useCallback(() => {
     setPhotoSamples(0);
     setPhotoComplete(false);
+    setPhotoDenoise({ ready: false, method: "pending" });
     useCustomerView.setState({ photo: !useCustomerView.getState().photo });
   }, []);
   const exitPhoto = useCallback(() => {
     setPhotoSamples(0);
     setPhotoComplete(false);
+    setPhotoDenoise({ ready: false, method: "pending" });
     useCustomerView.setState({ photo: false });
   }, []);
   /** PNG del canvas dentro la cornice del marchio; senza cornice resta il raw. */
@@ -2192,6 +2198,9 @@ export default function Viewer3D({
                         )
                       : new Set()
                   }
+                  // Render d'autore: sezione più alta, le pareti si leggono
+                  // senza chiudere la vista dentro gli ambienti.
+                  cutHeightM={photoMode ? 1.5 : 0.74}
                   floorFinish={floorFinish}
                   technicalVoids={channelView || editFlexible}
                   isolatedRoom={isolated ? selectedRoom : undefined}
@@ -2410,6 +2419,7 @@ export default function Viewer3D({
                       setPhotoComplete(complete);
                     }}
                     onError={setPhotoError}
+                    onDenoise={setPhotoDenoise}
                     capture={photoCapture}
                     onImage={savePhoto}
                   />
@@ -2441,7 +2451,11 @@ export default function Viewer3D({
                     {photoError
                       ? "non disponibile"
                       : photoComplete
-                        ? "completo"
+                        ? photoDenoise.ready
+                          ? photoDenoise.method === "oidn"
+                            ? "denoise OIDN"
+                            : "denoise bilaterale"
+                          : "denoise…"
                         : photoSamples > 0
                           ? `${Math.floor(photoSamples)} campioni`
                           : "compilazione shader…"}
@@ -2449,7 +2463,12 @@ export default function Viewer3D({
                   <button
                     type="button"
                     onClick={() => photoCapture.current?.()}
-                    disabled={photoSamples <= 0}
+                    disabled={photoSamples <= 0 || !photoDenoise.ready}
+                    title={
+                      photoComplete && !photoDenoise.ready
+                        ? "Attendi la fine del denoise"
+                        : undefined
+                    }
                   >
                     Salva immagine
                   </button>
@@ -2458,7 +2477,10 @@ export default function Viewer3D({
                   </button>
                 </div>
                 <small>
-                  {photoError || "Muovi la vista per uscire · F4 per chiudere"}
+                  {photoError ||
+                    (photoComplete && !photoDenoise.ready
+                      ? "Denoise in corso: il salvataggio si sblocca alla fine."
+                      : "Muovi la vista per uscire · F4 per chiudere")}
                 </small>
               </div>
             )}

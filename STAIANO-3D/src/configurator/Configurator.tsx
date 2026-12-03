@@ -910,6 +910,24 @@ export function Configurator() {
       downloadFile(pdfPreview.name, pdfPreview.blob),
     );
   }
+  async function createPlenumsPdf() {
+    if (!p || pdfBusy) return;
+    await beforeExport("technical", async () => {
+      setPdfBusy(true);
+      try {
+        const { downloadPlenums } = await import("@/services/pdf/download");
+        await downloadPlenums(p);
+      } catch (error) {
+        s.setError(
+          error instanceof Error
+            ? error.message
+            : "Plenum non generati. Riprovare.",
+        );
+      } finally {
+        setPdfBusy(false);
+      }
+    });
+  }
   async function createMaterialsPdf() {
     if (!p || pdfBusy) return;
     await beforeExport("technical", async () => {
@@ -1916,6 +1934,14 @@ export function Configurator() {
                       >
                         <FilePdf aria-hidden="true" />
                         Distinta materiali PDF · per stanza
+                      </button>
+                      <button
+                        className="bottone"
+                        disabled={pdfBusy}
+                        onClick={() => void createPlenumsPdf()}
+                      >
+                        <FilePdf aria-hidden="true" />
+                        Plenum mandata e ripresa PDF · macchine canalizzate
                       </button>
                       <button
                         className="bottone"

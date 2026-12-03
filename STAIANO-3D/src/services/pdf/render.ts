@@ -8,7 +8,7 @@ import {
   PDFString,
 } from "pdf-lib";
 import QRCode from "qrcode";
-import { dossierGuideLink } from "./dossier-guide";
+import { DOSSIER_GUIDE_URL, dossierGuideLink } from "./dossier-guide";
 import type { Project, Point } from "@/schemas/project";
 import { buildDossier, TECHNICAL_NOTE } from "./dossier";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
@@ -26,7 +26,11 @@ import {
 } from "@/domain/catalogs/splits";
 import { vrvIndoorAtVersion, vrvOutdoorAtVersion } from "@/domain/catalogs/vrv";
 import type { ProjectPanorama } from "@/services/render3d/export";
-import { plenumTechnicalDrawing } from "@/domain/ducted/technical-view";
+import {
+  machineAssemblyDrawing,
+  plenumTechnicalDrawing,
+} from "@/domain/ducted/technical-view";
+import { plenumSheets } from "./plenums";
 import { roomMeasuredSides } from "@/domain/geometry/dimensions";
 import { ductLength, ductRoute } from "@/domain/ducted/routes";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
@@ -47,7 +51,7 @@ import { roomLabelPointAvoiding } from "@/domain/geometry/room-label";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 
 export type DossierRenderOptions = {
-  variant?: "complete" | "summary";
+  variant?: "complete" | "summary" | "plenums";
   monochrome?: boolean;
   includePrices?: boolean;
   logoSvg?: string;
@@ -107,6 +111,7 @@ export async function renderDossierPdf(
   const data = buildDossier(project),
     p = data.project;
   const isSummary = options.variant === "summary";
+  const isPlenums = options.variant === "plenums";
   const rgb = (r: number, g: number, b: number) => {
     const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     return options.monochrome ? pdfRgb(gray, gray, gray) : pdfRgb(r, g, b);
@@ -132,16 +137,23 @@ export async function renderDossierPdf(
     font = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const date = options.generatedAt ?? new Date();
-  const guideUrl = await dossierGuideLink(
-    data,
-    options.variant ?? "complete",
-    date,
-  );
+  const guideUrl = isPlenums
+    ? DOSSIER_GUIDE_URL
+    : await dossierGuideLink(
+        data,
+        options.variant === "summary" ? "summary" : "complete",
+        date,
+      );
   const qr = QRCode.create(guideUrl, { errorCorrectionLevel: "M" });
-  const variantLabel =
-    options.variant === "summary" ? "Dossier sintetico" : "Dossier tecnico";
+  const variantLabel = isPlenums
+    ? "Plenum mandata e ripresa"
+    : options.variant === "summary"
+      ? "Dossier sintetico"
+      : "Dossier tecnico";
   doc.setTitle(
-    `Dossier ${options.variant === "summary" ? "sintetico" : "tecnico"}${options.monochrome ? " - bianco e nero" : ""} - ${p.name}`,
+    isPlenums
+      ? `Plenum di mandata e ripresa - ${p.name}`
+      : `Dossier ${options.variant === "summary" ? "sintetico" : "tecnico"}${options.monochrome ? " - bianco e nero" : ""} - ${p.name}`,
   );
   doc.setAuthor("Staiano Point");
   doc.setSubject("Configurazione HVAC e dimensionamento convenzionale");
@@ -873,7 +885,7 @@ export async function renderDossierPdf(
         x: d.position.x,
         y: d.position.y,
         radius:
-          Math.max(d.widthMm, ("depthMm" in d ? (d.depthMm ?? 0) : 0), 400) /
+          Math.max(d.widthMm, "depthMm" in d ? (d.depthMm ?? 0) : 0, 400) /
             2000 +
           0.15,
       }));
@@ -884,11 +896,9 @@ export async function renderDossierPdf(
             x: Math.min(...rr.map((v) => v.x)),
             y: Math.min(...rr.map((v) => v.y)),
             w:
-              Math.max(...rr.map((v) => v.x)) -
-              Math.min(...rr.map((v) => v.x)),
+              Math.max(...rr.map((v) => v.x)) - Math.min(...rr.map((v) => v.x)),
             h:
-              Math.max(...rr.map((v) => v.y)) -
-              Math.min(...rr.map((v) => v.y)),
+              Math.max(...rr.map((v) => v.y)) - Math.min(...rr.map((v) => v.y)),
           };
         const name = (r.name || "Senza nome").trim() || "Senza nome";
         const area =
@@ -919,12 +929,7 @@ export async function renderDossierPdf(
           ].every(([x, y]) => pointInPolygon({ x, y }, r.polygon));
         const halfW = w / 2 / ratio,
           halfH = h / 2 / ratio;
-        const flat = roomLabelPointAvoiding(
-          r.polygon,
-          obstacles,
-          halfW,
-          halfH,
-        );
+        const flat = roomLabelPointAvoiding(r.polygon, obstacles, halfW, halfH);
         const flatFits = insideAt(flat, halfW, halfH);
         const turned = flatFits
           ? flat
@@ -1132,7 +1137,14 @@ export async function renderDossierPdf(
         }
         const codeW = font.widthOfTextAtSize(code, 7.2);
         txt(code, block.x, block.y + (area ? 9 : 2), 7.2, font, faint);
-        txt(name, block.x + codeW + 5, block.y + (area ? 8 : 1), 9.6, bold, navy);
+        txt(
+          name,
+          block.x + codeW + 5,
+          block.y + (area ? 8 : 1),
+          9.6,
+          bold,
+          navy,
+        );
         if (area) txt(area, block.x, block.y + 1, 7.8, font, muted);
       }
       txt(
@@ -1496,6 +1508,448 @@ export async function renderDossierPdf(
       1.2,
     );
   };
+  const plenumRows = isPlenums ? plenumSheets(p) : [];
+  // "Mandata su misura / modello macchina" è una descrizione interna, non un
+  // modello di catalogo: in scheda non si ripete come se fosse ordinabile.
+  const plenumModel = (model: string | null) =>
+    model && !/su misura/i.test(model) ? model : null;
+  const plenumPortCount = (sheet: (typeof plenumRows)[number]) =>
+    sheet.geometry?.ports.length ?? sheet.result.branches.length;
+  /** Copertina dedicata: la macchina e i due lati, non il progetto intero. */
+  const drawPlenumsCover = () => {
+    coverPage = doc.addPage([width, height]);
+    page = coverPage;
+    page.drawRectangle({
+      x: 0,
+      y: height - 26,
+      width,
+      height: 26,
+      color: band,
+    });
+    tracked("STAIANO HVAC", 56, height - 17, 6.8, bold, bandText, 1.5);
+    const right = "PLENUM MANDATA E RIPRESA";
+    tracked(
+      right,
+      width - 56 - trackedWidth(right, 6.8, bold, 1.5),
+      height - 17,
+      6.8,
+      bold,
+      navText,
+      1.5,
+    );
+    if (options.logoSvg)
+      drawBrandLogo(page, options.logoSvg, 56, height - 62, 112);
+    let cy = height - 238;
+    let titleSize = 29;
+    while (
+      titleSize > 14 &&
+      wrap(p.name, width - 112, titleSize, bold).length * titleSize * 1.2 > 120
+    )
+      titleSize--;
+    for (const line of wrap(p.name, width - 112, titleSize, bold)) {
+      txt(line, 56, cy, titleSize, bold, navy);
+      cy -= titleSize * 1.2;
+    }
+    cy -= 2;
+    for (const line of wrap(
+      "Plenum di mandata e ripresa per macchine canalizzate e ventilconvettori canalizzabili",
+      width - 112,
+      9.5,
+    )) {
+      txt(line, 56, cy, 9.5, font, muted);
+      cy -= 14;
+    }
+    cy -= 8;
+    page.drawLine({
+      start: { x: 56, y: cy },
+      end: { x: width - 56, y: cy },
+      color: lineStrong,
+      thickness: 0.8,
+    });
+    const updated = new Date(p.updatedAt),
+      machineCount = new Set(plenumRows.map((sheet) => sheet.systemId)).size,
+      supplyCount = plenumRows.filter((sheet) => sheet.use === "supply").length,
+      returnCount = plenumRows.filter((sheet) => sheet.use === "return").length,
+      branchCount = plenumRows.reduce(
+        (sum, sheet) => sum + plenumPortCount(sheet),
+        0,
+      ),
+      meta: [string, string, string, string][] = [
+        [
+          "ELABORATO IL",
+          date.toLocaleDateString("it-IT"),
+          "MACCHINE CANALIZZATE",
+          String(machineCount),
+        ],
+        [
+          "PROGETTO AGGIORNATO",
+          updated.toLocaleString("it-IT", {
+            dateStyle: "short",
+            timeStyle: "short",
+          }),
+          "STACCHI TOTALI",
+          String(branchCount),
+        ],
+        [
+          "CODICE PROGETTO",
+          p.code,
+          "PLENUM",
+          `${supplyCount} mandata · ${returnCount} ripresa`,
+        ],
+        ["SCHEMA PROGETTO", String(p.schemaVersion), "PAGINE", ""],
+      ],
+      metaTop = cy - 30;
+    meta.forEach(([leftLabel, leftValue, rightLabel, rightValue], index) => {
+      const rowY = metaTop - index * 42;
+      tracked(leftLabel, 56, rowY, 6.6, bold, faint, 1);
+      txt(leftValue, 56, rowY - 14, 9.5, font, ink);
+      tracked(rightLabel, 306, rowY, 6.6, bold, faint, 1);
+      if (rightValue) txt(rightValue, 306, rowY - 14, 9.5, font, ink);
+    });
+    coverPagesY = metaTop - 3 * 42 - 14;
+    const noteTop = metaTop - 3 * 42 - 54;
+    tracked("CONTENUTO", 56, noteTop, 6.4, bold, faint, 0.8);
+    [
+      "Per ogni macchina: identificazione di marca e modello, vista d'insieme con i due plenum",
+      "e dettaglio degli stacchi con facce, diametri, collari, portate e quote.",
+      "Esclusi i plenum collegati alle bocchette, i canali e la distinta materiali.",
+    ].forEach((line, index) =>
+      txt(line, 56, noteTop - 16 - index * 12, 8.5, font, muted),
+    );
+    page.drawRectangle({
+      x: 56,
+      y: 54,
+      width: width - 112,
+      height: 54,
+      color: paper2,
+    });
+    page.drawLine({
+      start: { x: 56, y: 108 },
+      end: { x: width - 56, y: 108 },
+      color: navy,
+      thickness: 1.4,
+    });
+    tracked("NOTA", 72, 94, 5.8, bold, faint, 0.8);
+    [
+      "Quote di fabbricazione preliminari. Spessore lamiera, isolamento, flangia e accessori",
+      "non sono dichiarati dal catalogo: verificarli prima della produzione.",
+    ].forEach((line, index) => txt(line, 72, 80 - index * 12, 8, font, ink));
+    page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
+    tracked(
+      "GENERATO DAL CONFIGURATORE STAIANO HVAC",
+      56,
+      12,
+      6.4,
+      bold,
+      navText,
+      1.2,
+    );
+  };
+  /** Documento di fabbricazione: solo plenum macchina, lati distinti e stacchi. */
+  const drawPlenums = () => {
+    newPage("Plenum delle macchine canalizzate");
+    paragraph(
+      "Scheda di fabbricazione dei soli plenum montati davanti alla macchina. Il lato di mandata e il lato di ripresa restano distinti per corpo, stacchi e quote; i plenum collegati alle bocchette non sono compresi.",
+      9,
+      muted,
+    );
+    if (!plenumRows.length) {
+      notice(
+        "Nessuna macchina canalizzata",
+        "Il progetto non contiene macchine canalizzate o ventilconvettori canalizzabili con un plenum da fabbricare.",
+        "info",
+      );
+      return;
+    }
+    table(
+      [
+        "Macchina di riferimento",
+        "Lato",
+        "Corpo L × H × P mm",
+        "Stacchi",
+        "Quota m",
+      ],
+      plenumRows.map((sheet) => [
+        `${data.codes.get(sheet.systemId) ?? ""} · ${sheet.manufacturer} ${sheet.machineModel}`,
+        sheet.use === "supply" ? "Mandata" : "Ripresa",
+        sheet.body
+          ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)}`
+          : "n.d.",
+        String(plenumPortCount(sheet)),
+        sheet.elevationM === null ? "n.d." : n(sheet.elevationM),
+      ]),
+      [0.32, 0.12, 0.26, 0.13, 0.17],
+    );
+    const bySystem = new Map<string, typeof plenumRows>();
+    for (const sheet of plenumRows) {
+      const group = bySystem.get(sheet.systemId);
+      if (group) group.push(sheet);
+      else bySystem.set(sheet.systemId, [sheet]);
+    }
+    for (const [systemId, group] of bySystem) {
+      const first = group[0],
+        code = data.codes.get(systemId) ?? "",
+        machineName = `${first.manufacturer} ${first.machineModel}`,
+        uses = group.map((sheet) => sheet.use);
+      newPage(`Macchina di riferimento · ${code} ${machineName}`);
+      paragraph(
+        `Macchina di riferimento: ${machineName}, codice ${code}${first.machineKind === "fanCoil" ? "; ventilconvettore canalizzabile" : ""}. Plenum da fabbricare: ${group.map((sheet) => (sheet.use === "supply" ? "mandata" : "ripresa")).join(" e ")}.`,
+        10,
+      );
+      table(
+        ["Plenum / lato", "Corpo L × H × P mm", "Stacchi", "Quota m"],
+        group.map((sheet) => [
+          `${sheet.use === "supply" ? "Mandata" : "Ripresa"}${plenumModel(sheet.model) ? ` · ${plenumModel(sheet.model)}` : ""}`,
+          sheet.body
+            ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)}`
+            : "n.d.",
+          String(plenumPortCount(sheet)),
+          sheet.elevationM === null ? "n.d." : n(sheet.elevationM),
+        ]),
+        [0.34, 0.34, 0.14, 0.18],
+      );
+      const assembly = machineAssemblyDrawing(p, systemId, "isometric", uses);
+      if (assembly) {
+        ensure(330);
+        heading("Vista d'insieme · macchina e plenum");
+        drawTechnical(assembly, 285, machineName);
+        paragraph(
+          group.length > 1
+            ? "Vista esplosa: i due corpi sono arretrati di 120 mm per leggere l'ordine di montaggio (distacco grafico, non quota). M = stacchi di mandata, R = stacchi di ripresa. Corpi e transizioni quotati sui raccordi macchina documentati."
+            : `Vista esplosa: il corpo è arretrato di 120 mm per leggere l'ordine di montaggio (distacco grafico, non quota). ${group[0].use === "supply" ? "M = stacchi di mandata" : "R = stacchi di ripresa"}. Corpo e transizione quotati sul raccordo macchina documentato.`,
+          8,
+          muted,
+        );
+      } else
+        paragraph(
+          "Vista d'insieme non disponibile: mancano ingombro macchina o attacchi quotati.",
+          9,
+          muted,
+        );
+      for (const sheet of group) {
+        const isSupply = sheet.use === "supply",
+          label = isSupply ? "MANDATA" : "RIPRESA",
+          geometry = sheet.geometry,
+          inlet = geometry?.inlet ?? null,
+          lateral =
+            geometry?.ports.some(
+              (port) => port.face === "left" || port.face === "right",
+            ) ?? false;
+        newPage(
+          `Plenum di ${isSupply ? "mandata" : "ripresa"} · ${code} ${machineName}`,
+        );
+        paragraph(
+          `Macchina di riferimento: ${machineName}, codice ${code}. Plenum di ${isSupply ? "mandata" : "ripresa"}${plenumModel(sheet.model) ? `, modello ${plenumModel(sheet.model)}` : ""}; ${plenumPortCount(sheet)} stacchi${sheet.elevationM === null ? "" : `; quota ${n(sheet.elevationM)} m`}. Mandata ${n(sheet.result.supplyAirflowM3h)} m³/h, ripresa ${n(sheet.result.returnAirflowM3h)} m³/h, macchina ${sheet.result.machineAirflowM3h === null ? "da verificare" : `${n(sheet.result.machineAirflowM3h)} m³/h`}.${sheet.placed ? "" : " Corpo proposto dal calcolo: confermare posizione e misure prima della fabbricazione."}`,
+          10,
+        );
+        table(
+          ["Dato di fabbricazione", "Valore"],
+          [
+            [
+              "Corpo / transizione / collari",
+              sheet.body
+                ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)} mm${geometry ? `; transizione ${geometry.transitionDepthMm === null ? "n.d." : n(Math.max(0, geometry.transitionDepthMm), 0)}, corpo ${geometry.boxDepthMm === null ? "n.d." : n(geometry.boxDepthMm, 0)}, collari ${n(geometry.settings.collarLengthMm, 0)} mm` : ""}`
+                : "non disponibile",
+            ],
+            [
+              "Raccordo / luce interna",
+              inlet
+                ? `${n(inlet.connectionWidthMm, 0)} × ${n(inlet.connectionHeightMm, 0)} mm (${inlet.dimensionBasis === "flangeMountingSpan" ? "interasse montaggio flangia" : "apertura canale"}); luce interna ${inlet.clearOpeningWidthMm != null && inlet.clearOpeningHeightMm != null ? `${n(inlet.clearOpeningWidthMm, 0)} × ${n(inlet.clearOpeningHeightMm, 0)} mm` : "non pubblicata: da verificare"}`
+                : "non dichiarato",
+            ],
+            [
+              "Quota / orientamento / stato",
+              `${sheet.elevationM === null ? "n.d." : `${n(sheet.elevationM)} m`} / ${n(sheet.rotationDeg, 0)}°; ${sheet.result.status === "ready" ? "dati completi" : "configurazione da completare"}`,
+            ],
+          ],
+          [0.34, 0.66],
+        );
+        if (inlet)
+          paragraph(
+            `${inlet.drawingReference}. ${inlet.conditions}${inlet.sourceMetadata ? ` Fonte: ${inlet.sourceMetadata.sourceUrl}; pagina ${inlet.sourceMetadata.page ?? "n.d."}.` : ""}`,
+            8,
+            muted,
+          );
+        const front = plenumTechnicalDrawing(p, systemId, "front", {
+          use: sheet.use,
+          label: `PLENUM ${label}`,
+        });
+        if (front) {
+          ensure(260);
+          heading(
+            `Vista frontale · plenum di ${isSupply ? "mandata" : "ripresa"}`,
+          );
+          drawTechnical(front, 160, machineName);
+          paragraph(
+            `${front.portCount} stacchi disegnati con la numerazione della tabella. Numeri e facce corrispondono al corpo salvato; diametri non pubblicati restano da verificare.${lateral ? " Gli stacchi laterali si leggono nella vista dall'alto." : ""}`,
+            8,
+            muted,
+          );
+        } else
+          paragraph(
+            "Vista frontale non disponibile: mancano corpo, raccordo macchina o stacchi quotati.",
+            9,
+            muted,
+          );
+        if (lateral) {
+          const fromAbove = plenumTechnicalDrawing(p, systemId, "top", {
+            use: sheet.use,
+            label: `PLENUM ${label}`,
+          });
+          if (fromAbove) {
+            ensure(220);
+            heading("Vista dall'alto · stacchi laterali");
+            drawTechnical(fromAbove, 170, machineName);
+            paragraph(
+              "Vista dall'alto per gli stacchi sulle facce laterali: nella proiezione frontale escono di taglio.",
+              8,
+              muted,
+            );
+          }
+        }
+        const ports = geometry?.ports ?? [];
+        if (ports.length) {
+          table(
+            [
+              "Stacco / faccia",
+              "Ambiente / bocchette",
+              "Ø nominale / collare mm",
+              "Portata m³/h",
+              "Velocità / esito",
+            ],
+            ports.map((port) => {
+              const branch = port.branch,
+                velocity =
+                  branch.velocityMs ??
+                  (branch.airflowM3h > 0
+                    ? branch.airflowM3h /
+                      3600 /
+                      ((Math.PI * (port.diameterMm / 1000) ** 2) / 4)
+                    : null),
+                face =
+                  port.face === "right"
+                    ? "lato dx"
+                    : port.face === "left"
+                      ? "lato sx"
+                      : port.face === "front"
+                        ? "fronte"
+                        : (port.face ?? "n.d.");
+              return [
+                `${port.number} · ${face}`,
+                branch.terminalIds.length
+                  ? `${branch.roomName || "Ambiente"}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}; ${branch.terminalModels.join(" / ")}`
+                  : "Stacco da assegnare: nessuna bocchetta collegata",
+                `${n(port.diameterMm, 0)} / ${n(port.collarLengthMm, 0)}`,
+                branch.airflowM3h > 0 ? n(branch.airflowM3h) : "—",
+                velocity === null
+                  ? "-"
+                  : `${n(velocity)} m/s; ${velocity > sheet.result.settings.maxBranchVelocityMs ? "oltre criterio" : "entro criterio"}`,
+              ];
+            }),
+            [0.16, 0.38, 0.18, 0.12, 0.16],
+          );
+        } else if (sheet.result.branches.length) {
+          table(
+            [
+              "Stacco",
+              "Ambiente / bocchette",
+              "Ø nominale mm",
+              "Portata m³/h",
+              "Velocità / esito",
+            ],
+            sheet.result.branches.map((branch, index) => [
+              String(index + 1),
+              `${branch.roomName}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}; ${branch.terminalModels.join(" / ")}`,
+              branch.diameterMm === null
+                ? "da verificare"
+                : n(branch.diameterMm, 0),
+              n(branch.airflowM3h),
+              branch.velocityMs === null
+                ? "-"
+                : `${n(branch.velocityMs)} m/s; ${branch.velocityMs > sheet.result.settings.maxBranchVelocityMs ? "oltre criterio" : "entro criterio"}`,
+            ]),
+            [0.16, 0.42, 0.18, 0.12, 0.12],
+          );
+        } else
+          paragraph(
+            "Nessuno stacco calcolato per questo lato: il corpo si quota sul solo raccordo macchina.",
+            9,
+            muted,
+          );
+        if (sheet.result.issues.length)
+          paragraph(
+            sheet.result.issues.map((issue) => issue.message).join(" "),
+            8.5,
+            muted,
+          );
+      }
+    }
+  };
+  /** Footer, numeri di pagina e salvataggio: comuni a dossier e plenum. */
+  const finishDocument = () => {
+    const pages = doc.getPages();
+    pages.forEach((v, i) => {
+      if (v === coverPage) return;
+      page = v;
+      const { width: pw } = v.getSize(),
+        edge = pw > 700 ? 56 : 46;
+      v.drawLine({
+        start: { x: edge, y: 44 },
+        end: { x: pw - edge, y: 44 },
+        color: line,
+        thickness: 0.6,
+      });
+      const center = `${variantLabel} · ${date.toLocaleDateString("it-IT")}`;
+      const projectWidth =
+        (pw - font.widthOfTextAtSize(safe(center), 7)) / 2 - edge - 14;
+      let projectName = safe(p.name);
+      if (font.widthOfTextAtSize(projectName, 7) > projectWidth) {
+        while (
+          projectName &&
+          font.widthOfTextAtSize(projectName + "...", 7) > projectWidth
+        )
+          projectName = projectName.slice(0, -1);
+        projectName += "...";
+      }
+      txt(projectName, edge, 28, 7, font, muted);
+      const label = `${i + 1} / ${pages.length}`;
+      txt(
+        label,
+        pw - edge - bold.widthOfTextAtSize(label, 7),
+        28,
+        7,
+        bold,
+        navy,
+      );
+      txt(
+        center,
+        (pw - font.widthOfTextAtSize(center, 7)) / 2,
+        28,
+        7,
+        font,
+        faint,
+      );
+    });
+    if (coverPage) {
+      page = coverPage;
+      txt(String(pages.length), 306, coverPagesY, 9.5, bold, navy);
+      const count = `${pages.length} pagine`;
+      txt(
+        count,
+        width - 56 - bold.widthOfTextAtSize(count, 6.4),
+        12,
+        6.4,
+        bold,
+        navText,
+      );
+    }
+    return doc.save();
+  };
+  if (isPlenums) {
+    drawPlenumsCover();
+    drawPlenums();
+    return finishDocument();
+  }
   drawCover();
   newPage("Sintesi del progetto");
   const count = (value: number, one: string, many: string) =>
@@ -2518,7 +2972,10 @@ export async function renderDossierPdf(
               x: margin + machineWidth + 8,
               y: graphTop - barHeight / 2,
             },
-            end: { x: margin + machineWidth + 28, y: graphTop - barHeight / 2 },
+            end: {
+              x: margin + machineWidth + 28,
+              y: graphTop - barHeight / 2,
+            },
             color: cyan,
             thickness: 1.5,
           });
@@ -2819,54 +3276,5 @@ export async function renderDossierPdf(
         muted,
       );
   }
-  const pages = doc.getPages();
-  pages.forEach((v, i) => {
-    if (v === coverPage) return;
-    page = v;
-    const { width: pw } = v.getSize(),
-      edge = pw > 700 ? 56 : 46;
-    v.drawLine({
-      start: { x: edge, y: 44 },
-      end: { x: pw - edge, y: 44 },
-      color: line,
-      thickness: 0.6,
-    });
-    const center = `${variantLabel} · ${date.toLocaleDateString("it-IT")}`;
-    const projectWidth =
-      (pw - font.widthOfTextAtSize(safe(center), 7)) / 2 - edge - 14;
-    let projectName = safe(p.name);
-    if (font.widthOfTextAtSize(projectName, 7) > projectWidth) {
-      while (
-        projectName &&
-        font.widthOfTextAtSize(projectName + "...", 7) > projectWidth
-      )
-        projectName = projectName.slice(0, -1);
-      projectName += "...";
-    }
-    txt(projectName, edge, 28, 7, font, muted);
-    const label = `${i + 1} / ${pages.length}`;
-    txt(label, pw - edge - bold.widthOfTextAtSize(label, 7), 28, 7, bold, navy);
-    txt(
-      center,
-      (pw - font.widthOfTextAtSize(center, 7)) / 2,
-      28,
-      7,
-      font,
-      faint,
-    );
-  });
-  if (coverPage) {
-    page = coverPage;
-    txt(String(pages.length), 306, coverPagesY, 9.5, bold, navy);
-    const count = `${pages.length} pagine`;
-    txt(
-      count,
-      width - 56 - bold.widthOfTextAtSize(count, 6.4),
-      12,
-      6.4,
-      bold,
-      navText,
-    );
-  }
-  return doc.save();
+  return finishDocument();
 }

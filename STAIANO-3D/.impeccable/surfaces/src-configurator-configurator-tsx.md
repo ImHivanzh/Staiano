@@ -136,3 +136,9 @@ Il pavimento della vista non mostra più l'ombra di macchine, plenum e flessibil
 «Salva immagine» compone il PNG in una cornice di carta (`photo-brand.ts`): passe-partout pari su tre lati, filetto attorno alla fotografia, fascia con logo, STAIANO / POINT a sinistra e telefono 351 805 1095, expo@staianopoint.com, Via Scafati 311 · Sant'Antonio Abate (NA) a destra. Il nome del file resta `staiano-render-*.png`; se la composizione fallisce scarica il PNG del canvas.
 
 Verifiche: `tsc --noEmit` pulito; unitari `path-scene` (flag ombra e pavimento, ripristino) e `photo-brand` (proporzioni, recapiti); F4 completo sul progetto reale in 1,7 minuti con export a 1684×1050. Evidenze: `tmp/preview/f4-branded.png`, `f4-floor-crop.png`, `f4-footer-zoom.png`.
+
+
+Nel render F4 il pulsante Salva immagine resta disabilitato finche il denoise non ha prodotto il frame definitivo; l'HUD dichiara denoise OIDN oppure denoise bilaterale, cosi il metodo non e ambiguo. La sezione usata nel render alza i muri tagliati a 1,5 m (0,74 m nella vista normale): le pareti si leggono senza chiudere gli ambienti. Evidenze: tmp/preview/f4/photo-walls.png, test tests/photo-still.spec.ts.
+
+
+Bocchette di ripresa: la misura consigliata resta quella dell'ambiente, bilanciata con la mandata; accanto il pannello dichiara la ripresa della macchina (installata/richiesta) e, quando la macchina serve piu ambienti, avvisa che la somma delle riprese degli ambienti copre la macchina. Un test su tutte le famiglie di ripresa verifica che la misura consigliata al rumore mostrato copra sempre la portata richiesta.

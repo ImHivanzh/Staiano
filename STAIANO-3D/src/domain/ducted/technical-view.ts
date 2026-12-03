@@ -1,8 +1,12 @@
 import type { Project } from "@/schemas/project";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
-import { calculateSupplyPlenum } from "./plenum";
-import { placedPlenumGeometry } from "./placement";
-import { portAxis, portMouthMm } from "./machine-plenum";
+import { calculatePlenum, calculateSupplyPlenum } from "./plenum";
+import { machinePlenum, placedPlenumGeometry } from "./placement";
+import {
+  portAxis,
+  portMouthMm,
+  type MachinePlenumGeometry,
+} from "./machine-plenum";
 import { ductedMachineElevationM } from "./machine";
 
 type Vertex = [number, number, number];
@@ -14,27 +18,9 @@ export type TechnicalDrawing = {
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   portCount: number;
 };
+export type PlenumSide = "supply" | "return";
 
-/** Orthographic projection of the actual dimensioned 3D assembly, printable vectors. */
-export function plenumTechnicalDrawing(
-  project: Project,
-  systemId: string,
-  view: "isometric" | "top" | "front" = "isometric",
-): TechnicalDrawing | null {
-  const result = calculateSupplyPlenum(project, systemId);
-  const plenum = project.plenums.find(
-    (pl) => pl.systemId === systemId && pl.use === "supply",
-  );
-  const geometry = plenum
-    ? placedPlenumGeometry(project, plenum)
-    : result.machineGeometry;
-  if (
-    !geometry?.bodyWidthMm ||
-    !geometry.bodyHeightMm ||
-    !geometry.totalDepthMm ||
-    !geometry.inlet
-  )
-    return null;
+function createBuilder(view: "isometric" | "top" | "front") {
   const projectVertex = (p: Vertex): XY =>
     view === "front"
       ? [p[0], p[1]]
@@ -44,6 +30,9 @@ export function plenumTechnicalDrawing(
   const polygons: TechnicalDrawing["polygons"] = [],
     lines: XY[][] = [],
     labels: TechnicalDrawing["labels"] = [];
+  let ports = 0;
+  // Etichette condivise fra i corpi: la vista d'insieme non deve sovrapporre M/R.
+  const taken: XY[] = [];
   const polygon = (vertices: Vertex[], color: string) =>
     polygons.push({ points: vertices.map(projectVertex), color });
   const box = (
@@ -79,35 +68,194 @@ export function plenumTechnicalDrawing(
         color,
       );
   };
-  const system = project.hvacSystems.find((s) => s.id === systemId)!;
-  const machine = system.indoorUnits[0];
+  const addPlenum = (
+    geometry: MachinePlenumGeometry,
+    origin: Vertex,
+    rotation: number,
+    options: { label?: string; portPrefix?: string } = {},
+  ) => {
+    const place = (p: Vertex): Vertex => {
+      const x = p[0] * Math.cos(rotation) - p[2] * Math.sin(rotation),
+        z = p[0] * Math.sin(rotation) + p[2] * Math.cos(rotation);
+      return [origin[0] + x, origin[1] + p[1], origin[2] + z];
+    };
+    const w = geometry.bodyWidthMm!,
+      h = geometry.bodyHeightMm!,
+      transition = geometry.transitionDepthMm ?? 0,
+      depth = geometry.boxDepthMm ?? 0;
+    const inletW = geometry.inlet!.connectionWidthMm,
+      inletH = geometry.inlet!.connectionHeightMm;
+    if (transition > 0) {
+      polygon(
+        [
+          [-inletW / 2, inletH / 2, 0],
+          [inletW / 2, inletH / 2, 0],
+          [w / 2, h / 2, transition],
+          [-w / 2, h / 2, transition],
+        ].map((point) => place(point as Vertex)),
+        "#bfced5",
+      );
+      polygon(
+        [
+          [inletW / 2, -inletH / 2, 0],
+          [inletW / 2, inletH / 2, 0],
+          [w / 2, h / 2, transition],
+          [w / 2, -h / 2, transition],
+        ].map((point) => place(point as Vertex)),
+        "#a6bdc9",
+      );
+    }
+    box(w, h, depth, place([0, 0, transition + depth / 2]), rotation);
+    labels.push({
+      point: projectVertex(place([0, h / 2 + 60, transition + depth / 2])),
+      text: options.label ?? "PLENUM",
+    });
+    const portRows = [
+      ...new Set(geometry.ports.map((port) => port.centerMm[1])),
+    ].sort((a, b) => b - a);
+    // Numeri sovrapposti non si leggono: la vista frontale schiaccia la profondità
+    // e stacchi a quota uguale ma a profondità diverse finiscono sullo stesso punto.
+    const freePoint = (point: XY): XY => {
+      let candidate: XY = [point[0], point[1]];
+      for (let guard = 0; guard < 24; guard++) {
+        const clash = taken.some(
+          (other) =>
+            Math.hypot(other[0] - candidate[0], other[1] - candidate[1]) < 26,
+        );
+        if (!clash) break;
+        candidate = [candidate[0], candidate[1] - 45];
+      }
+      taken.push(candidate);
+      return candidate;
+    };
+    for (const port of geometry.ports) {
+      const y = port.centerMm[1];
+      const axis = portAxis(port),
+        mouthLocal = portMouthMm(port);
+      // Ring in the face plane, offset `along` the collar axis.
+      const ring = (along: number) =>
+        Array.from({ length: 33 }, (_, i): Vertex => {
+          const u = (Math.cos((i * Math.PI) / 16) * port.diameterMm) / 2,
+            v = (Math.sin((i * Math.PI) / 16) * port.diameterMm) / 2;
+          return place([
+            port.centerMm[0] + axis[0] * along + (axis[0] ? 0 : u),
+            y + v,
+            port.centerMm[2] + axis[2] * along + (axis[0] ? u : 0),
+          ]);
+        });
+      const back = ring(0),
+        front = ring(port.collarLengthMm);
+      const mouth = place(mouthLocal);
+      for (let i = 0; i < 32; i += 4)
+        polygon([back[i], back[i + 4], front[i + 4], front[i]], "#dce8ec");
+      polygon(front, "#eef5f7");
+      lines.push(back.map(projectVertex), front.map(projectVertex));
+      const outlet = projectVertex(mouth);
+      // Top projection collapses vertical rows: separate their numbered callouts.
+      const callout: XY =
+        view === "top"
+          ? [outlet[0], outlet[1] - 55 - portRows.indexOf(y) * 45]
+          : projectVertex(
+              place([
+                mouthLocal[0] + axis[0] * 5,
+                mouthLocal[1],
+                mouthLocal[2] + axis[2] * 5,
+              ]),
+            );
+      const labelPoint = freePoint(callout);
+      if (view === "top") lines.push([outlet, labelPoint]);
+      labels.push({
+        point: labelPoint,
+        text: `${options.portPrefix ?? ""}${port.number}`,
+      });
+    }
+    ports += geometry.ports.length;
+  };
+  const finish = (): TechnicalDrawing => {
+    const points = [
+      ...polygons.flatMap((p) => p.points),
+      ...lines.flat(),
+      ...labels.map((l) => l.point),
+    ];
+    return {
+      polygons,
+      lines,
+      labels,
+      portCount: ports,
+      bounds: {
+        minX: Math.min(...points.map((p) => p[0])) - 60,
+        maxX: Math.max(...points.map((p) => p[0])) + 60,
+        minY: Math.min(...points.map((p) => p[1])) - 60,
+        maxY: Math.max(...points.map((p) => p[1])) + 60,
+      },
+    };
+  };
+  return { projectVertex, polygon, box, addPlenum, labels, finish };
+}
+
+/** Orthographic projection of the actual dimensioned 3D assembly, printable vectors. */
+export function plenumTechnicalDrawing(
+  project: Project,
+  systemId: string,
+  view: "isometric" | "top" | "front" = "isometric",
+  options: { use?: PlenumSide; label?: string } = {},
+): TechnicalDrawing | null {
+  const use = options.use ?? "supply";
+  const result =
+    use === "supply"
+      ? calculateSupplyPlenum(project, systemId)
+      : calculatePlenum(project, systemId, "return");
+  const system = project.hvacSystems.find((s) => s.id === systemId);
+  const saved = project.plenums.find(
+    (pl) =>
+      pl.systemId === systemId &&
+      pl.use === use &&
+      (pl.attachmentId == null ||
+        system?.indoorUnits.some((unit) => unit.id === pl.attachmentId)),
+  );
+  const geometry = saved
+    ? placedPlenumGeometry(project, saved)
+    : result.machineGeometry;
+  if (
+    !geometry?.bodyWidthMm ||
+    !geometry.bodyHeightMm ||
+    !geometry.totalDepthMm ||
+    !geometry.inlet
+  )
+    return null;
+  const builder = createBuilder(view);
+  const machine = system?.indoorUnits[0];
   const dims =
-    system.genericMachine ??
-    hvacProductAtVersion(system.productId, system.catalogVersion);
+    system?.genericMachine ??
+    (system
+      ? hvacProductAtVersion(system.productId, system.catalogVersion)
+      : null);
   if (view !== "front" && dims?.widthMm && dims.heightMm && dims.depthMm) {
     let center: Vertex = [0, 0, -dims.depthMm / 2];
-    if (plenum && machine) {
-      const x = (machine.position.x - plenum.position.x) * 1000,
-        z = (machine.position.y - plenum.position.y) * 1000;
-      const elevation = ductedMachineElevationM(project, system, machine);
+    const anchor =
+      saved ?? (system ? machinePlenum(project, systemId, use) : null);
+    if (anchor && machine) {
+      const x = (machine.position.x - anchor.position.x) * 1000,
+        z = (machine.position.y - anchor.position.y) * 1000;
+      const elevation = ductedMachineElevationM(project, system!, machine);
       center = [
-        x * Math.cos(plenum.rotation) + z * Math.sin(plenum.rotation),
-        (elevation - (plenum.elevationM ?? 2)) * 1000,
-        -x * Math.sin(plenum.rotation) +
-          z * Math.cos(plenum.rotation) +
-          plenum.depthMm / 2,
+        x * Math.cos(anchor.rotation) + z * Math.sin(anchor.rotation),
+        (elevation - (anchor.elevationM ?? elevation)) * 1000,
+        -x * Math.sin(anchor.rotation) +
+          z * Math.cos(anchor.rotation) +
+          anchor.depthMm / 2,
       ];
     }
-    box(
+    builder.box(
       dims.widthMm,
       dims.heightMm,
       dims.depthMm,
       center,
-      machine && plenum ? machine.rotation - plenum.rotation : 0,
+      anchor && machine ? machine.rotation - anchor.rotation : 0,
       "#dbe3e6",
     );
-    labels.push({
-      point: projectVertex([
+    builder.labels.push({
+      point: builder.projectVertex([
         center[0],
         center[1] + dims.heightMm / 2 + 60,
         center[2],
@@ -115,106 +263,85 @@ export function plenumTechnicalDrawing(
       text: "MACCHINA",
     });
   }
-  const w = geometry.bodyWidthMm,
-    h = geometry.bodyHeightMm,
-    transition = geometry.transitionDepthMm ?? 0,
-    depth = geometry.boxDepthMm ?? 0;
-  const inletW = geometry.inlet.connectionWidthMm,
-    inletH = geometry.inlet.connectionHeightMm;
-  if (transition > 0) {
-    polygon(
-      [
-        [-inletW / 2, inletH / 2, 0],
-        [inletW / 2, inletH / 2, 0],
-        [w / 2, h / 2, transition],
-        [-w / 2, h / 2, transition],
-      ],
-      "#bfced5",
-    );
-    polygon(
-      [
-        [inletW / 2, -inletH / 2, 0],
-        [inletW / 2, inletH / 2, 0],
-        [w / 2, h / 2, transition],
-        [w / 2, -h / 2, transition],
-      ],
-      "#a6bdc9",
-    );
-  }
-  box(w, h, depth, [0, 0, transition + depth / 2]);
-  labels.push({
-    point: projectVertex([0, h / 2 + 60, transition + depth / 2]),
-    text: "PLENUM",
+  builder.addPlenum(geometry, [0, 0, 0], 0, {
+    label:
+      options.label ?? (use === "return" ? "PLENUM RIPRESA" : "PLENUM MANDATA"),
   });
-  const portRows = [
-    ...new Set(geometry.ports.map((port) => port.centerMm[1])),
-  ].sort((a, b) => b - a);
-  // Numeri sovrapposti non si leggono: la vista frontale schiaccia la profondità
-  // e stacchi a quota uguale ma a profondità diverse finiscono sullo stesso punto.
-  const taken: XY[] = [];
-  const freePoint = (point: XY): XY => {
-    let candidate: XY = [point[0], point[1]];
-    for (let guard = 0; guard < 24; guard++) {
-      const clash = taken.some(
-        (other) =>
-          Math.hypot(other[0] - candidate[0], other[1] - candidate[1]) < 26,
-      );
-      if (!clash) break;
-      candidate = [candidate[0], candidate[1] - 45];
-    }
-    taken.push(candidate);
-    return candidate;
-  };
-  for (const port of geometry.ports) {
-    const y = port.centerMm[1];
-    const axis = portAxis(port);
-    // Ring in the face plane, offset `along` the collar axis.
-    const ring = (along: number) =>
-      Array.from({ length: 33 }, (_, i): Vertex => {
-        const u = (Math.cos((i * Math.PI) / 16) * port.diameterMm) / 2,
-          v = (Math.sin((i * Math.PI) / 16) * port.diameterMm) / 2;
-        return [
-          port.centerMm[0] + axis[0] * along + (axis[0] ? 0 : u),
-          y + v,
-          port.centerMm[2] + axis[2] * along + (axis[0] ? u : 0),
-        ];
-      });
-    const back = ring(0),
-      front = ring(port.collarLengthMm);
-    const mouth = portMouthMm(port);
-    for (let i = 0; i < 32; i += 4)
-      polygon([back[i], back[i + 4], front[i + 4], front[i]], "#dce8ec");
-    polygon(front, "#eef5f7");
-    lines.push(back.map(projectVertex), front.map(projectVertex));
-    const outlet = projectVertex(mouth);
-    // Top projection collapses vertical rows: separate their numbered callouts.
-    const callout: XY =
-      view === "top"
-        ? [outlet[0], outlet[1] - 55 - portRows.indexOf(y) * 45]
-        : projectVertex([
-            mouth[0] + axis[0] * 5,
-            mouth[1],
-            mouth[2] + axis[2] * 5,
-          ]);
-    const labelPoint = freePoint(callout);
-    if (view === "top") lines.push([outlet, labelPoint]);
-    labels.push({ point: labelPoint, text: String(port.number) });
-  }
-  const points = [
-    ...polygons.flatMap((p) => p.points),
-    ...lines.flat(),
-    ...labels.map((l) => l.point),
-  ];
-  return {
-    polygons,
-    lines,
-    labels,
-    portCount: geometry.ports.length,
-    bounds: {
-      minX: Math.min(...points.map((p) => p[0])) - 60,
-      maxX: Math.max(...points.map((p) => p[0])) + 60,
-      minY: Math.min(...points.map((p) => p[1])) - 60,
-      maxY: Math.max(...points.map((p) => p[1])) + 60,
-    },
-  };
+  return builder.finish();
+}
+
+/**
+ * Vista d'insieme della macchina con i plenum di mandata e ripresa montati ai
+ * due lati: serve a chi fabbrica i corpi su misura, non al dossier cliente.
+ */
+export function machineAssemblyDrawing(
+  project: Project,
+  systemId: string,
+  view: "isometric" | "top" = "isometric",
+  uses: readonly PlenumSide[] = ["supply", "return"],
+): TechnicalDrawing | null {
+  const system = project.hvacSystems.find(
+    (candidate) => candidate.id === systemId && candidate.type === "ducted",
+  );
+  const machine = system?.indoorUnits[0];
+  const dims =
+    system?.genericMachine ??
+    (system
+      ? hvacProductAtVersion(system.productId, system.catalogVersion)
+      : null);
+  if (!system || !machine || !dims?.widthMm || !dims.heightMm || !dims.depthMm)
+    return null;
+  const builder = createBuilder(view);
+  const halfDepth = dims.depthMm / 2;
+  // Vista esplosa: un distacco leggibile separa i corpi dalla macchina, che
+  // altrimenti resta nascosta dietro plenum della stessa larghezza.
+  const explodeMm = 120;
+  const parts = uses.flatMap((use) => {
+    const result = calculatePlenum(project, systemId, use);
+    const saved = project.plenums.find(
+      (pl) =>
+        pl.systemId === systemId &&
+        pl.use === use &&
+        (pl.attachmentId == null ||
+          system.indoorUnits.some((unit) => unit.id === pl.attachmentId)),
+    );
+    const geometry = saved
+      ? placedPlenumGeometry(project, saved)
+      : result.machineGeometry;
+    return geometry?.bodyWidthMm &&
+      geometry.bodyHeightMm &&
+      geometry.totalDepthMm &&
+      geometry.inlet
+      ? [{ use, geometry }]
+      : [];
+  });
+  const addPlenum = ({ use, geometry }: (typeof parts)[number]) =>
+    builder.addPlenum(
+      geometry,
+      [0, 0, (use === "supply" ? 1 : -1) * (halfDepth + explodeMm)],
+      use === "supply" ? 0 : Math.PI,
+      {
+        label: use === "supply" ? "PLENUM MANDATA" : "PLENUM RIPRESA",
+        portPrefix: use === "supply" ? "M" : "R",
+      },
+    );
+  // Dal fondo verso la camera: ripresa, macchina, mandata. Il painter's
+  // algorithm non ha depth buffer, quindi l'ordine è la profondità.
+  for (const part of parts.filter((part) => part.use === "return"))
+    addPlenum(part);
+  builder.box(
+    dims.widthMm,
+    dims.heightMm,
+    dims.depthMm,
+    [0, 0, 0],
+    0,
+    "#dbe3e6",
+  );
+  builder.labels.push({
+    point: builder.projectVertex([0, dims.heightMm / 2 + 60, 0]),
+    text: "MACCHINA",
+  });
+  for (const part of parts.filter((part) => part.use === "supply"))
+    addPlenum(part);
+  return parts.length ? builder.finish() : null;
 }

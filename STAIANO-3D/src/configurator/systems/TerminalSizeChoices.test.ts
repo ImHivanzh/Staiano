@@ -2,6 +2,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { AirTerminalSolution } from "@/domain/air-terminals/size";
+import {
+  acousticUpperBound,
+  sizeAirTerminal,
+} from "@/domain/air-terminals/size";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { TerminalSolutionChoices } from "./TerminalSizeChoices";
 import {
   defaultTerminalNoise,
@@ -11,7 +16,11 @@ import {
 
 const operatingPoints: object[] = [];
 const variant = { id: "edsc-c-100", nominalDiameterMm: 100, operatingPoints };
-const solution = (settingCode: string, noiseLabel: string, airflowM3h: number) => {
+const solution = (
+  settingCode: string,
+  noiseLabel: string,
+  airflowM3h: number,
+) => {
   const operatingPoint = {
     settingCode,
     noiseLabel,
@@ -81,13 +90,32 @@ it("EDSC parte da 30 dB(A) ed EDLS da 37 dB(A), il resto resta com'era", () => {
 });
 
 it("a parità di rumore l'apertura predefinita è D0", () => {
-  expect(preferredTerminalSolution(solutions, 30)?.operatingPoint.settingCode).toBe(
-    "D0",
-  );
-  expect(preferredTerminalSolution(solutions, 35)?.operatingPoint.settingCode).toBe(
-    "D0",
-  );
+  expect(
+    preferredTerminalSolution(solutions, 30)?.operatingPoint.settingCode,
+  ).toBe("D0");
+  expect(
+    preferredTerminalSolution(solutions, 35)?.operatingPoint.settingCode,
+  ).toBe("D0");
   // Nessun D0 a 35 dB: resta il primo punto disponibile a quel livello.
   const noD0 = [solution("D2", "30", 31), solution("D3", "30", 42)];
   expect(preferredTerminalSolution(noD0, 30)).toBe(noD0[0]);
+});
+
+it("ogni misura consigliata di ripresa copre la portata al rumore mostrato", () => {
+  for (const family of airTerminalCatalog.families) {
+    if (!family.use.includes("return")) continue;
+    for (const flow of [300, 446, 627, 900]) {
+      const choices = sizeAirTerminal(flow, 1, family, "return");
+      if (!choices.length) continue;
+      const noise = defaultTerminalNoise(
+        terminalNoiseLevels(choices),
+        family.familyCode,
+      );
+      const recommended = preferredTerminalSolution(choices, noise)!;
+      expect(
+        recommended.availableAirflowPerPointM3h + 1e-7,
+      ).toBeGreaterThanOrEqual(recommended.requiredAirflowPerPointM3h);
+      expect(acousticUpperBound(recommended.operatingPoint)).toBe(noise);
+    }
+  }
 });

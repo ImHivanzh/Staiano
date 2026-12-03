@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable react-hooks/immutability -- il renderer WebGL è uno stato imperativo condiviso */
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { withPathScene } from "@/services/render3d/path-scene";
@@ -40,6 +40,8 @@ type Tracer = {
 
 /** Pixel tracciati: fino a 1 MP il denoise lavora a piena risoluzione. */
 const TRACE_PIXELS = 1_000_000;
+/** Se OIDN non risponde (WebGPU bloccato) si torna al filtro bilaterale. */
+const OIDN_TIMEOUT_MS = 20_000;
 
 export function PhotoMode({
   active,
@@ -49,6 +51,7 @@ export function PhotoMode({
   budgetMs = 15000,
   onSamples,
   onError,
+  onDenoise,
   capture,
   onImage,
 }: {
@@ -63,6 +66,11 @@ export function PhotoMode({
   budgetMs?: number;
   onSamples?: (samples: number, complete: boolean) => void;
   onError?: (message: string) => void;
+  /** false finché il denoise non è concluso: il salvataggio resta bloccato. */
+  onDenoise?: (state: {
+    ready: boolean;
+    method: "pending" | "oidn" | "bilateral";
+  }) => void;
   /** Chiamato dal padre per chiedere il PNG del frame a schermo. */
   capture: { current: (() => void) | null };
   /** Riceve il PNG: la cattura deve avvenire nello stesso frame del disegno. */
@@ -82,10 +90,27 @@ export function PhotoMode({
   const shot = useRef(false);
   const startedAt = useRef(0);
   const reported = useRef(-1);
+  /** false finché il frame fermo non ha ricevuto il denoise definitivo. */
+  const denoise = useRef<{
+    ready: boolean;
+    method: "pending" | "oidn" | "bilateral";
+  }>({ ready: false, method: "pending" });
+  const denoiseReported = useRef("");
+  const reportDenoise = useCallback(
+    (ready: boolean, method: "pending" | "oidn" | "bilateral") => {
+      denoise.current = { ready, method };
+      const key = `${ready}:${method}`;
+      if (denoiseReported.current === key) return;
+      denoiseReported.current = key;
+      onDenoise?.({ ready, method });
+    },
+    [onDenoise],
+  );
   useEffect(() => {
     shot.current = false;
     startedAt.current = 0;
     reported.current = -1;
+    reportDenoise(false, "pending");
     oidnToken.current++;
     oidnAbort.current?.();
     oidnAbort.current = null;
@@ -155,7 +180,17 @@ export function PhotoMode({
       cancelled = true;
       capture.current = null;
     };
-  }, [active, scene, camera, gl, sceneKey, invalidate, onError, capture]);
+  }, [
+    active,
+    scene,
+    camera,
+    gl,
+    sceneKey,
+    invalidate,
+    onError,
+    reportDenoise,
+    capture,
+  ]);
   const drawQuad = (
     texture: THREE.Texture,
     filter: boolean,
@@ -224,8 +259,9 @@ export function PhotoMode({
     gl.autoClear = previous;
   };
   /** Una volta a frame completo: OIDN sul target HDR, senza bloccare il canvas. */
-  const startOidn = (rt: THREE.WebGLRenderTarget) => {
-    if (oidnStarted.current || !oidnAvailable()) return;
+  const startOidn = (rt: THREE.WebGLRenderTarget): "running" | "skipped" => {
+    if (oidnStarted.current) return "running";
+    if (!oidnAvailable()) return "skipped";
     oidnStarted.current = true;
     const width = rt.width;
     const height = rt.height;
@@ -235,7 +271,7 @@ export function PhotoMode({
     } catch {
       // Fallback sul filtro bilaterale; al prossimo ingresso si riprova.
       oidnStarted.current = false;
-      return;
+      return "skipped";
     }
     const token = oidnToken.current;
     const input = flipFloatRows(pixels, width, height);
@@ -244,9 +280,20 @@ export function PhotoMode({
       if (!Number.isFinite(input[i])) input[i] = 0;
     const job = startOidnDenoise(input, width, height);
     oidnAbort.current = job.abort;
+    const watchdog = setTimeout(() => {
+      if (token !== oidnToken.current) return;
+      oidnAbort.current?.();
+      reportDenoise(true, "bilateral");
+      invalidate();
+    }, OIDN_TIMEOUT_MS);
     void job.promise
       .then((output) => {
-        if (!output || token !== oidnToken.current) return;
+        if (token !== oidnToken.current) return;
+        if (!output) {
+          reportDenoise(true, "bilateral");
+          invalidate();
+          return;
+        }
         const texture = oidnTexture(
           flipFloatRows(output, width, height),
           width,
@@ -255,15 +302,20 @@ export function PhotoMode({
         oidnMap.current?.dispose();
         oidnMap.current = texture;
         gl.domElement.dataset.denoise = "oidn";
+        reportDenoise(true, "oidn");
         invalidate();
       })
-      .catch((error: unknown) =>
-        console.warn("Denoise OIDN non riuscito:", error),
-      );
+      .catch((error: unknown) => {
+        console.warn("Denoise OIDN non riuscito:", error);
+        if (token === oidnToken.current) reportDenoise(true, "bilateral");
+      })
+      .finally(() => clearTimeout(watchdog));
+    return "running";
   };
   /** PNG del canvas: va letto subito dopo drawQuad, finché il buffer è pieno. */
   const flushShot = () => {
-    if (!shot.current) return;
+    // Il file esce solo col frame già denoisato: niente anteprima intermedia.
+    if (!shot.current || !denoise.current.ready) return;
     shot.current = false;
     try {
       onImage?.(gl.domElement.toDataURL("image/png"));
@@ -276,8 +328,7 @@ export function PhotoMode({
     if (!active || !ready.current || !instance) return;
     if (frozen.current) {
       const map = oidnMap.current;
-      if (map)
-        drawQuad(map, false, map.image.width, map.image.height, true);
+      if (map) drawQuad(map, false, map.image.width, map.image.height, true);
       else if (shot.current) {
         // Senza OIDN il buffer è ormai svuotato: ridisegno il frame fermo con
         // la doppia passata, la stessa immagine che l'operatore vede a schermo.
@@ -315,9 +366,9 @@ export function PhotoMode({
         performance.now() - startedAt.current >= budgetMs);
     if (complete) {
       frozen.current = true;
-      startOidn(instance.target);
+      const oidn = startOidn(instance.target);
       // Il frame fermo va già ripulito: OIDN arriva dopo (o non arriva affatto)
-      // e nel frattempo l'operatore guarda e salva questa immagine.
+      // e nel frattempo l'operatore vede l'anteprima, ma non può salvarla.
       if (!oidnMap.current)
         drawQuad(
           texture,
@@ -326,6 +377,7 @@ export function PhotoMode({
           image?.height || gl.domElement.height,
           true,
         );
+      if (oidn === "skipped") reportDenoise(true, "bilateral");
     }
     // Il padre non deve rirendere a ogni fotogramma: basta un aggiornamento per
     // campione intero (o alla chiusura).

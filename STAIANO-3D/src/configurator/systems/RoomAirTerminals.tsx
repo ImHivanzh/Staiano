@@ -6,7 +6,10 @@ import {
   airTerminalCatalog,
   airTerminalMountings,
 } from "@/domain/catalogs/air-terminals";
-import { sizeAirTerminal, acousticUpperBound } from "@/domain/air-terminals/size";
+import {
+  sizeAirTerminal,
+  acousticUpperBound,
+} from "@/domain/air-terminals/size";
 import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
 import { OperatorTerminalControls } from "./OperatorTerminalControls";
 import { formatNumber } from "@/utils/format";
@@ -257,6 +260,13 @@ export function RoomAirTerminals({
               impianto. Ogni ambiente richiede la propria mandata.
             </span>
           )}
+          {use === "return" && allocation!.system.roomIds.length > 1 && (
+            <span>
+              Restano {formatNumber(total.remaining, 0)} m³/h nell’intero
+              impianto. Ogni ambiente servito richiede la propria ripresa: la
+              somma degli ambienti copre la macchina.
+            </span>
+          )}
         </p>
       )}
       <div
@@ -423,6 +433,16 @@ export function RoomAirTerminals({
                       il fabbisogno della stanza diviso per i punti: segue il
                       volume, non un valore fisso.
                     </p>
+                    {use === "return" && systemId && (
+                      <p className={styles.recommendedNote}>
+                        Questa misura copre {room.name}. Ripresa macchina:{" "}
+                        {formatNumber(total.installed, 0)} /{" "}
+                        {formatNumber(total.required, 0)} m³/h installati
+                        {total.remaining > 0
+                          ? `, restano ${formatNumber(total.remaining, 0)} m³/h da distribuire negli ambienti.`
+                          : "."}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <p

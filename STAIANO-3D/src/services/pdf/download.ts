@@ -61,6 +61,21 @@ export async function downloadDossier(
   downloadFile(document.name, document.blob);
 }
 
+export async function downloadPlenums(project: Project): Promise<void> {
+  const snapshot = structuredClone(project);
+  const response = await fetch("/logo.svg");
+  const logoSvg = response.ok ? await response.text() : undefined;
+  const bytes = await renderDossierPdf(snapshot, {
+    variant: "plenums",
+    logoSvg,
+  });
+  const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-plenum-mandata-ripresa.pdf`;
+  downloadFile(
+    name,
+    new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+  );
+}
+
 export async function downloadMaterials(project: Project): Promise<void> {
   const snapshot = structuredClone(project);
   const bytes = await (

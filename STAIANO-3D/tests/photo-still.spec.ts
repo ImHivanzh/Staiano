@@ -24,13 +24,17 @@ test("F4: path tracing progressivo e ritorno al 3D", async ({ page }) => {
   await expect(hud).toBeVisible();
   await expect(hud).toContainText("Path tracing");
   // I campioni arrivano e il render si chiude da solo al target.
-  await expect(hud).toContainText(/campioni|completo/, { timeout: 220000 });
+  await expect(hud).toContainText(/campioni|denoise/, { timeout: 220000 });
+  const save = page.getByRole("button", {
+    name: "Salva immagine",
+    exact: true,
+  });
+  await expect(save).toBeEnabled({ timeout: 120000 });
+  await expect(hud).toContainText(/denoise OIDN|denoise bilaterale/);
 
   // Esporta il PNG denoisato a schermo senza chiudere il render.
   const download = page.waitForEvent("download");
-  await page
-    .getByRole("button", { name: "Salva immagine", exact: true })
-    .click();
+  await save.click();
   expect((await download).suggestedFilename()).toMatch(
     /^staiano-render-.*\.png$/,
   );
@@ -49,7 +53,7 @@ test("F4: path tracing progressivo e ritorno al 3D", async ({ page }) => {
   // Rientro: il tracer è ancora in memoria, i campioni ripartono subito.
   await page.keyboard.press("F4");
   await expect(hud).toBeVisible();
-  await expect(hud).toContainText(/campioni|completo/, { timeout: 60000 });
+  await expect(hud).toContainText(/campioni|denoise/, { timeout: 60000 });
   await page.keyboard.press("F4");
   await expect(hud).toHaveCount(0);
 });
