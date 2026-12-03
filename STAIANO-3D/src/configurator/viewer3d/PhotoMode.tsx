@@ -42,8 +42,11 @@ type Tracer = {
 
 /** Se OIDN non risponde (WebGPU bloccato) si torna al filtro bilaterale. */
 const OIDN_TIMEOUT_MS = 20_000;
-/** Quanta alta frequenza restituire al frame fermo (0 = nessuna). */
-const SHARPEN = 0.45;
+/**
+ * Quanta alta frequenza restituire al frame fermo (0 = nessuna). Oltre 0,8
+ * l'alone sui controluce comincia a vedersi; 0,7 tiene margine.
+ */
+const SHARPEN = 0.7;
 
 export function PhotoMode({
   active,
