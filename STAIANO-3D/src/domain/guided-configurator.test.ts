@@ -194,10 +194,15 @@ describe("operator-led configuration acceptance", () => {
       expect(layout.ports.map((port) => port.number)).toEqual(
         Array.from({ length: domain.branches.length }, (_, n) => n + 1),
       );
+      // L'etichetta del disegno porta numero e diametro: "2 · Ø 145 mm".
+      const portNumber = (label: { text: string }) => {
+        const match = /^(?:[MR])?(\d+) · Ø \d+ mm$/.exec(label.text);
+        return match ? Number(match[1]) : null;
+      };
       expect(
         drawing.labels
-          .filter((label) => /^\d+$/.test(label.text))
-          .map((label) => Number(label.text)),
+          .filter((label) => portNumber(label) !== null)
+          .map(portNumber),
       ).toEqual(layout.ports.map((port) => port.number));
       expect(
         layout.ports
