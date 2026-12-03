@@ -136,19 +136,26 @@ export function sizeAirTerminal(
     solution.commercialLengthM === null
       ? solution.quantityPerPoint
       : solution.commercialLengthM * solution.quantityPerPoint;
-  // Griglie di ripresa: fra le soluzioni valide si preferisce il rapporto
-  // larghezza:altezza più vicino a 3:1 (per esempio 600 × 200 mm).
+  // Griglie di ripresa: prima la taglia più piccola che copre la portata; a
+  // parità di superficie si preferisce il rapporto larghezza:altezza 3:1.
   const returnRatio = (solution: AirTerminalSolution) => {
     if (use !== "return" || family.type !== "grille") return 0;
     const width = solution.variant.widthMm,
       height = solution.variant.heightMm;
     return width && height ? Math.abs(width / height - 3) : Infinity;
   };
+  const faceArea = (solution: AirTerminalSolution) => {
+    if (use !== "return" || family.type !== "grille") return 0;
+    const { widthMm, heightMm, nominalDiameterMm } = solution.variant;
+    if (widthMm && heightMm) return widthMm * heightMm;
+    return nominalDiameterMm ? nominalDiameterMm ** 2 : 0;
+  };
   solutions.sort(
     (a, b) =>
       Number(atLimit(b)) - Number(atLimit(a)) ||
       Number(preferredEdls(b)) - Number(preferredEdls(a)) ||
       sizeKey(a) - sizeKey(b) ||
+      faceArea(a) - faceArea(b) ||
       returnRatio(a) - returnRatio(b) ||
       a.availableAirflowPerPointM3h - b.availableAirflowPerPointM3h ||
       (acousticUpperBound(a.operatingPoint) ?? Infinity) -

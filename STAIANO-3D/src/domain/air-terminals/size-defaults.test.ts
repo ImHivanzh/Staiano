@@ -1,24 +1,35 @@
 import { expect, it } from "vitest";
 import { airTerminalCatalog } from "../catalogs/air-terminals";
-import { sizeAirTerminal } from "./size";
+import { acousticUpperBound, sizeAirTerminal } from "./size";
 
 const family = (code: string) =>
   airTerminalCatalog.families.find((item) => item.familyCode === code)!;
 
-it("prefers a 3:1 grille for return air among the smallest valid solutions", () => {
+it("prefers the smallest return grille that covers, then 3:1 among equal areas", () => {
   const solutions = sizeAirTerminal(150, 1, family("EGA6"), "return");
-  const [first] = solutions;
-  expect([first.variant.widthMm, first.variant.heightMm]).toEqual([600, 200]);
-  expect(first.variant.widthMm! / first.variant.heightMm!).toBeCloseTo(3);
-  expect(
-    solutions.filter(
-      (solution) =>
-        solution.quantityPerPoint === first.quantityPerPoint &&
-        Math.abs(
-          solution.variant.widthMm! / solution.variant.heightMm! - 3,
-        ) < 1e-9,
-    ).length,
-  ).toBeGreaterThan(0);
+  const at38 = solutions.filter(
+    (solution) => acousticUpperBound(solution.operatingPoint) === 38,
+  );
+  const [first] = at38;
+  expect([first.variant.widthMm, first.variant.heightMm]).toEqual([400, 200]);
+  const sameArea = at38.filter(
+    (solution) =>
+      solution.variant.widthMm! * solution.variant.heightMm! === 120000,
+  );
+  expect(sameArea.length).toBeGreaterThan(0);
+  expect([sameArea[0].variant.widthMm, sameArea[0].variant.heightMm]).toEqual([
+    600, 200,
+  ]);
+});
+
+it("con 446 m³/h sceglie la griglia più piccola che copre, non una più grande", () => {
+  const at38 = sizeAirTerminal(446, 1, family("EGA6"), "return").filter(
+    (solution) => acousticUpperBound(solution.operatingPoint) === 38,
+  );
+  expect([at38[0].variant.widthMm, at38[0].variant.heightMm]).toEqual([
+    500, 300,
+  ]);
+  expect(at38[0].availableAirflowPerPointM3h).toBeGreaterThanOrEqual(446);
 });
 
 it.each(["EBL", "EBLS", "EBLR"])(
