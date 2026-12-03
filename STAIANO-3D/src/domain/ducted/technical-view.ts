@@ -68,12 +68,26 @@ function createBuilder(view: "isometric" | "top" | "front") {
         color,
       );
   };
+  const shade = (hex: string, factor: number) => {
+    const channel = (start: number) =>
+      Math.max(
+        0,
+        Math.min(
+          255,
+          Math.round(parseInt(hex.slice(start, start + 2), 16) * factor),
+        ),
+      );
+    return `#${[1, 3, 5]
+      .map((start) => channel(start).toString(16).padStart(2, "0"))
+      .join("")}`;
+  };
   const addPlenum = (
     geometry: MachinePlenumGeometry,
     origin: Vertex,
     rotation: number,
-    options: { label?: string; portPrefix?: string } = {},
+    options: { label?: string; portPrefix?: string; color?: string } = {},
   ) => {
+    const face = options.color ?? "#b8ccd5";
     const place = (p: Vertex): Vertex => {
       const x = p[0] * Math.cos(rotation) - p[2] * Math.sin(rotation),
         z = p[0] * Math.sin(rotation) + p[2] * Math.cos(rotation);
@@ -93,7 +107,7 @@ function createBuilder(view: "isometric" | "top" | "front") {
           [w / 2, h / 2, transition],
           [-w / 2, h / 2, transition],
         ].map((point) => place(point as Vertex)),
-        "#bfced5",
+        shade(face, 1.05),
       );
       polygon(
         [
@@ -102,10 +116,10 @@ function createBuilder(view: "isometric" | "top" | "front") {
           [w / 2, h / 2, transition],
           [w / 2, -h / 2, transition],
         ].map((point) => place(point as Vertex)),
-        "#a6bdc9",
+        shade(face, 0.9),
       );
     }
-    box(w, h, depth, place([0, 0, transition + depth / 2]), rotation);
+    box(w, h, depth, place([0, 0, transition + depth / 2]), rotation, face);
     labels.push({
       point: projectVertex(place([0, h / 2 + 60, transition + depth / 2])),
       text: options.label ?? "PLENUM",
@@ -151,22 +165,21 @@ function createBuilder(view: "isometric" | "top" | "front") {
       polygon(front, "#eef5f7");
       lines.push(back.map(projectVertex), front.map(projectVertex));
       const outlet = projectVertex(mouth);
-      // Top projection collapses vertical rows: separate their numbered callouts.
+      // Top projection collapses vertical rows; front labels sit below the
+      // collars so their white callouts do not cover the openings. The
+      // isometric labels also sit below each outlet, with a leader line.
       const callout: XY =
         view === "top"
           ? [outlet[0], outlet[1] - 55 - portRows.indexOf(y) * 45]
-          : projectVertex(
-              place([
-                mouthLocal[0] + axis[0] * 5,
-                mouthLocal[1],
-                mouthLocal[2] + axis[2] * 5,
-              ]),
-            );
+          : [
+              outlet[0],
+              outlet[1] - port.diameterMm / 2 - 28 - portRows.indexOf(y) * 45,
+            ];
       const labelPoint = freePoint(callout);
-      if (view === "top") lines.push([outlet, labelPoint]);
+      lines.push([outlet, labelPoint]);
       labels.push({
         point: labelPoint,
-        text: `${options.portPrefix ?? ""}${port.number}`,
+        text: `${options.portPrefix ?? ""}${port.number} · Ø ${port.diameterMm} mm`,
       });
     }
     ports += geometry.ports.length;
@@ -266,6 +279,9 @@ export function plenumTechnicalDrawing(
   builder.addPlenum(geometry, [0, 0, 0], 0, {
     label:
       options.label ?? (use === "return" ? "PLENUM RIPRESA" : "PLENUM MANDATA"),
+    // Blu per la mandata, sabbia per la ripresa: stessa convenzione della vista
+    // d'insieme, così i due lati non si confondono fra le pagine.
+    color: use === "supply" ? "#bcd8e6" : "#e5d2b8",
   });
   return builder.finish();
 }
@@ -323,6 +339,8 @@ export function machineAssemblyDrawing(
       {
         label: use === "supply" ? "PLENUM MANDATA" : "PLENUM RIPRESA",
         portPrefix: use === "supply" ? "M" : "R",
+        // Mandata e ripresa restano distinguibili anche in stampa grigia.
+        color: use === "supply" ? "#bcd8e6" : "#e5d2b8",
       },
     );
   // Dal fondo verso la camera: ripresa, macchina, mandata. Il painter's

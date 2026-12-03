@@ -92,13 +92,16 @@ describe("Readable complete PDF contract", () => {
       for (const view of ["isometric", "top", "front"] as const) {
         const drawing = plenumTechnicalDrawing(project, system.id, view)!;
         expect(drawing.portCount).toBe(geometry.ports.length);
-        expect(
-          drawing.labels
-            .filter((label) => /^\d+$/.test(label.text))
-            .map((label) => Number(label.text)),
-        ).toEqual(geometry.ports.map((port) => port.number));
-        const portLabels = drawing.labels.filter((label) =>
-          /^\d+$/.test(label.text),
+        // L'etichetta porta il numero e il diametro: "3 · Ø 145 mm".
+        const portNumber = (label: { text: string }) => {
+          const match = /^(?:[MR])?(\d+) · Ø \d+ mm$/.exec(label.text);
+          return match ? Number(match[1]) : null;
+        };
+        const portLabels = drawing.labels.filter(
+          (label) => portNumber(label) !== null,
+        );
+        expect(portLabels.map(portNumber)).toEqual(
+          geometry.ports.map((port) => port.number),
         );
         expect(
           new Set(portLabels.map((label) => JSON.stringify(label.point))).size,

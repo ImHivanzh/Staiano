@@ -34,7 +34,7 @@ describe("Plenum macchina PDF", () => {
     expect(labels).toEqual(
       expect.arrayContaining(["MACCHINA", "PLENUM MANDATA", "PLENUM RIPRESA"]),
     );
-    expect(labels.some((label) => /^M\d+$/.test(label))).toBe(true);
+    expect(labels.some((label) => /^M\d+ · Ø \d+ mm$/.test(label))).toBe(true);
   });
 
   it("scrive un PDF dedicato con macchina, lati e stacchi", async () => {

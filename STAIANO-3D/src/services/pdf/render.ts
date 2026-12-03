@@ -34,7 +34,6 @@ import { plenumSheets } from "./plenums";
 import { roomMeasuredSides } from "@/domain/geometry/dimensions";
 import { ductLength, ductRoute } from "@/domain/ducted/routes";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
-import { roomTonePalette } from "@/domain/room-tone";
 import { flexibleDuctMetersByRoom } from "./duct-lengths";
 import {
   fanCoilMaximumPoint,
@@ -335,12 +334,14 @@ export async function renderDossierPdf(
     rows: string[][],
     fractions: number[],
     title?: string,
+    /** Tabelle di dati lunghe: righe più fitte, stesso contenuto. */
+    dense = false,
   ) => {
     const col = fractions.map((v) => v * usable),
-      headerSize = 8.1,
-      bodySize = 9,
-      lead = 12.6,
-      padding = 7,
+      headerSize = dense ? 7.6 : 8.1,
+      bodySize = dense ? 8.1 : 9,
+      lead = dense ? 11 : 12.6,
+      padding = dense ? 5 : 7,
       numeric = headers.map((_, index) => {
         const values = rows
             .map((row) => (row[index] ?? "").trim())
@@ -547,70 +548,216 @@ export async function renderDossierPdf(
     });
     y = top - 38;
   };
-  const statRow = (items: [string, string][]) => {
-    ensure(70);
-    const top = y,
-      cell = usable / items.length;
-    page.drawLine({
-      start: { x: margin, y: top + 16 },
-      end: { x: width - margin, y: top + 16 },
-      color: line,
-      thickness: 0.6,
-    });
-    items.forEach(([label, value], index) => {
-      const x = margin + cell * index;
-      centered(value, x + cell / 2, top - 14, 16, bold, navy);
-      const caption = label.toUpperCase();
-      tracked(
-        caption,
-        x + (cell - trackedWidth(caption, 6.2, bold, 0.8)) / 2,
-        top - 32,
-        6.2,
-        bold,
-        faint,
-        0.8,
-      );
-    });
-    y = top - 52;
+  /**
+   * Riquadri di sintesi: numero grande, etichetta e nota breve al posto dei
+   * paragrafi. Quattro per riga, come la copertina.
+   */
+  const statCards = (
+    items: { label: string; value: string; note?: string }[],
+    columns = 4,
+    frame = { x: margin, width: usable },
+  ) => {
+    const gap = 9,
+      boxHeight = 58;
+    for (let start = 0; start < items.length; start += columns) {
+      const row = items.slice(start, start + columns),
+        cellWidth = (frame.width - gap * (row.length - 1)) / row.length;
+      ensure(boxHeight + 14);
+      row.forEach((item, index) => {
+        const x = frame.x + (cellWidth + gap) * index;
+        page.drawRectangle({
+          x,
+          y: y - boxHeight + 8,
+          width: cellWidth,
+          height: boxHeight,
+          color: paper2,
+        });
+        page.drawRectangle({
+          x,
+          y: y - boxHeight + 8,
+          width: 2.6,
+          height: boxHeight,
+          color: cyan,
+        });
+        const fit = (text: string, maxWidth: number, size: number, f: PDFFont) => {
+            let fitted = safe(text);
+            if (f.widthOfTextAtSize(fitted, size) <= maxWidth) return fitted;
+            while (
+              fitted.length > 1 &&
+              f.widthOfTextAtSize(`${fitted}...`, size) > maxWidth
+            )
+              fitted = fitted.slice(0, -1);
+            return `${fitted}...`;
+          },
+          inner = cellWidth - 20;
+        // Il numero resta grande finché ci sta: poi scende di corpo.
+        let valueSize = 17;
+        for (const size of [17, 13, 10.5, 9])
+          if (
+            bold.widthOfTextAtSize(safe(item.value), size) <= inner ||
+            size === 9
+          ) {
+            valueSize = size;
+            break;
+          }
+        txt(
+          fit(item.value, inner, valueSize, bold),
+          x + 11,
+          y - 20,
+          valueSize,
+          bold,
+          navy,
+        );
+        tracked(
+          fit(item.label.toUpperCase(), inner, 6.1, bold),
+          x + 11,
+          y - 35,
+          6.1,
+          bold,
+          faint,
+          0.9,
+        );
+        if (item.note)
+          txt(
+            fit(item.note, inner, 7.2, font),
+            x + 11,
+            y - 47,
+            7.2,
+            font,
+            muted,
+          );
+      });
+      y -= boxHeight + 12;
+    }
+    y -= 2;
   };
-
+  /** Barre orizzontali: confronto fra ambienti a colpo d'occhio. */
+  const bars = (
+    items: { label: string; value: number }[],
+    unit: string,
+    decimals = 2,
+  ) => {
+    const labelWidth = 150,
+      barWidth = usable - labelWidth - 76,
+      max = Math.max(...items.map((item) => item.value), 0.001);
+    ensure(items.length * 16 + 34);
+    for (const item of items) {
+      let label = safe(item.label);
+      while (label && font.widthOfTextAtSize(label, 8.4) > labelWidth - 10)
+        label = label.slice(0, -1);
+      txt(label, margin, y, 8.4, font, ink);
+      page.drawRectangle({
+        x: margin + labelWidth,
+        y: y - 1.5,
+        width: barWidth,
+        height: 9,
+        color: paper2,
+      });
+      page.drawRectangle({
+        x: margin + labelWidth,
+        y: y - 1.5,
+        width: Math.max(2, (item.value / max) * barWidth),
+        height: 9,
+        color: blue,
+      });
+      txt(
+        `${n(item.value, decimals)} ${unit}`,
+        margin + labelWidth + barWidth + 10,
+        y,
+        8,
+        bold,
+        navy,
+      );
+      y -= 16;
+    }
+    y -= 8;
+  };
+  /** Nota a piè di blocco: una riga grigia invece di un paragrafo. */
+  const caption = (
+    s: string,
+    size = 7.8,
+    frame = { x: margin, width: usable },
+  ) => {
+    const lead = size * 1.4;
+    for (const line of wrap(s, frame.width, size)) {
+      ensure(lead + 2);
+      txt(line, frame.x, y, size, font, muted);
+      y -= lead;
+    }
+    y -= 5;
+  };
+  const legend = (
+    items: { label: string; color: ReturnType<typeof rgb> }[],
+    symbols: [string, string][] = [],
+    frame = { x: margin, width: usable },
+  ) => {
+    ensure(24);
+    let x = frame.x;
+    for (const item of items) {
+      page.drawRectangle({
+        x,
+        y: y - 1,
+        width: 8,
+        height: 8,
+        color: item.color,
+        borderColor: lineStrong,
+        borderWidth: 0.4,
+      });
+      txt(item.label, x + 12, y, 7.4, font, muted);
+      x += 12 + font.widthOfTextAtSize(safe(item.label), 7.4) + 18;
+    }
+    for (const [label, symbol] of symbols) {
+      txt(symbol, x, y, 7.6, bold, navy);
+      const symbolWidth = bold.widthOfTextAtSize(safe(symbol), 7.6);
+      txt(label, x + symbolWidth + 4, y, 7.4, font, muted);
+      x += symbolWidth + 8 + font.widthOfTextAtSize(safe(label), 7.4) + 18;
+    }
+    y -= 16;
+  };
   const drawTechnical = (
     drawing: NonNullable<ReturnType<typeof plenumTechnicalDrawing>>,
     blockHeight: number,
     machineName: string,
     frame = { x: margin, width: usable },
+    marks: { plaque?: [string, string][] } = {},
   ) => {
-    const scale = Math.min(
-      (frame.width - 24) / (drawing.bounds.maxX - drawing.bounds.minX),
-      (blockHeight -
-        (drawing.labels.some((label) => label.text === "MACCHINA") ? 32 : 18)) /
-        (drawing.bounds.maxY - drawing.bounds.minY),
-    );
-    const map = (point: [number, number]): [number, number] => [
-      frame.x +
-        (frame.width - (drawing.bounds.maxX - drawing.bounds.minX) * scale) /
-          2 +
-        (point[0] - drawing.bounds.minX) * scale,
-      y - blockHeight + 10 + (point[1] - drawing.bounds.minY) * scale,
-    ];
+    const plaque = marks.plaque ?? [],
+      plaqueWidth = plaque.length ? 104 : 0,
+      drawingWidth = frame.width - plaqueWidth - 12,
+      // La macchina resta la parte chiara: i plenum si leggono subito.
+      tone = (hex: string) => {
+        const channel = (start: number) =>
+          parseInt(hex.slice(start, start + 2), 16) / 255;
+        return hex.toLowerCase() === "#dbe3e6"
+          ? rgb(0.93, 0.94, 0.945)
+          : rgb(channel(1), channel(3), channel(5));
+      },
+      scale = Math.min(
+        (drawingWidth - 20) / (drawing.bounds.maxX - drawing.bounds.minX),
+        (blockHeight - 14) / (drawing.bounds.maxY - drawing.bounds.minY),
+      ),
+      spanX = (drawing.bounds.maxX - drawing.bounds.minX) * scale,
+      spanY = (drawing.bounds.maxY - drawing.bounds.minY) * scale,
+      map = (point: [number, number]): [number, number] => [
+        frame.x +
+          (drawingWidth - spanX) / 2 +
+          (point[0] - drawing.bounds.minX) * scale,
+        y - blockHeight + 8 + (blockHeight - 14 - spanY) / 2 + (point[1] - drawing.bounds.minY) * scale,
+      ];
     for (const polygon of drawing.polygons) {
       const points = polygon.points.map(map),
         first = points[0];
       if (!first) continue;
-      const c = polygon.color;
+      const machine = polygon.color.toLowerCase() === "#dbe3e6";
       page.drawSvgPath(
         `M ${first[0]} ${-first[1]} ${points
           .slice(1)
           .map((point) => `L ${point[0]} ${-point[1]}`)
           .join(" ")} Z`,
         {
-          color: rgb(
-            parseInt(c.slice(1, 3), 16) / 255,
-            parseInt(c.slice(3, 5), 16) / 255,
-            parseInt(c.slice(5, 7), 16) / 255,
-          ),
-          borderColor: muted,
-          borderWidth: 0.5,
+          color: tone(polygon.color),
+          borderColor: machine ? lineStrong : muted,
+          borderWidth: machine ? 0.7 : 0.5,
         },
       );
     }
@@ -625,38 +772,88 @@ export async function renderDossierPdf(
           thickness: 0.6,
         });
       }
-    for (const label of drawing.labels) {
-      const point = map(label.point),
-        labels = wrap(
-          label.text === "MACCHINA" ? machineName : label.text,
-          Math.min(190, frame.width - 16),
-          8,
-          bold,
-        ),
-        labelWidth = Math.max(
-          ...labels.map((text) => bold.widthOfTextAtSize(safe(text), 8)),
-        ),
-        centerX = Math.max(
-          frame.x + labelWidth / 2 + 4,
-          Math.min(frame.x + frame.width - labelWidth / 2 - 4, point[0]),
-        );
-      page.drawRectangle({
-        x: centerX - labelWidth / 2 - 4,
-        y: point[1] - 6 - (labels.length - 1) * 5.5,
-        width: labelWidth + 8,
-        height: labels.length * 11 + 2,
-        color: rgb(1, 1, 1),
+    // Le etichette non devono coprirsi a vicenda: si spostano in verticale
+    // finché la loro scatola non è libera.
+    const placed: { x: number; y: number; w: number; h: number }[] = [],
+      boxes = drawing.labels.map((label) => {
+        const lines = wrap(
+            label.text === "MACCHINA" ? machineName : label.text,
+            Math.min(190, drawingWidth - 16),
+            8,
+            bold,
+          ),
+          width = Math.max(
+            ...lines.map((text) => bold.widthOfTextAtSize(safe(text), 8)),
+          ) + 8,
+          height = lines.length * 11 + 2,
+          anchor = map(label.point),
+          centerX = Math.max(
+            frame.x + width / 2 + 2,
+            Math.min(frame.x + drawingWidth - width / 2 - 2, anchor[0]),
+          );
+        let centerY = anchor[1];
+        for (let guard = 0; guard < 40; guard++) {
+          const clash = placed.some(
+            (box) =>
+              Math.abs(box.x - centerX) < (box.w + width) / 2 - 2 &&
+              Math.abs(box.y - centerY) < (box.h + height) / 2 - 1,
+          );
+          if (!clash) break;
+          centerY -= height / 2 + 1.5;
+        }
+        placed.push({
+          x: centerX,
+          y: centerY,
+          w: width,
+          h: height,
+        });
+        return { lines, width, height, centerX, centerY };
       });
-      labels.forEach((text, index) =>
+    for (const box of boxes) {
+      page.drawRectangle({
+        x: box.centerX - box.width / 2,
+        y: box.centerY - box.height / 2,
+        width: box.width,
+        height: box.height,
+        color: rgb(1, 1, 1),
+        borderColor: line,
+        borderWidth: 0.4,
+      });
+      box.lines.forEach((text, index) =>
         centered(
           text,
-          centerX,
-          point[1] - 3 + (labels.length - 1) * 5.5 - index * 11,
+          box.centerX,
+          box.centerY +
+            ((box.lines.length - 1) * 11) / 2 -
+            3 -
+            index * 11,
           8,
           bold,
           ink,
         ),
       );
+    }
+    if (plaque.length) {
+      const left = frame.x + drawingWidth + 12,
+        plateHeight = plaque.length * 26 + 14;
+      page.drawRectangle({
+        x: left,
+        y: y - 12 - plateHeight,
+        width: plaqueWidth,
+        height: plateHeight,
+        color: paper2,
+      });
+      page.drawRectangle({
+        x: left,
+        y: y - 12 - plateHeight,
+        width: 2.2,
+        height: plateHeight,
+        color: cyan,
+      });
+      plaque.forEach(([label, value], index) => {
+        tracked(label.toUpperCase(), left + 10, y - 16 - index * 26, 5.8, bold, faint, 0.8);
+        txt(value, left + 10, y - 30 - index * 26, 10.5, bold, navy);
+      });
     }
     y -= blockHeight + 12;
   };
@@ -1261,8 +1458,26 @@ export async function renderDossierPdf(
       txt("A3 · 100%", tbX + 130, tbY + 20, 9, bold, navy);
       if (isSummary) continue;
       newPage(`Legenda - ${floor.name}`);
+      statCards([
+        { label: "Ambienti del piano", value: String(rooms.length) },
+        {
+          label: "Superficie netta · m²",
+          value: n(rooms.reduce((sum, room) => sum + room.netAreaM2, 0)),
+        },
+        {
+          label: "Perimetro netto · m",
+          value: n(rooms.reduce((sum, room) => sum + room.perimeterM, 0)),
+        },
+        {
+          label: "Fabbisogno · kW",
+          value: n(
+            rooms.reduce((sum, room) => sum + room.designLoadW, 0) / 1000,
+            2,
+          ),
+        },
+      ]);
       table(
-        ["Codice", "Ambiente", "Area netta", "Perimetro netto"],
+        ["Codice", "Ambiente", "Area netta", "Perimetro netto", "Carico kW"],
         rooms.map((r) => [
           `A${p.rooms.findIndex((v) => v.id === r.id) + 1}`,
           r.name || "Senza nome",
@@ -1272,14 +1487,32 @@ export async function renderDossierPdf(
           r.geometryStatus === "unresolved"
             ? "Da ricalcolare"
             : `${n(r.perimeterM)} m`,
+          r.geometryStatus === "unresolved"
+            ? "—"
+            : n(r.designLoadW / 1000, 3),
         ]),
-        [0.12, 0.43, 0.22, 0.23],
+        [0.12, 0.38, 0.2, 0.18, 0.12],
+        undefined,
+        true,
+      );
+      if (rooms.length) {
+        heading("Superficie per ambiente");
+        bars(
+          rooms.map((room) => ({
+            label: room.name || "Senza nome",
+            value: room.netAreaM2,
+          })),
+          "m²",
+          2,
+        );
+      }
+      caption(
+        "Codici degli ambienti usati nella planimetria e nelle schede ambiente.",
       );
     }
   };
   const invalid = data.checks.filter((c) => c.status === "invalid").length,
     warnings = data.checks.filter((c) => c.status === "warning").length;
-  let coverPagesY = 0;
   /** Marchio dell'agenzia: stessi tracciati dell'SVG della testata. */
   const drawBrandLogo = (
     target: PDFPage,
@@ -1439,7 +1672,6 @@ export async function renderDossierPdf(
           tone,
         );
     });
-    coverPagesY = metaTop - 84 - 14;
     const stripTop = metaTop - 140;
     page.drawLine({
       start: { x: 56, y: stripTop + 20 },
@@ -1509,16 +1741,13 @@ export async function renderDossierPdf(
     );
   };
   const plenumRows = isPlenums ? plenumSheets(p) : [];
-  // "Mandata su misura / modello macchina" è una descrizione interna, non un
-  // modello di catalogo: in scheda non si ripete come se fosse ordinabile.
-  const plenumModel = (model: string | null) =>
-    model && !/su misura/i.test(model) ? model : null;
   const plenumPortCount = (sheet: (typeof plenumRows)[number]) =>
     sheet.geometry?.ports.length ?? sheet.result.branches.length;
   /** Copertina dedicata: la macchina e i due lati, non il progetto intero. */
   const drawPlenumsCover = () => {
     coverPage = doc.addPage([width, height]);
     page = coverPage;
+    const frame = { x: 56, width: width - 112 };
     page.drawRectangle({
       x: 0,
       y: height - 26,
@@ -1543,97 +1772,98 @@ export async function renderDossierPdf(
     let titleSize = 29;
     while (
       titleSize > 14 &&
-      wrap(p.name, width - 112, titleSize, bold).length * titleSize * 1.2 > 120
+      wrap(p.name, frame.width, titleSize, bold).length * titleSize * 1.2 > 120
     )
       titleSize--;
-    for (const line of wrap(p.name, width - 112, titleSize, bold)) {
+    for (const line of wrap(p.name, frame.width, titleSize, bold)) {
       txt(line, 56, cy, titleSize, bold, navy);
       cy -= titleSize * 1.2;
     }
-    cy -= 2;
-    for (const line of wrap(
-      "Plenum di mandata e ripresa per macchine canalizzate e ventilconvettori canalizzabili",
-      width - 112,
-      9.5,
-    )) {
-      txt(line, 56, cy, 9.5, font, muted);
-      cy -= 14;
-    }
-    cy -= 8;
+    cy -= 4;
+    txt("Plenum di mandata e ripresa su misura", 56, cy, 10.5, font, muted);
+    cy -= 26;
     page.drawLine({
       start: { x: 56, y: cy },
       end: { x: width - 56, y: cy },
       color: lineStrong,
       thickness: 0.8,
     });
-    const updated = new Date(p.updatedAt),
-      machineCount = new Set(plenumRows.map((sheet) => sheet.systemId)).size,
+    const machineCount = new Set(plenumRows.map((sheet) => sheet.systemId)).size,
       supplyCount = plenumRows.filter((sheet) => sheet.use === "supply").length,
       returnCount = plenumRows.filter((sheet) => sheet.use === "return").length,
       branchCount = plenumRows.reduce(
         (sum, sheet) => sum + plenumPortCount(sheet),
         0,
-      ),
-      meta: [string, string, string, string][] = [
-        [
-          "ELABORATO IL",
-          date.toLocaleDateString("it-IT"),
-          "MACCHINE CANALIZZATE",
-          String(machineCount),
-        ],
-        [
-          "PROGETTO AGGIORNATO",
-          updated.toLocaleString("it-IT", {
-            dateStyle: "short",
-            timeStyle: "short",
-          }),
-          "STACCHI TOTALI",
-          String(branchCount),
-        ],
-        [
-          "CODICE PROGETTO",
-          p.code,
-          "PLENUM",
-          `${supplyCount} mandata · ${returnCount} ripresa`,
-        ],
-        ["SCHEMA PROGETTO", String(p.schemaVersion), "PAGINE", ""],
+      );
+    y = cy - 26;
+    statCards(
+      [
+        { label: "Macchine canalizzate", value: String(machineCount) },
+        {
+          label: "Plenum da fabbricare",
+          value: String(plenumRows.length),
+          note: `${supplyCount} mandata · ${returnCount} ripresa`,
+        },
+        { label: "Stacchi totali", value: String(branchCount) },
+        { label: "Codice progetto", value: p.code },
       ],
-      metaTop = cy - 30;
-    meta.forEach(([leftLabel, leftValue, rightLabel, rightValue], index) => {
-      const rowY = metaTop - index * 42;
-      tracked(leftLabel, 56, rowY, 6.6, bold, faint, 1);
-      txt(leftValue, 56, rowY - 14, 9.5, font, ink);
-      tracked(rightLabel, 306, rowY, 6.6, bold, faint, 1);
-      if (rightValue) txt(rightValue, 306, rowY - 14, 9.5, font, ink);
-    });
-    coverPagesY = metaTop - 3 * 42 - 14;
-    const noteTop = metaTop - 3 * 42 - 54;
-    tracked("CONTENUTO", 56, noteTop, 6.4, bold, faint, 0.8);
-    [
-      "Per ogni macchina: identificazione di marca e modello, vista d'insieme con i due plenum",
-      "e dettaglio degli stacchi con facce, diametri, collari, portate e quote.",
-      "Esclusi i plenum collegati alle bocchette, i canali e la distinta materiali.",
-    ].forEach((line, index) =>
-      txt(line, 56, noteTop - 16 - index * 12, 8.5, font, muted),
+      4,
+      frame,
     );
+    y -= 8;
+    const updated = new Date(p.updatedAt);
+    caption(
+      `Elaborato il ${date.toLocaleDateString("it-IT")} · progetto aggiornato il ${updated.toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}`,
+      8,
+      frame,
+    );
+    // Copertina illustrata: la prima macchina con i suoi due corpi.
+    const heroSystem = plenumRows[0]?.systemId,
+      hero = heroSystem
+        ? machineAssemblyDrawing(
+            p,
+            heroSystem,
+            "isometric",
+            [
+              ...new Set(
+                plenumRows
+                  .filter((sheet) => sheet.systemId === heroSystem)
+                  .map((sheet) => sheet.use),
+              ),
+            ],
+          )
+        : null;
+    if (hero) {
+      y -= 6;
+      drawTechnical(
+        hero,
+        300,
+        `${plenumRows[0].manufacturer} ${plenumRows[0].machineModel}`,
+        frame,
+      );
+    }
     page.drawRectangle({
       x: 56,
       y: 54,
-      width: width - 112,
-      height: 54,
+      width: frame.width,
+      height: 46,
       color: paper2,
     });
     page.drawLine({
-      start: { x: 56, y: 108 },
-      end: { x: width - 56, y: 108 },
+      start: { x: 56, y: 100 },
+      end: { x: width - 56, y: 100 },
       color: navy,
       thickness: 1.4,
     });
-    tracked("NOTA", 72, 94, 5.8, bold, faint, 0.8);
-    [
-      "Quote di fabbricazione preliminari. Spessore lamiera, isolamento, flangia e accessori",
-      "non sono dichiarati dal catalogo: verificarli prima della produzione.",
-    ].forEach((line, index) => txt(line, 72, 80 - index * 12, 8, font, ink));
+    tracked("NOTA", 72, 84, 5.8, bold, faint, 0.8);
+    txt(
+      "Quote di fabbricazione preliminari: verificare lamiera, isolamento e flangia prima della produzione.",
+      72,
+      70,
+      8,
+      font,
+      ink,
+    );
     page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
     tracked(
       "GENERATO DAL CONFIGURATORE STAIANO HVAC",
@@ -1648,11 +1878,6 @@ export async function renderDossierPdf(
   /** Documento di fabbricazione: solo plenum macchina, lati distinti e stacchi. */
   const drawPlenums = () => {
     newPage("Plenum delle macchine canalizzate");
-    paragraph(
-      "Scheda di fabbricazione dei soli plenum montati davanti alla macchina. Il lato di mandata e il lato di ripresa restano distinti per corpo, stacchi e quote; i plenum collegati alle bocchette non sono compresi.",
-      9,
-      muted,
-    );
     if (!plenumRows.length) {
       notice(
         "Nessuna macchina canalizzata",
@@ -1670,7 +1895,7 @@ export async function renderDossierPdf(
         "Quota m",
       ],
       plenumRows.map((sheet) => [
-        `${data.codes.get(sheet.systemId) ?? ""} · ${sheet.manufacturer} ${sheet.machineModel}`,
+        `${data.codes.get(sheet.systemId) ?? ""} · ${sheet.machineModel}`,
         sheet.use === "supply" ? "Mandata" : "Ripresa",
         sheet.body
           ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)}`
@@ -1678,9 +1903,13 @@ export async function renderDossierPdf(
         String(plenumPortCount(sheet)),
         sheet.elevationM === null ? "n.d." : n(sheet.elevationM),
       ]),
-      [0.32, 0.12, 0.26, 0.13, 0.17],
+      [0.34, 0.12, 0.26, 0.13, 0.15],
     );
-    const bySystem = new Map<string, typeof plenumRows>();
+    const bodyText = (sheet: (typeof plenumRows)[number]) =>
+        sheet.body
+          ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)}`
+          : "n.d.",
+      bySystem = new Map<string, typeof plenumRows>();
     for (const sheet of plenumRows) {
       const group = bySystem.get(sheet.systemId);
       if (group) group.push(sheet);
@@ -1692,39 +1921,57 @@ export async function renderDossierPdf(
         machineName = `${first.manufacturer} ${first.machineModel}`,
         uses = group.map((sheet) => sheet.use);
       newPage(`Macchina di riferimento · ${code} ${machineName}`);
-      paragraph(
-        `Macchina di riferimento: ${machineName}, codice ${code}${first.machineKind === "fanCoil" ? "; ventilconvettore canalizzabile" : ""}. Plenum da fabbricare: ${group.map((sheet) => (sheet.use === "supply" ? "mandata" : "ripresa")).join(" e ")}.`,
-        10,
+      caption(
+        `${first.machineKind === "fanCoil" ? "Ventilconvettore canalizzabile" : "Macchina canalizzata"} · codice ${code}`,
+        8.4,
       );
-      table(
-        ["Plenum / lato", "Corpo L × H × P mm", "Stacchi", "Quota m"],
-        group.map((sheet) => [
-          `${sheet.use === "supply" ? "Mandata" : "Ripresa"}${plenumModel(sheet.model) ? ` · ${plenumModel(sheet.model)}` : ""}`,
-          sheet.body
-            ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)}`
-            : "n.d.",
-          String(plenumPortCount(sheet)),
-          sheet.elevationM === null ? "n.d." : n(sheet.elevationM),
-        ]),
-        [0.34, 0.34, 0.14, 0.18],
+      statCards(
+        group.map((sheet) => ({
+          label: sheet.use === "supply" ? "Mandata · mm" : "Ripresa · mm",
+          value: bodyText(sheet),
+          note: `${plenumPortCount(sheet)} stacchi${
+            sheet.elevationM === null ? "" : ` · quota ${n(sheet.elevationM)} m`
+          }`,
+        })),
       );
       const assembly = machineAssemblyDrawing(p, systemId, "isometric", uses);
       if (assembly) {
-        ensure(330);
+        ensure(500);
         heading("Vista d'insieme · macchina e plenum");
-        drawTechnical(assembly, 285, machineName);
-        paragraph(
-          group.length > 1
-            ? "Vista esplosa: i due corpi sono arretrati di 120 mm per leggere l'ordine di montaggio (distacco grafico, non quota). M = stacchi di mandata, R = stacchi di ripresa. Corpi e transizioni quotati sui raccordi macchina documentati."
-            : `Vista esplosa: il corpo è arretrato di 120 mm per leggere l'ordine di montaggio (distacco grafico, non quota). ${group[0].use === "supply" ? "M = stacchi di mandata" : "R = stacchi di ripresa"}. Corpo e transizione quotati sul raccordo macchina documentato.`,
-          8,
-          muted,
+        drawTechnical(
+          assembly,
+          452,
+          machineName,
+          { x: margin, width: usable },
+          {
+            plaque: [
+              ["Macchina", machineName],
+              ...group.map(
+                (sheet): [string, string] => [
+                  sheet.use === "supply" ? "Mandata" : "Ripresa",
+                  bodyText(sheet),
+                ],
+              ),
+            ],
+          },
+        );
+        legend(
+          [
+            { label: "Macchina", color: rgb(0.93, 0.94, 0.945) },
+            { label: "Plenum mandata", color: rgb(0.737, 0.847, 0.902) },
+            { label: "Plenum ripresa", color: rgb(0.898, 0.824, 0.722) },
+          ],
+          [
+            ["stacchi di mandata", "M"],
+            ["stacchi di ripresa", "R"],
+          ],
+        );
+        caption(
+          "Vista esplosa: distacco grafico di 120 mm fra i corpi e la macchina, non una quota di montaggio.",
         );
       } else
-        paragraph(
+        caption(
           "Vista d'insieme non disponibile: mancano ingombro macchina o attacchi quotati.",
-          9,
-          muted,
         );
       for (const sheet of group) {
         const isSupply = sheet.use === "supply",
@@ -1734,62 +1981,62 @@ export async function renderDossierPdf(
           lateral =
             geometry?.ports.some(
               (port) => port.face === "left" || port.face === "right",
-            ) ?? false;
+            ) ?? false,
+          front = plenumTechnicalDrawing(p, systemId, "front", {
+            use: sheet.use,
+            label: `PLENUM ${label}`,
+          });
         newPage(
-          `Plenum di ${isSupply ? "mandata" : "ripresa"} · ${code} ${machineName}`,
+          `Plenum di ${isSupply ? "mandata" : "ripresa"} · ${code} ${first.machineModel}`,
         );
-        paragraph(
-          `Macchina di riferimento: ${machineName}, codice ${code}. Plenum di ${isSupply ? "mandata" : "ripresa"}${plenumModel(sheet.model) ? `, modello ${plenumModel(sheet.model)}` : ""}; ${plenumPortCount(sheet)} stacchi${sheet.elevationM === null ? "" : `; quota ${n(sheet.elevationM)} m`}. Mandata ${n(sheet.result.supplyAirflowM3h)} m³/h, ripresa ${n(sheet.result.returnAirflowM3h)} m³/h, macchina ${sheet.result.machineAirflowM3h === null ? "da verificare" : `${n(sheet.result.machineAirflowM3h)} m³/h`}.${sheet.placed ? "" : " Corpo proposto dal calcolo: confermare posizione e misure prima della fabbricazione."}`,
-          10,
-        );
-        table(
-          ["Dato di fabbricazione", "Valore"],
-          [
-            [
-              "Corpo / transizione / collari",
-              sheet.body
-                ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)} mm${geometry ? `; transizione ${geometry.transitionDepthMm === null ? "n.d." : n(Math.max(0, geometry.transitionDepthMm), 0)}, corpo ${geometry.boxDepthMm === null ? "n.d." : n(geometry.boxDepthMm, 0)}, collari ${n(geometry.settings.collarLengthMm, 0)} mm` : ""}`
-                : "non disponibile",
-            ],
-            [
-              "Raccordo / luce interna",
-              inlet
-                ? `${n(inlet.connectionWidthMm, 0)} × ${n(inlet.connectionHeightMm, 0)} mm (${inlet.dimensionBasis === "flangeMountingSpan" ? "interasse montaggio flangia" : "apertura canale"}); luce interna ${inlet.clearOpeningWidthMm != null && inlet.clearOpeningHeightMm != null ? `${n(inlet.clearOpeningWidthMm, 0)} × ${n(inlet.clearOpeningHeightMm, 0)} mm` : "non pubblicata: da verificare"}`
-                : "non dichiarato",
-            ],
-            [
-              "Quota / orientamento / stato",
-              `${sheet.elevationM === null ? "n.d." : `${n(sheet.elevationM)} m`} / ${n(sheet.rotationDeg, 0)}°; ${sheet.result.status === "ready" ? "dati completi" : "configurazione da completare"}`,
-            ],
-          ],
-          [0.34, 0.66],
-        );
-        if (inlet)
-          paragraph(
-            `${inlet.drawingReference}. ${inlet.conditions}${inlet.sourceMetadata ? ` Fonte: ${inlet.sourceMetadata.sourceUrl}; pagina ${inlet.sourceMetadata.page ?? "n.d."}.` : ""}`,
-            8,
-            muted,
-          );
-        const front = plenumTechnicalDrawing(p, systemId, "front", {
-          use: sheet.use,
-          label: `PLENUM ${label}`,
-        });
+        statCards([
+          { label: "Corpo L × H × P mm", value: bodyText(sheet) },
+          { label: "Stacchi", value: String(plenumPortCount(sheet)) },
+          {
+            label: "Quota",
+            value:
+              sheet.elevationM === null ? "n.d." : `${n(sheet.elevationM)} m`,
+          },
+          {
+            label: "Raccordo macchina",
+            value: inlet
+              ? `${n(inlet.connectionWidthMm, 0)} × ${n(inlet.connectionHeightMm, 0)}`
+              : "n.d.",
+            note:
+              inlet?.dimensionBasis === "flangeMountingSpan"
+                ? "interasse flangia"
+                : "apertura canale",
+          },
+        ]);
         if (front) {
-          ensure(260);
+          ensure(300);
           heading(
             `Vista frontale · plenum di ${isSupply ? "mandata" : "ripresa"}`,
           );
-          drawTechnical(front, 160, machineName);
-          paragraph(
-            `${front.portCount} stacchi disegnati con la numerazione della tabella. Numeri e facce corrispondono al corpo salvato; diametri non pubblicati restano da verificare.${lateral ? " Gli stacchi laterali si leggono nella vista dall'alto." : ""}`,
-            8,
-            muted,
+          drawTechnical(
+            front,
+            252,
+            machineName,
+            { x: margin, width: usable },
+            {
+              plaque: [
+                ["Corpo", bodyText(sheet)],
+                ["Stacchi", String(front.portCount)],
+              ],
+            },
           );
+          legend([
+            {
+              label: "Corpo",
+              color: isSupply
+                ? rgb(0.737, 0.847, 0.902)
+                : rgb(0.898, 0.824, 0.722),
+            },
+            { label: "Collari", color: rgb(0.87, 0.91, 0.925) },
+          ]);
         } else
-          paragraph(
+          caption(
             "Vista frontale non disponibile: mancano corpo, raccordo macchina o stacchi quotati.",
-            9,
-            muted,
           );
         if (lateral) {
           const fromAbove = plenumTechnicalDrawing(p, systemId, "top", {
@@ -1797,14 +2044,9 @@ export async function renderDossierPdf(
             label: `PLENUM ${label}`,
           });
           if (fromAbove) {
-            ensure(220);
+            ensure(250);
             heading("Vista dall'alto · stacchi laterali");
-            drawTechnical(fromAbove, 170, machineName);
-            paragraph(
-              "Vista dall'alto per gli stacchi sulle facce laterali: nella proiezione frontale escono di taglio.",
-              8,
-              muted,
-            );
+            drawTechnical(fromAbove, 210, machineName);
           }
         }
         const ports = geometry?.ports ?? [];
@@ -1813,9 +2055,9 @@ export async function renderDossierPdf(
             [
               "Stacco / faccia",
               "Ambiente / bocchette",
-              "Ø nominale / collare mm",
+              "Ø / collare mm",
               "Portata m³/h",
-              "Velocità / esito",
+              "Velocità",
             ],
             ports.map((port) => {
               const branch = port.branch,
@@ -1837,8 +2079,8 @@ export async function renderDossierPdf(
               return [
                 `${port.number} · ${face}`,
                 branch.terminalIds.length
-                  ? `${branch.roomName || "Ambiente"}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}; ${branch.terminalModels.join(" / ")}`
-                  : "Stacco da assegnare: nessuna bocchetta collegata",
+                  ? `${branch.roomName || "Ambiente"}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}`
+                  : "nessuna bocchetta collegata",
                 `${n(port.diameterMm, 0)} / ${n(port.collarLengthMm, 0)}`,
                 branch.airflowM3h > 0 ? n(branch.airflowM3h) : "—",
                 velocity === null
@@ -1846,20 +2088,20 @@ export async function renderDossierPdf(
                   : `${n(velocity)} m/s; ${velocity > sheet.result.settings.maxBranchVelocityMs ? "oltre criterio" : "entro criterio"}`,
               ];
             }),
-            [0.16, 0.38, 0.18, 0.12, 0.16],
+            [0.15, 0.4, 0.17, 0.12, 0.16],
           );
         } else if (sheet.result.branches.length) {
           table(
             [
               "Stacco",
               "Ambiente / bocchette",
-              "Ø nominale mm",
+              "Ø mm",
               "Portata m³/h",
-              "Velocità / esito",
+              "Velocità",
             ],
             sheet.result.branches.map((branch, index) => [
               String(index + 1),
-              `${branch.roomName}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}; ${branch.terminalModels.join(" / ")}`,
+              `${branch.roomName}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}`,
               branch.diameterMm === null
                 ? "da verificare"
                 : n(branch.diameterMm, 0),
@@ -1868,19 +2110,31 @@ export async function renderDossierPdf(
                 ? "-"
                 : `${n(branch.velocityMs)} m/s; ${branch.velocityMs > sheet.result.settings.maxBranchVelocityMs ? "oltre criterio" : "entro criterio"}`,
             ]),
-            [0.16, 0.42, 0.18, 0.12, 0.12],
+            [0.15, 0.45, 0.16, 0.12, 0.12],
           );
         } else
-          paragraph(
+          caption(
             "Nessuno stacco calcolato per questo lato: il corpo si quota sul solo raccordo macchina.",
-            9,
-            muted,
           );
-        if (sheet.result.issues.length)
-          paragraph(
-            sheet.result.issues.map((issue) => issue.message).join(" "),
-            8.5,
-            muted,
+        caption(
+          [
+            `Mandata ${n(sheet.result.supplyAirflowM3h)} m³/h · ripresa ${n(sheet.result.returnAirflowM3h)} m³/h · macchina ${sheet.result.machineAirflowM3h === null ? "da verificare" : `${n(sheet.result.machineAirflowM3h)} m³/h`}`,
+            sheet.placed
+              ? ""
+              : "Corpo proposto dal calcolo: confermare posizione e misure.",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        if (inlet || sheet.result.issues.length)
+          caption(
+            [
+              inlet ? inlet.drawingReference : "",
+              ...sheet.result.issues.map((issue) => issue.message),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            7,
           );
       }
     }
@@ -1932,7 +2186,6 @@ export async function renderDossierPdf(
     });
     if (coverPage) {
       page = coverPage;
-      txt(String(pages.length), 306, coverPagesY, 9.5, bold, navy);
       const count = `${pages.length} pagine`;
       txt(
         count,
@@ -1952,24 +2205,23 @@ export async function renderDossierPdf(
   }
   drawCover();
   newPage("Sintesi del progetto");
-  const count = (value: number, one: string, many: string) =>
-    `${value} ${value === 1 ? one : many}`;
-  paragraph(
-    isSummary
-      ? `Elaborato il ${date.toLocaleDateString("it-IT")}. ${[
-          count(p.rooms.length, "ambiente", "ambienti"),
-          p.hvacSystems.length
-            ? count(p.hvacSystems.length, "impianto", "impianti")
-            : "",
-          p.radiators.length
-            ? count(p.radiators.length, "radiatore", "radiatori")
-            : "",
-        ]
-          .filter(Boolean)
-          .join(", ")}.`
-      : `Elaborato il ${date.toLocaleDateString("it-IT")}. ${p.floors.length} piani, ${p.walls.length} muri, ${p.rooms.length} ambienti; ${p.hvacSystems.length} sistemi HVAC, ${p.radiators.length} radiatori, ${p.airTerminals.length} terminali aria.`,
-    9,
-    muted,
+  statCards([
+    { label: "Ambienti", value: String(p.rooms.length) },
+    {
+      label: "Superficie netta · m²",
+      value: n(data.totals.areaM2),
+    },
+    { label: "Volume netto · m³", value: n(data.totals.volumeM3) },
+    {
+      label: "Fabbisogno · kW",
+      value: n(data.totals.loadW / 1000, 2),
+      note: `${n(wattsToBtuh(data.totals.loadW), 0)} BTU/h`,
+    },
+  ]);
+  caption(
+    `Elaborato il ${date.toLocaleDateString("it-IT")} · coefficiente ${n(p.projectSettings.coefficientWm3)} W/m³ · superfici e volumi netti interni${
+      isSummary ? "" : " · metodo e limiti nella nota tecnica finale"
+    }`,
   );
   if (!isSummary && data.provisionalRooms.length)
     notice(
@@ -1978,26 +2230,15 @@ export async function renderDossierPdf(
       "error",
     );
   if (!isSummary) {
+    tracked("STATO DEI CONTROLLI", margin, y - 4, 6.4, bold, faint, 1);
+    y -= 16;
     statusStrip(invalid, warnings);
-    heading(
-      invalid ? "Elaborato con controlli non superati" : "Stato dei controlli",
+    caption(
+      invalid
+        ? "Controlli non superati: il dettaglio è nella sezione Controlli del progetto."
+        : "Nessun errore bloccante: il dettaglio è nella sezione Controlli del progetto.",
     );
-    paragraph(
-      "Il dossier riporta lo stato corrente del progetto, compresi dati mancanti e criticità.",
-    );
-    heading("Metodo e limiti");
-    notice("Limiti del calcolo", TECHNICAL_NOTE, "info");
-    paragraph(
-      "Superfici e volumi riferiti ai contorni netti interni dei muri. I disegni rappresentano le geometrie del progetto; le misure delle stanze sono nelle tabelle; stampare al 100% per rispettare la scala indicata. Le misure numeriche prevalgono sulla misura a righello.",
-      8.5,
-      muted,
-    );
-  } else
-    paragraph(
-      `Dimensionamento convenzionale: ${n(p.projectSettings.coefficientWm3)} W/m³. Superfici e volumi netti degli ambienti.`,
-      9,
-      muted,
-    );
+  }
   if (options.variant === "summary") {
     // Customer tables retain catalog facts; diagnostic clauses stay in the complete dossier.
     const clientFacts = (value: string) =>
@@ -2011,11 +2252,6 @@ export async function renderDossierPdf(
         )
         .join("; ");
     heading("Ambienti e apparecchi scelti");
-    paragraph(
-      "Riepilogo degli ambienti e della configurazione salvata, con render 3D nelle pagine finali.",
-      9,
-      muted,
-    );
     if (p.rooms.length)
       table(
         ["Ambiente", "Misure interne m", "Netta m² / volume m³", "Carico kW"],
@@ -2045,13 +2281,14 @@ export async function renderDossierPdf(
       table(
         ["Descrizione / codici", "Quantità", "Dimensioni", "Caratteristiche"],
         [...data.materials, ...data.accessories].map((row) => [
-          `${row.description.toLocaleUpperCase("it-IT")}${row.sku ? `; Codice articolo ${row.sku}` : ""}; ${row.codes.join(", ")}`,
+          `${row.description.toLocaleUpperCase("it-IT")}; ${row.codes.join(", ")}${row.sku ? `; ${row.sku}` : ""}`,
           quantityText(row),
           clientFacts(row.dimensions ?? ""),
           clientFacts(row.details),
         ]),
         [0.28, 0.14, 0.19, 0.39],
         "Distinta materiali",
+        true,
       );
     }
     for (const system of p.hydronicSystems ?? []) {
@@ -2063,17 +2300,36 @@ export async function renderDossierPdf(
       const point = product?.operatingPoints[system.operatingPointIndex];
       const capacity = point && heatPumpCapacity(point);
       heading(`Pompa di calore ${data.codes.get(system.id)} - ${system.name}`);
-      paragraph(
-        `Unita esterna ${data.codes.get(outdoor.id)}: piano ${p.floors.find((floor) => floor.id === outdoor.floorId)?.name}, quota ${n(outdoor.elevationM)} m. Ventilconvettori collegati: ${system.fanCoilIds.map((id) => data.codes.get(id) ?? id).join(", ") || "nessuno"}.`,
-        9,
-      );
-      paragraph(
-        point
-          ? `Potenze ${capacity!.basis}: ${n(capacity!.heatingW)} W caldo / ${n(capacity!.coolingW)} W freddo. Condizioni caldo: ${point.heatingConditions}; freddo: ${point.coolingConditions}.`
-          : "",
-        8,
-        muted,
-      );
+      statCards([
+        {
+          label: "Unità esterna",
+          value: data.codes.get(outdoor.id) ?? "n.d.",
+          note: `${p.floors.find((floor) => floor.id === outdoor.floorId)?.name} · quota ${n(outdoor.elevationM)} m`,
+        },
+        {
+          label: "Punto operativo",
+          value: point?.label ?? "n.d.",
+        },
+        {
+          label: "Ventilconvettori",
+          value: String(system.fanCoilIds.length),
+          note:
+            system.fanCoilIds.map((id) => data.codes.get(id) ?? id).join(", ") ||
+            "nessuno",
+        },
+        {
+          label: "Ambienti",
+          value: String(system.roomIds.length),
+          note: p.rooms
+            .filter((room) => system.roomIds.includes(room.id))
+            .map((room) => room.name)
+            .join(", "),
+        },
+      ]);
+      if (point && capacity)
+        caption(
+          `Potenze ${capacity.basis}: ${n(capacity.heatingW, 0)} W caldo / ${n(capacity.coolingW, 0)} W freddo. Condizioni caldo: ${point.heatingConditions}; freddo: ${point.coolingConditions}.`,
+        );
     }
     const ductedSystems = p.hvacSystems.filter(
       (candidate) => candidate.type === "ducted",
@@ -2095,12 +2351,12 @@ export async function renderDossierPdf(
             `${n(balance.airflowM3h)} / ${n(balance.availableAirflowM3h)} m³/h`,
           ]),
           [0.38, 0.27, 0.35],
+          undefined,
+          true,
         );
       else
-        paragraph(
+        caption(
           "Nessun bilancio lineare disponibile per i sistemi canalizzati configurati.",
-          9,
-          muted,
         );
     }
     const separate = p.plenums.filter((pl) => pl.attachmentId !== undefined);
@@ -2114,6 +2370,8 @@ export async function renderDossierPdf(
           `${pl.portCount ?? 1} x diam. ${pl.portDiameterMm ?? 160} mm; ${n(pl.elevationM ?? 0)} m`,
         ]),
         [0.38, 0.34, 0.28],
+        undefined,
+        true,
       );
     }
     for (const system of ductedSystems.filter(
@@ -2132,20 +2390,30 @@ export async function renderDossierPdf(
       heading(
         `${data.codes.get(system.id)} - plenum ${placed ? data.codes.get(placed.id) : "proposto"}`,
       );
-      paragraph(
-        `Macchina ${machineName}; ${plenum.branches.length} attacchi richiesti / ${geometry?.ports.length ?? 0} disegnabili. ${placed ? `Dimensioni scelte ${n(placed.widthMm)} x ${n(placed.heightMm)} x ${n(placed.depthMm)} mm; quota ${n(placed.elevationM ?? 0)} m.` : "Plenum proposto."}`,
-        9,
+      caption(
+        `${plenum.branches.length} attacchi richiesti / ${geometry?.ports.length ?? 0} disegnabili${placed ? "" : " · plenum proposto"}`,
+        8.4,
       );
-      const inlet = geometry?.inlet;
-      if (
-        inlet?.clearOpeningWidthMm != null &&
-        inlet.clearOpeningHeightMm != null
-      )
-        paragraph(
-          `Luce interna raccordo macchina: ${n(inlet.clearOpeningWidthMm)} x ${n(inlet.clearOpeningHeightMm)} mm.`,
-          8,
-          muted,
-        );
+      statCards([
+        {
+          label: "Corpo L × H × P mm",
+          value: placed
+            ? `${n(placed.widthMm, 0)} × ${n(placed.heightMm, 0)} × ${n(placed.depthMm, 0)}`
+            : "proposto",
+        },
+        {
+          label: "Quota",
+          value: placed ? `${n(placed.elevationM ?? 0)} m` : "n.d.",
+        },
+        {
+          label: "Luce raccordo mm",
+          value:
+            geometry?.inlet?.clearOpeningWidthMm != null &&
+            geometry.inlet.clearOpeningHeightMm != null
+              ? `${n(geometry.inlet.clearOpeningWidthMm, 0)} × ${n(geometry.inlet.clearOpeningHeightMm, 0)}`
+              : "non pubblicata",
+        },
+      ]);
       const front = plenumTechnicalDrawing(p, system.id, "front"),
         isometric = plenumTechnicalDrawing(p, system.id, "isometric");
       if (front && isometric) {
@@ -2228,6 +2496,19 @@ export async function renderDossierPdf(
         [0.38, 0.13, 0.1, 0.17, 0.22],
       );
     else paragraph("Nessun ambiente inserito.", 9, muted);
+    if (p.rooms.length) {
+      heading("Fabbisogno per ambiente");
+      bars(
+        p.rooms
+          .filter((room) => room.geometryStatus !== "unresolved")
+          .map((room) => ({
+            label: room.name || "Senza nome",
+            value: room.designLoadW / 1000,
+          })),
+        "kW",
+        2,
+      );
+    }
     drawFloorPlans();
     for (const [index, r] of p.rooms.entries()) {
       newPage(`A${index + 1} - ${r.name || "Senza nome"}`);
@@ -2237,40 +2518,49 @@ export async function renderDossierPdf(
           "Dimensioni, volume e carico sotto sono quelli dell'ultima configurazione chiusa. Non sono dati attuali validabili. Richiudere il contorno e riconfigurare gli apparecchi prima di usare il dossier.",
           "error",
         );
-      paragraph(
-        `Piano: ${p.floors.find((f) => f.id === r.floorId)?.name}; impianto: ${{ none: "da definire", radiator: "radiatori", ducted: "canalizzato", split: "split", vrv: "VRV/VRF", fanCoil: "ventilconvettori" }[r.systemType]}`,
+      caption(
+        `Piano ${p.floors.find((f) => f.id === r.floorId)?.name} · impianto ${{ none: "da definire", radiator: "radiatori", ducted: "canalizzato", split: "split", vrv: "VRV/VRF", fanCoil: "ventilconvettori" }[r.systemType]}`,
+                8.4,
       );
       if (r.conditioningExclusion)
         paragraph(
           `AMBIENTE NON CLIMATIZZATO — ${r.conditioningExclusion.reason}. Escluso dal fabbisogno da dimensionare; geometria e apparecchi conservati.`,
           11,
         );
-      statRow([
-        ["Superficie netta", `${n(r.netAreaM2)} m²`],
-        ["Perimetro", `${n(r.perimeterM)} m`],
-        [r.roof ? "Gronda" : "Altezza", `${n(r.heightM)} m`],
-        ["Volume netto", `${n(r.volumeM3)} m³`],
+      statCards([
+        { label: "Superficie netta · m²", value: n(r.netAreaM2) },
+        { label: "Volume netto · m³", value: n(r.volumeM3) },
+        {
+          label: r.roof ? "Gronda · m" : "Altezza · m",
+          value: n(r.heightM),
+          note: `perimetro ${n(r.perimeterM)} m`,
+        },
+        {
+          label: "Fabbisogno · kW",
+          value: r.conditioningExclusion
+            ? "0"
+            : n(r.designLoadW / 1000, 3),
+          note: r.conditioningExclusion
+            ? "ambiente non climatizzato"
+            : `${n(wattsToBtuh(r.designLoadW), 0)} BTU/h`,
+        },
       ]);
       if (r.roof)
-        paragraph(
+        caption(
           `Tetto a due falde: gronda ${n(r.heightM)} m, colmo ${n(r.roof.ridgeHeightM)} m.`,
-          9,
         );
       if (r.ceilingBands?.length)
-        paragraph(
-          `Controsoffitto a livelli: ${r.ceilingBands.map((b) => `${b.name}, quota ${n(b.elevationM)} m, larghezza ${n(b.depthM)} m, lunghezza ${n(b.lengthM)} m`).join("; ")}.`,
-          9,
+        caption(
+          `Controsoffitto a livelli: ${r.ceilingBands.map((b) => `${b.name} a ${n(b.elevationM)} m`).join("; ")}.`,
         );
-      heading(
-        r.geometryStatus === "unresolved"
-          ? "Carico precedente - NON VALIDABILE"
-          : "Fabbisogno convenzionale",
-      );
-      paragraph(
-        r.conditioningExclusion
-          ? "Carico da dimensionare: 0 W per esclusione esplicita dell’operatore."
-          : `${n(r.volumeM3, 4)} m³ x ${n(p.projectSettings.coefficientWm3)} W/m³ = ${n(r.designLoadW, 2)} W = ${n(r.designLoadW / 1000, 3)} kW = ${n(wattsToBtuh(r.designLoadW), 0)} BTU/h. Calcolo senza arrotondamenti intermedi; valori stampati arrotondati.`,
-      );
+      if (r.geometryStatus === "unresolved")
+        caption("Carico precedente - NON VALIDABILE: richiudere il contorno.");
+      else
+        caption(
+          r.conditioningExclusion
+            ? "Carico 0 W per esclusione esplicita dell'operatore."
+            : `Q = ${n(r.volumeM3, 2)} m³ × ${n(p.projectSettings.coefficientWm3)} W/m³ = ${n(r.designLoadW, 2)} W`,
+        );
       const rad = p.radiators.filter((d) => d.roomId === r.id);
       if (rad.length) {
         heading("Radiatori");
@@ -2284,19 +2574,16 @@ export async function renderDossierPdf(
           ]),
           [0.42, 0.17, 0.25, 0.16],
         );
-        paragraph(
-          `Potenza totale radiatori: ${n(rad.reduce((sum, d) => sum + d.outputW, 0))} W. Resa riferita al DT configurato; relazione di catalogo e versione riportate nelle fonti.`,
-          9,
+        caption(
+          `Potenza totale radiatori: ${n(rad.reduce((sum, d) => sum + d.outputW, 0))} W · resa al DT configurato · catalogo in Provenienze e versioni.`,
         );
       }
       const allocation =
         r.geometryStatus === "closed" ? ductedRoomAllocation(p, r.id) : null;
-      if (allocation) {
-        heading("Ripartizione canalizzato");
-        paragraph(
-          `Sistema ${data.codes.get(allocation.system.id)}; portata totale macchina ${n(allocation.system.airflowM3h!)} m³/h. Quota stanza = Q stanza / somma Q stanze servite x portata totale = ${n(allocation.airflowM3h)} m³/h. Punti mandata ${r.supplyPoints}; punti ripresa ${r.returnPoints}.`,
+      if (allocation)
+        caption(
+          `Ripartizione canalizzato ${data.codes.get(allocation.system.id)}: ${n(allocation.airflowM3h)} m³/h sui ${n(allocation.system.airflowM3h!)} m³/h della macchina · punti mandata ${r.supplyPoints}, ripresa ${r.returnPoints}.`,
         );
-      }
       const air = p.airTerminals.filter((d) => d.roomId === r.id);
       if (air.length) {
         heading("Terminali aria");
@@ -2315,10 +2602,8 @@ export async function renderDossierPdf(
           ]),
           [0.31, 0.28, 0.24, 0.17],
         );
-        paragraph(
-          "Rumore: riferimento del costruttore e punto operativo selezionato; limite configuratore 37 dB(A) solo per la mandata. La ripresa si dimensiona sulla portata macchina. Il valore non rappresenta una verifica acustica complessiva in ambiente. Le misure commerciali restano distinte dalla lunghezza teorica.",
-          9,
-          muted,
+        caption(
+          "Rumore di catalogo al punto operativo scelto; limite 37 dB(A) sulla sola mandata. Non è una verifica acustica in ambiente.",
         );
       }
       const units = p.hvacSystems.flatMap((s) =>
@@ -2390,22 +2675,17 @@ export async function renderDossierPdf(
           );
           const point = product && fanCoilMaximumPoint(product).point;
           if (point && !unit.sizePending)
-            paragraph(
-              `${data.codes.get(unit.id)} - condizioni freddo: ${point.coolingConditions}; caldo: ${point.heatingConditions}; rumore: ${point.noiseConditions}. ${product?.dimensionNote}`,
-              8,
-              muted,
+            caption(
+              `${data.codes.get(unit.id)} - freddo: ${point.coolingConditions}; caldo: ${point.heatingConditions}; rumore: ${point.noiseConditions}.`,
             );
         }
       }
       if (!rad.length && !air.length && !units.length && !fanCoils.length)
-        paragraph("Nessun apparecchio associato a questo ambiente.", 10, muted);
+        caption("Nessun apparecchio associato a questo ambiente.", 8.4);
     }
-    newPage("Calcoli, suggerimenti e configurazione finale");
-    paragraph(
-      "I calcoli di requisito, i suggerimenti automatici e i singoli pezzi scelti dall'operatore sono riportati separatamente. Nessuna lunghezza minima identifica una singola bocchetta.",
-    );
+    newPage("Calcoli e bocchette");
     if (data.linearBalances.length) {
-      heading("Calcoli - metri lineari richiesti / installati");
+      heading("Metri lineari richiesti / installati");
       table(
         [
           "Sistema / funzione",
@@ -2422,17 +2702,14 @@ export async function renderDossierPdf(
         [0.39, 0.18, 0.18, 0.25],
       );
       for (const b of data.linearBalances.filter((b) => b.mixedModels))
-        paragraph(
-          `${data.codes.get(b.systemId)}: modelli misti, capacità ${n(b.availableAirflowM3h)} / ${n(b.airflowM3h)} m³/h. I metri richiesti usano ${b.familyCode} come riferimento; equivalente installato ${n(b.equivalentInstalledM)} m. Il margine dei metri fisici non certifica la capacità dei modelli diversi.`,
-          9,
-          muted,
+        caption(
+          `${data.codes.get(b.systemId)} · modelli misti: capacità ${n(b.availableAirflowM3h)} / ${n(b.airflowM3h)} m³/h, equivalente installato ${n(b.equivalentInstalledM)} m.`,
         );
     }
     for (const system of p.hvacSystems.filter((s) => s.linearPlan)) {
-      heading(`Suggerimento automatico - ${data.codes.get(system.id)}`);
-      paragraph(
-        `Stato decisione: ${system.linearPlan!.status}. Riparto proporzionale al carico convenzionale degli ambienti; proposta facoltativa, distinta dalle bocchette installate.`,
-        9,
+      heading(`Proposta di ripartizione - ${data.codes.get(system.id)}`);
+      caption(
+        `Stato ${system.linearPlan!.status} · riparto proporzionale al carico, distinto dalle bocchette installate.`,
       );
       table(
         ["Stanza", "Funzione", "Metri suggeriti", "Portata m³/h"],
@@ -2447,7 +2724,7 @@ export async function renderDossierPdf(
       );
     }
     if (p.airTerminals.length) {
-      heading("Configurazione finale dell'operatore - singole bocchette");
+      heading("Bocchette scelte");
       table(
         [
           "Pezzo / stanza / modello",
@@ -2659,11 +2936,11 @@ export async function renderDossierPdf(
         const point = product?.operatingPoints[system.operatingPointIndex];
         const capacity = point && heatPumpCapacity(point);
         heading(`${data.codes.get(system.id)} - ${system.name}`);
-        paragraph(
+        caption(
           product
-            ? `${product.manufacturer} ${product.family} ${product.model}; versione ${system.catalogVersion}. ${product.dimensionNote}`
+            ? `${product.manufacturer} ${product.family} ${product.model} · versione ${system.catalogVersion} · potenze da catalogo`
             : `Modello ${system.productId}; revisione ${system.catalogVersion} non disponibile.`,
-          9,
+          8.4,
         );
         table(
           [
@@ -2689,23 +2966,35 @@ export async function renderDossierPdf(
           [0.2, 0.2, 0.45, 0.15],
         );
         const outdoor = system.outdoorUnit;
-        paragraph(
-          `Unita esterna ${data.codes.get(outdoor.id)}: piano ${p.floors.find((floor) => floor.id === outdoor.floorId)?.name}, quota ${n(outdoor.elevationM)} m; rotazione ${n((outdoor.rotation * 180) / Math.PI, 0)} gradi; ingombro ${n(outdoor.widthMm)} x ${n(outdoor.heightMm)} x ${n(outdoor.depthMm)} mm.`,
-          9,
-        );
-        paragraph(
-          `Ambienti serviti: ${p.rooms
-            .filter((room) => system.roomIds.includes(room.id))
-            .map((room) => room.name)
-            .join(
-              ", ",
-            )}. Ventilconvettori collegati: ${system.fanCoilIds.map((id) => data.codes.get(id) ?? id).join(", ") || "nessuno"}.`,
-          9,
-        );
-        paragraph(
-          "Il collegamento identifica gli apparecchi del circuito. Compatibilita delle temperature acqua, portata idraulica, accumuli e perdite di carico richiedono verifica; le potenze di targa a condizioni differenti non provano da sole la copertura del circuito.",
-          8,
-          muted,
+        statCards([
+          {
+            label: "Unità esterna",
+            value: data.codes.get(outdoor.id) ?? "n.d.",
+            note: `${p.floors.find((floor) => floor.id === outdoor.floorId)?.name} · quota ${n(outdoor.elevationM)} m`,
+          },
+          {
+            label: "Ingombro · mm",
+            value: `${n(outdoor.widthMm, 0)} × ${n(outdoor.heightMm, 0)} × ${n(outdoor.depthMm, 0)}`,
+          },
+          {
+            label: "Ambienti",
+            value: String(system.roomIds.length),
+            note: p.rooms
+              .filter((room) => system.roomIds.includes(room.id))
+              .map((room) => room.name)
+              .join(", "),
+          },
+          {
+            label: "Ventilconvettori",
+            value: String(system.fanCoilIds.length),
+            note:
+              system.fanCoilIds
+                .map((id) => data.codes.get(id) ?? id)
+                .join(", ") || "nessuno",
+          },
+        ]);
+        caption(
+          "Il collegamento identifica gli apparecchi del circuito. Temperature acqua, portata, accumuli e perdite di carico restano da verificare.",
         );
       }
     }
@@ -2713,105 +3002,132 @@ export async function renderDossierPdf(
     table(
       [
         "Descrizione",
-        "Codice",
+        "Codice / articolo",
         "Quantità",
         "Dimensioni",
         "Caratteristiche",
         "Locali",
       ],
       [...data.materials, ...data.accessories].map((m) => [
-        `${m.description.toLocaleUpperCase("it-IT")}${m.sku ? `; Codice articolo ${m.sku}` : ""}`,
-        m.codes.join(", "),
+        m.description.toLocaleUpperCase("it-IT"),
+        `${m.codes.join(", ")}${m.sku ? `
+${m.sku}` : ""}`,
         quantityText(m),
         m.dimensions ?? "",
         m.details,
         m.locales.join(", "),
       ]),
-      [0.22, 0.12, 0.12, 0.17, 0.25, 0.12],
+      [0.26, 0.13, 0.1, 0.16, 0.23, 0.12],
+      undefined,
+      true,
     );
-    paragraph(
-      "La distinta comprende gli apparecchi configurati e, per ogni radiatore, staffe di sostegno, valvola, detentore e kit copritubo derivati dalle finiture scelte; per i radiatori la quantità è in elementi e tra parentesi è indicato il numero di batterie. I codici articolo degli accessori non vengono generati dalla selezione grafica: verificarli sul listino del produttore. Attacchi, plenum, tubazioni, canalizzazioni e lavorazioni devono essere definiti nel progetto esecutivo. Le unità interne elencate separatamente sono incluse nel rispettivo sistema, senza sommare due volte il kit.",
-      9,
-      muted,
+    caption(
+      "Comprende gli apparecchi configurati e, per ogni radiatore, staffe, valvola, detentore e kit copritubo dalle finiture scelte: quantità in elementi, batterie fra parentesi. I codici degli accessori vanno verificati sul listino del produttore; attacchi, plenum, tubazioni e lavorazioni sono del progetto esecutivo.",
     );
     newPage("Controlli del progetto");
-    table(
-      ["Esito", "Codice", "Verifica"],
-      data.checks.map((c) => [
-        c.status === "valid"
-          ? "OK"
-          : c.status === "invalid"
-            ? "ERRORE"
-            : "AVVISO",
-        c.code,
-        c.message,
-      ]),
-      [0.13, 0.21, 0.66],
-    );
-    if (data.unresolved.length) {
-      heading("Provenienze storiche mancanti");
-      data.unresolved.forEach((s) => paragraph(s, 9));
-    }
-    newPage("Provenienze e versioni");
-    if (data.dataQuality.length) {
-      heading("Stato dei dati dei terminali");
-      for (const quality of data.dataQuality)
-        paragraph(
-          `${quality.code}: Prestazioni — ${quality.performance}. Geometria — ${quality.geometry}. Prezzo — ${quality.price}.`,
-          9,
-        );
-    }
-    paragraph(
-      `Progetto ${p.id}; schema ${p.schemaVersion}. Versioni registrate: ${
-        Object.entries(p.catalogVersions)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join("; ") || "nessuna"
-      }.`,
-      9,
-    );
-    for (const [i, source] of data.sources.entries()) {
-      const metadata = `${source.sourceType.toUpperCase()}; revisione ${source.documentRevision ?? "non indicata"}; pagina ${source.page ?? "non indicata"}. Acquisita ${source.retrievedAt ?? "data non registrata nella fonte acquisita"}; importata ${source.importedAt}.`;
-      ensure(
-        52 +
-          wrap(metadata, usable, 9).length * 13.5 +
-          9 +
-          wrap(source.sourceUrl, usable, 8).length * 12 +
-          9 +
-          21,
+    const passedChecks = data.checks.filter((c) => c.status === "valid"),
+      openChecks = data.checks.filter((c) => c.status !== "valid");
+    statCards([
+      { label: "Verifiche eseguite", value: String(data.checks.length) },
+      { label: "Superate", value: String(passedChecks.length) },
+      { label: "Avvisi", value: String(warnings) },
+      { label: "Errori", value: String(invalid) },
+    ]);
+    const errors = openChecks.filter((c) => c.status === "invalid"),
+      warningsByCode = new Map<string, string[]>();
+    for (const check of openChecks)
+      if (check.status === "warning") {
+        const list = warningsByCode.get(check.code);
+        if (list) list.push(check.message);
+        else warningsByCode.set(check.code, [check.message]);
+      }
+    if (errors.length) {
+      heading("Errori");
+      table(
+        ["Esito", "Codice", "Verifica"],
+        errors.map((c) => ["ERRORE", c.code, c.message]),
+        [0.11, 0.22, 0.67],
+        undefined,
+        true,
       );
-      heading(`Fonte ${i + 1} - ${source.manufacturer}`);
-      paragraph(metadata, 9);
-      paragraph(source.sourceUrl, 8, blue);
-      paragraph(`SHA-256: ${source.sha256}`, 8, muted);
+    } else caption("Nessun errore bloccante.");
+    if (warningsByCode.size) {
+      heading("Avvisi");
+      table(
+        ["Esito", "Codice", "N.", "Messaggio"],
+        [...warningsByCode].map(([code, messages]) => [
+          "AVVISO",
+          code,
+          String(messages.length),
+          messages[0],
+        ]),
+        [0.11, 0.2, 0.06, 0.63],
+        undefined,
+        true,
+      );
     }
-    if (!data.sources.length)
-      paragraph(
+    if (data.unresolved.length)
+      caption(
+        `Provenienze storiche mancanti: ${data.unresolved.join(" · ")}`,
+        7.2,
+      );
+    newPage("Provenienze e versioni");
+    caption(
+      `Progetto ${p.id} · schema ${p.schemaVersion} · versioni registrate: ${
+        Object.entries(p.catalogVersions)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(" · ") || "nessuna"
+      }`,
+      7.4,
+    );
+    if (data.dataQuality.length) {
+      // Stesso stato per più terminali: una riga per gruppo, non una per pezzo.
+      const qualityGroups = new Map<string, string[]>();
+      for (const quality of data.dataQuality) {
+        const key = `${quality.performance}\u001f${quality.geometry}\u001f${quality.price}`,
+          codes = qualityGroups.get(key);
+        if (codes) codes.push(quality.code);
+        else qualityGroups.set(key, [quality.code]);
+      }
+      heading("Stato dei dati dei terminali");
+      table(
+        ["Terminali", "Prestazioni", "Geometria", "Prezzo"],
+        [...qualityGroups].map(([key, codes]) => {
+          const [performance, geometry, price] = key.split("\u001f");
+          return [codes.join(", "), performance, geometry, price];
+        }),
+        [0.18, 0.26, 0.3, 0.26],
+        undefined,
+        true,
+      );
+    }
+    if (data.sources.length) {
+      heading("Documenti di catalogo");
+      table(
+        ["Produttore / tipo", "Revisione", "Pag.", "Acquisita"],
+        data.sources.map((source) => [
+          `${source.manufacturer} · ${source.sourceType}`,
+          source.documentRevision ?? "non indicata",
+          source.page === null || source.page === undefined
+            ? "—"
+            : String(source.page),
+          source.retrievedAt ?? "non registrata",
+        ]),
+        [0.4, 0.26, 0.1, 0.24],
+      );
+      heading("Impronte e documenti");
+      data.sources.forEach((source, index) => {
+        caption(`${index + 1}. ${source.sourceUrl}`, 6.6);
+        caption(`SHA-256 ${source.sha256}`, 6.4);
+      });
+    } else
+      caption(
         "Nessun apparecchio con fonte tecnica risolta nella versione corrente del progetto.",
       );
     if (p.hvacSystems.some((system) => system.type === "ducted")) {
-      ensure(
-        52 +
-          PLENUM_SOURCES.reduce(
-            (sum, source) =>
-              sum +
-              wrap(`${source.title}. ${source.description}`, usable, 8).length *
-                12 +
-              wrap(source.url, usable, 8).length * 12 +
-              18,
-            0,
-          ),
-      );
       heading("Criteri di confronto degli stacchi");
-      for (const source of PLENUM_SOURCES) {
-        ensure(
-          35 +
-            wrap(`${source.title}. ${source.description}`, usable, 8).length *
-              12 +
-            wrap(source.url, usable, 8).length * 12,
-        );
-        paragraph(`${source.title}. ${source.description}`, 8, muted);
-        paragraph(source.url, 8, blue);
-      }
+      for (const source of PLENUM_SOURCES)
+        caption(`${source.title} · ${source.url}`, 7);
     }
     if (p.sourceFilesMetadata.length) {
       heading("File di planimetria importati");
@@ -3069,28 +3385,17 @@ export async function renderDossierPdf(
           [0.4, 0.2, 0.2, 0.2],
         );
       }
-      if (plenum.issues.length)
-        paragraph(
-          plenum.issues.map((issue) => issue.message).join(" "),
-          9,
-          muted,
-        );
-      paragraph(
-        `Mandata: ${n(plenum.supplyAirflowM3h)} m³/h; ripresa: ${n(plenum.returnAirflowM3h)} m³/h; macchina: ${plenum.machineAirflowM3h === null ? "da verificare" : n(plenum.machineAirflowM3h) + " m³/h"}.`,
-        9,
-      );
-      paragraph(
-        "Fonti dei criteri di confronto: sezione Provenienze e versioni.",
-        8,
-        muted,
+      caption(
+        [
+          `Mandata ${n(plenum.supplyAirflowM3h)} m³/h · ripresa ${n(plenum.returnAirflowM3h)} m³/h · macchina ${plenum.machineAirflowM3h === null ? "da verificare" : `${n(plenum.machineAirflowM3h)} m³/h`}`,
+          ...plenum.issues.map((issue) => issue.message),
+        ].join(" · "),
       );
     }
     if (p.ducts?.length) {
       newPage("Canalizzazione collegata - percorsi di progetto");
-      paragraph(
-        "Percorsi geometrici proposti o modificati dall'operatore. Perdite di carico, pezzi speciali, sostegni e verifica esecutiva non sono dedotti dalla lunghezza del percorso.",
-        9,
-        muted,
+      caption(
+        "Percorsi geometrici del progetto: perdite di carico, pezzi speciali, sostegni e verifica esecutiva non si deducono dalla lunghezza.",
       );
       table(
         ["Canale / sistema", "Collegamenti", "Sezione", "Lunghezza / origine"],
@@ -3116,10 +3421,8 @@ export async function renderDossierPdf(
       const flexibleByRoom = flexibleDuctMetersByRoom(p);
       if (flexibleByRoom.length) {
         heading("Tubi flessibili per ambiente");
-        paragraph(
-          "Lunghezza stimata lungo il percorso geometrico, mandata e ripresa. Non comprende sfridi, sostegni, raccordi e verifiche esecutive.",
-          9,
-          muted,
+        caption(
+          "Lunghezza stimata lungo il percorso, mandata e ripresa; esclusi sfridi, sostegni e raccordi.",
         );
         table(
           ["Ambiente", "Mandata (m)", "Ripresa (m)", "Totale (m)"],
@@ -3134,15 +3437,15 @@ export async function renderDossierPdf(
       }
     }
     heading("Nota tecnica");
-    paragraph(TECHNICAL_NOTE, 9);
+    caption(TECHNICAL_NOTE, 7.6);
   }
   if ((options.includePrices ?? !isSummary) && p.airTerminals.length) {
     const bill = calculateEcoclimaBom(p);
     const currency = (cents: number) => `${n(cents / 100, 2)} EUR`;
     newPage("Listino materiali Ecoclima");
-    paragraph(
-      `Revisione ${bill.revision ?? "non indicata"}. Prezzi originali di listino, senza sconti; trattamento IVA da confermare sulla fonte.`,
-      9,
+    caption(
+      `Revisione ${bill.revision ?? "non indicata"} · prezzi originali di listino, senza sconti · IVA da confermare sulla fonte`,
+      8.4,
     );
     table(
       ["Articolo / modello", "Dimensioni", "Quantità", "Listino", "Importo"],
@@ -3158,13 +3461,25 @@ export async function renderDossierPdf(
           : currency(line.extendedPriceCents),
       ]),
       [0.42, 0.18, 0.1, 0.15, 0.15],
+      undefined,
+      true,
     );
-    paragraph(
-      bill.complete && bill.totalCents !== null
-        ? `Totale: ${currency(bill.totalCents)}`
-        : `Subtotale articoli con prezzo: ${currency(bill.knownSubtotalCents)}. ${bill.missingLineCount} voci da completare; totale completo non disponibile.`,
-      11,
-    );
+    if (bill.complete && bill.totalCents !== null)
+      statCards([{ label: "Totale listino", value: currency(bill.totalCents) }], 4);
+    else
+      statCards(
+        [
+          {
+            label: "Subtotale con prezzo",
+            value: currency(bill.knownSubtotalCents),
+          },
+          {
+            label: "Voci da completare",
+            value: String(bill.missingLineCount),
+          },
+        ],
+        4,
+      );
     for (const source of [
       ...new Map(
         bill.lines
@@ -3175,10 +3490,9 @@ export async function renderDossierPdf(
           ]),
       ).values(),
     ])
-      paragraph(
-        `Fonte listino: ${source.sourceUrl}; acquisizione ${source.retrievedAt ?? "non registrata"}; SHA256 ${source.sha256}.`,
-        8,
-        muted,
+      caption(
+        `Fonte listino: ${source.sourceUrl} · ${source.retrievedAt ?? "acquisizione non registrata"}`,
+        6.8,
       );
   }
   for (const panorama of options.renderImages ?? []) {
