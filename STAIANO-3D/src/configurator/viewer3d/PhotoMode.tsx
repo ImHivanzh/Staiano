@@ -7,6 +7,11 @@ import * as THREE from "three";
 import { withPathScene } from "@/services/render3d/path-scene";
 import { createDenoiseQuad } from "@/services/render3d/photo-denoise";
 import { renderGuides } from "@/services/render3d/photo-guides";
+import {
+  createStudioSet,
+  enterStudioSet,
+  type StudioFrame,
+} from "@/services/render3d/photo-backdrop";
 import { traceScale } from "@/services/render3d/photo-scale";
 import { patchPathCompile } from "@/services/render3d/path-compile";
 import {
@@ -52,6 +57,7 @@ const SHARPEN = 0.7;
 export function PhotoMode({
   active,
   sceneKey,
+  frame,
   target,
   floorSamples = 256,
   budgetMs = 15000,
@@ -64,6 +70,8 @@ export function PhotoMode({
   active: boolean;
   /** Cambia quando cambia la geometria: lì il BVH va ricostruito. */
   sceneKey: string;
+  /** Ingombro del progetto: il set da studio si appoggia su questo. */
+  frame: StudioFrame;
   /** Campioni dopo i quali l'immagine si ferma. */
   target: number;
   /** Campioni minimi prima che il tempo possa chiudere il render. */
@@ -91,6 +99,8 @@ export function PhotoMode({
   const oidnAbort = useRef<(() => void) | null>(null);
   const oidnToken = useRef(0);
   const builtKey = useRef("");
+  /** Set da studio montato finché la foto è aperta. */
+  const studio = useRef<(() => void) | null>(null);
   const ready = useRef(false);
   const frozen = useRef(false);
   const shot = useRef(false);
@@ -136,6 +146,10 @@ export function PhotoMode({
     };
     let cancelled = false;
     frozen.current = false;
+    if (!studio.current) {
+      const set = createStudioSet(frame);
+      if (set) studio.current = enterStudioSet(scene, set);
+    }
     if (!tracer.current) {
       void import("three-gpu-pathtracer")
         .then(({ WebGLPathTracer }) => {
@@ -189,6 +203,8 @@ export function PhotoMode({
     return () => {
       cancelled = true;
       capture.current = null;
+      studio.current?.();
+      studio.current = null;
     };
   }, [
     active,
@@ -196,6 +212,7 @@ export function PhotoMode({
     camera,
     gl,
     sceneKey,
+    frame,
     invalidate,
     onError,
     reportDenoise,
@@ -232,6 +249,10 @@ export function PhotoMode({
       uniforms.invResolution.value.set(
         1 / Math.max(1, sourceWidth),
         1 / Math.max(1, sourceHeight),
+      );
+      uniforms.uAspect.value.set(
+        Math.max(1, sourceWidth),
+        Math.max(1, sourceHeight),
       );
     };
     const blit = (renderTarget: THREE.WebGLRenderTarget | null) => {

@@ -15,6 +15,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uInputLdr;
   uniform float uFilter;
   uniform float uSharpen;
+  uniform vec2 uAspect;
   varying vec2 vUv;
 
   vec3 aces( vec3 x ) {
@@ -92,6 +93,33 @@ const FRAGMENT = /* glsl */ `
     return vec4( accum / max( weight, 1e-5 ), 1.0 );
   }
 
+  // Curva a S leggera: stacca pareti e ombre senza bruciare le luci.
+  vec3 contrast( vec3 color, float amount ) {
+    vec3 shaped = color * color * ( 3.0 - 2.0 * color );
+    return clamp( mix( color, shaped, amount ), 0.0, 1.0 );
+  }
+
+  // Vignettatura da fotografia: tiene l'occhio sul modello, non sul bordo.
+  float vignette( vec2 uv, vec2 aspect, float strength ) {
+    vec2 point = ( uv - 0.5 ) * vec2( aspect.x / max( aspect.y, 1.0 ), 1.0 );
+    float distance = length( point ) / 0.72;
+    return 1.0 - strength * smoothstep( 0.30, 1.25, distance );
+  }
+
+  vec3 finish( vec3 color ) {
+    // Esposizione appena sotto l'unità: la carta tiene il bianco, il modello
+    // acquista peso invece di slavarsi. Le ombre prendono un soffio d'inchiostro,
+    // il colore del marchio, senza cambiare i materiali.
+    vec3 weighted = contrast( color * 0.97, 0.14 );
+    float luma = dot( weighted, vec3( 0.2126, 0.7152, 0.0722 ) );
+    vec3 inked = weighted * mix(
+      vec3( 0.985, 0.995, 1.03 ),
+      vec3( 1.0 ),
+      smoothstep( 0.12, 0.65, luma )
+    );
+    return inked * vignette( vUv, uAspect, 0.10 );
+  }
+
   void main() {
     // uFilter 0: il frame arriva già denoisato da OIDN, serve solo il tonemap.
     vec3 filtered = uFilter > 0.5
@@ -107,7 +135,8 @@ const FRAGMENT = /* glsl */ `
         neighbour( map, vUv - vec2( 0.0, invResolution.y ) );
       filtered += uSharpen * ( filtered - around * 0.25 );
     }
-    gl_FragColor = vec4( uInputLdr > 0.5 ? filtered : toSrgb( filtered ), 1.0 );
+    vec3 mapped = uInputLdr > 0.5 ? filtered : toSrgb( filtered );
+    gl_FragColor = vec4( finish( mapped ), 1.0 );
   }
 `;
 
@@ -125,6 +154,7 @@ export function createDenoiseQuad() {
       uFilter: { value: 1 },
       // 0 durante l'accumulo: si accende solo sul frame fermo.
       uSharpen: { value: 0 },
+      uAspect: { value: new THREE.Vector2(16, 9) },
       exposure: { value: 1.05 },
     },
     vertexShader: `

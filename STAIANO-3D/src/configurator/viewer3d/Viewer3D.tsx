@@ -2411,6 +2411,7 @@ export default function Viewer3D({
                   <PhotoMode
                     active={photoMode}
                     sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}`}
+                    frame={frame}
                     target={PHOTO_SAMPLES}
                     floorSamples={PHOTO_SAMPLES}
                     budgetMs={15000}
