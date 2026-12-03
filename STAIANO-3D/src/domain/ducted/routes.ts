@@ -2399,13 +2399,20 @@ function priorHoses(
  * altri flessibili) senza ricostruire tutta la scena: serve all'heal dei
  * percorsi manuali rimasti da una posa precedente.
  */
-export function ductPathHits(project: Project, duct: Duct): boolean {
+export function ductPathHits(
+  project: Project,
+  duct: Duct,
+  /** Percorso candidato già calcolato (revisione): se assente si usa quello salvato. */
+  pointsOverride?: RoutePoint[],
+  /** Tubi da evitare al posto dei priori naturali (tutti, per la revisione). */
+  priorsOverride?: HoseTrace[],
+): boolean {
   if (duct.kind !== "flexible") return false;
   reviewDuctRoutes(project);
   const plenum = project.plenums.find((item) => item.id === duct.plenumId);
   const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
   if (!plenum || !terminal) return false;
-  const points = ductRoute(project, duct);
+  const points = pointsOverride ?? ductRoute(project, duct);
   if (points.length < 2) return false;
   const diameterMm = duct.diameterMm ?? 160;
   const rounded = flexibleDuctCurve(points, diameterMm, duct.flexibleProductId);
@@ -2440,7 +2447,7 @@ export function ductPathHits(project: Project, duct: Duct): boolean {
   return crossesHoses(
     rounded.curve.getSpacedPoints(Math.max(8, Math.ceil(length / 0.06))),
     radius,
-    priorHoses(project, plenum.floorId, duct.id),
+    priorsOverride ?? priorHoses(project, plenum.floorId, duct.id),
   );
 }
 
@@ -2487,6 +2494,8 @@ export function computeDuctRoute(
   duct: Duct,
   suppliedGeometry?: ReturnType<typeof placedPlenumGeometry>,
   strictLane = false,
+  /** Tubi da evitare al posto dei priori naturali: serve alla revisione, che riprova un ramo «da primo» o con l'ostacolo nuovo di un vicino. */
+  priorsOverride?: HoseTrace[],
 ): RoutePoint[] {
   const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
   if (!plenum) return [];
@@ -2572,7 +2581,7 @@ export function computeDuctRoute(
       duct.diameterMm ?? 160,
       index,
       duct.flexibleProductId,
-      priorHoses(project, plenum.floorId, duct.id),
+      priorsOverride ?? priorHoses(project, plenum.floorId, duct.id),
       duct.id,
       false,
       strictLane,
@@ -2629,7 +2638,7 @@ export function computeDuctRoute(
         duct.diameterMm ?? 160,
         targetIndex,
         duct.flexibleProductId,
-        priorHoses(project, plenum.floorId, duct.id),
+        priorsOverride ?? priorHoses(project, plenum.floorId, duct.id),
         duct.id,
         false,
         strictLane,
@@ -2735,7 +2744,7 @@ export function reviewDuctRoutes(project: Project) {
   const ducts = (project.ducts ?? []).filter(
     (duct) => duct.kind === "flexible" && duct.terminalId,
   );
-  if (ducts.length < 2) return;
+  if (ducts.length < 1) return;
   const groups = new Map<string, Duct[]>();
   for (const duct of ducts) {
     const key = `${duct.terminalId}\u0000${duct.systemId}`;
@@ -2743,8 +2752,13 @@ export function reviewDuctRoutes(project: Project) {
     list.push(duct);
     groups.set(key, list);
   }
-  const queue: Duct[] = ducts.filter((duct) =>
-    routeLooksWrong(ductRoute(project, duct)),
+  // Prima la coda partiva solo sui gomiti obliqui (`routeLooksWrong`): un
+  // percorso che attraversava un corpo o un altro tubo restava com'era se
+  // nessun ramo «sembrava» strano. La collisione è già il segnale di ripresa
+  // usato per i vicini in coda, quindi vale anche per la prima passata.
+  const queue: Duct[] = ducts.filter(
+    (duct) =>
+      routeLooksWrong(ductRoute(project, duct)) || ductPathHits(project, duct),
   );
   if (!queue.length) return;
   const initial = queue.length;
@@ -2792,6 +2806,101 @@ export function reviewDuctRoutes(project: Project) {
         !visited.has(other.id)
       )
         queue.push(other);
+  }
+  // Chi è ancora in collisione riprova «da primo»: senza i tubi priori la
+  // corsia pulita esiste quasi sempre, perché il ramo non nasce già intrappolato
+  // dai vicini tracciati prima. I rami che il nuovo tracciato tocca si rifanno
+  // con l'ostacolo nuovo (tutti gli altri tubi, non solo i priori); se uno
+  // solo peggiora, tutto torna com'era. È la stessa regola della riparazione a
+  // coppie: la modifica resta solo se il risultato è pulito.
+  // Come `priorHoses`, anche qui i tubi contano solo se sullo stesso piano:
+  // quote di piani diversi non si compenetrano e non sono ostacoli.
+  const allTraces = (floorId: string, exceptId: string): HoseTrace[] => {
+    const list: HoseTrace[] = [];
+    for (const other of ducts) {
+      if (other.id === exceptId) continue;
+      if (
+        project.plenums.find((p) => p.id === other.plenumId)?.floorId !==
+        floorId
+      )
+        continue;
+      const trace = hoseTrace(
+        ductRoute(project, other),
+        other.diameterMm ?? 160,
+        other.flexibleProductId,
+      );
+      if (trace) list.push(trace);
+    }
+    return list;
+  };
+  for (const duct of ducts) {
+    if (duct.routing === "manual") continue;
+    if (!ductPathHits(project, duct)) continue;
+    // Riprovare «da primo» può sistemare solo gli scontri tubo-tubo: se il
+    // ramo tocca un corpo o un soffitto, l'ordine di tracciato non c'entra.
+    // Il controllo con i tubi esclusi dice se la collisione resta da sola.
+    if (ductPathHits(project, duct, undefined, [])) continue;
+    const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+    if (!plenum) continue;
+    const original = ductRoute(project, duct);
+    const asFirst = computeDuctRoute(project, duct, undefined, false, []);
+    if (
+      asFirst.length < 2 ||
+      routeLooksWrong(asFirst) ||
+      ductPathHits(project, duct, asFirst, allTraces(plenum.floorId, duct.id))
+    )
+      continue;
+    const newTrace = hoseTrace(
+      asFirst,
+      duct.diameterMm ?? 160,
+      duct.flexibleProductId,
+    );
+    // La curva è già stata verificata da `ductPathHits`: questo controllo è
+    // solo per il tipo, e sta prima della cache così il ramo non resta mai
+    // salvato senza la verifica sui vicini toccati.
+    if (!newTrace) continue;
+    cacheRoute(project, duct, asFirst);
+    const touched: { duct: Duct; route: RoutePoint[] }[] = [];
+    let kept = true;
+    for (const other of ducts) {
+      if (other.id === duct.id) continue;
+      if (
+        project.plenums.find((p) => p.id === other.plenumId)?.floorId !==
+        plenum.floorId
+      )
+        continue;
+      const otherRoute = ductRoute(project, other);
+      const otherTrace = hoseTrace(
+        otherRoute,
+        other.diameterMm ?? 160,
+        other.flexibleProductId,
+      );
+      if (!otherTrace) continue;
+      // Solo i rami che il nuovo tracciato compenetra vanno ricalcolati.
+      if (!crossesHoses(otherTrace.points, otherTrace.radius, [newTrace]))
+        continue;
+      if (other.routing === "manual") {
+        kept = false;
+        break;
+      }
+      const priors = allTraces(plenum.floorId, other.id);
+      const fresh = computeDuctRoute(project, other, undefined, false, priors);
+      touched.push({ duct: other, route: otherRoute });
+      if (
+        fresh.length < 2 ||
+        routeLooksWrong(fresh) ||
+        ductPathHits(project, other, fresh, priors)
+      ) {
+        kept = false;
+        break;
+      }
+      cacheRoute(project, other, fresh);
+    }
+    if (!kept) {
+      cacheRoute(project, duct, original);
+      for (const { duct: other, route } of touched)
+        cacheRoute(project, other, route);
+    }
   }
 }
 

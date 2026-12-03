@@ -750,21 +750,56 @@ function searchLayered(
       const reach = tubeReach(tube.radius);
       candidates.push(point.y - reach, point.y + reach);
     }
+  const pinned = new Set<number>([startZ, endZ]);
+  for (const obstacle of options.obstacles) {
+    pinned.add(obstacle.minZ - clearance);
+    pinned.add(obstacle.maxZ + clearance);
+  }
+  for (const tube of options.tubes ?? [])
+    for (const point of tube.points) {
+      const reach = tubeReach(tube.radius);
+      pinned.add(point.y - reach);
+      pinned.add(point.y + reach);
+    }
+  // Le quote in `levels` sono copie esatte dei candidati, quindi il confronto
+  // per chiave arrotondata non perde i bordi per errori di virgola mobile.
+  const pinnedKeys = new Set(
+    [...pinned].map((value) => Math.round(value * 1000)),
+  );
+  const isPinned = (z: number) => pinnedKeys.has(Math.round(z * 1000));
   candidates.sort((a, b) => a - b);
   const levels: number[] = [];
   for (const value of candidates)
     if (
       Number.isFinite(value) &&
-      (!levels.length || value - levels.at(-1)! > 0.01)
+      // Una quota fissa si tiene anche a meno di 1 cm dalla precedente: la
+      // dedup qui la scarterebbe prima ancora della decimazione, e il bordo
+      // dell'ostacolo andava perso lo stesso.
+      (!levels.length ||
+        isPinned(value) ||
+        value - levels.at(-1)! > 0.01)
     )
       levels.push(value);
   // Un tetto al numero di quote tiene la ricerca sotto controllo anche su
-  // piante con decine di ostacoli; i valori vicini non cambiano il risultato.
+  // piante con decine di ostacoli; si toglie prima il livello superfluo col
+  // varco più piccolo, così la copertura delle quote resta densa dove serve.
   while (levels.length > 48) {
-    const next: number[] = [];
-    for (let i = 0; i < levels.length; i += 2) next.push(levels[i]);
-    levels.length = 0;
-    levels.push(...next);
+    let at = -1,
+      gap = Infinity;
+    for (let i = 0; i < levels.length; i++) {
+      if (isPinned(levels[i])) continue;
+      const nearby = Math.min(
+        i > 0 ? levels[i] - levels[i - 1] : Infinity,
+        i < levels.length - 1 ? levels[i + 1] - levels[i] : Infinity,
+      );
+      if (nearby < gap) {
+        gap = nearby;
+        at = i;
+      }
+    }
+    // Tutte fisse: si tiene la lista così com'è, il tetto diventa indicativo.
+    if (at < 0) break;
+    levels.splice(at, 1);
   }
   const levelCount = levels.length,
     slotCount = size * levelCount,
