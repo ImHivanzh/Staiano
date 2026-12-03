@@ -1,6 +1,8 @@
 /// <reference types="@webgpu/types" />
 import * as THREE from "three";
 
+import type { Guides } from "./photo-guides";
+
 /**
  * Intel Open Image Denoise sul frame HDR del path tracer, via WebGPU.
  * Il motore WebGL non ha un OIDN nativo (three-gpu-pathtracer espone solo il
@@ -8,14 +10,19 @@ import * as THREE from "three";
  * come post-processo quando il browser offre WebGPU. Se WebGPU manca o il
  * modello non si carica si resta sul denoise bilaterale, senza errori.
  *
- * Pesi: incorporati in `oidn-weights.ts` (OIDN RT HDR, Apache-2.0).
+ * Pesi: incorporati in `oidn-weights.ts` (OIDN RT HDR con albedo e normale,
+ * Apache-2.0). Le guide arrivano da `photo-guides.ts`: senza, la rete denoisa
+ * solo dal colore e appiattisce la tessitura.
  */
 type OidnImage = { data: Float32Array; width: number; height: number };
+type OidnGuide = { data: Uint8Array; width: number; height: number };
 type OidnModel = Awaited<
   ReturnType<(typeof import("oidn-webgpu"))["initUNetFromURL"]>
 >;
 type OidnExecute = (options: {
   color: OidnImage;
+  albedo?: OidnGuide;
+  normal?: OidnGuide;
   scheduling?: "event-loop" | "animation-frame";
   done: (output: OidnImage) => void;
   error?: (reason: unknown) => void;
@@ -37,6 +44,7 @@ function loadModel() {
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       return initUNetFromBuffer(bytes.buffer as ArrayBuffer, undefined, {
         hdr: true,
+        aux: true,
       });
     })
     .catch((error: unknown) => {
@@ -62,14 +70,16 @@ export function flipFloatRows(
 }
 
 /**
- * Avvia il denoise OIDN. `color` è HDR lineare, riga in alto per prima. Se il
- * modello non è disponibile la promise risolve `null` e il chiamante tiene il
- * risultato del filtro bilaterale.
+ * Avvia il denoise OIDN. `color` è HDR lineare, riga in alto per prima; le
+ * guide sono 8 bit, stessa misura e stesso ordine di righe. Se il modello non è
+ * disponibile la promise risolve `null` e il chiamante tiene il risultato del
+ * filtro bilaterale.
  */
 export function startOidnDenoise(
   color: Float32Array,
   width: number,
   height: number,
+  guides: Guides,
 ): { promise: Promise<Float32Array | null>; abort: () => void } {
   let cancelled = false;
   let settle: ((value: Float32Array | null) => void) | null = null;
@@ -82,6 +92,8 @@ export function startOidnDenoise(
       // tileExecute usa `this`: estrarlo lo lascerebbe senza modello.
       stop = execute.call(unet, {
         color: { data: color, width, height },
+        albedo: { data: guides.albedo, width, height },
+        normal: { data: guides.normal, width, height },
         scheduling: "animation-frame",
         done: (output) => resolve(output.data),
         error: (reason) => {

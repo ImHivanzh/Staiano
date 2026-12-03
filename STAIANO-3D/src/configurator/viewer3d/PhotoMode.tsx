@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { withPathScene } from "@/services/render3d/path-scene";
 import { createDenoiseQuad } from "@/services/render3d/photo-denoise";
+import { renderGuides } from "@/services/render3d/photo-guides";
 import { traceScale } from "@/services/render3d/photo-scale";
 import { patchPathCompile } from "@/services/render3d/path-compile";
 import {
@@ -297,7 +298,18 @@ export function PhotoMode({
     // Un solo NaN/Inf basta a rovinare l'intera tile di OIDN: si azzera prima.
     for (let i = 0; i < input.length; i++)
       if (!Number.isFinite(input[i])) input[i] = 0;
-    const job = startOidnDenoise(input, width, height);
+    // Guide geometriche dalla stessa scena tracciata: la rete distingue la
+    // tessitura dalle macchie dei campioni e non appiattisce i dettagli.
+    const guides = withPathScene(
+      scene,
+      () => renderGuides(gl, scene, camera, width, height),
+      { cleanFloor: true },
+    );
+    if (!guides) {
+      oidnStarted.current = false;
+      return "skipped";
+    }
+    const job = startOidnDenoise(input, width, height, guides);
     oidnAbort.current = job.abort;
     const watchdog = setTimeout(() => {
       if (token !== oidnToken.current) return;

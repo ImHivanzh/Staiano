@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { encodeJpeg, flipRows } from "./jpeg";
 import { withPathScene } from "./path-scene";
 import { createDenoiseQuad } from "./photo-denoise";
+import { renderGuides } from "./photo-guides";
 import { patchPathCompile } from "./path-compile";
 import {
   flipFloatRows,
@@ -197,12 +198,20 @@ export function PathCapture({
       smart();
       return;
     }
+    const guides = withPathScene(scene, () =>
+      renderGuides(gl, scene, camera, width, height),
+    );
+    if (!guides) {
+      smart();
+      return;
+    }
     const job = startOidnDenoise(
       flipFloatRows(raw, width, height).map((value) =>
         Number.isFinite(value) ? value : 0,
       ),
       width,
       height,
+      guides,
     );
     oidnAbort.current = job.abort;
     void job.promise
