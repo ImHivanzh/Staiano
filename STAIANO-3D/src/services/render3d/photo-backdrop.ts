@@ -334,7 +334,7 @@ function bush(
     [-0.2, -0.12, 0.17],
   ]) {
     const mesh = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(radius * scale, 0),
+      new THREE.IcosahedronGeometry(radius * scale, 1),
       leaves,
     );
     mesh.position.set(dx * scale, radius * scale * 0.7, dz * scale);
