@@ -763,6 +763,11 @@ function searchLayered(
     }
   // Le quote in `levels` sono copie esatte dei candidati, quindi il confronto
   // per chiave arrotondata non perde i bordi per errori di virgola mobile.
+  // La dedup a 1 cm vale anche per le quote fisse: i punti campionati di un
+  // tubo quasi orizzontale genererebbero migliaia di valori «pinned» quasi
+  // coincidenti, e lo spazio di ricerca esploderebbe. La quota sopravvissuta a
+  // meno di 1 cm dal bordo è già alla distanza di sicurezza (i margini del
+  // router sono di 2 cm), quindi la protezione serve solo nella decimazione.
   const pinnedKeys = new Set(
     [...pinned].map((value) => Math.round(value * 1000)),
   );
@@ -772,12 +777,7 @@ function searchLayered(
   for (const value of candidates)
     if (
       Number.isFinite(value) &&
-      // Una quota fissa si tiene anche a meno di 1 cm dalla precedente: la
-      // dedup qui la scarterebbe prima ancora della decimazione, e il bordo
-      // dell'ostacolo andava perso lo stesso.
-      (!levels.length ||
-        isPinned(value) ||
-        value - levels.at(-1)! > 0.01)
+      (!levels.length || value - levels.at(-1)! > 0.01)
     )
       levels.push(value);
   // Un tetto al numero di quote tiene la ricerca sotto controllo anche su
