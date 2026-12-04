@@ -12,7 +12,9 @@ import {
   enterStudioSet,
   type StudioFrame,
 } from "@/services/render3d/photo-backdrop";
-import { traceScale } from "@/services/render3d/photo-scale";
+import { photoRenderScale } from "@/services/render3d/photo-scale";
+import { rgbaToPng } from "@/services/render3d/photo-png";
+import { flipRows } from "@/services/render3d/jpeg";
 import { patchPathCompile } from "@/services/render3d/path-compile";
 import {
   flipFloatRows,
@@ -22,10 +24,10 @@ import {
 } from "@/services/render3d/photo-oidn";
 
 /**
- * F4 in stile D5: il path tracer accumula campioni sul canvas che l'operatore
- * sta guardando, alla stessa risoluzione che vede. Tracciare meno pixel e
- * ingrandirli stempera i bordi, e nessun denoise lo recupera: il tetto di
- * traceScale interviene solo sui canvas molto grandi.
+ * F4 in stile D5: il path tracer accumula campioni sopra la risoluzione del
+ * canvas, fino al lato lungo della fotografia esportata. Tracciare meno pixel
+ * e ingrandirli stempera i bordi, e nessun denoise lo recupera: il file nasce
+ * quindi dal target del tracer, non dal canvas a schermo.
  * Ogni apertura crea l'istanza e l'unmount la libera.
  */
 type Tracer = {
@@ -95,6 +97,8 @@ export function PhotoMode({
   const quad = useRef<ReturnType<typeof createDenoiseQuad> | null>(null);
   const smoothTarget = useRef<THREE.WebGLRenderTarget | null>(null);
   const oidnMap = useRef<THREE.DataTexture | null>(null);
+  /** Destinazione della lettura per il PNG: la fotografia, non il canvas. */
+  const shotTarget = useRef<THREE.WebGLRenderTarget | null>(null);
   const oidnStarted = useRef(false);
   const oidnAbort = useRef<(() => void) | null>(null);
   const oidnToken = useRef(0);
@@ -166,7 +170,7 @@ export function PhotoMode({
           instance.bounces = 10;
           instance.transmissiveBounces = 1;
           instance.filterGlossyFactor = 1;
-          instance.renderScale = traceScale(
+          instance.renderScale = photoRenderScale(
             gl.domElement.width,
             gl.domElement.height,
           );
@@ -187,7 +191,10 @@ export function PhotoMode({
       if (builtKey.current !== sceneKey) {
         // Il canvas può essere cambiato (finestra, scala del sistema): il
         // rapporto si ricalcola qui, dove setScene azzera comunque l'accumulo.
-        const scale = traceScale(gl.domElement.width, gl.domElement.height);
+        const scale = photoRenderScale(
+          gl.domElement.width,
+          gl.domElement.height,
+        );
         if (Math.abs(scale - tracer.current.renderScale) > 0.01)
           tracer.current.renderScale = scale;
         withPathScene(scene, () => tracer.current?.setScene(scene, camera), {
@@ -231,6 +238,7 @@ export function PhotoMode({
     pass: "preview" | "denoised" | "bilateral",
     sourceWidth: number,
     sourceHeight: number,
+    destination: THREE.WebGLRenderTarget | null = null,
   ) => {
     if (!quad.current) quad.current = createDenoiseQuad();
     const material = quad.current.material as THREE.ShaderMaterial;
@@ -260,44 +268,51 @@ export function PhotoMode({
       gl.clear();
       quad.current?.render(gl);
     };
-    if (pass === "preview") {
-      params(3.5, 2.5, 0.3);
-      target(texture, false, true);
-      uniforms.uSharpen.value = 0;
-      blit(null);
-    } else if (pass === "denoised") {
-      // La rete ha già tolto il grosso del rumore: un raggio di 3 px spegne il
-      // residuo fine (il reticolo lasciato dal campionamento) senza toccare i
-      // bordi veri, che il filtro pesa per differenza di colore.
-      params(1.2, 2.5, 0.25);
-      target(texture, false, true);
-      uniforms.uSharpen.value = SHARPEN;
-      blit(null);
-    } else {
-      const size = gl.getDrawingBufferSize(new THREE.Vector2());
-      if (
-        !smoothTarget.current ||
-        smoothTarget.current.width !== size.x ||
-        smoothTarget.current.height !== size.y
-      ) {
-        smoothTarget.current?.dispose();
-        smoothTarget.current = new THREE.WebGLRenderTarget(size.x, size.y, {
-          depthBuffer: false,
-          stencilBuffer: false,
-        });
+    try {
+      if (pass === "preview") {
+        params(3.5, 2.5, 0.3);
+        target(texture, false, true);
+        uniforms.uSharpen.value = 0;
+        blit(destination);
+      } else if (pass === "denoised") {
+        // OIDN ha già tolto il rumore: qui basta un raggio di 1 px con soglia
+        // stretta, che media il residuo sulle superfici ma non attraversa gli
+        // spigoli. Un raggio di 3 px ammorbidiva ogni bordo di 2-3 pixel: era
+        // quella la sfocatura che si vedeva nel file.
+        params(0.8, 1.5, 0.05);
+        target(texture, false, true);
+        uniforms.uSharpen.value = SHARPEN;
+        blit(destination);
+      } else {
+        const size = new THREE.Vector2(
+          Math.max(1, Math.round(sourceWidth)),
+          Math.max(1, Math.round(sourceHeight)),
+        );
+        if (
+          !smoothTarget.current ||
+          smoothTarget.current.width !== size.x ||
+          smoothTarget.current.height !== size.y
+        ) {
+          smoothTarget.current?.dispose();
+          smoothTarget.current = new THREE.WebGLRenderTarget(size.x, size.y, {
+            depthBuffer: false,
+            stencilBuffer: false,
+          });
+        }
+        params(5, 2.5, 0.3);
+        target(texture, false, true);
+        uniforms.uSharpen.value = 0;
+        blit(smoothTarget.current);
+        // Pulizia del residuo già in LDR: raggio corto, così i bordi restano.
+        params(1.8, 2, 0.18);
+        target(smoothTarget.current.texture, true, true);
+        uniforms.uSharpen.value = SHARPEN;
+        uniforms.invResolution.value.set(1 / size.x, 1 / size.y);
+        blit(destination);
       }
-      params(5, 2.5, 0.3);
-      target(texture, false, true);
-      uniforms.uSharpen.value = 0;
-      blit(smoothTarget.current);
-      // Pulizia del residuo già in LDR: raggio corto, così i bordi restano.
-      params(1.8, 2, 0.18);
-      target(smoothTarget.current.texture, true, true);
-      uniforms.uSharpen.value = SHARPEN;
-      uniforms.invResolution.value.set(1 / size.x, 1 / size.y);
-      blit(null);
+    } finally {
+      gl.autoClear = previous;
     }
-    gl.autoClear = previous;
   };
   /** Una volta a frame completo: OIDN sul target HDR, senza bloccare il canvas. */
   const startOidn = (rt: THREE.WebGLRenderTarget): "running" | "skipped" => {
@@ -364,15 +379,62 @@ export function PhotoMode({
       .finally(() => clearTimeout(watchdog));
     return "running";
   };
-  /** PNG del canvas: va letto subito dopo drawQuad, finché il buffer è pieno. */
+  const ensureShotTarget = (width: number, height: number) => {
+    const current = shotTarget.current;
+    if (current && current.width === width && current.height === height)
+      return current;
+    current?.dispose();
+    const next = new THREE.WebGLRenderTarget(width, height, {
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+    shotTarget.current = next;
+    return next;
+  };
+  /**
+   * PNG alla risoluzione della fotografia: il frame fermo viene ridisegnato in
+   * un target della misura del tracer e letto da lì. Leggere il canvas darebbe
+   * la misura della finestra, cioè l'ingrandimento che si voleva evitare.
+   */
   const flushShot = () => {
+    if (!shot.current) return;
     // Il file esce solo col frame già denoisato: niente anteprima intermedia.
-    if (!shot.current || !denoise.current.ready) return;
+    // La richiesta resta in piedi e sarà il denoise, quando arriva, a riarmare
+    // il frame; invalidare qui riaccenderebbe il ciclo a vuoto.
+    if (!denoise.current.ready) return;
+    const map = oidnMap.current;
+    const raw = tracer.current?.target;
+    const texture = map ?? raw?.texture;
+    if (!texture) {
+      shot.current = false;
+      onError?.("Salvataggio immagine non riuscito.");
+      return;
+    }
     shot.current = false;
+    const width = Math.max(
+      1,
+      Math.round(map?.image.width ?? raw?.width ?? gl.domElement.width),
+    );
+    const height = Math.max(
+      1,
+      Math.round(map?.image.height ?? raw?.height ?? gl.domElement.height),
+    );
+    const destination = ensureShotTarget(width, height);
+    drawQuad(texture, map ? "denoised" : "bilateral", width, height, destination);
+    const pixels = new Uint8Array(width * height * 4);
     try {
-      onImage?.(gl.domElement.toDataURL("image/png"));
+      gl.readRenderTargetPixels(destination, 0, 0, width, height, pixels);
+      gl.setRenderTarget(null);
+      const png = rgbaToPng(flipRows(pixels, width, height), width, height);
+      if (!png.startsWith("data:image/png")) {
+        onError?.("Salvataggio immagine non riuscito.");
+        return;
+      }
+      onImage?.(png);
     } catch (error) {
+      gl.setRenderTarget(null);
       console.warn("Salvataggio immagine non riuscito:", error);
+      onError?.("Salvataggio immagine non riuscito.");
     }
   };
   useFrame(() => {
@@ -399,9 +461,16 @@ export function PhotoMode({
       flushShot();
       return;
     }
+    // La finestra può cambiare mentre la foto accumula: il rapporto va
+    // ricalcolato qui, altrimenti il target segue il canvas oltre il tetto
+    // di memoria. Il cambio di misura azzera i campioni da solo.
+    const scale = photoRenderScale(gl.domElement.width, gl.domElement.height);
+    if (Math.abs(scale - instance.renderScale) > 0.01) {
+      instance.renderScale = scale;
+      startedAt.current = 0;
+    }
     instance.renderSample();
     if (!startedAt.current) startedAt.current = performance.now();
-    if (!quad.current) quad.current = createDenoiseQuad();
     const texture = instance.target.texture;
     const image = texture.image as { width?: number; height?: number } | null;
     drawQuad(
@@ -448,6 +517,8 @@ export function PhotoMode({
       quad.current = null;
       smoothTarget.current?.dispose();
       smoothTarget.current = null;
+      shotTarget.current?.dispose();
+      shotTarget.current = null;
       tracer.current?.dispose();
       tracer.current = null;
     },
