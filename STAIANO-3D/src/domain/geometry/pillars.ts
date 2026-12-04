@@ -1,4 +1,4 @@
-import type { Pillar, Point, Project } from "@/schemas/project";
+import type { Pillar, Point, Project, Selection } from "@/schemas/project";
 import { newId } from "@/domain/project";
 import { area, cross, lineIntersection, pointInPolygon, subtract } from "./primitives";
 import { minimumCeilingHeightM } from "./ceilings";
@@ -20,6 +20,55 @@ export const casingTooThin = (widthMm: number, depthMm: number) =>
 /** La falsa trave ha bisogno di 2 pannelli: sezione e altezza oltre 25 mm. */
 export const beamCasingTooThin = (depthMm: number, heightMm: number) =>
   depthMm <= 25 || heightMm <= 25;
+
+/** Passo dei tasti Numpad + / − sulla sezione di travi e false travi. */
+export const BEAM_SECTION_STEP_MM = 50;
+
+/** Sezione minima: i due pannelli da 12,5 mm della falsa trave più un margine. */
+const BEAM_DEPTH_MIN_MM = 30;
+/** Lo schema ferma `depthMm` a 10 m. */
+const BEAM_DEPTH_MAX_MM = 10000;
+
+const beamDepthMm = (beam: Pillar, deltaMm: number) =>
+  Math.min(
+    BEAM_DEPTH_MAX_MM,
+    Math.max(BEAM_DEPTH_MIN_MM, Math.round(beam.depthMm + deltaMm)),
+  );
+
+/** Travi e false travi della selezione: il Numpad agisce su queste, non sui muri. */
+export function selectedBeams(
+  project: Project,
+  selection: Selection[],
+): Pillar[] {
+  return selection
+    .map((item) => project.pillars?.find((p) => p.id === item.id))
+    .filter((p): p is Pillar => !!p && isBeam(p));
+}
+
+/** Il passo cambia davvero la sezione: al minimo o al massimo il tasto non fa nulla. */
+export const beamSectionChanges = (beam: Pillar, deltaMm: number) =>
+  isBeam(beam) && beamDepthMm(beam, deltaMm) !== beam.depthMm;
+
+/**
+ * Numpad + / −: la sezione in pianta della trave cresce o cala a passi. La
+ * lunghezza resta quella disegnata e la falsa trave non scende sotto i pannelli.
+ */
+export function growBeamSection(
+  project: Project,
+  id: string,
+  deltaMm: number,
+): Project {
+  const beam = project.pillars?.find((p) => p.id === id);
+  if (!beam || !isBeam(beam)) return project;
+  const depthMm = beamDepthMm(beam, deltaMm);
+  if (depthMm === beam.depthMm) return project;
+  return {
+    ...project,
+    pillars: project.pillars!.map((p) =>
+      p.id === id ? { ...p, depthMm } : p,
+    ),
+  };
+}
 
 export const pillarNoun = (p: Pillar) =>
   isHollowBeam(p)

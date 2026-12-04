@@ -104,6 +104,12 @@ import {
 } from "@/services/project/session";
 import { deleteTemporaryProjects } from "@/services/project/temporary";
 import { addBeamChain, canBeamChain } from "@/domain/geometry/beam-chain";
+import {
+  BEAM_SECTION_STEP_MM,
+  beamSectionChanges,
+  growBeamSection,
+  selectedBeams,
+} from "@/domain/geometry/pillars";
 import { applyPlanImport } from "@/domain/geometry/import-plan";
 import {
   growWallThickness,
@@ -548,17 +554,33 @@ export function Configurator() {
         }
         return;
       }
-      // Numpad + / −: spessore dei muri esterni verso l'esterno, a passi.
+      // Numpad + / −: sezione di travi e false travi selezionate; altrimenti
+      // spessore dei muri esterni verso l'esterno, a passi.
       if (
         (e.code === "NumpadAdd" || e.code === "NumpadSubtract") &&
         !store.presentation
       ) {
         e.preventDefault();
-        const delta =
-          e.code === "NumpadAdd"
-            ? WALL_THICKNESS_STEP_M
-            : -WALL_THICKNESS_STEP_M;
-        store.commit((p) => growWallThickness(p, delta));
+        const sign = e.code === "NumpadAdd" ? 1 : -1;
+        const stepMm = sign * BEAM_SECTION_STEP_MM;
+        const beams = store.project
+          ? selectedBeams(store.project, store.selection)
+          : [];
+        if (beams.length) {
+          // Selezione con una trave: il Numpad non tocca i muri, e al minimo
+          // della sezione la pressione non sporca la cronologia.
+          if (beams.some((beam) => beamSectionChanges(beam, stepMm)))
+            store.commit((p) =>
+              beams.reduce(
+                (next, beam) => growBeamSection(next, beam.id, stepMm),
+                p,
+              ),
+            );
+          return;
+        }
+        store.commit((p) =>
+          growWallThickness(p, sign * WALL_THICKNESS_STEP_M),
+        );
         return;
       }
       const placement = equipmentShortcuts[e.key.toLowerCase()];

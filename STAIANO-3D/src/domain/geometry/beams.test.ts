@@ -3,7 +3,7 @@ import { addRectangle, createProject, recomputeProject } from "@/domain/project"
 import { insertPlenum } from "@/domain/ducted/attached-plenums";
 import { bodies } from "@/domain/ducted/duct-bodies";
 import { validateProject } from "@/domain/validation";
-import { addPillar, addPillarFromSegment, beamCasingPanels, beamRecessedIds, clipToConvex, pillarFootprint, pillarSpanM } from "./pillars";
+import { addPillar, addPillarFromSegment, BEAM_SECTION_STEP_MM, beamCasingPanels, beamCasingTooThin, beamRecessedIds, beamSectionChanges, clipToConvex, growBeamSection, pillarFootprint, pillarSpanM, selectedBeams } from "./pillars";
 import { ceilingBandPolygon } from "./ceilings";
 import { area, pointInPolygon } from "./primitives";
 import { deviceCodes } from "@/services/export/device-codes";
@@ -424,5 +424,98 @@ describe("falsa trave cava in cartongesso", () => {
     const codes = deviceCodes(next);
     expect(codes.get(next.pillars![0].id)).toBe(codes.get(next.pillars![1].id));
     expect(codes.get(next.pillars![0].id)).toBe("TRV1");
+  });
+});
+
+describe("Numpad + / − sulla trave", () => {
+  const add = (
+    kind: "beam" | "beamCasing" | "pillar",
+    sectionMm = 300,
+  ) => {
+    const start = base();
+    return addPillarFromSegment(
+      start,
+      start.floors[0].id,
+      kind,
+      { x: 2, y: 4 },
+      { x: 8, y: 4 },
+      sectionMm,
+    );
+  };
+
+  it("cresce e cala la sezione a passi, la lunghezza resta quella disegnata", () => {
+    const start = add("beam");
+    const id = start.pillars![0].id;
+    const grown = growBeamSection(start, id, BEAM_SECTION_STEP_MM);
+    expect(grown.pillars![0].depthMm).toBe(350);
+    expect(grown.pillars![0].widthMm).toBe(6000);
+    const shrunk = growBeamSection(
+      growBeamSection(grown, id, -BEAM_SECTION_STEP_MM),
+      id,
+      -BEAM_SECTION_STEP_MM,
+    );
+    expect(shrunk.pillars![0].depthMm).toBe(250);
+  });
+
+  it("la falsa trave si ferma sopra i pannelli, non sotto i 25 mm", () => {
+    let p = add("beamCasing");
+    const id = p.pillars![0].id;
+    for (let i = 0; i < 20; i++)
+      p = growBeamSection(p, id, -BEAM_SECTION_STEP_MM);
+    const beam = p.pillars![0];
+    expect(beam.depthMm).toBe(30);
+    expect(beamCasingTooThin(beam.depthMm, beam.heightMm)).toBe(false);
+    // A 30 mm i due fianchi da 12,5 mm ci stanno ancora.
+    const [low, high] = pillarSpanM(p, beam);
+    expect(beamCasingPanels(beam, low, high)).toHaveLength(2);
+    // Al minimo il tasto non cambia più nulla.
+    expect(beamSectionChanges(beam, -BEAM_SECTION_STEP_MM)).toBe(false);
+    expect(growBeamSection(p, id, -BEAM_SECTION_STEP_MM)).toBe(p);
+  });
+
+  it("cresce fino al limite dello schema e lì si ferma", () => {
+    let p = add("beam");
+    const id = p.pillars![0].id;
+    for (let i = 0; i < 300; i++)
+      p = growBeamSection(p, id, BEAM_SECTION_STEP_MM);
+    expect(p.pillars![0].depthMm).toBe(10000);
+    expect(beamSectionChanges(p.pillars![0], BEAM_SECTION_STEP_MM)).toBe(false);
+    expect(growBeamSection(p, id, BEAM_SECTION_STEP_MM)).toBe(p);
+  });
+
+  it("sceglie solo le travi della selezione, non pilastri né stanze", () => {
+    const beamProject = add("beam");
+    const beam = beamProject.pillars![0];
+    const withPillar = addPillar(beamProject, beamProject.floors[0].id, {
+      position: { x: 2, y: 6 },
+      rotation: 0,
+      widthMm: 400,
+      depthMm: 400,
+      heightMm: 2700,
+    });
+    const pillar = withPillar.pillars![1];
+    expect(selectedBeams(withPillar, [])).toEqual([]);
+    expect(
+      selectedBeams(withPillar, [
+        { kind: "room", id: withPillar.rooms[0].id },
+        { kind: "wall", id: withPillar.walls[0].id },
+        { kind: "device", id: pillar.id },
+      ]),
+    ).toEqual([]);
+    expect(
+      selectedBeams(withPillar, [
+        { kind: "device", id: beam.id },
+        { kind: "device", id: pillar.id },
+      ]),
+    ).toEqual([beam]);
+  });
+
+  it("non tocca pilastri, elementi assenti o travi già al minimo", () => {
+    const pillar = add("pillar");
+    expect(growBeamSection(pillar, pillar.pillars![0].id, 50)).toBe(pillar);
+    const beam = add("beam");
+    expect(growBeamSection(beam, "assente", 50)).toBe(beam);
+    const thin = growBeamSection(beam, beam.pillars![0].id, -10000);
+    expect(growBeamSection(thin, thin.pillars![0].id, -50)).toBe(thin);
   });
 });

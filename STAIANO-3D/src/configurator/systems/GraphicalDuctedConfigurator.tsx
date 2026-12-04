@@ -333,6 +333,11 @@ export function GraphicalDuctedConfigurator({
   const selectedMachine = selectedMachineSystem?.indoorUnits.find(
     (item) => item.id === selectedId,
   );
+  const selectedBeam = project.pillars?.find(
+    (item) =>
+      item.kind === "beam" &&
+      projectSelection.some((picked) => picked.id === item.id),
+  );
   const members = selectedTerminal
     ? linearRunMembers(project, selectedTerminal)
     : [];
@@ -483,7 +488,9 @@ export function GraphicalDuctedConfigurator({
                       ? `Bocchetta ${selectedTerminal.family} selezionata. Trascina per spostarla; usa Ruota 90° a soffitto. A parete si orienta spostandola su un’altra parete.`
                       : selectedMachine
                         ? "Macchina selezionata. Clicca per modificarla."
-                        : "Seleziona un elemento oppure usa gli strumenti Inserisci e Collega.";
+                        : selectedBeam
+                          ? `${selectedBeam.hollow ? "Falsa trave" : "Trave"} selezionata: Numpad + / − per la profondità.`
+                          : "Seleziona un elemento oppure usa gli strumenti Inserisci e Collega.";
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
       if (
