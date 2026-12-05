@@ -12,6 +12,7 @@ import {
 
 import { PlenumProperties } from "./PlenumProperties";
 import { ductedMachineElevationM } from "@/domain/ducted/machine";
+import { fanCoilVerticalSizeMm } from "@/domain/fan-coils/placement";
 
 export function StructuralProperties({
   project,
@@ -137,7 +138,7 @@ export function StructuralProperties({
                           // inferiore: il centro sta mezzo spessore più su.
                           elevationM:
                             u.mounting === "ceiling"
-                              ? elevation - u.depthMm / 2000
+                              ? elevation - fanCoilVerticalSizeMm(u) / 2000
                               : elevation,
                         }
                       : u,

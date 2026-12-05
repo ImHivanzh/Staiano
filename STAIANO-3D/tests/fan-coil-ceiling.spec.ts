@@ -158,10 +158,10 @@ test("creates the source plenum by clicking the visible ceiling fan-coil", async
     use: "supply",
   });
   expect(sourcePlenum.elevationM).toBeCloseTo(
-    2.2 + project.fanCoils![0].depthMm / 2000,
+    2.2 + project.fanCoils![0].heightMm / 2000,
   );
   expect(saved.hvacSystems[0].indoorUnits[0].heightMm).toBe(
-    project.fanCoils![0].depthMm,
+    project.fanCoils![0].heightMm,
   );
   await page.reload();
   await expect(plan.getByTestId("plenum-2d")).toHaveCount(2);

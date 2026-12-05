@@ -511,7 +511,7 @@ describe("ventilconvettori originali", () => {
     for (const id of ["aermec-fcz200p", "aermec-fcz201po"]) {
       // I canalizzabili sono ad incasso: a soffitto serve un vuoto tecnico.
       const p = fixture();
-      // Corpo profondo 453 mm: il vuoto tecnico deve contenerlo.
+      // A soffitto il gruppo nudo sta disteso nel vuoto tecnico.
       p.rooms[0].ceilingHeightM = 2.1;
       const placed = applyFanCoil(p, p.rooms[0].id, id, {
         mounting: "ceiling",

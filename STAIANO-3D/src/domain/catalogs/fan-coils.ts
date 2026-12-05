@@ -97,6 +97,17 @@ export function isDuctedFanCoil(
   return DUCTED_FAMILIES.includes(product?.family ?? "");
 }
 
+/**
+ * Gruppi nudi canalizzabili Aermec FCZ P/PO: a soffitto si posano distesi,
+ * con l'altezza di catalogo in verticale e la profondità in pianta. Non sono
+ * cassette da controsoffitto, quindi la faccia frontale non guarda in basso.
+ */
+export function isHorizontalCeilingFanCoil(
+  product: Pick<FanCoilProduct, "family"> | null | undefined,
+) {
+  return ["FCZ P", "FCZ PO"].includes(product?.family ?? "");
+}
+
 export const fanCoilCategoryLabels: Record<FanCoilCategory, string> = {
   ducted: "Ventilconvettori canalizzabili",
   ambient: "Ventilconvettori a parete e a soffitto",

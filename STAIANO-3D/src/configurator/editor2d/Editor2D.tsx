@@ -63,6 +63,7 @@ import {
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
 import { ductScenePaths, findDuctCollisions } from "@/domain/ducted/collisions";
 import { fanCoilAirSystem } from "@/domain/fan-coils/air";
+import { fanCoilPlanDepthMm } from "@/domain/fan-coils/placement";
 import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
 import { terminalUpdateAlert } from "../terminal-update-alert";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
@@ -2539,8 +2540,7 @@ export function Editor2D({
           ?.filter((u) => u.floorId === activeFloorId)
           .map((unit) => {
             const pos = previewDevice(unit),
-              depth =
-                unit.mounting === "ceiling" ? unit.heightMm : unit.depthMm;
+              depth = fanCoilPlanDepthMm(unit);
             return (
               <g
                 key={unit.id}

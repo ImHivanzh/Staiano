@@ -16,7 +16,10 @@ import {
   airLeafCeilingGrilleMm,
   type FanCoilProduct,
 } from "@/domain/catalogs/fan-coils";
-import type { FanCoilPlacement } from "@/domain/fan-coils/placement";
+import {
+  fanCoilVerticalSizeMm,
+  type FanCoilPlacement,
+} from "@/domain/fan-coils/placement";
 import { airMachineDimensions } from "@/domain/fan-coils/air";
 import { fanCoilModelUrl } from "@/domain/catalogs/fan-coil-models";
 import { DuctedMachineBody } from "./DuctedMachineBody";
@@ -651,7 +654,9 @@ export function FanCoilMeshes({
             position={[
               unit.position.x,
               unit.elevationM +
-                (unit.mounting === "ceiling" ? unit.depthMm / 2000 : 0),
+                (unit.mounting === "ceiling"
+                  ? fanCoilVerticalSizeMm(unit) / 2000
+                  : 0),
               unit.position.y,
             ]}
             rotation={

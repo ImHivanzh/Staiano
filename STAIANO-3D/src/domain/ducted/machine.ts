@@ -1,6 +1,7 @@
 import type { Project } from "@/schemas/project";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { maximumAirflowOption } from "@/domain/catalogs/hvac-airflow";
+import { fanCoilVerticalSizeMm } from "@/domain/fan-coils/placement";
 
 type DuctedSystem = Project["hvacSystems"][number];
 
@@ -41,7 +42,9 @@ export function ductedMachineElevationM(
   if (fanCoil)
     return (
       fanCoil.elevationM +
-      (fanCoil.mounting === "ceiling" ? fanCoil.depthMm / 2000 : 0)
+      (fanCoil.mounting === "ceiling"
+        ? fanCoilVerticalSizeMm(fanCoil) / 2000
+        : 0)
     );
   const room = project.rooms.find((item) => item.id === unit.roomId)!;
   // Macchina al centro del vuoto sotto il solaio: con il controsoffitto il

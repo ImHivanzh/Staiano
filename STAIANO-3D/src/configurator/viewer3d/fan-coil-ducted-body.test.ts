@@ -29,10 +29,11 @@ it.each(["wall", "ceiling"] as const)(
     const wrapper = device.props.children.type(device.props.children.props);
     const body = wrapper.props.children;
     expect(body.type).toBe(DuctedMachineBody);
+    // A soffitto il gruppo nudo resta disteso: l'altezza di catalogo è verticale.
     expect(body.props.item).toMatchObject({
       widthMm: unit.widthMm,
-      heightMm: mounting === "ceiling" ? unit.depthMm : unit.heightMm,
-      depthMm: mounting === "ceiling" ? unit.heightMm : unit.depthMm,
+      heightMm: unit.heightMm,
+      depthMm: unit.depthMm,
     });
     expect(wrapper.props.rotation).toEqual(
       mounting === "ceiling" ? [-Math.PI / 2, 0, 0] : [0, 0, 0],

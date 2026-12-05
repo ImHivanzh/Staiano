@@ -5,6 +5,10 @@ import {
 } from "@/domain/catalogs/fan-coils";
 import { createInstallation } from "@/domain/installations";
 import { newId } from "@/domain/project";
+import {
+  fanCoilPlanDepthMm,
+  fanCoilVerticalSizeMm,
+} from "@/domain/fan-coils/placement";
 
 type AirSystem = Project["hvacSystems"][number];
 type FanCoil = NonNullable<Project["fanCoils"]>[number];
@@ -47,8 +51,8 @@ export function fanCoilAirData(project: Project, fanCoilId: string) {
 export function airMachineDimensions(unit: FanCoil) {
   return {
     widthMm: unit.widthMm,
-    heightMm: unit.mounting === "ceiling" ? unit.depthMm : unit.heightMm,
-    depthMm: unit.mounting === "ceiling" ? unit.heightMm : unit.depthMm,
+    heightMm: fanCoilVerticalSizeMm(unit),
+    depthMm: fanCoilPlanDepthMm(unit),
   };
 }
 

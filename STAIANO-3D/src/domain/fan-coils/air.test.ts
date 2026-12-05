@@ -428,7 +428,7 @@ describe("ventilconvettore canalizzabile", () => {
         height: 2.7,
         name: "Salone",
       });
-      // La taglia 1000P è profonda 558 mm: serve un vuoto tecnico di almeno 0,6 m.
+      // La taglia 1000P è lunga 558 mm in pianta: il vuoto tecnico la contiene.
       project.rooms[0].ceilingHeightM = 2.1;
       project = applyFanCoil(project, project.rooms[0].id, smallId, {
         mounting,

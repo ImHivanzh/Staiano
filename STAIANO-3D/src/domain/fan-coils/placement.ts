@@ -6,6 +6,7 @@ import {
   fanCoilRecessDepthMm,
   fanCoilProductAtVersion,
   isConcealedFanCoil,
+  isHorizontalCeilingFanCoil,
   isRecessedFanCoil,
   type FanCoilPanelType,
   type FanCoilProduct,
@@ -45,6 +46,37 @@ export type FanCoilPose = Pick<
   FanCoilPlacement,
   "position" | "rotation" | "wallId" | "mounting" | "elevationM"
 >;
+
+/**
+ * A soffitto i gruppi nudi FCZ P/PO restano distesi. La dimensione minore
+ * (l'altezza di catalogo, 216 mm) è verticale, la maggiore (la profondità,
+ * 453/558 mm) sta in pianta: i salvataggi precedenti all'allineamento degli
+ * assi della scheda conservano le due quote invertite e restano corretti.
+ */
+export function fanCoilHorizontalCeiling(
+  unit: Pick<FanCoilPlacement, "mounting" | "productId" | "catalogVersion">,
+) {
+  return (
+    unit.mounting === "ceiling" &&
+    isHorizontalCeilingFanCoil(
+      fanCoilProductAtVersion(unit.productId, unit.catalogVersion),
+    )
+  );
+}
+
+/** Profondità dell'ingombro in pianta. */
+export function fanCoilPlanDepthMm(unit: FanCoilPlacement) {
+  if (fanCoilHorizontalCeiling(unit))
+    return Math.max(unit.heightMm, unit.depthMm);
+  return unit.mounting === "ceiling" ? unit.heightMm : unit.depthMm;
+}
+
+/** Altezza dell'ingombro rispetto al pavimento. */
+export function fanCoilVerticalSizeMm(unit: FanCoilPlacement) {
+  if (fanCoilHorizontalCeiling(unit))
+    return Math.min(unit.heightMm, unit.depthMm);
+  return unit.mounting === "ceiling" ? unit.depthMm : unit.heightMm;
+}
 
 type FanCoilHeightZone = {
   minM: number;
@@ -130,10 +162,18 @@ export function fanCoilCeilingRange(
       : null;
   const widthMm = panel?.widthMm ?? product.widthMm;
   const heightMm = panel?.heightMm ?? product.heightMm;
+  const horizontal =
+    mounting === "ceiling" && isHorizontalCeilingFanCoil(product);
+  const planDepthMm =
+    mounting === "ceiling"
+      ? horizontal
+        ? Math.max(heightMm, product.depthMm)
+        : heightMm
+      : product.depthMm;
   const corners = footprintCorners(
     position,
     widthMm / 1000,
-    (mounting === "ceiling" ? heightMm : product.depthMm) / 1000,
+    planDepthMm / 1000,
     rotation,
   );
   const structural = Math.min(
@@ -147,9 +187,11 @@ export function fanCoilCeilingRange(
   });
   const depth =
     (mounting === "ceiling"
-      ? isRecessedFanCoil(product)
-        ? fanCoilRecessDepthMm(product, resolvedPanelType)
-        : product.depthMm
+      ? horizontal
+        ? Math.min(heightMm, product.depthMm)
+        : isRecessedFanCoil(product)
+          ? fanCoilRecessDepthMm(product, resolvedPanelType)
+          : product.depthMm
       : heightMm) / 1000;
   const minimum =
     mounting === "ceiling"
@@ -216,6 +258,19 @@ export function fanCoilEnvelope(
     : null;
   const widthMm = panel?.widthMm ?? unit.widthMm;
   const heightMm = panel?.heightMm ?? unit.heightMm;
+  const horizontal = ceiling && isHorizontalCeilingFanCoil(product);
+  const planDepthMm =
+    ceiling && !horizontal
+      ? heightMm
+      : horizontal
+        ? Math.max(heightMm, unit.depthMm)
+        : unit.depthMm;
+  const verticalMm =
+    ceiling && !horizontal
+      ? unit.depthMm
+      : horizontal
+        ? Math.min(heightMm, unit.depthMm)
+        : heightMm;
   return {
     deviceId: unit.id,
     floorId: unit.floorId,
@@ -223,12 +278,12 @@ export function fanCoilEnvelope(
     cornersXY: footprintCorners(
       unit.position,
       widthMm / 1000,
-      (ceiling ? heightMm : unit.depthMm) / 1000,
+      planDepthMm / 1000,
       unit.rotation,
     ),
     minZ: ceiling ? unit.elevationM : unit.elevationM - heightMm / 2000,
     maxZ: ceiling
-      ? unit.elevationM + unit.depthMm / 1000
+      ? unit.elevationM + verticalMm / 1000
       : unit.elevationM + heightMm / 2000,
   };
 }

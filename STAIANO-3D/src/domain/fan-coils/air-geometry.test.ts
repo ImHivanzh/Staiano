@@ -30,7 +30,7 @@ it.each(["wall", "ceiling"] as const)(
     let p = addRectangle(empty, empty.floors[0].id, {
       width: 8,
       length: 6,
-      // Corpo profondo 453 mm sospeso: il solaio lascia spazio alla corsa di 0,1 m.
+      // Solaio alto: il vuoto tecnico lascia spazio alla macchina e alle quote.
       height: 3,
       name: "Sala",
     });
@@ -47,8 +47,8 @@ it.each(["wall", "ceiling"] as const)(
     const system = p.hvacSystems.find((s) => s.id === created.systemId)!;
     const expected = {
       widthMm: unit.widthMm,
-      heightMm: mounting === "ceiling" ? unit.depthMm : unit.heightMm,
-      depthMm: mounting === "ceiling" ? unit.heightMm : unit.depthMm,
+      heightMm: unit.heightMm,
+      depthMm: unit.depthMm,
     };
     expect(system.genericMachine).toMatchObject(expected);
     expect(system.indoorUnits[0]).toMatchObject(expected);
@@ -103,7 +103,7 @@ it.each(["wall", "ceiling"] as const)(
     expect(body).not.toBeNull();
     expect(body.elevationM).toBeCloseTo(
       physical.elevationM +
-        (mounting === "ceiling" ? physical.depthMm / 2000 : 0),
+        (mounting === "ceiling" ? physical.heightMm / 2000 : 0),
     );
     expect(
       Math.hypot(
