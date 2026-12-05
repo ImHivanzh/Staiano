@@ -3,8 +3,10 @@ import { newId } from "@/domain/project";
 import {
   area,
   cross,
+  distance,
   lineIntersection,
   pointInPolygon,
+  projection,
   signedArea,
   subtract,
 } from "./primitives";
@@ -220,38 +222,62 @@ export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
  * dall'interno della trave: per la cava basta che stiano nel suo ingombro in
  * pianta e vicini al fondo aperto, non dentro lo spessore dei pannelli.
  */
-export function beamRecessedIds(project: Project, beam: Pillar): string[] {
-  if (!isBeam(beam)) return [];
-  const hollow = isHollowBeam(beam);
-  const footprint = pillarFootprint(beam);
-  const [low, high] = pillarSpanM(project, beam);
-  const floorM = hollow ? 0.5 : 0;
+function panelledRecessedIds(
+  project: Project,
+  pillar: Pillar,
+  lowerClearanceM = 0,
+  wallMountedTerminals = false,
+): string[] {
+  const footprint = pillarFootprint(pillar);
+  const [low, high] = pillarSpanM(project, pillar);
+  const wallTolerance = (wallId: string | null) => {
+    if (!wallMountedTerminals || !wallId) return 0;
+    const wall = project.walls.find(
+      (item) => item.id === wallId && item.floorId === pillar.floorId,
+    );
+    return wall ? wall.thickness / 2 + 0.02 : 0;
+  };
   const inside = (
     position: Point,
     z: number | null | undefined,
     floorId: string,
+    toleranceM = 0,
   ) =>
-    floorId === beam.floorId &&
-    pointInPolygon(position, footprint) &&
-    (z == null || (z >= low - floorM - 1e-9 && z <= high + 1e-9));
+    floorId === pillar.floorId &&
+    (pointInPolygon(position, footprint) ||
+      (toleranceM > 0 &&
+        footprint.some(
+          (a, index) =>
+            distance(
+              position,
+              projection(position, a, footprint[(index + 1) % footprint.length]),
+            ) <= toleranceM,
+        ))) &&
+    (z == null ||
+      (z >= low - lowerClearanceM - 1e-9 && z <= high + 1e-9));
   const roomHeight = (roomId: string) => {
     const room = project.rooms.find((r) => r.id === roomId);
     return room ? roomCeilingHeightM(room) : null;
   };
   const ids = new Set([
-    ...project.airTerminals
-      .filter((t) =>
-        inside(t.position, t.elevationM ?? roomHeight(t.roomId), t.floorId),
+    ...project.airTerminals.flatMap((terminal) =>
+      inside(
+        terminal.position,
+        terminal.elevationM ?? roomHeight(terminal.roomId),
+        terminal.floorId,
+        wallTolerance(terminal.wallId),
       )
-      .map((t) => t.id),
+        ? [terminal.id]
+        : [],
+    ),
     ...project.plenums
       .filter((pl) => inside(pl.position, pl.elevationM, pl.floorId))
       .map((pl) => pl.id),
   ]);
-  // Macchine e ogni altro apparecchio: il volume deve toccare la trave e il centro starci dentro.
+  // Macchine e ogni altro apparecchio: il volume deve toccare l'elemento e il centro starci dentro.
   for (const e of projectDeviceEnvelopes(project))
     if (
-      e.floorId === beam.floorId &&
+      e.floorId === pillar.floorId &&
       e.minZ < high &&
       e.maxZ > low &&
       pointInPolygon(
@@ -264,6 +290,22 @@ export function beamRecessedIds(project: Project, beam: Pillar): string[] {
     )
       ids.add(e.deviceId);
   return [...ids];
+}
+
+/** Bocchette e plenum nel vuoto della falsa trave, raggiungibili dai flessibili. */
+export function beamRecessedIds(project: Project, beam: Pillar): string[] {
+  if (!isBeam(beam)) return [];
+  return panelledRecessedIds(
+    project,
+    beam,
+    isHollowBeam(beam) ? 0.5 : 0,
+  );
+}
+
+/** Bocchette nel falso pilastro, anche quando il punto cade sull'asse del muro. */
+export function casingRecessedIds(project: Project, casing: Pillar): string[] {
+  if (!isCasing(casing)) return [];
+  return panelledRecessedIds(project, casing, 0, true);
 }
 
 export const pillarFootprint = (p: Pillar) => {
