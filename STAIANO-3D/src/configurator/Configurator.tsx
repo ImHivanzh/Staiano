@@ -1457,8 +1457,9 @@ export function Configurator() {
               unoptimized
             />
           </span>
-          <span>
-            Staiano Home Vision<small>Configuratore tecnico</small>
+          <span className="testo-marchio">
+            <strong className="nome-marchio">Staiano Home Vision</strong>
+            <small>Configuratore tecnico</small>
           </span>
         </div>
         <div className="gruppo-voci">Progettazione</div>

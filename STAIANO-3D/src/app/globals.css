@@ -64,19 +64,44 @@
   padding: 18px 10px 14px;
 }
 /* Intestazione: marchio e sottotitolo su un filetto, il resto della colonna
-   parte da qui con un ritmo unico. */
+   parte da qui con un ritmo unico.
+   La colonna è stretta: nome e sottotitolo stanno su una riga sola e il
+   blocco è allineato al bordo della barra, così il nome non va a capo. */
 .hvac-app .marchio {
   align-items: center;
-  gap: 10px;
-  padding: 0 6px 14px;
+  gap: 11px;
+  padding: 0 0 14px;
   border-bottom: 1px solid rgb(255 255 255 / 10%);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
 }
 .hvac-app .marchio small,
 .hvac-app .gruppo-voci {
   color: var(--nav-testo);
+}
+.hvac-app .testo-marchio {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.hvac-app .nome-marchio {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: #f4f9fe;
+  white-space: nowrap;
+}
+/* Il logo è orizzontale (817×646): la piastrella ne segue il formato, così
+   resta bianca attorno al marchio senza bordi vuoti sopra e sotto. */
+.hvac-app .marchio .bollo {
+  width: 42px;
+  height: 34px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(6 20 36 / 28%);
 }
 .hvac-app .marchio small {
   margin-top: 2px;
@@ -84,6 +109,7 @@
   font-weight: 450;
   letter-spacing: 0.02em;
   color: rgb(187 207 223 / 72%);
+  white-space: nowrap;
 }
 .hvac-app .credito-sviluppatore {
   display: block;
@@ -2379,9 +2405,17 @@ input[type="checkbox"] {
     border: 0;
     font-size: 14px;
   }
+  .hvac-app .testo-marchio {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .hvac-app .nome-marchio {
+    font-size: 14px;
+  }
   .hvac-app .marchio small {
     display: inline;
-    margin-left: 10px;
+    margin-top: 0;
   }
   .hvac-app .barra-lato .piede-lato {
     display: none;
