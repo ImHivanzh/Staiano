@@ -100,7 +100,7 @@ function PlanAiStatusOn({
       setStatus({
         state: "error",
         message:
-          "Verifica non riuscita. Controlla che Staiano sia avviato sul PC server e riprova.",
+          "Verifica non riuscita. Controlla che Staiano Home Vision sia avviato sul PC server e riprova.",
       });
     } finally {
       setLoading(false);
@@ -130,7 +130,7 @@ function PlanAiStatusOn({
       setStatus({
         state: "error",
         message:
-          "Installazione non avviata. Controlla che Staiano sia avviato sul PC server e riprova.",
+          "Installazione non avviata. Controlla che Staiano Home Vision sia avviato sul PC server e riprova.",
       });
     } finally {
       setLoading(false);
@@ -235,8 +235,8 @@ function PlanAiStatusOn({
             </p>
             <ol className={styles.notice}>
               <li>
-                Sul PC che esegue Staiano installa Python 3.12. Su iPad il
-                riconoscitore avanzato usa quel PC.
+                Sul PC che esegue Staiano Home Vision installa Python 3.12. Su
+                iPad il riconoscitore avanzato usa quel PC.
               </li>
               <li>
                 Apri PowerShell nella cartella del server contenente{" "}

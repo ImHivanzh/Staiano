@@ -78,7 +78,7 @@ export function VrView({ token }: { token: string }) {
             width={26}
             height={26}
           />
-          <span className={styles.brandName}>Staiano</span>
+          <span className={styles.brandName}>Staiano Home Vision</span>
           <span className={styles.brandPage}>Realtà virtuale</span>
         </div>
         <div className={styles.headerMeta}>

@@ -18,7 +18,9 @@ export async function generateDossier(
   options.signal?.throwIfAborted();
   const response = await fetch("/logo.svg");
   if (!response.ok)
-    throw new Error("Logo Staiano non disponibile: riprovare l'esportazione.");
+    throw new Error(
+      "Logo Staiano Home Vision non disponibile: riprovare l'esportazione.",
+    );
   const logoSvg = await response.text();
   const renderImages = await (
     await import("@/services/render3d/export")

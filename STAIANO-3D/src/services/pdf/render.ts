@@ -271,7 +271,7 @@ export async function renderDossierPdf(
   const newPage = (title: string) => {
     page = doc.addPage([width, height]);
     sectionTitle = title;
-    tracked("STAIANO HVAC", margin, height - 37, 6.8, bold, blue, 1.1);
+    tracked("STAIANO HOME VISION", margin, height - 37, 6.8, bold, blue, 1.1);
     tracked(
       variantLabel.toUpperCase(),
       width - margin - trackedWidth(variantLabel.toUpperCase(), 6.8, bold, 1.1),
@@ -867,7 +867,7 @@ export async function renderDossierPdf(
         height: 22,
         color: band,
       });
-      tracked("STAIANO HVAC", 56, 841.89 - 15, 6.6, bold, bandText, 1.1);
+      tracked("STAIANO HOME VISION", 56, 841.89 - 15, 6.6, bold, bandText, 1.1);
       const a3Right = isSummary
         ? "DOSSIER SINTETICO · A3"
         : "DOSSIER TECNICO · A3";
@@ -1731,7 +1731,7 @@ export async function renderDossierPdf(
     ).forEach((line, index) => txt(line, 72, 80 - index * 12, 8, font, ink));
     page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
     tracked(
-      "GENERATO DAL CONFIGURATORE STAIANO HVAC",
+      "GENERATO DAL CONFIGURATORE STAIANO HOME VISION",
       56,
       12,
       6.4,
@@ -1755,7 +1755,7 @@ export async function renderDossierPdf(
       height: 26,
       color: band,
     });
-    tracked("STAIANO HVAC", 56, height - 17, 6.8, bold, bandText, 1.5);
+    tracked("STAIANO HOME VISION", 56, height - 17, 6.8, bold, bandText, 1.5);
     const right = "PLENUM MANDATA E RIPRESA";
     tracked(
       right,
@@ -1866,7 +1866,7 @@ export async function renderDossierPdf(
     );
     page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
     tracked(
-      "GENERATO DAL CONFIGURATORE STAIANO HVAC",
+      "GENERATO DAL CONFIGURATORE STAIANO HOME VISION",
       56,
       12,
       6.4,
@@ -3541,7 +3541,7 @@ ${m.sku}` : ""}`,
       height: 22,
       color: band,
     });
-    tracked("STAIANO HVAC", 42, landscapeHeight - 15, 6.6, bold, bandText, 1.1);
+    tracked("STAIANO HOME VISION", 42, landscapeHeight - 15, 6.6, bold, bandText, 1.1);
     const viewRight = "VISUALIZZAZIONE";
     tracked(
       viewRight,

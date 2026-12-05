@@ -104,7 +104,8 @@ async function loadProject() {
         ? "Hai il dossier sintetico. Per tavole A3, percorsi, schede complete e provenienze richiedi il dossier completo."
         : "Hai il dossier completo. Usa l’indice del PDF per raggiungere le tavole e le schede disponibili nel progetto.",
     );
-    status.textContent = "Riepilogo decifrato dal servizio Staiano.";
+    status.textContent =
+      "Riepilogo decifrato dal servizio Staiano Home Vision.";
     document.querySelector("#snapshot").hidden = false;
   } catch {
     if (payload !== location.hash.slice(1)) return;

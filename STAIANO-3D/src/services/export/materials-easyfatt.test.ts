@@ -171,7 +171,7 @@ it("reuses catalogue supplier codes, writes uppercase articles and names the pro
   for (const text of descriptions)
     expect(text).toBe(text.toLocaleUpperCase("it-IT"));
   expect(xml).toContain(
-    `<InternalComment>Progetto Staiano HVAC: ${project.name}</InternalComment>`,
+    `<InternalComment>Progetto Staiano Home Vision: ${project.name}</InternalComment>`,
   );
 });
 

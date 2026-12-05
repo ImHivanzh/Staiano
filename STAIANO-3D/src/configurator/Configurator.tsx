@@ -578,9 +578,7 @@ export function Configurator() {
             );
           return;
         }
-        store.commit((p) =>
-          growWallThickness(p, sign * WALL_THICKNESS_STEP_M),
-        );
+        store.commit((p) => growWallThickness(p, sign * WALL_THICKNESS_STEP_M));
         return;
       }
       const placement = equipmentShortcuts[e.key.toLowerCase()];
@@ -1453,14 +1451,14 @@ export function Configurator() {
           <span className="bollo">
             <Image
               src="/logo.svg"
-              alt="Staiano"
+              alt="Staiano Home Vision"
               width={44}
               height={36}
               unoptimized
             />
           </span>
           <span>
-            Staiano HVAC<small>Configuratore tecnico</small>
+            Staiano Home Vision<small>Configuratore tecnico</small>
           </span>
         </div>
         <div className="gruppo-voci">Progettazione</div>
@@ -1618,7 +1616,7 @@ export function Configurator() {
         )}
         <div className="piede-lato">
           <span className="locale-indicatore">
-            {userName || "Staiano HVAC"}
+            {userName || "Staiano Home Vision"}
           </span>
           <small>Archivio sul dispositivo</small>
           <span className="credito-sviluppatore">
@@ -2096,7 +2094,8 @@ export function Configurator() {
                 <p role="status">{bootError}</p>
                 <p>
                   I progetti restano salvati sul dispositivo. Riprova; se non
-                  basta, chiudi le altre schede di Staiano o riavvia il browser.
+                  basta, chiudi le altre schede di Staiano Home Vision o riavvia
+                  il browser.
                 </p>
                 <div
                   className="azioni"
