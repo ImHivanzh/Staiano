@@ -210,6 +210,14 @@ export function RoomAirTerminals({
   const recommendedSolution = requiredForSizing
     ? preferred(solutions)
     : undefined;
+  const recommendedModules = recommendedSolution?.moduleLengthsMm;
+  const recommendedCompositionLabel = recommendedModules?.length
+    ? `${recommendedModules.length} ${recommendedModules.length === 1 ? "modulo" : "moduli"} · ${recommendedModules.join(" + ")} mm per punto${
+        recommendedModules.length > 1 && recommendedSolution?.stacchi != null
+          ? ` · ${recommendedSolution.stacchi} stacchi`
+          : ""
+      }`
+    : null;
   const solution =
     existingSolution ??
     (choice !== null ? solutions[choice] : undefined) ??
@@ -423,7 +431,8 @@ export function RoomAirTerminals({
                       <strong>Misura consigliata per {room.name}</strong>
                       <span>
                         {family.isLinearPerMeter
-                          ? `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "modulo" : "moduli"} da ${formatNumber((recommendedSolution.commercialLengthM ?? 0) * 1000, 0)} mm per punto`
+                          ? (recommendedCompositionLabel ??
+                            `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "modulo" : "moduli"} da ${formatNumber((recommendedSolution.commercialLengthM ?? 0) * 1000, 0)} mm per punto`)
                           : `${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "bocchetta" : "bocchette"}${recommendedSolution.variant.widthMm && recommendedSolution.variant.heightMm ? ` ${recommendedSolution.variant.widthMm} × ${recommendedSolution.variant.heightMm} mm` : ""} per punto`}
                       </span>
                     </div>

@@ -130,14 +130,22 @@ export function OperatorTerminalControls({
   const members = existing ? linearRunMembers(project, existing) : [];
   const originalSize =
     existing?.productId === solution.variant.id && existing.use === use;
+  // Moduli realmente unibili per la variante scelta: guidano sia l'anteprima
+  // sia la composizione automatica consigliata.
+  const continuityModules = family.isLinearPerMeter
+    ? continuityModuleLengths(family.familyCode, solution.variant)
+    : [];
   const [customLength, setCustomLength] = useState(
     originalSize &&
       members.length === 1 &&
       !solution.variant.commercialLengthsMm.includes(members[0].widthMm),
   );
-  const recommendedLength = recommendedSolution?.commercialLengthM
-    ? recommendedSolution.commercialLengthM * 1000
-    : null;
+  const recommendedModules = recommendedSolution?.moduleLengthsMm?.length
+    ? recommendedSolution.moduleLengthsMm
+    : recommendedSolution?.commercialLengthM
+      ? [Math.round(recommendedSolution.commercialLengthM * 1000)]
+      : null;
+  const recommendedLength = recommendedModules?.[0] ?? null;
   const [length, setLength] = useState(
     (originalSize ? members[0]?.widthMm.toString() : undefined) ??
       recommendedLength?.toString() ??
@@ -145,7 +153,13 @@ export function OperatorTerminalControls({
       "",
   );
   const [moduleLengths, setModuleLengths] = useState<string[]>(
-    originalSize ? members.slice(1).map((item) => item.widthMm.toString()) : [],
+    originalSize
+      ? members.slice(1).map((item) => item.widthMm.toString())
+      : recommendedModules &&
+          recommendedModules.length > 1 &&
+          continuityModules.length
+        ? recommendedModules.slice(1).map((mm) => String(mm))
+        : [],
   );
   const [activeModule, setActiveModule] = useState(0);
   const [wallLevel, setWallLevel] = useState<WallLevel>(
@@ -183,32 +197,38 @@ export function OperatorTerminalControls({
     !faceDimensions.heightMm ||
     (!family.isLinearPerMeter && !faceDimensions.widthMm);
   const [faceVariant, setFaceVariant] = useState(solution.variant.id);
+  const recommendationKey = recommendedModules?.join("+") ?? "";
+  const [prefillKey, setPrefillKey] = useState(recommendationKey);
+  // Applica la composizione consigliata al punto in costruzione: è il default
+  // quando la taglia richiesta supera il singolo modulo di catalogo.
+  const applyRecommendation = (
+    modules: number[] | null,
+    fallback?: number,
+  ) => {
+    const next = modules?.length ? modules : fallback ? [fallback] : [];
+    setLength(next[0]?.toString() ?? "");
+    setModuleLengths(
+      continuityModules.length ? next.slice(1).map((mm) => String(mm)) : [],
+    );
+    setActiveModule(0);
+  };
   if (faceVariant !== solution.variant.id) {
     setFaceVariant(solution.variant.id);
+    setPrefillKey(recommendationKey);
     if (family.isLinearPerMeter) {
       const available = moduleLengths.length
-        ? continuityModuleLengths(family.familyCode, solution.variant)
+        ? continuityModules
         : solution.variant.commercialLengthsMm;
       if (
         !customLength &&
         ![length, ...moduleLengths].every((value) =>
           available.includes(numberFromForm(value)),
         )
-      ) {
-        const nextLength =
-          recommendedLength ?? solution.variant.commercialLengthsMm[0];
-        setLength(nextLength?.toString() ?? "");
-        setModuleLengths(
-          recommendedSolution &&
-            continuityModuleLengths(family.familyCode, solution.variant).length
-            ? Array.from(
-                { length: recommendedSolution.quantityPerPoint - 1 },
-                () => String(nextLength),
-              )
-            : [],
+      )
+        applyRecommendation(
+          recommendedModules,
+          solution.variant.commercialLengthsMm[0],
         );
-        setActiveModule(0);
-      }
     }
     if (!family.isLinearPerMeter && missingFace) {
       // Le misure dichiarate appartengono alla taglia, non all’intera famiglia.
@@ -218,10 +238,14 @@ export function OperatorTerminalControls({
       setManualHeight(original?.heightMm.toString() ?? "");
       setManualDepth(original?.depthMm?.toString() ?? "");
     }
+  } else if (!originalSize && prefillKey !== recommendationKey) {
+    // Cambia solo la prestazione (rumore/portata), non la variante: la
+    // composizione consigliata si aggiorna da sola finché l’utente non edita.
+    setPrefillKey(recommendationKey);
+    if (!customLength && recommendedModules?.length)
+      applyRecommendation(recommendedModules, recommendedLength ?? undefined);
   }
-  const commercialModules = family.isLinearPerMeter
-    ? continuityModuleLengths(family.familyCode, solution.variant)
-    : [];
+  const commercialModules = continuityModules;
   const composable = commercialModules.length > 0;
   const availableLengths = moduleLengths.length
     ? commercialModules
@@ -331,31 +355,28 @@ export function OperatorTerminalControls({
               </p>
             </div>
             <div className={visual.compositionActions}>
-              {recommendedLength &&
-                recommendedSolution &&
-                (recommendedSolution.quantityPerPoint === 1 || composable) && (
+              {recommendedModules &&
+                recommendedModules.length > 0 &&
+                (recommendedModules.length === 1 || composable) && (
                   <button
                     type="button"
                     className={visual.recommendation}
-                    aria-label={`Usa taglia consigliata · ${recommendedSolution.quantityPerPoint} ${recommendedSolution.quantityPerPoint === 1 ? "modulo" : "moduli"}`}
+                    aria-label={`Usa composizione consigliata · ${recommendedModules.length} ${recommendedModules.length === 1 ? "modulo" : "moduli"}`}
                     onClick={() => {
                       setCustomLength(false);
-                      setLength(String(recommendedLength));
-                      setModuleLengths(
-                        Array.from(
-                          { length: recommendedSolution.quantityPerPoint - 1 },
-                          () => String(recommendedLength),
-                        ),
-                      );
-                      setActiveModule(0);
+                      setPrefillKey(recommendationKey);
+                      applyRecommendation(recommendedModules);
                     }}
                   >
                     <Sparkle size={19} aria-hidden="true" />
                     <span>
                       Usa composizione consigliata{" "}
                       <small>
-                        {recommendedSolution.quantityPerPoint} ×{" "}
-                        {formatNumber(recommendedLength, 0)} mm
+                        {recommendedModules.join(" + ")} mm
+                        {recommendedModules.length > 1 &&
+                        recommendedSolution?.stacchi != null
+                          ? ` · ${recommendedSolution.stacchi} stacchi`
+                          : ""}
                       </small>
                     </span>
                   </button>
@@ -430,7 +451,7 @@ export function OperatorTerminalControls({
                   label={`Lunghezza modulo ${index + 2}`}
                   values={commercialModules}
                   value={numberFromForm(value) || null}
-                  recommended={recommendedLength}
+                  recommended={recommendedModules?.[index + 1] ?? null}
                   onChange={(length) =>
                     setModuleLengths((current) =>
                       current.map((item, i) =>
@@ -458,7 +479,7 @@ export function OperatorTerminalControls({
               <>
                 <p className="nota" role="status">
                   {moduleLengths.length > 0
-                    ? `Punto composto: ${formatNumber(totalLengthMm, 0)} mm · ${moduleLengths.length} kit di continuità.`
+                    ? `Punto composto: ${formatNumber(totalLengthMm, 0)} mm · ${moduleLengths.length + 1} moduli · ${moduleLengths.length} ${moduleLengths.length === 1 ? "giunzione" : "giunzioni"} (kit di continuità). Composizione minima consigliata: ${recommendedModules?.join(" + ") ?? "—"} mm.`
                     : "Per punti separati, inserisci e posiziona una bocchetta alla volta. Per unirle, aggiungi moduli nello stesso punto."}
                 </p>
               </>

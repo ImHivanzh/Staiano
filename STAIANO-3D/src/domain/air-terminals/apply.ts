@@ -12,6 +12,7 @@ import {
 } from "@/domain/catalogs/air-terminals";
 import type { AirTerminalSolution } from "./size";
 import { newId } from "@/domain/project";
+import { layoutLinearRun } from "./linear-run";
 import { ceilingHeightAt } from "@/domain/geometry/ceilings";
 import { bounds, distance } from "@/domain/geometry/primitives";
 import {
@@ -72,8 +73,18 @@ export function applyAirTerminalSolution(
   if (opIndex < 0)
     throw new Error("Punto di funzionamento non presente nel catalogo.");
   const face = terminalFaceDimensions(family, variant);
+  // Punto lineare composto: la posa usa la lunghezza totale, poi il punto si
+  // divide nei singoli moduli di catalogo uniti edge-to-edge.
+  const composition =
+    solution.moduleLengthsMm && solution.moduleLengthsMm.length > 1
+      ? solution.moduleLengthsMm
+      : null;
+  const composedWidthMm = composition
+    ? composition.reduce((sum, length) => sum + length, 0)
+    : null;
   const widthMm =
       dimensions?.widthMm ??
+      composedWidthMm ??
       (solution.commercialLengthM !== null
         ? solution.commercialLengthM * 1000
         : face.widthMm),
@@ -159,12 +170,17 @@ export function applyAirTerminalSolution(
   );
   if (mounting === "wall" && wallElevationM <= heightMm / 2000)
     throw new Error("Altezza stanza insufficiente per il terminale.");
+  const unitsPerPoint = composition ? 1 : solution.quantityPerPoint;
+  // Un punto composto è un solo corpo: la portata resta quella del punto e si
+  // ripartisce poi sui moduli in proporzione alla loro lunghezza.
+  const requiredPerUnit = composition
+    ? solution.requiredAirflowPerPointM3h
+    : solution.requiredAirflowPerPointM3h / solution.quantityPerPoint;
+  const availablePerUnit = composition
+    ? solution.availableAirflowPerPointM3h
+    : solution.availableAirflowPerPointM3h / solution.quantityPerPoint;
   for (let pointIndex = 0; pointIndex < solution.numberOfPoints; pointIndex++)
-    for (
-      let unitIndex = 0;
-      unitIndex < solution.quantityPerPoint;
-      unitIndex++
-    ) {
+    for (let unitIndex = 0; unitIndex < unitsPerPoint; unitIndex++) {
       const candidate = candidates.find((c) => {
         if (
           mounting === "ceiling" &&
@@ -192,7 +208,7 @@ export function applyAirTerminalSolution(
           "I terminali richiesti non rientrano nello spazio libero della stanza. Modificare punti o misura.",
         );
       const op = solution.operatingPoint;
-      added.push({
+      const whole: AirTerminal = {
         id: newId(),
         roomId,
         floorId: room.floorId,
@@ -205,10 +221,8 @@ export function applyAirTerminalSolution(
         productId: variant.id,
         catalogVersion: airTerminalCatalog.version,
         use,
-        requiredAirflowM3h:
-          solution.requiredAirflowPerPointM3h / solution.quantityPerPoint,
-        availableAirflowM3h:
-          solution.availableAirflowPerPointM3h / solution.quantityPerPoint,
+        requiredAirflowM3h: requiredPerUnit,
+        availableAirflowM3h: availablePerUnit,
         noiseDbA: op.noiseDbA,
         noiseUpperBoundDbA: op.noiseUpperBoundDbA,
         noiseLabel: op.noiseLabel,
@@ -252,7 +266,51 @@ export function applyAirTerminalSolution(
         productCode: "",
         plenumId: null,
         ...(dimensions ? { manualDimensions: true } : {}),
-      });
+      };
+      if (!composition) {
+        added.push(whole);
+        continue;
+      }
+      const runId = newId();
+      const uniformComposition = composition.every(
+        (length) => length === composition[0],
+      );
+      const members = layoutLinearRun(
+        composition.map((moduleWidth, index) => ({
+          ...whole,
+          id: index === 0 ? whole.id : newId(),
+          widthMm: moduleWidth,
+          // Ogni modulo occupa un'unità distinta del punto: il plenum e i
+          // controlli di macchina non devono vedere unità duplicate.
+          unitIndex: index,
+          requiredAirflowM3h: uniformComposition
+            ? whole.requiredAirflowM3h / composition.length
+            : (whole.requiredAirflowM3h * moduleWidth) / widthMm,
+          availableAirflowM3h: uniformComposition
+            ? whole.availableAirflowM3h / composition.length
+            : (whole.availableAirflowM3h * moduleWidth) / widthMm,
+          commercialOptions: {
+            ...whole.commercialOptions,
+            fixingBridges: true,
+            continuityKit: true,
+            linearRunId: runId,
+            linearRunOrder: index,
+          },
+        })),
+        whole,
+      );
+      // L'ultimo modulo porta il solo residuo in virgola mobile, come farà il
+      // refresh della macchina: la composizione resta identica dopo il ricalcolo.
+      if (members.length > 1) {
+        const head = members
+          .slice(0, -1)
+          .reduce((sum, member) => sum + member.requiredAirflowM3h, 0);
+        members[members.length - 1] = {
+          ...members[members.length - 1],
+          requiredAirflowM3h: whole.requiredAirflowM3h - head,
+        };
+      }
+      added.push(...members);
     }
   const installationId = project.hvacSystems.find(
     (system) => system.id === systemId,

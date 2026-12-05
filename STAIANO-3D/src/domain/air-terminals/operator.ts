@@ -76,15 +76,19 @@ export function addOperatorTerminal(
     });
     const whole = placed.airTerminals.at(-1)!;
     const runId = newId();
+    const uniformModules = lengths.every((widthMm) => widthMm === lengths[0]);
     const members = layoutLinearRun(
       lengths.map((widthMm, index) => ({
         ...whole,
         id: index === 0 ? whole.id : newId(),
         widthMm,
-        availableAirflowM3h:
-          (whole.availableAirflowM3h * widthMm) / whole.widthMm,
-        requiredAirflowM3h:
-          (whole.requiredAirflowM3h * widthMm) / whole.widthMm,
+        unitIndex: index,
+        availableAirflowM3h: uniformModules
+          ? whole.availableAirflowM3h / lengths.length
+          : (whole.availableAirflowM3h * widthMm) / whole.widthMm,
+        requiredAirflowM3h: uniformModules
+          ? whole.requiredAirflowM3h / lengths.length
+          : (whole.requiredAirflowM3h * widthMm) / whole.widthMm,
         commercialOptions: {
           ...whole.commercialOptions,
           fixingBridges: true,
@@ -104,6 +108,15 @@ export function addOperatorTerminal(
       throw new Error(
         "Kit di continuità non disponibile per queste misure. Scegli moduli compatibili di catalogo.",
       );
+    if (members.length > 1) {
+      const head = members
+        .slice(0, -1)
+        .reduce((sum, member) => sum + member.requiredAirflowM3h, 0);
+      members[members.length - 1] = {
+        ...members[members.length - 1],
+        requiredAirflowM3h: whole.requiredAirflowM3h - head,
+      };
+    }
     return { ...placed, airTerminals: [...project.airTerminals, ...members] };
   }
   if (
@@ -179,6 +192,9 @@ export function addOperatorTerminal(
       theoreticalLengthM: null,
       commercialLengthM: family.isLinearPerMeter ? input.lengthMm / 1000 : null,
       availableAirflowPerPointM3h: available,
+      moduleLengthsMm: null,
+      totalLengthMm: family.isLinearPerMeter ? input.lengthMm : null,
+      stacchi: null,
       log: [],
     },
     input.mounting,

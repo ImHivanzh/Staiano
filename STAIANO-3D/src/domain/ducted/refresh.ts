@@ -153,13 +153,23 @@ export function refreshDuctedBindings(project: Project): Project {
           : null,
       points =
         terminal.use === "supply" ? room.supplyPoints : room.returnPoints;
-    const siblings = project.airTerminals.filter(
+    const pointMates = project.airTerminals.filter(
       (t) =>
         t.systemId === terminal.systemId &&
         t.roomId === room.id &&
         t.use === terminal.use &&
         t.pointIndex === terminal.pointIndex,
-    ).length;
+    );
+    const siblings = pointMates.length;
+    // Portata del punto ripartita in proporzione alla lunghezza dei moduli:
+    // per unità uguali resta la vecchia divisione in parti uguali.
+    const pointWidth = pointMates.reduce(
+      (sum, item) => sum + item.widthMm,
+      0,
+    );
+    const uniformWidths = pointMates.every(
+      (item) => item.widthMm === pointMates[0]?.widthMm,
+    );
     const family = airTerminalFamilyAtVersion(
       terminal.family,
       terminal.catalogVersion,
@@ -173,7 +183,9 @@ export function refreshDuctedBindings(project: Project): Project {
           ? ceilingHeightAt(project, room, terminal.position)
           : terminal.elevationM,
       requiredAirflowM3h: allocation
-        ? allocation.airflowM3h / points / Math.max(1, siblings)
+        ? uniformWidths
+          ? allocation.airflowM3h / points / Math.max(1, siblings)
+          : (allocation.airflowM3h / points * terminal.widthMm) / pointWidth
         : terminal.requiredAirflowM3h,
     };
   });

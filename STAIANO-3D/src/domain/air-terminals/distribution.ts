@@ -35,9 +35,11 @@ export function terminalDistribution(
     const points = use === "supply" ? room.supplyPoints : room.returnPoints;
     const solution =
       sizeAirTerminal(allocation.airflowM3h, points, model, use)[0] ?? null;
-    const physicalLength =
-      solution?.commercialLengthM ??
-      (choice.variant.lengthMm ? choice.variant.lengthMm / 1000 : null);
+    const pointLengthM =
+      solution?.totalLengthMm != null
+        ? solution.totalLengthMm / 1000
+        : (solution?.commercialLengthM ??
+          (choice.variant.lengthMm ? choice.variant.lengthMm / 1000 : null));
     return {
       roomId: room.id,
       roomName: room.name,
@@ -52,9 +54,11 @@ export function terminalDistribution(
           ? allocation.airflowM3h / choice.operatingPoint.airflowPerMeterM3h
           : null,
       commercialLengthM:
-        physicalLength === null || !solution
+        pointLengthM === null || !solution
           ? null
-          : physicalLength * solution.quantityPerPoint * points,
+          : solution.totalLengthMm != null
+            ? pointLengthM * points
+            : pointLengthM * solution.quantityPerPoint * points,
       units: solution ? solution.quantityPerPoint * points : 0,
     };
   });

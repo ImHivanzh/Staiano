@@ -161,14 +161,16 @@ export function AirTerminalCalculator() {
                         : s.variant.id}
                   </td>
                   <td>
-                    {s.commercialLengthM !== null
-                      ? `${formatNumber(s.commercialLengthM)} m`
-                      : s.variant.nominalDiameterMm
-                        ? `DN ${s.variant.nominalDiameterMm} mm`
-                        : s.variant.widthMm !== null &&
-                            s.variant.heightMm !== null
-                          ? `${s.variant.widthMm} × ${s.variant.heightMm} mm`
-                          : "Dimensioni non disponibili"}
+                    {s.moduleLengthsMm && s.moduleLengthsMm.length > 1
+                      ? `${s.moduleLengthsMm.join(" + ")} mm`
+                      : s.commercialLengthM !== null
+                        ? `${formatNumber(s.commercialLengthM)} m`
+                        : s.variant.nominalDiameterMm
+                          ? `DN ${s.variant.nominalDiameterMm} mm`
+                          : s.variant.widthMm !== null &&
+                              s.variant.heightMm !== null
+                            ? `${s.variant.widthMm} × ${s.variant.heightMm} mm`
+                            : "Dimensioni non disponibili"}
                   </td>
                   <td>
                     {s.theoreticalLengthM === null

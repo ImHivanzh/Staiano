@@ -339,14 +339,25 @@ export function calculatePlenum(
           allValid = false;
           continue;
         }
-        const expected = allocation.airflowM3h / points / atPoint.length;
+        const pointWidth = atPoint.reduce((sum, t) => sum + t.widthMm, 0);
+        const uniformWidths = atPoint.every(
+          (t) => t.widthMm === atPoint[0]?.widthMm,
+        );
+        // Portata ripartita in proporzione alla lunghezza dei moduli: con unità
+        // uguali è la stessa divisione in parti uguali di prima.
+        const expectedFor = (terminal: Terminal) =>
+          uniformWidths
+            ? allocation.airflowM3h / points / atPoint.length
+            : pointWidth > 0
+              ? (allocation.airflowM3h / points * terminal.widthMm) / pointWidth
+              : allocation.airflowM3h / points / atPoint.length;
         const uniqueUnits =
           new Set(atPoint.map((t) => t.unitIndex)).size === atPoint.length;
         for (const terminal of atPoint) {
           const verified =
             terminalVerified(terminal) &&
             uniqueUnits &&
-            close(terminal.requiredAirflowM3h, expected);
+            close(terminal.requiredAirflowM3h, expectedFor(terminal));
           valid.set(terminal.id, verified);
           if (!verified) {
             allValid = false;
