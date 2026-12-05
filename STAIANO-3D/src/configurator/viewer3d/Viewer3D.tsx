@@ -2171,6 +2171,8 @@ export default function Viewer3D({
                   shadowKey={committedShadowKey}
                   shadowFrozen={preview !== null}
                   printMode={printMode}
+                  ground="garden"
+                  planting={!photoMode}
                   sun={light}
                   photoLight={photoMode}
                   interiorLights={interiorLights}

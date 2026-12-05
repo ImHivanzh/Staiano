@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import type { Room } from "@/schemas/project";
+import { SitePlanting } from "./SitePlanting";
 import {
   brandMarkPose,
   BRAND_MARK_ASPECT,
@@ -32,6 +33,7 @@ export function SiteContext({
   span,
   showGround = true,
   ground = "paved",
+  planting = false,
 }: {
   rooms: readonly Room[];
   x: number;
@@ -39,6 +41,7 @@ export function SiteContext({
   span: number;
   showGround?: boolean;
   ground?: GroundKind;
+  planting?: boolean;
 }) {
   const texture = useMemo(() => groundTexture(ground), [ground]);
   // Circa due mattonelle di dettaglio per metro: la grana regge anche a 20 m.
@@ -142,7 +145,7 @@ export function SiteContext({
           <meshBasicMaterial
             map={brand}
             transparent
-            opacity={0.65}
+            opacity={0.4}
             depthWrite={false}
             toneMapped={false}
             polygonOffset
@@ -151,6 +154,7 @@ export function SiteContext({
           />
         </mesh>
       )}
+      {showGround && planting && <SitePlanting rooms={rooms} span={span} />}
       {foundations.map((geometry, index) => (
         <mesh key={index} geometry={geometry} castShadow receiveShadow>
           <meshStandardMaterial color="#b9ad98" roughness={0.94} />

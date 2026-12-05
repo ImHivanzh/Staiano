@@ -31,6 +31,7 @@ export function SceneLighting({
   stage = "site",
   interiorLights = true,
   photoLight = false,
+  planting = false,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -52,6 +53,8 @@ export function SceneLighting({
   interiorLights?: boolean;
   /** F4: sole abbassato per la foto, stesso azimuth del progetto. */
   photoLight?: boolean;
+  /** Alberi e cespugli attorno al modello nella vista viva. */
+  planting?: boolean;
 }) {
   const studio = stage === "studio";
   const x = (frame.minX + frame.maxX) / 2,
@@ -250,6 +253,7 @@ export function SceneLighting({
           span={span}
           showGround={!printMode}
           ground={ground}
+          planting={planting}
         />
       )}
       {/* Rimonta solo quando cambia shadowKey (geometria), non a ogni commit: il memo evita che

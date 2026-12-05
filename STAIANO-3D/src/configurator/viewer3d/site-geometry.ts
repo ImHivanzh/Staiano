@@ -134,10 +134,10 @@ export function groundTexture(kind: GroundKind = "garden") {
   const garden: [number, [number, number, number]][] = [
     [0, [196, 189, 174]],
     [0.05, [192, 185, 170]],
-    [0.075, [136, 168, 96]],
-    [0.17, [124, 160, 84]],
-    [0.32, [140, 170, 104]],
-    [0.5, [150, 178, 120]],
+    [0.075, [126, 150, 94]],
+    [0.17, [114, 138, 86]],
+    [0.32, [126, 148, 98]],
+    [0.5, [136, 156, 106]],
   ];
   const paved: [number, [number, number, number]][] = [
     [0, [214, 212, 207]],
@@ -165,7 +165,7 @@ export function groundTexture(kind: GroundKind = "garden") {
         dy = (y + 0.5) / size - 0.5;
       const r = Math.hypot(dx, dy);
       const grain = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-      const noise = (grain - Math.floor(grain) - 0.5) * 5;
+      const noise = (grain - Math.floor(grain) - 0.5) * 7;
       const [cr, cg, cb] = at(r);
       // Oltre il prato il terreno diventa trasparente e lascia vedere l'orizzonte del cielo.
       const fade = Math.min(1, Math.max(0, (0.48 - r) / 0.2));
