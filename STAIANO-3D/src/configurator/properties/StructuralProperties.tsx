@@ -32,12 +32,16 @@ export function StructuralProperties({
     ? project.fanCoils?.find((u) => u.id === system.fanCoilId)
     : undefined;
   const machineElevation =
-    machine && system ? ductedMachineElevationM(project, system, machine) : null;
+    machine && system
+      ? ductedMachineElevationM(project, system, machine)
+      : null;
   const item = plenum ?? pillar ?? machine;
   if (!item) return null;
   if (plenum) return <PlenumProperties project={project} id={id} />;
   const heightLabel =
-    pillar?.kind === "beam" ? "Spessore sotto il controsoffitto (mm)" : "Altezza (mm)";
+    pillar?.kind === "beam"
+      ? "Spessore sotto il controsoffitto (mm)"
+      : "Altezza (mm)";
   return (
     <div className="corpo-proprieta">
       <h3>
@@ -109,11 +113,19 @@ export function StructuralProperties({
               .setError("Il finto pilastro deve essere più largo di 25 mm.");
             return;
           }
+          // Cambiare l'ingombro di un contorno disegnato lo riporta al rettangolo:
+          // il contorno non si allarga a mano, si ridisegna.
+          const reshape =
+            patch.widthMm !== item.widthMm || patch.depthMm !== item.depthMm;
           commit((p) => ({
             ...p,
-            pillars: p.pillars?.map((c) =>
-              c.id === id ? { ...c, ...patch } : c,
-            ),
+            pillars: p.pillars?.map((c) => {
+              if (c.id !== id) return c;
+              if (!reshape || !c.profile) return { ...c, ...patch };
+              const box = { ...c };
+              delete box.profile;
+              return { ...box, ...patch };
+            }),
             hvacSystems: p.hvacSystems.map((s) => ({
               ...s,
               indoorUnits: s.indoorUnits.map((u) =>

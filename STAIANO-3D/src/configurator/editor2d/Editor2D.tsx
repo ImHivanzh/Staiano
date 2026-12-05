@@ -26,6 +26,11 @@ import {
   isHollowBeam,
   structuralSnapSegments,
 } from "@/domain/geometry/pillars";
+import {
+  addDrywallFromOutline,
+  drywallOutline,
+  drywallWallClosure,
+} from "@/domain/geometry/drywall-outline";
 import { addCurvedWall, curvedWallPoints } from "@/domain/geometry/curved-wall";
 import { RecalibrationDialog } from "../RecalibrationDialog";
 import {
@@ -384,6 +389,8 @@ export function Editor2D({
     [chainStart, setChainStart] = useState<Point | null>(null);
   /** Catena della falsa trave disegnata a tratti: stessa TRV fino alla chiusura. */
   const beamChainId = useRef<string | null>(null);
+  /** Contorno del finto pilastro in traccia: l'elemento nasce solo a contorno chiuso. */
+  const [outline, setOutline] = useState<Point[] | null>(null);
   const [curveEnd, setCurveEnd] = useState<Point | null>(null);
   const [cursor, setCursor] = useState<{ point: Point; kind: string } | null>(
       null,
@@ -480,10 +487,7 @@ export function Editor2D({
             WALL_THICKNESS_STEP_M;
           return Math.min(
             1,
-            Math.max(
-              0.05,
-              Math.round((base + step) * 1000) / 1000,
-            ),
+            Math.max(0.05, Math.round((base + step) * 1000) / 1000),
           );
         });
       } else if (event.key === "Enter" && exact.trim()) {
@@ -565,8 +569,7 @@ export function Editor2D({
     : undefined;
   const routeRooms = new Set(routePickPlenum?.routeRoomIds ?? []);
   const routeMandatory = (roomId: string) =>
-    roomId === routePickPlenum?.roomId ||
-    roomId === routePickTerminal?.roomId;
+    roomId === routePickPlenum?.roomId || roomId === routePickTerminal?.roomId;
   const floor = project?.floors.find((f) => f.id === activeFloorId);
   const planCenter = {
     x:
@@ -710,6 +713,7 @@ export function Editor2D({
       setExact("");
       setWallDirection(null);
       beamChainId.current = null;
+      setOutline(null);
     };
     reset();
   }, [tool, activeFloorId, drawKind]);
@@ -805,10 +809,7 @@ export function Editor2D({
           : {}),
         // La presa non deve crescere con lo zoom: al massimo 5 cm, e più fine
         // quando la pianta è molto ingrandita.
-        toleranceM: Math.min(
-          snap.toleranceM,
-          Math.max(0.02, view.w / 250),
-        ),
+        toleranceM: Math.min(snap.toleranceM, Math.max(0.02, view.w / 250)),
       },
     );
     if (direction) {
@@ -914,6 +915,32 @@ export function Editor2D({
   }
   function finishWall(end: Point) {
     if (!anchor || distance(anchor, end) < 0.05) return;
+    if (drawKind === "drywall") {
+      // Come una stanza: ogni clic è un vertice e l'elemento nasce solo quando
+      // il contorno si chiude sul punto iniziale o contro i muri esistenti.
+      const draft = outline ?? [anchor];
+      const closingAtStart = samePoint(end, draft[0]);
+      const ring = closingAtStart
+        ? drywallOutline(draft)
+        : project && drywallWallClosure(project, activeFloorId, [...draft, end]);
+      if (ring) {
+        commit((p) => addDrywallFromOutline(p, activeFloorId, ring));
+        if (useProjectStore.getState().error) return;
+        setOutline(null);
+        setAnchor(null);
+        setChainStart(null);
+      } else if (closingAtStart) {
+        // Un solo segmento non chiude un contorno: non duplicare il punto
+        // iniziale, così si può continuare dal vertice finale esistente.
+        setAnchor(draft.at(-1) ?? null);
+      } else {
+        setOutline([...draft, end]);
+        setAnchor(end);
+      }
+      setExact("");
+      setWallDirection(null);
+      return;
+    }
     if (drawKind !== "wall") {
       // La falsa trave disegnata a tratti è una sola: stessa catena finché il
       // contorno non si chiude, come una stanza che stanza non è.
@@ -1333,8 +1360,7 @@ export function Editor2D({
         : ductCollisions.get(selectedDuct.id)?.message
       : undefined;
   /** L'elemento segue il cursore: anteprima in movimento, quindi classe di trascinamento. */
-  const dragging =
-    !!delta && distance(delta, { x: 0, y: 0 }) > 0.001;
+  const dragging = !!delta && distance(delta, { x: 0, y: 0 }) > 0.001;
   const movingDevice = (device: {
     id: string;
     roomId: string;
@@ -1386,8 +1412,7 @@ export function Editor2D({
           .flatMap((s) => s.indoorUnits)
           .filter((u) => u.id === draggedOwnerId);
     for (const owner of owners) {
-      const pose =
-        runPreview.find((t) => t.id === owner.id) ??
+      const pose = runPreview.find((t) => t.id === owner.id) ??
         (terminalOwner && owner.id === terminalOwner.id && terminalPose
           ? { ...terminalOwner, ...terminalPose }
           : null) ?? { ...owner, position: add(owner.position, delta) };
@@ -1424,7 +1449,9 @@ export function Editor2D({
           : drawing
             ? drawKind === "wall"
               ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
-              : `${drawKind === "beam" ? "Trave" : drawKind === "beamCasing" ? "Falsa trave" : drawKind === "drywall" ? "Finto pilastro" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" || drawKind === "beamCasing" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.`
+              : drawKind === "drywall"
+                ? "Finto pilastro: clicca i vertici del contorno, poi chiudilo sul punto iniziale o contro i muri. Esc annulla."
+                : `${drawKind === "beam" ? "Trave" : drawKind === "beamCasing" ? "Falsa trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" || drawKind === "beamCasing" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.`
             : tool === "measure"
               ? "Seleziona due punti per misurare."
               : tool === "calibrate"
@@ -1492,7 +1519,13 @@ export function Editor2D({
       ...(project.pillars ?? []),
     ].find((item) => item.id === id);
     return body && "widthMm" in body
-      ? { body, widthMm: body.widthMm, depthMm: body.depthMm, circle: false }
+      ? {
+          body,
+          widthMm: body.widthMm,
+          depthMm: body.depthMm,
+          circle: false,
+          profile: "profile" in body ? body.profile : undefined,
+        }
       : null;
   })();
   const plenumOutline = (
@@ -1503,8 +1536,7 @@ export function Editor2D({
       followed?.position ??
       previewDevice({
         ...o,
-        roomId:
-          "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
+        roomId: "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
         wallId: null,
       });
     const rotation = followed?.rotation ?? o.rotation;
@@ -1521,8 +1553,7 @@ export function Editor2D({
       !!followed ||
       movingDevice({
         id: o.id,
-        roomId:
-          "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
+        roomId: "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
         wallId: null,
       });
     return (
@@ -1543,27 +1574,41 @@ export function Editor2D({
         transform={`translate(${position.x} ${position.y}) rotate(${(rotation * 180) / Math.PI})`}
         onPointerDown={(e) => beginDeviceDrag(e, o.id)}
       >
-        <rect
-          x={-o.widthMm / 2000}
-          y={-o.depthMm / 2000}
-          width={o.widthMm / 1000}
-          height={o.depthMm / 1000}
-          fill={plenum ? "#d2f0f4" : casing ? "#d6edf0" : "#929b9b"}
+        {(() => {
+          const profile =
+            "profile" in o && o.profile?.length ? o.profile : null;
+          const fill = plenum ? "#d2f0f4" : casing ? "#d6edf0" : "#929b9b";
+          const stroke = selection.some((s) => s.id === o.id)
+            ? "#00aeef"
+            : casing
+              ? "#6f9ca4"
+              : "#43656e";
           // Falsa trave e finto pilastro non chiudono il locale: il riempimento
           // resta un velo, così il pavimento dentro le quattro mura è un blocco
           // solo e l'oggetto si prende comunque dal centro.
-          fillOpacity={casing ? 0.1 : undefined}
-          stroke={
-            selection.some((s) => s.id === o.id)
-              ? "#00aeef"
-              : casing
-                ? "#6f9ca4"
-                : "#43656e"
-          }
           // Un corpo unico: filo continuo e sottile, il tratteggio lo faceva
           // leggere come due linee con due maniglie.
-          strokeWidth={casing ? u * 1.2 : u * 2}
-        />
+          return profile ? (
+            <polygon
+              points={profile.map((point) => `${point.x},${point.y}`).join(" ")}
+              fill={fill}
+              fillOpacity={casing ? 0.1 : undefined}
+              stroke={stroke}
+              strokeWidth={casing ? u * 1.2 : u * 2}
+            />
+          ) : (
+            <rect
+              x={-o.widthMm / 2000}
+              y={-o.depthMm / 2000}
+              width={o.widthMm / 1000}
+              height={o.depthMm / 1000}
+              fill={fill}
+              fillOpacity={casing ? 0.1 : undefined}
+              stroke={stroke}
+              strokeWidth={casing ? u * 1.2 : u * 2}
+            />
+          );
+        })()}
         {chainLabel && (
           <text
             fontSize={labelSize(11, 0.13)}
@@ -1969,9 +2014,7 @@ export function Editor2D({
               if ((mx - planCenter.x) * nx + (my - planCenter.y) * ny < 0)
                 [nx, ny] = [-nx, -ny];
               const offset =
-                measure.thickness / 2 +
-                u * 10 +
-                Math.abs(nx) * u * 22;
+                measure.thickness / 2 + u * 10 + Math.abs(nx) * u * 22;
               quota = {
                 x: mx + nx * offset,
                 y: my + ny * offset + (ny > 0 ? u * 9 : 0),
@@ -2229,6 +2272,13 @@ export function Editor2D({
           >
             {draggedBody.circle ? (
               <circle r={draggedBody.widthMm / 2000} strokeWidth={u * 1.5} />
+            ) : draggedBody.profile?.length ? (
+              <polygon
+                points={draggedBody.profile
+                  .map((point) => `${point.x},${point.y}`)
+                  .join(" ")}
+                strokeWidth={u * 1.5}
+              />
             ) : (
               <rect
                 x={-draggedBody.widthMm / 2000}
@@ -2809,6 +2859,19 @@ export function Editor2D({
             pointerEvents="none"
           />
         )}
+        {outline && (
+          <polyline
+            data-testid="drywall-preview"
+            points={[...outline, ...(cursor ? [cursor.point] : [])]
+              .map((point) => `${point.x},${point.y}`)
+              .join(" ")}
+            fill="none"
+            className="tratto-provvisorio"
+            strokeWidth={u * 2}
+            strokeDasharray={`${u * 5} ${u * 4}`}
+            pointerEvents="none"
+          />
+        )}
         {anchor && cursor && !curveEnd && (
           <>
             {drawKind === "wall" && (
@@ -3280,7 +3343,9 @@ export function Editor2D({
             <select
               aria-label="Elemento da disegnare"
               value={drawKindChoice}
-              onChange={(e) => setDrawKind(e.target.value as typeof drawKindChoice)}
+              onChange={(e) =>
+                setDrawKind(e.target.value as typeof drawKindChoice)
+              }
             >
               <option value="wall">Muro</option>
               <option value="beam">Trave</option>

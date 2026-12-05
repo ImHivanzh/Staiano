@@ -334,6 +334,12 @@ export const pillarSchema = z.object({
   widthMm: finite.positive().max(10000),
   depthMm: finite.positive().max(10000),
   heightMm: finite.positive().max(30000),
+  /**
+   * Contorno del finto pilastro disegnato come una stanza: punti relativi a
+   * `position`, nel sistema non ruotato. Se c'è, l'impronta è il poligono e
+   * `widthMm`/`depthMm` restano solo l'ingombro per la scheda.
+   */
+  profile: z.array(pointSchema).min(3).max(64).optional(),
   locked: z.boolean().default(false),
 });
 export type Pillar = z.infer<typeof pillarSchema>;

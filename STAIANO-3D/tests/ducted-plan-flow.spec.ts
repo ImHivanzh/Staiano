@@ -33,9 +33,7 @@ async function load(page: Page, raw = legacy) {
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(raw)),
   });
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      raw.name,
-    );
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(raw.name);
 }
 async function launch(page: Page) {
   const plan = page.getByRole("region", {
@@ -51,7 +49,9 @@ async function saved(page: Page) {
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
   const downloaded = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Esporta copia del progetto", exact: true })
+    .click();
   return projectSchema.parse(
     JSON.parse(readFileSync((await (await downloaded).path())!, "utf8")),
   );
@@ -125,11 +125,24 @@ test("pencil draws a hollow fake pillar and a hollow fake beam", async ({
     .getByRole("button", { name: "Falso pilastro", exact: true })
     .click();
   await expect(plan.getByLabel("Elemento da disegnare")).toHaveValue("drywall");
+  // Come una stanza: i primi clic sono il contorno, l'elemento nasce alla chiusura.
   await point(plan, 2, 2);
-  await point(plan, 2.4, 2);
+  await point(plan, 2.6, 2);
+  await point(plan, 2.6, 2.6);
+  await expect(
+    plan.locator('[data-testid="pillar-2d"][aria-label^="Finto pilastro"]'),
+  ).toHaveCount(0);
+  await point(plan, 2, 2);
   await expect(
     plan.locator('[data-testid="pillar-2d"][aria-label^="Finto pilastro"]'),
   ).toHaveCount(1);
+  // Due segmenti bastano quando il contorno si appoggia al filo del muro.
+  await point(plan, 3, 0.15);
+  await point(plan, 3.6, 1.2);
+  await point(plan, 4.2, 0.15);
+  await expect(
+    plan.locator('[data-testid="pillar-2d"][aria-label^="Finto pilastro"]'),
+  ).toHaveCount(2);
   await drawing.click();
   await plan.getByRole("button", { name: "Falsa trave", exact: true }).click();
   await expect(plan.getByLabel("Elemento da disegnare")).toHaveValue(

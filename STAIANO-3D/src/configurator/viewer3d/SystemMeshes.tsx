@@ -837,6 +837,7 @@ export function SystemMeshes({
                       (panelLow + panelHigh) / 2 - (low + high) / 2,
                       panel.y,
                     ]}
+                    rotation={[0, -(panel.rotation ?? 0), 0]}
                     castShadow
                     receiveShadow
                   >

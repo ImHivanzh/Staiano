@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useCallback,
+} from "react";
 import { useThree } from "@react-three/fiber";
 import { TransformControls } from "@react-three/drei";
 import { alignTranslateArrows } from "./translate-arrows";
@@ -90,7 +96,8 @@ export function DeviceTransform({
       fanCoil?.elevationM ??
       outdoor?.elevationM ??
       (pillar
-        ? (pillarSpanM(project, pillar)[0] + pillarSpanM(project, pillar)[1]) / 2
+        ? (pillarSpanM(project, pillar)[0] + pillarSpanM(project, pillar)[1]) /
+          2
         : unit && system?.type === "ducted"
           ? (project.rooms.find((r) => r.id === unit.roomId)?.heightM ?? 2.7) -
             unit.heightMm / 2000 -
@@ -171,11 +178,18 @@ export function DeviceTransform({
       if (pillar)
         return {
           ...p,
-          pillars: p.pillars?.map((c) =>
-            c.id === id
-              ? { ...c, ...(mode === "rotate" ? { rotation } : { widthMm }) }
-              : c,
-          ),
+          pillars: p.pillars?.map((c) => {
+            if (c.id !== id) return c;
+            if (mode === "rotate" || !c.profile)
+              return {
+                ...c,
+                ...(mode === "rotate" ? { rotation } : { widthMm }),
+              };
+            // Allargare a mano un contorno disegnato lo riporta al rettangolo.
+            const box = { ...c };
+            delete box.profile;
+            return { ...box, widthMm };
+          }),
         };
       return {
         ...p,

@@ -1,11 +1,22 @@
-import type { Project, Selection } from "@/schemas/project";
+import type { Point, Project, Selection } from "@/schemas/project";
 import {
   area,
   distance,
+  onSegment,
   pointInPolygon,
   selfIntersects,
   projection,
 } from "./geometry/primitives";
+
+/** Dentro o appoggiato al bordo: il contorno disegnato tocca la faccia del muro. */
+function insideOrOn(point: Point, polygon: Point[]) {
+  return (
+    pointInPolygon(point, polygon) ||
+    polygon.some((p, i) =>
+      onSegment(point, p, polygon[(i + 1) % polygon.length]),
+    )
+  );
+}
 import { overlappingPolygons } from "./geometry/rooms";
 import { roomWallSpan } from "./geometry/placement";
 import {
@@ -1114,7 +1125,7 @@ function collectChecks(p: Project): Check[] {
       !p.rooms.some(
         (r) =>
           r.floorId === pillar.floorId &&
-          footprint.every((point) => pointInPolygon(point, r.polygon)),
+          footprint.every((point) => insideOrOn(point, r.polygon)),
       )
     )
       checks.push({

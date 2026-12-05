@@ -1234,20 +1234,26 @@ export async function renderDossierPdf(
             borderColor: d.tint,
             borderWidth: 0.8,
           });
-        } else
+        } else {
+          // Il finto pilastro disegnato porta il contorno vero, non il rettangolo.
+          const corners: [number, number][] =
+            "profile" in d && d.profile?.length
+              ? d.profile.map((v: Point) => [v.x, v.y])
+              : [
+                  [-halfW, -depth / 2],
+                  [halfW, -depth / 2],
+                  [halfW, depth / 2],
+                  [-halfW, depth / 2],
+                ];
           polygon(
-            [
-              [-halfW, -depth / 2],
-              [halfW, -depth / 2],
-              [halfW, depth / 2],
-              [-halfW, depth / 2],
-            ].map(([u, v]) => ({
+            corners.map(([u, v]) => ({
               x: d.position.x + u * c - v * s,
               y: d.position.y + u * s + v * c,
             })),
             "outline" in d && d.outline ? white : d.tint,
             d.tint,
           );
+        }
         if (!d.label) return;
         const at = px(d.position),
           code = data.codes.get(d.id)!,

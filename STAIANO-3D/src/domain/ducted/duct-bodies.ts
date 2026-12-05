@@ -207,7 +207,7 @@ export function bodies(
               casingPanelCenter(p, panel),
               panel.widthM,
               panel.depthM,
-              p.rotation,
+              p.rotation + (panel.rotation ?? 0),
             ),
             panel.lowM ?? low,
             panel.highM ?? high,
