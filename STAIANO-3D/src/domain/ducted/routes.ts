@@ -2745,6 +2745,12 @@ export function reviewDuctRoutes(project: Project) {
     (duct) => duct.kind === "flexible" && duct.terminalId,
   );
   if (ducts.length < 1) return;
+  // La review riscrive solo i canali automatici: un percorso congelato o scelto
+  // dall'operatore esce dal ciclo qui sotto senza essere toccato. Quando tutti i
+  // canali sono già decisi non c'è nulla da rivedere e si evita il controllo di
+  // collisione su ogni tubo: da solo costava più di un secondo a ogni commit e
+  // faceva sembrare bloccata la posa di un elemento qualsiasi.
+  if (ducts.every((duct) => duct.routing === "manual")) return;
   const groups = new Map<string, Duct[]>();
   for (const duct of ducts) {
     const key = `${duct.terminalId}\u0000${duct.systemId}`;
@@ -2756,10 +2762,14 @@ export function reviewDuctRoutes(project: Project) {
   // percorso che attraversava un corpo o un altro tubo restava com'era se
   // nessun ramo «sembrava» strano. La collisione è già il segnale di ripresa
   // usato per i vicini in coda, quindi vale anche per la prima passata.
-  const queue: Duct[] = ducts.filter(
-    (duct) =>
-      routeLooksWrong(ductRoute(project, duct)) || ductPathHits(project, duct),
-  );
+  // Solo i canali automatici: i congelati li salterebbe comunque il ciclo, ma
+  // prima si pagava per loro il controllo di collisione completo.
+  const queue: Duct[] = ducts
+    .filter((duct) => duct.routing !== "manual")
+    .filter(
+      (duct) =>
+        routeLooksWrong(ductRoute(project, duct)) || ductPathHits(project, duct),
+    );
   if (!queue.length) return;
   const initial = queue.length;
   const visited = new Set<string>();

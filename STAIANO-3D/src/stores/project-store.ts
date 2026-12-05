@@ -249,9 +249,20 @@ export const useProjectStore = create<State>((set, get) => ({
       return;
     }
     try {
-      const changed = syncAttachedPlenums(
-        syncCeilingTerminals(fn(structuredClone(state.project))),
+      // Base di confronto con la posa dei plenum già sincronizzata. `commit`
+      // riallinea i corpi a ogni comando, quindi un progetto aperto così com'è
+      // su disco (`loadStored`, nessun refresh) risulterebbe con tredici plenum
+      // "spostati" al primo commit: `clearManualRoutesForMovedMachines` li
+      // leggerebbe come spostamenti dell'operatore e azzererebbe i percorsi di
+      // tutte le macchine canalizzate. Il confronto va fatto fra due pose
+      // normalizzate, così conta solo lo spostamento vero.
+      const baseline = syncAttachedPlenums(
+        syncCeilingTerminals(structuredClone(state.project)),
         state.project,
+      );
+      const changed = syncAttachedPlenums(
+        syncCeilingTerminals(fn(structuredClone(baseline))),
+        baseline,
       );
       // Incroci fra flessibili: prova a spostare gli stacchi prima di salvare.
       let optimized = changed;
@@ -261,15 +272,12 @@ export const useProjectStore = create<State>((set, get) => ({
         // L'ottimizzazione non deve impedire la modifica richiesta.
       }
       // Macchina o plenum spostati: i percorsi a mano non valgono più.
-      const routed = clearManualRoutesForMovedMachines(
-        state.project,
-        optimized,
-      );
-      const removedSides = removedMachineSides(routed, state.project);
-      checkLockedObjects(state.project, routed);
+      const routed = clearManualRoutesForMovedMachines(baseline, optimized);
+      const removedSides = removedMachineSides(routed, baseline);
+      checkLockedObjects(baseline, routed);
       const next = refreshVrvBindings(
         refreshSplitBindings(
-          refreshDuctedBindings(recordOperatorChanges(state.project, routed)),
+          refreshDuctedBindings(recordOperatorChanges(baseline, routed)),
         ),
       );
       next.updatedAt = new Date().toISOString();
@@ -295,7 +303,10 @@ export const useProjectStore = create<State>((set, get) => ({
       );
       // Rotazioni e spostamenti riaprono i percorsi: lo skeleton nasce con la
       // nuova geometria, così il disegno non ricalcola i tubi sul thread della
-      // pagina mentre l'operatore può ruotare di nuovo.
+      // pagina mentre l'operatore può ruotare di nuovo. Conta solo un percorso
+      // che prima era congelato o che nasce ora: un canale già in attesa senza
+      // waypoint lo era anche prima, e riaccendere lo skeleton a ogni comando
+      // (anche la posa di un radiatore) bloccava la pagina per nulla.
       const previousDucts = new Map(
         (state.project.ducts ?? []).map((duct) => [duct.id, duct] as const),
       );
@@ -303,7 +314,7 @@ export const useProjectStore = create<State>((set, get) => ({
         if (duct.kind !== "flexible" || duct.routing === "manual" || duct.locked)
           return false;
         const before = previousDucts.get(duct.id);
-        return !before || before.routing === "manual" || !before.waypoints.length;
+        return !before || before.routing === "manual";
       });
       set({
         project: valid,

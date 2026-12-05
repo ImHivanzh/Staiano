@@ -17,7 +17,8 @@ import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { addRectangle } from "@/domain/project";
 
 beforeEach(() => {
-  useProjectStore.setState({ readOnly: false });
+  // `load` non spegne l'attesa di un ricalcolo rimasto acceso dal test prima.
+  useProjectStore.setState({ readOnly: false, busy: null });
   useProjectStore.getState().load(guidedProjectFixture());
 });
 
@@ -242,6 +243,64 @@ it("sceglie le stanze del percorso in pianta, senza togliere quella del plenum",
   // Cambiando piano la scelta in pianta si spegne.
   useProjectStore.getState().setFloor(useProjectStore.getState().activeFloorId);
   expect(useProjectStore.getState().routePickPlenumId).toBeNull();
+});
+
+it("posare un elemento non canalizzato non azzera i percorsi dei flessibili", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const frozen = (p.ducts ?? []).map((duct) => ({
+    ...duct,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: [{ x: 2.5, y: 2.5, elevationM: 2.4 }],
+  }));
+  expect(frozen.length).toBeGreaterThan(0);
+  // Un progetto salvato quando il corpo del plenum era meno profondo ha la
+  // posa arretrata di (nuovaDifferenza / 2). È lo stato reale di un file
+  // riaperto "così com'è": il plenum non è stato spostato dall'operatore, ma
+  // `syncAttachedPlenums` lo riallinea al primo comando.
+  const machinePlenum = p.plenums.find(
+    (pl) => pl.systemId && !p.airTerminals.some((t) => t.id === pl.attachmentId),
+  )!;
+  const stale = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machinePlenum.id
+        ? { ...pl, position: { x: pl.position.x, y: pl.position.y - 0.04 } }
+        : pl,
+    ),
+    ducts: frozen,
+  };
+  useProjectStore.getState().loadStored(stale);
+  useProjectStore.getState().commit((project) => ({
+    ...project,
+    projectSettings: { ...project.projectSettings },
+  }));
+  const after = useProjectStore.getState().project!;
+  expect(after.ducts?.map((duct) => duct.routing)).toEqual(
+    frozen.map(() => "manual"),
+  );
+});
+
+it("un canale già in attesa di percorso non riaccende il ricalcolo a ogni comando", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  // Canali nati automatici e ancora senza percorso: la condizione di partenza.
+  useProjectStore.getState().load(p);
+  expect(useProjectStore.getState().project!.ducts!.length).toBeGreaterThan(0);
+  useProjectStore.getState().commit((project) => ({
+    ...project,
+    radiators: [...project.radiators],
+  }));
+  expect(useProjectStore.getState().busy).toBeNull();
 });
 
 it("spostare la macchina riporta i tubi manuali al percorso automatico", () => {
