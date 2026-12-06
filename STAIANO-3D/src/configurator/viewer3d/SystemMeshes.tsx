@@ -801,7 +801,7 @@ export function SystemMeshes({
           const hollow = isHollowBeam(c);
           const panels = hollow
             ? beamCasingPanels(c, low, high)
-            : casingPanels(c);
+            : casingPanels(c, project.walls);
           // Elemento cavo a pannelli: l'interno resta libero.
           const name = hollow ? "Falsa trave" : "Finto pilastro";
           return (

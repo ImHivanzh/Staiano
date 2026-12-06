@@ -9,7 +9,6 @@ import { drywallGeometries } from "../geometry/drywall";
 import {
   beamCasingPanels,
   beamRecessedIds,
-  casingRecessedIds,
   casingPanelCenter,
   casingPanels,
   isBeam,
@@ -198,7 +197,7 @@ export function bodies(
       // Elemento cavo: soltanto i pannelli sono ostacolo, il centro resta libero.
       const panels = isHollowBeam(p)
         ? beamCasingPanels(p, low, high)
-        : casingPanels(p);
+        : casingPanels(p, project.walls);
       if (panels.length) {
         for (const panel of panels)
           add(
@@ -214,13 +213,13 @@ export function bodies(
             panel.highM ?? high,
             label,
           );
-        // Il flessibile può attraversare i pannelli solo se raggiunge un
-        // apparecchio nel vano della falsa trave o del falso pilastro.
-        const recessed = isHollowBeam(p)
-          ? beamRecessedIds(project, p)
-          : casingRecessedIds(project, p);
-        for (let index = before; index < result.length; index++)
-          result[index].recessedIds = recessed;
+        // Bocchette e plenum serviti dall'interno della falsa trave: il
+        // flessibile può attraversare i pannelli solo per raggiungerli.
+        if (isHollowBeam(p)) {
+          const recessed = beamRecessedIds(project, p);
+          for (let index = before; index < result.length; index++)
+            result[index].recessedIds = recessed;
+        }
       } else full();
     } else {
       full();

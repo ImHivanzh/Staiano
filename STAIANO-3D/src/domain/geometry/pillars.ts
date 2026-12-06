@@ -136,13 +136,61 @@ export type CasingPanel = {
   highM?: number;
 };
 
+/** Un contorno appoggiato a un muro usa il muro come schiena, senza seconda lastra. */
+function edgeHasBackingWall(
+  pillar: Pillar,
+  a: Point,
+  b: Point,
+  walls: Project["walls"],
+) {
+  const rotate = (point: Point): Point => ({
+    x:
+      pillar.position.x +
+      point.x * Math.cos(pillar.rotation) -
+      point.y * Math.sin(pillar.rotation),
+    y:
+      pillar.position.y +
+      point.x * Math.sin(pillar.rotation) +
+      point.y * Math.cos(pillar.rotation),
+  });
+  const start = rotate(a),
+    end = rotate(b),
+    edgeLength = distance(start, end);
+  if (edgeLength < 1e-6) return false;
+  return walls.some((wall) => {
+    if (wall.floorId !== pillar.floorId) return false;
+    const wallLength = distance(wall.start, wall.end);
+    if (wallLength < 1e-6) return false;
+    const alignment =
+      Math.abs(
+        (end.x - start.x) * (wall.end.x - wall.start.x) +
+          (end.y - start.y) * (wall.end.y - wall.start.y),
+      ) /
+      (edgeLength * wallLength);
+    if (alignment < 0.995) return false;
+    const projectedStart = projection(start, wall.start, wall.end),
+      projectedEnd = projection(end, wall.start, wall.end),
+      tolerance = wall.thickness / 2 + 0.02;
+    return (
+      distance(start, projectedStart) <= tolerance &&
+      distance(end, projectedEnd) <= tolerance &&
+      distance(projectedStart, projectedEnd) >=
+        Math.min(edgeLength, wallLength) * 0.8
+    );
+  });
+}
+
 /** Un pannello per lato del contorno, appoggiato dall'interno al filo esterno. */
-function outlinePanels(profile: Point[]): CasingPanel[] {
+function outlinePanels(
+  profile: Point[],
+  omitEdge: (a: Point, b: Point) => boolean = () => false,
+): CasingPanel[] {
   const t = DRYWALL_PANEL_M;
   // L'interno del giro sta a sinistra dei lati orari: il verso si legge dall'area.
   const inward = signedArea(profile) >= 0 ? 1 : -1;
   return profile.flatMap((a, index) => {
     const b = profile[(index + 1) % profile.length];
+    if (omitEdge(a, b)) return [];
     const dx = b.x - a.x,
       dy = b.y - a.y,
       length = Math.hypot(dx, dy);
@@ -162,12 +210,17 @@ function outlinePanels(profile: Point[]): CasingPanel[] {
 }
 
 /**
- * Pannelli del finto pilastro: quattro per il rettangolo (fronte e retro a
- * tutta larghezza, fianchi incastrati fra i due), uno per lato quando il
- * contorno è disegnato. L'interno resta vuoto, attraversabile dai flessibili.
+ * Pannelli del finto pilastro: un lato per ogni tratto del contorno, salvo
+ * quello appoggiato a un muro esistente. L'interno resta libero.
  */
-export function casingPanels(p: Pillar): CasingPanel[] {
-  if (p.profile?.length) return outlinePanels(p.profile);
+export function casingPanels(
+  p: Pillar,
+  walls: Project["walls"] = [],
+): CasingPanel[] {
+  if (p.profile?.length)
+    return outlinePanels(p.profile, (a, b) =>
+      edgeHasBackingWall(p, a, b, walls),
+    );
   const t = DRYWALL_PANEL_M;
   const widthM = p.widthMm / 1000,
     depthM = p.depthMm / 1000;
@@ -222,62 +275,38 @@ export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
  * dall'interno della trave: per la cava basta che stiano nel suo ingombro in
  * pianta e vicini al fondo aperto, non dentro lo spessore dei pannelli.
  */
-function panelledRecessedIds(
-  project: Project,
-  pillar: Pillar,
-  lowerClearanceM = 0,
-  wallMountedTerminals = false,
-): string[] {
-  const footprint = pillarFootprint(pillar);
-  const [low, high] = pillarSpanM(project, pillar);
-  const wallTolerance = (wallId: string | null) => {
-    if (!wallMountedTerminals || !wallId) return 0;
-    const wall = project.walls.find(
-      (item) => item.id === wallId && item.floorId === pillar.floorId,
-    );
-    return wall ? wall.thickness / 2 + 0.02 : 0;
-  };
+export function beamRecessedIds(project: Project, beam: Pillar): string[] {
+  if (!isBeam(beam)) return [];
+  const hollow = isHollowBeam(beam);
+  const footprint = pillarFootprint(beam);
+  const [low, high] = pillarSpanM(project, beam);
+  const floorM = hollow ? 0.5 : 0;
   const inside = (
     position: Point,
     z: number | null | undefined,
     floorId: string,
-    toleranceM = 0,
   ) =>
-    floorId === pillar.floorId &&
-    (pointInPolygon(position, footprint) ||
-      (toleranceM > 0 &&
-        footprint.some(
-          (a, index) =>
-            distance(
-              position,
-              projection(position, a, footprint[(index + 1) % footprint.length]),
-            ) <= toleranceM,
-        ))) &&
-    (z == null ||
-      (z >= low - lowerClearanceM - 1e-9 && z <= high + 1e-9));
+    floorId === beam.floorId &&
+    pointInPolygon(position, footprint) &&
+    (z == null || (z >= low - floorM - 1e-9 && z <= high + 1e-9));
   const roomHeight = (roomId: string) => {
     const room = project.rooms.find((r) => r.id === roomId);
     return room ? roomCeilingHeightM(room) : null;
   };
   const ids = new Set([
-    ...project.airTerminals.flatMap((terminal) =>
-      inside(
-        terminal.position,
-        terminal.elevationM ?? roomHeight(terminal.roomId),
-        terminal.floorId,
-        wallTolerance(terminal.wallId),
+    ...project.airTerminals
+      .filter((t) =>
+        inside(t.position, t.elevationM ?? roomHeight(t.roomId), t.floorId),
       )
-        ? [terminal.id]
-        : [],
-    ),
+      .map((t) => t.id),
     ...project.plenums
       .filter((pl) => inside(pl.position, pl.elevationM, pl.floorId))
       .map((pl) => pl.id),
   ]);
-  // Macchine e ogni altro apparecchio: il volume deve toccare l'elemento e il centro starci dentro.
+  // Macchine e ogni altro apparecchio: il volume deve toccare la trave e il centro starci dentro.
   for (const e of projectDeviceEnvelopes(project))
     if (
-      e.floorId === pillar.floorId &&
+      e.floorId === beam.floorId &&
       e.minZ < high &&
       e.maxZ > low &&
       pointInPolygon(
@@ -290,22 +319,6 @@ function panelledRecessedIds(
     )
       ids.add(e.deviceId);
   return [...ids];
-}
-
-/** Bocchette e plenum nel vuoto della falsa trave, raggiungibili dai flessibili. */
-export function beamRecessedIds(project: Project, beam: Pillar): string[] {
-  if (!isBeam(beam)) return [];
-  return panelledRecessedIds(
-    project,
-    beam,
-    isHollowBeam(beam) ? 0.5 : 0,
-  );
-}
-
-/** Bocchette nel falso pilastro, anche quando il punto cade sull'asse del muro. */
-export function casingRecessedIds(project: Project, casing: Pillar): string[] {
-  if (!isCasing(casing)) return [];
-  return panelledRecessedIds(project, casing, 0, true);
 }
 
 export const pillarFootprint = (p: Pillar) => {

@@ -462,15 +462,6 @@ function crossesBody(
   const bounds = new Box3().setFromPoints(samples).expandByScalar(radius);
   for (const body of volumes) {
     if (!bounds.intersectsBox(body.bounds)) continue;
-    // Un elemento cavo è attraversabile solo per raggiungere il dispositivo
-    // che si trova nel suo vano; gli altri percorsi urtano ancora i pannelli.
-    if (
-      "recessedIds" in body &&
-      body.recessedIds?.some(
-        (id) => startIds.includes(id) || endIds.includes(id),
-      )
-    )
-      continue;
     for (let i = 1; i < samples.length; i++) {
       let lo = lengths[i - 1],
         hi = lengths[i];
