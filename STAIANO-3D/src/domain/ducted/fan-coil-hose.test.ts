@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Project } from "@/schemas/project";
 import { addRectangle, createProject } from "@/domain/project";
 import { applyFanCoil } from "@/domain/fan-coils/apply";

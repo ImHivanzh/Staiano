@@ -1,4 +1,4 @@
-﻿import { expect, it } from "vitest";
+import { expect, it } from "vitest";
 import type { Project } from "@/schemas/project";
 import { guidedProjectFixture } from "../../../tests/guided-fixture";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";

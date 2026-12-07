@@ -1,4 +1,4 @@
-﻿import type { Duct, Plenum, Point, Project } from "@/schemas/project";
+import type { Duct, Plenum, Point, Project } from "@/schemas/project";
 import { Box3, Vector3 } from "three";
 import { newId } from "@/domain/project";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
@@ -99,7 +99,7 @@ const portMouthM = (port: MachinePlenumPort) =>
 /**
  * Abbina gli stacchi per posizione, non per indice: se i due corpi si guardano
  * "sinistra" e "destra" locali si scambiano e i tubi si incrocerebbero. Ordina
- * entrambi i lati trasversalmente alla direzione macchinaâ†’plenum e li accoppia
+ * entrambi i lati trasversalmente alla direzione macchina→plenum e li accoppia
  * per rango. Restituisce, per ogni stacco di partenza, l'indice d'arrivo.
  */
 export function uncrossedPairs(
@@ -139,7 +139,7 @@ export function uncrossedPairs(
   return pairs;
 }
 
-/** Prova ogni abbinamento: tubo = stacco â†’ tratto d'uscita â†’ arrivo in linea retta; vince il minimo di incroci, poi la lunghezza. */
+/** Prova ogni abbinamento: tubo = stacco → tratto d'uscita → arrivo in linea retta; vince il minimo di incroci, poi la lunghezza. */
 function fewestCrossings(
   starts: RoutePoint[],
   ends: RoutePoint[],
@@ -411,13 +411,26 @@ function rigidDuctVolumes(
   const cached = floors.get(cacheKey);
   if (cached) return cached;
   const volumes: Body[] = [];
+  // Un canale che si sta già calcolando più in alto nella catena non entra
+  // negli ostacoli: il risultato parziale non vale la pena di essere salvato.
+  let skipped = false;
   for (const duct of project.ducts ?? []) {
     if (duct.id === excludeDuctId || duct.kind !== "rigid") continue;
     const plenum = project.plenums.find((item) => item.id === duct.plenumId);
-    if (plenum?.floorId !== floorId || resolvingRigid.has(duct)) continue;
-    resolvingRigid.add(duct);
-    const points = ductRoute(project, duct);
-    resolvingRigid.delete(duct);
+    if (plenum?.floorId !== floorId) continue;
+    if (resolvingRigid.has(duct)) {
+      skipped = true;
+      continue;
+    }
+    let points: RoutePoint[];
+    try {
+      resolvingRigid.add(duct);
+      points = ductRoute(project, duct);
+    } finally {
+      // Un'eccezione non deve lasciare il canale marcato per sempre: verrebbe
+      // saltato da ogni calcolo successivo.
+      resolvingRigid.delete(duct);
+    }
     if (points.length < 2) continue;
     const widthM =
       duct.shape === "circle"
@@ -441,7 +454,9 @@ function rigidDuctVolumes(
       if (body) volumes.push(body);
     }
   }
-  floors.set(cacheKey, volumes);
+  // Con un canale saltato il risultato è incompleto: in cache resterebbe un
+  // elenco di ostacoli mancante per sempre.
+  if (!skipped) floors.set(cacheKey, volumes);
   return volumes;
 }
 
@@ -556,7 +571,7 @@ type HoseTrace = {
   points: Vector3[];
   radius: number;
   bounds: Box3;
-  /** Chiave della cella â†’ indici `j` dei tratti (tratto `j-1` â†’ `j`). */
+  /** Chiave della cella → indici `j` dei tratti (tratto `j-1` → `j`). */
   cells: Map<number, number[]>;
   /** AABB di ogni tratto (3 valori per tratto): scarta le coppie lontane senza calcolare la distanza. */
   low: Float64Array;
@@ -756,12 +771,8 @@ function straightLane(route: Point[], offset: number): Point[] | null {
 }
 
 /**
- * Prima il percorso che non scavalca i muri; se non ce n'è uno pulito, il vuoto sopra il
- * controsoffitto è unico fra le stanze e il tubo può passare sopra i muri divisori.
- */
-/**
  * Cappio sul collare di partenza: il tubo esce, si allontana e poi torna verso
- * il plenum. Ãˆ la «U» che non si può installare; una curva normale verso il
+ * il plenum. È la «U» che non si può installare; una curva normale verso il
  * percorso non torna indietro.
  */
 function loopsAtStart(points: RoutePoint[], start: RoutePoint) {
@@ -898,6 +909,7 @@ export function sameRoomRoutingPolygons(
 ): Point[][] | null {
   return routeRoomPolygons(project, floorId, [roomId]);
 }
+
 function flexibleConnectionRoute(
   project: Project,
   systemId: string,
@@ -2013,7 +2025,7 @@ function flexibleRouteTier(
         y: point.y,
         elevationM: inVoid(point.elevationM, point),
       }));
-      // La corsia (`lane`) sposta il tracciato in quota di lato: con lane â‰  0 il
+      // La corsia (`lane`) sposta il tracciato in quota di lato: con lane ≠ 0 il
       // percorso non parte né arriva più sulla bocca del collare, e chiudere
       // direttamente sulla bocca faceva entrare il tubo obliquo (collare che
       // sbuca da un lato, tubo «non collegato»). Il raccordo assiale si aggiunge
@@ -2390,7 +2402,31 @@ export function plenumLocalToPlan(
 const routeCache = new WeakMap<Project, Map<string, RoutePoint[]>>();
 
 function routeKey(duct: Duct) {
-  return `${duct.id}|${duct.kind}|${duct.diameterMm ?? ""}|${duct.routing}|${duct.flexibleProductId ?? ""}|${duct.branchId ?? ""}|${duct.waypoints.length}`;
+  // La cache è per identità dell'oggetto, ma i campi del canale cambiano sul
+  // posto (`syncAttachedPlenums` riscrive diametro e waypoint): la chiave deve
+  // coprire tutto ciò che cambia il percorso, waypoint compresi. Array
+  // serializzato: un `join` collide se un campo contiene il separatore.
+  // shortcut: hash a 32 bit dei waypoint, collisione ~1/2^32 per modifica;
+  // passare ai waypoint arrotondati in chiaro se un percorso stantio capita.
+  let waypointHash = 0;
+  for (const point of duct.waypoints)
+    for (const value of [point.x, point.y, point.elevationM])
+      waypointHash = (waypointHash * 31 + Math.round(value * 1e6)) | 0;
+  return JSON.stringify([
+    duct.id,
+    duct.kind,
+    duct.diameterMm,
+    duct.routing,
+    duct.flexibleProductId,
+    duct.branchId,
+    duct.terminalId,
+    duct.plenumId,
+    duct.systemId,
+    duct.decisionOrigin,
+    duct.locked,
+    duct.waypoints.length,
+    waypointHash,
+  ]);
 }
 
 /**
@@ -2421,11 +2457,6 @@ function branchPriority(project: Project, duct: Duct): number {
   return 0;
 }
 
-/**
- * Tubi flessibili salvati che sono ostacoli per quello indicato (o per una
- * proposta): prima i rami più difficili, così i lunghi non nascono già contro
- * un ramo corto tracciato per primo.
- */
 /** Ordine geometrico stabile: non dipende dagli id casuali di un progetto nuovo. */
 function branchKey(project: Project, duct: Duct): number[] {
   const terminal = duct.terminalId
@@ -2446,6 +2477,11 @@ function compareKeys(a: number[], b: number[]) {
   return 0;
 }
 
+/**
+ * Tubi flessibili salvati che sono ostacoli per quello indicato (o per una
+ * proposta): prima i rami più difficili, così i lunghi non nascono già contro
+ * un ramo corto tracciato per primo.
+ */
 function priorHoses(
   project: Project,
   floorId: string,
@@ -3469,7 +3505,7 @@ export function ductLength(
     );
 }
 
-/** Save an operator bend point, keeping the existing route shape when it was automatic. */
+/** Tratto più vicino a un punto richiesto: lì si inserisce la piega. */
 function nearestRouteSegment(nodes: RoutePoint[], target: Point | RoutePoint) {
   let segment = 0;
   let point: RoutePoint = nodes[0];
@@ -3544,7 +3580,10 @@ function longestRouteSegment(nodes: RoutePoint[]) {
   };
 }
 
-/** Add one bending point; a requested 2D/3D point snaps to the tube centreline. */
+/**
+ * Add one bending point; a requested 2D/3D point snaps to the tube centreline.
+ * Il percorso automatico resta la base: si piega la traccia esistente.
+ */
 export function addDuctWaypoint(
   project: Project,
   ductId: string,

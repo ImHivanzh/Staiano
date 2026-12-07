@@ -1,4 +1,4 @@
-﻿import { expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { addAdjacentRoom } from "@/domain/project";
 import { addGuidedTerminal, guidedProjectFixture } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "./graphic-installation";
@@ -8,7 +8,7 @@ import { addTerminalPlenum } from "./attached-plenums";
 import { createDuctFromEndpoints, ductRoute } from "./routes";
 import { ductScenePaths, findDuctCollisions } from "./collisions";
 
-it("attraversa il muro sopra il controsoffitto piÃ¹ alto senza collisioni", () => {
+it("attraversa il muro sopra il controsoffitto più alto senza collisioni", () => {
   let project = guidedProjectFixture();
   project.rooms[0].heightM = 3;
   project.rooms[0].ceilingHeightM = 2.4;
@@ -51,7 +51,7 @@ it("attraversa il muro sopra il controsoffitto piÃ¹ alto senza collisioni", ()
   ).toEqual([]);
 });
 
-it("scende nel vuoto della stanza con il controsoffitto un metro piÃ¹ basso", () => {
+it("scende nel vuoto della stanza con il controsoffitto un metro più basso", () => {
   let project = guidedProjectFixture();
   project.rooms[0].heightM = 3;
   project.rooms[0].ceilingHeightM = 2.4;
@@ -88,7 +88,7 @@ it("scende nel vuoto della stanza con il controsoffitto un metro piÃ¹ basso", 
   const duct = project.ducts!.at(-1)!;
   const route = ductRoute(project, duct);
   expect(route.length).toBeGreaterThan(2);
-  // L'asse resta sopra il pannello basso (raggio 97,5 mm) e scende solo lÃ¬.
+  // L'asse resta sopra il pannello basso (raggio 97,5 mm) e scende solo lì.
   expect(Math.min(...route.map((point) => point.elevationM))).toBeGreaterThan(
     1.7 + 0.09,
   );
