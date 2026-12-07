@@ -4,6 +4,7 @@ import {
   openProjectStaged,
 } from "@/services/project/format";
 import { ductsNeedingRoute, frozenDuct } from "@/domain/ducted/freeze-routes";
+import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { loadProjectCatalogs } from "@/services/project/catalogs";
 import {
@@ -55,11 +56,9 @@ async function readProjectFile(
 /** Senza worker: stesso esito, ma tutto sincrono (percorso solo per contesti senza Web Worker). */
 async function readInPlace(buffer: ArrayBuffer): Promise<Project> {
   const { project, migrated } = decodeProjectBufferWithVersion(buffer);
-  let opened = project;
-  if (migrated) {
-    await loadProjectCatalogs(project);
-    opened = await openProjectStaged(project);
-  }
+  const opened = migrated
+    ? await openProjectStaged(project)
+    : fitPlenumsToCasings(project);
   const ids = ductsNeedingRoute(opened);
   if (!ids.length) return opened;
   const ducts = [...(opened.ducts ?? [])];

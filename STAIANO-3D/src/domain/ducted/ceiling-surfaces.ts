@@ -3,8 +3,14 @@ import type { Point, Project } from "@/schemas/project";
 import { ceilingBandPolygon } from "../geometry/ceilings";
 import { ceilingShellPositions } from "../geometry/ceiling-shell";
 import { roomNetPolygon } from "../geometry/drywall";
-import { isHollowBeam, pillarFootprint } from "../geometry/pillars";
-import { pointInPolygon, signedArea } from "../geometry/primitives";
+import {
+  clipToConvex,
+  isCasing,
+  isHollowBeam,
+  pillarFootprint,
+  pillarSpanM,
+} from "../geometry/pillars";
+import { signedArea } from "../geometry/primitives";
 import { segmentDistance } from "./duct-bodies";
 
 export type CeilingSurface = {
@@ -22,10 +28,19 @@ export function ceilingSurfaces(
 ): CeilingSurface[] {
   const result: CeilingSurface[] = [];
   // La falsa trave cava è un blocco di cartongesso collegato al vuoto: il
-  // controsoffitto non la attraversa, così il flessibile entra e scende.
+  // controsoffitto non la attraversa, così il flessibile entra e scende. Lo
+  // stesso vale per un finto pilastro che arriva al controsoffitto: è il suo
+  // cavedio, e il pannello si interrompe sul suo ingombro.
   const openings = (project.pillars ?? [])
-    .filter((pillar) => pillar.floorId === floorId && isHollowBeam(pillar))
-    .map(pillarFootprint);
+    .filter(
+      (pillar) =>
+        pillar.floorId === floorId &&
+        (isHollowBeam(pillar) || isCasing(pillar)),
+    )
+    .map((pillar) => ({
+      footprint: pillarFootprint(pillar),
+      top: pillarSpanM(project, pillar)[1],
+    }));
   const add = (deviceId: string, label: string, positions: number[]) => {
     const triangles: CeilingSurface["triangles"] = [];
     for (let i = 0; i < positions.length; i += 9) {
@@ -47,24 +62,46 @@ export function ceilingSurfaces(
   };
   const flat = (polygon: Point[], height: number, withOpenings = false) => {
     const contour = polygon.map((p) => new Vector2(p.x, p.y));
-    // La falsa trave interrompe il controsoffitto: il suo ingombro è un foro.
-    // Solo i fori interamente dentro la stanza: quelli sul bordo non si chiudono.
+    // La falsa trave e il finto pilastro interrompono il controsoffitto: la
+    // pista passa dal loro vano. Il foro è l'intersezione con la stanza,
+    // rientrata di 2 mm: un contorno che tocca il bordo non si triangola.
+    // shortcut: il foro usa il ritaglio convesso; un profilo di pilastro
+    // concavo può lasciare il pannello sopra uno spigolo.
     const holes = withOpenings
       ? openings
-          .filter((hole) => hole.every((corner) => pointInPolygon(corner, polygon)))
-          .map((hole) => {
-            const points = hole.map((p) => new Vector2(p.x, p.y));
-            return signedArea(hole) * signedArea(polygon) > 0
-              ? points.reverse()
-              : points;
+          .filter((opening) => opening.top >= height - 1e-6)
+          .flatMap(({ footprint }) => {
+            const cut = clipToConvex(polygon, footprint);
+            if (cut.length < 3 || Math.abs(signedArea(cut)) < 1e-3) return [];
+            const center = {
+              x: cut.reduce((sum, p) => sum + p.x, 0) / cut.length,
+              y: cut.reduce((sum, p) => sum + p.y, 0) / cut.length,
+            };
+            const inset = cut.map((p) => {
+              const dx = center.x - p.x,
+                dy = center.y - p.y,
+                length = Math.hypot(dx, dy);
+              return length > 1e-9
+                ? {
+                    x: p.x + (dx / length) * 0.002,
+                    y: p.y + (dy / length) * 0.002,
+                  }
+                : p;
+            });
+            return [
+              signedArea(inset) * signedArea(polygon) > 0
+                ? inset.reverse()
+                : inset,
+            ];
           })
       : [];
-    return ShapeUtils.triangulateShape(contour, holes).flatMap((face) =>
+    const points = [...polygon, ...holes.flat()];
+    return ShapeUtils.triangulateShape(
+      contour,
+      holes.map((hole) => hole.map((p) => new Vector2(p.x, p.y))),
+    ).flatMap((face) =>
       face.flatMap((index) => {
-        const point =
-          index < polygon.length
-            ? polygon[index]
-            : holes.flatMap((hole) => hole)[index - polygon.length];
+        const point = points[index];
         return [point.x, height, point.y];
       }),
     );

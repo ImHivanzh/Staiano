@@ -6,7 +6,12 @@ import {
   type DuctScenePath,
 } from "./collisions";
 import type { Project } from "@/schemas/project";
-import { addTerminalPlenum, insertPlenum, syncAttachedPlenums, trapezoidalNeckForTerminal } from "./attached-plenums";
+import {
+  addTerminalPlenum,
+  insertPlenum,
+  syncAttachedPlenums,
+  trapezoidalNeckForTerminal,
+} from "./attached-plenums";
 import { validateProject } from "../validation";
 import { placeMachineOnPlan } from "./graphic-installation";
 import {
@@ -98,18 +103,51 @@ it("permette a un flessibile di passare sopra un altro tubo", () => {
   const across = hose(p, "across", [point(1, 2, 2.5), point(9, 2, 2.5)]);
   // Stesso incrocio in pianta ma a 25 cm più in alto: i due assi non si
   // compenetrano (somma dei raggi 20 cm) e la collisione non esiste.
-  const above = hose(p, "above", [
-    point(5, 0.5, 2.75),
-    point(5, 3.5, 2.75),
-  ]);
+  const above = hose(p, "above", [point(5, 0.5, 2.75), point(5, 3.5, 2.75)]);
   expect(findDuctCollisions(p, [across, above]).size).toBe(0);
   const sameLevel = {
     ...above,
     points: above.points.map((item) => ({ ...item, elevationM: 2.5 })),
   };
-  expect(
-    findDuctCollisions(p, [across, sameLevel]).size,
-  ).toBeGreaterThan(0);
+  expect(findDuctCollisions(p, [across, sameLevel]).size).toBeGreaterThan(0);
+});
+
+it("il cavedio del finto pilastro apre il controsoffitto fino alla sua impronta", () => {
+  const lower = fixture();
+  lower.rooms[0].ceilingHeightM = 2.7;
+  lower.pillars = [
+    {
+      id: "casing",
+      floorId: lower.floors[0].id,
+      kind: "drywall",
+      position: { x: 6, y: 5 },
+      rotation: 0,
+      widthMm: 600,
+      depthMm: 500,
+      heightMm: 2700,
+      locked: false,
+    },
+  ];
+  const camera = (p: Project) =>
+    ceilingSurfaces(p, p.floors[0].id).find(
+      (surface) => surface.deviceId === `ceiling:${p.rooms[0].id}`,
+    )!;
+  // Il pannello non c'è più dentro il pilastro: il tubo può scendere dal vuoto.
+  const through = new Vector3(6, 2.7, 5);
+  const covers = (surface: ReturnType<typeof camera>, point: Vector3) =>
+    surface.triangles.some((facet) => facet.triangle.containsPoint(point));
+  expect(covers(camera(lower), through)).toBe(false);
+  const inside = hose(lower, "inside", [point(6, 5, 3), point(6, 5, 1)]);
+  expect(findDuctCollisions(lower, [inside]).size).toBe(0);
+  // Pilastro che non arriva al controsoffitto: il pannello resta continuo.
+  const short = {
+    ...lower,
+    pillars: lower.pillars.map((pillar) => ({ ...pillar, heightMm: 2000 })),
+  };
+  expect(covers(camera(short), through)).toBe(true);
+  expect(findDuctCollisions(short, [inside]).get(inside.id)?.withIds).toContain(
+    `ceiling:${short.rooms[0].id}`,
+  );
 });
 
 it("il flessibile attraversa il vuoto del finto pilastro ma non i suoi pannelli", () => {
@@ -157,7 +195,9 @@ it("il flessibile attraversa il cavo della falsa trave ma non i suoi pannelli", 
   expect(findDuctCollisions(p, [along]).size).toBe(0);
   // Un fianco sì: il flessibile attraversa il pannello laterale.
   const side = hose(p, "side", [point(6, 4.5, 2.45), point(6, 5.5, 2.45)]);
-  expect(findDuctCollisions(p, [side]).get(side.id)?.withIds).toContain("hollow");
+  expect(findDuctCollisions(p, [side]).get(side.id)?.withIds).toContain(
+    "hollow",
+  );
   // Il fondo è aperto: da sotto si passa, senza toccare la trave.
   const below = hose(p, "below", [point(5.6, 5, 2.2), point(6.4, 5, 2.35)]);
   expect(findDuctCollisions(p, [below]).size).toBe(0);
@@ -194,11 +234,7 @@ it("keeps an unobstructed hose clear and checks its full radius against a thin r
 
 it("still checks obstacles along a flexible route whose bend radius is invalid", () => {
   const p = fixture(),
-    path = hose(p, "tight-hose", [
-      point(1, 2),
-      point(1.1, 2),
-      point(1.1, 2.1),
-    ]);
+    path = hose(p, "tight-hose", [point(1, 2), point(1.1, 2), point(1.1, 2.1)]);
   p.pillars = [
     {
       id: "pillar",
@@ -412,10 +448,10 @@ it("reports a pillar that cannot clear the new insulated hose envelope", () => {
   const paths = ductScenePaths(p);
   expect(paths).toHaveLength(1);
   // The former bare hose fitted; 25 mm insulation now makes this exact collar approach too tight.
-  expect(paths[0].radiusM).toBeCloseTo(paths[0].diameterMm / 2000 + .025);
-  expect(
-    [...findDuctCollisions(p, paths).values()][0]?.withIds,
-  ).toContain("obstacle");
+  expect(paths[0].radiusM).toBeCloseTo(paths[0].diameterMm / 2000 + 0.025);
+  expect([...findDuctCollisions(p, paths).values()][0]?.withIds).toContain(
+    "obstacle",
+  );
 });
 
 it("keeps the ceiling terminal plenum in the void above a suspended ceiling", () => {
@@ -679,10 +715,15 @@ it("automatically chooses a clear bend around an obstacle without moving collars
   const terminal = p.airTerminals[0];
   p.plenums = p.plenums.map((pl) => {
     const gap = (terminal.heightMm + pl.depthMm) / 2000;
-    return { ...pl, status: "manual" as const, position: {
-      x: terminal.position.x + Math.sin(terminal.rotation) * gap,
-      y: terminal.position.y - Math.cos(terminal.rotation) * gap,
-    }, elevationM: p.rooms[0].heightM - pl.heightMm / 2000 };
+    return {
+      ...pl,
+      status: "manual" as const,
+      position: {
+        x: terminal.position.x + Math.sin(terminal.rotation) * gap,
+        y: terminal.position.y - Math.cos(terminal.rotation) * gap,
+      },
+      elevationM: p.rooms[0].heightM - pl.heightMm / 2000,
+    };
   });
   p = placeSupplyPlenum(p, p.hvacSystems[0].id);
   const duct = p.ducts!.find((d) => d.terminalId)!,
@@ -793,8 +834,16 @@ it("lascia schiacciare il flessibile di 1,5 cm contro la parete della propria bo
     end = mid(cavity.front.end, cavity.back.end);
   const hitAt = (shift: number, ownWall: boolean) => {
     const path = hose(p, "hose", [
-      point(start.x + cavity.normal.x * shift + (end.x - start.x) * 0.2, start.y + cavity.normal.y * shift + (end.y - start.y) * 0.2, 1.2),
-      point(start.x + cavity.normal.x * shift + (end.x - start.x) * 0.8, start.y + cavity.normal.y * shift + (end.y - start.y) * 0.8, 1.2),
+      point(
+        start.x + cavity.normal.x * shift + (end.x - start.x) * 0.2,
+        start.y + cavity.normal.y * shift + (end.y - start.y) * 0.2,
+        1.2,
+      ),
+      point(
+        start.x + cavity.normal.x * shift + (end.x - start.x) * 0.8,
+        start.y + cavity.normal.y * shift + (end.y - start.y) * 0.8,
+        1.2,
+      ),
     ]);
     path.radiusM = 0.05;
     path.diameterMm = 100;

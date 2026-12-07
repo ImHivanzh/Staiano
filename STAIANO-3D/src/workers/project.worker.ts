@@ -6,6 +6,7 @@ import {
   type ProjectOpenPhase,
 } from "@/services/project/format";
 import { frozenDuct, ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
+import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
 import { validateProject, type Check } from "@/domain/validation";
 export type ProjectWorkerPhase = "lettura" | ProjectOpenPhase | "percorsi";
 /** Apertura del file, calcolo dei percorsi indicati, oppure controlli del progetto. */
@@ -50,7 +51,9 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         ? await openProjectStaged(project, (phase: ProjectOpenPhase) =>
             self.postMessage({ phase }),
           )
-        : project;
+        : // File di schema corrente: niente ricomputa, ma il plenum in cavedio
+          // va riallineato alla posa del cavedio (file salvati prima).
+          fitPlenumsToCasings(project);
       // File vecchio (canali senza percorso): si congela QUI, fuori dal thread
       // della pagina, così il primo disegno non ricalcola nulla.
       const ids = ductsNeedingRoute(opened);

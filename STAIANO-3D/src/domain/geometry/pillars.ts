@@ -321,6 +321,22 @@ export function beamRecessedIds(project: Project, beam: Pillar): string[] {
   return [...ids];
 }
 
+/** Finto pilastro che contiene il punto (e la quota): il suo vano è un cavedio. */
+export function casingAt(
+  project: Project,
+  floorId: string,
+  point: Point,
+  elevationM?: number | null,
+): Pillar | undefined {
+  return (project.pillars ?? []).find((pillar) => {
+    if (pillar.floorId !== floorId || !isCasing(pillar)) return false;
+    if (!pointInPolygon(point, pillarFootprint(pillar))) return false;
+    if (elevationM == null) return true;
+    const [low, high] = pillarSpanM(project, pillar);
+    return elevationM >= low - 1e-9 && elevationM <= high + 1e-9;
+  });
+}
+
 export const pillarFootprint = (p: Pillar) => {
   if (!p.profile?.length)
     return footprintCorners(

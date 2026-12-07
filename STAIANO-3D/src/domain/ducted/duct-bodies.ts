@@ -443,6 +443,14 @@ export function routeSegmentBody(
 /** Il flessibile è morbido: contro la parete della bocchetta può schiacciarsi di questo tanto (pannello in cartongesso da 12,5 mm). */
 export const SOFT_HOSE_CONTACT_M = 0.015;
 
+/**
+ * Zona di raccordo al collare: lì il pannello (o il controsoffitto) è forato per
+ * far passare il tubo e la curva che entra nel plenum. Il collare è 60 mm, il
+ * tubo esce dritto per un lead di 100-400 mm: il controsoffitto tagliato intorno
+ * al plenum va ignorato per tutto il raccordo, ma non oltre.
+ */
+export const HOSE_COLLAR_CONTACT_M = 0.25;
+
 /** Exact segment-to-box distance: minimise each quadratic interval between face crossings. */
 export function segmentBodyDistance(a: Vector3, b: Vector3, body: Body) {
   const { half, axes, center } = body;

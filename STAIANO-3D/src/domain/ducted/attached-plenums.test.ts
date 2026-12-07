@@ -29,6 +29,7 @@ import {
   placeSupplyPlenum,
   missingMachinePlenums,
 } from "./placement";
+import { plenumFitsCasing, fitPlenumsToCasings } from "./attached-plenums";
 import { validateProject } from "../validation";
 import { movePlacedDevice } from "../geometry/move-device";
 import { rotateDevice90, rotatePlenum180 } from "../geometry/rotate-device";
@@ -43,7 +44,10 @@ import { removeSelection } from "../geometry/selection";
 import { recordOperatorChanges } from "../project-commands";
 import { checkLockedObjects } from "../project-commands";
 import { connectionSelection } from "@/configurator/viewer3d/connection-selection";
-import { calculateEcoclimaBom, terminalPlenumConnections } from "../air-terminals/commercial-bom";
+import {
+  calculateEcoclimaBom,
+  terminalPlenumConnections,
+} from "../air-terminals/commercial-bom";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
@@ -131,9 +135,7 @@ it("applica una bocchetta direttamente al plenum macchina, senza flessibile", ()
   const synced = syncAttachedPlenums(moved, p);
   expect(projectSchema.safeParse(synced).success).toBe(true);
   const movedPlenum = synced.plenums.find((pl) => pl.id === plenum.id)!;
-  const movedTerminal = synced.airTerminals.find(
-    (t) => t.id === terminal.id,
-  )!;
+  const movedTerminal = synced.airTerminals.find((t) => t.id === terminal.id)!;
   expect(movedPlenum.position.x).toBeCloseTo(attached.position.x + 1, 5);
   expect(movedPlenum.position.y).toBeCloseTo(attached.position.y + 0.5, 5);
   expect(movedTerminal.position.x).toBeCloseTo(movedPlenum.position.x, 5);
@@ -1106,7 +1108,10 @@ it("a soffitto con vuoto insufficiente il plenum resta sopra la bocchetta, non d
     plenums: p.plenums.map((item) => ({
       ...item,
       status: "manual" as const,
-      position: { x: terminal.position.x, y: terminal.position.y - sidewaysGap },
+      position: {
+        x: terminal.position.x,
+        y: terminal.position.y - sidewaysGap,
+      },
     })),
   };
   const healed = syncAttachedPlenums(sideways, sideways);
@@ -1175,9 +1180,9 @@ it("il plenum della macchina resta a filo della bocca con la profondità del cor
 
 it("EDLS ammette solo lo stacco laterale: l'upper salvato ricade sul lato lungo", () => {
   const p = ceilingTerminalFixture(1200);
-  expect(terminalPlenumConnections("EDLS").map((item) => item.position)).toEqual(
-    ["lateral"],
-  );
+  expect(
+    terminalPlenumConnections("EDLS").map((item) => item.position),
+  ).toEqual(["lateral"]);
   const stored = {
     ...p.plenums[0],
     status: "manual" as const,
@@ -1196,13 +1201,11 @@ it("EDLS ammette solo lo stacco laterale: l'upper salvato ricade sul lato lungo"
       dy = port.y - stored.position.y;
     const localY =
       -dx * Math.sin(stored.rotation) + dy * Math.cos(stored.rotation);
-    expect(localY).toBeCloseTo(
-      -halfDepth - ATTACHED_PLENUM_COLLAR_LENGTH_M,
-      9,
-    );
+    expect(localY).toBeCloseTo(-halfDepth - ATTACHED_PLENUM_COLLAR_LENGTH_M, 9);
     return dx * Math.cos(stored.rotation) + dy * Math.sin(stored.rotation);
   });
-  for (const x of localX) expect(Math.abs(x)).toBeLessThan(stored.widthMm / 2000);
+  for (const x of localX)
+    expect(Math.abs(x)).toBeLessThan(stored.widthMm / 2000);
   // Due stacchi distinti lungo la lunghezza (a un quarto e tre quarti).
   expect(localX[1] - localX[0]).toBeCloseTo(stored.widthMm / 2000, 9);
 });
@@ -1347,4 +1350,83 @@ it("lo specchio a 180° mette gli stacchi sulla faccia lunga opposta, stessa lin
     expect(local(after[index]).along).toBeCloseTo(local(port).along, 9);
     expect(after[index].elevationM).toBeCloseTo(port.elevationM, 9);
   });
+});
+
+it("dentro un finto pilastro il plenum si allunga nel cavedio", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000, "EDLH", "wall");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  p = syncAttachedPlenums(p);
+  const center = p.rooms[0].centroid;
+  // Cavedio 1000x500 centrato in stanza; il plenum (200 profondo) sta a filo
+  // della faccia frontale, la bocchetta sul filo esterno.
+  const casing = {
+    id: "casing",
+    floorId: p.floors[0].id,
+    kind: "drywall" as const,
+    position: { ...center },
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+    locked: false,
+  };
+  const plenum = {
+    ...p.plenums[0],
+    status: "manual" as const,
+    position: { x: center.x, y: center.y + 0.15 },
+    rotation: 0,
+    depthMm: 200,
+    heightMm: 200,
+    portDiameterMm: 198,
+    elevationM: 0.2,
+  };
+  const terminal = {
+    ...p.airTerminals[0],
+    position: { x: center.x, y: center.y + 0.25 },
+    rotation: 0,
+    elevationM: 0.2,
+  };
+  const project = {
+    ...p,
+    plenums: [plenum],
+    airTerminals: [terminal],
+    pillars: [casing],
+    walls: [],
+  };
+  const fitted = plenumFitsCasing(project, plenum);
+  // Il tubo da 160 (ingombro ~200) non stava tra il centro del corpo e il
+  // pannello: il corpo si allunga e il suo centro arretra.
+  expect(fitted.depthMm).toBeGreaterThanOrEqual(250);
+  expect(fitted.depthMm).toBeLessThanOrEqual(400);
+  expect(fitted.catalogueBody).toBe(false);
+  expect(fitted.position.y).toBeLessThan(plenum.position.y);
+  // La faccia frontale resta quella scelta (a filo della bocchetta).
+  expect(fitted.position.y + fitted.depthMm / 2000).toBeCloseTo(
+    plenum.position.y + plenum.depthMm / 2000,
+    9,
+  );
+  // Fuori dal cavedio il corpo resta com'è.
+  expect(plenumFitsCasing({ ...project, pillars: [] }, plenum)).toBe(plenum);
+  // Il percorso congelato valeva per la posa vecchia: torna da calcolare.
+  const frozen = {
+    id: "duct",
+    systemId: "system",
+    plenumId: plenum.id,
+    terminalId: terminal.id,
+    branchId: `${plenum.id}:0`,
+    kind: "flexible" as const,
+    shape: "circle" as const,
+    diameterMm: 198,
+    widthMm: null,
+    heightMm: null,
+    routing: "manual" as const,
+    waypoints: [{ x: 1, y: 1, elevationM: 2.4 }],
+    decisionOrigin: "calculated" as const,
+    locked: false,
+  };
+  const reopened = fitPlenumsToCasings({ ...project, ducts: [frozen] });
+  expect(reopened.ducts?.[0].routing).toBe("orthogonal");
+  expect(reopened.ducts?.[0].waypoints).toEqual([]);
 });

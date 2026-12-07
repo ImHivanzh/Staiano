@@ -1,16 +1,23 @@
 import { Box3, Quaternion, Vector3 } from "three";
 import type { Duct, Project } from "@/schemas/project";
-import { airConnectionRoutes, ductRoute, reviewDuctRoutes, type RoutePoint } from "./routes";
+import {
+  airConnectionRoutes,
+  ductRoute,
+  reviewDuctRoutes,
+  type RoutePoint,
+} from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
 import {
   bodies,
   segmentBodyDistance,
   segmentDistance,
   SOFT_HOSE_CONTACT_M,
+  HOSE_COLLAR_CONTACT_M,
 } from "./duct-bodies";
 import { machinePlenum } from "./placement";
 import { terminalPlenum } from "./attached-plenums";
 import { pointInPolygon } from "../geometry/primitives";
+import { casingAt } from "../geometry/pillars";
 import { roofHeightAt } from "../geometry/ceilings";
 import {
   ceilingSurfaces,
@@ -365,8 +372,8 @@ export function findDuctCollisions(
           hi = lengths[i];
         // Ignora soltanto il contatto del collare, mai il resto del corpo collegato.
         // Anche il controsoffitto: il collare poggia sulla sua quota, il tubo si stacca subito dopo.
-        if (atStart) lo = Math.max(lo, radius + 0.065);
-        if (atEnd) hi = Math.min(hi, total - radius - 0.065);
+        if (atStart) lo = Math.max(lo, radius + HOSE_COLLAR_CONTACT_M);
+        if (atEnd) hi = Math.min(hi, total - radius - HOSE_COLLAR_CONTACT_M);
         if (hi <= lo) continue;
         const span = lengths[i] - lengths[i - 1];
         a.copy(points[i - 1]).lerp(
@@ -416,8 +423,7 @@ export function findDuctCollisions(
         continue;
       // I flessibili sono morbidi: si toccano e si schiacciano di 5 mm. Oltre,
       // le due superfici si compenetrano e il percorso è in collisione.
-      const radius =
-        first.path.radiusM + second.path.radiusM - 0.005 - 1e-5;
+      const radius = first.path.radiusM + second.path.radiusM - 0.005 - 1e-5;
       let intersects = false;
       for (let i = 1; i < first.points.length && !intersects; i++)
         for (let j = 1; j < second.points.length; j++) {
@@ -450,7 +456,7 @@ export function findDuctCollisions(
     const names = [
       ...new Set(value.withIds.map((id) => (labels.get(id) ?? id).trim())),
     ];
-    // Tubo che tocca il controsoffitto: il percorso da solo non lo risolve, serve alzare l'asse.
+    // Tubo che tocca il controsoffitto: il percorso da solo non lo risolve.
     const path = pathByEntity.get(value.entityId);
     const hitIds = new Set(value.withIds);
     const room = project.rooms.find((r) => hitIds.has(`ceiling:${r.id}`));
@@ -458,12 +464,32 @@ export function findDuctCollisions(
       path && room && room.ceilingHeightM !== null
         ? value.point.elevationM - path.radiusM - room.ceilingHeightM
         : 0;
+    const terminal = path?.terminalId
+      ? project.airTerminals.find((t) => t.id === path.terminalId)
+      : undefined;
+    const plenum = path
+      ? path.duct?.plenumId
+        ? project.plenums.find((p) => p.id === path.duct!.plenumId)
+        : terminal
+          ? terminalPlenum(project, terminal)
+          : null
+      : null;
+    // Nel cavedio di un finto pilastro il plenum non si alza: si allunga.
+    const inCasing =
+      !!plenum &&
+      !!casingAt(project, plenum.floorId, plenum.position, plenum.elevationM);
     // Il deficit in millimetri: con due decimali «2.82 m, serve 2.82 m» sembra
     // un falso positivo e nasconde i pochi millimetri da recuperare.
     const deficit = Math.max(1, Math.round(-clearance * 1000));
     const hint =
       path && room && room.ceilingHeightM !== null && clearance < 0
-        ? `Il flessibile (ingombro ${Math.round(path.radiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(3)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(3)} m: mancano ${deficit} mm (asse minimo ${(room.ceilingHeightM + path.radiusM).toFixed(3)} m). Alza il plenum o scegli un tubo più piccolo.`
+        ? `Il flessibile (ingombro ${Math.round(path.radiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(3)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(3)} m: mancano ${deficit} mm (asse minimo ${(room.ceilingHeightM + path.radiusM).toFixed(3)} m). ${
+            inCasing
+              ? "Il tubo esce dal cavedio del finto pilastro: allunga il plenum nel cavedio o scegli un tubo più piccolo."
+              : terminal?.mounting === "wall"
+                ? "Scegli un tubo più piccolo o sposta il plenum."
+                : "Alza il plenum o scegli un tubo più piccolo."
+          }`
         : "Sposta il percorso.";
     value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
   }

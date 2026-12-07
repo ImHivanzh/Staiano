@@ -7,6 +7,7 @@ import {
   routeSegmentBody,
   segmentBodyDistance,
   SOFT_HOSE_CONTACT_M,
+  HOSE_COLLAR_CONTACT_M,
   type Body,
 } from "./duct-bodies";
 import {
@@ -30,6 +31,7 @@ import { wallCavityGeometry, wallCavityPolygons } from "./wall-cavity";
 import { layeredPath } from "../geometry/grid-router";
 import { roofHeightAt } from "../geometry/ceilings";
 import { footprintCorners } from "@/domain/geometry/footprint";
+import { casingAt } from "@/domain/geometry/pillars";
 import {
   pointInPolygon,
   lineIntersection,
@@ -469,7 +471,7 @@ function crossesBody(
         startIds.includes(body.deviceId) ||
         body.deviceId.startsWith("ceiling:")
       )
-        lo = Math.max(lo, radius + 0.065);
+        lo = Math.max(lo, radius + HOSE_COLLAR_CONTACT_M);
       if (
         endIds.includes(body.deviceId) ||
         body.deviceId.startsWith("ceiling:")
@@ -1379,6 +1381,21 @@ function flexibleRouteTier(
       restLevel === null
         ? []
         : [0, 0.025, 0.05, 0.08].map((extra) => `rest:${restLevel + extra}`);
+    // Plenum dentro un finto pilastro: il flessibile scende nel cavedio, ma la
+    // curva prima di scendere sfiora il bordo del controsoffitto e il filo del
+    // pannello frontale. Il tratto orizzontale va alzato finché la curva non
+    // resta sopra il pannello.
+    const casingLevel =
+      !cavity &&
+      terminal.mounting === "wall" &&
+      terminalRoom?.ceilingHeightM != null &&
+      casingAt(project, terminal.floorId, target.position, target.elevationM)
+        ? terminalRoom.ceilingHeightM + hoseRadius + 0.005
+        : null;
+    const casingProfiles =
+      casingLevel === null
+        ? []
+        : [0.17, 0.21].map((extra) => `climb:${casingLevel + extra}`);
     // Bocchetta a parete su muro pieno: il tubo resta nel vuoto fino a sopra il
     // collare e scende in verticale. La discesa dolce del flessibile non serve,
     // e con un salto alto le due corse parallele si toccherebbero.
@@ -1397,6 +1414,7 @@ function flexibleRouteTier(
     const profiles: string[] = descends
       ? [
           ...restProfiles,
+          ...casingProfiles,
           ...(wallDrop ? [`rest:${from.elevationM}`] : ["late"]),
           "linear",
         ]
@@ -1840,23 +1858,44 @@ function flexibleRouteTier(
                     ? to.elevationM >= from.elevationM
                       ? lateAscent(shaped)
                       : lateDescent(shaped)
-                    : profile.startsWith("rest:")
-                      ? shaped.map((point) => ({
-                          ...point,
-                          elevationM: inVoidAbove(
-                            Math.max(Number(profile.slice(5)), from.elevationM),
-                            point,
-                          ),
-                        }))
-                      : shaped.map((point, i) => ({
-                          ...point,
-                          elevationM: inVoid(
-                            from.elevationM +
-                              ((to.elevationM - from.elevationM) * i) /
-                                Math.max(1, shaped.length - 1),
-                            point,
-                          ),
-                        }))),
+                    : profile.startsWith("climb:")
+                      ? // Salita dolce dal vuoto, completata prima del collare: la
+                        // curva che scende nel cavedio deve arrivare in piano.
+                        shaped.map((point, i) => {
+                          const level = Number(profile.slice(6));
+                          const ramp = Math.min(
+                            1,
+                            i / Math.max(1, (shaped.length - 1) * 0.6),
+                          );
+                          return {
+                            ...point,
+                            elevationM: inVoidAbove(
+                              from.elevationM +
+                                (level - from.elevationM) * ramp,
+                              point,
+                            ),
+                          };
+                        })
+                      : profile.startsWith("rest:")
+                        ? shaped.map((point) => ({
+                            ...point,
+                            elevationM: inVoidAbove(
+                              Math.max(
+                                Number(profile.slice(5)),
+                                from.elevationM,
+                              ),
+                              point,
+                            ),
+                          }))
+                        : shaped.map((point, i) => ({
+                            ...point,
+                            elevationM: inVoid(
+                              from.elevationM +
+                                ((to.elevationM - from.elevationM) * i) /
+                                  Math.max(1, shaped.length - 1),
+                              point,
+                            ),
+                          }))),
               ...straightOut(leadInVoid(to, targetSide), end, targetOffset),
               leadInVoid(to, targetSide),
               end,
@@ -2768,7 +2807,8 @@ export function reviewDuctRoutes(project: Project) {
     .filter((duct) => duct.routing !== "manual")
     .filter(
       (duct) =>
-        routeLooksWrong(ductRoute(project, duct)) || ductPathHits(project, duct),
+        routeLooksWrong(ductRoute(project, duct)) ||
+        ductPathHits(project, duct),
     );
   if (!queue.length) return;
   const initial = queue.length;
