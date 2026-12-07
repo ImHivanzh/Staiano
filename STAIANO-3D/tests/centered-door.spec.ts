@@ -91,4 +91,18 @@ test("one click adds a centered door, supports undo and persists in 2D and 3D", 
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
   await page.reload();
   await expect(page.getByTestId("opening-2d")).toHaveCount(1);
+  // Il tasto ruota cambia cerniera e verso: la porta gira senza spostare il foro.
+  await page.mouse.click(midpoint.x, midpoint.y);
+  await openDisclosure(page.locator(".proprieta"), "Porte e finestre");
+  const leaf = page.getByTestId("opening-2d").locator("g").first();
+  await expect(leaf).toHaveAttribute("transform", /scale\(1 1\)/);
+  await page
+    .getByRole("button", { name: /^Ruota apertura/ })
+    .click();
+  await expect(leaf).toHaveAttribute("transform", /scale\(1 -1\)/);
+  await page
+    .getByRole("button", { name: /^Ruota apertura/ })
+    .click();
+  await expect(leaf).toHaveAttribute("transform", /scale\(-1 -1\)/);
+  await page.screenshot({ path: "tmp/preview/door-rotate.png" });
 });

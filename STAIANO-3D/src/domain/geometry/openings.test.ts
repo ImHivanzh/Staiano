@@ -3,7 +3,7 @@ import { addRectangle, createProject } from "@/domain/project";
 import { projectSchema } from "@/schemas/project";
 import { decodeProject, encodeProject } from "@/services/project/format";
 import { validateProject } from "@/domain/validation";
-import { saveOpening } from "./openings";
+import { saveOpening, nextDoorOrientation } from "./openings";
 
 const fixture = () => {
   const p = createProject();
@@ -60,6 +60,43 @@ describe("measured openings and legacy elevations", () => {
       swing: "left",
     });
     expect(window.openings[0].hinge).toBeUndefined();
+  });
+  it("ruota la porta nelle quattro posizioni lasciando il foro dov'è", () => {
+    const positions = [nextDoorOrientation()];
+    for (let step = 0; step < 3; step++) {
+      const last = positions.at(-1)!;
+      positions.push(nextDoorOrientation(last.hinge, last.swing));
+    }
+    expect(positions).toEqual([
+      { hinge: "start", swing: "left" },
+      { hinge: "end", swing: "left" },
+      { hinge: "end", swing: "right" },
+      { hinge: "start", swing: "right" },
+    ]);
+    const last = positions.at(-1)!;
+    expect(nextDoorOrientation(last.hinge, last.swing)).toEqual(positions[0]);
+    const p = fixture();
+    const door = saveOpening(p, p.walls[0].id, {
+      type: "door",
+      offsetM: 1,
+      widthM: 0.9,
+      heightM: 2.1,
+      sillHeightM: 0,
+      hinge: "start",
+      swing: "right",
+    });
+    const rotated = saveOpening(
+      door,
+      p.walls[0].id,
+      { ...door.openings[0], ...nextDoorOrientation("start", "right") },
+      door.openings[0].id,
+    );
+    expect(rotated.openings[0]).toMatchObject({
+      offsetM: 1,
+      widthM: 0.9,
+      hinge: "start",
+      swing: "left",
+    });
   });
   it("rejects overheight, overlength, overlap and an unspecified new window elevation", () => {
     const p = fixture(),

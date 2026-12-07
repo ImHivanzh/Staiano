@@ -84,6 +84,11 @@ export function FanCoilPanel({
   const [moreFamilies, setMoreFamilies] = useState(false);
   const [family, setFamily] = useState(existingProduct?.family ?? "");
   const [productId, setProductId] = useState(existingDevice?.productId ?? "");
+  // Macchina posata come provvisoria: resta NON VALIDA finché l'operatore non
+  // sceglie la taglia. Nessun salvataggio silenzioso della più piccola.
+  const [sizeConfirmed, setSizeConfirmed] = useState(
+    !existingDevice?.sizePending,
+  );
   const [mounting, setMounting] = useState<"wall" | "ceiling">(
     existingDevice?.mounting ?? "wall",
   );
@@ -134,6 +139,9 @@ export function FanCoilPanel({
     .filter((r) => servedRoomIds.includes(r.id))
     .reduce((total, r) => total + r.designLoadW, 0);
   const sizeLocked = isDuctedFanCoil({ family }) && !servedRoomIds.length;
+  // Dopo il collegamento la taglia provvisoria non vale più: serve una scelta.
+  const pendingChoice =
+    !!existingDevice?.sizePending && !sizeLocked && !sizeConfirmed;
   const product = sizeLocked
     ? // Modello provvisorio (il più piccolo) solo per posare l'ingombro.
       familyProducts
@@ -267,6 +275,7 @@ export function FanCoilPanel({
     setMoreFamilies(false);
     setFamily("");
     setProductId("");
+    setSizeConfirmed(false);
     setControllerId("");
     setPanelType(null);
     setCoverType(null);
@@ -276,6 +285,7 @@ export function FanCoilPanel({
     setMoreFamilies(false);
     setFamily("");
     setProductId("");
+    setSizeConfirmed(false);
     setControllerId("");
     setPanelType(null);
     setCoverType(null);
@@ -300,6 +310,9 @@ export function FanCoilPanel({
     setMounting(nextMounting);
     setControllerId("");
     setProductId(recommended?.product.id ?? "");
+    // Una macchina provvisoria resta NON VALIDA finché non si tocca una taglia:
+    // riselezionare la famiglia non è una scelta esplicita.
+    setSizeConfirmed(!existingDevice?.sizePending && !!recommended);
     setPanelType(
       recommended
         ? fanCoilDefaultPanelType(recommended.product, nextMounting)
@@ -327,6 +340,7 @@ export function FanCoilPanel({
       setMounting(placeableFanCoilMountings(nextProduct)[0]);
     setProductId(next);
     setControllerId("");
+    setSizeConfirmed(true);
     setPanelType(
       nextProduct
         ? fanCoilDefaultPanelType(
@@ -345,6 +359,7 @@ export function FanCoilPanel({
     setFamily(suggestion.product.family);
     setProductId(suggestion.product.id);
     setControllerId("");
+    setSizeConfirmed(true);
     setPanelType(fanCoilDefaultPanelType(suggestion.product, mounting));
     setCoverType(null);
   }
@@ -576,6 +591,18 @@ export function FanCoilPanel({
               per scegliere la taglia sul carico degli ambienti serviti.
             </p>
           )}
+          {pendingChoice && (
+            <p
+              role="status"
+              className="avviso attenzione"
+              data-testid="fan-coil-size-invalid"
+            >
+              <strong>Stato NON VALIDO.</strong> La taglia con cui è posata
+              ({product?.model ?? existingDevice?.productId}) era provvisoria
+              solo per disegnare l’ingombro. Scegli una taglia qui sotto: senza
+              scelta la macchina non si salva.
+            </p>
+          )}
           {family && !sizeLocked && (
             <fieldset>
               <legend>Taglia</legend>
@@ -590,7 +617,7 @@ export function FanCoilPanel({
                       className={choiceStyles.choice}
                       key={item.id}
                       data-product-id={item.id}
-                      aria-pressed={product?.id === item.id}
+                      aria-pressed={!pendingChoice && product?.id === item.id}
                       onClick={() => chooseTaglia(item.id)}
                     >
                       <strong>{item.model}</strong>
@@ -869,9 +896,11 @@ export function FanCoilPanel({
                 )}
                 <div>
                   <h4>
-                    {sizeLocked
-                      ? `${product.family} · taglia da scegliere`
-                      : product.model}
+                    {pendingChoice
+                      ? `${product.family} · NON VALIDA`
+                      : sizeLocked
+                        ? `${product.family} · taglia da scegliere`
+                        : product.model}
                   </h4>
                   <p>
                     {product.manufacturer} · {product.family}
@@ -892,8 +921,14 @@ export function FanCoilPanel({
               <button
                 type="button"
                 className="bottone chiara"
-                disabled={!pose}
-                data-blocked-reason={pose ? undefined : poseIssue || undefined}
+                disabled={!pose || pendingChoice}
+                data-blocked-reason={
+                  pendingChoice
+                    ? "La macchina è in stato NON VALIDO: scegli la taglia prima di salvare."
+                    : pose
+                      ? undefined
+                      : poseIssue || undefined
+                }
                 ref={saveButtonRef}
                 hidden={!!saveButtonRef}
                 style={saveButtonRef ? { display: "none" } : undefined}
@@ -913,7 +948,7 @@ export function FanCoilPanel({
               >
                 Aggiungi ventilconvettore
               </button>
-              <dl className={styles.facts} hidden={sizeLocked}>
+              <dl className={styles.facts} hidden={sizeLocked || pendingChoice}>
                 <div>
                   <dt>Raffrescamento</dt>
                   <dd>{formatNumber(point.coolingW / 1000)} kW</dd>

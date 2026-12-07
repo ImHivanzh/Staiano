@@ -175,6 +175,12 @@ test("canalizzato and radiators stay independent in the same room and overview",
     exact: true,
   });
 
+  // La taglia consigliata va scelta esplicitamente.
+  await popup
+    .getByRole("region", { name: "Modelli macchina compatibili" })
+    .getByRole("button")
+    .first()
+    .click();
   await popup
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true })

@@ -104,6 +104,11 @@ test("second ducted placement defaults to previous project manufacturer", async 
     .getByRole("button", { name: "Daikin", exact: true })
     .click();
   await picker
+    .getByRole("region", { name: "Modelli macchina compatibili" })
+    .getByRole("button")
+    .first()
+    .click();
+  await picker
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true })
     .click();

@@ -123,7 +123,32 @@ export function DuctedMachinePicker({
     machineLoad > 0
       ? selectDuctedMachine(machineLoad, manufacturer, hvacCatalog.products)
       : [];
-  const selected = candidates.find((p) => p.id === productId) ?? candidates[0];
+  // Una macchina già salvata mantiene il suo modello anche se il carico è
+  // cambiato: non la si dichiara NON VALIDA solo perché non è più in elenco.
+  const savedProduct = savedSystem?.productId
+    ? hvacCatalog.products.find(
+        (product) => product.id === savedSystem.productId,
+      )
+    : undefined;
+  const selected =
+    candidates.find((p) => p.id === productId) ??
+    (savedSystem && productId === savedSystem.productId
+      ? savedProduct
+      : undefined);
+  // Dopo il collegamento delle bocchette nessun modello è ancora scelto: la
+  // macchina resta NON VALIDA finché l'operatore non seleziona un modello.
+  const invalidSelection =
+    !manual && servedIds.length > 0 && candidates.length > 0 && !selected;
+  // Senza scelta si mostra la prima famiglia compatibile: la lista non è una
+  // selezione, e resta una sola riga di modelli come prima.
+  const listedFamily = candidates.some(
+    (product) => product.family === selected?.family,
+  )
+    ? selected?.family
+    : candidates[0]?.family;
+  const listedModels = candidates.filter(
+    (product) => product.family === listedFamily,
+  );
   return (
     <>
       {!initialOpen && (
@@ -166,7 +191,7 @@ export function DuctedMachinePicker({
                     useProjectStore
                       .getState()
                       .setError(
-                        "Scegli un modello compatibile con il fabbisogno.",
+                        "La macchina è in stato NON VALIDO: scegli un modello prima di salvare.",
                       );
                 }}
               >
@@ -268,6 +293,17 @@ export function DuctedMachinePicker({
                   </p>
                 )}
               </section>
+              {invalidSelection && (
+                <p
+                  role="status"
+                  className="avviso attenzione"
+                  data-testid="ducted-machine-invalid"
+                >
+                  <strong>Stato NON VALIDO.</strong> Seleziona un modello
+                  compatibile per salvare la macchina: la taglia più piccola non
+                  viene scelta al posto tuo.
+                </p>
+              )}
               {!manual && (
                 <>
                   <h3>Macchina e marca</h3>
@@ -349,6 +385,12 @@ export function DuctedMachinePicker({
                   )}
                   <button
                     ref={saveButton}
+                    data-testid="ducted-machine-save"
+                    data-blocked-reason={
+                      invalidSelection
+                        ? "La macchina è in stato NON VALIDO: scegli un modello prima di salvare."
+                        : undefined
+                    }
                     style={onPlace ? { display: "none" } : undefined}
                     className="bottone chiara"
                     disabled={
@@ -452,47 +494,41 @@ export function DuctedMachinePicker({
                   </p>
                 )}
                 <div className={styles.models}>
-                  {candidates
-                    .filter((product) => product.family === selected?.family)
-                    .map((product) => (
-                      <button
-                        type="button"
-                        className={styles.model}
-                        key={product.id}
-                        aria-pressed={selected?.id === product.id}
-                        data-recommended={
-                          product.id === candidates[0].id ? "true" : undefined
-                        }
-                        onClick={() => setProductId(product.id)}
-                      >
-                        <span className={styles.modelName}>
-                          <strong>{product.indoorModel}</strong>
-                          <span>{product.outdoorModel}</span>
-                          {product.id === candidates[0].id && (
-                            <span className={styles.recommendedLabel}>
-                              Taglia consigliata
-                            </span>
-                          )}
-                        </span>
-                        <span>
-                          {formatNumber(product.coolingCapacityW / 1000)} kW
-                          freddo ·{" "}
-                          {formatNumber((product.heatingCapacityW ?? 0) / 1000)}{" "}
-                          kW caldo
-                        </span>
-                        <span>
-                          {formatNumber(
-                            maximumAirflowOption(product)!.airflowM3h,
-                          )}{" "}
-                          m³/h · {product.staticPressurePa ?? "—"} Pa
-                        </span>
-                        <span className={styles.selectedLabel}>
-                          {selected?.id === product.id
-                            ? "Selezionato"
-                            : "Scegli"}
-                        </span>
-                      </button>
-                    ))}
+                  {listedModels.map((product) => (
+                    <button
+                      type="button"
+                      className={styles.model}
+                      key={product.id}
+                      aria-pressed={selected?.id === product.id}
+                      data-recommended={
+                        product.id === candidates[0].id ? "true" : undefined
+                      }
+                      onClick={() => setProductId(product.id)}
+                    >
+                      <span className={styles.modelName}>
+                        <strong>{product.indoorModel}</strong>
+                        <span>{product.outdoorModel}</span>
+                        {product.id === candidates[0].id && (
+                          <span className={styles.recommendedLabel}>
+                            Taglia consigliata
+                          </span>
+                        )}
+                      </span>
+                      <span>
+                        {formatNumber(product.coolingCapacityW / 1000)} kW freddo
+                        ·{" "}
+                        {formatNumber((product.heatingCapacityW ?? 0) / 1000)} kW
+                        caldo
+                      </span>
+                      <span>
+                        {formatNumber(maximumAirflowOption(product)!.airflowM3h)}{" "}
+                        m³/h · {product.staticPressurePa ?? "—"} Pa
+                      </span>
+                      <span className={styles.selectedLabel}>
+                        {selected?.id === product.id ? "Selezionato" : "Scegli"}
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </section>
             )}

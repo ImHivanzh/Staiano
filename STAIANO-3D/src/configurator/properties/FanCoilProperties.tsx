@@ -145,7 +145,7 @@ export function FanCoilProperties({
           <div className="riga-nome">
             <h3>
               {unit.sizePending
-                ? `${model?.family ?? "Ventilconvettore"} · taglia da scegliere`
+                ? `${model?.family ?? "Ventilconvettore"} · NON VALIDA`
                 : (model?.model ?? unit.productId)}
             </h3>
             <span className="targhetta">
@@ -167,9 +167,9 @@ export function FanCoilProperties({
           )}
           {unit.sizePending && (
             <p role="status" className="nota">
-              Canalizzato: collega le bocchette di mandata e di ripresa con
-              Collega in pianta, poi riapri Configura per scegliere la taglia
-              sul carico degli ambienti serviti.
+              Canalizzato in stato NON VALIDO: collega le bocchette di mandata
+              e di ripresa con Collega in pianta, poi riapri Configura per
+              scegliere la taglia sul carico degli ambienti serviti.
             </p>
           )}
         </div>

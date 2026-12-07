@@ -60,7 +60,14 @@ test("con due macchine nello stesso ambiente la taglia consigliata è per macchi
   await expect(picker).toBeVisible();
   await expect(picker).toContainText(/diviso fra 2 macchine/i);
   await expect(picker).toContainText(/fabbisogno per macchina/i);
+  await expect(picker.getByTestId("ducted-machine-invalid")).toBeVisible();
   await page.screenshot({ path: ".cache/due-macchine.png" });
+  // La taglia consigliata va scelta esplicitamente: non è più preselezionata.
+  const models = picker.getByRole("region", {
+    name: "Modelli macchina compatibili",
+  });
+  await models.getByRole("button").first().click();
+  await expect(picker.getByTestId("ducted-machine-invalid")).toHaveCount(0);
   await picker
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true })

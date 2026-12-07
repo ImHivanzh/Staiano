@@ -281,7 +281,7 @@ function collectChecks(p: Project): Check[] {
         code: "fanCoilSizePending",
         status: "invalid",
         entityId: unit.id,
-        message: `${codes.get(unit.id)}: ventilconvettore canalizzato senza taglia. Collega le bocchette, poi scegli la taglia.`,
+        message: `${codes.get(unit.id)}: ventilconvettore canalizzato NON VALIDO, senza taglia. Collega le bocchette, poi scegli la taglia.`,
       });
     checks.push({
       code: "fanCoilCatalog",

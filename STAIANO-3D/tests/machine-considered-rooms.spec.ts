@@ -83,6 +83,10 @@ for (const width of [1920, 1366, 1024, 768, 390])
     expect(
       await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
+    // Nessun modello preselezionato: la macchina resta NON VALIDA finché
+    // l'operatore non sceglie, a ogni larghezza.
+    await expect(dialog.getByTestId("ducted-machine-invalid")).toBeVisible();
+    await expect(dialog.getByTestId("ducted-machine-save")).toBeDisabled();
     if (width >= 768) {
       const content = dialog.locator("> div");
       const fits = () =>
@@ -94,7 +98,17 @@ for (const width of [1920, 1366, 1024, 768, 390])
       const models = dialog.getByRole("region", {
         name: "Modelli macchina compatibili",
       });
+      // Nessun modello preselezionato: la macchina resta NON VALIDA finché
+      // l'operatore non sceglie.
+      await expect(dialog.getByTestId("ducted-machine-invalid")).toBeVisible();
+      await expect(
+        models.locator('button[aria-pressed="true"]'),
+      ).toHaveCount(0);
+      await dialog.screenshot({
+        path: "tmp/preview/ducted-machine-non-valida.png",
+      });
       await models.getByRole("button").last().click();
+      await expect(dialog.getByTestId("ducted-machine-invalid")).toHaveCount(0);
       await expect(models.getByRole("button").last()).toHaveAttribute(
         "aria-pressed",
         "true",

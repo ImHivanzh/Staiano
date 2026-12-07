@@ -282,6 +282,11 @@ test("two independently configured ducted zones keep each terminal assigned afte
       .getByRole("button", { name: brand, exact: true })
       .click();
     await picker
+      .getByRole("region", { name: "Modelli macchina compatibili" })
+      .getByRole("button")
+      .first()
+      .click();
+    await picker
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
       .click();

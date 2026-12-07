@@ -4,7 +4,7 @@ import { useState } from "react";
 import { OpeningSketch } from "./SectionSketches";
 import type { Project, Wall } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
-import { saveOpening } from "@/domain/geometry/openings";
+import { saveOpening, nextDoorOrientation } from "@/domain/geometry/openings";
 import { distance } from "@/domain/geometry/primitives";
 import { formatNumber, numberFromForm } from "@/utils/format";
 
@@ -89,6 +89,33 @@ export function WallOpenings({
             >
               Modifica apertura
             </button>
+            {item.type === "door" && (
+              <button
+                type="button"
+                className="bottone piccolo"
+                aria-label={`Ruota apertura della porta a ${formatNumber(item.offsetM)} m`}
+                title="Ruota l’apertura in pianta: passa alla posizione successiva (cerniera e verso)"
+                onClick={() =>
+                  commit((p) =>
+                    saveOpening(
+                      p,
+                      wall.id,
+                      {
+                        type: item.type,
+                        offsetM: item.offsetM,
+                        widthM: item.widthM,
+                        heightM: item.heightM,
+                        sillHeightM: item.sillHeightM,
+                        ...nextDoorOrientation(item.hinge, item.swing),
+                      },
+                      item.id,
+                    ),
+                  )
+                }
+              >
+                Ruota apertura
+              </button>
+            )}
             <button
               type="button"
               className="bottone piccolo tenue"
@@ -222,7 +249,7 @@ export function WallOpenings({
               <label className="campo">
                 <span>Cerniera</span>
                 <select
-                  key={`hinge-${formKey}`}
+                  key={`hinge-${formKey}-${opening?.hinge ?? "start"}`}
                   aria-label="Lato cerniera porta"
                   name="hinge"
                   defaultValue={opening?.hinge ?? "start"}
@@ -234,7 +261,7 @@ export function WallOpenings({
               <label className="campo">
                 <span>Apertura verso</span>
                 <select
-                  key={`swing-${formKey}`}
+                  key={`swing-${formKey}-${opening?.swing ?? "right"}`}
                   aria-label="Verso apertura porta"
                   name="swing"
                   defaultValue={opening?.swing ?? "right"}

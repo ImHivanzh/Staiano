@@ -6,6 +6,19 @@ export type OpeningMeasurements = Pick<
   "type" | "offsetM" | "widthM" | "heightM" | "sillHeightM" | "hinge" | "swing"
 >;
 
+/** Quattro posizioni della porta, in senso ciclico: l'apertura resta al suo foro. */
+export function nextDoorOrientation(
+  hinge: "start" | "end" = "start",
+  swing: "left" | "right" = "right",
+): { hinge: "start" | "end"; swing: "left" | "right" } {
+  if (hinge === "start" && swing === "right")
+    return { hinge: "start", swing: "left" };
+  if (hinge === "start") return { hinge: "end", swing: "left" };
+  return swing === "left"
+    ? { hinge: "end", swing: "right" }
+    : { hinge: "start", swing: "right" };
+}
+
 /** A measured opening; cosmetic render details do not change these dimensions. */
 export function saveOpening(
   project: Project,
