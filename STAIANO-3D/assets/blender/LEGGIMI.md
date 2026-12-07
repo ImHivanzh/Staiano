@@ -84,7 +84,7 @@ La Nordica ROSSELLA e TERMOROSSELLA, incluse le versioni forno e pietra: singoli
 
 La Nordica SUPER JUNIOR, TEA, SIERRA e TERMOROSA: `stufe-nordica-ultimi.blend`, generato da `scripts/blender/nordica-ultimi.py`.
 
-La botola animata in app usa gli oggetti `Cornice_mobile` e `Pannello_forato`; `Cornice_fissa` e `Filtro` rimangono fissi. Mantenere questi nomi se si riesporta `egf-push-realistic.glb`. Il corpo verde del plenum EDLS segue l'indicazione diretta del committente; il plenum zincato è rappresentato in grigio metallico.
+La botola animata in app usa gli oggetti `Cornice_mobile` e `Pannello_forato`; `Cornice_fissa` e `Filtro` rimangono fissi. Mantenere questi nomi se si riesporta `egf-push-realistic.glb`. Vale anche per `ega6-realistic.glb` (chiusura PUSH): l'anta è `Cornice_mobile` più le `Aletta`, e il viewer crea l'asse a runtime perché l'export non ha `Asse_botola`. Il corpo verde del plenum EDLS segue l'indicazione diretta del committente; il plenum zincato è rappresentato in grigio metallico.
 
 Innova FÄRNA (SMALL e BIG): `innova-farna.blend`, generato da `scripts/blender/innova-farna.py`. Mobile a spigoli arrotondati, cornice piena, ripresa forata centrale (texture generata dallo script, passo 8 mm) e giunto di cassa di 1,6 mm su sopra e sotto. Due GLB, uno per taglia: `public/models/hvac/innova-farna-small-realistic.glb` e `innova-farna-big-realistic.glb`.
 

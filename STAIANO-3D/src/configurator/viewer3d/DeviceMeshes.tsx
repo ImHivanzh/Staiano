@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, memo, lazy, Suspense } from "react";
+import { useEffect, useMemo, memo, lazy, useRef, Suspense } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -8,7 +8,7 @@ import type { Project, Selection } from "@/schemas/project";
 import { radiatorProductAtVersion } from "@/domain/catalogs/radiators";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import EcoclimaLinearBody from "./EcoclimaLinearBody";
-import { EcoclimaGrille } from "./EcoclimaGrille";
+import { EcoclimaGrille, grilleOpens } from "./EcoclimaGrille";
 import EcoclimaTerminalBody from "./EcoclimaTerminalBody";
 import { ecoclimaDiffuserModel, ecoclimaGrilleIsNatural, ecoclimaGrilleUrl, ecoclimaNaturalModels } from "./ecoclima-diffuser-models";
 import {
@@ -590,7 +590,7 @@ const TerminalMesh = memo(function TerminalMesh({
       <ModelAssetBoundary fallback={fallback}>
         <Suspense fallback={fallback}>
           <group position={[0, 0, d / 2 - .024]}>
-            <EcoclimaGrille model={grille} width={w} height={h} open={grilleOpen} color={item.color} />
+            <EcoclimaGrille model={grille} width={w} height={h} open={grilleOpen && grilleOpens(item)} color={item.color} />
           </group>
         </Suspense>
       </ModelAssetBoundary>
@@ -683,6 +683,8 @@ export type DeviceMeshesProps = {
   systemRunning?: boolean;
   hideDuctedMachines?: boolean;
   openGrilleIds?: ReadonlySet<string>;
+  /** Clic sulla griglia PUSH: apre o chiude l'anta. */
+  onGrilleToggle?: (id: string) => void;
   /** Render: le travi diventano vetro, così non coprono apparecchi e bocchette. */
   ghostBeams?: boolean;
   /** Render F4/dossier: materiali fotografici su plenum e canali. */
@@ -700,6 +702,7 @@ export function DeviceMeshes({
   systemRunning = false,
   hideDuctedMachines = false,
   openGrilleIds,
+  onGrilleToggle,
   ghostBeams = false,
   realistic = false,
 }: DeviceMeshesProps) {
@@ -723,6 +726,7 @@ export function DeviceMeshes({
     [project.rooms],
   );
   const connections = useMemo(() => pendingConnections(project), [project]);
+  const pressAt = useRef<{ id: string; x: number; y: number } | null>(null);
   const choose = (id: string) => (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     onSelect({ kind: "device", id });
@@ -907,7 +911,30 @@ export function DeviceMeshes({
                 ? [Math.PI / 2, 0, item.rotation]
                 : [0, -item.rotation, item.wallVertical ? Math.PI / 2 : 0]
             }
-            onClick={choose(item.id)}
+            onPointerDown={(event) => {
+              pressAt.current = {
+                id: item.id,
+                x: event.nativeEvent.clientX,
+                y: event.nativeEvent.clientY,
+              };
+            }}
+            onClick={(event) => {
+              choose(item.id)(event);
+              if (!grilleOpens(item)) return;
+              const press = pressAt.current;
+              pressAt.current = null;
+              // Trascinare per orbitare non deve azionare l'anta.
+              if (
+                press &&
+                press.id === item.id &&
+                Math.hypot(
+                  event.nativeEvent.clientX - press.x,
+                  event.nativeEvent.clientY - press.y,
+                ) > 4
+              )
+                return;
+              onGrilleToggle?.(item.id);
+            }}
           >
             <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} />
           </group>

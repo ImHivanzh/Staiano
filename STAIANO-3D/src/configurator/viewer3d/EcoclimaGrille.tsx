@@ -6,14 +6,30 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
 
 export function grilleHinge(scene: THREE.Object3D) {
-  const hinge = scene.getObjectByName("Asse_botola");
-  if (!hinge) throw new Error("Modello EGF-PUSH senza asse della botola.");
+  const door = scene.children.filter((child) => /^(Cornice_mobile|Pannello_forato|Aletta)/.test(child.name));
+  if (!door.length) throw new Error("Modello griglia senza anta.");
   scene.updateMatrixWorld(true);
-  const door = scene.children.filter((child) => /^(Cornice_mobile|Pannello_forato)/.test(child.name));
+  let hinge = scene.getObjectByName("Asse_botola");
+  if (!hinge) {
+    // EGA6 PUSH: l'export non ha un asse, l'anta è cornice mobile e lamelle.
+    // Cerniera sul bordo superiore, davanti alla cornice fissa.
+    const box = new THREE.Box3();
+    for (const child of door) box.expandByObject(child);
+    hinge = new THREE.Group();
+    hinge.name = "Asse_botola";
+    hinge.position.set(0, box.max.y, box.max.z);
+    scene.add(hinge);
+  }
   for (const child of door) {
+    hinge.updateMatrixWorld(true);
     hinge.attach(child);
   }
   return hinge;
+}
+
+/** Chiusura PUSH: la griglia si apre dall'anta, altrimenti resta fissa. */
+export function grilleOpens(item: { family: string; style?: string | null }) {
+  return item.family === "EGF-PUSH" || item.family === "EGFR-PUSH" || (item.family === "EGA6" && /push/i.test(item.style ?? ""));
 }
 
 export function EcoclimaGrille({ model, width, height, open, color }: {
@@ -28,7 +44,7 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
     const natural = (model === "ega6" || model === "ebl") && !color;
     const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? "#f4f4f0" : natural ? "#b5bdbf" : "#efefed";
     const finish = new THREE.MeshStandardMaterial({ color: tint, metalness: natural ? .95 : 0, roughness: natural ? .36 : .4, side: THREE.DoubleSide });
-    if (model === "egf-push") {
+    if (model === "egf-push" || model === "ega6") {
       hinge = grilleHinge(scene);
     }
     scene.traverse((object) => {

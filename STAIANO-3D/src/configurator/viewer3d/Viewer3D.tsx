@@ -55,6 +55,7 @@ import { deviceCodes } from "@/services/export/device-codes";
 import { ArchitectureMeshes } from "./ArchitectureMeshes";
 import { ContextFloors } from "./ContextFloors";
 import { DeviceMeshes } from "./DeviceMeshes";
+import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
 import { SceneEffects } from "./SceneEffects";
@@ -258,6 +259,16 @@ export default function Viewer3D({
   const [planLayer, setPlanLayer] = useState(true);
   const [ceilingGuide, setCeilingGuide] = useState(true);
   const [openGrilleIds, setOpenGrilleIds] = useState<Set<string>>(new Set());
+  const toggleGrille = useCallback(
+    (id: string) =>
+      setOpenGrilleIds((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
   const [interior, setInterior] = useState(false);
   const [suspendedCeiling, setSuspendedCeiling] = useState(true);
   const [ceilingTransparent, setCeilingTransparent] = useState(true);
@@ -420,7 +431,7 @@ export default function Viewer3D({
   const configurationRoom = p?.rooms.find(
     (room) => room.floorId === activeFloorId,
   );
-  const pickDevice = (target: Selection) => {
+  const pickDevice = (target: Selection, configure = false) => {
     if (!p) return;
     if (transforming.current) return;
     if (editFlexible) {
@@ -526,6 +537,14 @@ export default function Viewer3D({
       return;
     }
     useProjectStore.setState({ planPlacementTool: "select" });
+    const grille = p.airTerminals.find((item) => item.id === target.id);
+    // La griglia PUSH si apre col clic: la configurazione a tutto schermo
+    // coprirebbe l'anta e impedirebbe il secondo clic per richiuderla.
+    // Resta raggiungibile dal pulsante «Configura bocchetta».
+    if (!configure && grille && grilleOpens(grille)) {
+      setConfigurationTarget(null);
+      return;
+    }
     if (
       p.plenums.some((item) => item.id === target.id) ||
       p.pillars?.some((item) => item.id === target.id)
@@ -2227,6 +2246,7 @@ export default function Viewer3D({
                     showHydronicPipes={channelView || systemOn || xray}
                     systemRunning={systemOn}
                     openGrilleIds={openGrilleIds}
+                    onGrilleToggle={toggleGrille}
                     realistic={photoMode}
                   />
                 )}
@@ -2529,27 +2549,29 @@ export default function Viewer3D({
           <div
             className={`${styles.bottom} ${sketchActive ? styles.bottomSketch : ""}`}
           >
-            {chosenTerminal &&
-              ["EGF-PUSH", "EGFR-PUSH"].includes(chosenTerminal.family) && (
+            {chosenTerminal && grilleOpens(chosenTerminal) && (
+              <>
                 <button
                   type="button"
                   className="bottone piccolo"
                   aria-pressed={openGrilleIds.has(chosenTerminal.id)}
-                  onClick={() =>
-                    setOpenGrilleIds((current) => {
-                      const next = new Set(current);
-                      if (next.has(chosenTerminal.id))
-                        next.delete(chosenTerminal.id);
-                      else next.add(chosenTerminal.id);
-                      return next;
-                    })
-                  }
+                  onClick={() => toggleGrille(chosenTerminal.id)}
                 >
                   {openGrilleIds.has(chosenTerminal.id)
                     ? "Chiudi botola"
                     : "Apri botola"}
                 </button>
-              )}
+                <button
+                  type="button"
+                  className="bottone piccolo"
+                  onClick={() =>
+                    pickDevice({ kind: "device", id: chosenTerminal.id }, true)
+                  }
+                >
+                  Configura bocchetta
+                </button>
+              </>
+            )}
             {!readOnly && presentation && p && (
               <div className={styles.clientStats}>
                 <strong>

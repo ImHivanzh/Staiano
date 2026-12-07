@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { Box3, Mesh, Raycaster, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { grilleHinge } from "./EcoclimaGrille";
+import { grilleHinge, grilleOpens } from "./EcoclimaGrille";
 
 it.each([
   "ega6",
@@ -119,6 +119,88 @@ it.each([
     }
   },
 );
+
+it("opens the grille only for PUSH closures", () => {
+  expect(grilleOpens({ family: "EGF-PUSH" })).toBe(true);
+  expect(grilleOpens({ family: "EGFR-PUSH" })).toBe(true);
+  expect(
+    grilleOpens({ family: "EGA6", style: "Chiusura PUSH (a richiesta)" }),
+  ).toBe(true);
+  expect(grilleOpens({ family: "EGA6", style: "chiusura push" })).toBe(true);
+  expect(grilleOpens({ family: "EGA6", style: "" })).toBe(false);
+  expect(grilleOpens({ family: "EGA6" })).toBe(false);
+  expect(grilleOpens({ family: "EGF" })).toBe(false);
+  expect(grilleOpens({ family: "EBL" })).toBe(false);
+});
+
+it("hinges the ega6 door on a runtime axis in front of the fixed frame", async () => {
+  const data = readFileSync("public/models/hvac/ega6-realistic.glb");
+  const loader = new GLTFLoader().register(() => ({
+    name: "geometry-test",
+    loadTexture: async () => new Texture(),
+  }));
+  const model = await loader.parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    "",
+  );
+  const scene = model.scene;
+  scene.updateMatrixWorld(true);
+  const pieces = scene.children.filter((object) =>
+    /^(Cornice_mobile|Aletta)/.test(object.name),
+  );
+  expect(pieces.some((object) => /^Cornice_mobile/.test(object.name))).toBe(
+    true,
+  );
+  expect(pieces.some((object) => /^Aletta/.test(object.name))).toBe(true);
+  const before = pieces.map((object) => object.getWorldPosition(new Vector3()));
+  const closed = new Box3();
+  for (const piece of pieces) closed.expandByObject(piece);
+
+  const hinge = grilleHinge(scene);
+  expect(hinge.name).toBe("Asse_botola");
+  expect(scene.getObjectByName("Asse_botola")).toBe(hinge);
+  expect(pieces.every((object) => hinge.children.includes(object))).toBe(true);
+  // The axis sits beyond the fixed frame face, so the door clears it.
+  const fixed = scene.children.filter((object) =>
+    /^Cornice_fissa/.test(object.name),
+  );
+  const frame = new Box3();
+  for (const object of fixed) frame.expandByObject(object);
+  expect(hinge.position.y).toBeCloseTo(closed.max.y);
+  expect(hinge.position.z).toBeGreaterThan(frame.max.z);
+
+  const drift = Math.max(
+    ...pieces.map((object, index) =>
+      object.getWorldPosition(new Vector3()).distanceTo(before[index]),
+    ),
+  );
+  expect(drift).toBeLessThan(1e-6);
+
+  const filters = scene.children.filter((object) =>
+    /^Filtro/.test(object.name),
+  );
+  // A anta aperta l'anta non tocca cornice fissa né filtro. Il controllo non
+  // gira su tutti i passi: a anta chiusa il modello ha accostamento nominale
+  // (cornice mobile a filo dell'apertura, lamelle sopra i fermi del filtro),
+  // quindi le bounding box si toccano già da ferme.
+  hinge.rotation.x = -1.15;
+  scene.updateMatrixWorld(true);
+  const opened = new Box3();
+  for (const piece of hinge.children) {
+    opened.expandByObject(piece);
+    for (const surround of [...fixed, ...filters]) {
+      expect(
+        new Box3()
+          .setFromObject(piece)
+          .intersectsBox(new Box3().setFromObject(surround)),
+        `Door contact with ${surround.name}`,
+      ).toBe(false);
+    }
+  }
+  expect(opened.getCenter(new Vector3()).z).toBeGreaterThan(
+    closed.getCenter(new Vector3()).z,
+  );
+});
 
 it.each(["ega6", "egf-push"])(
   "exports a framed, textured filter cartridge in %s",
