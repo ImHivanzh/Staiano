@@ -123,6 +123,8 @@ it.each([
 it("opens the grille only for PUSH closures", () => {
   expect(grilleOpens({ family: "EGF-PUSH" })).toBe(true);
   expect(grilleOpens({ family: "EGFR-PUSH" })).toBe(true);
+  expect(grilleOpens({ family: "EGQ-PUSH" })).toBe(true);
+  expect(grilleOpens({ family: "EGQR-PUSH" })).toBe(true);
   expect(
     grilleOpens({ family: "EGA6", style: "Chiusura PUSH (a richiesta)" }),
   ).toBe(true);
@@ -130,8 +132,65 @@ it("opens the grille only for PUSH closures", () => {
   expect(grilleOpens({ family: "EGA6", style: "" })).toBe(false);
   expect(grilleOpens({ family: "EGA6" })).toBe(false);
   expect(grilleOpens({ family: "EGF" })).toBe(false);
+  expect(grilleOpens({ family: "EGQ" })).toBe(false);
   expect(grilleOpens({ family: "EBL" })).toBe(false);
 });
+
+it.each([
+  "egq-push/ecoclima-egq-push-600x300",
+  "egqr-push/ecoclima-egqr-push-595x595",
+])(
+  "hinges the %s front on a runtime axis over the fixed return",
+  async (file) => {
+    const data = readFileSync(`public/models/ecoclima/${file}.glb`);
+    const loader = new GLTFLoader().register(() => ({
+      name: "geometry-test",
+      loadTexture: async () => new Texture(),
+    }));
+    const model = await loader.parseAsync(
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+      "",
+    );
+    const scene = model.scene;
+    scene.updateMatrixWorld(true);
+    const door = scene.children.filter((object) =>
+      /^(Profile_cornice|Profile_maglia)/.test(object.name),
+    );
+    expect(door.length).toBeGreaterThan(4);
+    expect(
+      scene.children.some((object) => /^Profile_ritorno/.test(object.name)),
+    ).toBe(true);
+    expect(scene.children.some((object) => /^Filtro/.test(object.name))).toBe(
+      true,
+    );
+    const closed = new Box3();
+    for (const piece of door) closed.expandByObject(piece);
+    const before = door.map((piece) => piece.getWorldPosition(new Vector3()));
+
+    const hinge = grilleHinge(scene);
+    expect(hinge.name).toBe("Asse_botola");
+    expect(hinge.position.y).toBeCloseTo(closed.max.y);
+    expect(
+      Math.max(
+        ...door.map((piece, index) =>
+          piece.getWorldPosition(new Vector3()).distanceTo(before[index]),
+        ),
+      ),
+    ).toBeLessThan(1e-6);
+
+    hinge.rotation.x = -1.15;
+    scene.updateMatrixWorld(true);
+    const opened = new Box3();
+    for (const piece of door) opened.expandByObject(piece);
+    expect(opened.getCenter(new Vector3()).z).toBeGreaterThan(
+      closed.getCenter(new Vector3()).z,
+    );
+    // Il corpo di ritorno resta fermo: non entra nell'anta.
+    expect(
+      hinge.children.some((piece) => /^Profile_ritorno/.test(piece.name)),
+    ).toBe(false);
+  },
+);
 
 it("hinges the ega6 door on a runtime axis in front of the fixed frame", async () => {
   const data = readFileSync("public/models/hvac/ega6-realistic.glb");

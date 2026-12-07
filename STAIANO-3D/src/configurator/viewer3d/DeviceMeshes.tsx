@@ -605,7 +605,7 @@ const TerminalMesh = memo(function TerminalMesh({
       <ModelAssetBoundary fallback={fallback}>
         <Suspense fallback={fallback}>
           <group position={[0, 0, d / 2]}>
-            <EcoclimaTerminalBody url={modelUrl} width={w} height={h} depth={d || null} color={item.color} natural={diffuser ? ecoclimaNaturalModels.includes(diffuser) : ecoclimaGrilleIsNatural(item.family)} />
+            <EcoclimaTerminalBody url={modelUrl} width={w} height={h} depth={d || null} color={item.color} natural={diffuser ? ecoclimaNaturalModels.includes(diffuser) : ecoclimaGrilleIsNatural(item.family)} open={grilleOpen && grilleOpens(item)} openable={grilleOpens(item)} />
           </group>
         </Suspense>
       </ModelAssetBoundary>

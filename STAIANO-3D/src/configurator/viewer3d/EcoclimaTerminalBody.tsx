@@ -1,31 +1,94 @@
 "use client";
 
-import { useMemo } from "react";
-import { useLoader } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
+import { grilleHinge } from "./EcoclimaGrille";
 
 /** Blender terminal model: face scaled to width x height, front plane on local z 0, body behind it. */
-export default function EcoclimaTerminalBody({ url, width, height, depth, color, natural }: {
-  url: string; width: number; height: number; depth: number | null; color: string; natural: boolean;
+export default function EcoclimaTerminalBody({
+  url,
+  width,
+  height,
+  depth,
+  color,
+  natural,
+  open = false,
+  openable = false,
+}: {
+  url: string;
+  width: number;
+  height: number;
+  depth: number | null;
+  color: string;
+  natural: boolean;
+  /** Chiusura PUSH: anta aperta. */
+  open?: boolean;
+  openable?: boolean;
 }) {
   const gltf = useLoader(GLTFLoader, url);
-  const { scene, center, size, front } = useMemo(() => {
+  const { scene, center, size, front, hinge } = useMemo(() => {
     const copy = gltf.scene.clone(true);
-    const tinted = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? "#f4f4f0" : null;
+    const tinted = /^#[0-9a-f]{6}$/i.test(color)
+      ? color
+      : color === "RAL9005"
+        ? "#171819"
+        : color === "RAL9016"
+          ? "#f4f4f0"
+          : null;
     const finish = tinted ?? (natural ? "#b5bdbf" : "#f4f4f0");
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
-      const material = Array.isArray(object.material) ? object.material[0] : object.material;
-      if (material.name.startsWith("Profile")) object.material = new THREE.MeshStandardMaterial({ color: finish, map: material.map, flatShading: material.flatShading, metalness: natural && !tinted ? 0.95 : 0, roughness: natural && !tinted ? 0.36 : 0.4, side: THREE.DoubleSide });
+      const material = Array.isArray(object.material)
+        ? object.material[0]
+        : object.material;
+      if (material.name.startsWith("Profile"))
+        object.material = new THREE.MeshStandardMaterial({
+          color: finish,
+          map: material.map,
+          flatShading: material.flatShading,
+          metalness: natural && !tinted ? 0.95 : 0,
+          roughness: natural && !tinted ? 0.36 : 0.4,
+          side: THREE.DoubleSide,
+        });
       object.castShadow = true;
       object.receiveShadow = true;
     });
     const bounds = new THREE.Box3().setFromObject(copy);
-    return { scene: copy, center: bounds.getCenter(new THREE.Vector3()), size: bounds.getSize(new THREE.Vector3()), front: bounds.max.z };
-  }, [gltf, color, natural]);
-  const sx = width / size.x, sy = height / size.y;
-  return <group scale={[sx, sy, depth ? depth / size.z : (sx + sy) / 2]} dispose={null}>
-    <primitive object={scene} position={[-center.x, -center.y, -front]} />
-  </group>;
+    // Chiusura PUSH: cornice e maglia sono l'anta, ritorno e filtro restano fissi.
+    const hinge = openable ? grilleHinge(copy) : null;
+    return {
+      scene: copy,
+      center: bounds.getCenter(new THREE.Vector3()),
+      size: bounds.getSize(new THREE.Vector3()),
+      front: bounds.max.z,
+      hinge,
+    };
+  }, [gltf, color, natural, openable]);
+  const progress = useRef(0);
+  const hingeRef = useRef(hinge);
+  useEffect(() => {
+    hingeRef.current = hinge;
+  }, [hinge]);
+  useFrame((_, delta) => {
+    if (!hingeRef.current) return;
+    progress.current = THREE.MathUtils.damp(
+      progress.current,
+      open ? 1 : 0,
+      5,
+      delta,
+    );
+    hingeRef.current.rotation.x = -progress.current * 1.15;
+  });
+  const sx = width / size.x,
+    sy = height / size.y;
+  return (
+    <group
+      scale={[sx, sy, depth ? depth / size.z : (sx + sy) / 2]}
+      dispose={null}
+    >
+      <primitive object={scene} position={[-center.x, -center.y, -front]} />
+    </group>
+  );
 }

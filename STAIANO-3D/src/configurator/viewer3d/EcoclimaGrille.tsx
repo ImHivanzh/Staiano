@@ -5,14 +5,17 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
 
-export function grilleHinge(scene: THREE.Object3D) {
-  const door = scene.children.filter((child) => /^(Cornice_mobile|Pannello_forato|Aletta)/.test(child.name));
+/** Anta nei modelli realistici (EGA6/EGF-PUSH) e nei GLB per misura (EGQ-PUSH). */
+export const grilleDoorPattern = /^(Cornice_mobile|Pannello_forato|Aletta|Profile_cornice|Profile_maglia)/;
+
+export function grilleHinge(scene: THREE.Object3D, doorPattern = grilleDoorPattern) {
+  const door = scene.children.filter((child) => doorPattern.test(child.name));
   if (!door.length) throw new Error("Modello griglia senza anta.");
   scene.updateMatrixWorld(true);
   let hinge = scene.getObjectByName("Asse_botola");
   if (!hinge) {
-    // EGA6 PUSH: l'export non ha un asse, l'anta è cornice mobile e lamelle.
-    // Cerniera sul bordo superiore, davanti alla cornice fissa.
+    // Chiusura PUSH: l'export non ha un asse, l'anta è la cornice mobile con il
+    // frontale. Cerniera sul bordo superiore, davanti alla cornice fissa.
     const box = new THREE.Box3();
     for (const child of door) box.expandByObject(child);
     hinge = new THREE.Group();
@@ -29,7 +32,13 @@ export function grilleHinge(scene: THREE.Object3D) {
 
 /** Chiusura PUSH: la griglia si apre dall'anta, altrimenti resta fissa. */
 export function grilleOpens(item: { family: string; style?: string | null }) {
-  return item.family === "EGF-PUSH" || item.family === "EGFR-PUSH" || (item.family === "EGA6" && /push/i.test(item.style ?? ""));
+  return (
+    item.family === "EGF-PUSH" ||
+    item.family === "EGFR-PUSH" ||
+    item.family === "EGQ-PUSH" ||
+    item.family === "EGQR-PUSH" ||
+    (item.family === "EGA6" && /push/i.test(item.style ?? ""))
+  );
 }
 
 export function EcoclimaGrille({ model, width, height, open, color }: {

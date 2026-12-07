@@ -1,12 +1,10 @@
 import { expect, test } from "./browser-test";
+import type { Page } from "@playwright/test";
 import { pickPlanPoint } from "./ui-helpers";
 import { PerspectiveCamera, Vector3 } from "three";
 
-// La griglia EGA6 PUSH si apre con un clic direttamente nel 3D.
-test("click on the EGA6 PUSH grille in 3D opens and closes the door", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(90000);
+// Le griglie a chiusura PUSH si aprono con un clic direttamente nel 3D.
+async function placeReturnGrille(page: Page, family: string) {
   await page.setViewportSize({ width: 1680, height: 1050 });
   await page.goto("/");
   await page
@@ -29,26 +27,42 @@ test("click on the EGA6 PUSH grille in 3D opens and closes the door", async ({
     .getByRole("group", { name: "Funzione delle bocchette" })
     .getByRole("button", { name: "Ripresa", exact: true })
     .click();
+  const all = popup.getByText("Tutti i modelli Ecoclima", { exact: true });
+  if (await all.count()) await all.click();
   await popup
-    .getByRole("button", { name: "Scegli EGA6", exact: true })
+    .getByRole("button", { name: `Scegli ${family}`, exact: true })
     .first()
     .click();
-  await popup
+  const ceiling = popup
     .getByRole("group", { name: "Montaggio terminale" })
-    .getByRole("button", { name: "Soffitto", exact: true })
-    .click();
+    .getByRole("button", { name: "Soffitto", exact: true });
+  if (await ceiling.count()) await ceiling.click();
   const size = popup.getByRole("button", { name: /^600 × 200 mm/ });
   if (await size.count()) await size.first().click();
-  await popup
-    .getByRole("button", { name: /Alluminio anodizzato naturale/ })
-    .click();
+  for (const color of [
+    /Alluminio anodizzato naturale/,
+    /RAL 9016/,
+    /RAL 9005/,
+  ]) {
+    const choice = popup.getByRole("button", { name: color });
+    if (await choice.count()) {
+      await choice.first().click();
+      break;
+    }
+  }
   const save = popup
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true });
   await expect(save).toBeEnabled();
   await save.click();
   await expect(popup).toHaveCount(0);
+}
 
+test("click on the EGA6 PUSH grille in 3D opens and closes the door", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await placeReturnGrille(page, "EGA6");
   await page.getByRole("button", { name: "3D", exact: true }).click();
   const canvas = page.getByTestId("viewer-3d").locator("canvas");
   await expect(canvas).toHaveAttribute("data-rendered", "true", {
@@ -129,4 +143,73 @@ test("click on the EGA6 PUSH grille in 3D opens and closes the door", async ({
   await canvas.screenshot({
     path: testInfo.outputPath("ega6-push-closed-again.png"),
   });
+});
+
+test("click on the EGQ-PUSH grille in 3D opens and closes the door", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await placeReturnGrille(page, "EGQ-PUSH");
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const canvas = page.getByTestId("viewer-3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-rendered", "true", {
+    timeout: 30000,
+  });
+  await page.waitForTimeout(1500);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 420, {
+    steps: 20,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+  const grillePoint = async () => {
+    const area = (await canvas.boundingBox())!;
+    const camera = new PerspectiveCamera(
+      Number(await canvas.getAttribute("data-camera-fov")),
+      area.width / area.height,
+      0.02,
+      2000,
+    );
+    camera.position.fromArray(
+      (await canvas.getAttribute("data-camera-position"))!
+        .split(",")
+        .map(Number),
+    );
+    camera.quaternion.fromArray(
+      (await canvas.getAttribute("data-camera-quaternion"))!
+        .split(",")
+        .map(Number),
+    );
+    camera.updateMatrixWorld();
+    const point = new Vector3(4, 2.65, 2).project(camera);
+    return {
+      x: area.x + ((point.x + 1) * area.width) / 2,
+      y: area.y + ((1 - point.y) * area.height) / 2,
+    };
+  };
+  const start = await grillePoint();
+  await page.mouse.move(start.x, start.y);
+  for (let step = 0; step < 14; step++) {
+    await page.mouse.wheel(0, -800);
+    await page.waitForTimeout(250);
+  }
+  await page.waitForTimeout(800);
+  const closed = page.getByRole("button", { name: "Apri botola", exact: true });
+  const opened = page.getByRole("button", {
+    name: "Chiudi botola",
+    exact: true,
+  });
+  await expect(closed).toHaveCount(1);
+  await canvas.screenshot({
+    path: testInfo.outputPath("egq-push-closed.png"),
+  });
+  const point = await grillePoint();
+  await page.mouse.click(point.x, point.y);
+  await expect(opened).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  await canvas.screenshot({ path: testInfo.outputPath("egq-push-open.png") });
+  await page.mouse.click(point.x, point.y);
+  await expect(closed).toHaveCount(1);
 });
