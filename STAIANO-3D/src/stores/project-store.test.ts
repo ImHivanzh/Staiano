@@ -153,6 +153,56 @@ it("una rotazione che rifà i percorsi accende lo skeleton fuori thread", () => 
   );
 });
 
+it("cambiare il tubo di un flessibile riapre il percorso congelato nel commit", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const frozen = (p.ducts ?? []).map((duct) => ({
+    ...duct,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: [{ x: 2.5, y: 2.5, elevationM: 2.4 }],
+  }));
+  expect(frozen.length).toBeGreaterThan(0);
+  useProjectStore.getState().load({ ...p, ducts: frozen });
+  const id = frozen[0].id;
+  const duct = () =>
+    useProjectStore.getState().project!.ducts!.find((item) => item.id === id)!;
+  // Una modifica che non tocca tubo, quote o pilastri lascia il percorso com'è.
+  useProjectStore
+    .getState()
+    .commit((project) => ({ ...project, name: "Rinominato" }));
+  expect(useProjectStore.getState().error).toBeNull();
+  expect(duct().routing).toBe("manual");
+  // Un pilastro nuovo sul tracciato: nessun altro meccanismo lo intercetta,
+  // quindi il test prova davvero lo scongelamento.
+  const waypoint = frozen[0].waypoints[0];
+  useProjectStore.getState().commit((project) => ({
+    ...project,
+    pillars: [
+      ...(project.pillars ?? []),
+      {
+        id: "pil1",
+        floorId: project.floors[0].id,
+        position: { x: waypoint.x, y: waypoint.y },
+        widthMm: 300,
+        depthMm: 300,
+        heightMm: 4000,
+        rotation: 0,
+        locked: false,
+      },
+    ],
+  }));
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  expect(duct().routing).toBe("orthogonal");
+  expect(duct().waypoints).toEqual([]);
+  expect(state.busy?.label).toBe("Ricalcolo percorsi…");
+});
+
 it("applyCalculatedRoutes salva i percorsi senza passare dall'undo", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });

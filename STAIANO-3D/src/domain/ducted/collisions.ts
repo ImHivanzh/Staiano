@@ -458,9 +458,12 @@ export function findDuctCollisions(
       path && room && room.ceilingHeightM !== null
         ? value.point.elevationM - path.radiusM - room.ceilingHeightM
         : 0;
+    // Il deficit in millimetri: con due decimali «2.82 m, serve 2.82 m» sembra
+    // un falso positivo e nasconde i pochi millimetri da recuperare.
+    const deficit = Math.max(1, Math.round(-clearance * 1000));
     const hint =
       path && room && room.ceilingHeightM !== null && clearance < 0
-        ? `Il flessibile (ingombro ${Math.round(path.radiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(2)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(2)} m: serve un asse ad almeno ${(room.ceilingHeightM + path.radiusM).toFixed(2)} m (alza il plenum o scegli un tubo più piccolo).`
+        ? `Il flessibile (ingombro ${Math.round(path.radiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(3)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(3)} m: mancano ${deficit} mm (asse minimo ${(room.ceilingHeightM + path.radiusM).toFixed(3)} m). Alza il plenum o scegli un tubo più piccolo.`
         : "Sposta il percorso.";
     value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
   }

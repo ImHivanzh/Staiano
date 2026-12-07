@@ -6,6 +6,7 @@ import {
 import { optimizePlenumPortOrders } from "@/domain/ducted/auto-ports";
 import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
+import { thawStaleRoutes } from "@/domain/ducted/thaw-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 import { create } from "zustand";
 import type { Duct, Project, Selection } from "@/schemas/project";
@@ -284,6 +285,9 @@ export const useProjectStore = create<State>((set, get) => ({
       const valid = projectSchema.parse(
         syncAttachedPlenums(syncCeilingTerminals(next), routed, removedSides),
       );
+      // Il percorso congelato vale per il tubo e la geometria di quando è stato
+      // calcolato: se cambiano, torna «da calcolare» qui, prima del commit.
+      const project = thawStaleRoutes(baseline, valid);
       const ids = new Set(
         [
           ...valid.rooms,
@@ -310,14 +314,14 @@ export const useProjectStore = create<State>((set, get) => ({
       const previousDucts = new Map(
         (state.project.ducts ?? []).map((duct) => [duct.id, duct] as const),
       );
-      const routesReset = (valid.ducts ?? []).some((duct) => {
+      const routesReset = (project.ducts ?? []).some((duct) => {
         if (duct.kind !== "flexible" || duct.routing === "manual" || duct.locked)
           return false;
         const before = previousDucts.get(duct.id);
         return !before || before.routing === "manual";
       });
       set({
-        project: valid,
+        project,
         past: [...state.past.slice(-49), state.project],
         future: [],
         dirty: true,
