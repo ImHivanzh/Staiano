@@ -72,8 +72,8 @@ if ($dirty.Count -gt 0) {
 Write-Host 'albero pulito'
 
 # 2b. Il manifest dei documenti tecnici deve corrispondere ai cataloghi generati.
-Write-Step 'Manifest dei documenti tecnici'
-Invoke-Native $node @('scripts/catalog-sources.mjs', 'check')
+# Si controlla dopo l'allineamento: il fetch verso GitLab non deve dipendere
+# dallo stato dei documenti locali (e dal processo Node che li verifica).
 
 # 3. Il pacchetto deve corrispondere al ramo main pubblicato: allinea e, se serve, pubblica i commit.
 Write-Step 'Allineamento sorgente e canale EXE GitLab'
@@ -92,6 +92,10 @@ foreach ($releaseRemote in @('origin')) {
   }
 }
 Write-Host "revisione $($head.Substring(0, 12)) allineata"
+
+# 2b. Il manifest dei documenti tecnici deve corrispondere ai cataloghi generati.
+Write-Step 'Manifest dei documenti tecnici'
+Invoke-Native $node @('scripts/catalog-sources.mjs', 'check')
 
 # 4. Dipendenze.
 if (-not (Test-Path (Join-Path $root 'node_modules'))) {
