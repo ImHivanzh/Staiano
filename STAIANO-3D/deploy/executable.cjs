@@ -788,7 +788,7 @@ async function update(dataRoot, config) {
             response.headers.get("x-staiano-build") === processInfo.buildId &&
             processInfo.commit === release.commit &&
             processInfo.executable === target &&
-            (await response.text()).includes("Staiano")
+            (await response.text()).includes("<title>Accesso")
           ) {
             healthy = true;
             break;

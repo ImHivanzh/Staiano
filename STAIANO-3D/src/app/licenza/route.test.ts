@@ -49,7 +49,7 @@ it("mostra il comando EXE per il percorso reale senza chiedere una nuova attivaz
   const response = await page();
   const html = await response.text();
   expect(html).toContain(
-    'id="license-title">Aggiorna Staiano Home Vision</h1>',
+    'id="license-title">Aggiorna Aurem</h1>',
   );
   expect(html).toContain("anche senza l’attività «Staiano HVAC Update»");
   expect(html).toContain(
@@ -80,7 +80,7 @@ it("per il server sorgente spiega dove aggiornare senza proporre comandi EXE", a
   });
   const html = await (await page()).text();
   expect(html).toContain(
-    "aggiornare e riavviare il server Staiano Home Vision",
+    "aggiornare e riavviare il server Aurem",
   );
   expect(html).not.toContain("Get-Content");
   expect(html).not.toContain('name="licenseKey"');

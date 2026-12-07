@@ -382,7 +382,7 @@ async function refreshLicense(
         ok: false,
         state: "update-required",
         message:
-          "Aggiornamento obbligatorio: installare l'ultima versione di Staiano Home Vision prima di avviare il programma.",
+          "Aggiornamento obbligatorio: installare l'ultima versione di Aurem prima di avviare il programma.",
       };
     // Solo il Worker licenze risponde con un JSON con `message`: un 403/404 di WAF, proxy o routing
     // (HTML o corpo vuoto) non prova la revoca e non deve cancellare la licenza locale.

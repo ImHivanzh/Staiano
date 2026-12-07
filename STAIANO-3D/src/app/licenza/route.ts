@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const stateMessages: Record<string, string> = {
   "update-required":
-    "Aggiornamento obbligatorio: installare l'ultima versione di Staiano Home Vision. La licenza rimane attiva.",
+    "Aggiornamento obbligatorio: installare l'ultima versione di Aurem. La licenza rimane attiva.",
   missing: "Nessuna licenza attiva su questa postazione.",
   revoked:
     "La licenza è stata disattivata dal server. Contattare l’assistenza.",
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
     )
     .join("");
   const html = `<!doctype html>
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">${updatingNow ? '<meta http-equiv="refresh" content="4;url=/licenza?aggiornamento=1">' : ""}<title>Licenza — Staiano Home Vision</title>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">${updatingNow ? '<meta http-equiv="refresh" content="4;url=/licenza?aggiornamento=1">' : ""}<title>Licenza — Aurem</title>
 <style>
 @font-face{font-family:Inter;src:url("/fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
@@ -156,27 +156,27 @@ button:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
 @media(max-width:380px){body{padding:12px}.identity{padding:20px}.entry{padding:28px 20px}}
 </style></head>
 <body><main>
-<section class="identity" aria-label="Staiano Home Vision">
-  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Staiano Home Vision<small>Staiano Point</small></span></div>
+<section class="identity" aria-label="Aurem">
+  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Aurem<small>Staiano Point</small></span></div>
   <div class="identity-copy"><h2>Licenza collegata alla postazione.</h2><p>Il configuratore verifica la licenza con il server remoto e resta attivo solo sulla macchina autorizzata.</p></div>
   <p class="local-note">Assistenza: Staiano Point.</p>
 </section>
 <section class="entry" aria-labelledby="license-title">
-  <h1 id="license-title">${updateRequired ? "Aggiorna Staiano Home Vision" : status.ok ? "Licenza" : "Attivazione licenza"}</h1>
+  <h1 id="license-title">${updateRequired ? "Aggiorna Aurem" : status.ok ? "Licenza" : "Attivazione licenza"}</h1>
   <p id="license-message" class="message${tone}"${tone.includes("error") ? ' role="alert"' : ""}>${escapeHtml(message)}</p>
   ${updateRequired ? "" : `<div class="righe">${rows}</div>`}
   ${
     status.ok
       ? `<a class="azione-primaria" href="/">Apri il configuratore</a><p class="access-note">La disattivazione e lo spostamento su un’altra postazione si gestiscono dalla sezione Licenza dell’amministratore.</p>`
       : updateRequired
-        ? `<section class="update-help" aria-label="Come aggiornare Staiano Home Vision">
+        ? `<section class="update-help" aria-label="Come aggiornare Aurem">
   ${
     build.packaged
       ? `<form method="post" action="/api/license"><input type="hidden" name="action" value="update"><button type="submit"${updatingNow ? " disabled" : ""}>${updatingNow ? "Aggiornamento in corso…" : "Forza aggiornamento"}</button></form>
-  <p>Salva il progetto prima di procedere: l’aggiornamento riavvia Staiano Home Vision. Il pulsante avvia subito il controllo. Se non basta, sul computer che esegue StaianoHVAC.exe apri PowerShell come amministratore e incolla questo comando. Funziona anche senza l’attività «Staiano HVAC Update».</p>
+  <p>Salva il progetto prima di procedere: l’aggiornamento riavvia Aurem. Il pulsante avvia subito il controllo. Se non basta, sul computer che esegue StaianoHVAC.exe apri PowerShell come amministratore e incolla questo comando. Funziona anche senza l’attività «Staiano HVAC Update».</p>
   <pre role="region" tabindex="0" aria-label="Comando PowerShell di aggiornamento"><code>${escapeHtml(updateCommand)}</code></pre>
   <p>Se non trovi active.json o manca anche l’attività «Staiano HVAC», richiedi all’assistenza il pacchetto d’installazione aggiornato.</p>`
-      : `<p>Chiedi all’amministratore di aggiornare e riavviare il server Staiano Home Vision. Se usi il browser da un altro computer, l’aggiornamento va eseguito sul server.</p>`
+      : `<p>Chiedi all’amministratore di aggiornare e riavviare il server Aurem. Se usi il browser da un altro computer, l’aggiornamento va eseguito sul server.</p>`
   }
   <p>Al termine, riapri il configuratore. Non occorre inserire di nuovo la chiave di licenza.</p>
   <a href="/">Riapri il configuratore</a>

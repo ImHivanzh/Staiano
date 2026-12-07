@@ -104,7 +104,7 @@ try {
             $updateProcess = Get-Process -Id $updateRecord.pid -ErrorAction Stop
             $updateReady = $updateRecord.buildId -eq $updateBuild -and $updateRecord.buildDirectory -eq $updateDirectory -and
                 $updateProcess -and $updateResponse.StatusCode -eq 200 -and
-                $updateResponse.Content -match 'Staiano' -and
+                $updateResponse.Content -match '<title>[^<]*(Configuratore HVAC|Accesso)' -and
                 (-not $updatePrevious -or $updateRecord.pid -ne $updatePrevious.pid)
             if ($updateReady) { break }
         } catch { }

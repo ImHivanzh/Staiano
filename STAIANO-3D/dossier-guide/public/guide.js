@@ -105,7 +105,7 @@ async function loadProject() {
         : "Hai il dossier completo. Usa l’indice del PDF per raggiungere le tavole e le schede disponibili nel progetto.",
     );
     status.textContent =
-      "Riepilogo decifrato dal servizio Staiano Home Vision.";
+      "Riepilogo decifrato dal servizio Aurem.";
     document.querySelector("#snapshot").hidden = false;
   } catch {
     if (payload !== location.hash.slice(1)) return;

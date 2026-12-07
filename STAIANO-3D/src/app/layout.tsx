@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "../../public/sistema.css";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Staiano Home Vision | Configuratore HVAC",
+  title: "Aurem | Configuratore HVAC",
   description: "Progettazione preliminare HVAC locale — Staiano Point",
   icons: { icon: "/logo.svg" },
 };

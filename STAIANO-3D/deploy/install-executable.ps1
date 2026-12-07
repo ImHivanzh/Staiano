@@ -76,7 +76,7 @@ try {
     if ($testProcess.HasExited) { throw 'EXE terminato durante il collaudo. Consultare exe-test.stderr.log.' }
     try {
       $response = Invoke-WebRequest ('http://127.0.0.1:' + $testPort + '/accedi') -UseBasicParsing -TimeoutSec 3
-      $ready = $response.StatusCode -eq 200 -and $response.Headers['X-Staiano-Build'] -eq $release.buildId -and $response.Content -match 'Staiano'
+      $ready = $response.StatusCode -eq 200 -and $response.Headers['X-Staiano-Build'] -eq $release.buildId -and $response.Content -match '<title>Accesso'
       if ($ready) { break }
     } catch { }
   }

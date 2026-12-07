@@ -1451,14 +1451,14 @@ export function Configurator() {
           <span className="bollo">
             <Image
               src="/logo.svg"
-              alt="Staiano Home Vision"
+              alt="Aurem"
               width={44}
               height={36}
               unoptimized
             />
           </span>
           <span className="testo-marchio">
-            <strong className="nome-marchio">Staiano Home Vision</strong>
+            <strong className="nome-marchio">Aurem</strong>
             <small>Configuratore tecnico</small>
           </span>
         </div>
@@ -1617,7 +1617,7 @@ export function Configurator() {
         )}
         <div className="piede-lato">
           <span className="locale-indicatore">
-            {userName || "Staiano Home Vision"}
+            {userName || "Aurem"}
           </span>
           <small>Archivio sul dispositivo</small>
           <span className="credito-sviluppatore">
@@ -2095,7 +2095,7 @@ export function Configurator() {
                 <p role="status">{bootError}</p>
                 <p>
                   I progetti restano salvati sul dispositivo. Riprova; se non
-                  basta, chiudi le altre schede di Staiano Home Vision o riavvia
+                  basta, chiudi le altre schede di Aurem o riavvia
                   il browser.
                 </p>
                 <div

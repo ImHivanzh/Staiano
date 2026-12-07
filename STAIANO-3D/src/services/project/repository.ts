@@ -51,7 +51,7 @@ const withTimeout = <T>(work: Promise<T>): Promise<T> => {
       () =>
         reject(
           new Error(
-            "Archivio locale non risponde. Chiudere le altre schede di Staiano Home Vision o riavviare il browser, poi riprovare.",
+            "Archivio locale non risponde. Chiudere le altre schede di Aurem o riavviare il browser, poi riprovare.",
           ),
         ),
       DB_TIMEOUT_MS,
@@ -110,7 +110,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
           timedOut = true;
           reject(
             new Error(
-              "Archivio locale non risponde. Chiudere le altre schede di Staiano Home Vision o riavviare il browser, poi riprovare.",
+              "Archivio locale non risponde. Chiudere le altre schede di Aurem o riavviare il browser, poi riprovare.",
             ),
           );
         }, DB_TIMEOUT_MS);

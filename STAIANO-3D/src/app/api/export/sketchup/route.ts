@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return new Response(bytes, {
       headers: {
         "Content-Type": "application/octet-stream",
-        "Content-Disposition": "attachment; filename=Staiano Home Vision.skp",
+        "Content-Disposition": "attachment; filename=Aurem.skp",
         "Cache-Control": "no-store",
       },
     });

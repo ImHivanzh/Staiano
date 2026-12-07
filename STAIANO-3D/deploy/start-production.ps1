@@ -27,8 +27,8 @@ New-Item -ItemType Directory -Path $taskCache -Force | Out-Null
 
 function Test-StaianoResponse($Response) {
     return $Response.StatusCode -eq 200 -and (
-        $Response.Content -match '<title>Staiano \| Configuratore HVAC</title>' -or
-        $Response.Content -match '<title>Accesso [^<]*Staiano</title>'
+        $Response.Content -match '<title>[^<]*Configuratore HVAC</title>' -or
+        $Response.Content -match '<title>Accesso[^<]*</title>'
     )
 }
 
