@@ -464,6 +464,15 @@ function crossesBody(
   const bounds = new Box3().setFromPoints(samples).expandByScalar(radius);
   for (const body of volumes) {
     if (!bounds.intersectsBox(body.bounds)) continue;
+    // Bocchetta o plenum servito dall'interno del vano: i pannelli si possono
+    // attraversare solo per raggiungerlo, come nel controllo collisioni.
+    if (
+      "recessedIds" in body &&
+      body.recessedIds?.some(
+        (id) => startIds.includes(id) || endIds.includes(id),
+      )
+    )
+      continue;
     for (let i = 1; i < samples.length; i++) {
       let lo = lengths[i - 1],
         hi = lengths[i];
@@ -1382,9 +1391,10 @@ function flexibleRouteTier(
         ? []
         : [0, 0.025, 0.05, 0.08].map((extra) => `rest:${restLevel + extra}`);
     // Plenum dentro un finto pilastro: il flessibile scende nel cavedio, ma la
-    // curva prima di scendere sfiora il bordo del controsoffitto e il filo del
-    // pannello frontale. Il tratto orizzontale va alzato finché la curva non
-    // resta sopra il pannello.
+    // curva prima di scendere sfiora il bordo del controsoffitto. Il tratto
+    // orizzontale sale con un profilo dedicato, senza superare l'altezza utile
+    // del vuoto (solaio meno ingombro del tubo): altrimenti il candidato alto
+    // viene scartato e resta la discesa che taglia il controsoffitto.
     const casingLevel =
       !cavity &&
       terminal.mounting === "wall" &&
@@ -1392,10 +1402,26 @@ function flexibleRouteTier(
       casingAt(project, terminal.floorId, target.position, target.elevationM)
         ? terminalRoom.ceilingHeightM + hoseRadius + 0.005
         : null;
+    const casingRoofMax =
+      casingLevel == null || !terminalRoom
+        ? null
+        : roofHeightAt(project, terminalRoom, terminal.position) -
+          hoseRadius -
+          0.01;
     const casingProfiles =
-      casingLevel === null
+      casingLevel == null || casingRoofMax == null
         ? []
-        : [0.17, 0.21].map((extra) => `climb:${casingLevel + extra}`);
+        : [
+            ...new Set([
+              casingLevel + 0.17,
+              Math.min(casingLevel + 0.21, casingRoofMax),
+            ]),
+          ]
+            .filter(
+              (level) =>
+                level > casingLevel + 1e-6 && level <= casingRoofMax + 1e-6,
+            )
+            .map((level) => `climb:${level}`);
     // Bocchetta a parete su muro pieno: il tubo resta nel vuoto fino a sopra il
     // collare e scende in verticale. La discesa dolce del flessibile non serve,
     // e con un salto alto le due corse parallele si toccherebbero.
@@ -1861,8 +1887,16 @@ function flexibleRouteTier(
                     : profile.startsWith("climb:")
                       ? // Salita dolce dal vuoto, completata prima del collare: la
                         // curva che scende nel cavedio deve arrivare in piano.
+                        // Il raccordo d'uscita resta orizzontale: il tubo deve
+                        // lasciare il collare dritto (e il percorso congelato
+                        // deve poter essere ricostruito tale e quale).
                         shaped.map((point, i) => {
                           const level = Number(profile.slice(6));
+                          if (
+                            Math.hypot(point.x - from.x, point.y - from.y) <=
+                            0.02
+                          )
+                            return { ...point, elevationM: from.elevationM };
                           const ramp = Math.min(
                             1,
                             i / Math.max(1, (shaped.length - 1) * 0.6),
@@ -2246,9 +2280,28 @@ function frozenRouteStraight(
       (ax * bx + ay * by + az * bz) / (la * lb) > 0.985
     );
   };
+  // Il calcolo automatico alza il raccordo alla quota del vuoto: in pianta il
+  // punto resta quello del raccordo, anche se in quota la rampa parte subito.
+  // La direzione resta però quella del collare (mai un ingresso verticale).
+  const atLead = (point: RoutePoint, lead: RoutePoint, anchor: RoutePoint) => {
+    if (Math.hypot(point.x - lead.x, point.y - lead.y) > 0.03) return false;
+    const ax = point.x - anchor.x,
+      ay = point.y - anchor.y,
+      az = point.elevationM - anchor.elevationM;
+    const bx = lead.x - anchor.x,
+      by = lead.y - anchor.y,
+      bz = lead.elevationM - anchor.elevationM;
+    const la = Math.hypot(ax, ay, az),
+      lb = Math.hypot(bx, by, bz);
+    return (
+      la > 1e-6 && lb > 1e-6 && (ax * bx + ay * by + az * bz) / (la * lb) >= 0.7
+    );
+  };
   return (
-    straight(start, points[1], start, leads.from) &&
-    straight(points[points.length - 2], end, leads.to, end)
+    (straight(start, points[1], start, leads.from) ||
+      atLead(points[1], leads.from, start)) &&
+    (straight(points[points.length - 2], end, leads.to, end) ||
+      atLead(points[points.length - 2], leads.to, end))
   );
 }
 

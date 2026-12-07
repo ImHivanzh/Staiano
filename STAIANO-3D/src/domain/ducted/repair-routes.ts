@@ -2,6 +2,7 @@ import type { Duct, Project } from "@/schemas/project";
 import { ductScenePaths, findDuctCollisions } from "./collisions";
 import { computeDuctRoute, ductPathHits } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
+import { casingAt } from "../geometry/pillars";
 
 /**
  * Un tubo che ne attraversa un altro si rifà in una corsia propria. Vale per i
@@ -10,7 +11,20 @@ import { flexibleDuctCurve } from "./flexible-curve";
  */
 const MAX_ROUNDS = 2;
 
-/** Canali flessibili salvati che toccano un altro percorso della scena. */
+/**
+ * Il tubo serve un plenum dentro un finto pilastro: il suo percorso congelato
+ * può essere rimasto alla geometria di prima (collare, vuoto, cavedio) e
+ * tagliare il controsoffitto. Vale la pena riprovare il calcolo automatico.
+ */
+function servesCasing(project: Project, duct: Duct): boolean {
+  const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+  return (
+    !!plenum &&
+    !!casingAt(project, plenum.floorId, plenum.position, plenum.elevationM)
+  );
+}
+
+/** Canali flessibili salvati che toccano un altro percorso o che servono un cavedio. */
 function collidingDuctIds(project: Project): string[] {
   const paths = ductScenePaths(project);
   const byId = new Map(paths.map((path) => [path.id, path] as const));
@@ -18,9 +32,13 @@ function collidingDuctIds(project: Project): string[] {
   for (const [key, collision] of findDuctCollisions(project, paths)) {
     const path = byId.get(key)?.duct;
     if (!path || path.kind !== "flexible") continue;
-    // `withIds` contiene gli id dei percorsi: solo un altro tubo fa scattare la
-    // riparazione, non un corpo o il soffitto.
-    if (collision.withIds.some((id) => id !== key && byId.has(id)))
+    // `withIds` contiene gli id dei percorsi: un altro tubo fa scattare la
+    // riparazione. Un corpo o il soffitto contano solo nel cavedio, dove il
+    // percorso congelato può non corrispondere più all'apertura.
+    if (
+      collision.withIds.some((id) => id !== key && byId.has(id)) ||
+      servesCasing(project, path)
+    )
       ids.push(path.id);
   }
   return ids;

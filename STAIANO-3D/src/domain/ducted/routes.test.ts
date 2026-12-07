@@ -602,6 +602,33 @@ it("corrects collar entry on saved manual routes without rewriting their waypoin
   expect(JSON.stringify(duct.waypoints)).toBe(before);
 });
 
+it("keeps a frozen route whose collar lead is raised by the void", () => {
+  const p = fixture();
+  const duct = p.ducts![0];
+  const automatic = {
+    ...duct,
+    routing: "orthogonal" as const,
+    waypoints: [],
+  };
+  const route = ductRoute({ ...p, ducts: [automatic] }, automatic);
+  // Il calcolo alza il raccordo alla quota del vuoto: 12 cm più su del collare,
+  // abbastanza da non essere "dritto" per la tolleranza di 10°, ma sempre lungo
+  // l'uscita del collare.
+  const raised = route.slice(1, -1).map((point, index) =>
+    index === 0 ? { ...point, elevationM: point.elevationM + 0.12 } : point,
+  );
+  expect(raised.length).toBeGreaterThan(0);
+  const frozen = {
+    ...duct,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: raised,
+  };
+  const frozenRoute = ductRoute({ ...p, ducts: [frozen] }, frozen);
+  expect(frozenRoute.length).toBe(raised.length + 2);
+  expect(frozenRoute[1]).toEqual(raised[0]);
+});
+
 it("keeps the hose when the operator deletes every bend", () => {
   const p = fixture();
   const terminal = p.airTerminals[0];

@@ -57,6 +57,27 @@ describe("travi", () => {
     expect(body?.recessedIds).toContain(inside.id);
   });
 
+  it("il finto pilastro è un cavedio: i pannelli lasciano passare il tubo", () => {
+    const start = base();
+    let p = addPillar(start, start.floors[0].id, {
+      ...beamInput,
+      kind: "drywall",
+      widthMm: 1000,
+      depthMm: 500,
+      heightMm: 2700,
+    });
+    p = insertPlenum(p, p.rooms[0].id, { x: 5, y: 4 });
+    const plenum = p.plenums[0];
+    plenum.elevationM = 1;
+    const casing = p.pillars![0];
+    const panels = bodies(p, new Set([p.floors[0].id]), new Map()).filter(
+      (body) => body.deviceId === casing.id,
+    );
+    expect(panels.length).toBeGreaterThan(0);
+    for (const panel of panels)
+      expect(panel.recessedIds).toContain(plenum.id);
+  });
+
   it("senza controsoffitto la trave resta attaccata al solaio", () => {
     const start = base();
     start.rooms[0].ceilingHeightM = null;

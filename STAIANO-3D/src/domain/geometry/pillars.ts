@@ -272,11 +272,13 @@ export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
 
 /**
  * Apparecchi (bocchette, plenum, macchine, ventilconvettori, …) serviti
- * dall'interno della trave: per la cava basta che stiano nel suo ingombro in
- * pianta e vicini al fondo aperto, non dentro lo spessore dei pannelli.
+ * dall'interno dell'elemento cavo — falsa trave o finto pilastro: per il cavedio
+ * basta che stiano nel suo ingombro in pianta e vicini al fondo aperto, non
+ * dentro lo spessore dei pannelli.
  */
 export function beamRecessedIds(project: Project, beam: Pillar): string[] {
-  if (!isBeam(beam)) return [];
+  // Un pilastro pieno non ha un vano: il suo interno è sempre un ostacolo.
+  if (!isBeam(beam) && !isCasing(beam)) return [];
   const hollow = isHollowBeam(beam);
   const footprint = pillarFootprint(beam);
   const [low, high] = pillarSpanM(project, beam);

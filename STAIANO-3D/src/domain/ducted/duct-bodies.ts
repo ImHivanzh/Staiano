@@ -213,13 +213,13 @@ export function bodies(
             panel.highM ?? high,
             label,
           );
-        // Bocchette e plenum serviti dall'interno della falsa trave: il
-        // flessibile può attraversare i pannelli solo per raggiungerli.
-        if (isHollowBeam(p)) {
-          const recessed = beamRecessedIds(project, p);
+        // Bocchette e plenum serviti dall'interno dell'elemento cavo (falsa
+        // trave o finto pilastro): il flessibile può attraversare i pannelli
+        // solo per raggiungerli.
+        const recessed = beamRecessedIds(project, p);
+        if (recessed.length)
           for (let index = before; index < result.length; index++)
             result[index].recessedIds = recessed;
-        }
       } else full();
     } else {
       full();
