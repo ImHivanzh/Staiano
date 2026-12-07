@@ -8,6 +8,7 @@ import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { thawStaleRoutes } from "@/domain/ducted/thaw-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
+import { attachTerminalsToStructures } from "@/domain/geometry/move-device";
 import { create } from "zustand";
 import type { Duct, Project, Selection } from "@/schemas/project";
 import { projectSchema } from "@/schemas/project";
@@ -266,9 +267,9 @@ export const useProjectStore = create<State>((set, get) => ({
         baseline,
       );
       // Incroci fra flessibili: prova a spostare gli stacchi prima di salvare.
-      let optimized = changed;
+      let optimized = attachTerminalsToStructures(changed);
       try {
-        optimized = optimizePlenumPortOrders(changed);
+        optimized = optimizePlenumPortOrders(optimized);
       } catch {
         // L'ottimizzazione non deve impedire la modifica richiesta.
       }

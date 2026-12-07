@@ -23,6 +23,8 @@ export function snapTerminalPose(
   id: string,
   target: Point,
   options: SnapOptions,
+  /** Solo questa struttura: una bocchetta creata dentro il finto pilastro si aggancia alla sua faccia. */
+  onlyPillarId?: string,
 ) {
   const item = project.airTerminals.find((t) => t.id === id);
   if (!item) throw new Error("Bocchetta inesistente.");
@@ -43,30 +45,35 @@ export function snapTerminalPose(
   if (!options.enabled && item.mounting !== "wall") return free;
   const depth =
     (item.mounting === "ceiling" ? item.heightMm : (item.depthMm ?? 0)) / 1000;
-  const wallCandidates = project.walls
-    .filter((w) => w.floorId === item.floorId)
-    .flatMap((wall) =>
-      project.rooms
-        .filter((r) => r.wallIds.includes(wall.id))
-        .flatMap((r) => {
-          const span = roomWallSpan(r, wall);
-          return span
-            ? [
-                {
-                  wall: wall as Wall | null,
-                  room: r,
-                  span,
-                  nearest: projection(target, span.start, span.end),
-                  name: "Parete",
-                },
-              ]
-            : [];
-        }),
-    );
-  // Travi e pilastri sono pareti a tutti gli effetti: ogni faccia è un riferimento.
+  const wallCandidates = onlyPillarId
+    ? []
+    : project.walls
+        .filter((w) => w.floorId === item.floorId)
+        .flatMap((wall) =>
+          project.rooms
+            .filter((r) => r.wallIds.includes(wall.id))
+            .flatMap((r) => {
+              const span = roomWallSpan(r, wall);
+              return span
+                ? [
+                    {
+                      wall: wall as Wall | null,
+                      room: r,
+                      span,
+                      nearest: projection(target, span.start, span.end),
+                      name: "Parete",
+                    },
+                  ]
+                : [];
+            }),
+        );
+  // Travi e pilastri sono pareti a tutti e gli effetti: ogni faccia è un riferimento.
   // Giro orario, così la normale sinistra (usata per la posizione) esce dal volume.
   const structuralCandidates = (project.pillars ?? [])
-    .filter((p) => p.floorId === item.floorId)
+    .filter(
+      (p) =>
+        p.floorId === item.floorId && (!onlyPillarId || p.id === onlyPillarId),
+    )
     .flatMap((p) => {
       const c = footprintCorners(
         p.position,
@@ -128,12 +135,10 @@ export function snapTerminalPose(
       : 0;
   const faceWidthM = itemWidth / 1000;
   const half =
-    (faceWidthM * Math.abs(Math.cos(yaw)) +
-      depth * Math.abs(Math.sin(yaw))) /
+    (faceWidthM * Math.abs(Math.cos(yaw)) + depth * Math.abs(Math.sin(yaw))) /
     2;
   const normalHalf =
-    (faceWidthM * Math.abs(Math.sin(yaw)) +
-      depth * Math.abs(Math.cos(yaw))) /
+    (faceWidthM * Math.abs(Math.sin(yaw)) + depth * Math.abs(Math.cos(yaw))) /
     2;
   const safeStart = half + 0.02,
     safeEnd = span.lengthM - half - 0.02;

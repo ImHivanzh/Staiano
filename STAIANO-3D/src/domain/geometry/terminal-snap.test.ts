@@ -4,8 +4,9 @@ import {
   guidedProjectFixture,
 } from "../../../tests/guided-fixture";
 import { addRectangle } from "../project";
+import { addPillar } from "./pillars";
 import { snapTerminalPose } from "./terminal-snap";
-import { movePlacedDevice } from "./move-device";
+import { attachTerminalsToStructures, movePlacedDevice } from "./move-device";
 import {
   addTerminalPlenum,
   syncAttachedPlenums,
@@ -73,4 +74,46 @@ it("la bocchetta a parete resta nella stanza di partenza vicino al muro condivis
     expect(pose.roomId).not.toBe(bedroom.id);
     expect(pose.position.x).toBeLessThan(8.15);
   }
+});
+
+it("una bocchetta dentro il finto pilastro si aggancia alla faccia della cassa", () => {
+  let project = addGuidedTerminal(guidedProjectFixture(), 500, "EDLS", "wall");
+  const room = project.rooms[0];
+  const center = { x: room.centroid.x, y: room.centroid.y };
+  project = addPillar(project, project.floors[0].id, {
+    kind: "drywall",
+    position: center,
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+  });
+  const casing = project.pillars!.at(-1)!;
+  const pose = snapTerminalPose(
+    project,
+    project.airTerminals.at(-1)!.id,
+    center,
+    snap,
+    casing.id,
+  );
+  // Faccia più vicina (sud): il corpo resta fuori dal volume, agganciato.
+  expect(pose.wallId).toBeNull();
+  expect(pose.position.x).toBeCloseTo(center.x, 6);
+  expect(pose.position.y).toBeCloseTo(center.y - 0.25 - 0.05, 6);
+  expect(pose.rotation).toBeCloseTo(Math.PI, 6);
+
+  const attached = attachTerminalsToStructures({
+    ...project,
+    airTerminals: project.airTerminals.map((terminal, index) =>
+      index === project.airTerminals.length - 1
+        ? { ...terminal, position: center }
+        : terminal,
+    ),
+  });
+  expect(attached.airTerminals.at(-1)!.position.y).toBeCloseTo(
+    center.y - 0.25 - 0.05,
+    6,
+  );
+  // Già sul filo esterno: il secondo giro non sposta nulla.
+  expect(attachTerminalsToStructures(attached)).toBe(attached);
 });

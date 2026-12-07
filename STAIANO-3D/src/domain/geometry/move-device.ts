@@ -11,6 +11,7 @@ import {
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { snapTerminalPose } from "./terminal-snap";
+import { isCasing, pillarFootprint } from "./pillars";
 import {
   ceilingFrontPose,
   ceilingHeightAt,
@@ -63,6 +64,8 @@ export function movePlacedDevice(
   deviceId: string,
   target: Point,
   snap?: SnapOptions,
+  /** Aggancia la bocchetta a una sola struttura (la cassa su cui è stata posata). */
+  onlyPillarId?: string,
 ): Project {
   if (!Number.isFinite(target.x) || !Number.isFinite(target.y))
     throw new Error("Posizione non valida.");
@@ -114,7 +117,8 @@ export function movePlacedDevice(
       .flatMap((s) => s.indoorUnits.map((u) => ({ u, s })))
       .find(({ u }) => u.id === attached.attachmentId);
     const owner =
-      unit?.u ?? project.airTerminals.find((t) => t.id === attached.attachmentId);
+      unit?.u ??
+      project.airTerminals.find((t) => t.id === attached.attachmentId);
     if (owner) {
       if (attached.locked)
         throw new Error("Sbloccare l’elemento prima di spostarlo.");
@@ -220,7 +224,7 @@ export function movePlacedDevice(
   if (terminal && (snap || terminal.ceilingBandId)) {
     const pose = terminal.ceilingBandId
       ? ceilingFrontPose(project, terminal, target)
-      : snapTerminalPose(project, deviceId, target, snap!);
+      : snapTerminalPose(project, deviceId, target, snap!, onlyPillarId);
     return {
       ...project,
       airTerminals: project.airTerminals.map((t) =>
@@ -252,7 +256,8 @@ export function movePlacedDevice(
   if (fanCoil?.mounting === "ceiling") {
     const room =
       project.rooms.find(
-        (r) => r.floorId === fanCoil.floorId && pointInPolygon(target, r.polygon),
+        (r) =>
+          r.floorId === fanCoil.floorId && pointInPolygon(target, r.polygon),
       ) ??
       project.rooms.find(
         (r) => r.id === fanCoil.roomId && r.floorId === fanCoil.floorId,
@@ -357,7 +362,9 @@ export function movePlacedDevice(
         (r) =>
           r.floorId === terminal.floorId && pointInPolygon(target, r.polygon),
       ) ??
-      project.rooms.find((r) => r.id === terminal.roomId && r.floorId === terminal.floorId);
+      project.rooms.find(
+        (r) => r.id === terminal.roomId && r.floorId === terminal.floorId,
+      );
     const position = room
       ? fittingPosition(
           room,
@@ -430,7 +437,9 @@ export function movePlacedDevice(
         position,
       })
     )
-      throw new Error("La cassetta non rientra nel soffitto della stanza servita.");
+      throw new Error(
+        "La cassetta non rientra nel soffitto della stanza servita.",
+      );
     return {
       ...project,
       hvacSystems: project.hvacSystems.map((system) => ({
@@ -503,19 +512,22 @@ export function movePlacedDevice(
   const moved = {
     roomId: chosen.room.id,
     wallId: chosen.wall.id,
-    position: recessedFanCoil || (!!fanCoilProduct && fanCoilWallRecess(fanCoilProduct, chosen.wall, chosen.room.id))
-      ? positionRecessedAlongRoomWall(
-          chosen.room,
-          chosen.wall,
-          offset,
-          (item.depthMm ?? 0) / 1000,
-        )
-      : positionAlongRoomWall(
-          chosen.room,
-          chosen.wall,
-          offset,
-          (item.depthMm ?? 0) / 1000,
-        ),
+    position:
+      recessedFanCoil ||
+      (!!fanCoilProduct &&
+        fanCoilWallRecess(fanCoilProduct, chosen.wall, chosen.room.id))
+        ? positionRecessedAlongRoomWall(
+            chosen.room,
+            chosen.wall,
+            offset,
+            (item.depthMm ?? 0) / 1000,
+          )
+        : positionAlongRoomWall(
+            chosen.room,
+            chosen.wall,
+            offset,
+            (item.depthMm ?? 0) / 1000,
+          ),
     rotation: Math.atan2(span.end.y - span.start.y, span.end.x - span.start.x),
   };
   const radiator = project.radiators.find((unit) => unit.id === deviceId);
@@ -577,4 +589,48 @@ export function movePlacedDevice(
       ),
     })),
   };
+}
+
+/** Aggancio di una bocchetta a parete alla faccia più vicina della cassa. */
+const ATTACH_SNAP: SnapOptions = {
+  enabled: true,
+  orthogonal: false,
+  angle45: false,
+  grid: false,
+  parallel: false,
+  stepM: 0.1,
+  toleranceM: 0.5,
+};
+
+/**
+ * Una bocchetta a parete non resta sospesa nel vuoto di un finto pilastro: se
+ * il suo punto cade dentro il vano si aggancia alla faccia più vicina.
+ * Idempotente: una bocchetta già sul filo esterno non si muove. La falsa trave
+ * resta esclusa: le sue bocchette sono incassate di proposito.
+ */
+export function attachTerminalsToStructures(project: Project): Project {
+  let next = project;
+  for (const terminal of project.airTerminals) {
+    if (
+      terminal.mounting !== "wall" ||
+      terminal.ceilingBandId ||
+      terminal.locked
+    )
+      continue;
+    const casing = (project.pillars ?? []).find(
+      (pillar) =>
+        pillar.floorId === terminal.floorId &&
+        isCasing(pillar) &&
+        pointInPolygon(terminal.position, pillarFootprint(pillar)),
+    );
+    if (!casing) continue;
+    next = movePlacedDevice(
+      next,
+      terminal.id,
+      terminal.position,
+      ATTACH_SNAP,
+      casing.id,
+    );
+  }
+  return next;
 }

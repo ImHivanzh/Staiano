@@ -1,14 +1,19 @@
 "use client";
+import { useState } from "react";
 import { LengthInput } from "./LengthInput";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
 import { addPillar } from "@/domain/geometry/pillars";
 import { ceilingHeightAt } from "@/domain/geometry/ceilings";
+import { pointInPolygon } from "@/domain/geometry/primitives";
 import { numberFromForm } from "@/utils/format";
+import type { Project } from "@/schemas/project";
 
 /** Tre decimali: un centimetro in metri, senza il rumore del calcolo. */
 const roundCentimetres = (value: number | undefined) =>
   value === undefined ? 0 : Number(value.toFixed(3));
+
+type Room = Project["rooms"][number];
 
 export function PillarDialog() {
   const { project, selection, activeFloorId, commit, pillarDialog } =
@@ -28,9 +33,56 @@ export function PillarDialog() {
   const room =
     project.rooms.find((r) => r.id === selection[0]?.id) ??
     project.rooms.find((r) => r.floorId === activeFloorId);
+  return (
+    <PillarForm
+      key={`${pillarDialog}:${selection[0]?.id ?? activeFloorId}`}
+      project={project}
+      activeFloorId={activeFloorId}
+      room={room}
+      noun={noun}
+      beam={beam}
+      casing={casing}
+      commit={commit}
+    />
+  );
+}
+
+function PillarForm({
+  project,
+  activeFloorId,
+  room,
+  noun,
+  beam,
+  casing,
+  commit,
+}: {
+  project: Project;
+  activeFloorId: string;
+  room: Room | undefined;
+  noun: string;
+  beam: boolean;
+  casing: boolean;
+  commit: (change: (project: Project) => Project) => void;
+}) {
   const finishedTopM = room
     ? ceilingHeightAt(project, room, room.centroid)
     : project.projectSettings.defaultHeightM;
+  // Il finto pilastro arriva a pari col cartongesso del punto in cui lo si posa:
+  // se la stanza selezionata è un'altra, il default seguiva il suo soffitto e
+  // lasciava la cassa fuori quota. La quota segue X e Y finché non la si scrive.
+  const [placed, setPlaced] = useState({
+    x: roundCentimetres(room?.centroid.x),
+    y: roundCentimetres(room?.centroid.y),
+  });
+  const placedRoom =
+    project.rooms.find(
+      (item) =>
+        item.floorId === activeFloorId && pointInPolygon(placed, item.polygon),
+    ) ?? room;
+  const casingTopMm = Math.round(
+    (placedRoom ? ceilingHeightAt(project, placedRoom, placed) : finishedTopM) *
+      1000,
+  );
   const close = () => useProjectStore.setState({ pillarDialog: false });
   return (
     <div className="sfondo-dialogo">
@@ -85,39 +137,73 @@ export function PillarDialog() {
           }}
         >
           {[
-            ["width", `Larghezza ${noun} (mm)`, 300],
-            ["depth", `Profondità ${noun} (mm)`, beam ? 3000 : 300],
+            { name: "width", label: `Larghezza ${noun} (mm)`, value: 300 },
+            {
+              name: "depth",
+              label: `Profondità ${noun} (mm)`,
+              value: beam ? 3000 : 300,
+            },
             beam
-              ? ["height", "Spessore sotto il controsoffitto (mm)", 300]
+              ? {
+                  name: "height",
+                  label: "Spessore sotto il controsoffitto (mm)",
+                  value: 300,
+                }
               : casing
-                ? ["height", "Altezza finto pilastro (mm)", finishedTopM * 1000]
-                : [
-                    "height",
-                    "Altezza pilastro (mm)",
-                    (room?.heightM ?? project.projectSettings.defaultHeightM) *
-                      1000,
-                  ],
+                ? {
+                    name: "height",
+                    label: "Altezza finto pilastro (mm)",
+                    value: casingTopMm,
+                    // La quota segue X/Y: si rimonta il campo col nuovo default.
+                    key: `height-${casingTopMm}`,
+                  }
+                : {
+                    name: "height",
+                    label: "Altezza pilastro (mm)",
+                    value:
+                      (room?.heightM ??
+                        project.projectSettings.defaultHeightM) * 1000,
+                  },
             // Centesimi di metro: il centro stanza arriva con il rumore del
             // calcolo e non va mostrato come 2,3499999999999996.
-            ["x", `Posizione X ${noun} (m)`, roundCentimetres(room?.centroid.x)],
-            ["y", `Posizione Y ${noun} (m)`, roundCentimetres(room?.centroid.y)],
-            ["rotation", `Orientamento ${noun} (gradi)`, 0],
-          ].map(([name, label, value]) =>
-            /\((m|mm|cm)\)$/.test(String(label)) ? (
+            {
+              name: "x",
+              label: `Posizione X ${noun} (m)`,
+              value: placed.x,
+              onValueChange: (value: number) =>
+                Number.isFinite(value) &&
+                setPlaced((current) => ({ ...current, x: value })),
+            },
+            {
+              name: "y",
+              label: `Posizione Y ${noun} (m)`,
+              value: placed.y,
+              onValueChange: (value: number) =>
+                Number.isFinite(value) &&
+                setPlaced((current) => ({ ...current, y: value })),
+            },
+            {
+              name: "rotation",
+              label: `Orientamento ${noun} (gradi)`,
+              value: 0,
+            },
+          ].map(({ name, label, value, key, onValueChange }) =>
+            /\((m|mm|cm)\)$/.test(label) ? (
               <LengthInput
-                key={name}
-                label={String(label).replace(/ \((m|mm|cm)\)$/, "")}
+                key={key ?? name}
+                label={label.replace(/ \((m|mm|cm)\)$/, "")}
                 baseUnit={
-                  String(label).endsWith("(mm)")
+                  label.endsWith("(mm)")
                     ? "mm"
-                    : String(label).endsWith("(cm)")
+                    : label.endsWith("(cm)")
                       ? "cm"
                       : "m"
                 }
-                name={String(name)}
-                aria-label={String(label)}
+                name={name}
+                aria-label={label}
                 step="any"
                 defaultValue={value}
+                onValueChange={onValueChange}
                 required
               />
             ) : (
@@ -125,8 +211,8 @@ export function PillarDialog() {
                 <span>{label}</span>
                 <input
                   type="number"
-                  name={String(name)}
-                  aria-label={String(label)}
+                  name={name}
+                  aria-label={label}
                   step="any"
                   defaultValue={value}
                   required

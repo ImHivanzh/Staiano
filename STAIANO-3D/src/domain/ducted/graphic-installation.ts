@@ -9,6 +9,7 @@ import {
 } from "../air-terminals/operator";
 import { linearRunMembers, layoutLinearRun } from "../air-terminals/linear-run";
 import { pointInPolygon } from "../geometry/primitives";
+import { isCasing, pillarFootprint } from "../geometry/pillars";
 import { needsTerminalReconfiguration } from "../air-terminals/legacy";
 import { ductedRoomAllocation } from "./apply";
 import { refreshDuctedBindings } from "./refresh";
@@ -333,6 +334,33 @@ export function saveTerminalOnPlan(
     arranged[0].id,
     arranged[0].position,
   );
+  // Una bocchetta posata dentro un finto pilastro si aggancia alla sua faccia:
+  // non deve restare sospesa nel vuoto della cassa.
+  const casing =
+    arranged[0].mounting === "wall"
+      ? (project.pillars ?? []).find(
+          (pillar) =>
+            pillar.floorId === arranged[0].floorId &&
+            isCasing(pillar) &&
+            pointInPolygon(point, pillarFootprint(pillar)),
+        )
+      : undefined;
+  if (casing)
+    positioned = movePlacedDevice(
+      positioned,
+      arranged[0].id,
+      point,
+      {
+        enabled: true,
+        orthogonal: false,
+        angle45: false,
+        grid: false,
+        parallel: false,
+        stepM: 0.1,
+        toleranceM: 0.5,
+      },
+      casing.id,
+    );
   const systemId =
     old?.systemId ??
     project.ductedDrafts?.find((draft) => draft.id === draftId)?.machineId ??
