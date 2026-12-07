@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addRectangle, createProject, recomputeProject } from "@/domain/project";
 import { insertPlenum } from "@/domain/ducted/attached-plenums";
 import { bodies } from "@/domain/ducted/duct-bodies";
+import { casingCeilingHint } from "@/domain/ducted/collisions";
 import { validateProject } from "@/domain/validation";
 import { addPillar, addPillarFromSegment, BEAM_SECTION_STEP_MM, beamCasingPanels, beamCasingTooThin, beamRecessedIds, beamSectionChanges, clipToConvex, growBeamSection, pillarFootprint, pillarSpanM, selectedBeams } from "./pillars";
 import { ceilingBandPolygon } from "./ceilings";
@@ -76,6 +77,44 @@ describe("travi", () => {
     expect(panels.length).toBeGreaterThan(0);
     for (const panel of panels)
       expect(panel.recessedIds).toContain(plenum.id);
+  });
+
+  it("spiega come uscire dal cavedio: alzare il pilastro o allargarlo", () => {
+    const input = {
+      ...beamInput,
+      kind: "drywall" as const,
+      widthMm: 1000,
+      depthMm: 500,
+    };
+    const start = base();
+    const low = addPillar(start, start.floors[0].id, {
+      ...input,
+      heightMm: 2300,
+    });
+    const lowHint = casingCeilingHint(
+      low,
+      low.pillars![0],
+      low.rooms[0],
+      0.149,
+      { x: 4.6, y: 4 },
+      "PIL1",
+    );
+    expect(lowHint).toContain("alto 2.30 m");
+    expect(lowHint).toContain("almeno a 2.40 m");
+
+    const tall = addPillar(start, start.floors[0].id, {
+      ...input,
+      heightMm: 2700,
+    });
+    const edgeHint = casingCeilingHint(
+      tall,
+      tall.pillars![0],
+      tall.rooms[0],
+      0.149,
+      { x: 4.6, y: 4 },
+      "PIL1",
+    );
+    expect(edgeHint).toContain("circa 69 mm verso ovest");
   });
 
   it("senza controsoffitto la trave resta attaccata al solaio", () => {

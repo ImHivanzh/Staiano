@@ -1,5 +1,5 @@
 import { Box3, Quaternion, Vector3 } from "three";
-import type { Duct, Project } from "@/schemas/project";
+import type { Duct, Pillar, Point, Project, Room } from "@/schemas/project";
 import {
   airConnectionRoutes,
   ductRoute,
@@ -17,7 +17,12 @@ import {
 import { machinePlenum } from "./placement";
 import { terminalPlenum } from "./attached-plenums";
 import { pointInPolygon } from "../geometry/primitives";
-import { casingAt } from "../geometry/pillars";
+import {
+  casingAt,
+  pillarFootprint,
+  pillarNoun,
+  pillarSpanM,
+} from "../geometry/pillars";
 import { roofHeightAt } from "../geometry/ceilings";
 import {
   ceilingSurfaces,
@@ -217,6 +222,78 @@ function deviceCodesFor(project: Project) {
   let codes = deviceCodeCache.get(project);
   if (!codes) deviceCodeCache.set(project, (codes = deviceCodes(project)));
   return codes;
+}
+
+/**
+ * Collisione col controsoffitto all'ingresso del cavedio: dice se il finto
+ * pilastro non arriva alla quota (manca il foro) o di quanto allargarlo verso
+ * il bordo che la curva sfiora. Il plenum e la bocchetta restano dove sono.
+ */
+export function casingCeilingHint(
+  project: Project,
+  casing: Pillar,
+  room: Room,
+  radiusM: number,
+  point: Point,
+  name = "",
+): string | null {
+  const ceiling = room.ceilingHeightM;
+  if (ceiling === null || ceiling === undefined) return null;
+  const noun = pillarNoun(casing);
+  const label = name ? `${noun} ${name}` : noun;
+  const [, top] = pillarSpanM(project, casing);
+  if (top < ceiling - 1e-6)
+    return `Il ${label} è alto ${top.toFixed(2)} m ma il controsoffitto ${room.name} è a ${ceiling.toFixed(2)} m: senza arrivare alla quota il foro non c'è e il tubo attraversa il pannello. Portalo almeno a ${ceiling.toFixed(2)} m.`;
+  // Bordo del foro più vicino: l'ingombro del tubo deve restare dentro l'impronta.
+  const footprint = pillarFootprint(casing);
+  const center = {
+    x: footprint.reduce((sum, p) => sum + p.x, 0) / footprint.length,
+    y: footprint.reduce((sum, p) => sum + p.y, 0) / footprint.length,
+  };
+  let nearest = Infinity;
+  let side = "ovest";
+  for (let i = 0; i < footprint.length; i++) {
+    const a = footprint[i],
+      b = footprint[(i + 1) % footprint.length],
+      dx = b.x - a.x,
+      dy = b.y - a.y,
+      length2 = dx * dx + dy * dy,
+      t = length2
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2,
+            ),
+          )
+        : 0,
+      closest = { x: a.x + dx * t, y: a.y + dy * t },
+      distance = Math.hypot(closest.x - point.x, closest.y - point.y);
+    if (distance >= Math.abs(nearest)) continue;
+    // Normale uscente: il verso che allontana dal centro dell'impronta.
+    let nx = -dy,
+      ny = dx;
+    const norm = Math.hypot(nx, ny) || 1;
+    nx /= norm;
+    ny /= norm;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (nx * (mid.x - center.x) + ny * (mid.y - center.y) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    side =
+      Math.abs(nx) >= Math.abs(ny)
+        ? nx > 0
+          ? "est"
+          : "ovest"
+        : ny > 0
+          ? "nord"
+          : "sud";
+    nearest = pointInPolygon(point, footprint) ? distance : -distance;
+  }
+  if (!Number.isFinite(nearest)) return null;
+  const need = Math.max(1, Math.round((radiusM + 0.02 - nearest) * 1000));
+  return `Il flessibile sfiora il bordo del foro del controsoffitto sul ${label}: allarga il ${noun} di circa ${need} mm verso ${side} (o sposta il plenum di altrettanto).`;
 }
 
 export function findDuctCollisions(
@@ -475,9 +552,10 @@ export function findDuctCollisions(
           : null
       : null;
     // Nel cavedio di un finto pilastro il plenum non si alza: si allunga.
-    const inCasing =
-      !!plenum &&
-      !!casingAt(project, plenum.floorId, plenum.position, plenum.elevationM);
+    const casing = plenum
+      ? casingAt(project, plenum.floorId, plenum.position, plenum.elevationM)
+      : undefined;
+    const inCasing = !!casing;
     // Il deficit in millimetri: con due decimali «2.82 m, serve 2.82 m» sembra
     // un falso positivo e nasconde i pochi millimetri da recuperare.
     const deficit = Math.max(1, Math.round(-clearance * 1000));
@@ -490,7 +568,16 @@ export function findDuctCollisions(
                 ? "Scegli un tubo più piccolo o sposta il plenum."
                 : "Alza il plenum o scegli un tubo più piccolo."
           }`
-        : "Sposta il percorso.";
+        : path && casing && room && room.ceilingHeightM !== null
+          ? (casingCeilingHint(
+              project,
+              casing,
+              room,
+              path.radiusM,
+              value.point,
+              labels.get(casing.id) ?? "",
+            ) ?? "Sposta il percorso.")
+          : "Sposta il percorso.";
     value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
   }
   return result;
