@@ -27,7 +27,11 @@ function collidingDuctIds(project: Project): string[] {
 }
 
 /** Il canale in corsia propria, se pulito: percorso esatto salvato come congelato. */
-function repaired(project: Project, duct: Duct): Project | null {
+function repaired(
+  project: Project,
+  duct: Duct,
+  strictLane: boolean,
+): Project | null {
   const automatic: Duct = {
     ...duct,
     routing: "orthogonal",
@@ -40,7 +44,7 @@ function repaired(project: Project, duct: Duct): Project | null {
       item.id === duct.id ? automatic : item,
     ),
   };
-  const route = computeDuctRoute(reset, automatic, undefined, true);
+  const route = computeDuctRoute(reset, automatic, undefined, strictLane);
   // Primo e ultimo punto sono le bocche dei collari, come nel congelamento.
   const waypoints = route.slice(1, -1);
   if (waypoints.length < 1 || waypoints.length > 100) return null;
@@ -61,20 +65,26 @@ function repaired(project: Project, duct: Duct): Project | null {
   return ductPathHits(candidate, frozen) ? null : candidate;
 }
 
-export function repairCollidingRoutes(project: Project): Project {
+/** Un giro di riparazione. `strict` prova prima la corsia rigida. */
+function repairPass(
+  project: Project,
+  strictLane: boolean,
+  onProgress?: () => void,
+): Project {
   let current = project;
   const tried = new Set<string>();
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let pending = collidingDuctIds(current);
     let changed = false;
     while (pending.length) {
+      onProgress?.();
       const id = pending.shift()!;
       if (tried.has(id)) continue;
       tried.add(id);
       const duct = (current.ducts ?? []).find((item) => item.id === id);
       if (!duct || duct.locked || duct.decisionOrigin === "manual") continue;
       // Se la corsia propria non è pulita il canale resta com'era.
-      const next = repaired(current, duct);
+      const next = repaired(current, duct, strictLane);
       if (!next) continue;
       current = next;
       changed = true;
@@ -84,4 +94,27 @@ export function repairCollidingRoutes(project: Project): Project {
     if (!changed) break;
   }
   return current;
+}
+
+/** Canali ancora in collisione che la riparazione può toccare. */
+function repairableCollisions(project: Project) {
+  return collidingDuctIds(project).filter((id) => {
+    const duct = (project.ducts ?? []).find((item) => item.id === id);
+    return !!duct && !duct.locked && duct.decisionOrigin !== "manual";
+  }).length;
+}
+
+export function repairCollidingRoutes(
+  project: Project,
+  /** Chiamato prima di ogni canale: tiene vivo il watchdog dell'import. */
+  onProgress?: () => void,
+): Project {
+  // La corsia rigida è quella che risolve più casi reali, ma su un ventaglio
+  // fitto ripiega il ramo attorno ai vicini: se lascia ancora incroci si
+  // riprova senza corsia e si tiene il giro con meno canali in collisione.
+  const strict = repairPass(project, true, onProgress);
+  const strictLeft = repairableCollisions(strict);
+  if (!strictLeft) return strict;
+  const loose = repairPass(project, false, onProgress);
+  return repairableCollisions(loose) < strictLeft ? loose : strict;
 }

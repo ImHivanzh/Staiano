@@ -3,6 +3,7 @@ import type {
   DischargeConnection,
 } from "@/domain/catalogs/hvac-schema";
 import { hvacDischargeConnection } from "@/domain/catalogs/hvac";
+import { flexibleDuctInsulationMm } from "@/domain/catalogs/flexible-ducts";
 import type { PlenumBranch } from "./plenum";
 import type { ManualDuctedMachine } from "@/schemas/project";
 export type PlenumInlet = Omit<DischargeConnection, "sourceMetadata"> & {
@@ -226,6 +227,11 @@ export function machinePlenumGeometry(
     );
   const edge = settings.edgeClearanceMm,
     gap = settings.portClearanceMm;
+  // Il collare è nudo, il flessibile no: due stacchi affiancati devono lasciare
+  // anche l'isolante (2×25 mm di serie) fra i diametri nominali, altrimenti i
+  // tubi si compenetrano già sul raccordo e la collisione è inevitabile.
+  // shortcut: riserva l'isolante del tubo generico, non quello del prodotto scelto.
+  const hoseGap = Math.max(gap, 2 * flexibleDuctInsulationMm());
   // Facce chieste dall'operatore: gli stacchi laterali vanno in colonna lungo la
   // profondità, quelli frontali restano a file (con overflow se non entrano).
   const explicitSides =
@@ -265,7 +271,7 @@ export function machinePlenumGeometry(
       : fitting(minimumWidth, envelopeWidth));
   const fits = (row: typeof valid, diameterMm: number) =>
     row.reduce((sum, p) => sum + p.diameterMm, 0) +
-      gap * row.length +
+      hoseGap * row.length +
       diameterMm <=
     width - edge * 2;
   // Pack actual unequal diameters; changing count never silently changes a diameter.
@@ -289,12 +295,12 @@ export function machinePlenumGeometry(
   }
   const columnLength = (column: typeof valid) =>
     column.reduce((sum, p) => sum + p.diameterMm, 0) +
-    gap * Math.max(0, column.length - 1) +
+    hoseGap * Math.max(0, column.length - 1) +
     edge * 2;
   const heights = rows.map((row) => Math.max(...row.map((p) => p.diameterMm)));
   const requiredHeight =
     heights.reduce((a, b) => a + b, 0) +
-    gap * Math.max(0, rows.length - 1) +
+    hoseGap * Math.max(0, rows.length - 1) +
     edge * 2;
   const minimumHeight = Math.max(
     inlet.connectionHeightMm,
@@ -336,7 +342,7 @@ export function machinePlenumGeometry(
   const spread = (sizes: readonly number[], span: number) => {
     if (sizes.length < 2) return [0];
     const occupied = sizes.reduce((sum, size) => sum + size, 0);
-    const step = Math.max(gap, (span - occupied) / (sizes.length - 1));
+    const step = Math.max(hoseGap, (span - occupied) / (sizes.length - 1));
     const centers: number[] = [];
     let edgePos = -span / 2;
     for (const size of sizes) {
@@ -359,7 +365,7 @@ export function machinePlenumGeometry(
         centerMm: [centers[position], y, transition + depth],
       });
     });
-    top -= heights[index] + gap;
+    top -= heights[index] + hoseGap;
   });
   for (const face of ["right", "left"] as const) {
     const column = sides[face];

@@ -197,7 +197,8 @@ it("quattro stacchi da 160 chiesti frontali: gli eccedenti sui lati, corpo = att
     Array.from({ length: 6 }, () => "front") as "front"[],
   );
   expect(six.bodyWidthMm).toBe(g.bodyWidthMm);
-  expect(six.boxDepthMm).toBe(2 * 160 + 30 + 2 * 25);
+  // Due stacchi per lato, a passo esterno del flessibile coibentato (160+2×25).
+  expect(six.boxDepthMm).toBe(2 * 160 + 50 + 2 * 25);
   expect(six.boxDepthMm! % 10).toBe(0);
 });
 

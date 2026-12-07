@@ -6,6 +6,7 @@ import {
   type ProjectOpenPhase,
 } from "@/services/project/format";
 import { frozenDuct, ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
+import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
 import { validateProject, type Check } from "@/domain/validation";
 export type ProjectWorkerPhase = "lettura" | ProjectOpenPhase | "percorsi";
@@ -34,7 +35,7 @@ function withCalculatedRoutes(project: Project, ids: string[]): Project {
       progress: { done: ++done, total: ids.length },
     });
   }
-  // Nessuna riparazione qui: il percorso memorizzato è un dato e non si riscrive.
+  // Riparazione solo all'apertura, sui soli percorsi «calculated»: qui no.
   return { ...project, ducts };
 }
 self.onmessage = async (event: MessageEvent<Request>) => {
@@ -55,10 +56,19 @@ self.onmessage = async (event: MessageEvent<Request>) => {
           // va riallineato alla posa del cavedio (file salvati prima).
           fitPlenumsToCasings(project);
       // File vecchio (canali senza percorso): si congela QUI, fuori dal thread
-      // della pagina, così il primo disegno non ricalcola nulla.
+      // della pagina, così il primo disegno non ricalcola nulla. I flessibili
+      // congelati che si compenetrano (o che le quote attuali rendono
+      // impossibili da curvare) si rifanno: solo i percorsi «calculated», mai
+      // quelli tracciati dall'operatore. Costo una volta sola, all'apertura.
       const ids = ductsNeedingRoute(opened);
+      const routed = ids.length ? withCalculatedRoutes(opened, ids) : opened;
+      // La riparazione può durare secondi su un ventaglio fitto: ogni canale
+      // prova a rimettere in carreggiata rinnova il watchdog dell'import.
+      self.postMessage({ phase: "percorsi" });
       self.postMessage({
-        project: ids.length ? withCalculatedRoutes(opened, ids) : opened,
+        project: repairCollidingRoutes(routed, () =>
+          self.postMessage({ phase: "percorsi" }),
+        ),
       });
       return;
     }

@@ -5,6 +5,7 @@ import {
   hvacDischargeConnection,
 } from "@/domain/catalogs/hvac";
 import { machinePlenumGeometry, portMouthMm } from "./machine-plenum";
+import { flexibleDuctInsulationMm } from "@/domain/catalogs/flexible-ducts";
 import type { ManualDuctedMachine } from "@/schemas/project";
 import type { PlenumBranch } from "./plenum";
 function branch(
@@ -101,6 +102,10 @@ describe("raccordi macchina e plenum su misura", () => {
           g.bodyHeightMm! / 2 - g.settings.edgeClearanceMm + 1e-7,
         );
       }
+      const minimumGap = Math.max(
+        g.settings.portClearanceMm,
+        2 * flexibleDuctInsulationMm(),
+      );
       for (let i = 0; i < g.ports.length; i++)
         for (let j = i + 1; j < g.ports.length; j++) {
           const a = g.ports[i],
@@ -109,9 +114,7 @@ describe("raccordi macchina e plenum su misura", () => {
           expect(
             Math.hypot(across(a) - across(b), a.centerMm[1] - b.centerMm[1]),
           ).toBeGreaterThanOrEqual(
-            (a.diameterMm + b.diameterMm) / 2 +
-              g.settings.portClearanceMm -
-              1e-7,
+            (a.diameterMm + b.diameterMm) / 2 + minimumGap - 1e-7,
           );
         }
       const delta =
@@ -128,7 +131,7 @@ describe("raccordi macchina e plenum su misura", () => {
     const m = hvacCatalog.products[0],
       branches = Array.from({ length: 8 }, (_, i) => branch(String(i), 145));
     const narrow = machinePlenumGeometry(branches, m, { faceWidthMm: 900 }),
-      wide = machinePlenumGeometry(branches, m, { faceWidthMm: 1500 });
+      wide = machinePlenumGeometry(branches, m, { faceWidthMm: 2000 });
     expect(narrow.rows).toBeGreaterThan(wide.rows);
     // Default: stacchi in linea sulla faccia, mai impilati.
     expect(machinePlenumGeometry(branches, m).rows).toBe(1);
@@ -196,6 +199,59 @@ describe("raccordi macchina e plenum su misura", () => {
     );
     expect(g.bodyWidthMm!).toBeLessThanOrEqual(machine.widthMm!);
     expect(g.bodyHeightMm!).toBeLessThanOrEqual(machine.heightMm!);
+  });
+  it("lascia fra gli stacchi il passo esterno dei flessibili coibentati", () => {
+    // Bocca macchina 793×216 come nel progetto reale: quattro Ø155 coibentati
+    // (Ø205 esterno) non stanno in fila, il quarto passa sul lato.
+    const manual: ManualDuctedMachine = {
+      manufacturer: "Test",
+      model: "Bocca 793",
+      maxAirflowM3h: 900,
+      widthMm: 793,
+      heightMm: 216,
+      depthMm: 453,
+      dischargeConnection: {
+        connectionWidthMm: 793,
+        connectionHeightMm: 216,
+        dimensionBasis: "ductOpening",
+      },
+    };
+    const g = machinePlenumGeometry(
+      Array.from({ length: 4 }, (_, i) => branch(String(i), 155)),
+      null,
+      undefined,
+      manual,
+      "supply",
+      undefined,
+      true,
+      ["front", "front", "front", "front"],
+    );
+    expect(g.bodyWidthMm).toBe(793);
+    expect(g.ports.map((port) => port.face ?? "front")).toEqual([
+      "front",
+      "front",
+      "front",
+      "right",
+    ]);
+    // Stessa regola dei controlli di collisione: assi distanti almeno la somma
+    // dei raggi esterni meno i 5 mm di schiacciamento ammesso.
+    const outer = 155 + 2 * 25;
+    for (let a = 0; a < g.ports.length; a++)
+      for (let b = a + 1; b < g.ports.length; b++) {
+        const first = g.ports[a],
+          second = g.ports[b];
+        if ((first.face ?? "front") !== (second.face ?? "front")) continue;
+        const across = (port: (typeof g.ports)[number]) =>
+          port.face === "right" || port.face === "left"
+            ? port.centerMm[2]
+            : port.centerMm[0];
+        expect(
+          Math.hypot(
+            across(first) - across(second),
+            first.centerMm[1] - second.centerMm[1],
+          ),
+        ).toBeGreaterThanOrEqual(outer - 5 - 1e-6);
+      }
   });
   it("uno stacco oltre l'ingombro macchina resta ma segnala la verifica", () => {
     const manual: ManualDuctedMachine = {

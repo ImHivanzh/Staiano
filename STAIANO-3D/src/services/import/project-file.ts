@@ -60,12 +60,13 @@ async function readInPlace(buffer: ArrayBuffer): Promise<Project> {
     ? await openProjectStaged(project)
     : fitPlenumsToCasings(project);
   const ids = ductsNeedingRoute(opened);
-  if (!ids.length) return opened;
   const ducts = [...(opened.ducts ?? [])];
   for (const id of ids) {
     const index = ducts.findIndex((duct) => duct.id === id);
     if (index >= 0) ducts[index] = frozenDuct(opened, ducts[index]);
   }
+  // Come nel worker: i percorsi congelati che si compenetrano si rifanno,
+  // quelli dell'operatore restano.
   return repairCollidingRoutes({ ...opened, ducts });
 }
 function readInWorker(
