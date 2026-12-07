@@ -1,0 +1,149 @@
+import { expect, it } from "vitest";
+import {
+  guidedProjectFixture,
+  addGuidedTerminal,
+} from "../../../tests/guided-fixture";
+import { addPlenumOnMachine, attachDirectTerminal } from "./attached-plenums";
+import { placeMachineOnPlan } from "./graphic-installation";
+import { ductedMachineElevationM } from "./machine";
+import { footprintCorners } from "../geometry/footprint";
+import { airTerminalFaceWidthMm } from "../air-terminals/geometry";
+import { pointInPolygon } from "../geometry/primitives";
+import type { Point, Project } from "@/schemas/project";
+
+/** Quanto un punto sta dentro un poligono (0 se è fuori). */
+function insideDepth(point: Point, polygon: Point[]) {
+  if (!pointInPolygon(point, polygon)) return 0;
+  let nearest = Infinity;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i],
+      b = polygon[(i + 1) % polygon.length];
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      length2 = dx * dx + dy * dy;
+    const t = length2
+      ? Math.max(
+          0,
+          Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2),
+        )
+      : 0;
+    nearest = Math.min(
+      nearest,
+      Math.hypot(a.x + dx * t - point.x, a.y + dy * t - point.y),
+    );
+  }
+  return nearest;
+}
+
+function machineFootprint(project: Project) {
+  const unit = project.hvacSystems[0].indoorUnits[0];
+  return footprintCorners(
+    unit.position,
+    unit.widthMm / 1000,
+    unit.depthMm / 1000,
+    unit.rotation,
+  );
+}
+
+function terminalFootprint(project: Project) {
+  const terminal = project.airTerminals[0];
+  return footprintCorners(
+    terminal.position,
+    airTerminalFaceWidthMm(terminal) / 1000,
+    terminal.mounting === "ceiling"
+      ? terminal.heightMm / 1000
+      : (terminal.depthMm ?? 0) / 1000,
+    terminal.rotation,
+  );
+}
+
+function machineElevation(project: Project) {
+  return ductedMachineElevationM(
+    project,
+    project.hvacSystems[0],
+    project.hvacSystems[0].indoorUnits[0],
+  );
+}
+
+function directFixture(
+  mounting: "ceiling" | "wall",
+  rotation: number,
+  family: string,
+) {
+  let project = guidedProjectFixture();
+  project = placeMachineOnPlan(
+    project,
+    project.hvacSystems[0].id,
+    project.rooms[0].id,
+    { x: 3, y: 3 },
+  );
+  project = addGuidedTerminal(
+    project,
+    family === "EDSC-C" ? 500 : 1000,
+    family,
+    mounting,
+  );
+  project.hvacSystems[0].indoorUnits[0].rotation = rotation;
+  project = addPlenumOnMachine(
+    project,
+    project.hvacSystems[0].indoorUnits[0].id,
+  );
+  return attachDirectTerminal(
+    project,
+    project.plenums.at(-1)!.id,
+    project.airTerminals[0].id,
+  );
+}
+
+/**
+ * La bocchetta applicata direttamente chiude la bocca del plenum senza entrare
+ * né nel corpo del plenum né nella macchina: un cassettone a soffitto rientrava
+ * di decine di centimetri nel corpo macchina.
+ */
+it.each(
+  ["ceiling", "wall"].flatMap((mounting) =>
+    [0, Math.PI / 2, Math.PI].flatMap((rotation) =>
+      (mounting === "ceiling"
+        ? ["EDLS", "EDLH", "EDSC-C"]
+        : ["EDLS", "EDLH"]
+      ).map((family) => ({ mounting, rotation, family })),
+    ),
+  ),
+)(
+  "la bocchetta diretta non compenetra la macchina: $mounting $family, rotazione $rotation",
+  ({ mounting, rotation, family }) => {
+    const project = directFixture(
+      mounting as "ceiling" | "wall",
+      rotation,
+      family,
+    );
+    const terminal = project.airTerminals[0];
+    const plenum = project.plenums.at(-1)!;
+    const machine = machineFootprint(project);
+    const corners = terminalFootprint(project);
+    // Nessun angolo del corpo della bocchetta entra nella macchina.
+    expect(corners.map((corner) => insideDepth(corner, machine))).toEqual(
+      corners.map(() => 0),
+    );
+    if (mounting === "wall") {
+      // Il dorso del corpo appoggia sulla faccia del plenum, senza rientrarci.
+      const plenumFace = footprintCorners(
+        plenum.position,
+        plenum.widthMm / 1000,
+        plenum.depthMm / 1000,
+        plenum.rotation,
+      );
+      expect(
+        Math.max(...corners.map((corner) => insideDepth(corner, plenumFace))),
+      ).toBeLessThan(0.002);
+    } else {
+      // Il corpo sta sotto la faccia di fondo: solo il collo della bocchetta
+      // incassata entra di 20 mm nel plenum.
+      const bottom = (plenum.elevationM ?? 2) - plenum.heightMm / 2000;
+      const engagement =
+        terminal.elevationM! + (family === "EDSC-C" ? 0.05 : 0) - bottom;
+      expect(engagement).toBeLessThan(0.021);
+      expect(terminal.elevationM!).toBeLessThan(machineElevation(project));
+    }
+  },
+);

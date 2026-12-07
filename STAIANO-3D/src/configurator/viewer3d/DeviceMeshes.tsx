@@ -19,6 +19,7 @@ import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { radiatorDetail, type DetailPart } from "./device-detail";
 import {
   airTerminalFaceWidthMm,
+  airTerminalRenderDepthMm,
   terminalBodyDepthMm,
 } from "@/domain/air-terminals/geometry";
 import { resolveRadiatorFinish } from "@/domain/catalogs/radiator-finishes";
@@ -540,11 +541,8 @@ const SplitMesh = memo(function SplitMesh({
 });
 
 function terminalRenderDepthMm(t: Project["airTerminals"][number]) {
-  // EDSC-C: il corpo che sporge dal controsoffitto è ~50 mm; il resto è il
-  // collo che entra nel plenum. Evita corpo e plenum sovrapposti o staccati.
-  return t.family === "EDSC-C" && t.plenumId
-    ? Math.min(t.depthMm ?? 0, 50)
-    : (t.depthMm ?? 0);
+  // Stessa misura della posa (`syncAttachedPlenums`): corpo e plenum a filo.
+  return airTerminalRenderDepthMm(t);
 }
 
 const TerminalMesh = memo(function TerminalMesh({

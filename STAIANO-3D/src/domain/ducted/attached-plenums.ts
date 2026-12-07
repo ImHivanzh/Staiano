@@ -30,7 +30,10 @@ import {
   fanCoilProductAtVersion,
   isDuctedFanCoil,
 } from "../catalogs/fan-coils";
-import { airTerminalFaceWidthMm } from "../air-terminals/geometry";
+import {
+  airTerminalFaceWidthMm,
+  airTerminalRenderDepthMm,
+} from "../air-terminals/geometry";
 import {
   DRYWALL_PANEL_M,
   casingAt,
@@ -320,7 +323,10 @@ export function attachDirectTerminal(
   const depth = round(
     Math.max(
       geometry?.totalDepthMm ?? plenum.depthMm,
-      ceiling ? (terminal.depthMm ?? 0) + 160 : 220,
+      // A soffitto il corpo sta sotto il plenum: la profondità del corpo deve
+      // contenerne l'ingombro in pianta (per un cassettone è l'altezza), altrimenti
+      // la bocchetta rientra nella macchina.
+      ceiling ? terminal.heightMm + 160 : 220,
       240,
     ),
   );
@@ -1011,22 +1017,28 @@ export function syncAttachedPlenums(
     terminal.roomId = unit.roomId;
     terminal.floorId = unit.floorId;
     terminal.rotation = rotation;
+    // Corpo della bocchetta appoggiato alla faccia del plenum: i due corpi non
+    // si compenetrano. Solo la bocchetta incassata (EDSC-C) entra di 20 mm,
+    // perché il suo collo deve attraversare il foro della lamiera.
+    const bodyDepth = airTerminalRenderDepthMm(terminal) / 1000;
+    const engagement = terminal.family === "EDSC-C" ? 0.02 : 0.001;
     if (terminal.mounting === "ceiling") {
-      // Il corpo della bocchetta sta sopra la faccia: il fondo del plenum
-      // poggia sul suo cielo, con 20 mm di compenetrazione contro le fessure.
-      const bodyAbove =
-        terminal.family === "EDSC-C"
-          ? 0.05
-          : Math.max((terminal.depthMm ?? 0) / 1000, 0.06);
+      // Il corpo sta sotto la faccia di fondo, centrato sul foro.
       terminal.position = { x: plenum.position.x, y: plenum.position.y };
       terminal.elevationM = Math.max(
         0.05,
-        elevationM - plenum.heightMm / 2000 - bodyAbove + 0.02,
+        elevationM - plenum.heightMm / 2000 - bodyDepth + engagement,
       );
     } else {
-      terminal.position = {
+      // A parete il corpo sta davanti alla faccia: il suo dorso la tocca.
+      const front = {
         x: plenum.position.x - Math.sin(rotation) * (plenum.depthMm / 2000),
         y: plenum.position.y + Math.cos(rotation) * (plenum.depthMm / 2000),
+      };
+      const offset = bodyDepth / 2 - engagement;
+      terminal.position = {
+        x: front.x - Math.sin(rotation) * offset,
+        y: front.y + Math.cos(rotation) * offset,
       };
       terminal.elevationM = elevationM;
     }

@@ -25,6 +25,27 @@ export function airTerminalFaceWidthMm(
   return terminal.widthMm + (family?.linearFaceLengthOffsetMm ?? 0);
 }
 
+/**
+ * Ingombro del corpo come si vede in 3D, usato anche per la posa. Una
+ * bocchetta incassata sopra un plenum (EDSC-C) mostra solo il bordo: il resto è
+ * il collo che attraversa il foro della lamiera.
+ */
+export function airTerminalRenderDepthMm(
+  terminal: Pick<
+    Project["airTerminals"][number],
+    "family" | "catalogVersion" | "productId" | "depthMm" | "plenumId"
+  >,
+) {
+  const family = familyOf(terminal.family, terminal.catalogVersion);
+  const variant = family?.variants.find(
+    (item) => item.id === terminal.productId,
+  );
+  const depthMm = terminal.depthMm ?? terminalBodyDepthMm(family, variant) ?? 0;
+  return terminal.family === "EDSC-C" && terminal.plenumId
+    ? Math.min(depthMm, 50)
+    : depthMm;
+}
+
 /** EDFL / EDFL-B: profile 52 mm in the official cross-section (Ecoclima, EDFL/EDFLB product page). */
 export function terminalBodyDepthMm(
   family: AirTerminalFamily | null | undefined,
