@@ -575,7 +575,7 @@ export function findDuctCollisions(
               room,
               path.radiusM,
               value.point,
-              labels.get(casing.id) ?? "",
+              deviceCodesFor(project).get(casing.id) ?? "",
             ) ?? "Sposta il percorso.")
           : "Sposta il percorso.";
     value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
