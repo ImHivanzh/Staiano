@@ -19,7 +19,7 @@ export async function generateDossier(
   const response = await fetch("/logo.svg");
   if (!response.ok)
     throw new Error(
-      "Logo Aurem non disponibile: riprovare l'esportazione.",
+      "Logo Aurum non disponibile: riprovare l'esportazione.",
     );
   const logoSvg = await response.text();
   const renderImages = await (

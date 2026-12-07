@@ -171,7 +171,7 @@ it("reuses catalogue supplier codes, writes uppercase articles and names the pro
   for (const text of descriptions)
     expect(text).toBe(text.toLocaleUpperCase("it-IT"));
   expect(xml).toContain(
-    `<InternalComment>Progetto Aurem: ${project.name}</InternalComment>`,
+    `<InternalComment>Progetto Aurum: ${project.name}</InternalComment>`,
   );
 });
 

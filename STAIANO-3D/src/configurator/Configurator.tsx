@@ -1451,14 +1451,14 @@ export function Configurator() {
           <span className="bollo">
             <Image
               src="/logo.svg"
-              alt="Aurem"
+              alt="Aurum"
               width={44}
               height={36}
               unoptimized
             />
           </span>
           <span className="testo-marchio">
-            <strong className="nome-marchio">Aurem</strong>
+            <strong className="nome-marchio">Aurum</strong>
             <small>Configuratore tecnico</small>
           </span>
         </div>
@@ -1617,7 +1617,7 @@ export function Configurator() {
         )}
         <div className="piede-lato">
           <span className="locale-indicatore">
-            {userName || "Aurem"}
+            {userName || "Aurum"}
           </span>
           <small>Archivio sul dispositivo</small>
           <span className="credito-sviluppatore">
@@ -2095,7 +2095,7 @@ export function Configurator() {
                 <p role="status">{bootError}</p>
                 <p>
                   I progetti restano salvati sul dispositivo. Riprova; se non
-                  basta, chiudi le altre schede di Aurem o riavvia
+                  basta, chiudi le altre schede di Aurum o riavvia
                   il browser.
                 </p>
                 <div

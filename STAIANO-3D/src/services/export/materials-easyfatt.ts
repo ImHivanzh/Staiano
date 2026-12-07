@@ -307,5 +307,5 @@ export function materialsEasyfattXml(
     })
     .join("\n");
   // Total is required by Danea's XSD but explicitly ignored on import.
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Aurem"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total>${project.name.trim() ? `<InternalComment>${xmlText(`Progetto Aurem: ${project.name.trim()}`)}</InternalComment>` : ""}<Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<EasyfattDocuments AppVersion="2" Creator="Aurum"><Documents><Document><DocumentType>Q</DocumentType><Date>${date}</Date>${customerCode.trim() ? `<CustomerCode>${xmlText(customerCode.trim())}</CustomerCode>` : `<CustomerName>${xmlText(customer.trim())}</CustomerName>`}<Total>0</Total>${project.name.trim() ? `<InternalComment>${xmlText(`Progetto Aurum: ${project.name.trim()}`)}</InternalComment>` : ""}<Rows>\n${rows}\n</Rows></Document></Documents></EasyfattDocuments>`;
 }

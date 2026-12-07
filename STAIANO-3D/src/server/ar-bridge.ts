@@ -214,7 +214,7 @@ const html = (token: string, link: Link) => {
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#edf2f6">
 <meta name="color-scheme" content="light">
-<title>Aurem · Realtà aumentata</title>
+<title>Aurum · Realtà aumentata</title>
 <style>
 @font-face{font-family:Inter;src:url("/ar/${token}/inter.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{color-scheme:light}
@@ -269,7 +269,7 @@ header{padding:0 12px;gap:8px}
 </head>
 <body>
 <header>
-<div class="brand"><img src="/ar/${token}/logo.svg" width="26" height="26" alt=""><span class="brand-name">Aurem<small>Realtà aumentata</small></span></div>
+<div class="brand"><img src="/ar/${token}/logo.svg" width="26" height="26" alt=""><span class="brand-name">Aurum<small>Realtà aumentata</small></span></div>
 <div class="head"><h1 id="title"></h1><p id="left"></p></div>
 </header>
 <main class="stage">
@@ -319,7 +319,7 @@ mv.addEventListener("load",async()=>{
 });
 $("flame").onclick=e=>{flame=!flame;e.target.setAttribute("aria-pressed",flame);e.target.textContent=flame?"Spegni fiamma":"Accendi fiamma";paint()};
 const tick=()=>{const s=Math.max(0,Math.round((D.expiresAt-Date.now())/1000));
-  if(!s){document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Aurem · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";clearInterval(timer);return}
+  if(!s){document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Aurum · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";clearInterval(timer);return}
   $("left").textContent="Ancora "+Math.floor(s/60)+" min · solo rete locale"};
 const timer=setInterval(tick,1000);tick();draw();
 </script>

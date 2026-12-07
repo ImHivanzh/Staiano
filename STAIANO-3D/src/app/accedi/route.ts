@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
             ? `${displayName}, scegli una password personale fra 12 e 256 caratteri per continuare.`
             : "Seleziona il tuo utente e inserisci la password per aprire il configuratore.";
   const html = `<!doctype html>
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Accesso — Aurem</title>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Accesso — Aurum</title>
 <style>
 @font-face{font-family:Inter;src:url("/fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
@@ -103,8 +103,8 @@ button.secondary:hover{background:#edf2f6;color:#183249}
 @media(max-width:380px){body{padding:12px}.identity{padding:20px}.entry{padding:28px 20px}h1{font-size:24px}}
 </style></head>
 <body><main>
-<section class="identity" aria-label="Aurem">
-  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Aurem<small>Staiano Point</small></span></div>
+<section class="identity" aria-label="Aurum">
+  <div class="brand"><span class="logo"><img src="/logo.svg" width="52" height="52" alt=""></span><span>Aurum<small>Staiano Point</small></span></div>
   <span class="credit">made by ivanbuonocore.dev</span>
   <div class="identity-copy"><h2>Dal disegno all’impianto.</h2><p>Planimetrie 2D, vista 3D e cataloghi tecnici per configurare il tuo impianto.</p></div>
   <p class="local-note">Progetti salvati sul dispositivo.</p>

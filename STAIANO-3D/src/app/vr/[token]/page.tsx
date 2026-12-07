@@ -4,7 +4,7 @@ import { VrView } from "./VrView";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Aurem · Realtà virtuale",
+  title: "Aurum · Realtà virtuale",
 };
 
 /** Scena della casa in WebXR: stesso GLB del link AR, aperta dal browser del visore. */
@@ -49,7 +49,7 @@ export default async function VrPage({
               color: "#516679",
             }}
           >
-            Aurem · Realtà virtuale
+            Aurum · Realtà virtuale
           </span>
           <h1 style={{ margin: 0, fontSize: 19, letterSpacing: "-.02em" }}>
             Link VR scaduto
