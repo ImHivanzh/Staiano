@@ -2109,6 +2109,7 @@ export default function Viewer3D({
                 key={selectedWall.id}
                 project={p}
                 wall={selectedWall}
+                standalone
               />
             </FullscreenDialog>
           )}

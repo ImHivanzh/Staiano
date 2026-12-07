@@ -13,6 +13,7 @@ import {
 } from "@/domain/project";
 import { bounds, distance } from "@/domain/geometry/primitives";
 import { formatNumber, numberFromForm } from "@/utils/format";
+import { useState } from "react";
 import { DeviceProperties } from "./DeviceProperties";
 import { WallOpenings } from "./WallOpenings";
 import { DrywallProperties } from "./DrywallProperties";
@@ -23,6 +24,7 @@ import {
   Ruler,
   Info,
   PlusSquare,
+  Scissors,
 } from "@phosphor-icons/react";
 import "./inspector.css";
 import { LengthInput } from "../LengthInput";
@@ -60,6 +62,29 @@ export function selectionWithProperties(
         ? project.walls
         : devices
     ).some((object) => object.id === item.id),
+  );
+}
+
+function WallTypeField({ type: initialType }: { type: "INTERNO" | "ESTERNO" }) {
+  const [type, setType] = useState(initialType);
+  return (
+    <div className="campo">
+      <span>Tipo di muro</span>
+      <div className="scelta-tipo-muro" role="group" aria-label="Tipo muro">
+        {(["INTERNO", "ESTERNO"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className="bottone"
+            aria-pressed={type === option}
+            onClick={() => setType(option)}
+          >
+            {option === "INTERNO" ? "Interno" : "Esterno"}
+          </button>
+        ))}
+      </div>
+      <input type="hidden" name="type" value={type} />
+    </div>
   );
 }
 
@@ -124,7 +149,9 @@ export function Properties() {
           {r
             ? "Stanza selezionata"
             : w
-              ? "Parete selezionata"
+              ? walls.length > 1
+                ? `${walls.length} pareti · modifica tutte`
+                : `${w.type === "ESTERNO" ? "Esterno" : "Interno"} · ${formatNumber(w.thickness * 1000, 0)} mm`
               : deviceId
                 ? "Apparecchio selezionato"
                 : "Il tuo progetto"}
@@ -459,7 +486,7 @@ export function Properties() {
       {w && (
         <div
           className="corpo-proprieta"
-          key={`${w.id}-${distance(w.start, w.end)}-${w.thickness}`}
+          key={`${w.id}-${w.type}-${distance(w.start, w.end)}-${w.thickness}`}
         >
           {walls.length === 2 && (
             <button
@@ -508,19 +535,12 @@ export function Properties() {
                 min="0.05"
                 max="100"
                 step="0.01"
-                defaultValue={wallInternal.toFixed(3)}
+                defaultValue={wallInternal}
                 required
                 aria-label="Lunghezza muro"
-                className="campo-lungo"
               />
             )}
-            <label className="campo">
-              <span>Tipo muro</span>
-              <select name="type" defaultValue={w.type}>
-                <option value="INTERNO">Interno</option>
-                <option value="ESTERNO">Esterno</option>
-              </select>
-            </label>
+            <WallTypeField type={w.type} />
             <LengthInput
               label="Spessore"
               baseUnit="mm"
@@ -542,6 +562,12 @@ export function Properties() {
             </button>
           </form>
 
+          {walls.length === 1 && (
+            <WallOpenings key={`${w.id}-openings`} project={p} wall={w} />
+          )}
+          {walls.length === 1 && (
+            <DrywallProperties key={`${w.id}-drywall`} project={p} wall={w} />
+          )}
           {walls.length === 1 && (
             <details>
               <summary>Estremi, angolo e divisione muro</summary>
@@ -625,12 +651,6 @@ export function Properties() {
             </details>
           )}
           {walls.length === 1 && (
-            <DrywallProperties key={`${w.id}-drywall`} project={p} wall={w} />
-          )}
-          {walls.length === 1 && (
-            <WallOpenings key={`${w.id}-openings`} project={p} wall={w} />
-          )}
-          {walls.length === 1 && (
             <details className="azione-inspector">
               <summary>
                 <PlusSquare size={20} aria-hidden="true" />
@@ -688,16 +708,19 @@ export function Properties() {
               </form>
             </details>
           )}
-          <button
-            className="bottone tenue"
-            onClick={() => {
-              useProjectStore.getState().setTool("wall");
-              useProjectStore.getState().setDrawKind("wall");
-              setError(null);
-            }}
-          >
-            Dividi stanza: disegna parete
-          </button>
+          <div className="chiudi-parete">
+            <button
+              className="bottone"
+              onClick={() => {
+                useProjectStore.getState().setTool("wall");
+                useProjectStore.getState().setDrawKind("wall");
+                setError(null);
+              }}
+            >
+              <Scissors size={16} aria-hidden="true" />
+              Dividi stanza: disegna parete
+            </button>
+          </div>
         </div>
       )}
     </aside>

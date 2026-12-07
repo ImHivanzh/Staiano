@@ -219,7 +219,8 @@
   margin: 0;
 }
 /* Campi e bottoni condividono la stessa altezza di riga. */
-.proprieta .corpo-proprieta
+.proprieta
+  .corpo-proprieta
   :is(
     input:not([type="checkbox"]):not([type="hidden"]):not([type="radio"]),
     select
@@ -245,11 +246,21 @@
   gap: 6px;
 }
 .proprieta .misura-con-unita select {
-  flex: 0 0 52px;
-  width: 52px;
+  flex: 0 0 60px;
+  width: 60px;
   padding-left: 8px;
-  padding-right: 20px;
-  background-position: right 7px center;
+  padding-right: 18px;
+  background-position: right 6px center;
+}
+/* L'uscita dalla parete è un passaggio di strumento: bottone largo, separato. */
+.chiudi-parete {
+  border-top: 1px solid var(--bordo);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.chiudi-parete .bottone {
+  width: 100%;
+  justify-content: center;
 }
 
 .guida-inspector > svg {
@@ -473,7 +484,9 @@ dialog[data-size="compact"] .corpo-proprieta .nota {
 
 /* Campi: due colonne finché c'è spazio, un campo per riga sotto i 720px.
    Quello che non è un campo occupa sempre tutta la larghezza. */
-dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi) {
+dialog[data-size="compact"]
+  .corpo-proprieta
+  :is(form, fieldset, .gruppo-campi) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 20px;
@@ -483,7 +496,10 @@ dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi) 
   padding: 0;
   border: 0;
 }
-dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi) > * {
+dialog[data-size="compact"]
+  .corpo-proprieta
+  :is(form, fieldset, .gruppo-campi)
+  > * {
   min-width: 0;
 }
 dialog[data-size="compact"]
@@ -617,7 +633,9 @@ dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
 
 @media (max-width: 720px) {
   dialog[data-size="compact"] .testata-elemento,
-  dialog[data-size="compact"] .corpo-proprieta :is(form, fieldset, .gruppo-campi),
+  dialog[data-size="compact"]
+    .corpo-proprieta
+    :is(form, fieldset, .gruppo-campi),
   dialog[data-size="compact"] .campo-largo {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -835,32 +853,49 @@ dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
   text-transform: uppercase;
   color: var(--testo-tenue);
 }
-.pannello-progetto .proprieta form.campi-muro {
+/* Una colonna sola: a 300px due campi con l'unità affiancata si comprimono.
+   La regola vale anche nella scheda del dialogo, che di suo usa due colonne. */
+.pannello-progetto .proprieta form.campi-muro,
+dialog[data-size="compact"] .proprieta form.campi-muro {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0 0 18px;
 }
 .pannello-progetto .proprieta form.campi-muro > * {
   min-width: 0;
 }
+.pannello-progetto .proprieta form.campi-muro > .campo {
+  margin: 0 0 12px;
+}
 .pannello-progetto
   .proprieta
   form.campi-muro
-  > :is(.titolo-gruppo, p, .nota, .bottone) {
-  grid-column: 1 / -1;
-}
-.pannello-progetto .proprieta form.campi-muro > .campo-lungo {
-  grid-column: 1 / -1;
-}
-.pannello-progetto .proprieta form.campi-muro > .campo {
-  margin: 0 0 12px;
+  > .campo:has(> .scelta-tipo-muro) {
+  margin-bottom: 0;
 }
 .pannello-progetto .proprieta form.campi-muro > .nota {
   margin: 0 0 12px;
   font-size: 11.5px;
   line-height: 1.45;
 }
+/* Tipo di muro: due scelte dichiarate, non un menu da aprire. */
+.scelta-tipo-muro {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.scelta-tipo-muro .bottone {
+  justify-content: center;
+}
+.scelta-tipo-muro .bottone[aria-pressed="true"] {
+  border-color: var(--tinta);
+  background: var(--tinta-tenue);
+  color: var(--tinta);
+  box-shadow: inset 0 0 0 1px var(--tinta);
+}
+
 /* Il comando che chiude il form porta il blu di marca, su tutta la colonna. */
 .pannello-progetto .proprieta form.campi-muro > .bottone[type="submit"] {
   height: 36px;
@@ -871,10 +906,7 @@ dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
   font-size: 12.5px;
   font-weight: 600;
 }
-.pannello-progetto
-  .proprieta
-  form.campi-muro
-  > .bottone[type="submit"]:hover {
+.pannello-progetto .proprieta form.campi-muro > .bottone[type="submit"]:hover {
   background: var(--tinta-scura);
   color: var(--su-tinta);
 }

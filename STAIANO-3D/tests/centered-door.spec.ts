@@ -75,6 +75,7 @@ test("one click adds a centered door, supports undo and persists in 2D and 3D", 
     .getByRole("button", { name: "Annulla", exact: true }).click();
   await expect(page.getByTestId("opening-2d")).toHaveCount(0);
   await page.mouse.click(midpoint.x, midpoint.y);
+  await openDisclosure(page.locator(".proprieta"), "Porte e finestre");
   await expect(add).toBeEnabled();
   await openDisclosure(page, "Modifica");
   await page.getByRole("button", { name: "Ripeti", exact: true }).click();

@@ -33,8 +33,10 @@ test("la quota del muro spezzato è unica e il valore digitato è interno", asyn
 
   await pickPlanPoint(plan, 1, 0);
   const length = page.getByLabel("Lunghezza muro");
-  await expect(length).toHaveValue("5.000");
-  await length.fill("6");
+  await expect(length).toHaveValue("5");
+  await length.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("6");
   await page.getByRole("button", { name: "Applica parete", exact: true }).click();
 
   await expect(

@@ -356,7 +356,7 @@ test("measured window creation, sill edit, save/reload and removal update real 3
     .getByRole("button", { name: "Crea stanza", exact: true })
     .click();
   await page.getByTestId("wall").first().click();
-  await page.getByText("Porte e finestre", { exact: true }).click();
+  await openDisclosure(page.locator(".proprieta"), "Porte e finestre");
   await page
     .getByLabel("Tipo apertura", { exact: true })
     .selectOption("window");
@@ -384,14 +384,16 @@ test("measured window creation, sill edit, save/reload and removal update real 3
   await page.reload();
   await expect(page.getByTestId("opening-2d")).toHaveCount(1);
   await page.getByTestId("wall").first().click();
-  await page.getByText("Porte e finestre", { exact: true }).click();
+  await openDisclosure(page.locator(".proprieta"), "Porte e finestre");
   await expect(page.locator(".apertura-parete")).toContainText("1,45 × 1,15 m");
   await expect(page.locator(".apertura-parete")).toContainText(
     "davanzale 0,98 m",
   );
   const downloadPromise = page.waitForEvent("download");
   await openDisclosure(page, "File");
-  await page.getByRole("button", { name: "Esporta copia del progetto", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Esporta copia del progetto", exact: true })
+    .click();
   const download = await downloadPromise;
   const downloadPath = await download.path();
   if (!downloadPath) throw new Error("Missing exported measured project");
