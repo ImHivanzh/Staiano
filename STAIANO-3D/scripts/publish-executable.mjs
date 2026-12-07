@@ -50,6 +50,8 @@ if (!token || !publisher)
     "Servono accesso GitLab tramite Git Credential Manager oppure GITLAB_TOKEN (api), e LICENSE_PUBLISH_TOKEN (valore del segreto PUBLISH_TOKEN del Worker), anche in .env.local.",
   );
 const metadata = JSON.parse(await readFile("dist-exe/release.json", "utf8"));
+if (metadata.demo === true)
+  throw new Error("Pacchetto demo: non si pubblica sul canale aggiornamenti.");
 if (metadata.dirty)
   throw new Error(
     "Non pubblicare pacchetti compilati da un checkout con modifiche locali.",

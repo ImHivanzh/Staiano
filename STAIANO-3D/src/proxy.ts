@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  cookieOptions,
+  createSession,
   getAccessConfig,
   getSessionUser,
   requestOrigin,
@@ -34,6 +36,12 @@ const tokenPath = (pathname: string) =>
 
 /** Chunk e CSS compilati: servono a idratare la pagina VR anche senza cookie. */
 const staticPath = (pathname: string) => pathname.startsWith("/_next/static/");
+
+/**
+ * Build demo per la chiavetta (STAIANO_DEMO=1, impostata solo dall'EXE demo):
+ * niente schermata di accesso, la sessione nasce alla prima richiesta.
+ */
+const demoMode = process.env.STAIANO_DEMO === "1";
 
 /**
  * Controllo di licenza (attivo solo con LICENSE_ENFORCE=1). Senza licenza valida
@@ -83,6 +91,8 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const blocked = await licenseBlock(request, pathname);
   if (blocked) return blocked;
+  if (demoMode && pathname === "/accedi")
+    return NextResponse.redirect(new URL("/", request.url), 303);
   if (publicPaths.has(pathname) || tokenPath(pathname) || staticPath(pathname))
     return NextResponse.next();
   let config;
@@ -101,6 +111,16 @@ export async function proxy(request: NextRequest) {
     request.cookies.get(SESSION_COOKIE)?.value,
     config,
   );
+  if (!user && demoMode && pathname !== "/api/auth/logout") {
+    const response = NextResponse.next();
+    response.cookies.set(
+      SESSION_COOKIE,
+      createSession(config),
+      cookieOptions(request),
+    );
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   if (user) {
     if (
       user.mustChangePassword &&

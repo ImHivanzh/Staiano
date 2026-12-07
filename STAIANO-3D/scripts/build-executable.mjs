@@ -25,9 +25,13 @@ if (
   );
 const root = process.cwd(),
   dist = process.env.STAIANO_BUILD_DIR || ".next";
-if (![".next", ".next-update"].includes(dist))
+// `.next-demo` isola la demo su chiavetta dalla build che il server in esecuzione sta usando.
+if (![".next", ".next-update", ".next-demo"].includes(dist))
   throw new Error("Directory di build non valida.");
-const output = path.join(root, "dist-exe"),
+// La build demo per la chiavetta non controlla licenza né aggiornamenti: esce in
+// dist-demo e non viene pubblicata dal canale aggiornamenti.
+const demo = process.argv.includes("--demo");
+const output = path.join(root, demo ? "dist-demo" : "dist-exe"),
   stage = path.join(output, `stage-${Date.now()}`);
 const runtime = path.join(stage, "runtime");
 // Contenitore del runtime (formato 2): intestazione con l'indice e poi i file
@@ -77,6 +81,8 @@ try {
           ...process.env,
           STAIANO_BUILD_DIR: dist,
           STAIANO_PACKAGE: "1",
+          // Anche se il proxy legge l'ambiente a runtime, la build demo lo fissa.
+          STAIANO_DEMO: demo ? "1" : "",
           NODE_ENV: "production",
         },
       },
@@ -249,6 +255,7 @@ try {
     commit,
     dirty,
     publicKey,
+    demo,
     node: process.version,
     python: execFileSync(
       process.env.STAIANO_SCANNER_PYTHON || "python",
@@ -288,7 +295,10 @@ try {
   execFileSync(process.execPath, ["--experimental-sea-config", seaConfig], {
     stdio: "inherit",
   });
-  const exe = path.join(output, "StaianoHVAC.exe");
+  const exe = path.join(
+    output,
+    demo ? "StaianoHVAC-demo.exe" : "StaianoHVAC.exe",
+  );
   await cp(process.execPath, exe);
   await executableIcon(exe, path.join(root, "deploy", "staiano.ico"));
   execFileSync(

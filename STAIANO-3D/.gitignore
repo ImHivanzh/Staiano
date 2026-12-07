@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .next-update/
+.next-demo/
 .next-agent*/
 .next-prova/
 pip-*/
@@ -26,6 +27,7 @@ tmp/
 .env.local
 .env.build
 dist-exe/
+dist-demo/
 public/workers/plan.worker.js
 public/workers/project.worker.js
 public/workers/size.worker.js

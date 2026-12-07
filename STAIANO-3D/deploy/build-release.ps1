@@ -118,6 +118,9 @@ Invoke-Native $npm @('run', 'exe:build')
 
 $releaseFile = Join-Path $root 'dist-exe\release.json'
 $release = Get-Content -LiteralPath $releaseFile -Raw | ConvertFrom-Json
+if ($release.demo -eq $true) {
+  Write-Fail 'il pacchetto è una build demo: non va pubblicata.'
+}
 if ($release.dirty) {
   Write-Fail 'il pacchetto risulta compilato da un albero con modifiche: non va pubblicato.'
 }

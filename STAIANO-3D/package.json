@@ -40,7 +40,8 @@
     "license:activate": "tsx scripts/license-activate.ts",
     "exe:build": "node scripts/build-executable.mjs",
     "exe:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File deploy/install-executable.ps1",
-    "dwg:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File deploy/build-dwg.ps1"
+    "dwg:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File deploy/build-dwg.ps1",
+    "demo:usb": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File deploy/build-demo.ps1"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

@@ -489,7 +489,10 @@ function unpack(dataRoot, config) {
   process.chdir(runtime);
   process.loadEnvFile(path.join(dataRoot, ".env.local"));
   process.env.LICENSE_SERVER_URL = SERVER;
-  process.env.LICENSE_ENFORCE = "1";
+  // La build demo per la chiavetta gira su PC non licenziati: niente licenza né aggiornamento.
+  const demo = config.demo === true;
+  process.env.LICENSE_ENFORCE = demo ? "0" : "1";
+  process.env.STAIANO_DEMO = demo ? "1" : "";
   process.env.LICENSE_PUBLIC_KEY = config.publicKey;
   process.env.LICENSE_FILE = path.join(dataRoot, ".cache", "license.json");
   process.env.AUTH_FILE = path.join(dataRoot, ".cache", "app-auth.json");
@@ -828,7 +831,11 @@ async function main() {
     console.log(config.buildId);
     return;
   }
-  if (args.includes("--check-update") || args.includes("--update")) {
+  // Nella demo gli script di manutenzione chiamano ancora --check-update:
+  // escono subito senza rete né errori.
+  if (config.demo === true && (args.includes("--check-update") || args.includes("--update")))
+    return;
+  if (config.demo !== true && (args.includes("--check-update") || args.includes("--update"))) {
     const lock = path.join(dataRoot, ".cache", "update.lock");
     let fd;
     try {
@@ -858,7 +865,8 @@ async function main() {
   }
   if (!args.includes("--serve"))
     throw new Error("Usare --serve oppure --update.");
-  await requireCurrentVersion(dataRoot, config);
+  // La build demo non interroga il server versioni: deve avviarsi anche senza rete.
+  if (config.demo !== true) await requireCurrentVersion(dataRoot, config);
   try {
     const active = JSON.parse(
       fs.readFileSync(path.join(path.dirname(dataRoot), "active.json"), "utf8"),

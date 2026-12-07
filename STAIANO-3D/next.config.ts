@@ -23,6 +23,7 @@ const config: NextConfig = {
       "catalog-data/sources/**/*",
       "native/**/*",
       "dist-exe/**/*",
+      "dist-demo/**/*",
       "output/**/*",
       "test-results*/**/*",
       "tests/**/*",

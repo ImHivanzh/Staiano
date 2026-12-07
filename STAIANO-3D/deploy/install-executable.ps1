@@ -10,6 +10,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $sourceRoot = Split-Path -Parent $PSScriptRoot
 Start-Transcript -Path (Join-Path $sourceRoot '.cache\install-executable.detail.log') -Append | Out-Null
 $release = Get-Content -LiteralPath (Join-Path $sourceRoot 'dist-exe\release.json') -Raw | ConvertFrom-Json
+if ($release.demo -eq $true) { throw 'Pacchetto demo: non si installa come produzione.' }
 $sourceExe = Join-Path $sourceRoot 'dist-exe\StaianoHVAC.exe'
 if ((Get-FileHash -LiteralPath $sourceExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $release.sha256) { throw 'EXE diverso dalla build verificata.' }
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
