@@ -9,6 +9,15 @@
   font: inherit;
   padding: 8px;
 }
+.ar select {
+  max-width: 100%;
+  min-width: 220px;
+  padding: 9px;
+  font: inherit;
+}
+.ar label {
+  font-weight: 600;
+}
 .ar img {
   background: white;
   border: 1px solid var(--bordo);

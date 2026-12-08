@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { arRoomSelection } from "./ar-room-selection";
 import styles from "./ArLink.module.css";
 
 type Room = { id: string; name: string; x: number; z: number };
@@ -36,7 +37,7 @@ export function ArLink({
   label?: string;
   variants?: { label: string; url: string }[];
   /** Crea il link in altro modo (es. casa intera esportata dal browser). */
-  request?: () => Promise<Created>;
+  request?: (roomId: string) => Promise<Created>;
   title?: string;
   disabled?: boolean;
   /** Suggerimento al passaggio del puntatore, quando il pulsante è spento. */
@@ -62,6 +63,20 @@ export function ArLink({
   const [currentVariant, setCurrentVariant] = useState(0);
   const [variantBusy, setVariantBusy] = useState(false);
   const [variantError, setVariantError] = useState("");
+  const activeRoomLink = !!link?.token && now < link.expiresAt;
+  // Senza link attivo la stanza mostrata segue la selezione in planimetria;
+  // con un link aperto resta quella già esportata.
+  useEffect(() => {
+    if (!activeRoomLink) setCurrentRoom(initialRoom);
+  }, [initialRoom, activeRoomLink]);
+  const roomAvailable = rooms?.some((room) => room.id === currentRoom) ?? false;
+  // Un link ancora attivo continua a mostrare l'ultima stanza esportata, anche
+  // se questa è stata rimossa dal progetto. Senza link scegli una stanza valida.
+  const selectedRoom = arRoomSelection(
+    currentRoom,
+    rooms ?? [],
+    activeRoomLink,
+  );
   useEffect(() => {
     if (!link) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -77,7 +92,7 @@ export function ArLink({
     setVariantError("");
     try {
       let body: Created;
-      if (request) body = await request();
+      if (request) body = await request(selectedRoom);
       else {
         const response = await fetch("/api/ar", {
           method: "POST",
@@ -96,8 +111,8 @@ export function ArLink({
         rooms: body.rooms,
         qr: await QRCode.toDataURL(body.urls[0], { margin: 1, width: 240 }),
       });
+      setCurrentRoom(selectedRoom);
       setNow(Date.now());
-      setCurrentRoom(initialRoom);
       setCurrentVariant(0);
     } catch (reason) {
       setLink(null);
@@ -135,7 +150,11 @@ export function ArLink({
   }
   /** Cambia la stanza sul link aperto: il QR del telefono resta lo stesso. */
   async function showRoom(roomId: string) {
-    if (!link?.token || !switchRoom || roomId === currentRoom) return;
+    if (roomId === currentRoom) return;
+    if (!link?.token || Date.now() >= link.expiresAt || !switchRoom) {
+      setCurrentRoom(roomId);
+      return;
+    }
     setSwitchBusy(true);
     setSwitchError("");
     try {
@@ -180,6 +199,35 @@ export function ArLink({
 
   return (
     <div className={styles.ar}>
+      {rooms && switchRoom && (
+        <div className={styles.guide}>
+          <label htmlFor="ar-room">Stanza da mostrare</label>
+          <select
+            id="ar-room"
+            value={selectedRoom}
+            onChange={(event) => void showRoom(event.target.value)}
+            disabled={!rooms.length || switchBusy || busy}
+          >
+            {!rooms.length && (
+              <option value="">Nessuna stanza disponibile</option>
+            )}
+            {activeRoomLink && currentRoom && !roomAvailable && (
+              <option value={currentRoom}>
+                Stanza rimossa dal progetto · ancora sul link
+              </option>
+            )}
+            {rooms.map((room) => (
+              <option key={room.id} value={room.id}>
+                {room.name || "Stanza"}
+              </option>
+            ))}
+          </select>
+          {link && seconds > 0 && (
+            <p className="nota">Cambia stanza senza rigenerare il QR.</p>
+          )}
+          {switchError && <p role="alert">{switchError}</p>}
+        </div>
+      )}
       <button
         type="button"
         className="bottone"
@@ -259,39 +307,6 @@ export function ArLink({
                   })}
                 </div>
                 {variantError && <p role="alert">{variantError}</p>}
-              </div>
-            )}
-            {!!rooms?.length && switchRoom && link.token && (
-              <div
-                className={styles.guide}
-                role="group"
-                aria-label="Stanza mostrata"
-              >
-                <h3>Stanza mostrata</h3>
-                <p className="nota">
-                  Cambia stanza dal computer: sul telefono arriva subito, il QR
-                  resta lo stesso.
-                </p>
-                <div className={styles.rooms}>
-                  {rooms.map((room) => {
-                    const current = currentRoom === room.id;
-                    return (
-                      <button
-                        key={room.id}
-                        type="button"
-                        className={
-                          current ? "bottone" : "bottone tenue piccolo"
-                        }
-                        aria-pressed={current}
-                        disabled={switchBusy}
-                        onClick={() => void showRoom(room.id)}
-                      >
-                        {room.name || "Stanza"}
-                      </button>
-                    );
-                  })}
-                </div>
-                {switchError && <p role="alert">{switchError}</p>}
               </div>
             )}
             {link.urls.length > 1 && (

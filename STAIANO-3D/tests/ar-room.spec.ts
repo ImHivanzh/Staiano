@@ -12,19 +12,18 @@ test("la stanza selezionata si condivide in AR a grandezza reale", async ({
     .getByTestId("project-file")
     .setInputFiles("tests/fixtures/realistic-home.hvacproj");
   await expect(page.locator(".nome-stanza")).toHaveCount(4);
-  // Senza una stanza selezionata la modalità dedicata resta spenta.
-  await openDisclosure(page, "File");
-  await expect(
-    page.getByRole("button", { name: /AR stanza 1:1 · seleziona una stanza/ }),
-  ).toBeDisabled();
-  await page.locator("summary").filter({ hasText: "File" }).first().click();
   await page.getByRole("button", { name: /^Camera 17,52/ }).click();
   await openDisclosure(page, "File");
-  const roomLink = page.getByRole("button", {
-    name: /AR stanza 1:1 · Camera/,
-  });
-  await expect(roomLink).toBeEnabled();
-  await roomLink.click();
+  await page
+    .getByRole("button", { name: "Realtà aumentata", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Realtà aumentata" });
+  await dialog.getByRole("button", { name: /Stanza in scala 1:1/ }).click();
+  const switcher = dialog.getByLabel("Stanza da mostrare");
+  await expect(switcher.locator("option:checked")).toHaveText("Camera");
+  await dialog
+    .getByRole("button", { name: "Crea QR per la stanza 1:1" })
+    .click();
   await expect(page.getByAltText("QR code del link AR")).toBeVisible({
     timeout: 60000,
   });
@@ -42,28 +41,36 @@ test("la stanza selezionata si condivide in AR a grandezza reale", async ({
   await arPage.goto(base);
   await expect(arPage.locator("#title")).toHaveText("Camera");
   await expect(arPage.locator("#mv")).toHaveAttribute("src", /\/m\/0\/0\.glb$/);
-  const switcher = page.getByRole("group", { name: "Stanza mostrata" });
-  await expect(
-    switcher.getByRole("button", { name: "Camera", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await switcher.getByRole("button", { name: "Cucina", exact: true }).click();
-  await expect(
-    switcher.getByRole("button", { name: "Cucina", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true", { timeout: 60000 });
+  await switcher.selectOption({ label: "Cucina" });
+  await expect(switcher.locator("option:checked")).toHaveText("Cucina", {
+    timeout: 60000,
+  });
   // Il telefono si aggiorna da solo, senza scansionare un nuovo QR.
   await expect(arPage.locator("#title")).toHaveText("Cucina", {
     timeout: 12000,
   });
   await expect(arPage.locator("#mv")).toHaveAttribute("src", /\?v=2$/);
-  await switcher.getByRole("button", { name: "Studio", exact: true }).click();
-  await expect(
-    switcher.getByRole("button", { name: "Studio", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true", { timeout: 60000 });
+  await switcher.selectOption({ label: "Studio" });
+  await expect(switcher.locator("option:checked")).toHaveText("Studio", {
+    timeout: 60000,
+  });
   await expect(arPage.locator("#title")).toHaveText("Studio", {
     timeout: 12000,
   });
   await expect(arPage.locator("#mv")).toHaveAttribute("src", /\?v=3$/);
   expect(await linkInput.inputValue()).toBe(before);
+  await dialog.getByRole("button", { name: "Chiudi realtà aumentata" }).click();
+  await openDisclosure(page, "File");
+  await page
+    .getByRole("button", { name: "Realtà aumentata", exact: true })
+    .click();
+  await expect(
+    dialog.getByLabel("Stanza da mostrare").locator("option:checked"),
+  ).toHaveText("Studio");
+  await expect(dialog.getByLabel("Link AR")).toHaveValue(before);
+  await expect(
+    dialog.getByRole("link", { name: "Apri in VR (Meta Quest)" }),
+  ).toHaveAttribute("href", vrHref);
   const state = (await (await request.get(`${base}/state`)).json()) as {
     version: number;
     label: string;
@@ -135,4 +142,37 @@ test("la stanza selezionata si condivide in AR a grandezza reale", async ({
     fullPage: false,
   });
   await arPage.close();
+});
+
+test("la stanza scelta in planimetria non resta quella vecchia nella AR", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  await page
+    .getByTestId("project-file")
+    .setInputFiles("tests/fixtures/realistic-home.hvacproj");
+  await expect(page.locator(".nome-stanza")).toHaveCount(4);
+  await page.getByRole("button", { name: /^Camera\b/ }).click();
+  await openDisclosure(page, "File");
+  await page
+    .getByRole("button", { name: "Realtà aumentata", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Realtà aumentata" });
+  await dialog.getByRole("button", { name: /Stanza in scala 1:1/ }).click();
+  const switcher = dialog.getByLabel("Stanza da mostrare");
+  await expect(switcher.locator("option:checked")).toHaveText("Camera");
+  await dialog.getByRole("button", { name: "Chiudi realtà aumentata" }).click();
+  // Il dialogo resta montato: senza il fix la stanza resta congelata a Camera.
+  await expect(page.getByRole("button", { name: /^Cucina\b/ })).toHaveCount(1);
+  await page.getByRole("button", { name: /^Cucina\b/ }).click();
+  await openDisclosure(page, "File");
+  await page
+    .getByRole("button", { name: "Realtà aumentata", exact: true })
+    .click();
+  const roomMode = dialog.getByRole("button", { name: /Stanza in scala 1:1/ });
+  if ((await roomMode.getAttribute("aria-pressed")) !== "true")
+    await roomMode.click();
+  await expect(switcher.locator("option:checked")).toHaveText("Cucina");
 });

@@ -382,7 +382,7 @@ header{padding:0 12px;gap:8px}
 </header>
 <main class="stage">
 <div class="stage-frame">
-<model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar">Vedi nella stanza (AR)</button></model-viewer>
+<model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" min-camera-orbit="auto auto 0.3m" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar">Vedi nella stanza (AR)</button></model-viewer>
 </div>
 <p id="hint">Modello 3D della casa.</p>
 </main>
@@ -409,7 +409,7 @@ function draw(){
   // Stanza 1:1: sguardo dall'alto per leggere pavimento, pareti e macchina.
   mv.setAttribute("camera-orbit",kind==="room"?"35deg 55deg auto":"0deg 75deg auto");
   $("hint").textContent=kind==="room"
-    ?"Stanza a grandezza reale: appoggia il telefono sul pavimento e inquadra dove vuoi vedere unità e bocchette."
+    ?"Stanza a grandezza reale: inquadra il pavimento, poi posiziona e ruota il modello per allinearlo a un angolo e alle pareti. Verifica le misure sul posto."
     :scalable?"Plastico della casa: appoggialo su un tavolo e pizzica per ingrandire.":"Appoggia il telefono sul pavimento: il modello compare a grandezza reale.";
   const src="/ar/"+D.token+"/m/"+item+"/"+variant+".glb"+(version>1?"?v="+version:"");
   if(mv.getAttribute("src")!==src)mv.setAttribute("src",src);

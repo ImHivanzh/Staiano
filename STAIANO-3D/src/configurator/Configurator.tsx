@@ -121,7 +121,7 @@ import { THERMAL_COEFFICIENT_W_M3 } from "@/domain/thermal/calculate";
 import { Editor2D } from "./editor2d/Editor2D";
 import { GraphicalDuctedConfigurator } from "./systems/GraphicalDuctedConfigurator";
 import { EasyfattXmlExport } from "./systems/EasyfattXmlExport";
-import { ArLink } from "./systems/ArLink";
+import { ArModes } from "./systems/ArModes";
 import { Properties, selectionWithProperties } from "./properties/Properties";
 import { PillarDialog } from "./PillarDialog";
 import type { Project } from "@/schemas/project";
@@ -242,10 +242,8 @@ export function Configurator() {
       })),
     ),
     p = s.project;
-  // Il link AR 1:1 è dedicato alla stanza selezionata, non all'intera casa.
-  const arRoom = p?.rooms.find((room) =>
-    s.selection.some((item) => item.kind === "room" && item.id === room.id),
-  );
+  const [arOpen, setArOpen] = useState(false);
+  const [arMounted, setArMounted] = useState(false);
   const exportGate = useExportGate();
   const [page, setPage] = useState<
       | "editor"
@@ -2003,50 +2001,17 @@ export function Configurator() {
                         <Cube aria-hidden="true" />
                         {skpBusy ? "Preparazione SKP…" : "Scarica modello SKP"}
                       </button>
-                      <ArLink
-                        key={p.id}
-                        title="Casa in realtà aumentata (iPad/telefono)"
-                        request={async () =>
-                          (
-                            await import("@/services/render3d/ar-house")
-                          ).shareHouseAr(p)
-                        }
-                      />
-                      <ArLink
-                        key={`${p.id}:stanza`}
-                        title={
-                          arRoom
-                            ? `AR stanza 1:1 · ${arRoom.name}`
-                            : "AR stanza 1:1 · seleziona una stanza"
-                        }
-                        disabled={!arRoom}
-                        hint={
-                          arRoom
-                            ? "Apre solo questa stanza, a misura reale, da appoggiare sul pavimento col telefono."
-                            : "Seleziona una stanza dalla barra laterale o dalla planimetria."
-                        }
-                        initialRoom={arRoom?.id}
-                        rooms={p.rooms
-                          .filter(
-                            (room) =>
-                              room.wallIds.length && room.polygon.length >= 3,
-                          )
-                          .map((room) => ({
-                            id: room.id,
-                            name: room.name,
-                          }))}
-                        switchRoom={async (roomId, token) =>
-                          (await import("@/services/render3d/ar-house"))
-                            .updateRoomAr(p, roomId, token)
-                            .then((r) => r.label)
-                        }
-                        request={async () => {
-                          if (!arRoom) throw new Error("Seleziona una stanza.");
-                          return (
-                            await import("@/services/render3d/ar-house")
-                          ).shareRoomAr(p, arRoom.id);
+                      <button
+                        className="bottone"
+                        onClick={(event) => {
+                          closeMenu(event);
+                          setArMounted(true);
+                          setArOpen(true);
                         }}
-                      />
+                      >
+                        <Cube aria-hidden="true" />
+                        Realtà aumentata
+                      </button>
                       <button
                         className="bottone"
                         disabled={sheetsBusy}
@@ -2087,6 +2052,20 @@ export function Configurator() {
             </details>
           </div>
         </header>
+        {p && arMounted && (
+          <FullscreenDialog
+            open={arOpen}
+            title="Realtà aumentata"
+            closeLabel="Chiudi realtà aumentata"
+            onClose={() => setArOpen(false)}
+          >
+            <ArModes
+              key={p.id}
+              project={p}
+              selectedRoomId={s.selection.find((item) => item.kind === "room")?.id}
+            />
+          </FullscreenDialog>
+        )}
         {billOpen && p && (
           <FullscreenDialog
             open
