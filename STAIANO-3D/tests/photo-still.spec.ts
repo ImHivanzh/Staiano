@@ -50,7 +50,7 @@ test("F4: path tracing progressivo e ritorno al 3D", async ({ page }) => {
   await page.mouse.up();
   await expect(hud).toHaveCount(0, { timeout: 10000 });
 
-  // Rientro: il tracer è ancora in memoria, i campioni ripartono subito.
+  // Rientro: il tracer Ã¨ ancora in memoria, i campioni ripartono subito.
   await page.keyboard.press("F4");
   await expect(hud).toBeVisible();
   await expect(hud).toContainText(/campioni|denoise/, { timeout: 60000 });
