@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
         "Nessuna rete locale rilevata: collega il PC alla rete.",
       );
     return NextResponse.json(
-      { urls, expiresAt: link.expiresAt },
+      { urls, expiresAt: link.expiresAt, token: link.token },
       { headers },
     );
   } catch (error) {

@@ -178,12 +178,14 @@ export function createVrScene(
   container: HTMLDivElement,
   token: string,
   onHud: (hud: Hud) => void,
+  /** Stanza 1:1: niente normalizzazione a plastico, si entra dentro. */
+  room = false,
 ): VrApi {
   try {
-    return buildScene(container, token, onHud);
+    return buildScene(container, token, onHud, room);
   } catch {
     onHud({
-      ...initialHud(),
+      ...initialHud(room),
       status: "error",
       error:
         "WebGL non disponibile: aggiorna il browser o abilita l'accelerazione hardware.",
@@ -206,15 +208,15 @@ const STUB: VrApi = {
   dispose: () => {},
 };
 
-function initialHud(): Hud {
+function initialHud(room = false): Hud {
   return {
     status: "loading",
     progress: 0,
     inSession: false,
     supported: null,
-    mode: "table",
-    ratio: "1:12",
-    grid: true,
+    mode: room ? "real" : "table",
+    ratio: room ? "1:1" : "1:12",
+    grid: !room,
     menuOpen: false,
     groups: [],
     error: "",
@@ -231,8 +233,9 @@ function buildScene(
   container: HTMLDivElement,
   token: string,
   onHud: (hud: Hud) => void,
+  room: boolean,
 ): VrApi {
-  const hud = initialHud();
+  const hud = initialHud(room);
   const notify = () => {
     if (!alive) return;
     onHud({ ...hud, groups: hud.groups.map((group) => ({ ...group })) });
@@ -351,6 +354,13 @@ function buildScene(
 
   let modelRadius = 0.5;
   let floorScale = 12;
+  /** Ingombro della stanza rispetto al suo centro: il teletrasporto resta dentro. */
+  const roomBounds = {
+    minX: -1,
+    maxX: 1,
+    minZ: -1,
+    maxZ: 1,
+  };
   /** Normalizzazione applicata al GLB sotto `modelPivot`: p → k·p + shift. */
   let normalK = 1;
   const normalShift = new THREE.Vector3();
@@ -381,15 +391,26 @@ function buildScene(
   };
 
   const applyMode = () => {
-    hud.ratio = hud.mode === "table" ? ratioLabel(floorScale) : "1:1";
-    modelPivot.scale.setScalar(hud.mode === "table" ? 1 : floorScale);
-    modelPivot.position.y = hud.mode === "table" ? PEDESTAL_M : 0;
-    pedestal.visible = hud.mode === "table";
-    modelRadius = 0.5 * (hud.mode === "table" ? 1 : floorScale);
-    setGrid(hud.mode === "table");
+    hud.ratio = room
+      ? "1:1"
+      : hud.mode === "table"
+        ? ratioLabel(floorScale)
+        : "1:1";
+    modelPivot.scale.setScalar(
+      room ? 1 : hud.mode === "table" ? 1 : floorScale,
+    );
+    modelPivot.position.y = room ? 0 : hud.mode === "table" ? PEDESTAL_M : 0;
+    pedestal.visible = !room && hud.mode === "table";
+    if (!room) modelRadius = 0.5 * (hud.mode === "table" ? 1 : floorScale);
+    setGrid(!room && hud.mode === "table");
   };
 
   const recenterNow = () => {
+    if (room) {
+      // Dentro la stanza: il pavimento del modello sta sotto i piedi.
+      applyPose({ x: 0, y: floorY(), z: 0, yaw: 0 });
+      return;
+    }
     const head = activeCamera().getWorldPosition(tmpA);
     const distance =
       hud.mode === "table" ? tableDistance() : modelRadius + REAL_MARGIN_M;
@@ -405,6 +426,7 @@ function buildScene(
   };
 
   const toggleMode = () => {
+    if (room) return;
     hud.mode = hud.mode === "table" ? "real" : "table";
     applyMode();
     recenterNow();
@@ -598,7 +620,7 @@ function buildScene(
   }
 
   function startGuide() {
-    if (guideTimer || guideExpired) return;
+    if (room || guideTimer || guideExpired) return;
     guideTimer = setInterval(() => void pollGuide(), GUIDE_POLL_MS);
     void pollGuide();
   }
@@ -664,6 +686,18 @@ function buildScene(
       if (!(hit.object as THREE.Mesh).isMesh) continue;
       if (!walkable(hit.object, hit.face)) continue;
       if (!best || hit.distance < best.distance) best = hit;
+    }
+    // Dentro una stanza non si esce dalle pareti: il raggio vale solo sul pavimento.
+    if (best && room) {
+      const dx = best.point.x - pose.x;
+      const dz = best.point.z - pose.z;
+      if (
+        dx < roomBounds.minX ||
+        dx > roomBounds.maxX ||
+        dz < roomBounds.minZ ||
+        dz > roomBounds.maxZ
+      )
+        return null;
     }
     return best;
   }
@@ -788,15 +822,23 @@ function buildScene(
 
     const rows: { label: string; action: string }[] = [
       { label: "Recenter", action: "recenter" },
-      {
-        label: hud.mode === "table" ? "Scala 1:1" : "Torna al tavolo",
-        action: "mode",
-      },
+      ...(room
+        ? []
+        : [
+            {
+              label: hud.mode === "table" ? "Scala 1:1" : "Torna al tavolo",
+              action: "mode",
+            },
+          ]),
       { label: hud.grid ? "Griglia: sì" : "Griglia: no", action: "grid" },
-      {
-        label: hud.guideOn ? "Guida remota: ON" : "Guida remota: OFF",
-        action: "guide",
-      },
+      ...(room
+        ? []
+        : [
+            {
+              label: hud.guideOn ? "Guida remota: ON" : "Guida remota: OFF",
+              action: "guide",
+            },
+          ]),
       ...hud.groups.map((group) => ({
         label: `${group.label}: ${group.visible ? "sì" : "no"}`,
         action: `group:${group.kind}`,
@@ -1045,17 +1087,30 @@ function buildScene(
       const box = new THREE.Box3().setFromObject(gltf.scene);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      const k = Math.min(1, 1 / Math.max(size.x, size.z, 0.001));
+      // La stanza è già in metri e con l'origine al centro: non si normalizza.
+      const k = room ? 1 : Math.min(1, 1 / Math.max(size.x, size.z, 0.001));
 
       normalised.add(gltf.scene);
       normalised.scale.setScalar(k);
-      normalised.position.set(-center.x * k, -box.min.y * k, -center.z * k);
+      normalised.position.set(
+        room ? 0 : -center.x * k,
+        room ? 0 : -box.min.y * k,
+        room ? 0 : -center.z * k,
+      );
       normalK = k;
-      normalShift.set(-center.x * k, -box.min.y * k, -center.z * k);
+      normalShift.set(
+        room ? 0 : -center.x * k,
+        room ? 0 : -box.min.y * k,
+        room ? 0 : -center.z * k,
+      );
 
       const floors = gltf.scene.getObjectByName("Casa")?.children.length || 1;
-      floorScale = realScale(floors, Math.max(0.05, size.y * k));
-      modelRadius = 0.5 * Math.max(size.x, size.z) * k;
+      floorScale = room ? 1 : realScale(floors, Math.max(0.05, size.y * k));
+      modelRadius = 0.5 * Math.max(size.x, size.z) * (room ? 1 : k);
+      roomBounds.minX = box.min.x;
+      roomBounds.maxX = box.max.x;
+      roomBounds.minZ = box.min.z;
+      roomBounds.maxZ = box.max.z;
 
       for (const rule of GROUP_RULES) {
         const found: THREE.Object3D[] = [];
@@ -1075,6 +1130,12 @@ function buildScene(
       applyMode();
       rebuildMenu();
       recenterNow();
+      // Anteprima desktop della stanza: la guardi da fuori, in VR sei dentro.
+      if (room && !hud.inSession) {
+        camera.position.set(3.4, 6, 3.4);
+        controls.target.set(0, 0.8, 0);
+        controls.update();
+      }
       if (pendingRoom) {
         const room = guideRooms.find((item) => item.id === pendingRoom);
         pendingRoom = "";
@@ -1147,6 +1208,11 @@ function buildScene(
     camera.position.set(0, 1.6, 0);
     setMenu(false);
     recenterNow();
+    if (room) {
+      camera.position.set(3.4, 6, 3.4);
+      controls.target.set(0, 0.8, 0);
+      controls.update();
+    }
     notify();
   });
 
@@ -1302,7 +1368,7 @@ function buildScene(
       await leaveSession();
     },
     setMode(mode) {
-      if (hud.mode !== mode) toggleMode();
+      if (!room && hud.mode !== mode) toggleMode();
     },
     toggleMode,
     toggleGrid() {

@@ -1,0 +1,138 @@
+import { expect, test } from "./browser-test";
+import { openDisclosure } from "./ui-helpers";
+
+test("la stanza selezionata si condivide in AR a grandezza reale", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  await page
+    .getByTestId("project-file")
+    .setInputFiles("tests/fixtures/realistic-home.hvacproj");
+  await expect(page.locator(".nome-stanza")).toHaveCount(4);
+  // Senza una stanza selezionata la modalità dedicata resta spenta.
+  await openDisclosure(page, "File");
+  await expect(
+    page.getByRole("button", { name: /AR stanza 1:1 · seleziona una stanza/ }),
+  ).toBeDisabled();
+  await page.locator("summary").filter({ hasText: "File" }).first().click();
+  await page.getByRole("button", { name: /^Camera 17,52/ }).click();
+  await openDisclosure(page, "File");
+  const roomLink = page.getByRole("button", {
+    name: /AR stanza 1:1 · Camera/,
+  });
+  await expect(roomLink).toBeEnabled();
+  await roomLink.click();
+  await expect(page.getByAltText("QR code del link AR")).toBeVisible({
+    timeout: 60000,
+  });
+  const link = new URL(await page.getByLabel("Link AR").inputValue());
+  const base = `http://127.0.0.1:${link.port}${link.pathname}`;
+  const linkInput = page.getByLabel("Link AR");
+  const before = await linkInput.inputValue();
+  const token = link.pathname.split("/").filter(Boolean).pop()!;
+  const vrLink = page.getByRole("link", { name: "Apri in VR (Meta Quest)" });
+  await expect(vrLink).toBeVisible();
+  const vrHref = (await vrLink.getAttribute("href"))!;
+  expect(vrHref).toContain(`/vr/${token}`);
+  // Il telefono resta aperto sullo stesso link mentre il computer cambia stanza.
+  const arPage = await page.context().newPage();
+  await arPage.goto(base);
+  await expect(arPage.locator("#title")).toHaveText("Camera");
+  await expect(arPage.locator("#mv")).toHaveAttribute("src", /\/m\/0\/0\.glb$/);
+  const switcher = page.getByRole("group", { name: "Stanza mostrata" });
+  await expect(
+    switcher.getByRole("button", { name: "Camera", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await switcher.getByRole("button", { name: "Cucina", exact: true }).click();
+  await expect(
+    switcher.getByRole("button", { name: "Cucina", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true", { timeout: 60000 });
+  // Il telefono si aggiorna da solo, senza scansionare un nuovo QR.
+  await expect(arPage.locator("#title")).toHaveText("Cucina", {
+    timeout: 12000,
+  });
+  await expect(arPage.locator("#mv")).toHaveAttribute("src", /\?v=2$/);
+  await switcher.getByRole("button", { name: "Studio", exact: true }).click();
+  await expect(
+    switcher.getByRole("button", { name: "Studio", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true", { timeout: 60000 });
+  await expect(arPage.locator("#title")).toHaveText("Studio", {
+    timeout: 12000,
+  });
+  await expect(arPage.locator("#mv")).toHaveAttribute("src", /\?v=3$/);
+  expect(await linkInput.inputValue()).toBe(before);
+  const state = (await (await request.get(`${base}/state`)).json()) as {
+    version: number;
+    label: string;
+    kind: string;
+  };
+  expect(state).toMatchObject({ label: "Studio", kind: "room" });
+  expect(state.version).toBe(3);
+  await page.screenshot({
+    path: testInfo.outputPath("room-switch.png"),
+    fullPage: true,
+  });
+  const html = await (await request.get(base)).text();
+  expect(html).toContain('"kind":"room"');
+  expect(html).toContain('"scalable":false');
+  expect(html).toContain("Stanza a grandezza reale");
+  const glb = Buffer.from(
+    await (await request.get(`${base}/m/0/0.glb`)).body(),
+  );
+  expect(glb.toString("latin1", 0, 4)).toBe("glTF");
+  // Misura vera letta dal visualizzatore: la stanza non è rimpicciolita a plastico.
+  await arPage.goto(base);
+  const size = await arPage.evaluate(async () => {
+    const mv = document.getElementById("mv") as HTMLElement & {
+      loaded: boolean;
+      getDimensions(): { x: number; y: number; z: number };
+    };
+    if (!mv.loaded)
+      await new Promise<void>((done) =>
+        mv.addEventListener("load", () => done(), { once: true }),
+      );
+    return mv.getDimensions();
+  });
+  // Stanza di oltre 3 m per lato, altezza 2,7 m: metri veri, non un modello da tavolo.
+  expect(size.x).toBeGreaterThan(3);
+  expect(size.z).toBeGreaterThan(3);
+  expect(size.y).toBeGreaterThan(2);
+  const placed = await arPage.evaluate(() => {
+    const mv = document.getElementById("mv") as HTMLElement & {
+      getBoundingBoxCenter(): { x: number; y: number; z: number };
+    };
+    return {
+      center: mv.getBoundingBoxCenter(),
+      scale: mv.getAttribute("ar-scale"),
+    };
+  });
+  // Origine in pianta al centro stanza (non al bbox, che include apparecchi sporgenti)
+  // e pavimento a filo: il modello appoggia, non galleggia.
+  expect(Math.abs(placed.center.y - size.y / 2)).toBeLessThan(0.1);
+  expect(placed.scale).toBe("fixed");
+  await arPage.waitForTimeout(1500);
+  await arPage.screenshot({
+    path: testInfo.outputPath("room-ar.png"),
+    fullPage: true,
+  });
+  // La stessa stanza si apre anche in VR, dentro l'ambiente, alla misura vera.
+  await arPage.goto(vrHref);
+  await expect(arPage.getByRole("heading", { level: 1 })).toHaveText(
+    "Studio in realtà virtuale",
+  );
+  await expect(arPage.getByText(/Stanza a grandezza reale/)).toBeVisible({
+    timeout: 30000,
+  });
+  await expect(arPage.getByRole("button", { name: "Scala 1:1" })).toHaveCount(
+    0,
+  );
+  await arPage.waitForTimeout(1500);
+  await arPage.screenshot({
+    path: testInfo.outputPath("room-vr.png"),
+    fullPage: false,
+  });
+  await arPage.close();
+});

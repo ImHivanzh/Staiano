@@ -20,6 +20,8 @@ export type ArItem = {
   variants: ArVariant[];
   /** Plastico (es. la casa intera): si ingrandisce a pizzico invece di stare a grandezza reale. */
   scalable?: boolean;
+  /** "room": stanza a grandezza reale, con avviso dedicato nella pagina. */
+  kind?: "house" | "room";
 };
 /** Stanza raggiungibile dal visore: coordinate del modello GLB (metri). */
 export type VrRoom = { id: string; name: string; x: number; z: number };
@@ -32,6 +34,11 @@ type Link = {
   items: ArItem[];
   rooms: VrRoom[];
   guide: VrGuide;
+  /** Cambio stanza a link aperto: cresce a ogni aggiornamento. */
+  version: number;
+  /** Variante mostrata sul telefono (indice dell'elemento e della variante). */
+  item: number;
+  variant: number;
 };
 type State = {
   links: Map<string, Link>;
@@ -170,11 +177,15 @@ const activeLink = (token: string) => {
   return link && link.expiresAt > Date.now() ? link : null;
 };
 
-/** Dati del visore: etichetta del link ed elenco stanze. */
+/** Dati del visore: etichetta del link, elenco stanze e tipo di modello. */
 export function vrInfo(token: string) {
   const link = activeLink(token);
   if (!link) return null;
-  return { label: link.items[0]?.label ?? "Casa", rooms: link.rooms };
+  return {
+    label: link.items[0]?.label ?? "Casa",
+    rooms: link.rooms,
+    kind: link.items[0]?.kind ?? null,
+  };
 }
 
 /** Ultima destinazione richiesta dal computer (version 0 = nessuna ancora). */
@@ -196,14 +207,72 @@ export function setVrGuide(token: string, roomId: string): VrGuide | null {
   return link.guide;
 }
 
+/** Cambia la stanza mostrata dal link senza rigenerare token e QR. */
+export function setArRoom(token: string, label: string, glb: Buffer) {
+  const link = activeLink(token);
+  if (!link) return null;
+  const item = link.items[0];
+  if (!item || item.kind !== "room")
+    throw new ArBridgeError("Il link aperto non è una stanza.");
+  if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
+    throw new ArBridgeError("Modello 3D non valido.");
+  item.label = label.slice(0, 120);
+  item.variants = [{ label: "Stanza", url: "", glb }];
+  link.variant = 0;
+  link.version += 1;
+  return { version: link.version, label: item.label };
+}
+
+/** Cambia la variante mostrata dal link (colore, modello) senza nuovo QR. */
+export function setArVariant(token: string, variant: number, itemIndex = 0) {
+  const link = activeLink(token);
+  if (!link) return null;
+  const item = link.items[itemIndex];
+  if (
+    !item ||
+    !Number.isInteger(itemIndex) ||
+    !Number.isInteger(variant) ||
+    variant < 0 ||
+    variant >= item.variants.length
+  )
+    throw new ArBridgeError("Variante non disponibile.");
+  link.item = itemIndex;
+  link.variant = variant;
+  link.version += 1;
+  return {
+    version: link.version,
+    item: itemIndex,
+    variant,
+    label: item.label,
+    variantLabel: item.variants[variant].label,
+  };
+}
+
+/** Stato minimo che il telefono interroga per seguire il cambio stanza. */
+function arState(token: string) {
+  const link = activeLink(token);
+  if (!link) return null;
+  return {
+    version: link.version,
+    item: link.item,
+    variant: link.variant,
+    label: link.items[0]?.label ?? "",
+    kind: link.items[0]?.kind ?? null,
+  };
+}
+
 const html = (token: string, link: Link) => {
   const data = JSON.stringify({
     token,
     expiresAt: link.expiresAt,
+    version: link.version,
+    item: link.item,
+    variant: link.variant,
     items: link.items.map((item) => ({
       label: item.label,
       variants: item.variants.map((variant) => variant.label),
       scalable: !!item.scalable,
+      kind: item.kind ?? null,
     })),
   }).replaceAll("<", "\\u003c");
   return `<!doctype html>
@@ -213,6 +282,7 @@ const html = (token: string, link: Link) => {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#edf2f6">
+<link rel="icon" type="image/svg+xml" href="/ar/${token}/logo.svg">
 <meta name="color-scheme" content="light">
 <title>Aurum · Realtà aumentata</title>
 <style>
@@ -287,7 +357,7 @@ header{padding:0 12px;gap:8px}
 <script type="module" src="/ar/${token}/mv.js"></script>
 <script type="module">
 const D=${data},$=id=>document.getElementById(id),mv=$("mv");
-let item=0,variant=0,flame=false,glass=[],tex=null,raf=0;
+let item=D.item||0,variant=D.variant||0,flame=false,glass=[],tex=null,raf=0,version=D.version;
 const select=$("item");
 D.items.forEach((x,i)=>select.add(new Option(x.label,i)));
 select.hidden=D.items.length<2;
@@ -296,10 +366,14 @@ function draw(){
   $("title").textContent=D.items[item].label;
   const box=$("variants");box.replaceChildren();
   D.items[item].variants.forEach((label,i)=>{const b=document.createElement("button");b.textContent=label;b.setAttribute("aria-pressed",i===variant);b.onclick=()=>{variant=i;draw()};box.append(b)});
-  const scalable=D.items[item].scalable;
+  const scalable=D.items[item].scalable,kind=D.items[item].kind;
   mv.setAttribute("ar-scale",scalable?"auto":"fixed");
-  $("hint").textContent=scalable?"Plastico della casa: appoggialo su un tavolo e pizzica per ingrandire.":"Appoggia il telefono sul pavimento: il modello compare a grandezza reale.";
-  const src="/ar/"+D.token+"/m/"+item+"/"+variant+".glb";
+  // Stanza 1:1: sguardo dall'alto per leggere pavimento, pareti e macchina.
+  mv.setAttribute("camera-orbit",kind==="room"?"35deg 55deg auto":"0deg 75deg auto");
+  $("hint").textContent=kind==="room"
+    ?"Stanza a grandezza reale: appoggia il telefono sul pavimento e inquadra dove vuoi vedere unità e bocchette."
+    :scalable?"Plastico della casa: appoggialo su un tavolo e pizzica per ingrandire.":"Appoggia il telefono sul pavimento: il modello compare a grandezza reale.";
+  const src="/ar/"+D.token+"/m/"+item+"/"+variant+".glb"+(version>1?"?v="+version:"");
   if(mv.getAttribute("src")!==src)mv.setAttribute("src",src);
 }
 function paint(){
@@ -318,9 +392,30 @@ mv.addEventListener("load",async()=>{
   paint();
 });
 $("flame").onclick=e=>{flame=!flame;e.target.setAttribute("aria-pressed",flame);e.target.textContent=flame?"Spegni fiamma":"Accendi fiamma";paint()};
+// Link perso (scaduto o server riavviato): la pagina lo dice e smette di chiedere.
+function expire(){
+  document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Aurum · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";
+  clearInterval(timer);clearInterval(watch);
+}
+// Dal computer si può cambiare stanza o variante sullo stesso link: la pagina segue.
+// Casa e prodotti a variante singola restano fermi.
+const live=D.items[0].kind==="room"||D.items.length>1||D.items.some(x=>x.variants.length>1);
+const watch=!live?0:setInterval(async()=>{
+  try{
+    const r=await fetch("/ar/"+D.token+"/state",{cache:"no-store"});
+    if(!r.ok){if(r.status===404)expire();return}
+    const s=await r.json();
+    if(!s||s.version===version)return;
+    version=s.version;
+    if(typeof s.item==="number")item=s.item;
+    if(typeof s.variant==="number")variant=s.variant;
+    if(D.items[item])D.items[item].label=s.label;
+    draw();
+  }catch{}
+},3000);
 const tick=()=>{const s=Math.max(0,Math.round((D.expiresAt-Date.now())/1000));
-  if(!s){document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Aurum · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";clearInterval(timer);return}
-  $("left").textContent="Ancora "+Math.floor(s/60)+" min · solo rete locale"};
+  if(!s){expire();return}
+  $("left").textContent=(D.items[item].kind==="room"?"Grandezza reale · ":"")+"Ancora "+Math.floor(s/60)+" min · solo rete locale"};
 const timer=setInterval(tick,1000);tick();draw();
 </script>
 </body>
@@ -352,6 +447,11 @@ export async function arResponse(
   if (!link || link.expiresAt <= Date.now()) return null;
   if (!parts.length)
     return { body: html(token, link), type: "text/html; charset=utf-8" };
+  if (parts.length === 1 && parts[0] === "state")
+    return {
+      body: JSON.stringify(arState(token)),
+      type: "application/json; charset=utf-8",
+    };
   const file = parts.length === 1 ? FILES[parts[0]] : undefined;
   let path = file?.[0];
   let type = file?.[1];
@@ -425,19 +525,41 @@ export async function createArHouseLink(
   rooms: unknown = [],
   ttlMs = AR_TTL_MS,
 ) {
+  return registerGlb(label, glb, "house", true, validateRooms(rooms), ttlMs);
+}
+
+/** Stanza esportata 1:1: si appoggia al pavimento alla sua misura vera. */
+export async function createArRoomLink(
+  label: string,
+  glb: Buffer,
+  ttlMs = AR_TTL_MS,
+) {
+  return registerGlb(label, glb, "room", false, [], ttlMs);
+}
+
+async function registerGlb(
+  label: string,
+  glb: Buffer,
+  kind: "house" | "room",
+  scalable: boolean,
+  rooms: VrRoom[],
+  ttlMs: number,
+) {
   if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
-    throw new ArBridgeError("Modello 3D della casa non valido.");
-  const checked = validateRooms(rooms);
+    throw new ArBridgeError("Modello 3D non valido.");
   return register(
     [
       {
         label: label.slice(0, 120),
-        scalable: true,
-        variants: [{ label: "Casa", url: "", glb }],
+        scalable,
+        kind,
+        variants: [
+          { label: kind === "house" ? "Casa" : "Stanza", url: "", glb },
+        ],
       },
     ],
     ttlMs,
-    checked,
+    rooms,
   );
 }
 
@@ -460,6 +582,9 @@ async function register(
     items: checked,
     rooms,
     guide: { version: 0, roomId: null, label: "" },
+    version: 1,
+    item: 0,
+    variant: 0,
   });
   setTimeout(() => {
     state.links.delete(token);

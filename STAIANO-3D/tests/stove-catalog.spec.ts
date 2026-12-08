@@ -168,5 +168,15 @@ test("stufa: finitura dal vivo, fiamma e link AR da 30 minuti", async ({
     "src",
     /\/m\/0\/2\.glb$/,
   );
+  // Il computer cambia variante sul link aperto: il tablet si aggiorna senza nuovo QR.
+  const shown = catalog.getByRole("group", { name: "Variante mostrata" });
+  const linkValue = await catalog.getByLabel("Link AR").inputValue();
+  await shown.getByRole("button", { name: "Nero", exact: true }).click();
+  await expect(tablet.locator("model-viewer")).toHaveAttribute(
+    "src",
+    /\/m\/0\/2\.glb\?v=2$/,
+    { timeout: 12000 },
+  );
+  expect(await catalog.getByLabel("Link AR").inputValue()).toBe(linkValue);
   await bridge.close();
 });

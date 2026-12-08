@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -91,12 +91,18 @@ function Export({
   ready,
   resolve,
   reject,
+  fitM,
+  anchor,
 }: {
   project: Project;
   group: React.RefObject<THREE.Group | null>;
   ready: boolean;
   resolve: (result: HouseExport) => void;
   reject: (error: Error) => void;
+  /** Lato massimo in metri (plastico da tavolo). Assente: grandezza reale. */
+  fitM?: number;
+  /** Centro della stanza in pianta (x, z): l'export ruota intorno alla stanza, non al bbox. */
+  anchor?: { x: number; z: number };
 }) {
   const frames = useRef(0);
   const finished = useRef(false);
@@ -104,18 +110,18 @@ function Export({
     const root = group.current;
     if (!ready || !root || finished.current || ++frames.current < 6) return;
     finished.current = true;
-    // Plastico da tavolo (al massimo 1 m), con origine al centro e a terra.
     const box = new THREE.Box3().setFromObject(root);
     if (box.isEmpty())
       return reject(Error("Nessuna geometria da condividere."));
     const size = box.getSize(new THREE.Vector3());
-    const k = Math.min(1, 1 / Math.max(size.x, size.z, 0.001));
-    const rooms = houseRoomTargets(project, box, k);
+    const k = fitM ? Math.min(1, fitM / Math.max(size.x, size.z, 0.001)) : 1;
+    // Il plastico della casa porta le stanze per la guida VR; la stanza 1:1 no.
+    const rooms = fitM ? houseRoomTargets(project, box, k) : [];
     root.scale.setScalar(k);
     root.position.set(
-      (-(box.min.x + box.max.x) / 2) * k,
+      k * (anchor ? -anchor.x : -(box.min.x + box.max.x) / 2),
       -box.min.y * k,
-      (-(box.min.z + box.max.z) / 2) * k,
+      k * (anchor ? -anchor.z : -(box.min.z + box.max.z) / 2),
     );
     root.updateMatrixWorld(true);
     bakeDataTextures(root);
@@ -194,13 +200,90 @@ function HouseScene({
           ready={done >= floors.length}
           resolve={resolve}
           reject={reject}
+          fitM={1}
         />
       </Suspense>
     </Canvas>
   );
 }
 
-async function houseGlb(project: Project) {
+/** Un solo ambiente, alla sua misura vera: si appoggia al pavimento e si gira intorno. */
+function RoomScene({
+  project,
+  room,
+  resolve,
+  reject,
+}: {
+  project: Project;
+  room: Project["rooms"][number];
+  resolve: (result: HouseExport) => void;
+  reject: (error: Error) => void;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const floor = project.floors.find((item) => item.id === room.floorId);
+  const [ready, setReady] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
+  if (!floor) return null;
+  return (
+    <Canvas
+      frameloop="always"
+      dpr={1}
+      gl={{ antialias: false }}
+      fallback={<span>WebGL non disponibile.</span>}
+    >
+      <Suspense fallback={null}>
+        <group ref={group} name={room.name || "Stanza"}>
+          <ArchitectureMeshes
+            walls={project.walls.filter(
+              (wall) =>
+                wall.floorId === floor.id && room.wallIds.includes(wall.id),
+            )}
+            rooms={[room]}
+            openings={project.openings.filter((o) => o.floorId === floor.id)}
+            project={project}
+            defaultHeightM={project.projectSettings.defaultHeightM}
+            selection={[]}
+            onSelect={noSelection}
+            isolatedRoom={room}
+            floorThicknessM={0.008}
+            onReady={onReady}
+          />
+          <DeviceMeshes
+            project={project}
+            activeFloorId={floor.id}
+            selection={[]}
+            isolatedRoomId={room.id}
+            onSelect={noSelection}
+            showHydronicPipes
+          />
+          <DuctMeshes
+            project={project}
+            activeFloorId={floor.id}
+            roomId={room.id}
+            animated={false}
+          />
+        </group>
+        <Export
+          project={project}
+          group={group}
+          ready={ready}
+          resolve={resolve}
+          reject={reject}
+          anchor={{ x: room.centroid.x, z: room.centroid.y }}
+        />
+      </Suspense>
+    </Canvas>
+  );
+}
+
+/** Scena fuori schermo: esporta e smonta, senza lasciare residui nel DOM. */
+async function offscreenGlb(
+  scene: (
+    resolve: (result: HouseExport) => void,
+    reject: (error: Error) => void,
+  ) => ReactNode,
+  slowMessage: string,
+) {
   const container = document.createElement("div");
   Object.assign(container.style, {
     position: "fixed",
@@ -216,21 +299,30 @@ async function houseGlb(project: Project) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise<HouseExport>((resolve, reject) => {
-      timeout = setTimeout(
-        () => reject(Error("Preparazione AR troppo lenta. Riprova.")),
-        45000,
-      );
+      timeout = setTimeout(() => reject(Error(slowMessage)), 45000);
       root.render(
         <RenderBoundary onError={reject}>
-          <HouseScene project={project} resolve={resolve} reject={reject} />
+          {scene(resolve, reject)}
         </RenderBoundary>,
       );
     });
   } finally {
     if (timeout) clearTimeout(timeout);
-    root.unmount();
-    container.remove();
+    try {
+      root.unmount();
+    } finally {
+      container.remove();
+    }
   }
+}
+
+async function houseGlb(project: Project) {
+  return offscreenGlb(
+    (resolve, reject) => (
+      <HouseScene project={project} resolve={resolve} reject={reject} />
+    ),
+    "Preparazione AR troppo lenta. Riprova.",
+  );
 }
 
 /** Esporta tutti i piani in GLB e crea il link AR da 30 minuti. */
@@ -267,4 +359,74 @@ export async function shareHouseAr(project: Project) {
     token?: string;
     rooms?: HouseRoomTarget[];
   };
+}
+
+/** GLB della stanza 1:1, già validato: lo usano creazione e cambio stanza. */
+async function roomModel(project: Project, roomId: string) {
+  const room = project.rooms.find((item) => item.id === roomId);
+  if (!room) throw Error("Seleziona una stanza da mostrare in AR.");
+  if (!project.floors.some((floor) => floor.id === room.floorId))
+    throw Error("Piano della stanza non trovato.");
+  if (!room.wallIds.length)
+    throw Error("La stanza non ha muri: disegnala prima di mostrarla in AR.");
+  if (room.polygon.length < 3)
+    throw Error("La stanza non ha un contorno chiuso: chiudila prima.");
+  const copy = structuredClone(project);
+  const copyRoom = copy.rooms.find((item) => item.id === roomId)!;
+  const model = await offscreenGlb(
+    (resolve, reject) => (
+      <RoomScene
+        project={copy}
+        room={copyRoom}
+        resolve={resolve}
+        reject={reject}
+      />
+    ),
+    "Preparazione AR troppo lenta. Riprova.",
+  );
+  return { glb: model.glb, label: room.name || "Stanza" };
+}
+
+/** Esporta una stanza a grandezza reale (1:1) e crea il suo link AR dedicato. */
+export async function shareRoomAr(project: Project, roomId: string) {
+  const { glb, label } = await roomModel(project, roomId);
+  const response = await fetch("/api/ar/room", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-AR-Label": encodeURIComponent(label),
+    },
+    body: glb,
+  });
+  const body = await response.json();
+  if (!response.ok) throw Error(body.message);
+  return body as {
+    urls: string[];
+    expiresAt: number;
+    token?: string;
+    vr?: string;
+  };
+}
+
+/** Cambia la stanza sul link già aperto: stesso token, stesso QR. */
+export async function updateRoomAr(
+  project: Project,
+  roomId: string,
+  token: string,
+) {
+  const { glb, label } = await roomModel(project, roomId);
+  const response = await fetch("/api/ar/room", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-AR-Label": encodeURIComponent(label),
+      "X-AR-Token": token,
+    },
+    body: glb,
+  });
+  const body = await response.json();
+  if (!response.ok) throw Error(body.message);
+  if (typeof body.version !== "number")
+    throw Error("Stanza non aggiornata: ricrea il link.");
+  return body as { version: number; label: string };
 }

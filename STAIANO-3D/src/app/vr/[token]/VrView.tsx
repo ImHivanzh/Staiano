@@ -31,22 +31,31 @@ const serverUrl = () => "";
  * menù da polso e modalità tavolo/1:1. Su desktop la stessa scena si esplora
  * con OrbitControls e i pulsanti in basso.
  */
-export function VrView({ token }: { token: string }) {
+export function VrView({
+  token,
+  kind,
+  label,
+}: {
+  token: string;
+  kind: "house" | "room" | null;
+  label: string;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<VrApi | null>(null);
   const [hud, setHud] = useState<Hud>(INITIAL);
   const url = useSyncExternalStore(subscribe, browserUrl, serverUrl);
+  const room = kind === "room";
 
   useEffect(() => {
     const container = host.current;
     if (!container) return;
-    api.current = createVrScene(container, token, setHud);
+    api.current = createVrScene(container, token, setHud, room);
     return () => {
       const engine = api.current;
       api.current = null;
       engine?.dispose();
     };
-  }, [token]);
+  }, [token, room]);
 
   const enter = () => void api.current?.enter();
   const leave = () => void api.current?.leave();
@@ -82,16 +91,18 @@ export function VrView({ token }: { token: string }) {
           <span className={styles.brandPage}>Realtà virtuale</span>
         </div>
         <div className={styles.headerMeta}>
-          <p className={styles.status}>
-            <span
-              className={guideLive ? styles.dotOn : styles.dotOff}
-              aria-hidden="true"
-            />
-            <span className={styles.statusText}>
-              {guideState}
-              {hud.guideRoom && ` · ${hud.guideRoom}`}
-            </span>
-          </p>
+          {!room && (
+            <p className={styles.status}>
+              <span
+                className={guideLive ? styles.dotOn : styles.dotOff}
+                aria-hidden="true"
+              />
+              <span className={styles.statusText}>
+                {guideState}
+                {hud.guideRoom && ` · ${hud.guideRoom}`}
+              </span>
+            </p>
+          )}
           <span className={styles.modeTag}>
             {hud.mode === "real" ? "1:1" : hud.ratio}
           </span>
@@ -109,7 +120,11 @@ export function VrView({ token }: { token: string }) {
       </div>
 
       <aside className={styles.sheet}>
-        <h1 className={styles.title}>Casa in realtà virtuale</h1>
+        <h1 className={styles.title}>
+          {room
+            ? `${label || "Stanza"} in realtà virtuale`
+            : "Casa in realtà virtuale"}
+        </h1>
 
         {hud.status === "loading" && (
           <>
@@ -128,20 +143,24 @@ export function VrView({ token }: { token: string }) {
           <p className={styles.note}>
             {hud.mode === "table"
               ? `Plastico sul piedistallo · ${hud.ratio}`
-              : "Modello a grandezza reale · 1:1"}
+              : room
+                ? "Stanza a grandezza reale · sei al centro"
+                : "Modello a grandezza reale · 1:1"}
           </p>
         )}
 
-        <p className={styles.guide}>
-          <span
-            className={guideLive ? styles.dotOn : styles.dotOff}
-            aria-hidden="true"
-          />
-          {guideState}
-          {hud.guideRoom && (
-            <span className={styles.guideRoom}>· {hud.guideRoom}</span>
-          )}
-        </p>
+        {!room && (
+          <p className={styles.guide}>
+            <span
+              className={guideLive ? styles.dotOn : styles.dotOff}
+              aria-hidden="true"
+            />
+            {guideState}
+            {hud.guideRoom && (
+              <span className={styles.guideRoom}>· {hud.guideRoom}</span>
+            )}
+          </p>
+        )}
 
         {hud.expired && (
           <p role="alert" className={styles.expired}>
@@ -204,7 +223,9 @@ export function VrView({ token }: { token: string }) {
 
         {hud.supported === true && !hud.inSession && (
           <p className={styles.note}>
-            Premi «Entra in VR»: la casa compare sul piedistallo davanti a te.
+            {room
+              ? "Premi «Entra in VR»: sei dentro la stanza, a misura reale."
+              : "Premi «Entra in VR»: la casa compare sul piedistallo davanti a te."}{" "}
             Il visore chiede il permesso di usare il movimento nella stanza.
           </p>
         )}
@@ -240,14 +261,16 @@ export function VrView({ token }: { token: string }) {
             <button type="button" className={styles.chip} onClick={snapRight}>
               ↻ Gira 30°
             </button>
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={hud.mode === "real"}
-              onClick={toggleMode}
-            >
-              {hud.mode === "table" ? "Scala 1:1" : "Tavolo"}
-            </button>
+            {!room && (
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={hud.mode === "real"}
+                onClick={toggleMode}
+              >
+                {hud.mode === "table" ? "Scala 1:1" : "Tavolo"}
+              </button>
+            )}
             <button type="button" className={styles.chip} onClick={recenter}>
               Ricentra
             </button>
@@ -267,14 +290,16 @@ export function VrView({ token }: { token: string }) {
             >
               Teletrasporto
             </button>
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={hud.guideOn}
-              onClick={toggleGuide}
-            >
-              Guida {hud.guideOn ? "attiva" : "in pausa"}
-            </button>
+            {!room && (
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={hud.guideOn}
+                onClick={toggleGuide}
+              >
+                Guida {hud.guideOn ? "attiva" : "in pausa"}
+              </button>
+            )}
           </div>
           {hud.groups.length > 0 && (
             <div className={styles.row}>

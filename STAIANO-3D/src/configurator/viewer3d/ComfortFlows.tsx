@@ -10,9 +10,9 @@ import {
 } from "./comfort-fields";
 import { comfortFlowCurve } from "./comfort-curve";
 
-/** Vene interne al getto e ventaglio: più vene, getto più leggibile. */
-const STRANDS = 6;
-const SEGMENTS = 56;
+/** Vene interne al getto e ventaglio: poche vene, getto più calmo e credibile. */
+const STRANDS = 4;
+const SEGMENTS = 48;
 const VEIL_SEGMENTS = 40;
 
 /**
@@ -39,13 +39,13 @@ const wispVertex = /* glsl */ `
     vec3 across = normalize(cross(along, vec3(0.0, 0.0, 1.0)));
     vec3 up = normalize(cross(along, across));
     float t = aFlow.y;
-    // Turbolenza: oscillazione che cresce lontano dalla bocca.
-    float flutter = sin(t * 11.0 + uTime * 1.6 + aFlow.z * 6.2831853) * uTurbulence * t;
+    // Turbolenza: oscillazione lieve che cresce lontano dalla bocca.
+    float flutter = sin(t * 7.0 + uTime * 1.05 + aFlow.z * 6.2831853) * uTurbulence * t;
     // Vena centrale sull'asse, le altre su un ventaglio quasi orizzontale:
     // le alette della macchina diffondono l'aria di lato e appena in basso,
     // non a fontana verso l'alto. In ripresa il ventaglio si stringe verso la
     // griglia, perché lì l'aria converge invece di uscire.
-    float spread = uRadius * mix(0.25 + 0.55 * t, 0.8 - 0.55 * t, uReturn);
+    float spread = uRadius * mix(0.22 + 0.4 * t, 0.7 - 0.4 * t, uReturn);
     vec3 swing = vec3(0.0);
     if (aFlow.z >= 0.0) {
       float angle = aFlow.z * 6.2831853;
@@ -71,19 +71,20 @@ const wispFragment = /* glsl */ `
   void main() {
     float t = vFlow.y;
     // Velocità locale: il getto rallenta decayendo, la ripresa accelera avvicinandosi.
-    float speed = mix(1.0 - 0.55 * t, 0.45 + 0.55 * t, uReturn);
+    float speed = mix(1.0 - 0.5 * t, 0.5 + 0.5 * t, uReturn);
     float head = fract(uTime * uSpeed * speed + uPhase + vFlow.z * 0.37);
     float behind = fract(head - t);
-    float comet = exp(-behind * 2.6);
-    float core = smoothstep(0.55, 1.0, comet);
-    float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 1.7);
-    float ends = smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.88, t);
-    // Bagliore all'uscita: la bocca è il punto più energico del getto.
-    float glow = exp(-t * 9.0);
+    // Scia morbida e lunga: si legge come aria mossa, non come una cometa.
+    float trail = exp(-behind * 1.7);
+    float core = smoothstep(0.45, 1.0, trail);
+    float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 1.6);
+    float ends = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.86, 1.0, t));
+    // Bagliore tenue all'uscita: la bocca è il punto più energico del getto.
+    float glow = exp(-t * 7.0);
     // Miscelazione: il colore si smorza man mano che il getto si mescola all'ambiente.
     vec3 color = mix(uColorNear, uColorFar, t);
-    color = mix(color, vec3(1.0), max(core * 0.4, glow * 0.45));
-    float alpha = (0.2 + comet * 1.15 + glow * 0.5) * edge * ends * uOpacity;
+    color = mix(color, vec3(1.0), max(core * 0.12, glow * 0.08));
+    float alpha = (0.13 + trail * 0.6 + glow * 0.2) * edge * ends * uOpacity;
     gl_FragColor = vec4(color, alpha);
   }
 `;
@@ -118,11 +119,11 @@ const veilFragment = /* glsl */ `
   void main() {
     float t = vFlow.y;
     float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 2.4);
-    float ends = smoothstep(0.0, 0.14, t) * smoothstep(1.0, 0.8, t);
+    float ends = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.8, 1.0, t));
     // Respiro lento: il volume non è una superficie rigida.
-    float breathe = 0.8 + 0.2 * sin(uTime * 0.8 + uPhase * 6.2831853);
+    float breathe = 0.85 + 0.15 * sin(uTime * 0.6 + uPhase * 6.2831853);
     vec3 color = mix(uColorNear, uColorFar, t);
-    gl_FragColor = vec4(color, edge * ends * (0.03 + 0.1 * t) * uOpacity * breathe);
+    gl_FragColor = vec4(color, edge * ends * (0.02 + 0.075 * t) * uOpacity * breathe);
   }
 `;
 
@@ -130,12 +131,12 @@ type Palette = { near: string; far: string; opacity: number };
 
 function palette(field: ComfortField, mode: ComfortMode): Palette {
   if (field.kind === "return")
-    return { near: "#8fb2bc", far: "#cfe2e7", opacity: 0.55 };
+    return { near: "#a3bcc3", far: "#dbe7ea", opacity: 0.55 };
   if (field.kind === "convection")
-    return { near: "#ff9a4a", far: "#ffe7d2", opacity: 0.85 };
+    return { near: "#df8f57", far: "#f5e5d7", opacity: 1 };
   return mode === "heat"
-    ? { near: "#ff7a2f", far: "#ffdcb8", opacity: 1 }
-    : { near: "#1fb6ff", far: "#c3ecff", opacity: 1 };
+    ? { near: "#e3975f", far: "#f4dfcc", opacity: 1 }
+    : { near: "#58a6c4", far: "#d7e8ee", opacity: 1 };
 }
 
 /** Vene del getto: anelli concentrici che si allargano lungo la curva. */
@@ -267,11 +268,12 @@ export function ComfortFlows({
                 uTime: { value: 0 },
                 uPhase: { value: (i * 0.13) % 1 },
                 uOpacity: { value: colors.opacity },
-                uWidth: { value: 0.035 + width * 0.05 },
+                uWidth: { value: 0.035 + width * 0.045 },
                 uRadius: { value: width },
-                uSpeed: { value: returned ? 0.22 : 0.2 },
+                // Ogni getto respira a velocità appena diverse: niente pulsazione unica.
+                uSpeed: { value: (returned ? 0.16 : 0.12) + (i % 4) * 0.007 },
                 uReturn: { value: returned ? 1 : 0 },
-                uTurbulence: { value: Math.min(0.02, width * 0.12) },
+                uTurbulence: { value: Math.min(0.012, width * 0.06) },
               },
             }),
             veilMaterial: new THREE.ShaderMaterial({
@@ -285,8 +287,8 @@ export function ComfortFlows({
                 uColorFar: { value: new THREE.Color(colors.far) },
                 uTime: { value: 0 },
                 uPhase: { value: (i * 0.21) % 1 },
-                uOpacity: { value: returned ? 0.7 : 1 },
-                uWidth: { value: Math.max(0.1, length * 0.22) },
+                uOpacity: { value: returned ? 0.6 : 0.75 },
+                uWidth: { value: Math.max(0.08, length * 0.16) },
                 uReturn: { value: returned ? 1 : 0 },
               },
             }),

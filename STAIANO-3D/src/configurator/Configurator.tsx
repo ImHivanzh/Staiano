@@ -242,6 +242,10 @@ export function Configurator() {
       })),
     ),
     p = s.project;
+  // Il link AR 1:1 è dedicato alla stanza selezionata, non all'intera casa.
+  const arRoom = p?.rooms.find((room) =>
+    s.selection.some((item) => item.kind === "room" && item.id === room.id),
+  );
   const exportGate = useExportGate();
   const [page, setPage] = useState<
       | "editor"
@@ -1616,9 +1620,7 @@ export function Configurator() {
           </div>
         )}
         <div className="piede-lato">
-          <span className="locale-indicatore">
-            {userName || "Aurum"}
-          </span>
+          <span className="locale-indicatore">{userName || "Aurum"}</span>
           <small>Archivio sul dispositivo</small>
           <span className="credito-sviluppatore">
             realizzato da ivanbuonocore.dev
@@ -2010,6 +2012,41 @@ export function Configurator() {
                           ).shareHouseAr(p)
                         }
                       />
+                      <ArLink
+                        key={`${p.id}:stanza`}
+                        title={
+                          arRoom
+                            ? `AR stanza 1:1 · ${arRoom.name}`
+                            : "AR stanza 1:1 · seleziona una stanza"
+                        }
+                        disabled={!arRoom}
+                        hint={
+                          arRoom
+                            ? "Apre solo questa stanza, a misura reale, da appoggiare sul pavimento col telefono."
+                            : "Seleziona una stanza dalla barra laterale o dalla planimetria."
+                        }
+                        initialRoom={arRoom?.id}
+                        rooms={p.rooms
+                          .filter(
+                            (room) =>
+                              room.wallIds.length && room.polygon.length >= 3,
+                          )
+                          .map((room) => ({
+                            id: room.id,
+                            name: room.name,
+                          }))}
+                        switchRoom={async (roomId, token) =>
+                          (await import("@/services/render3d/ar-house"))
+                            .updateRoomAr(p, roomId, token)
+                            .then((r) => r.label)
+                        }
+                        request={async () => {
+                          if (!arRoom) throw new Error("Seleziona una stanza.");
+                          return (
+                            await import("@/services/render3d/ar-house")
+                          ).shareRoomAr(p, arRoom.id);
+                        }}
+                      />
                       <button
                         className="bottone"
                         disabled={sheetsBusy}
@@ -2095,8 +2132,7 @@ export function Configurator() {
                 <p role="status">{bootError}</p>
                 <p>
                   I progetti restano salvati sul dispositivo. Riprova; se non
-                  basta, chiudi le altre schede di Aurum o riavvia
-                  il browser.
+                  basta, chiudi le altre schede di Aurum o riavvia il browser.
                 </p>
                 <div
                   className="azioni"

@@ -45,6 +45,8 @@ export type ArchitectureMeshesProps = {
   cutKeepM?: ReadonlyMap<string, number>;
   isolatedRoom?: Room;
   floorFinish?: "oak" | "stone";
+  /** Spessore della soletta: sottile nell'export AR 1:1 perché appoggi sul pavimento vero. */
+  floorThicknessM?: number;
   onReady?: () => void;
   technicalVoids?: boolean;
   /** Piano mostrato solo come contesto: niente attributi di test né interazione. */
@@ -107,12 +109,14 @@ function RoomFloor({
   onSelect,
   textures,
   floorFinish,
+  thicknessM,
 }: {
   room: Room;
   chosen: boolean;
   onSelect: ArchitectureMeshesProps["onSelect"];
   textures: ReturnType<typeof useSurfaceMaterials>;
   floorFinish?: "oak" | "stone";
+  thicknessM: number;
 }) {
   const tiled = floorFinish === "stone";
   const geometry = useMemo(() => {
@@ -122,7 +126,7 @@ function RoomFloor({
     );
     shape.closePath();
     const result = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.065,
+      depth: thicknessM,
       bevelEnabled: false,
     });
     const uv = result.getAttribute("uv");
@@ -131,7 +135,7 @@ function RoomFloor({
       uv.setXY(i, uv.getX(i) / metricPeriod, uv.getY(i) / metricPeriod);
     uv.needsUpdate = true;
     return result;
-  }, [room.polygon, tiled]);
+  }, [room.polygon, tiled, thicknessM]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const line = room.polygon.map(
     (p) => [p.x, 0.019, p.y] as [number, number, number],
@@ -153,7 +157,7 @@ function RoomFloor({
       <mesh
         geometry={geometry}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.057, 0]}
+        position={[0, 0.008 - thicknessM, 0]}
         castShadow
         receiveShadow
         userData={{ [PATH_FLOOR]: true }}
@@ -641,6 +645,7 @@ export function ArchitectureMeshes({
   cutKeepM,
   isolatedRoom,
   floorFinish,
+  floorThicknessM = 0.065,
   onReady,
   technicalVoids = false,
   context = false,
@@ -713,6 +718,7 @@ export function ArchitectureMeshes({
           onSelect={onSelect}
           textures={textures}
           floorFinish={floorFinish}
+          thicknessM={floorThicknessM}
         />
       ))}
       {openings.flatMap((opening) => {

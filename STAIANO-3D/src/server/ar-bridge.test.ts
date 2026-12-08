@@ -3,7 +3,10 @@ import {
   ArBridgeError,
   createArHouseLink,
   createArLink,
+  createArRoomLink,
   isLanAddress,
+  setArRoom,
+  setArVariant,
   setVrGuide,
   validateItems,
   validateRooms,
@@ -85,6 +88,83 @@ it("serve il GLB della casa dalla memoria e rifiuta file non GLB", async () => {
   ).rejects.toThrow();
 });
 
+it("la stanza 1:1 ha un link dedicato, scala fissa e avviso di grandezza reale", async () => {
+  const glb = Buffer.concat([Buffer.from("glTF"), Buffer.alloc(32)]);
+  const link = await createArRoomLink("Cucina", glb);
+  const page = await (await fetch(base(link))).text();
+  expect(page).toContain('"scalable":false');
+  expect(page).toContain('"kind":"room"');
+  expect(page).toContain('"label":"Cucina"');
+  expect(page).toContain("Stanza a grandezza reale");
+  expect(await (await fetch(`${base(link)}/m/0/0.glb`)).status).toBe(200);
+  await expect(
+    createArRoomLink("x", Buffer.from("non e un glb")),
+  ).rejects.toThrow();
+});
+
+it("cambia la stanza sul link aperto senza cambiare token", async () => {
+  const glb = Buffer.concat([Buffer.from("glTF"), Buffer.alloc(32)]);
+  const link = await createArRoomLink("Cucina", glb);
+  const state = async () => (await fetch(`${base(link)}/state`)).json();
+  expect(await state()).toEqual({
+    version: 1,
+    item: 0,
+    variant: 0,
+    label: "Cucina",
+    kind: "room",
+  });
+  expect(setArRoom(link.token, "Salotto", glb)).toEqual({
+    version: 2,
+    label: "Salotto",
+  });
+  expect(await state()).toEqual({
+    version: 2,
+    item: 0,
+    variant: 0,
+    label: "Salotto",
+    kind: "room",
+  });
+  expect(setArRoom("manca", "Salotto", glb)).toBeNull();
+  expect(() => setArRoom(link.token, "x", Buffer.from("no"))).toThrow(
+    ArBridgeError,
+  );
+});
+
+it("solo il link di una stanza accetta il cambio stanza", async () => {
+  const glb = Buffer.concat([Buffer.from("glTF"), Buffer.alloc(8)]);
+  const { token } = await createArHouseLink("Casa", glb);
+  expect(() => setArRoom(token, "Salotto", glb)).toThrow(ArBridgeError);
+});
+
+it("cambia la variante sul link aperto senza nuovo token", async () => {
+  const link = await createArLink([
+    {
+      label: "Stufa",
+      variants: [
+        { label: "Bianco", url: model },
+        { label: "Nero", url: model },
+      ],
+    },
+  ]);
+  const state = async () => (await fetch(`${base(link)}/state`)).json();
+  expect(await state()).toMatchObject({ version: 1, item: 0, variant: 0 });
+  expect(setArVariant(link.token, 1)).toMatchObject({
+    version: 2,
+    item: 0,
+    variant: 1,
+    label: "Stufa",
+    variantLabel: "Nero",
+  });
+  expect(await state()).toMatchObject({
+    version: 2,
+    variant: 1,
+    label: "Stufa",
+  });
+  expect(setArVariant("manca", 1)).toBeNull();
+  expect(() => setArVariant(link.token, 4)).toThrow(ArBridgeError);
+  expect(() => setArVariant(link.token, 0, 3)).toThrow(ArBridgeError);
+});
+
 const glb = Buffer.concat([Buffer.from("glTF"), Buffer.alloc(8)]);
 const rooms = [
   { id: "r1", name: "Salotto", x: -1.2, z: 0.5 },
@@ -93,7 +173,11 @@ const rooms = [
 
 it("conserva le stanze e parte senza guida", async () => {
   const { token } = await createArHouseLink("Casa Test", glb, rooms);
-  expect(vrInfo(token)).toEqual({ label: "Casa Test", rooms });
+  expect(vrInfo(token)).toEqual({
+    label: "Casa Test",
+    rooms,
+    kind: "house",
+  });
   expect(vrGuide(token)).toEqual({ version: 0, roomId: null, label: "" });
 });
 
@@ -123,9 +207,9 @@ it("rifiuta stanze malformate o oltre il limite", async () => {
   expect(() => validateRooms([{ id: "r1", name: "X", x: NaN, z: 0 }])).toThrow(
     ArBridgeError,
   );
-  expect(() =>
-    validateRooms([{ id: "r1", name: "X", x: "1", z: 0 }]),
-  ).toThrow(ArBridgeError);
+  expect(() => validateRooms([{ id: "r1", name: "X", x: "1", z: 0 }])).toThrow(
+    ArBridgeError,
+  );
   expect(() =>
     validateRooms(
       Array.from({ length: 201 }, (_, index) => ({

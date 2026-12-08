@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { arLinkActive } from "@/server/ar-bridge";
+import { vrInfo } from "@/server/ar-bridge";
 import { VrView } from "./VrView";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ export default async function VrPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  if (!arLinkActive(token))
+  const info = vrInfo(token);
+  if (!info)
     return (
       <main
         style={{
@@ -62,10 +63,10 @@ export default async function VrPage({
               color: "#516679",
             }}
           >
-            Genera di nuovo il link dalla casa in 3D sul computer.
+            Genera di nuovo il link dal computer.
           </p>
         </section>
       </main>
     );
-  return <VrView token={token} />;
+  return <VrView token={token} kind={info.kind} label={info.label} />;
 }

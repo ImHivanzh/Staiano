@@ -19,6 +19,7 @@ type Created = {
   token?: string;
   rooms?: Room[];
 };
+type SwitchRoom = (roomId: string, token: string) => Promise<string>;
 
 /** Link AR per iPad/telefono: valido 30 minuti, solo rete locale, QR sul PC. */
 export function ArLink({
@@ -26,12 +27,26 @@ export function ArLink({
   variants,
   request,
   title = "Realtà aumentata su iPad/telefono",
+  disabled = false,
+  hint,
+  rooms,
+  initialRoom = "",
+  switchRoom,
 }: {
   label?: string;
   variants?: { label: string; url: string }[];
   /** Crea il link in altro modo (es. casa intera esportata dal browser). */
   request?: () => Promise<Created>;
   title?: string;
+  disabled?: boolean;
+  /** Suggerimento al passaggio del puntatore, quando il pulsante è spento. */
+  hint?: string;
+  /** Stanze mostrabili sullo stesso link, senza rigenerare il QR. */
+  rooms?: { id: string; name: string }[];
+  /** Stanza già mostrata alla creazione del link. */
+  initialRoom?: string;
+  /** Esporta la stanza e la manda al link aperto; restituisce l'etichetta. */
+  switchRoom?: SwitchRoom;
 }) {
   const [link, setLink] = useState<Link | null>(null);
   const [error, setError] = useState("");
@@ -41,6 +56,12 @@ export function ArLink({
   const [guided, setGuided] = useState("");
   const [guideBusy, setGuideBusy] = useState(false);
   const [guideError, setGuideError] = useState("");
+  const [currentRoom, setCurrentRoom] = useState(initialRoom);
+  const [switchBusy, setSwitchBusy] = useState(false);
+  const [switchError, setSwitchError] = useState("");
+  const [currentVariant, setCurrentVariant] = useState(0);
+  const [variantBusy, setVariantBusy] = useState(false);
+  const [variantError, setVariantError] = useState("");
   useEffect(() => {
     if (!link) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -52,6 +73,8 @@ export function ArLink({
     setError("");
     setGuided("");
     setGuideError("");
+    setSwitchError("");
+    setVariantError("");
     try {
       let body: Created;
       if (request) body = await request();
@@ -74,6 +97,8 @@ export function ArLink({
         qr: await QRCode.toDataURL(body.urls[0], { margin: 1, width: 240 }),
       });
       setNow(Date.now());
+      setCurrentRoom(initialRoom);
+      setCurrentVariant(0);
     } catch (reason) {
       setLink(null);
       setError(
@@ -108,6 +133,47 @@ export function ArLink({
       setGuideBusy(false);
     }
   }
+  /** Cambia la stanza sul link aperto: il QR del telefono resta lo stesso. */
+  async function showRoom(roomId: string) {
+    if (!link?.token || !switchRoom || roomId === currentRoom) return;
+    setSwitchBusy(true);
+    setSwitchError("");
+    try {
+      await switchRoom(roomId, link.token);
+      setCurrentRoom(roomId);
+    } catch (reason) {
+      setSwitchError(
+        reason instanceof Error ? reason.message : "Stanza non aggiornata.",
+      );
+    } finally {
+      setSwitchBusy(false);
+    }
+  }
+  /** Cambia la variante mostrata sul telefono: il QR resta lo stesso. */
+  async function showVariant(index: number) {
+    if (!link?.token || index === currentVariant) return;
+    setVariantBusy(true);
+    setVariantError("");
+    try {
+      const response = await fetch("/api/ar/variant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: link.token, variant: index }),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        message?: string;
+      };
+      if (!response.ok)
+        throw new Error(body.message ?? "Variante non aggiornata.");
+      setCurrentVariant(index);
+    } catch (reason) {
+      setVariantError(
+        reason instanceof Error ? reason.message : "Variante non aggiornata.",
+      );
+    } finally {
+      setVariantBusy(false);
+    }
+  }
   const seconds = link
     ? Math.max(0, Math.round((link.expiresAt - now) / 1000))
     : 0;
@@ -117,10 +183,15 @@ export function ArLink({
       <button
         type="button"
         className="bottone"
-        disabled={busy}
+        disabled={busy || disabled}
+        title={
+          link
+            ? "Crea un link nuovo: il QR attuale non seguirà più i cambi di stanza."
+            : hint
+        }
         onClick={create}
       >
-        {busy ? "Preparazione AR…" : link ? "Nuovo link AR" : title}
+        {busy ? "Preparazione AR…" : link ? "Rigenera QR (link nuovo)" : title}
       </button>
       {error && <p role="alert">{error}</p>}
       {link &&
@@ -157,6 +228,72 @@ export function ArLink({
               stessa rete Wi-Fi, senza accedere. Inquadra il QR con iPad o
               telefono.
             </p>
+            {!!variants?.length && variants.length > 1 && link.token && (
+              <div
+                className={styles.guide}
+                role="group"
+                aria-label="Variante mostrata"
+              >
+                <h3>Variante mostrata</h3>
+                <p className="nota">
+                  Cambia finitura dal computer: sul telefono arriva subito, il
+                  QR resta lo stesso.
+                </p>
+                <div className={styles.rooms}>
+                  {variants.map((variant, index) => {
+                    const current = currentVariant === index;
+                    return (
+                      <button
+                        key={variant.label}
+                        type="button"
+                        className={
+                          current ? "bottone" : "bottone tenue piccolo"
+                        }
+                        aria-pressed={current}
+                        disabled={variantBusy}
+                        onClick={() => void showVariant(index)}
+                      >
+                        {variant.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {variantError && <p role="alert">{variantError}</p>}
+              </div>
+            )}
+            {!!rooms?.length && switchRoom && link.token && (
+              <div
+                className={styles.guide}
+                role="group"
+                aria-label="Stanza mostrata"
+              >
+                <h3>Stanza mostrata</h3>
+                <p className="nota">
+                  Cambia stanza dal computer: sul telefono arriva subito, il QR
+                  resta lo stesso.
+                </p>
+                <div className={styles.rooms}>
+                  {rooms.map((room) => {
+                    const current = currentRoom === room.id;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        className={
+                          current ? "bottone" : "bottone tenue piccolo"
+                        }
+                        aria-pressed={current}
+                        disabled={switchBusy}
+                        onClick={() => void showRoom(room.id)}
+                      >
+                        {room.name || "Stanza"}
+                      </button>
+                    );
+                  })}
+                </div>
+                {switchError && <p role="alert">{switchError}</p>}
+              </div>
+            )}
             {link.urls.length > 1 && (
               <p className="nota">
                 Se non si apre, prova: {link.urls.slice(1).join(" · ")}
