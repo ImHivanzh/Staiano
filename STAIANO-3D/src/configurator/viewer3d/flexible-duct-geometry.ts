@@ -3,12 +3,13 @@ import type { RoutePoint } from "@/domain/ducted/routes";
 
 /**
  * Il flessibile entra nel collare incassato: la curva visibile si allunga di
- * 120 mm per lato, dai 60 mm esterni della bocca ai 60 mm del collare dentro il
- * corpo. Così il tubo attraversa il foro e non resta spazio vuoto attorno alla
- * bocca. La sporgenza dentro il corpo è nascosta dalla lamiera, quindi si
- * estende anche oltre l'ultimo tratto del percorso.
+ * 90 mm per lato, dai 60 mm esterni della bocca ai 30 mm dentro il corpo.
+ * Così il tubo attraversa il foro e non resta spazio vuoto attorno alla
+ * bocca, ma la sporgenza dentro il corpo non esce dalle facce adiacenti dei
+ * corpi sottili (diffusore EDLS profondo 60 mm, plenum EPI-EDL 149 mm) né,
+ * su gambe diagonali, dai bordi vicino agli spigoli.
  */
-export const COLLAR_COVER_M = 0.12;
+export const COLLAR_COVER_M = 0.09;
 
 /** Allunga le estremità del percorso lungo il primo e l'ultimo tratto. */
 export function coverCollarEnds(points: RoutePoint[]): RoutePoint[] {

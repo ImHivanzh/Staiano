@@ -68,7 +68,7 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
   const hingeRef = useRef(hinge);
   useEffect(() => { hingeRef.current = hinge; }, [hinge]);
   useFrame((_, delta) => {
-    progress.current = THREE.MathUtils.damp(progress.current, open ? 1 : 0, 5, delta);
+    progress.current = THREE.MathUtils.damp(progress.current, open ? 1 : 0, 3, delta);
     hingeRef.current.rotation.x = -progress.current * 1.15;
   });
   return <group scale={[width / .6, height / .4, 1]} dispose={null}>

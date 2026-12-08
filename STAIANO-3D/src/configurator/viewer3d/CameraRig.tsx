@@ -639,7 +639,7 @@ export function CameraRig({
       enabled={!follow && !orbit && !interiorRoom}
       enableDamping
       dampingFactor={0.12}
-      rotateSpeed={0.65}
+      rotateSpeed={0.40}
       panSpeed={0.55}
       minDistance={0.2}
       maxDistance={2000}

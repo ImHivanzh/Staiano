@@ -76,7 +76,7 @@ export default function EcoclimaTerminalBody({
     progress.current = THREE.MathUtils.damp(
       progress.current,
       open ? 1 : 0,
-      5,
+      3,
       delta,
     );
     hingeRef.current.rotation.x = -progress.current * 1.15;
