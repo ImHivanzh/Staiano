@@ -2447,11 +2447,14 @@ function branchPriority(project: Project, duct: Duct): number {
       terminal.position.y - unit.position.y,
     );
   if (terminal && plenum) {
-    const other = project.plenums.find((p) => p.attachmentId === duct.systemId);
-    if (other)
+    // La macchina può non essere salvata fra le unità interne: vale la
+    // distanza dal suo plenum. `attachmentId` è l'id della macchina o della
+    // bocchetta, mai quello dell'impianto.
+    const source = machinePlenum(project, duct.systemId, terminal.use);
+    if (source)
       return Math.hypot(
-        terminal.position.x - other.position.x,
-        terminal.position.y - other.position.y,
+        terminal.position.x - source.position.x,
+        terminal.position.y - source.position.y,
       );
   }
   return 0;
@@ -2804,6 +2807,10 @@ export function computeDuctRoute(
   if (!machine) return [];
   // Mandata davanti alla macchina, ripresa dietro: stesso percorso, lato giusto.
   const rear = plenum.use === "return";
+  // La stanza della macchina può mancare (elemento importato o cancellato): un
+  // canale senza quota è meglio di un TypeError opaco dentro la scena.
+  const machineRoom = project.rooms.find((r) => r.id === machine.roomId);
+  if (!machineRoom) return [];
   const start = {
     x:
       machine.position.x +
@@ -2812,9 +2819,7 @@ export function computeDuctRoute(
       machine.position.y -
       ((rear ? 1 : -1) * Math.cos(machine.rotation) * machine.depthMm) / 2000,
     elevationM:
-      project.rooms.find((r) => r.id === machine.roomId)!.heightM -
-      machine.heightMm / 2000 -
-      0.05,
+      machineRoom.heightM - machine.heightMm / 2000 - 0.05,
   };
   const end = plenumLocalToPlan(plenum, [0, 0, 0]);
   if (duct.routing === "manual" || duct.waypoints.length)
@@ -3150,7 +3155,9 @@ export function setDuctRoute(
       "Posizionare il plenum della macchina prima di disegnare il canale.",
     );
   const next = syncAttachedPlenums(linked);
-  const plenum = next.plenums.find((p) => p.id === body.id)!;
+  const plenum = next.plenums.find((p) => p.id === body.id);
+  if (!plenum)
+    throw new Error("Plenum della bocchetta non disponibile dopo il collegamento.");
   const section = rectangularSection(plenum.portDiameterMm ?? 100);
   const machine = machinePlenum(next, terminal.systemId, terminal.use)!;
   // Il tubo sale dal plenum macchina a quello della bocchetta lungo il
@@ -3265,8 +3272,9 @@ function proposedWaypoints(
   targetPortIndex = 0,
   flexibleProductId?: string,
 ): RoutePoint[] | null {
+  if (!terminal.systemId) return null;
   const body = terminalPlenum(project, terminal);
-  const source = machinePlenum(project, terminal.systemId!, terminal.use);
+  const source = machinePlenum(project, terminal.systemId, terminal.use);
   const restrict = (plenum: RoutePlenum | null | undefined) =>
     plenumRouteRooms(plenum);
   const selected = [...restrict(body), ...restrict(source)];
@@ -3424,13 +3432,10 @@ export function createDuctFromEndpoints(
   });
   const updated: Project = { ...next, ducts };
   if (
-    targets.some(
-      (target) =>
-        ductRoute(
-          updated,
-          updated.ducts!.find((duct) => duct.id === target.id)!,
-        ).length < 2,
-    )
+    targets.some((target) => {
+      const duct = (updated.ducts ?? []).find((item) => item.id === target.id);
+      return !duct || ductRoute(updated, duct).length < 2;
+    })
   )
     throw new Error("Percorso non realizzabile: sposta curve o plenum.");
   return {
