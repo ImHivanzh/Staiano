@@ -1218,10 +1218,22 @@ function flexibleRouteTier(
   // Si provano tutte le uscite del collare, dalla più corta, e si tiene la
   // migliore: la prima che si raccorda non è necessariamente la più semplice.
   let bestRouteClean:
-    | { points: RoutePoint[]; cost: number; length: number; span: number }
+    | {
+        points: RoutePoint[];
+        cost: number;
+        score: number;
+        length: number;
+        span: number;
+      }
     | undefined;
   let bestRouteTurn:
-    | { points: RoutePoint[]; cost: number; length: number; span: number }
+    | {
+        points: RoutePoint[];
+        cost: number;
+        score: number;
+        length: number;
+        span: number;
+      }
     | undefined;
   const target = terminalPlenum(project, terminal);
   // Gemelli anche quando i due rami non sono ancora salvati (proposta): il
@@ -1508,6 +1520,7 @@ function flexibleRouteTier(
       points: RoutePoint[];
       length: number;
       cost: number;
+      score: number;
     }[] = [];
     const clean: typeof candidates = [];
     // Cappio finale attorno a una fascia: può essere l'unico percorso pulito,
@@ -1538,7 +1551,7 @@ function flexibleRouteTier(
       }
       return false;
     };
-    const planTurns = (plan: Point[]) => {
+    const planTurns = (plan: Point[], gradual = false) => {
       let turns = 0;
       for (let i = 1; i < plan.length - 1; i++) {
         const a = plan[i - 1],
@@ -1551,7 +1564,12 @@ function flexibleRouteTier(
           lu = Math.hypot(ux, uy),
           lv = Math.hypot(vx, vy);
         if (lu < 1e-6 || lv < 1e-6) continue;
-        if ((ux * vx + uy * vy) / (lu * lv) < 0.7) turns++;
+        const cosine = Math.max(
+          -1,
+          Math.min(1, (ux * vx + uy * vy) / (lu * lv)),
+        );
+        if (cosine < 0.7) turns++;
+        if (gradual) turns += Math.acos(cosine) / Math.PI;
       }
       return turns;
     };
@@ -1645,18 +1663,27 @@ function flexibleRouteTier(
                 0,
               )
           : 0;
+      const planTurnCost = planTurns(plan) * 0.45;
       const cost =
         length +
-        planTurns(plan) * 0.45 +
+        planTurnCost +
         (levelRun ? elevationRange * 0.8 : 0) +
         diagonalRun(plan) * 0.6 +
         extraCost;
+      // Rank clean alternatives using every bend, including collar leads and
+      // gradual turns. Loop thresholds and collision fallbacks retain cost.
+      const score = cost - planTurnCost + planTurns(points, true) * 0.45;
       if (hairpin(points, from, to)) {
         if (!hairpinFallback || cost < hairpinFallback.cost)
           hairpinFallback = { points, length, cost };
         return;
       }
-      if (clean.length && cost >= clean[0].cost) return;
+      if (
+        clean.length &&
+        score >= clean[0].score &&
+        cost >= Math.min(...clean.map((candidate) => candidate.cost))
+      )
+        return;
       const samples = rounded.curve.getSpacedPoints(
         Math.max(24, Math.ceil(length / 0.05)),
       );
@@ -1725,7 +1752,7 @@ function flexibleRouteTier(
       ) {
         return;
       }
-      const candidate = { points, length, cost };
+      const candidate = { points, length, cost, score };
       const trace = rounded.curve.getSpacedPoints(
         Math.min(
           4096,
@@ -1763,7 +1790,8 @@ function flexibleRouteTier(
       candidates.push(candidate);
       if (!bodyHit) {
         if (!hoseHit) {
-          clean.unshift(candidate);
+          if (!clean.length || score < clean[0].score) clean.unshift(candidate);
+          else clean.push(candidate);
         } else if (!hoseTouching || candidate.cost < hoseTouching.cost)
           hoseTouching = candidate;
       } else if (
@@ -2069,20 +2097,25 @@ function flexibleRouteTier(
       for (const lane of laneOffsets)
         routeInHeight(lane, (z) => (z <= floorTop ? 0.9 : 0), 1.2);
     }
-    const bestClean = clean.toSorted((a, b) => a.cost - b.cost)[0];
-    const bestTurn = cleanTurn.toSorted((a, b) => a.cost - b.cost)[0];
+    const bestClean = clean.toSorted((a, b) => a.score - b.score)[0];
+    const bestTurn = cleanTurn.toSorted((a, b) => a.score - b.score)[0];
     const bestCandidate = candidates.toSorted((a, b) => a.cost - b.cost)[0];
-    if (bestClean && (!bestRouteClean || bestClean.cost < bestRouteClean.cost))
+    if (
+      bestClean &&
+      (!bestRouteClean || bestClean.score < bestRouteClean.score)
+    )
       bestRouteClean = {
         points: bestClean.points,
         cost: bestClean.cost,
+        score: bestClean.score,
         length: bestClean.length,
         span: straightSpan,
       };
-    if (bestTurn && (!bestRouteTurn || bestTurn.cost < bestRouteTurn.cost))
+    if (bestTurn && (!bestRouteTurn || bestTurn.score < bestRouteTurn.score))
       bestRouteTurn = {
         points: bestTurn.points,
         cost: bestTurn.cost,
+        score: bestTurn.score,
         length: bestTurn.length,
         span: straightSpan,
       };
@@ -3052,8 +3085,26 @@ export function generateDuctRoutes(
   project: Project,
   systemId: string,
 ): Project {
-  if (project.plenums.some((p) => p.systemId === systemId && p.attachmentId))
-    return syncAttachedPlenums(project);
+  if (project.plenums.some((p) => p.systemId === systemId && p.attachmentId)) {
+    const synced = syncAttachedPlenums(project);
+    return {
+      ...synced,
+      ducts: (synced.ducts ?? []).map((duct) =>
+        duct.systemId === systemId &&
+        duct.kind === "flexible" &&
+        !duct.locked &&
+        duct.routing === "manual" &&
+        duct.decisionOrigin === "calculated"
+          ? {
+              ...duct,
+              routing: "orthogonal",
+              decisionOrigin: "suggested",
+              waypoints: [],
+            }
+          : duct,
+      ),
+    };
+  }
   const machine = project.hvacSystems.find((s) => s.id === systemId)
     ?.indoorUnits[0];
   if (!machine) throw new Error("Macchina canalizzata non disponibile.");

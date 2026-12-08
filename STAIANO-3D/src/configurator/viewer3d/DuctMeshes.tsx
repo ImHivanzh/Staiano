@@ -24,6 +24,7 @@ import {
 } from "@/domain/ducted/collisions";
 import { XRAY_TAG } from "./xray";
 import { NO_PATH_SHADOW } from "@/services/render3d/path-scene";
+import { flowPhase } from "./duct-flow";
 
 export function FlowParticles({
   points,
@@ -34,6 +35,7 @@ export function FlowParticles({
   count = 6,
   radiusM = 0.024,
   speedMps,
+  reverse = false,
 }: {
   points: RoutePoint[];
   animated: boolean;
@@ -45,6 +47,8 @@ export function FlowParticles({
   radiusM?: number;
   /** Velocità costante in m/s; senza, una corsa completa ogni ~8 s. */
   speedMps?: number;
+  /** Percorso macchina→bocchetta: in ripresa il flusso lo percorre al contrario. */
+  reverse?: boolean;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const curve = useMemo(() => {
@@ -82,7 +86,9 @@ export function FlowParticles({
     if (!Number.isFinite(length) || length < 0.001) return;
     const rate = speedMps ? speedMps / length : 0.12;
     for (let i = 0; i < count; i++) {
-      const p = curve.getPointAt((clock.elapsedTime * rate + i / count) % 1);
+      const p = curve.getPointAt(
+        flowPhase(clock.elapsedTime, rate, i, count, reverse),
+      );
       if (!p || !Number.isFinite(p.x)) continue;
       transform.position.copy(p);
       transform.updateMatrix();
@@ -310,6 +316,9 @@ export function DuctMeshes({
         const terminal = project.airTerminals.find(
           (t) => t.id === duct.terminalId,
         );
+        // Il percorso salvato va sempre macchina→bocchetta: la ripresa lo
+        // percorre all'indietro, così l'aria entra nella griglia.
+        const returned = ductUse(project, duct) === "return";
         const color = realistic
           ? duct.kind === "flexible"
             ? renderDuctColor(project, duct)
@@ -395,6 +404,7 @@ export function DuctMeshes({
               }
               flexibleProductId={duct.flexibleProductId}
               animated={animated && !reducedMotion}
+              reverse={returned}
               color={flowMode === "heat" ? "#ffe1b6" : "#d5faff"}
             />
           </group>

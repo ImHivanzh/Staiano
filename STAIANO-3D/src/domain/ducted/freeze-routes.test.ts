@@ -6,14 +6,13 @@ import {
 } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "./graphic-installation";
 import {
-  addTerminalPlenum,
   connectPlenum,
   insertPlenum,
 } from "./attached-plenums";
 import { placeSupplyPlenum } from "./placement";
 import { freezeComputedRoutes, ductsNeedingRoute } from "./freeze-routes";
 import { clearManualRoutesForMovedMachines } from "./manual-routes";
-import { ductRoute } from "./routes";
+import { ductRoute, generateDuctRoutes } from "./routes";
 
 /** Macchina, bocchetta e i due plenum salvati: il canale nasce automatico. */
 function fixture() {
@@ -46,6 +45,35 @@ it("congela solo i percorsi validi e la seconda chiamata è un no-op", () => {
     );
   }
   expect(freezeComputedRoutes(frozen)).toBe(frozen);
+});
+
+it("rigenera i flessibili congelati preservando quelli manuali e bloccati", () => {
+  const frozen = freezeComputedRoutes(fixture());
+  const duct = flexible(frozen)[0];
+  expect(duct.routing).toBe("manual");
+  expect(duct.decisionOrigin).toBe("calculated");
+  const generated = generateDuctRoutes(frozen, duct.systemId);
+  const refreshed = generated.ducts!.find((item) => item.id === duct.id)!;
+  expect(refreshed).toMatchObject({
+    routing: "orthogonal",
+    decisionOrigin: "suggested",
+    waypoints: [],
+  });
+
+  for (const change of [
+    { decisionOrigin: "manual" as const },
+    { locked: true },
+  ]) {
+    const protectedDuct = { ...duct, ...change };
+    const project = {
+      ...frozen,
+      ducts: frozen.ducts!.map((item) =>
+        item.id === duct.id ? protectedDuct : item,
+      ),
+    };
+    const next = generateDuctRoutes(project, duct.systemId);
+    expect(next.ducts!.find((item) => item.id === duct.id)).toEqual(protectedDuct);
+  }
 });
 
 it("un canale che tocca un corpo si congela lo stesso", () => {

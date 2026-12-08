@@ -157,17 +157,20 @@ it("encode e decode mantengono la riparazione", () => {
 });
 
 /**
- * Caso reale EDIL: due coppie di flessibili che si incrociano. La fixture è
- * locale e gitignored: in CI il test si salta.
+ * Caso reale EDIL: due coppie di flessibili che si incrociavano. Con il router
+ * attuale i percorsi automatici non producono più quegli incroci: la fixture
+ * resta come rete di sicurezza, perché se tornassero la riparazione deve
+ * comunque ripulirli. La fixture è locale e gitignored: in CI il test si salta.
  */
 const file = "tmp/edil/project2.hvacproj";
 
 it.skipIf(!existsSync(file))(
-  "ripara le collisioni tubo-tubo del progetto EDIL",
+  "il progetto EDIL non lascia incroci tubo-tubo dopo la riparazione",
   () => {
     const project = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    expect(project.ducts!.length).toBeGreaterThan(0);
+    expect(ductScenePaths(project).length).toBeGreaterThan(0);
     const before = tubeCollisions(project);
-    expect(before.length).toBeGreaterThan(0);
 
     const repaired = repairCollidingRoutes(project);
 

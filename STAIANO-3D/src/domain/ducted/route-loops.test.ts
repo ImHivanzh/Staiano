@@ -6,9 +6,13 @@ import {
   addGuidedTerminal,
 } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "./graphic-installation";
-import { insertPlenum, connectPlenum } from "./attached-plenums";
+import {
+  insertPlenum,
+  connectPlenum,
+  syncAttachedPlenums,
+} from "./attached-plenums";
 import { placeSupplyPlenum } from "./placement";
-import { ductRoute, type RoutePoint } from "./routes";
+import { ductPathHits, ductRoute, type RoutePoint } from "./routes";
 import { healManualRoutes } from "./heal-routes";
 
 const rectangle = (minX: number, minY: number, maxX: number, maxY: number) => [
@@ -106,8 +110,9 @@ it("scende sotto un ostacolo a filo del controsoffitto invece di arrendersi", ()
   );
 });
 
-function fixture() {
+function fixture(ceilingHeightM?: number) {
   let p = guidedProjectFixture();
+  if (ceilingHeightM !== undefined) p.rooms[0].ceilingHeightM = ceilingHeightM;
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
     x: 3,
     y: 3,
@@ -117,6 +122,24 @@ function fixture() {
   p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
   return placeSupplyPlenum(p, p.hvacSystems[0].id);
 }
+
+it("evita una controcurva prima del raccordo su un percorso libero", () => {
+  const project = fixture(2.4);
+  project.airTerminals[0].position = { x: 5, y: 4 };
+  const routed = syncAttachedPlenums(project);
+  const duct = routed.ducts![0];
+  const route = ductRoute(routed, duct);
+
+  expect(route.length).toBeGreaterThan(3);
+  expect(ductPathHits(routed, duct)).toBe(false);
+  // Fra i due raccordi la traccia procede verso il terminale senza risalire
+  // e poi scendere di nuovo per effetto di curve piccole non conteggiate.
+  const betweenLeads = route.slice(1, -1);
+  for (let i = 1; i < betweenLeads.length; i++)
+    expect(betweenLeads[i].y).toBeLessThanOrEqual(
+      betweenLeads[i - 1].y + 1e-6,
+    );
+});
 
 it("scarta un percorso manuale stantio che collide ed è più lungo", () => {
   const p = fixture();

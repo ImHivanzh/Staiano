@@ -78,11 +78,17 @@ const wispFragment = /* glsl */ `
     float trail = exp(-behind * 1.7);
     float core = smoothstep(0.45, 1.0, trail);
     float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 1.6);
-    float ends = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.86, 1.0, t));
-    // Bagliore tenue all'uscita: la bocca è il punto più energico del getto.
-    float glow = exp(-t * 7.0);
+    // La scia non si spegne prima della bocca: in ripresa ci si tuffa dentro.
+    float ends =
+      smoothstep(0.0, 0.06, t) *
+      mix(1.0 - smoothstep(0.86, 1.0, t), 1.0, uReturn);
+    // Bagliore tenue alla bocca: per la mandata è l'uscita, per la ripresa è
+    // l'ingresso, quindi si sposta sull'estremo verso cui va l'aria.
+    float glow = exp(-mix(t, 1.0 - t, uReturn) * 7.0);
     // Miscelazione: il colore si smorza man mano che il getto si mescola all'ambiente.
-    vec3 color = mix(uColorNear, uColorFar, t);
+    // In ripresa la bocca è alla fine del percorso: la tinta "near" la segue.
+    float along = mix(t, 1.0 - t, uReturn);
+    vec3 color = mix(uColorNear, uColorFar, along);
     color = mix(color, vec3(1.0), max(core * 0.12, glow * 0.08));
     float alpha = (0.13 + trail * 0.6 + glow * 0.2) * edge * ends * uOpacity;
     gl_FragColor = vec4(color, alpha);
@@ -115,14 +121,19 @@ const veilFragment = /* glsl */ `
   uniform float uTime;
   uniform float uPhase;
   uniform float uOpacity;
+  uniform float uReturn;
   varying vec3 vFlow;
   void main() {
     float t = vFlow.y;
     float edge = pow(max(0.0, 1.0 - abs(vFlow.x)), 2.4);
-    float ends = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.8, 1.0, t));
+    // Il volume resta pieno fino alla bocca quando l'aria ci rientra.
+    float ends =
+      smoothstep(0.0, 0.14, t) *
+      mix(1.0 - smoothstep(0.8, 1.0, t), 1.0, uReturn);
     // Respiro lento: il volume non è una superficie rigida.
     float breathe = 0.85 + 0.15 * sin(uTime * 0.6 + uPhase * 6.2831853);
-    vec3 color = mix(uColorNear, uColorFar, t);
+    float along = mix(t, 1.0 - t, uReturn);
+    vec3 color = mix(uColorNear, uColorFar, along);
     gl_FragColor = vec4(color, edge * ends * (0.02 + 0.075 * t) * uOpacity * breathe);
   }
 `;

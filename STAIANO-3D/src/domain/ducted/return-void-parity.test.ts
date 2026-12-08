@@ -52,7 +52,11 @@ function wallRoute(use: "supply" | "return") {
   p = addMachinePlenum(p, machine.id);
   p = generateDuctRoutes(p, systemId);
   const duct = p.ducts!.find((d) => d.terminalId)!;
-  return { route: ductRoute(p, duct), ceiling: p.rooms[0].ceilingHeightM! };
+  return {
+    route: ductRoute(p, duct),
+    ceiling: p.rooms[0].ceilingHeightM!,
+    terminal: p.airTerminals[0],
+  };
 }
 
 it("il canale di ripresa corre nel vuoto come quello di mandata", () => {
@@ -71,4 +75,18 @@ it("il canale di ripresa corre nel vuoto come quello di mandata", () => {
       Math.hypot(end.x - penultimate.x, end.y - penultimate.y),
     ).toBeLessThan(1e-6);
   }
+});
+
+it("il percorso salvato va macchina→bocchetta anche in ripresa", () => {
+  // Il 3D inverte le particelle della ripresa: la direzione dei punti salvati
+  // deve restare macchina→bocchetta, o l'aria uscirebbe dalla griglia.
+  const returned = wallRoute("return");
+  const distance = (point: { x: number; y: number }) =>
+    Math.hypot(
+      point.x - returned.terminal.position.x,
+      point.y - returned.terminal.position.y,
+    );
+  expect(distance(returned.route.at(-1)!)).toBeLessThan(
+    distance(returned.route[0]),
+  );
 });
