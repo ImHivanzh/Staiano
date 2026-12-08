@@ -18,6 +18,7 @@ import {
   type WallPanel,
 } from "./architecture-geometry";
 import {
+  recessedTerminalOpenings,
   shiftPenetrations,
   wallPenetrations,
   type WallPenetration,
@@ -35,6 +36,8 @@ export type ArchitectureMeshesProps = {
   openings: readonly ArchitecturalOpening[];
   /** Presente solo quando i canali sono disegnati: apre i fori dei passaggi nei muri. */
   project?: Project;
+  /** Bocchette da mostrare anche quando i passaggi degli impianti sono nascosti. */
+  terminalProject?: Project;
   defaultHeightM: number;
   selection: readonly Selection[];
   onSelect: (selection: Selection) => void;
@@ -637,6 +640,7 @@ export function ArchitectureMeshes({
   rooms,
   openings,
   project,
+  terminalProject,
   defaultHeightM,
   selection,
   onSelect,
@@ -759,6 +763,7 @@ export function ArchitectureMeshes({
           thin = false,
           fixtures = true,
           wallOpenings = openings,
+          extraHoles: readonly WallPenetration[] = [],
         ) => {
           // Copie traslate lungo la parete: i fori si spostano come le aperture.
           const shift =
@@ -780,7 +785,9 @@ export function ArchitectureMeshes({
               textures={textures}
               onSelect={onSelect}
               penetrations={
-                wallHoles ? shiftPenetrations(wallHoles, shift) : undefined
+                wallHoles || extraHoles.length
+                  ? shiftPenetrations([...(wallHoles ?? []), ...extraHoles], shift)
+                  : undefined
               }
               transparent={thin && technicalVoids}
               lining={thin}
@@ -838,7 +845,7 @@ export function ArchitectureMeshes({
           <group key={wall.id} {...sketchupGroup}>
             {hollows.map((hollow, index) => {
               const front = {
-                ...layer(hollow, hollow.front, 0.0125, 0.002),
+                ...layer(hollow, hollow.front, 0.0125),
                 height: liningHeight(
                   wall,
                   rooms,
@@ -865,6 +872,7 @@ export function ArchitectureMeshes({
                     true,
                     true,
                     apertures(front),
+                    terminalProject || project ? recessedTerminalOpenings((terminalProject ?? project)!, wall, hollow.roomId) : [],
                   )}
                   {(["start", "end"] as const).map((end) =>
                     hollow[end === "start" ? "joinedStart" : "joinedEnd"]

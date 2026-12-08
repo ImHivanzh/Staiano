@@ -2,7 +2,30 @@ import { describe, expect, it } from "vitest";
 import { addRectangle, createProject } from "@/domain/project";
 import type { Duct, Project, Wall } from "@/schemas/project";
 import { wallPanels } from "./architecture-geometry";
-import { shiftPenetrations, wallPenetrations } from "./wall-penetrations";
+import { recessedTerminalOpenings, shiftPenetrations, wallPenetrations } from "./wall-penetrations";
+
+it("apre solo la lastra della stanza che ospita la bocchetta incassata", () => {
+  const { project: base, wall: original } = setup();
+  const room = { ...base.rooms[0], polygon: [{ x: 0, y: 0.05 }, { x: 4, y: 0.05 }, { x: 4, y: 3 }, { x: 0, y: 3 }] };
+  const wall = { ...original, drywall: { roomId: room.id, offsetM: 0.1 } };
+  const terminal = {
+    wallId: wall.id, roomId: room.id, mounting: "wall", shape: "rectangle",
+    position: { x: 2, y: 0.122 }, elevationM: 2.2, depthMm: 60,
+    widthMm: 1000, heightMm: 60, family: "EDLS", catalogVersion: "unknown",
+  } as Project["airTerminals"][number];
+  const project = { ...base, rooms: [room], walls: [wall], airTerminals: [terminal] };
+  const holes = recessedTerminalOpenings(project, wall, room.id);
+  expect(holes).toHaveLength(1);
+  expect(holes[0].left).toBeCloseTo(1.503);
+  expect(holes[0].right).toBeCloseTo(2.497);
+  expect(holes[0].bottom).toBeCloseTo(2.173);
+  expect(recessedTerminalOpenings(project, wall, "other-room")).toEqual([]);
+  expect(recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, position: { x: 2, y: 1 } }] }, wall, room.id)).toEqual([]);
+  expect(recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, legacyUnverified: true }] }, wall, room.id)).toEqual([]);
+  const circular = recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, shape: "circle", widthMm: 200, heightMm: 200 }] }, wall, room.id);
+  expect(circular.length).toBeGreaterThan(10);
+  expect(Math.max(...circular.map((hole) => hole.right - hole.left))).toBeCloseTo(0.194);
+});
 
 function setup() {
   const base = createProject("Fori nei muri");

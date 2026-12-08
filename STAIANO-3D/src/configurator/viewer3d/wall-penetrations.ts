@@ -1,5 +1,9 @@
 import type { Project, Wall } from "@/schemas/project";
-import { distance } from "@/domain/geometry/primitives";
+import { distance, projection } from "@/domain/geometry/primitives";
+import { roomWallSpan } from "@/domain/geometry/placement";
+import { drywallSideForRoom } from "@/domain/geometry/drywall-sides";
+import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
+import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { ductScenePaths } from "@/domain/ducted/collisions";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 
@@ -16,6 +20,40 @@ const PIPE_SECTION_M = 0.022;
 const PIPE_SIDE_M = Math.max(0.05, PIPE_SECTION_M + 0.03);
 /** Intersezione sull'estremo del segmento: un waypoint appoggiato al filo del muro vale. */
 const EPS = 1e-9;
+
+/** Aperture della sola lastra frontale: lasciano visibile la cavità delle bocchette incassate. */
+export function recessedTerminalOpenings(project: Project, wall: Wall, roomId: string): WallPenetration[] {
+  const room = project.rooms.find((item) => item.id === roomId);
+  const side = drywallSideForRoom(wall, roomId);
+  const span = room && roomWallSpan(room, wall);
+  const length = distance(wall.start, wall.end);
+  if (!room || !side || !span || length < 1e-8) return [];
+  const tx = (wall.end.x - wall.start.x) / length;
+  const ty = (wall.end.y - wall.start.y) / length;
+  return project.airTerminals.flatMap((terminal) => {
+    const depth = (terminal.depthMm ?? 0) / 1000;
+    if (terminal.wallId !== wall.id || terminal.roomId !== roomId || terminal.mounting !== "wall" || needsTerminalReconfiguration(terminal) || terminal.elevationM == null || depth <= 0 || side.offsetM < depth) return [];
+    // Non forare la lastra se l'operatore ha spostato la bocchetta dal filo.
+    const fromFace = distance(terminal.position, projection(terminal.position, span.start, span.end));
+    if (Math.abs(fromFace - (depth / 2 - 0.002)) > 0.005) return [];
+    const along = (terminal.position.x - wall.start.x) * tx + (terminal.position.y - wall.start.y) * ty;
+    const width = (terminal.wallVertical ? terminal.heightMm : airTerminalFaceWidthMm(terminal)) / 1000;
+    const height = (terminal.wallVertical ? airTerminalFaceWidthMm(terminal) : terminal.heightMm) / 1000;
+    const inset = 0.003;
+    if (width <= 2 * inset || height <= 2 * inset) return [];
+    const halfWidth = width / 2 - inset, halfHeight = height / 2 - inset;
+    if (terminal.shape === "circle") {
+      // I pannelli sono rettangolari: piccole fasce interne approssimano il foro
+      // ellittico senza aprire gli angoli oltre il bordo della bocchetta.
+      return Array.from({ length: 24 }, (_, i) => {
+        const low = -1 + i * 2 / 24, high = -1 + (i + 1) * 2 / 24;
+        const halfChord = halfWidth * Math.sqrt(Math.max(0, 1 - Math.max(Math.abs(low), Math.abs(high)) ** 2));
+        return { left: along - halfChord, right: along + halfChord, bottom: terminal.elevationM! + low * halfHeight, top: terminal.elevationM! + high * halfHeight };
+      }).filter((hole) => hole.right > hole.left);
+    }
+    return [{ left: along - halfWidth, right: along + halfWidth, bottom: terminal.elevationM - halfHeight, top: terminal.elevationM + halfHeight }];
+  });
+}
 
 type Passage = {
   points: readonly { x: number; y: number; elevationM: number }[];

@@ -2201,6 +2201,7 @@ export default function Viewer3D({
                   walls={walls}
                   rooms={rooms}
                   openings={p?.openings ?? []}
+                  terminalProject={sceneProject ?? undefined}
                   project={
                     channelView || editFlexible || !!selectedDuct || systemOn
                       ? (sceneProject ?? undefined)
