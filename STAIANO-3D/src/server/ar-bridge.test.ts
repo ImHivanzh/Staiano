@@ -232,3 +232,41 @@ it("dopo la scadenza le letture e i comandi rispondono null", async () => {
   expect(vrGuide(token)).toBeNull();
   expect(setVrGuide(token, "r1")).toBeNull();
 });
+
+it("limita i link attivi anche per creazioni concorrenti e libera spazio alla scadenza", async () => {
+  const results = await Promise.allSettled(
+    Array.from({ length: 70 }, () => createArRoomLink("Stanza", glb, 500)),
+  );
+  const accepted = results.filter((result) => result.status === "fulfilled");
+  const rejected = results.filter((result) => result.status === "rejected");
+  expect(accepted.length).toBeLessThanOrEqual(64);
+  expect(rejected.length).toBeGreaterThan(0);
+  expect(rejected.every((result) => result.reason instanceof ArBridgeError)).toBe(
+    true,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await expect(createArRoomLink("Nuova stanza", glb, 10)).resolves.toBeDefined();
+});
+
+it("limita i byte dei modelli anche durante la sostituzione di una stanza", async () => {
+  const large = Buffer.alloc(60 * 1024 * 1024);
+  large.write("glTF");
+  const links = await Promise.all(
+    Array.from({ length: 4 }, () => createArRoomLink("Stanza", large, 5000)),
+  );
+  const extra = Buffer.alloc(17 * 1024 * 1024);
+  extra.write("glTF");
+  await expect(createArHouseLink("Casa", extra, [], 5000)).rejects.toThrow(
+    ArBridgeError,
+  );
+  const replacement = Buffer.alloc(77 * 1024 * 1024);
+  replacement.write("glTF");
+  expect(() => setArRoom(links[0].token, "Nuova stanza", replacement)).toThrow(
+    ArBridgeError,
+  );
+  expect(vrInfo(links[0].token)?.label).toBe("Stanza");
+  expect(setArRoom(links[0].token, "Nuova stanza", glb)?.label).toBe(
+    "Nuova stanza",
+  );
+  await expect(createArHouseLink("Casa", extra, [], 5000)).resolves.toBeDefined();
+});

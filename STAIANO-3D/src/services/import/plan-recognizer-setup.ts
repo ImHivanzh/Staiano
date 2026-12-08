@@ -70,16 +70,29 @@ type Setup = {
   pythonMissing?: boolean;
 };
 let setup: Setup | null = null;
-export const setupState = () => setup;
+let preparing = false;
+export const setupState = (): Setup | null =>
+  preparing && setup?.state !== "running"
+    ? {
+        state: "running",
+        since: Date.now(),
+        message: "Verifica della ricostruzione avanzata in corso.",
+      }
+    : setup;
 
 // winget: «già installato, nessun aggiornamento disponibile».
 const WINGET_ALREADY_INSTALLED = -1978335135;
 
 /**
  * Installa Python 3.12 con winget (da solo se manca, oppure col pulsante).
- * Finita l'installazione, la verifica successiva prepara da sola il riconoscitore.
+ * Finita l'installazione, avvia la preparazione del riconoscitore.
  */
-export function installPython312() {
+export function installPython312(recognizerBusy: () => boolean) {
+  if (preparing || recognizerBusy()) return;
+  startPython312();
+}
+
+function startPython312() {
   if (process.platform !== "win32")
     throw new Error("Installazione guidata disponibile solo su Windows.");
   if (setup?.state === "running") return;
@@ -120,8 +133,14 @@ export function installPython312() {
     ),
   );
   child.once("close", (code) => {
-    if (code === 0 || code === WINGET_ALREADY_INSTALLED) setup = null;
-    else
+    if (code === 0 || code === WINGET_ALREADY_INSTALLED) {
+      setup = null;
+      void import("./reconstruction-server")
+        .then(({ planRecognizerRuntime, recognizerBusy }) =>
+          prepareRecognizer(false, planRecognizerRuntime, recognizerBusy, false),
+        )
+        .catch(() => {});
+    } else
       fail(
         `Installazione di Python 3.12 non riuscita (codice ${code}). ${tail.trim().split(/\r?\n/).at(-1) ?? ""}`.trim(),
       );
@@ -146,17 +165,35 @@ async function python312(): Promise<string | null> {
 /**
  * Prepara da sola il riconoscitore avanzato: se manca, è incompleto o il modello
  * è cambiato, cancella il vecchio e lancia in background lo script di
- * installazione. `current` è il runtime valido oggi (o null). Un errore non
- * riparte da solo: serve una nuova verifica esplicita.
+ * installazione. Il runtime viene letto dopo aver acquisito la preparazione.
+ * Un errore non riparte da solo: serve una nuova verifica esplicita.
  */
 export async function prepareRecognizer(
   check: boolean,
-  current: { python: string } | null,
-  busy: boolean,
+  getRuntime: () => Promise<{ python: string } | null>,
+  recognizerBusy: () => boolean,
+  allowAutoPython = true,
 ) {
-  if (process.platform !== "win32" || busy || setup?.state === "running")
+  if (
+    process.platform !== "win32" ||
+    recognizerBusy() ||
+    preparing ||
+    setup?.state === "running"
+  )
     return;
   if (setup?.state === "error" && !check) return;
+  preparing = true;
+  try {
+    await prepareRecognizerOnce(await getRuntime(), allowAutoPython);
+  } finally {
+    preparing = false;
+  }
+}
+
+async function prepareRecognizerOnce(
+  current: { python: string } | null,
+  allowAutoPython: boolean,
+) {
   const script = path.resolve("deploy/setup-plan-recognizer.ps1");
   const recipe = await Promise.all([
     readFile(script, "utf8"),
@@ -172,11 +209,10 @@ export async function prepareRecognizer(
   if (result === "current" || result === "adopted") return;
   const python = await python312();
   if (!python) {
-    // Senza Python 3.12 lo installa da solo (winget): al termine la verifica successiva
-    // prepara il modello. Se winget manca o fallisce resta l'errore con le istruzioni.
-    if (process.env.STAIANO_NO_AUTO_PYTHON !== "1") {
+    // Senza Python 3.12 lo installa da solo (winget), poi prepara il modello.
+    if (allowAutoPython && process.env.STAIANO_NO_AUTO_PYTHON !== "1") {
       try {
-        installPython312();
+        startPython312();
         return;
       } catch {
         // ripiego: messaggio con installazione manuale

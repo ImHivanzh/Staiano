@@ -13,6 +13,9 @@ import { resolve } from "node:path";
 
 /** Ponte AR: porta separata, aperta solo mentre esiste almeno un link valido. */
 export const AR_TTL_MS = 30 * 60 * 1000;
+// Limita la memoria trattenuta dai link condivisi e il numero di timer attivi.
+const MAX_ACTIVE_LINKS = 64;
+const MAX_RETAINED_GLB_BYTES = 256 * 1024 * 1024;
 
 export type ArVariant = { label: string; url: string; glb?: Buffer };
 export type ArItem = {
@@ -52,6 +55,37 @@ const state: State = ((globalThis as Record<symbol, State>)[
 ] ??= { links: new Map(), server: null, starting: null });
 const publicFile = (path: string) =>
   resolve(/* turbopackIgnore: true */ process.cwd(), "public", path);
+
+function glbBytes(items: ArItem[]) {
+  return items.reduce(
+    (total, item) =>
+      total +
+      item.variants.reduce((sum, variant) => sum + (variant.glb?.length ?? 0), 0),
+    0,
+  );
+}
+
+function checkCapacity(items: ArItem[], replacing?: Link) {
+  const now = Date.now();
+  let count = 0;
+  let bytes = glbBytes(items);
+  for (const [token, link] of state.links) {
+    if (link.expiresAt <= now) {
+      state.links.delete(token);
+      if (link === replacing) throw new ArBridgeError("Link AR scaduto.");
+      continue;
+    }
+    count += 1;
+    if (link !== replacing) bytes += glbBytes(link.items);
+  }
+  if (
+    (!replacing && count >= MAX_ACTIVE_LINKS) ||
+    bytes > MAX_RETAINED_GLB_BYTES
+  )
+    throw new ArBridgeError(
+      "Troppi link AR attivi: attendi la scadenza di un link e riprova.",
+    );
+}
 
 export function validateItems(value: unknown): ArItem[] {
   if (!Array.isArray(value) || !value.length || value.length > 8)
@@ -216,6 +250,10 @@ export function setArRoom(token: string, label: string, glb: Buffer) {
     throw new ArBridgeError("Il link aperto non è una stanza.");
   if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
     throw new ArBridgeError("Modello 3D non valido.");
+  checkCapacity(
+    [{ label, variants: [{ label: "Stanza", url: "", glb }] }],
+    link,
+  );
   item.label = label.slice(0, 120);
   item.variants = [{ label: "Stanza", url: "", glb }];
   link.variant = 0;
@@ -572,9 +610,13 @@ async function register(
   ttlMs: number,
   rooms: VrRoom[] = [],
 ) {
+  if (glbBytes(checked) > MAX_RETAINED_GLB_BYTES)
+    throw new ArBridgeError("Modello 3D troppo grande per i link AR.");
   // La porta del ponte è solo un'alternativa: se è occupata o bloccata, il link
   // resta valido sull'origine dell'app (vedi arUrls).
   const port = await listen().catch(() => 0);
+  // La verifica e l'inserimento sono sincroni anche con richieste concorrenti.
+  checkCapacity(checked);
   const token = randomBytes(24).toString("base64url");
   const expiresAt = Date.now() + ttlMs;
   state.links.set(token, {

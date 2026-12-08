@@ -5,7 +5,9 @@ test("AI status distinguishes local model, missing advanced runtime and a succes
 }, info) => {
   let checked = false;
   await page.route("**/api/import/reconstruct*", (route) => {
-    checked = new URL(route.request().url()).searchParams.get("check") === "1";
+    checked =
+      route.request().method() === "POST" &&
+      new URL(route.request().url()).searchParams.get("action") === "check";
     return route.fulfill({
       json: checked
         ? {

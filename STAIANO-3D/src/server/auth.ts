@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { readFile, stat, rename, writeFile, unlink } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
+import { isIP } from "node:net";
 import { resolve } from "node:path";
 
 export const SESSION_COOKIE = "staiano_session";
@@ -559,6 +560,7 @@ export function safeReturnPath(value: unknown): string {
     const url = new URL(value, "http://local.invalid");
     if (
       url.origin !== "http://local.invalid" ||
+      url.pathname.startsWith("//") ||
       url.pathname === "/accedi" ||
       url.pathname.startsWith("/api/auth/")
     )
@@ -609,36 +611,85 @@ export function cookieOptions(request: Request) {
 }
 
 const attempts = new Map<string, { count: number; until: number }>();
+const passwordAttempts = new Map<string, { count: number; until: number }>();
+const accountAttempts = new Map<string, { count: number; until: number }>();
 const ATTEMPT_WINDOW = 15 * 60 * 1000;
+const ACCOUNT_ATTEMPT_WINDOW = 60 * 1000;
 let activeVerifications = 0;
 
-/** One server-wide budget also prevents forged forwarding headers bypassing limits. */
-export function takeLoginAttempt(request: Request, now = Date.now()): number {
-  for (const [key, value] of attempts)
-    if (value.until <= now) attempts.delete(key);
-  const address = (request.headers.get("x-forwarded-for") || "local")
-    .split(",")[0]
-    .trim()
-    .slice(0, 100);
-  const keys = [
-    ["all", 30],
-    [`ip:${address}`, 5],
-  ] as const;
-  for (const [key, limit] of keys) {
-    const entry = attempts.get(key);
-    if (entry && entry.count >= limit)
-      return Math.ceil((entry.until - now) / 1000);
+function clientAddress(request: Request): string {
+  const origin = requestOrigin(request);
+  const hostname = origin ? new URL(origin).hostname.toLowerCase() : "";
+  if (
+    hostname === "localhost" ||
+    hostname === "[::1]" ||
+    (isIP(hostname) === 4 && hostname.startsWith("127."))
+  )
+    return "local";
+  // Caddy discards untrusted forwarded headers and appends its direct peer.
+  const address =
+    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+  const version = isIP(address);
+  if (version === 4) return address;
+  if (version === 6 && !address.includes("%"))
+    return new URL(`http://[${address}]/`).hostname;
+  return "local";
+}
+
+export function takeLoginAttempt(
+  request: Request,
+  now = Date.now(),
+  username?: string,
+): number {
+  const entries = username === undefined ? attempts : passwordAttempts;
+  const key = username === undefined ? clientAddress(request) : username;
+  for (const [entryKey, value] of entries)
+    if (value.until <= now) entries.delete(entryKey);
+  const entry = entries.get(key);
+  if (entry && entry.count >= 5)
+    return Math.ceil((entry.until - now) / 1000);
+  if (activeVerifications >= 2) return 2;
+  if (!entry && entries.size >= 1000) {
+    const oldest = entries.keys().next().value;
+    if (oldest !== undefined) entries.delete(oldest);
   }
-  if (attempts.size >= 1000 || activeVerifications >= 2) return 2;
-  for (const [key] of keys) {
-    const entry = attempts.get(key) || {
-      count: 0,
-      until: now + ATTEMPT_WINDOW,
-    };
-    entry.count += 1;
-    attempts.set(key, entry);
-  }
+  entries.set(key, {
+    count: (entry?.count ?? 0) + 1,
+    until: entry?.until ?? now + ATTEMPT_WINDOW,
+  });
   return 0;
+}
+
+function loginAccountKey(username: string, config: AccessConfig): string {
+  const normalized = normalizeUsername(username);
+  if (!config.users)
+    return normalized === "" || normalized === "admin" ? "user:admin" : "unknown";
+  return config.users.some((user) => user.username === normalized)
+    ? `user:${normalized}`
+    : "unknown";
+}
+
+/** Limits attempts for each configured account independently of forwarded IPs. */
+export function takeLoginAccountAttempt(
+  username: string,
+  config: AccessConfig,
+  now = Date.now(),
+): number {
+  for (const [key, value] of accountAttempts)
+    if (value.until <= now) accountAttempts.delete(key);
+  const key = loginAccountKey(username, config);
+  const entry = accountAttempts.get(key);
+  if (entry && entry.count >= 15)
+    return Math.ceil((entry.until - now) / 1000);
+  accountAttempts.set(key, {
+    count: (entry?.count ?? 0) + 1,
+    until: entry?.until ?? now + ACCOUNT_ATTEMPT_WINDOW,
+  });
+  return 0;
+}
+
+export function clearLoginAccountAttempts(username: string, config: AccessConfig) {
+  accountAttempts.delete(loginAccountKey(username, config));
 }
 
 export async function verifyLoginPassword(
@@ -653,12 +704,7 @@ export async function verifyLoginPassword(
   }
 }
 
-export function clearLoginAttempts(request: Request) {
-  const address = (request.headers.get("x-forwarded-for") || "local")
-    .split(",")[0]
-    .trim()
-    .slice(0, 100);
-  attempts.delete(`ip:${address}`);
-  const global = attempts.get("all");
-  if (global) global.count = Math.max(0, global.count - 1);
+export function clearLoginAttempts(request: Request, username?: string) {
+  if (username === undefined) attempts.delete(clientAddress(request));
+  else passwordAttempts.delete(username);
 }

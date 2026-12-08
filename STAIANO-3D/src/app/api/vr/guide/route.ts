@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth";
 import { ArBridgeError, setVrGuide } from "@/server/ar-bridge";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,17 +37,22 @@ export async function POST(request: NextRequest) {
       { message: "Accesso richiesto." },
       { status: 401, headers },
     );
-  let body: { token?: unknown; roomId?: unknown };
+  let body: { token?: unknown; roomId?: unknown } | null;
   try {
-    body = await request.json();
-  } catch {
+    body = JSON.parse((await readBoundedBody(request, 4096)).toString("utf8"));
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return NextResponse.json(
+        { message: "Richiesta troppo grande." },
+        { status: 413, headers },
+      );
     return NextResponse.json(
       { message: "Richiesta non valida." },
       { status: 400, headers },
     );
   }
-  const token = typeof body.token === "string" ? body.token : "";
-  const roomId = typeof body.roomId === "string" ? body.roomId : "";
+  const token = typeof body?.token === "string" ? body.token : "";
+  const roomId = typeof body?.roomId === "string" ? body.roomId : "";
   if (!token || token.length > 200 || !roomId || roomId.length > 120)
     return NextResponse.json(
       { message: "Token o stanza non validi." },

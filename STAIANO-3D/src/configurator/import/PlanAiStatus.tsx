@@ -90,7 +90,8 @@ function PlanAiStatusOn({
   async function check() {
     setLoading(true);
     try {
-      const response = await fetch("/api/import/reconstruct?check=1", {
+      const response = await fetch("/api/import/reconstruct?action=check", {
+        method: "POST",
         cache: "no-store",
         signal: AbortSignal.timeout(20000),
       });

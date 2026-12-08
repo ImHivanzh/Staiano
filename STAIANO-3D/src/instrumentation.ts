@@ -14,7 +14,7 @@ export async function register() {
       import("@/services/import/plan-recognizer-setup"),
     ]);
   // Senza await: register deve finire prima che il server accetti richieste.
-  void planRecognizerRuntime()
-    .then((runtime) => prepareRecognizer(false, runtime, recognizerBusy()))
-    .catch(() => {});
+  void prepareRecognizer(false, planRecognizerRuntime, recognizerBusy).catch(
+    () => {},
+  );
 }

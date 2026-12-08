@@ -46,7 +46,7 @@ function stopRecognizer(child: ChildProcess) {
 }
 
 /** Installation and an explicit dependency check are distinct from loading the model. */
-export const recognizerBusy = () => busy;
+export const recognizerBusy = () => busy || checking !== null;
 export async function recognitionAiStatus(check = false): Promise<AiStatus> {
   const setup = setupState();
   if (setup?.state === "running")
@@ -82,6 +82,12 @@ export async function recognitionAiStatus(check = false): Promise<AiStatus> {
         "Runtime installato. Usa Verifica AI per controllare Python e dipendenze.",
     };
   if (checking) return checking;
+  if (setupState()?.state === "running")
+    return {
+      available: false,
+      state: "preparing",
+      message: "Preparazione della ricostruzione avanzata in corso.",
+    };
   checking = (async () => {
     try {
       const result = await new Promise<{ ok: boolean; device: "cuda" | "cpu" }>(
@@ -179,9 +185,6 @@ export async function planRecognizerRuntime() {
 export async function reconstructImage(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0] !== "image/png")
     throw Error("Inviare una planimetria PNG.");
-  const runtime = await planRecognizerRuntime();
-  if (!runtime)
-    throw Error("Ricostruzione 2D avanzata non disponibile su questo server.");
   if (busy)
     throw Error("Ricostruzione 2D già in corso. Attendi il completamento.");
   const reader = request.body?.getReader();
@@ -223,12 +226,19 @@ export async function reconstructImage(request: Request) {
     width * height > 5_000_000
   )
     throw Error("Dimensioni della planimetria non valide.");
-  if (busy)
+  if (busy || checking)
     throw Error("Ricostruzione 2D già in corso. Attendi il completamento.");
+  if (setupState()?.state === "running")
+    throw Error(
+      "Preparazione della ricostruzione avanzata in corso. Attendi il completamento.",
+    );
   busy = true;
   const root = path.resolve(".cache/plan-recognition");
   let work: string | undefined;
   try {
+    const runtime = await planRecognizerRuntime();
+    if (!runtime)
+      throw Error("Ricostruzione 2D avanzata non disponibile su questo server.");
     await mkdir(root, { recursive: true });
     work = await mkdtemp(path.join(root, "plan-"));
     const input = path.join(work, "plan.png"),

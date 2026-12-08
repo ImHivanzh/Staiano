@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { isSameOrigin } from "@/server/auth";
 import { isLicenseAdmin } from "@/server/license-access";
 import { localDwgRequestAllowed } from "@/services/import/dwg-server";
 import {
@@ -16,14 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   if (!localDwgRequestAllowed(request))
     return Response.json({ available: false }, { status: 403 });
-  const check = new URL(request.url).searchParams.get("check") === "1";
-  // Installa o sostituisce da solo il modello AI quando manca o è cambiato.
-  await prepareRecognizer(
-    check,
-    await planRecognizerRuntime(),
-    recognizerBusy(),
-  );
-  return Response.json(await recognitionAiStatus(check), {
+  return Response.json(await recognitionAiStatus(false), {
     headers: { "Cache-Control": "no-store" },
   });
 }
@@ -34,16 +28,30 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   try {
-    if (new URL(request.url).searchParams.get("action") === "install-python") {
+    const action = new URL(request.url).searchParams.get("action");
+    if (action === "install-python" || action === "check") {
+      if (!isSameOrigin(request))
+        return Response.json(
+          { message: "Origine non consentita." },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
+      const admin = await isLicenseAdmin(request);
+      if (action === "check") {
+        if (admin)
+          await prepareRecognizer(true, planRecognizerRuntime, recognizerBusy);
+        return Response.json(await recognitionAiStatus(true), {
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
       // Lancia winget sul server: solo l'amministratore.
-      if (!(await isLicenseAdmin(request)))
+      if (!admin)
         return Response.json(
           {
             message: "Solo l'amministratore può installare Python sul server.",
           },
           { status: 403, headers: { "Cache-Control": "no-store" } },
         );
-      installPython312();
+      installPython312(recognizerBusy);
       return Response.json(await recognitionAiStatus(false), {
         headers: { "Cache-Control": "no-store" },
       });

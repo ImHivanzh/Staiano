@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth";
 import { ArBridgeError, setArVariant } from "@/server/ar-bridge";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
@@ -28,18 +29,14 @@ export async function POST(request: NextRequest) {
       { status: 403, headers },
     );
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY)
-      return NextResponse.json(
-        { message: "Richiesta troppo grande." },
-        { status: 413, headers },
-      );
+    const text = (await readBoundedBody(request, MAX_BODY)).toString("utf8");
     const body = JSON.parse(text) as {
       token?: unknown;
       variant?: unknown;
       item?: unknown;
-    };
+    } | null;
     if (
+      !body ||
       typeof body.token !== "string" ||
       body.token.length > 120 ||
       typeof body.variant !== "number" ||
@@ -60,6 +57,16 @@ export async function POST(request: NextRequest) {
       );
     return NextResponse.json(updated, { headers });
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return NextResponse.json(
+        { message: "Richiesta troppo grande." },
+        { status: 413, headers },
+      );
+    if (error instanceof SyntaxError)
+      return NextResponse.json(
+        { message: "Richiesta non valida." },
+        { status: 400, headers },
+      );
     return NextResponse.json(
       {
         message:

@@ -21,18 +21,32 @@ beforeEach(() => {
 });
 
 it.skipIf(process.platform !== "win32")(
+  "does not start installation or preparation while recognition is active",
+  async () => {
+    const { installPython312, prepareRecognizer, setupState } =
+      await import("./plan-recognizer-setup");
+    const getRuntime = vi.fn(async () => null);
+    installPython312(() => true);
+    await prepareRecognizer(true, getRuntime, () => true);
+    expect(setupState()).toBeNull();
+    expect(getRuntime).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
+  },
+);
+
+it.skipIf(process.platform !== "win32")(
   "installa Python 3.12 con winget e libera lo stato a fine lavoro",
   async () => {
     const { installPython312, setupState } =
       await import("./plan-recognizer-setup");
     const child = fakeChild();
-    installPython312();
+    installPython312(() => false);
     expect(spawn.mock.calls[0].slice(0, 2)).toEqual([
       "winget",
       expect.arrayContaining(["install", "Python.Python.3.12", "--silent"]),
     ]);
     expect(setupState()).toMatchObject({ state: "running", phase: "python" });
-    installPython312();
+    installPython312(() => false);
     expect(spawn).toHaveBeenCalledTimes(1);
     child.emit("close", 0);
     expect(setupState()).toBeNull();
@@ -45,7 +59,7 @@ it.skipIf(process.platform !== "win32")(
     const { installPython312, setupState } =
       await import("./plan-recognizer-setup");
     const child = fakeChild();
-    installPython312();
+    installPython312(() => false);
     child.stderr.emit("data", Buffer.from("accesso negato"));
     child.emit("close", 1);
     expect(setupState()).toMatchObject({

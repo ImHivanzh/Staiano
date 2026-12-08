@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isSameOrigin } from "@/server/auth";
 import { scanPantum, ScannerError } from "@/services/import/pantum-server";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +31,18 @@ export async function POST(request: Request) {
       { message: "Richiesta troppo grande o senza dimensione." },
       { status: 413, headers },
     );
-  const parsed = options.safeParse(await request.json().catch(() => null));
+  let body: unknown;
+  try {
+    body = JSON.parse((await readBoundedBody(request, 1024)).toString("utf8"));
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return Response.json(
+        { message: "Richiesta troppo grande o senza dimensione." },
+        { status: 413, headers },
+      );
+    body = null;
+  }
+  const parsed = options.safeParse(body);
   if (!parsed.success)
     return Response.json(
       { message: "Scegli piano/vassoio e 150/300/600 DPI." },

@@ -741,19 +741,15 @@ async function update(dataRoot, config) {
     const approval = await authorization(dataRoot, config, release.sequence);
     if (!approval || approval.sha256 !== release.sha256)
       throw new Error("Il pacchetto non è più autorizzato. Riprovare.");
-    // The active server keeps serving while the new package is downloaded and checked.
-    const stopScript = `& {
-    $ErrorActionPreference='Stop'
-    schtasks /End /TN '${TASK}' | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Arresto del servizio non riuscito.' }
-    $deadline=(Get-Date).AddSeconds(30)
-    while ((Get-ScheduledTask -TaskName '${TASK}').State -ne 'Ready') { if ((Get-Date) -gt $deadline) { throw 'Attivita non arrestata.' }; Start-Sleep -Milliseconds 250 }
-  }`;
-    const stopService = () => powershell(stopScript);
+    // Keep serving while the new package is downloaded, checked and moved into place.
+    fs.renameSync(temporary, target);
     const switchScript = `& { param($exe, $data)
     $ErrorActionPreference='Stop'
-    schtasks /End /TN '${TASK}' | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Arresto del servizio non riuscito.' }
+    if ((Get-ScheduledTask -TaskName '${TASK}').State -eq 'Running') {
+      try { Stop-ScheduledTask -TaskName '${TASK}' -ErrorAction Stop } catch {
+        if ((Get-ScheduledTask -TaskName '${TASK}').State -ne 'Ready') { throw }
+      }
+    }
     $deadline=(Get-Date).AddSeconds(30)
     while ((Get-ScheduledTask -TaskName '${TASK}').State -ne 'Ready') { if ((Get-Date) -gt $deadline) { throw 'Attivita non arrestata.' }; Start-Sleep -Milliseconds 250 }
     $action=New-ScheduledTaskAction -Execute $exe -Argument ('--serve --data-dir "'+$data+'"') -WorkingDirectory (Split-Path $exe)
@@ -764,10 +760,8 @@ async function update(dataRoot, config) {
     Start-Sleep -Seconds 2
     if ((Get-ScheduledTaskInfo -TaskName '${TASK}').LastRunTime -le $last) { Start-ScheduledTask -TaskName '${TASK}' }
   }`;
-  const switchTo = (exe) => powershell(switchScript, [exe, dataRoot]);
+    const switchTo = (exe) => powershell(switchScript, [exe, dataRoot]);
     try {
-      stopService();
-      fs.renameSync(temporary, target);
       switchTo(target);
       let healthy = false;
       for (let attempt = 0; attempt < 90; attempt++) {
@@ -810,7 +804,14 @@ async function update(dataRoot, config) {
       });
       console.log(`Aggiornamento installato: ${release.commit}`);
     } catch (error) {
-      switchTo(current.executable);
+      try {
+        switchTo(current.executable);
+      } catch (rollbackError) {
+        throw new Error(
+          `${error.message} Ripristino dell'attività non riuscito: ${rollbackError.message}`,
+          { cause: error },
+        );
+      }
       throw error;
     }
   } finally {

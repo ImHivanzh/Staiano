@@ -42,12 +42,6 @@ export async function POST(request: NextRequest) {
       { message: "Accesso richiesto." },
       { status: 401, headers },
     );
-  const retry = takeLoginAttempt(request);
-  if (retry)
-    return NextResponse.json(
-      { message: "Troppi tentativi. Riprova più tardi." },
-      { status: 429, headers: { ...headers, "Retry-After": String(retry) } },
-    );
   let form;
   try {
     form = await boundedForm(request);
@@ -57,6 +51,12 @@ export async function POST(request: NextRequest) {
       { status: 400, headers },
     );
   }
+  const retry = takeLoginAttempt(request, Date.now(), session.username);
+  if (retry)
+    return NextResponse.json(
+      { message: "Troppi tentativi. Riprova più tardi." },
+      { status: 429, headers: { ...headers, "Retry-After": String(retry) } },
+    );
   const next = safeReturnPath(form.get("next"));
   const failed = () =>
     new NextResponse(null, {
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await changeUserPassword(session, password);
     config = await getAccessConfig();
-    clearLoginAttempts(request);
+    clearLoginAttempts(request, session.username);
     const response = new NextResponse(null, {
       status: 303,
       headers: { ...headers, Location: next },

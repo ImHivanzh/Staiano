@@ -19,6 +19,7 @@ import {
   SESSION_COOKIE,
   SESSION_SECONDS,
   takeLoginAttempt,
+  takeLoginAccountAttempt,
   verifyPassword,
   verifySession,
 } from "./auth";
@@ -384,6 +385,8 @@ describe("request security", () => {
     for (const value of [
       "https://evil.example",
       "//evil.example",
+      "/area/..//evil.example/path",
+      "/area/%2e%2e//evil.example/path",
       "/\\evil.example",
       "/accedi",
       "/api/auth/logout",
@@ -401,6 +404,89 @@ describe("request security", () => {
       expect(takeLoginAttempt(value, now)).toBe(0);
     expect(takeLoginAttempt(value, now)).toBe(900);
     expect(takeLoginAttempt(value, now + 900000)).toBe(0);
+  });
+
+  it("keeps independent client and authenticated password-change budgets", () => {
+    const now = Date.now() + 2 * 86400000;
+    const first = request("/api/auth/login", {
+      headers: { "x-forwarded-for": "192.0.2.9, 203.0.113.1" },
+    });
+    const sameClient = request("/api/auth/login", {
+      headers: { "x-forwarded-for": "192.0.2.10, 203.0.113.1" },
+    });
+    const otherClient = request("/api/auth/login", {
+      headers: { "x-forwarded-for": "203.0.113.2" },
+    });
+    for (let count = 0; count < 5; count++)
+      expect(takeLoginAttempt(first, now)).toBe(0);
+    expect(takeLoginAttempt(sameClient, now)).toBe(900);
+    expect(takeLoginAttempt(otherClient, now)).toBe(0);
+    expect(takeLoginAttempt(first, now, "admin")).toBe(0);
+    expect(takeLoginAttempt(first, now, "operator")).toBe(0);
+  });
+
+  it("does not lock unrelated clients after thirty attempts", () => {
+    const now = Date.now() + 3 * 86400000;
+    for (let client = 1; client <= 31; client++) {
+      const value = request("/api/auth/login", {
+        headers: { "x-forwarded-for": `198.51.100.${client}` },
+      });
+      expect(takeLoginAttempt(value, now)).toBe(0);
+    }
+  });
+
+  it("limits one account across different client addresses for one minute", () => {
+    const now = 1000;
+    const accountConfig = config();
+    for (let client = 1; client <= 15; client++) {
+      const value = request("/api/auth/login", {
+        headers: { "x-forwarded-for": `192.0.2.${client}` },
+      });
+      expect(takeLoginAttempt(value, now)).toBe(0);
+      expect(
+        takeLoginAccountAttempt(client % 2 ? "admin" : "", accountConfig, now),
+      ).toBe(0);
+    }
+    expect(takeLoginAccountAttempt(" ADMIN ", accountConfig, now)).toBe(60);
+    expect(takeLoginAccountAttempt("admin", accountConfig, now + 60000)).toBe(0);
+  });
+
+  it("keeps configured accounts and unknown usernames in separate short windows", () => {
+    const now = 100000;
+    const accountConfig: AccessConfig = config();
+    const user = (username: string) => ({
+      username,
+      displayName: username,
+      role: "operator" as const,
+      salt: accountConfig.salt,
+      passwordHash: accountConfig.passwordHash,
+      revision: 1,
+      disabled: false,
+      mustChangePassword: false,
+    });
+    accountConfig.users = [user("first"), user("second")];
+    for (let count = 0; count < 15; count++)
+      expect(takeLoginAccountAttempt(" FIRST ", accountConfig, now)).toBe(0);
+    expect(takeLoginAccountAttempt("first", accountConfig, now)).toBe(60);
+    expect(takeLoginAccountAttempt("second", accountConfig, now)).toBe(0);
+    expect(takeLoginAccountAttempt("unknown-user", accountConfig, now)).toBe(0);
+  });
+
+  it("ignores forwarded addresses for local requests and normalizes IPv6 clients", () => {
+    const now = Date.now() + 4 * 86400000;
+    const local = (address: string) =>
+      new Request("http://localhost:3015/api/auth/login", {
+        headers: { "x-forwarded-for": address },
+      });
+    for (let count = 0; count < 5; count++)
+      expect(takeLoginAttempt(local(`203.0.113.${count + 1}`), now)).toBe(0);
+    expect(takeLoginAttempt(local("203.0.113.10"), now)).toBe(900);
+
+    const ipv6 = (address: string) =>
+      request("/api/auth/login", { headers: { "x-forwarded-for": address } });
+    for (let count = 0; count < 5; count++)
+      expect(takeLoginAttempt(ipv6("2001:db8::1"), now)).toBe(0);
+    expect(takeLoginAttempt(ipv6("2001:0db8:0:0:0:0:0:1"), now)).toBe(900);
   });
 });
 

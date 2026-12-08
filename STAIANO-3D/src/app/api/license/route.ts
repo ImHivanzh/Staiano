@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isSameOrigin, requestOrigin } from "@/server/auth";
 import { isLicenseAdmin, publicLicenseStatus } from "@/server/license-access";
 import { startUpdateTask } from "@/server/host-maintenance";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 import {
   activateLicense,
   buildInfo,
@@ -24,22 +25,26 @@ async function readRequest(request: NextRequest): Promise<{
   const type = request.headers.get("content-type") ?? "";
   const length = Number(request.headers.get("content-length"));
   if (!Number.isInteger(length) || length <= 0 || length > 4096)
-    throw new Error("Richiesta troppo grande.");
+    throw new RequestBodyTooLargeError();
+  const bytes = await readBoundedBody(request, 4096);
+  const body = new Response(new Uint8Array(bytes), {
+    headers: { "Content-Type": type },
+  });
   if (type.includes("form")) {
-    const data = await request.formData();
+    const data = await body.formData();
     return {
       action: String(data.get("action") ?? ""),
       licenseKey: String(data.get("licenseKey") ?? ""),
       fromForm: true,
     };
   }
-  const data = (await request.json().catch(() => ({}))) as Record<
-    string,
-    unknown
-  >;
+  const data: unknown = await body.json();
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    throw new Error("Richiesta non valida.");
+  const fields = data as Record<string, unknown>;
   return {
-    action: typeof data.action === "string" ? data.action : "",
-    licenseKey: typeof data.licenseKey === "string" ? data.licenseKey : "",
+    action: typeof fields.action === "string" ? fields.action : "",
+    licenseKey: typeof fields.licenseKey === "string" ? fields.licenseKey : "",
     fromForm: false,
   };
 }
@@ -47,7 +52,7 @@ async function readRequest(request: NextRequest): Promise<{
 /** Senza sessione amministratore: niente cliente, licenza, percorsi o URL del server. */
 async function view(admin: boolean) {
   const [status, setup] = await Promise.all([
-    licenseStatus({ force: true }),
+    licenseStatus({ force: admin }),
     licenseSetup(),
   ]);
   return {
@@ -79,7 +84,12 @@ export async function POST(request: NextRequest) {
   let body: { action: string; licenseKey: string; fromForm: boolean };
   try {
     body = await readRequest(request);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof RequestBodyTooLargeError))
+      return NextResponse.json(
+        { message: "Richiesta non valida." },
+        { status: 400, headers },
+      );
     return NextResponse.json(
       { message: "Richiesta troppo grande." },
       { status: 413, headers },

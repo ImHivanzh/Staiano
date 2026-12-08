@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { buildInfo, licenseSetup, licenseStatus } from "@/server/license";
+import { isLicenseAdmin } from "@/server/license-access";
 import { GET } from "./route";
 
 vi.mock("@/server/license", () => ({
@@ -9,7 +10,12 @@ vi.mock("@/server/license", () => ({
   licenseStatus: vi.fn(),
 }));
 
+vi.mock("@/server/license-access", () => ({
+  isLicenseAdmin: vi.fn(),
+}));
+
 beforeEach(() => {
+  vi.mocked(isLicenseAdmin).mockResolvedValue(false);
   vi.mocked(buildInfo).mockReturnValue({
     buildId: "test-build",
     commit: "a".repeat(40),
@@ -111,6 +117,29 @@ it("con una licenza attiva apre il configuratore anche da un vecchio link di blo
   expect(html).toContain("Apri il configuratore");
   expect(html).not.toContain("Aggiornamento obbligatorio");
   expect(html).not.toContain('name="licenseKey"');
+});
+
+it("mostra il cliente della licenza attiva solo all'amministratore", async () => {
+  const status = await licenseStatus();
+  vi.mocked(licenseStatus).mockResolvedValue({
+    ...status,
+    ok: true,
+    state: "active",
+    customer: "Cliente riservato",
+  });
+
+  const publicHtml = await (await page()).text();
+  expect(publicHtml).toContain(
+    'id="license-message" class="message ok">Licenza attiva.</p>',
+  );
+  expect(publicHtml).not.toContain("Cliente riservato");
+
+  vi.mocked(isLicenseAdmin).mockResolvedValue(true);
+  const adminHtml = await (await page()).text();
+  expect(adminHtml).toContain("Licenza attiva per Cliente riservato.");
+  expect(adminHtml).toContain(
+    "<span>Cliente</span><strong>Cliente riservato</strong>",
+  );
 });
 
 it("offre il pulsante Forza aggiornamento che invia l'azione update senza script", async () => {

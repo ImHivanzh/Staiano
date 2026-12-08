@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   clearLoginAttempts,
+  clearLoginAccountAttempts,
   authenticateUser,
   cookieOptions,
   createSession,
@@ -9,6 +10,7 @@ import {
   safeReturnPath,
   SESSION_COOKIE,
   takeLoginAttempt,
+  takeLoginAccountAttempt,
 } from "@/server/auth";
 
 export const runtime = "nodejs";
@@ -34,15 +36,6 @@ export async function POST(request: Request) {
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const retry = takeLoginAttempt(request);
-  if (retry)
-    return NextResponse.json(
-      { message: "Troppi tentativi. Riprova più tardi." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(retry), "Cache-Control": "no-store" },
-      },
-    );
   let form: URLSearchParams;
   try {
     form = await boundedForm(request);
@@ -52,9 +45,20 @@ export async function POST(request: Request) {
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
+  const username = form.get("username") || "";
+  const retry =
+    takeLoginAttempt(request) || takeLoginAccountAttempt(username, config);
+  if (retry)
+    return NextResponse.json(
+      { message: "Troppi tentativi. Riprova più tardi." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(retry), "Cache-Control": "no-store" },
+      },
+    );
   const next = safeReturnPath(form.get("next"));
   const user = await authenticateUser(
-    form.get("username") || "",
+    username,
     form.get("password") || "",
     config,
   );
@@ -68,6 +72,7 @@ export async function POST(request: Request) {
     });
   }
   clearLoginAttempts(request);
+  clearLoginAccountAttempts(username, config);
   const response = new NextResponse(null, {
     status: 303,
     headers: {

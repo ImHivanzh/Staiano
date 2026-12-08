@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   readFile: vi.fn(),
   stat: vi.fn(),
   spawn: vi.fn(),
+  setupState: vi.fn(),
 }));
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs/promises")>()),
@@ -13,10 +14,12 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   stat: mocks.stat,
 }));
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
-import { recognitionAiStatus } from "./reconstruction-server";
+vi.mock("./plan-recognizer-setup", () => ({ setupState: mocks.setupState }));
+import { recognitionAiStatus, reconstructImage } from "./reconstruction-server";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.setupState.mockReturnValue(null);
   mocks.readFile.mockResolvedValue(
     JSON.stringify({
       python: path.resolve("fake-ai/python.exe"),
@@ -25,6 +28,23 @@ beforeEach(() => {
     }),
   );
   mocks.stat.mockResolvedValue({ isFile: () => true });
+});
+it("does not start reconstruction while preparation is active", async () => {
+  mocks.setupState.mockReturnValue({ state: "running" });
+  const png = Buffer.alloc(24);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png);
+  png.writeUInt32BE(100, 16);
+  png.writeUInt32BE(100, 20);
+  const request = new Request("http://localhost/api/import/reconstruct", {
+    method: "POST",
+    headers: { "content-type": "image/png" },
+    body: new Uint8Array(png),
+  });
+  await expect(reconstructImage(request)).rejects.toThrow(
+    "Preparazione della ricostruzione avanzata in corso",
+  );
+  expect(mocks.spawn).not.toHaveBeenCalled();
+  expect(mocks.readFile).not.toHaveBeenCalled();
 });
 afterEach(() => vi.useRealTimers());
 function python(output: string, code = 0) {

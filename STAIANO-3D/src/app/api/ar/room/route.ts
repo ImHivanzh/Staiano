@@ -13,6 +13,7 @@ import {
   setArRoom,
   vrUrl,
 } from "@/server/ar-bridge";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
@@ -35,11 +36,7 @@ export async function POST(request: NextRequest) {
       { status: 403, headers },
     );
   try {
-    if (Number(request.headers.get("content-length")) > MAX_BYTES)
-      throw new ArBridgeError("Stanza troppo grande per l'AR.");
-    const glb = Buffer.from(await request.arrayBuffer());
-    if (glb.length > MAX_BYTES)
-      throw new ArBridgeError("Stanza troppo grande per l'AR.");
+    const glb = await readBoundedBody(request, MAX_BYTES);
     let label = "Stanza";
     try {
       label =
@@ -75,6 +72,11 @@ export async function POST(request: NextRequest) {
       { headers },
     );
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return NextResponse.json(
+        { message: "Stanza troppo grande per l'AR." },
+        { status: 413, headers },
+      );
     return NextResponse.json(
       {
         message:

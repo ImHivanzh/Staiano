@@ -13,12 +13,11 @@ import {
   validateRooms,
   vrUrl,
 } from "@/server/ar-bridge";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const MAX_BYTES = 60 * 1024 * 1024;
-const tooBig = () =>
-  new ArBridgeError("Modello della casa troppo grande per l'AR.");
 
 /** Riceve il GLB della casa (corpo binario) e crea un link AR da 30 minuti. */
 export async function POST(request: NextRequest) {
@@ -37,10 +36,7 @@ export async function POST(request: NextRequest) {
       { status: 403, headers },
     );
   try {
-    if (Number(request.headers.get("content-length")) > MAX_BYTES)
-      throw tooBig();
-    const glb = Buffer.from(await request.arrayBuffer());
-    if (glb.length > MAX_BYTES) throw tooBig();
+    const glb = await readBoundedBody(request, MAX_BYTES);
     let label = "Casa";
     try {
       label =
@@ -77,6 +73,11 @@ export async function POST(request: NextRequest) {
       { headers },
     );
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return NextResponse.json(
+        { message: "Modello della casa troppo grande per l'AR." },
+        { status: 413, headers },
+      );
     return NextResponse.json(
       {
         message:

@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
       : notice
         ? notice
         : status.ok
-          ? `Licenza attiva${status.customer ? ` per ${status.customer}` : ""}.`
+          ? `Licenza attiva${admin && status.customer ? ` per ${status.customer}` : ""}.`
           : status.message ||
             stateMessages[status.state] ||
             stateMessages.missing;

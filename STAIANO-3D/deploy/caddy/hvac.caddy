@@ -2,5 +2,48 @@
 # The existing Let's Encrypt DNS-01 certificate and renewal policy cover this host.
 @hvac host hvac.internal.staianopoint.com
 handle @hvac {
+    # Apply route-specific limits before Next.js buffers the request body.
+    @smallBody {
+        method POST
+        path /api/auth/login /api/auth/login/ /api/auth/change-password /api/auth/change-password/ /api/license /api/license/ /api/vr/guide /api/vr/guide/
+    }
+    request_body @smallBody {
+        max_size 4096
+    }
+    @arVariant {
+        method POST
+        path /api/ar/variant /api/ar/variant/
+    }
+    request_body @arVariant {
+        max_size 4000
+    }
+    @scan {
+        method POST
+        path /api/import/scan /api/import/scan/
+    }
+    request_body @scan {
+        max_size 1024
+    }
+    @arModels {
+        method POST
+        path /api/ar /api/ar/
+    }
+    request_body @arModels {
+        max_size 1000000
+    }
+    @arRoom {
+        method POST
+        path /api/ar/room /api/ar/room/
+    }
+    request_body @arRoom {
+        max_size 41943040
+    }
+    @arHouse {
+        method POST
+        path /api/ar/house /api/ar/house/
+    }
+    request_body @arHouse {
+        max_size 62914560
+    }
     reverse_proxy 127.0.0.1:3015
 }

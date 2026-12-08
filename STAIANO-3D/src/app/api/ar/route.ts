@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth";
 import { ArBridgeError, arUrls, createArLink } from "@/server/ar-bridge";
+import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_AR_BODY = 1_000_000;
@@ -29,14 +30,10 @@ export async function POST(request: NextRequest) {
       { status: 403, headers },
     );
   try {
-    const length = Number(request.headers.get("content-length") ?? 0);
-    const text = length > MAX_AR_BODY ? "" : await request.text();
-    if (length > MAX_AR_BODY || text.length > MAX_AR_BODY)
-      return NextResponse.json(
-        { message: "Richiesta AR troppo grande." },
-        { status: 413, headers },
-      );
-    const body = JSON.parse(text) as { items?: unknown };
+    const text = (await readBoundedBody(request, MAX_AR_BODY)).toString("utf8");
+    const body = JSON.parse(text) as { items?: unknown } | null;
+    if (!body || typeof body !== "object")
+      throw new ArBridgeError("Richiesta AR non valida.");
     const link = await createArLink(body.items);
     const urls = arUrls(link.token, requestOrigin(request), link.port);
     if (!urls.length)
@@ -48,6 +45,16 @@ export async function POST(request: NextRequest) {
       { headers },
     );
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError)
+      return NextResponse.json(
+        { message: "Richiesta AR troppo grande." },
+        { status: 413, headers },
+      );
+    if (error instanceof SyntaxError)
+      return NextResponse.json(
+        { message: "Richiesta AR non valida." },
+        { status: 400, headers },
+      );
     return NextResponse.json(
       {
         message:
