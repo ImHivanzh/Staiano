@@ -66,6 +66,56 @@ describe("Dossier tecnico locale", () => {
       ),
     ).toBe(true);
   });
+  it("buildDossier rispetta l'override scenario esplicito", () => {
+    const base = dossierFixture();
+    const radiator = base.radiators[0];
+    const project = {
+      ...base,
+      scenarios: [
+        { id: "scen-a", label: "Scenario A" },
+        { id: "scen-b", label: "Scenario B" },
+      ],
+      activeScenarioId: "scen-a",
+      finalScenarioId: null,
+      installations: [
+        ...base.installations,
+        {
+          id: "inst-rad-a",
+          scenarioId: "scen-a",
+          name: "Radiatori A",
+          type: "radiator" as const,
+          roomIds: [radiator.roomId],
+        },
+        {
+          id: "inst-rad-b",
+          scenarioId: "scen-b",
+          name: "Radiatori B",
+          type: "radiator" as const,
+          roomIds: [radiator.roomId],
+        },
+      ],
+      radiators: [
+        { ...radiator, id: "rad-a", installationId: "inst-rad-a" },
+        { ...radiator, id: "rad-b", installationId: "inst-rad-b" },
+      ],
+    };
+    const hasRadiator = (
+      dossier: ReturnType<typeof buildDossier>,
+      deviceId: string,
+    ) => {
+      const code = dossier.codes.get(deviceId);
+      return dossier.materials.some((row) => row.codes.includes(code!));
+    };
+    const activeOnly = buildDossier(project);
+    expect(hasRadiator(activeOnly, "rad-a")).toBe(true);
+    expect(hasRadiator(activeOnly, "rad-b")).toBe(false);
+    const onlyB = buildDossier(project, { scenarioId: "scen-b" });
+    expect(hasRadiator(onlyB, "rad-b")).toBe(true);
+    expect(hasRadiator(onlyB, "rad-a")).toBe(false);
+    const complete = buildDossier(project, { scenarioId: null });
+    expect(hasRadiator(complete, "rad-a")).toBe(true);
+    expect(hasRadiator(complete, "rad-b")).toBe(true);
+  });
   it("stampa il codice progetto in copertina", async () => {
     const project = dossierFixture();
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");

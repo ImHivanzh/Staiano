@@ -472,6 +472,28 @@ describe("request security", () => {
     expect(verifySession(token, value)).toBe(false);
   });
 
+  it.each([false, true])("revokes all renewed tokens for the same session (named users: %s)", async (namedUsers) => {
+    const base = config();
+    const value: AccessConfig = namedUsers
+      ? { ...base, users: [{ username: "admin", displayName: "Ivan", role: "admin", salt: base.salt, passwordHash: base.passwordHash, revision: 1, disabled: false, mustChangePassword: false }] }
+      : base;
+    await configure(value);
+    const now = Date.now();
+    const old = createSession(value, now - SESSION_SECONDS * 750);
+    const renewed = renewedSessionToken(old, value, now)!;
+    const independent = createSession(value, now);
+    expect(renewed).toBeTruthy();
+    expect(verifySession(old, value, now)).toBe(true);
+    expect(verifySession(renewed, value, now)).toBe(true);
+    // Logout from an older tab must also revoke a token renewed by another tab.
+    await revokeSessionToken(old);
+    const updated = await getAccessConfig();
+    expect(verifySession(old, updated, now)).toBe(false);
+    expect(verifySession(renewed, updated, now)).toBe(false);
+    expect(verifySession(independent, updated, now)).toBe(true);
+    expect(updated.revokedSessions![0].exp).toBeGreaterThanOrEqual(Math.floor(now / 1000) + SESSION_SECONDS);
+  });
+
   it("normalizes host case and trailing dot before the allowlist check", () => {
     const local = new Request("http://localhost:3015/api/auth/login", {
       headers: {

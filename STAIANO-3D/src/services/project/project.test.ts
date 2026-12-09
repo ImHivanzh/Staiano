@@ -134,9 +134,10 @@ describe("formato e archivio", () => {
       schemaVersion: 12,
       projectSettings: settings,
     });
-    expect(restored.schemaVersion).toBe(13);
+    expect(restored.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(restored.scenarios).toEqual([]);
     expect(restored.activeScenarioId).toBeNull();
+    expect(restored.finalScenarioId).toBeNull();
     expect(restored.projectSettings.thermalMethod).toBe("conventional");
     expect(restored.projectSettings.thermalBeta).toMatchObject({
       uExternalWallWm2k: 0.35,
@@ -154,6 +155,21 @@ describe("formato e archivio", () => {
     expect(restored.rooms[0].designLoadW).toBe(
       project.rooms[0].designLoadW,
     );
+  });
+  it("migra i progetti v13 nella v14 con finalScenarioId null", () => {
+    const project = fixture();
+    project.scenarios = [
+      { id: "scen-a", label: "Scenario A" },
+      { id: "scen-b", label: "Scenario B" },
+    ];
+    project.activeScenarioId = "scen-b";
+    const legacy: Record<string, unknown> = { ...project };
+    delete legacy.finalScenarioId;
+    const restored = parseProject({ ...legacy, schemaVersion: 13 });
+    expect(restored.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(restored.finalScenarioId).toBeNull();
+    expect(restored.activeScenarioId).toBe("scen-b");
+    expect(restored.scenarios).toEqual(project.scenarios);
   });
   it("roundtrip ricalcola valori derivati", () => {
     const p = fixture();

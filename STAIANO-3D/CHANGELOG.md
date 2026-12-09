@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-10
+
+### Dossier: scelta dello scenario e scenario finale predefinito
+
+- Uno scenario si marca come **finale** da **Impostazioni → Scenari** ("Imposta come finale" / "Rimuovi finale"); il contrassegno "Finale" resta visibile accanto allo scenario.
+- Nel menu **File → Documento** un selettore sceglie lo scenario del dossier da generare. La precedenza è: scelta esplicita nel menu > scenario finale > scenario attivo > progetto completo (nessun filtro). La scelta "automatica" applica questa precedenza senza fissare uno scenario.
+- Il dossier (testo/distinta nel PDF) e i render 3D usano lo stesso scenario risolto, così immagini e contenuto restano coerenti.
+- Il nome del file PDF include il suffisso `-scenario-<label>` quando il dossier è filtrato per uno scenario.
+- Schema dati di progetto **v14**: aggiunge `finalScenarioId` (null = nessuno scenario finale). I progetti v13 vengono migrati automaticamente alla v14 all'apertura, con `finalScenarioId` null; nessun dato viene perso.
+- Finché non viene rilasciata una build con lo schema v14, i progetti salvati in v14 non sono leggibili dalle build v13 (e viceversa la v14 resta compatibile in lettura con i progetti v13 migrati).
+- La distinta autonoma e il PDF dei plenum restano sullo scenario attivo e non seguono la scelta del dossier.
+
+### Sessioni, archivio locale e progetti condivisi
+
+- Revoca sessione per famiglia (`src/server/auth.ts:renewedSessionToken`, `revokeSessionToken`): il rinnovo conserva lo stesso nonce della sessione originale, quindi il logout da un token (anche più vecchio, rinnovato da un'altra scheda) revoca tutti i token rinnovati della stessa sessione; la revoca scade al più tardi tra scadenza del token e una durata di sessione piena. Rimane valida una sessione indipendente.
+- Intestazioni progetto atomiche (`src/services/project/repository.ts:IndexedDbProjectRepository.listHeaders/save/delete`): l'header leggero vive ora nello store `meta` (`header:<id>` con la revisione del record) nella stessa transazione di record e revisione; `listHeaders` valida header+revisione nella stessa transazione read-write (backfill incluso) e non mostra header superati dopo scritture concorrenti o di vecchie build. Il DB separato `<nome>-headers` resta mantenuto in sola compatibilità (aggiornato a salvataggi/cancellazioni) per le build già installate, ma non è più la fonte letta.
+- Logout più sicuro (`src/services/project/session.ts:prepareLogout`, sostituisce `clearLocalArchiveOnLogout`): il logout salva prima le modifiche in sospeso (`flushSave` in ciclo finché non resta nulla di dirty), conserva gli archivi locali di ogni utente (niente più cancellazione dell'archivio dell'utente che esce) e non procede se il salvataggio fallisce.
+- Aperture senza ricalcolo e copie (`src/services/project/shared-repository.ts:openStored/getCopySource`, `src/services/project/repository.ts:getStored`): `openStored` apre il progetto locale/condiviso senza ricalcolare i valori salvati (fallback locale via `getStored`); `getCopySource` legge una copia senza acquisire il lease di modifica condiviso. Gli id condivisi elencati vengono ricordati (`sharedIds`) così un errore di rete su un progetto condiviso noto non ripiega sul locale.
+
 ## 2026-12-09
 
 ### Scenari A/B nello stesso progetto

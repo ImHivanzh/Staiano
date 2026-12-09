@@ -201,6 +201,15 @@ export function migrateProject(data: unknown): unknown {
       },
     });
   }
+  if (version === 13) {
+    // v14 aggiunge finalScenarioId (null = nessuno scenario finale).
+    const old = data as Record<string, unknown>;
+    return migrateProject({
+      ...old,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      finalScenarioId: old.finalScenarioId ?? null,
+    });
+  }
   if (version !== CURRENT_SCHEMA_VERSION)
     throw new Error("Migration mancante per questa versione progetto.");
   const old = data as Record<string, unknown>;

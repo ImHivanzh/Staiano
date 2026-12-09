@@ -18,6 +18,21 @@
 .root :global(.schema-muri) figcaption strong {
   font-size: 13px;
 }
+/* Riga scenario: azioni su un'unica riga, bottoni mai a piena larghezza. */
+.root :global(.azioni-scenario) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.root :global(.azioni-scenario) :global(.bottone) {
+  flex: none;
+}
+.root :global(.azioni-scenario) :global(.nota) {
+  white-space: nowrap;
+}
 .root :global(.quota-piano) {
   font-size: 12.5px;
 }

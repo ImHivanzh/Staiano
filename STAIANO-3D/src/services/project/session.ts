@@ -38,23 +38,15 @@ export function saveCurrent() {
   });
 }
 export async function flushSave() {
-  if (useProjectStore.getState().dirty) await saveCurrent();
-  await saving;
+  do {
+    if (useProjectStore.getState().dirty) await saveCurrent();
+    else await saving;
+  } while (useProjectStore.getState().dirty);
 }
 
-/**
- * Logout: il database e namespaciato per utente (`configureProjectSession`),
- * quindi si cancella solo l'archivio dell'utente che esce, dopo aver lasciato
- * finire i salvataggi in corso. Ogni errore e ingoiato: il logout procede
- * anche con IndexedDB non disponibile.
- */
-export async function clearLocalArchiveOnLogout() {
-  await settlePendingSaves();
-  try {
-    await repository.deleteLocalDatabase();
-  } catch {
-    /* IndexedDB non disponibile o bloccato: il logout procede comunque. */
-  }
+/** Conserva l'archivio locale e non esce se le modifiche non si salvano. */
+export async function prepareLogout() {
+  await flushSave();
 }
 export async function settlePendingSaves() {
   let pending: Promise<void>;

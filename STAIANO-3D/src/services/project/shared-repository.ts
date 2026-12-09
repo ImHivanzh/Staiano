@@ -135,6 +135,7 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
   listError: string | null = null;
   readonly token = crypto.randomUUID();
   private shared = new Map<string, SharedDetails>();
+  private sharedIds = new Set<string>();
   private readonlyIds = new Set<string>();
   isShared(id: string) {
     return this.shared.has(id);
@@ -259,6 +260,7 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
       const { projects } = await sharedRequest("?summaries=1");
       this.listError = null;
       const ids = new Set(projects.map((p: { id: string }) => p.id));
+      this.sharedIds = new Set(ids as Set<string>);
       const sharedHeaders: ProjectHeader[] = projects.map((item: unknown) =>
         isSummary(item)
           ? {
@@ -288,6 +290,7 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
       const { projects } = await sharedRequest("?summaries=1");
       this.listError = null;
       const ids = new Set(projects.map((p: { id: string }) => p.id));
+      this.sharedIds = new Set(ids as Set<string>);
       // I riepiloghi diventano stub con i campi che l'elenco usa
       // (name/code/updatedAt e lunghezze rooms/floors); il progetto vero
       // si scarica all'apertura con get(). I server storici rispondono
@@ -316,16 +319,28 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
     }
   }
   async get(id: string) {
+    return this.openProject(id, false);
+  }
+  async openStored(id: string) {
+    return this.openProject(id, true);
+  }
+  private async openProject(id: string, preserveStored: boolean) {
     let details: SharedDetails;
     try {
       // Dettaglio una volta sola: niente download della lista per sapere se
       // il progetto è condiviso (404 sul dettaglio = ripiega sul locale).
       details = await this.refresh(id);
     } catch (error) {
-      if (this.isShared(id)) throw error;
-      return super.get(id);
+      if (this.isShared(id) || this.sharedIds.has(id)) throw error;
+      return preserveStored ? super.getStored(id) : super.get(id);
     }
     return this.openShared(details);
+  }
+  /** Legge una copia senza acquisire il lease di modifica condiviso. */
+  async getCopySource(id: string) {
+    if (this.isShared(id) || this.sharedIds.has(id))
+      return (await this.refresh(id)).project;
+    return super.getStored(id);
   }
   async save(project: Project, options?: { asIs?: boolean }) {
     if (!this.isShared(project.id)) return super.save(project, options);

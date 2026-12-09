@@ -154,6 +154,41 @@ export function renameScenario(
   };
 }
 
+export function setFinalScenario(
+  project: Project,
+  scenarioId: string | null,
+): Project {
+  if (
+    scenarioId !== null &&
+    !project.scenarios.some((s) => s.id === scenarioId)
+  )
+    throw new Error("Scenario inesistente.");
+  return { ...project, finalScenarioId: scenarioId };
+}
+
+/** Unico punto di precedenza per il dossier: override > finale > attivo > completo. */
+export function resolveDossierScenarioId(
+  project: Project,
+  override?: string | null,
+): string | null {
+  if (override !== undefined) {
+    if (override === null) return null;
+    if (!project.scenarios.some((s) => s.id === override))
+      throw new Error("Scenario inesistente.");
+    return override;
+  }
+  const finalId =
+    project.finalScenarioId &&
+    project.scenarios.some((s) => s.id === project.finalScenarioId)
+      ? project.finalScenarioId
+      : null;
+  if (finalId) return finalId;
+  return project.activeScenarioId &&
+    project.scenarios.some((s) => s.id === project.activeScenarioId)
+    ? project.activeScenarioId
+    : null;
+}
+
 export function deleteScenario(project: Project, scenarioId: string): Project {
   const withoutScenario = <T extends { scenarioId?: string }>(item: T): T => {
     if (item.scenarioId !== scenarioId) return item;
@@ -165,6 +200,8 @@ export function deleteScenario(project: Project, scenarioId: string): Project {
     scenarios: project.scenarios.filter((s) => s.id !== scenarioId),
     activeScenarioId:
       project.activeScenarioId === scenarioId ? null : project.activeScenarioId,
+    finalScenarioId:
+      project.finalScenarioId === scenarioId ? null : project.finalScenarioId,
     installations: project.installations.map(withoutScenario),
     equipmentDrafts: project.equipmentDrafts?.map(withoutScenario),
     heatPumpDrafts: project.heatPumpDrafts?.map(withoutScenario),

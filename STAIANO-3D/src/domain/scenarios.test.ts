@@ -6,7 +6,9 @@ import {
   createScenario,
   deleteScenario,
   renameScenario,
+  resolveDossierScenarioId,
   scenarioProject,
+  setFinalScenario,
 } from "./scenarios";
 import { createInstallation } from "./installations";
 import { useProjectStore } from "@/stores/project-store";
@@ -475,4 +477,54 @@ it("un commit con scenario attivo non perde gli impianti dell'altro scenario", (
   expect(after.installations.map((i) => i.id)).toEqual(
     expect.arrayContaining(["inst-rad-a", "inst-rad-b", "inst-legacy"]),
   );
+});
+
+it("marca e toglie lo scenario finale, in modo idempotente", () => {
+  const base = fixture();
+  const marked = setFinalScenario(base, "scen-b");
+  expect(marked.finalScenarioId).toBe("scen-b");
+  expect(setFinalScenario(marked, "scen-b").finalScenarioId).toBe("scen-b");
+  const cleared = setFinalScenario(marked, null);
+  expect(cleared.finalScenarioId).toBeNull();
+  expect(setFinalScenario(cleared, null).finalScenarioId).toBeNull();
+  expect(base.finalScenarioId).toBeNull();
+  expect(() => setFinalScenario(base, "non-esiste")).toThrow(/Scenario/);
+});
+
+it("resolveDossierScenarioId: override > finale > attivo > completo", () => {
+  const base = fixture();
+  const withFinalAndActive: Project = {
+    ...base,
+    activeScenarioId: "scen-a",
+    finalScenarioId: "scen-b",
+  };
+  expect(resolveDossierScenarioId(withFinalAndActive)).toBe("scen-b");
+  expect(resolveDossierScenarioId(withFinalAndActive, undefined)).toBe(
+    "scen-b",
+  );
+  expect(resolveDossierScenarioId(withFinalAndActive, "scen-a")).toBe(
+    "scen-a",
+  );
+  expect(resolveDossierScenarioId(withFinalAndActive, null)).toBeNull();
+  expect(() =>
+    resolveDossierScenarioId(withFinalAndActive, "non-esiste"),
+  ).toThrow(/Scenario/);
+  expect(
+    resolveDossierScenarioId({ ...base, activeScenarioId: "scen-a" }),
+  ).toBe("scen-a");
+  expect(resolveDossierScenarioId(base)).toBeNull();
+  expect(resolveDossierScenarioId(base, undefined)).toBeNull();
+});
+
+it("deleteScenario azzera anche il finale se lo elimina", () => {
+  const base = fixture();
+  const project: Project = {
+    ...base,
+    activeScenarioId: "scen-a",
+    finalScenarioId: "scen-b",
+  };
+  const after = deleteScenario(project, "scen-b");
+  expect(after.finalScenarioId).toBeNull();
+  expect(after.activeScenarioId).toBe("scen-a");
+  expect(after.scenarios.map((s) => s.id)).not.toContain("scen-b");
 });

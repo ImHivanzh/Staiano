@@ -171,13 +171,21 @@ export function createSession(
   now = Date.now(),
   user?: SessionUser,
 ): string {
+  return signSession(config, now, user, randomBytes(24).toString("base64url"));
+}
+
+function signSession(
+  config: AccessConfig,
+  now: number,
+  user: SessionUser | undefined,
+  nonce: string,
+): string {
   const identity =
     user ||
     config.users?.find(
       (candidate) => candidate.username === "admin" && !candidate.disabled,
     );
   if (config.users && !identity) throw new Error("Account non disponibile.");
-  const nonce = randomBytes(24).toString("base64url");
   const payload = identity
     ? `v2.${Buffer.from(JSON.stringify({ exp: Math.floor(now / 1000) + SESSION_SECONDS, sub: identity.username, role: identity.role, rev: identity.revision, nonce })).toString("base64url")}`
     : `${Math.floor(now / 1000) + SESSION_SECONDS}.${nonce}`;
@@ -202,7 +210,9 @@ export function verifySession(
 const MAX_REVOKED_SESSIONS = 1000;
 const revokedInMemory = new Map<string, number>();
 
-function sessionNonce(value: string): { hash: string; exp: number } | null {
+function sessionNonce(
+  value: string,
+): { hash: string; nonce: string; exp: number } | null {
   const parts = value.split(".");
   try {
     if (parts.length === 3 && parts[0] === "v2") {
@@ -213,6 +223,7 @@ function sessionNonce(value: string): { hash: string; exp: number } | null {
         return null;
       return {
         hash: createHash("sha256").update(claims.nonce).digest("hex"),
+        nonce: claims.nonce,
         exp: claims.exp,
       };
     }
@@ -223,6 +234,7 @@ function sessionNonce(value: string): { hash: string; exp: number } | null {
     )
       return {
         hash: createHash("sha256").update(parts[1]).digest("hex"),
+        nonce: parts[1],
         exp: Number(parts[0]),
       };
   } catch {
@@ -254,9 +266,11 @@ export async function revokeSessionToken(
   const parsed = sessionNonce(value);
   if (!parsed) return;
   const seconds = Math.floor(Date.now() / 1000);
+  // Un rinnovo parallelo può avere una scadenza successiva al token di logout.
+  const revokedUntil = Math.max(parsed.exp, seconds + SESSION_SECONDS);
   for (const [hash, exp] of revokedInMemory)
     if (exp <= seconds) revokedInMemory.delete(hash);
-  revokedInMemory.set(parsed.hash, parsed.exp);
+  revokedInMemory.set(parsed.hash, revokedUntil);
   while (revokedInMemory.size > MAX_REVOKED_SESSIONS) {
     const oldest = revokedInMemory.keys().next().value;
     if (oldest === undefined) break;
@@ -269,7 +283,7 @@ export async function revokeSessionToken(
       const kept = (config.revokedSessions ?? []).filter(
         (entry) => entry.exp > nowSeconds && entry.hash !== parsed.hash,
       );
-      kept.push({ hash: parsed.hash, exp: parsed.exp });
+      kept.push({ hash: parsed.hash, exp: revokedUntil });
       await writeAccessConfig({
         ...config,
         revokedSessions: kept.slice(-MAX_REVOKED_SESSIONS),
@@ -373,7 +387,9 @@ export function renewedSessionToken(
   const parsed = sessionNonce(value);
   if (!parsed) return null;
   if (parsed.exp - Math.floor(now / 1000) >= SESSION_SECONDS / 2) return null;
-  return createSession(config, now, config.users ? user : undefined);
+  // Ogni rinnovo appartiene alla stessa sessione e conserva il suo nonce:
+  // revocare qualsiasi token della famiglia invalida anche gli altri.
+  return signSession(config, now, config.users ? user : undefined, parsed.nonce);
 }
 
 export function publicUser(user: AccessUser): SessionUser {

@@ -88,6 +88,7 @@ export function createProject(
     hvacSystems: [],
     scenarios: [],
     activeScenarioId: null,
+    finalScenarioId: null,
     comments: [],
     installations: [],
     plenums: [],

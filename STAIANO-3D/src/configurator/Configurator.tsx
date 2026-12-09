@@ -78,7 +78,10 @@ import {
   normalizeProjectCode,
   uniqueProjectCode,
 } from "@/domain/project";
-import { scenarioProject } from "@/domain/scenarios";
+import {
+  resolveDossierScenarioId,
+  scenarioProject,
+} from "@/domain/scenarios";
 import {
   projectProgress,
   resolveCheckTarget,
@@ -98,7 +101,7 @@ import { ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
 import { calculateRoutesOffThread } from "@/services/ducted/calculated-routes";
 import { validateProjectOffThread } from "@/services/ducted/calculated-checks";
 import {
-  clearLocalArchiveOnLogout,
+  prepareLogout,
   configureProjectSession,
   flushSave,
   repository,
@@ -183,6 +186,22 @@ const tools: {
 
 const closeMenu = (event: { currentTarget: Element }) =>
   event.currentTarget.closest("details")?.removeAttribute("open");
+
+const DOSSIER_SCENARIO_PREFIXES = ["finale:", "attivo:", "scenario:"] as const;
+
+/** Prefisso noto della scelta dossier, o null per `auto`/`"complete"` e id plain legacy. */
+function dossierScenarioChoicePrefix(choice: string): string | null {
+  for (const prefix of DOSSIER_SCENARIO_PREFIXES)
+    if (choice.startsWith(prefix)) return prefix;
+  return null;
+}
+
+/** Id scenario della scelta dossier (null per `auto`/`complete`): mai split generico su ":". */
+function dossierScenarioChoiceId(choice: string): string | null {
+  if (choice === "auto" || choice === "complete") return null;
+  const prefix = dossierScenarioChoicePrefix(choice);
+  return prefix ? choice.slice(prefix.length) : choice;
+}
 
 const importPhaseLabels: Record<string, string> = {
   lettura: "Lettura del progetto",
@@ -289,6 +308,28 @@ export function Configurator() {
   const [dossierEngine, setDossierEngine] = useState<"photo" | "path" | "fast">(
     "photo",
   );
+  const [dossierScenarioChoice, setDossierScenarioChoice] =
+    useState<string>("auto");
+  const dossierFinalScenario =
+    p?.scenarios.find((scenario) => scenario.id === p.finalScenarioId) ??
+    null;
+  const dossierActiveScenario =
+    p?.scenarios.find((scenario) => scenario.id === p.activeScenarioId) ??
+    null;
+  // Scelta stale (scenario eliminato nello stesso progetto): ricade su "auto"
+  // sia nella select sia nella risoluzione, invece di restare vuota/errore.
+  const dossierScenarioChoiceTargetId =
+    dossierScenarioChoiceId(dossierScenarioChoice);
+  const dossierScenarioChoiceEffective =
+    dossierScenarioChoiceTargetId === null
+      ? dossierScenarioChoice
+      : p?.scenarios.some(
+            (scenario) => scenario.id === dossierScenarioChoiceTargetId,
+          )
+        ? dossierScenarioChoicePrefix(dossierScenarioChoice)
+          ? dossierScenarioChoice
+          : `scenario:${dossierScenarioChoiceTargetId}`
+        : "auto";
   const [billOpen, setBillOpen] = useState(false);
   const [flexibleOpen, setFlexibleOpen] = useState(false);
   useEffect(
@@ -324,6 +365,9 @@ export function Configurator() {
     rasterInput = useRef<HTMLInputElement>(null),
     bootGeneration = useRef(0);
   const activeProjectId = p?.id;
+  useEffect(() => {
+    setDossierScenarioChoice("auto");
+  }, [activeProjectId]);
   useEffect(() => {
     const access = () =>
       useProjectStore.setState({
@@ -379,7 +423,7 @@ export function Configurator() {
         if (!stale()) setBootPhase("Lettura dei progetti salvati");
         const id = await repository.lastActiveId();
         if (id) {
-          const saved = await repository.getStored(id);
+          const saved = await repository.openStored(id);
           if (saved && !saved.temporary) {
             if (!stale()) setBootPhase("Caricamento dei cataloghi");
             await loadProjectCatalogs(saved);
@@ -922,10 +966,17 @@ export function Configurator() {
       try {
         const { generateDossier, downloadDossier } =
           await import("@/services/pdf/download");
+        const scenarioId =
+          dossierScenarioChoiceEffective === "auto"
+            ? resolveDossierScenarioId(p)
+            : dossierScenarioChoiceEffective === "complete"
+              ? null
+              : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
         const options = {
           variant,
           monochrome: dossierMonochrome,
           includePrices: dossierPrices,
+          scenarioId,
           quality: dossierEngine,
           floorId: s.activeFloorId,
           roomId: s.selection.find((item) => item.kind === "room")?.id,
@@ -1597,6 +1648,7 @@ export function Configurator() {
                   {p.scenarios.map((scenario) => (
                     <option key={scenario.id} value={scenario.id}>
                       {scenario.label}
+                      {scenario.id === p.finalScenarioId ? " (finale)" : ""}
                       {scenario.approval?.status === "approved"
                         ? " ✓ approvata"
                         : scenario.approval?.status === "proposed"
@@ -1954,6 +2006,48 @@ export function Configurator() {
                           <option value="summary">Dossier sintetico</option>
                         </select>
                       </label>
+                      {p.scenarios.length > 0 && (
+                        <label className="opzione-render-pdf">
+                          Scenario dossier{" "}
+                          <select
+                            aria-label="Scenario dossier"
+                            value={dossierScenarioChoiceEffective}
+                            disabled={pdfBusy}
+                            onChange={(e) =>
+                              setDossierScenarioChoice(e.target.value)
+                            }
+                          >
+                            <option value="auto">
+                              {dossierFinalScenario
+                                ? `Automatico (finale: ${dossierFinalScenario.label})`
+                                : dossierActiveScenario
+                                  ? `Automatico (attivo: ${dossierActiveScenario.label})`
+                                  : "Automatico (completo)"}
+                            </option>
+                            {dossierFinalScenario && (
+                              <option value={`finale:${dossierFinalScenario.id}`}>
+                                Finale — {dossierFinalScenario.label}
+                              </option>
+                            )}
+                            {dossierActiveScenario && (
+                              <option value={`attivo:${dossierActiveScenario.id}`}>
+                                Attivo — {dossierActiveScenario.label}
+                              </option>
+                            )}
+                            <option value="complete">
+                              Tutti gli scenari (completo)
+                            </option>
+                            {p.scenarios.map((scenario) => (
+                              <option
+                                key={scenario.id}
+                                value={`scenario:${scenario.id}`}
+                              >
+                                {scenario.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                       <label className="opzione-render-pdf">
                         Motore{" "}
                         <select
@@ -2133,8 +2227,12 @@ export function Configurator() {
                   onSubmit={async (event) => {
                     const form = event.currentTarget;
                     event.preventDefault();
-                    await clearLocalArchiveOnLogout();
-                    form.submit();
+                    try {
+                      await prepareLogout();
+                      form.submit();
+                    } catch {
+                      s.setError("Salvataggio fallito. Esporta il progetto o risolvi il conflitto prima di uscire.");
+                    }
                   }}
                 >
                   <button
@@ -2392,7 +2490,7 @@ export function Configurator() {
                           void (async () => {
                             try {
                               await flushSave();
-                              const loaded = await repository.getStored(
+                              const loaded = await repository.openStored(
                                 item.id,
                               );
                               if (loaded) {
@@ -2400,7 +2498,7 @@ export function Configurator() {
                                 s.loadStored(loaded);
                                 await repository.setActiveId(loaded.id);
                                 setPage("editor");
-                              }
+                              } else throw new Error("Progetto assente.");
                             } catch {
                               s.setError("Impossibile aprire il progetto.");
                             }
@@ -2425,9 +2523,7 @@ export function Configurator() {
                               // parte dal progetto completo (quello condiviso
                               // si scarica dal server senza acquisire la
                               // modifica, quello locale si rilegge validato).
-                              const source = repository.isShared(item.id)
-                                ? (await repository.refresh(item.id)).project
-                                : await repository.getStored(item.id);
+                              const source = await repository.getCopySource(item.id);
                               if (!source) throw new Error("Progetto assente.");
                               const copy = duplicateProject(
                                 source,

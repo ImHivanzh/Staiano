@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
 
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 const finite = z.number().finite();
 /** Parametri del metodo termico beta UNI 12831 (dimensionamento preliminare). */
 export const DEFAULT_THERMAL_BETA = {
@@ -467,6 +467,8 @@ export const projectSchema = z
       .default([]),
     /** Scenario attivo in sola lettura; null = progetto completo. */
     activeScenarioId: id.nullable().default(null),
+    /** Scenario marcato finale: preimpostato in dossier; null = nessuno. */
+    finalScenarioId: id.nullable().default(null),
     /**
      * Commenti di revisione ancorati a progetto, stanza o impianto.
      * L'ancora orfana è ammessa in schema: il commento resta visibile con
@@ -858,6 +860,11 @@ export const projectSchema = z
       ctx.addIssue({
         code: "custom",
         message: "Scenario attivo inesistente",
+      });
+    if (p.finalScenarioId !== null && !scenarioIds.has(p.finalScenarioId))
+      ctx.addIssue({
+        code: "custom",
+        message: "Scenario finale inesistente",
       });
     for (const comment of p.comments) {
       // Solo la forma dell'ancora è obbligatoria: un'ancora orfana (stanza o

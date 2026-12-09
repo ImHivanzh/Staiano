@@ -53,6 +53,7 @@ export type DossierRenderOptions = {
   variant?: "complete" | "summary" | "plenums";
   monochrome?: boolean;
   includePrices?: boolean;
+  scenarioId?: string | null;
   logoSvg?: string;
   generatedAt?: Date;
   renderImages?: readonly ProjectPanorama[];
@@ -107,7 +108,7 @@ export async function renderDossierPdf(
   project: Project,
   options: DossierRenderOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const data = buildDossier(project),
+  const data = buildDossier(project, { scenarioId: options.scenarioId }),
     p = data.project;
   const isSummary = options.variant === "summary";
   const isPlenums = options.variant === "plenums";

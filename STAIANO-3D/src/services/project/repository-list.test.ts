@@ -246,92 +246,90 @@ it("l'apertura rapida rifiuta un record corrente con corpo non valido", async ()
   );
 });
 
-it("header in DB separato: save scrive, delete rimuove, legacy v1 fa backfill", async () => {
+it("intestazioni atomiche: backfill legacy, salvataggio e cancellazione", async () => {
   const name = `header-${crypto.randomUUID()}`;
-  // DB principale legacy v1: record scritto a mano, nessun DB header.
   const legacy = createProject("Legacy");
-  const legacyDb = await openRaw(name, 1);
-  await rawPut(legacyDb, "projects", legacy, legacy.id);
-  legacyDb.close();
+  const db = await openRaw(name, 1);
+  await rawPut(db, "projects", legacy, legacy.id);
   const repository = new IndexedDbProjectRepository(name);
-  const headers = await repository.listHeaders();
-  expect(headers).toEqual([projectHeader(legacy)]);
-  // Il backfill ha persistito l'header nel DB separato.
-  const headersDb = await openRaw(`${name}-headers`);
-  expect(await rawGet<ProjectHeader>(headersDb, "headers", legacy.id)).toEqual(
-    projectHeader(legacy),
-  );
-  headersDb.close();
-  // Save scrive l'header accanto al record completo.
+  expect(await repository.listHeaders()).toEqual([projectHeader(legacy)]);
+  expect(await rawGet(db, "meta", `header:${legacy.id}`)).toEqual({
+    header: projectHeader(legacy),
+    revision: null,
+  });
   const fresh = createProject("Nuovo");
   await repository.save(fresh);
-  const headersDb2 = await openRaw(`${name}-headers`);
-  expect(
-    await rawGet<ProjectHeader>(headersDb2, "headers", fresh.id),
-  ).toMatchObject({ id: fresh.id, name: "Nuovo", code: fresh.code });
-  headersDb2.close();
-  expect((await repository.listHeaders()).map((h) => h.id)).toContain(
-    fresh.id,
-  );
-  // Delete rimuove anche l'header.
+  expect(await rawGet(db, "meta", `header:${fresh.id}`)).toMatchObject({
+    header: { id: fresh.id, name: "Nuovo" },
+    revision: expect.any(String),
+  });
   await repository.delete(fresh.id);
-  const headersDb3 = await openRaw(`${name}-headers`);
-  expect(
-    await rawGet<ProjectHeader>(headersDb3, "headers", fresh.id),
-  ).toBeUndefined();
-  headersDb3.close();
-  expect((await repository.listHeaders()).map((h) => h.id)).not.toContain(
-    fresh.id,
-  );
+  expect(await rawGet(db, "meta", `header:${fresh.id}`)).toBeUndefined();
+  db.close();
 });
 
-it("crash tra commit del record e writeHeader: nessun header stale, la lista fa backfill", async () => {
-  const name = `header-crash-${crypto.randomUUID()}`;
+it("mantiene l'indice separato usato dalle vecchie build", async () => {
+  const name = `header-compat-${crypto.randomUUID()}`;
   const repository = new IndexedDbProjectRepository(name);
-  const project = createProject("Nome Vecchio");
+  const project = createProject("Prima");
   await repository.save(project);
-  const headersDb = await openRaw(`${name}-headers`);
-  expect(
-    await rawGet<ProjectHeader>(headersDb, "headers", project.id),
-  ).toMatchObject({ name: "Nome Vecchio" });
-  headersDb.close();
-  // Crash simulato: la scrittura del nuovo header non arriva mai (resta in
-  // sospeso) mentre il record è già committato.
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
+  const legacyDb = await openRaw(`${name}-headers`);
+  expect(await rawGet(legacyDb, "headers", project.id)).toMatchObject({
+    name: "Prima",
   });
-  (
-    repository as unknown as { writeHeader: (h: ProjectHeader) => Promise<void> }
-  ).writeHeader = () => gate;
+  await repository.save({ ...project, name: "Dopo" });
+  expect(await rawGet(legacyDb, "headers", project.id)).toMatchObject({
+    name: "Dopo",
+  });
+  await repository.delete(project.id);
+  expect(await rawGet(legacyDb, "headers", project.id)).toBeUndefined();
+  legacyDb.close();
+});
+
+it("lettura concorrente e salvataggio non lasciano intestazioni obsolete", async () => {
+  const name = `header-race-${crypto.randomUUID()}`;
+  const writer = new IndexedDbProjectRepository(name);
+  const reader = new IndexedDbProjectRepository(name);
+  const project = createProject("Prima");
+  await writer.save(project);
+  const db = await openRaw(name);
+  // Simula un archivio preesistente privo di intestazione e un'interleaving
+  // fra backfill e salvataggio di un'altra scheda.
+  const tx = db.transaction("meta", "readwrite");
+  tx.objectStore("meta").delete(`header:${project.id}`);
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
   const renamed = {
     ...project,
-    name: "Nome Nuovo",
+    name: "Dopo",
     updatedAt: new Date(Date.now() + 1000).toISOString(),
   };
-  const saving = repository.save(renamed);
-  const db = await openRaw(name);
-  try {
-    await vi.waitFor(async () => {
-      const raw = await rawGet<{ name: string }>(db, "projects", project.id);
-      expect(raw?.name).toBe("Nome Nuovo");
-    });
-    // A record committato e header nuovo mai scritto, quello vecchio è già
-    // stato cancellato prima della transazione: niente header stale.
-    const crashedHeadersDb = await openRaw(`${name}-headers`);
-    expect(
-      await rawGet<ProjectHeader>(crashedHeadersDb, "headers", project.id),
-    ).toBeUndefined();
-    crashedHeadersDb.close();
-  } finally {
-    db.close();
-    release();
-  }
-  await saving;
-  // La lista rifà backfill dal record committato.
-  expect(await repository.listHeaders()).toEqual([
-    expect.objectContaining({ id: project.id, name: "Nome Nuovo" }),
+  await Promise.all([reader.listHeaders(), writer.save(renamed)]);
+  expect(await reader.listHeaders()).toEqual([
+    expect.objectContaining({ id: project.id, name: "Dopo" }),
   ]);
+  db.close();
+});
+
+it("una vecchia versione che cambia revisione invalida l'intestazione", async () => {
+  const name = `header-old-writer-${crypto.randomUUID()}`;
+  const repository = new IndexedDbProjectRepository(name);
+  const project = createProject("Prima");
+  await repository.save(project);
+  const db = await openRaw(name);
+  const tx = db.transaction(["projects", "meta"], "readwrite");
+  tx.objectStore("projects").put({ ...project, name: "Dopo" }, project.id);
+  tx.objectStore("meta").put(crypto.randomUUID(), `revision:${project.id}`);
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  expect(await repository.listHeaders()).toEqual([
+    expect.objectContaining({ id: project.id, name: "Dopo" }),
+  ]);
+  db.close();
 });
 
 it("deleteLocalDatabase cancella anche il DB degli header (logout)", async () => {

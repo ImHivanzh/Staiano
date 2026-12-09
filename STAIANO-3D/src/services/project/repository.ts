@@ -41,17 +41,7 @@ export class ProjectConflictError extends Error {
   }
 }
 type SavedVersion = { revision: string | null; updatedAt: string | null };
-/**
- * Intestazione leggera per gli elenchi: niente corpo del progetto. Vive in
- * un database IndexedDB SEPARATO (`<nomeDB>-headers`, v1) invece che in uno
- * store del database principale: nessun bump di versione sul DB progetti,
- * quindi una build vecchia (che apre v1) continua a leggere i progetti
- * locali dopo un rollback, e una v1 legacy si apre senza migrazione
- * (backfill al primo `listHeaders`). Prezzo: header e record non sono in
- * un'unica transazione — l'header esistente si cancella PRIMA della
- * transazione del record e il nuovo si scrive dopo: un crash in mezzo lascia
- * l'header assente e la prossima lista rifà backfill dal record, mai stale.
- */
+/** Intestazione leggera salvata nello store meta insieme alla revisione del record. */
 export type ProjectHeader = {
   id: string;
   name: string;
@@ -92,8 +82,7 @@ function headerFromRecord(raw: unknown): ProjectHeader | null {
     name: p.name,
     code: p.code,
     updatedAt: p.updatedAt,
-    schemaVersion:
-      typeof p.schemaVersion === "number" ? p.schemaVersion : 0,
+    schemaVersion: typeof p.schemaVersion === "number" ? p.schemaVersion : 0,
     temporary: typeof p.temporary === "boolean" ? p.temporary : undefined,
     roomCount: Array.isArray(p.rooms) ? p.rooms.length : 0,
     floorCount: Array.isArray(p.floors) ? p.floors.length : 0,
@@ -114,7 +103,7 @@ function validHeader(raw: unknown): ProjectHeader | null {
 }
 export interface ProjectRepository {
   list(): Promise<Project[]>;
-  /** Sole intestazioni (DB separato): per elenchi e metadati, senza corpi. */
+  /** Sole intestazioni per elenchi e metadati, senza corpi. */
   listHeaders(): Promise<ProjectHeader[]>;
   get(id: string): Promise<Project | null>;
   /** Record corrente validato con lo schema completo: niente ricalcolo all'apertura. */
@@ -253,8 +242,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
   }
   private db() {
     if (!this.connection) {
-      let connection!: Promise<IDBDatabase>;
-      connection = this.openDatabase(
+      const connection = this.openDatabase(
         this.databaseName,
         ["projects", "previous", "meta"],
         () => {
@@ -265,10 +253,11 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     }
     return this.connection;
   }
+  // Indice precedente mantenuto per le build già installate. Non viene usato
+  // da questa versione, poiché un database separato non offre atomicità.
   private headersDb() {
     if (!this.headersConnection) {
-      let connection!: Promise<IDBDatabase>;
-      connection = this.openDatabase(
+      const connection = this.openDatabase(
         `${this.databaseName}-headers`,
         ["headers"],
         () => {
@@ -280,122 +269,68 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     }
     return this.headersConnection;
   }
-  private async readHeaders(): Promise<Map<string, ProjectHeader>> {
+  private async updateLegacyHeader(id: string, header?: ProjectHeader) {
     const db = await this.headersDb();
-    const raw = await request(
-      db.transaction("headers").objectStore("headers").getAll(),
-    );
-    const headers = new Map<string, ProjectHeader>();
-    for (const item of raw) {
-      const header = validHeader(item);
-      if (header) headers.set(header.id, header);
-    }
-    return headers;
-  }
-  private async writeHeader(header: ProjectHeader) {
-    const db = await this.headersDb(),
-      tx = db.transaction("headers", "readwrite"),
-      done = completed(tx);
-    tx.objectStore("headers").put(header, header.id);
+    const tx = db.transaction("headers", "readwrite");
+    const done = completed(tx);
+    if (header) tx.objectStore("headers").put(header, id);
+    else tx.objectStore("headers").delete(id);
     await done;
-  }
-  private async deleteHeader(id: string) {
-    const db = await this.headersDb(),
-      tx = db.transaction("headers", "readwrite"),
-      done = completed(tx);
-    tx.objectStore("headers").delete(id);
-    await done;
-  }
-  /** Scrive gli header mancanti o superati; un fallimento non rompe l'elenco. */
-  private async syncHeaders(headers: ProjectHeader[]) {
-    try {
-      const existing = await this.readHeaders();
-      const stale = headers.filter((header) => {
-        const current = existing.get(header.id);
-        return (
-          !current ||
-          current.updatedAt !== header.updatedAt ||
-          current.name !== header.name ||
-          current.code !== header.code ||
-          current.temporary !== header.temporary ||
-          current.roomCount !== header.roomCount ||
-          current.floorCount !== header.floorCount
-        );
-      });
-      if (!stale.length) return;
-      const db = await this.headersDb(),
-        tx = db.transaction("headers", "readwrite"),
-        done = completed(tx),
-        store = tx.objectStore("headers");
-      for (const header of stale) store.put(header, header.id);
-      await done;
-    } catch {
-      /* Backfill riprovato alla prossima lista: l'elenco resta utilizzabile. */
-    }
   }
   /** Id dei progetti locali non leggibili nell'ultimo elenco (non vengono cancellati). */
   unreadable: string[] = [];
-  /**
-   * Elenco leggero dal DB header separato. Gli id presenti solo nei records
-   * (archivio legacy o header perso) vengono riletti una volta e ricavati
-   * come header persistiti (backfill); gli header orfani vengono rimossi.
-   * I record senza campi essenziali finiscono in `unreadable`, come in `list()`.
-   */
+  /** Lettura e backfill sono serializzati con salvataggi e cancellazioni. */
   async listHeaders(): Promise<ProjectHeader[]> {
     const db = await this.db();
-    const [keys, stored] = await Promise.all([
-      request(db.transaction("projects").objectStore("projects").getAllKeys()),
-      this.readHeaders(),
+    const tx = db.transaction(["projects", "meta"], "readwrite");
+    const done = completed(tx);
+    const projects = tx.objectStore("projects");
+    const meta = tx.objectStore("meta");
+    const [ids, metaKeys, metaValues] = await Promise.all([
+      request(projects.getAllKeys()),
+      request(meta.getAllKeys()),
+      request(meta.getAll()),
     ]);
-    const ids = keys.map((key) => String(key));
-    const idSet = new Set(ids);
+    const values = new Map(
+      metaKeys.map((key, index) => [String(key), metaValues[index]]),
+    );
     const result: ProjectHeader[] = [];
     const missing: string[] = [];
     this.unreadable = [];
-    for (const id of ids) {
-      const header = stored.get(id);
-      if (header) result.push(header);
+    for (const key of ids) {
+      const id = String(key);
+      const cached = values.get(`header:${id}`) as
+        { header?: unknown; revision?: string | null } | undefined;
+      const header = cached ? validHeader(cached.header) : null;
+      const revision = values.get(`revision:${id}`) ?? null;
+      if (header?.id === id && cached?.revision === revision)
+        result.push(header);
       else missing.push(id);
     }
-    if (missing.length) {
-      const tx = db.transaction("projects"),
-        raws = await Promise.all(
-          missing.map((id) => request(tx.objectStore("projects").get(id))),
-        );
-      const backfilled: ProjectHeader[] = [];
-      raws.forEach((raw, i) => {
-        const header = headerFromRecord(raw);
-        if (header) {
-          result.push(header);
-          backfilled.push(header);
-        } else this.unreadable.push(missing[i]);
-      });
-      await this.syncHeaders(backfilled);
-    }
-    const orphans = [...stored.keys()].filter((id) => !idSet.has(id));
-    if (orphans.length) {
-      try {
-        const headersDb = await this.headersDb(),
-          tx = headersDb.transaction("headers", "readwrite"),
-          done = completed(tx),
-          store = tx.objectStore("headers");
-        for (const id of orphans) store.delete(id);
-        await done;
-      } catch {
-        /* Orfani ignorati in lettura: ripuliti alla prossima lista. */
+    const raws = await Promise.all(
+      missing.map((id) => request(projects.get(id))),
+    );
+    raws.forEach((raw, index) => {
+      const id = missing[index];
+      const header = headerFromRecord(raw);
+      if (!header || header.id !== id) {
+        this.unreadable.push(id);
+        return;
       }
-    }
+      result.push(header);
+      meta.put(
+        { header, revision: values.get(`revision:${id}`) ?? null },
+        `header:${id}`,
+      );
+    });
+    await done;
     return result.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
-  // `list()` resta per compatibilità (contratto `Project[]`): legge i corpi
-  // completi, ma intanto riallinea gli header (backfill legacy). I
-  // consumatori migrati a `listHeaders()` non passano più di qui.
   async list() {
     const db = await this.db();
     const raw = await request(
       db.transaction("projects").objectStore("projects").getAll(),
     );
-    // Un progetto illeggibile non deve nascondere tutti gli altri.
     const settled = await Promise.allSettled(raw.map(readForList));
     this.unreadable = settled.flatMap((result, i) =>
       result.status === "rejected"
@@ -405,10 +340,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const projects = settled.flatMap((result) =>
       result.status === "fulfilled" ? [result.value] : [],
     );
-    await this.syncHeaders(projects.map(projectHeader));
-    return projects.toSorted((a, b) =>
-      b.updatedAt.localeCompare(a.updatedAt),
-    );
+    return projects.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
   async get(id: string) {
     const db = await this.db();
@@ -460,10 +392,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     const revision = crypto.randomUUID();
     let conflict = false;
     const p = options?.asIs ? project : await prepareProject(project);
-    // Header cancellato prima della transazione del record: se il processo
-    // muore tra commit del record e scrittura del nuovo header, in lista
-    // resta il backfill dal record invece dell'header vecchio.
-    await this.deleteHeader(p.id).catch(() => {});
+    await this.updateLegacyHeader(p.id).catch(() => {});
     const db = await this.db(),
       tx = db.transaction(["projects", "previous", "meta"], "readwrite"),
       done = completed(tx);
@@ -485,6 +414,10 @@ export class IndexedDbProjectRepository implements ProjectRepository {
           tx.objectStore("previous").put(old, p.id);
         store.put(p, p.id);
         tx.objectStore("meta").put(revision, `revision:${p.id}`);
+        tx.objectStore("meta").put(
+          { header: projectHeader(p), revision },
+          `header:${p.id}`,
+        );
       };
     };
     try {
@@ -494,11 +427,8 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       throw error;
     }
     this.versions.set(p.id, { revision, updatedAt: p.updatedAt });
-    // Header dopo il salvataggio riuscito (DB separato, niente transazione
-    // unica): se la scrittura fallisce, si cancella l'eventuale header
-    // vecchio così la prossima lista fa backfill invece di mostrare dati stantii.
-    await this.writeHeader(projectHeader(p)).catch(async () => {
-      await this.deleteHeader(p.id).catch(() => {});
+    await this.updateLegacyHeader(p.id, projectHeader(p)).catch(async () => {
+      await this.updateLegacyHeader(p.id).catch(() => {});
     });
   }
   async delete(id: string) {
@@ -508,13 +438,13 @@ export class IndexedDbProjectRepository implements ProjectRepository {
     tx.objectStore("projects").delete(id);
     tx.objectStore("previous").delete(id);
     tx.objectStore("meta").delete(`revision:${id}`);
+    tx.objectStore("meta").delete(`header:${id}`);
     const req = tx.objectStore("meta").get("active");
     req.onsuccess = () => {
       if (req.result === id) tx.objectStore("meta").delete("active");
     };
     await done;
-    // Un header rimasto orfano verrebbe comunque ignorato da listHeaders.
-    await this.deleteHeader(id).catch(() => {});
+    await this.updateLegacyHeader(id).catch(() => {});
   }
   async lastActiveId() {
     const db = await this.db();
@@ -549,7 +479,7 @@ export class IndexedDbProjectRepository implements ProjectRepository {
       try {
         (await this.headersConnection).close();
       } catch {
-        /* Come sopra: anche il DB header va chiuso prima della delete. */
+        /* Connessione non disponibile. */
       }
       this.headersConnection = null;
     }

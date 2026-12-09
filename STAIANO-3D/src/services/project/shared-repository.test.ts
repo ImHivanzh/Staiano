@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, expect, it, vi } from "vitest";
-import { createProject } from "@/domain/project";
+import { addRectangle, createProject } from "@/domain/project";
 import { SharedProjectRepository, sharedRequest } from "./shared-repository";
 import {
   acquireLease,
@@ -35,7 +35,10 @@ it("una lettura dell'archivio condiviso scade invece di restare appesa", async (
 });
 it("un salvataggio lento non viene annullato dal timeout delle letture", async () => {
   vi.useFakeTimers();
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
   let settled = false;
   void sharedRequest("", {
     action: "save",
@@ -125,6 +128,38 @@ function server() {
   vi.stubGlobal("fetch", fetch);
   return { project, item, fetch };
 }
+it("apre i progetti condivisi elencati e li duplica senza acquisire il lease", async () => {
+  const { project, item } = server();
+  const repository = new SharedProjectRepository(
+    `sharing-open-${crypto.randomUUID()}`,
+  );
+  expect((await repository.listHeaders()).map((header) => header.id)).toContain(
+    project.id,
+  );
+  expect((await repository.getCopySource(project.id))?.id).toBe(project.id);
+  expect(item.lease).toBeNull();
+  expect((await repository.openStored(project.id))?.id).toBe(project.id);
+  expect(item.lease?.token).toBe(repository.token);
+});
+it("apre il progetto locale senza ricalcolare i valori salvati", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  const repository = new SharedProjectRepository(
+    `stored-local-${crypto.randomUUID()}`,
+  );
+  const base = createProject("Casa");
+  const project = addRectangle(base, base.floors[0].id, {
+    width: 5,
+    length: 4,
+    height: 2.7,
+    name: "Camera",
+  });
+  project.rooms[0].designLoadW = 0;
+  project.rooms[0].netAreaM2 = 0;
+  await repository.save(project, { asIs: true });
+  const opened = await repository.openStored(project.id);
+  expect(opened?.rooms[0].designLoadW).toBe(0);
+  expect(opened?.rooms[0].netAreaM2).toBe(0);
+});
 it("second tab is read only, cannot save, and can acquire after release", async () => {
   const { project, item } = server();
   const first = new SharedProjectRepository(

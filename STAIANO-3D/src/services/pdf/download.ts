@@ -3,18 +3,25 @@ import { renderDossierPdf } from "./render";
 import type { PanoramaOptions } from "@/services/render3d/export";
 import { DOSSIER_SUN } from "@/services/render3d/sun-presets";
 import { downloadFile } from "@/services/project/format";
+import {
+  resolveDossierScenarioId,
+  scenarioProject,
+} from "@/domain/scenarios";
 
 export type DossierDownloadOptions = PanoramaOptions & {
   variant?: "complete" | "summary";
   monochrome?: boolean;
   includePrices?: boolean;
+  scenarioId?: string | null;
 };
 
 export async function generateDossier(
   project: Project,
   options: DossierDownloadOptions = {},
 ): Promise<{ blob: Blob; name: string }> {
-  const snapshot = structuredClone(project);
+  const chosen = resolveDossierScenarioId(project, options.scenarioId);
+  const filtered = scenarioProject(structuredClone(project), chosen);
+  const snapshot = { ...filtered, activeScenarioId: chosen };
   options.signal?.throwIfAborted();
   const response = await fetch("/logo.svg");
   if (!response.ok)
@@ -46,13 +53,29 @@ export async function generateDossier(
     variant: options.variant,
     monochrome: options.monochrome,
     includePrices: options.includePrices,
+    scenarioId: chosen,
   });
   options.signal?.throwIfAborted();
   // renderDossierPdf restituisce già Uint8Array: niente ricopia.
   const blob = new Blob([bytes], { type: "application/pdf" });
+  const scenarioLabel = chosen
+    ? project.scenarios.find((s) => s.id === chosen)?.label
+    : undefined;
+  const scenarioSlug = scenarioLabel
+    ? scenarioLabel
+        .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-")
+        .slice(0, 40)
+    : "";
+  const scenarioSuffix = scenarioSlug
+    ? `-scenario-${scenarioSlug}`
+    : chosen
+      ? `-scenario-${chosen.slice(0, 8)}`
+      : "";
   return {
     blob,
-    name: `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-dossier-${options.variant === "summary" ? "sintetico" : "completo"}${options.monochrome ? "-bianco-nero" : ""}${options.includePrices ? "-con-prezzi" : ""}.pdf`,
+    name: `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-dossier-${options.variant === "summary" ? "sintetico" : "completo"}${options.monochrome ? "-bianco-nero" : ""}${options.includePrices ? "-con-prezzi" : ""}${scenarioSuffix}.pdf`,
   };
 }
 

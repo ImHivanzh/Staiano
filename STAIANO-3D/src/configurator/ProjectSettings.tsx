@@ -21,6 +21,7 @@ import {
   createScenario,
   deleteScenario,
   renameScenario,
+  setFinalScenario,
 } from "@/domain/scenarios";
 import { installationLabels } from "@/domain/installations";
 import { LengthInput } from "./LengthInput";
@@ -483,6 +484,9 @@ export function ProjectSettings({
               impianti), i commit lavorano sempre sul progetto completo. Gli
               impianti senza scenario restano visibili in ogni scenario.
             </p>
+            <p className="nota">
+              Lo scenario finale è quello preimpostato nel dossier.
+            </p>
           </header>
           {project.scenarios.length === 0 ? (
             <p className="nota">
@@ -514,40 +518,68 @@ export function ProjectSettings({
                     </label>
                     <button className="bottone piccolo">Rinomina</button>
                   </form>
-                  <button
-                    type="button"
-                    className="bottone piccolo"
-                    aria-pressed={project.activeScenarioId === scenario.id}
-                    onClick={() =>
-                      commit((p) => ({
-                        ...p,
-                        activeScenarioId:
-                          p.activeScenarioId === scenario.id
-                            ? null
-                            : scenario.id,
-                      }))
-                    }
-                  >
-                    {project.activeScenarioId === scenario.id
-                      ? "Disattiva"
-                      : "Attiva"}
-                  </button>
-                  <button
-                    type="button"
-                    className="bottone piccolo"
-                    aria-label={`Elimina scenario ${scenario.label}`}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          `Eliminare lo scenario "${scenario.label}"? Gli impianti associati tornano senza scenario e restano nel progetto.`,
+                  <div className="azioni-scenario">
+                    <button
+                      type="button"
+                      className="bottone piccolo"
+                      aria-pressed={project.activeScenarioId === scenario.id}
+                      onClick={() =>
+                        commit((p) => ({
+                          ...p,
+                          activeScenarioId:
+                            p.activeScenarioId === scenario.id
+                              ? null
+                              : scenario.id,
+                        }))
+                      }
+                    >
+                      {project.activeScenarioId === scenario.id
+                        ? "Disattiva"
+                        : "Attiva"}
+                    </button>
+                    {project.finalScenarioId === scenario.id ? (
+                      <>
+                        <span className="nota">Finale</span>
+                        <button
+                          type="button"
+                          className="bottone piccolo"
+                          aria-label={`Rimuovi finale da ${scenario.label}`}
+                          onClick={() =>
+                            commit((p) => setFinalScenario(p, null))
+                          }
+                        >
+                          Rimuovi finale
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="bottone piccolo"
+                        aria-label={`Imposta ${scenario.label} come finale`}
+                        onClick={() =>
+                          commit((p) => setFinalScenario(p, scenario.id))
+                        }
+                      >
+                        Imposta come finale
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="bottone piccolo"
+                      aria-label={`Elimina scenario ${scenario.label}`}
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Eliminare lo scenario "${scenario.label}"? Gli impianti associati tornano senza scenario e restano nel progetto.`,
+                          )
                         )
-                      )
-                        return;
-                      commit((p) => deleteScenario(p, scenario.id));
-                    }}
-                  >
-                    Elimina
-                  </button>
+                          return;
+                        commit((p) => deleteScenario(p, scenario.id));
+                      }}
+                    >
+                      Elimina
+                    </button>
+                  </div>
                 </div>
               ))}
               {project.installations.length > 0 && (

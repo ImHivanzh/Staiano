@@ -90,10 +90,18 @@ export type MaterialRow = {
   /** Unita di `pieces` quando l'unita di ordine e diversa (radiatori: batterie ed elementi). */
   pieceUnit?: string;
 };
-export function buildDossier(project: Project) {
+export function buildDossier(
+  project: Project,
+  options?: { scenarioId?: string | null },
+) {
   const parsed = projectSchema.parse(project);
-  // Scenario attivo: il dossier descrive solo gli impianti di quello scenario.
-  const p = scenarioProject(parsed, parsed.activeScenarioId ?? null),
+  // Default: scenario attivo. Override esplicito (anche null = completo) vince.
+  const p = scenarioProject(
+    parsed,
+    options?.scenarioId !== undefined
+      ? options.scenarioId
+      : (parsed.activeScenarioId ?? null),
+  ),
     codes = deviceCodes(p);
   const roomIdsByCode = new Map<string, string[]>();
   const assignRooms = (id: string, roomIds: string[]) => {
