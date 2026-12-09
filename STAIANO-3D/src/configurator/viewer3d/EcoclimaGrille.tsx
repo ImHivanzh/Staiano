@@ -59,14 +59,23 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
     const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
     scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
+        // Cartuccia filtro 29 mm avanti: nel GLB è ~31 mm dietro il piano parete
+        // (tessuto a -19..-7, rete a ~-6 vs cornice fissa +19..23) e le pareti
+        // piene non hanno il foro, quindi restava coperta dal muro. Dopo lo
+        // spostamento: tessuto 10..22, rete 22,7..23,8 — a filo della cornice
+        // fissa (23) e dietro il fronte dell'anta chiusa (mobile a 25).
+        if (/^(Filtro|Interno)/.test(object.name)) object.position.z += 0.029;
         if (/^(Cornice|Pannello_forato|Aletta)/.test(object.name)) object.material = finish;
         // Il tessuto del filtro è quasi bianco: nell'app si perde sul telaio
         // chiaro, quindi lo scurisco perché si legga dentro la griglia.
-        else if (/^Filtro/.test(object.name) && object.material instanceof THREE.MeshStandardMaterial) {
+        // La rete (materiale metallico ~0,19) diventa opaca: da metallica
+        // riflette l'ambiente e si perde, da opaca resta scura e leggibile.
+        else if (/^(Filtro|Interno)/.test(object.name) && object.material instanceof THREE.MeshStandardMaterial) {
           const original = object.material;
           if (!tintedFilter.has(original.uuid)) {
             const clone = original.clone();
-            clone.color.multiplyScalar(0.72);
+            clone.color.multiplyScalar(/^Filtro(\.\d+)?$/.test(object.name) ? 0.38 : 0.72);
+            if (/^Filtro_(rete|fermo)/.test(object.name) || original.name === "Cerniere e chiusura") clone.metalness = 0;
             tintedFilter.set(original.uuid, clone);
           }
           object.material = tintedFilter.get(original.uuid);

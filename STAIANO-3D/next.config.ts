@@ -9,6 +9,7 @@ const buildId =
     : "development";
 // CSP restrittiva per l'app locale: tutto same-origin, tranne
 // licenses.ivanbuonocore.dev in connect-src e i data:/blob: di canvas e download.
+// blob: anche in connect-src: GLTFLoader carica le texture incorporate nei GLB via fetch su blob URL.
 // 'unsafe-eval' solo in dev (HMR); 'wasm-unsafe-eval' sempre, per onnxruntime-web
 // nel worker del piano (plan.worker.ts), senza aprire l'eval di JS in produzione.
 const isDev = process.env.NODE_ENV !== "production";
@@ -20,7 +21,7 @@ const csp = [
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  `connect-src 'self' https://licenses.ivanbuonocore.dev${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' blob: https://licenses.ivanbuonocore.dev${isDev ? " ws: wss:" : ""}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

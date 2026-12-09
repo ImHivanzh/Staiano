@@ -41,6 +41,10 @@ export default function EcoclimaTerminalBody({
           ? "#f4f4f0"
           : null;
     const finish = tinted ?? (natural ? "#b5bdbf" : "#f4f4f0");
+    // Griglie (url da ecoclimaGrilleUrl) vs diffusori (/diffusers/): solo le
+    // griglie portano la cartuccia avanti; EDFLB-FL esclusa (filtro arretrato
+    // da progetto dietro le feritoie, vedi ecoclima-diffuser-model.test.ts).
+    const isGrille = !url.includes("/diffusers/") && !url.includes("edflb-fl");
     const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -57,10 +61,15 @@ export default function EcoclimaTerminalBody({
           side: THREE.DoubleSide,
         });
       // Tessuto quasi bianco: scurito perché si legga dentro la griglia.
-      else if (/^Filtro/.test(object.name) && material instanceof THREE.MeshStandardMaterial) {
+      // La rete metallica diventa opaca (stesso motivo di EcoclimaGrille).
+      else if (
+        (/^Filtro/.test(object.name) || (isGrille && /^Interno/.test(object.name))) &&
+        material instanceof THREE.MeshStandardMaterial
+      ) {
         if (!tintedFilter.has(material.uuid)) {
           const clone = material.clone();
-          clone.color.multiplyScalar(0.72);
+          clone.color.multiplyScalar(isGrille && /^Filtro(\.\d+)?$/.test(object.name) ? 0.38 : 0.72);
+          if (isGrille && (/^Filtro_(rete|fermo)/.test(object.name) || material.name === "Cerniere e chiusura")) clone.metalness = 0;
           tintedFilter.set(material.uuid, clone);
         }
         object.material = tintedFilter.get(material.uuid);
@@ -68,6 +77,25 @@ export default function EcoclimaTerminalBody({
       object.castShadow = true;
       object.receiveShadow = true;
     });
+    if (isGrille) {
+      // Cartuccia filtro avanti, subito dietro il fronte cornice (bounds.max.z):
+      // nei GLB griglia è ~22 mm dietro il piano parete e le pareti piene non
+      // hanno foro (EGQ-PUSH: rete a -22,4..-21,8 vs fronte a 0). Spostamento
+      // calcolato sulle quote reali del modello, non fisso.
+      copy.updateMatrixWorld(true);
+      const front0 = new THREE.Box3().setFromObject(copy).max.z;
+      const filterMeshes: THREE.Mesh[] = [];
+      copy.traverse((object) => {
+        if (object instanceof THREE.Mesh && /^(Filtro|Interno)/.test(object.name)) filterMeshes.push(object);
+      });
+      if (filterMeshes.length) {
+        const filterFront = Math.max(
+          ...filterMeshes.map((mesh) => new THREE.Box3().setFromObject(mesh).max.z),
+        );
+        const shift = front0 - 0.0005 - filterFront;
+        if (shift > 0) for (const mesh of filterMeshes) mesh.position.z += shift;
+      }
+    }
     const bounds = new THREE.Box3().setFromObject(copy);
     // Chiusura PUSH: cornice e maglia sono l'anta, ritorno e filtro restano fissi.
     const hinge = openable ? grilleHinge(copy) : null;
@@ -78,7 +106,7 @@ export default function EcoclimaTerminalBody({
       front: bounds.max.z,
       hinge,
     };
-  }, [gltf, color, natural, openable]);
+  }, [gltf, url, color, natural, openable]);
   const progress = useRef(0);
   const hingeRef = useRef(hinge);
   useEffect(() => {

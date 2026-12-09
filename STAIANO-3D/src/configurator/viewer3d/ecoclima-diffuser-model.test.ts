@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { Box3, Material, Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
+import { Box3, Material, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { terminalFaceDimensions } from "@/domain/air-terminals/geometry";
@@ -150,6 +150,73 @@ it("EAMV-V in scena col componente reale e profondita forzata 2x (sz=2): cornice
   expect(sz * (cornice.max.z + positionZ)).toBeCloseTo(0, 3);
   // La punta cappa sporge in mondo di L1 scalata (2 * 45 = 90 mm con profondita forzata 2x).
   expect(sz * (box.max.z + positionZ) * 1000).toBeCloseTo(2 * l1, 0);
+});
+
+it("sposta la cartuccia filtro delle griglie al fronte cornice, non quella dei diffusori EDFLB-FL", async () => {
+  async function bodyScene(path: string, url: string, width: number, height: number) {
+    const data = readFileSync(path);
+    const loader = new GLTFLoader();
+    loader.register(() => ({
+      name: "NoTextures",
+      loadTexture: () => Promise.resolve(new Texture()),
+    }));
+    hoisted.gltf = await loader.parseAsync(
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+      "",
+    );
+    const tree = EcoclimaTerminalBody({
+      url,
+      width,
+      height,
+      depth: null,
+      color: "",
+      natural: false,
+    }) as unknown as {
+      props: { children: { props: { object: Object3D } } };
+    };
+    const scene = tree.props.children.props.object;
+    const meshes: Mesh[] = [];
+    scene.traverse((object) => {
+      if (object instanceof Mesh) meshes.push(object);
+    });
+    return meshes;
+  }
+  const frontOf = (meshes: Mesh[]) =>
+    Math.max(...meshes.map((m) => new Box3().setFromObject(m).max.z));
+
+  // EGQ-PUSH: rete grezza a -21,8 mm dal fronte; nel componente arriva a 0,5 mm dal fronte.
+  const egqPath = "public/models/ecoclima/egq-push/ecoclima-egq-push-600x300.glb";
+  const egqRaw = await load(egqPath);
+  const egqBody = await bodyScene(
+    egqPath,
+    "/models/ecoclima/egq-push/ecoclima-egq-push-600x300",
+    0.6,
+    0.3,
+  );
+  const rete = egqBody.filter((m) => m.name.startsWith("Filtro_rete"));
+  expect(rete.length).toBeGreaterThan(10);
+  // Il fronte cartuccia è il fermo, 0,4 mm davanti alla rete: entrambi a ~0,5 mm dal fronte cornice.
+  const cartuccia = egqBody.filter((m) => /^(Filtro|Interno)/.test(m.name));
+  expect(frontOf(cartuccia)).toBeCloseTo(egqRaw.box.max.z - 0.0005, 4);
+  expect(frontOf(rete)).toBeCloseTo(egqRaw.box.max.z - 0.0009, 4);
+  const tessuto = egqBody.filter((m) => /^Filtro(\.|$)/.test(m.name));
+  expect(frontOf(tessuto)).toBeGreaterThan(-0.003);
+
+  // EDFLB-FL (diffusore lineare): il filtro resta arretrato come nel GLB.
+  const edflbPath = "public/models/ecoclima/edflb-fl/ecoclima-edflb-fl-3f-1000.glb";
+  const edflbRaw = await load(edflbPath);
+  const edflbBody = await bodyScene(
+    edflbPath,
+    "/models/ecoclima/edflb-fl/ecoclima-edflb-fl-3f-1000",
+    1,
+    0.2,
+  );
+  const edflbFilter = edflbBody.filter((m) => m.name.startsWith("Filtro"));
+  expect(edflbFilter).toHaveLength(1);
+  expect(frontOf(edflbFilter)).toBeCloseTo(
+    frontOf(edflbRaw.meshes.filter((m) => m.name.startsWith("Filtro"))),
+    6,
+  );
 });
 
 it.each([
