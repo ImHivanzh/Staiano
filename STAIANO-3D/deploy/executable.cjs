@@ -1029,7 +1029,9 @@ async function update(dataRoot, config) {
       });
       switchTo(target);
       let healthy = false;
-      for (let attempt = 0; attempt < 90; attempt++) {
+      // Il primo avvio dopo lo switch fa l'unpack completo dell'archivio e
+      // su dischi lenti/antivirus può superare i 90s; rollback allo scadere.
+      for (let attempt = 0; attempt < 300; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         try {
           const response = await fetch("http://127.0.0.1:3015/accedi", {
@@ -1118,10 +1120,37 @@ function verifyInstalledExecutable(dataRoot, config, executable = process.execPa
   }
   if (typeof active?.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(active.sha256))
     throw new Error("active.json senza SHA-256 valido: avvio rifiutato.");
-  if (sha256File(executable).toLowerCase() !== active.sha256.toLowerCase())
-    throw new Error(
-      "EXE in esecuzione diverso da active.json (SHA-256): avvio rifiutato prima dell'unpack.",
+  const exeHash = sha256File(executable).toLowerCase();
+  if (exeHash !== active.sha256.toLowerCase()) {
+    // Adozione per upgrade avviato dal vecchio updater, che non riscriveva
+    // active.json prima dello switch: senza, il nuovo EXE si auto-rifiutava,
+    // l'health-check falliva e ogni poll ripeteva download + rollback. È
+    // sicuro perché versions/<sha> è creata solo dopo verifica della firma
+    // del manifest e dello SHA-256 del download; un binario sostituito
+    // dentro versions/<vecchio-hash> ha un hash di contenuto diverso dal
+    // nome della cartella e non combacia qui.
+    const expectedDirectory = path.resolve(
+      path.join(path.dirname(dataRoot), "versions", exeHash),
     );
+    if (
+      path.resolve(path.dirname(executable)).toLowerCase() !==
+      expectedDirectory.toLowerCase()
+    )
+      throw new Error(
+        "EXE in esecuzione diverso da active.json (SHA-256): avvio rifiutato prima dell'unpack.",
+      );
+    console.error(
+      `Adozione EXE aggiornato (upgrade da versione precedente): active.json aggiornato da ${active.sha256} a ${exeHash}.`,
+    );
+    atomicJson(activeFile, {
+      executable: path.resolve(executable),
+      sha256: exeHash,
+      commit: config?.commit ?? active.commit,
+      sequence:
+        typeof config?.sequence === "number" ? config.sequence : active.sequence,
+      previousSha256: active.sha256,
+    });
+  }
 }
 
 async function main() {

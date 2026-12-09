@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -149,6 +149,78 @@ describe("EXE installato e ambiente pinnato", () => {
       expect(() => verifyInstalledExecutable(dataRoot, { demo: true }, exe)).not.toThrow();
       await rm(path.join(install, "active.json"));
       expect(() => verifyInstalledExecutable(dataRoot, { demo: false }, exe)).not.toThrow();
+    } finally {
+      await rm(install, { recursive: true, force: true });
+    }
+  });
+
+  it("adotta l'EXE in versions/<proprio hash> e rifiuta gli altri mismatch", async () => {
+    const install = await mkdtemp(path.join(tmpdir(), "staiano-exe-"));
+    try {
+      const dataRoot = path.join(install, "data");
+      const activeFile = path.join(install, "active.json");
+      const oldSha256 = createHash("sha256").update("old-exe-bytes").digest("hex");
+      const newSha256 = createHash("sha256").update("new-exe-bytes").digest("hex");
+      const staleActive = JSON.stringify({
+        executable: path.join(install, "versions", oldSha256, "StaianoHVAC.exe"),
+        sha256: oldSha256,
+        commit: "active-commit",
+        sequence: 7,
+      });
+      const readActive = async () => JSON.parse(await readFile(activeFile, "utf8"));
+
+      // (a) mismatch ma EXE nella cartella col nome del proprio hash: adozione.
+      const exe = path.join(install, "versions", newSha256, "StaianoHVAC.exe");
+      await mkdir(path.dirname(exe), { recursive: true });
+      await writeFile(exe, "new-exe-bytes");
+      await writeFile(activeFile, staleActive);
+      expect(() =>
+        verifyInstalledExecutable(
+          dataRoot,
+          { demo: false, commit: "config-commit", sequence: 9 },
+          exe,
+        ),
+      ).not.toThrow();
+      await expect(readActive()).resolves.toMatchObject({
+        executable: path.resolve(exe),
+        sha256: newSha256,
+        commit: "config-commit",
+        sequence: 9,
+        previousSha256: oldSha256,
+      });
+
+      // (a, fallback) senza commit/sequence in config valgono quelli di active.json.
+      await writeFile(activeFile, staleActive);
+      expect(() => verifyInstalledExecutable(dataRoot, { demo: false }, exe)).not.toThrow();
+      await expect(readActive()).resolves.toMatchObject({
+        sha256: newSha256,
+        commit: "active-commit",
+        sequence: 7,
+        previousSha256: oldSha256,
+      });
+
+      // (b) mismatch con EXE fuori da versions/<hash del contenuto>: rifiuto.
+      const outside = path.join(install, "altrove", "StaianoHVAC.exe");
+      await mkdir(path.dirname(outside), { recursive: true });
+      await writeFile(outside, "new-exe-bytes");
+      await writeFile(activeFile, staleActive);
+      expect(() =>
+        verifyInstalledExecutable(
+          dataRoot,
+          { demo: false, commit: "config-commit" },
+          outside,
+        ),
+      ).toThrow(/diverso/);
+      await expect(readActive()).resolves.toMatchObject({ sha256: oldSha256 });
+
+      // (c) file sostituito dentro la cartella del vecchio hash: rifiuto.
+      const tampered = path.join(install, "versions", oldSha256, "StaianoHVAC.exe");
+      await mkdir(path.dirname(tampered), { recursive: true });
+      await writeFile(tampered, "new-exe-bytes");
+      expect(() => verifyInstalledExecutable(dataRoot, { demo: false }, tampered)).toThrow(
+        /diverso/,
+      );
+      await expect(readActive()).resolves.toMatchObject({ sha256: oldSha256 });
     } finally {
       await rm(install, { recursive: true, force: true });
     }
