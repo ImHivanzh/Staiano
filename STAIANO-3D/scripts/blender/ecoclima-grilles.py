@@ -101,7 +101,7 @@ def mat(name, rgb, metal, rough):
     return m
 
 
-PROFILE = mat("Profile metallo", (.72, .74, .74), .55, .42)
+PROFILE = mat("Profile metallo", (.72, .74, .74), .95, .36)
 DARK = mat("Interno", (.03, .035, .035), .05, .8)
 FILTER = mat("Filtro", (.45, .5, .55), 0, .9)
 FILTER_DARK = mat("Filtro scuro", (.22, .24, .26), 0, .9)  # EDFLB-FL mat behind the feritoie: must read dark through the slots

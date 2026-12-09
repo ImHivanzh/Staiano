@@ -32,7 +32,7 @@ def mat(name, rgb, metal=0, rough=.5):
 
 
 # "Profile*" takes the finish chosen in the app; the others never change.
-PROFILE = mat("Profile bianco RAL 9016", (.9, .9, .88), .1, .45)
+PROFILE = mat("Profile bianco RAL 9016", (.9, .9, .88), 0, .45)
 DARK = mat("Interno", (.03, .035, .035), .05, .8)
 NECK = mat("Collare zincato", (.55, .57, .58), .7, .45)
 MESH = mat("Rete forata", (.62, .64, .65), .8, .4)
