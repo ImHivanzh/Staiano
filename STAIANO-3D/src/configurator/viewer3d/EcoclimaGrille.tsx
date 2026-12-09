@@ -47,7 +47,7 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
 }) {
   const gltf = useLoader(GLTFLoader, `/models/hvac/${model}-realistic.glb`);
   const progress = useRef(0);
-  const { scene, hinge, finish } = useMemo(() => {
+  const { scene, hinge, finish, filterMaterials } = useMemo(() => {
     const scene = gltf.scene.clone(true);
     let hinge: THREE.Object3D = new THREE.Group();
     const natural = (model === "ega6" || model === "ebl") && !color;
@@ -56,15 +56,30 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
     if (model === "egf-push" || model === "ega6") {
       hinge = grilleHinge(scene);
     }
+    const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
     scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         if (/^(Cornice|Pannello_forato|Aletta)/.test(object.name)) object.material = finish;
+        // Il tessuto del filtro è quasi bianco: nell'app si perde sul telaio
+        // chiaro, quindi lo scurisco perché si legga dentro la griglia.
+        else if (/^Filtro/.test(object.name) && object.material instanceof THREE.MeshStandardMaterial) {
+          const original = object.material;
+          if (!tintedFilter.has(original.uuid)) {
+            const clone = original.clone();
+            clone.color.multiplyScalar(0.72);
+            tintedFilter.set(original.uuid, clone);
+          }
+          object.material = tintedFilter.get(original.uuid);
+        }
         object.castShadow = true; object.receiveShadow = true;
       }
     });
-    return { scene, hinge, finish };
+    return { scene, hinge, finish, filterMaterials: [...tintedFilter.values()] };
   }, [gltf, model, color]);
-  useEffect(() => () => finish.dispose(), [finish]);
+  useEffect(() => () => {
+    finish.dispose();
+    filterMaterials.forEach((material) => material.dispose());
+  }, [finish, filterMaterials]);
   const hingeRef = useRef(hinge);
   useEffect(() => { hingeRef.current = hinge; }, [hinge]);
   const invalidate = useThree((state) => state.invalidate);

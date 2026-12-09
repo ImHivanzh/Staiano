@@ -41,6 +41,7 @@ export default function EcoclimaTerminalBody({
           ? "#f4f4f0"
           : null;
     const finish = tinted ?? (natural ? "#b5bdbf" : "#f4f4f0");
+    const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const material = Array.isArray(object.material)
@@ -55,6 +56,15 @@ export default function EcoclimaTerminalBody({
           roughness: natural && !tinted ? 0.36 : 0.4,
           side: THREE.DoubleSide,
         });
+      // Tessuto quasi bianco: scurito perché si legga dentro la griglia.
+      else if (/^Filtro/.test(object.name) && material instanceof THREE.MeshStandardMaterial) {
+        if (!tintedFilter.has(material.uuid)) {
+          const clone = material.clone();
+          clone.color.multiplyScalar(0.72);
+          tintedFilter.set(material.uuid, clone);
+        }
+        object.material = tintedFilter.get(material.uuid);
+      }
       object.castShadow = true;
       object.receiveShadow = true;
     });
