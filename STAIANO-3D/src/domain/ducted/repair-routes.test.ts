@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { Project } from "@/schemas/project";
-import { projectSchema } from "@/schemas/project";
 import {
   addGuidedTerminal,
   guidedProjectFixture,
@@ -15,7 +14,11 @@ import { ductScenePaths, findDuctCollisions } from "./collisions";
 import { ductPathHits, ductRoute } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { repairCollidingRoutes } from "./repair-routes";
-import { decodeProject, encodeProject } from "@/services/project/format";
+import {
+  decodeProject,
+  encodeProject,
+  parseProject,
+} from "@/services/project/format";
 
 const snap = {
   enabled: true,
@@ -167,7 +170,7 @@ const file = "tmp/edil/project2.hvacproj";
 it.skipIf(!existsSync(file))(
   "il progetto EDIL non lascia incroci tubo-tubo dopo la riparazione",
   () => {
-    const project = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const project = parseProject(JSON.parse(readFileSync(file, "utf8")));
     expect(project.ducts!.length).toBeGreaterThan(0);
     expect(ductScenePaths(project).length).toBeGreaterThan(0);
     const before = tubeCollisions(project);

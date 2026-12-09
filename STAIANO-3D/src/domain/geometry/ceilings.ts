@@ -10,6 +10,7 @@ import {
 import { convexFootprintsOverlap } from "./footprint";
 import { clipToConvex, outerPillars, pillarFootprint } from "./pillars";
 import { calculateThermal } from "../thermal/calculate";
+import { calculateBetaRoomLoad } from "../thermal/beta";
 import { roomWallSpan } from "./placement";
 import { drywallGeometry } from "./drywall";
 import { drywallSideForRoom } from "./drywall-sides";
@@ -276,8 +277,23 @@ export function syncCeilingTerminals(project: Project): Project {
   };
 }
 
-/** Integrate each planar roof face, subtract measured lowered bands and pillar footprints. */
 export function calculateRoomThermal(project: Project, room: Room) {
+  if (project.projectSettings.thermalMethod === "uni12831-beta") {
+    // Il volume resta quello convenzionale; cambia solo il carico di progetto.
+    const conventional = calculateConventionalRoomThermal(project, room);
+    const beta = calculateBetaRoomLoad(
+      project,
+      room,
+      project.projectSettings.thermalBeta,
+      conventional.volumeM3,
+    );
+    return { volumeM3: conventional.volumeM3, designLoadW: beta.totalW };
+  }
+  return calculateConventionalRoomThermal(project, room);
+}
+
+/** Integrate each planar roof face, subtract measured lowered bands and pillar footprints. */
+function calculateConventionalRoomThermal(project: Project, room: Room) {
   if (!room.roof && !room.ceilingBands?.length)
     return calculateThermal(
       room.netAreaM2,

@@ -1,4 +1,6 @@
 import type { Project, Room } from "@/schemas/project";
+import { inheritableScenarioId } from "./scenarios";
+import { normalizeCommentAnchors } from "./comments";
 export type Installation = Project["installations"][number];
 export const installationLabels: Record<Installation["type"], string> = {
   radiator: "Radiatori",
@@ -40,8 +42,10 @@ export function ensureInstallations(project: Project): Project {
     const installationId = id ?? fallback;
     let installation = installations.find((item) => item.id === installationId);
     if (!installation) {
+      const scenarioId = inheritableScenarioId(project);
       installation = {
         id: installationId,
+        ...(scenarioId ? { scenarioId } : {}),
         name: name || `Impianto ${installations.length + 1}`,
         type,
         roomIds: [],
@@ -93,12 +97,14 @@ export function createInstallation(
   if (!project.rooms.some((room) => room.id === roomId))
     throw new Error("Stanza inesistente.");
   const current = ensureInstallations(project);
+  const scenarioId = inheritableScenarioId(project);
   return {
     ...current,
     installations: [
       ...current.installations,
       {
         id: crypto.randomUUID(),
+        ...(scenarioId ? { scenarioId } : {}),
         name: `Impianto ${current.installations.length + 1}`,
         type,
         roomIds: [roomId],
@@ -152,7 +158,7 @@ export function removeInstallation(
       (device) => !device.systemId || !systemIds.has(device.systemId),
     ),
   };
-  return {
+  return normalizeCommentAnchors({
     ...next,
     hydronicSystems: next.hydronicSystems?.map((system) => ({
       ...system,
@@ -181,7 +187,7 @@ export function removeInstallation(
           }
         : room,
     ),
-  };
+  });
 }
 
 export function assignInstallationRooms(

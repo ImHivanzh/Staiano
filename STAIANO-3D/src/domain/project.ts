@@ -1,6 +1,11 @@
 import { weldWalls } from "./geometry/weld-walls";
 import type { Point, Project, Room, Wall } from "@/schemas/project";
-import { projectSchema, CURRENT_SCHEMA_VERSION } from "@/schemas/project";
+import {
+  projectSchema,
+  CURRENT_SCHEMA_VERSION,
+  DEFAULT_SEASONAL_ASSUMPTIONS,
+  DEFAULT_THERMAL_BETA,
+} from "@/schemas/project";
 import {
   add,
   area,
@@ -81,6 +86,9 @@ export function createProject(
     rooms: [],
     openings: [],
     hvacSystems: [],
+    scenarios: [],
+    activeScenarioId: null,
+    comments: [],
     installations: [],
     plenums: [],
     pillars: [],
@@ -101,6 +109,9 @@ export function createProject(
       coefficientWm3,
       maxNoiseDbA: 37,
       dimensionMode: "internal",
+      thermalMethod: "conventional",
+      thermalBeta: { ...DEFAULT_THERMAL_BETA },
+      seasonalAssumptions: { ...DEFAULT_SEASONAL_ASSUMPTIONS },
     },
     catalogVersions: {},
     sourceFilesMetadata: [],

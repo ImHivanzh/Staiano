@@ -118,6 +118,43 @@ describe("formato e archivio", () => {
       /^ST-\d{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/,
     );
   });
+  it("migra i progetti v12 nella v13 con default convenzionali", () => {
+    const project = fixture();
+    const legacy: Record<string, unknown> = { ...project };
+    delete legacy.scenarios;
+    delete legacy.activeScenarioId;
+    const settings: Record<string, unknown> = {
+      ...project.projectSettings,
+    };
+    delete settings.thermalMethod;
+    delete settings.thermalBeta;
+    delete settings.seasonalAssumptions;
+    const restored = parseProject({
+      ...legacy,
+      schemaVersion: 12,
+      projectSettings: settings,
+    });
+    expect(restored.schemaVersion).toBe(13);
+    expect(restored.scenarios).toEqual([]);
+    expect(restored.activeScenarioId).toBeNull();
+    expect(restored.projectSettings.thermalMethod).toBe("conventional");
+    expect(restored.projectSettings.thermalBeta).toMatchObject({
+      uExternalWallWm2k: 0.35,
+      uWindowWm2k: 1.4,
+      indoorTempC: 20,
+      outdoorDesignTempC: -5,
+      airChangesPerHour: 0.5,
+    });
+    expect(restored.projectSettings.seasonalAssumptions).toMatchObject({
+      energyPriceEuroPerKwh: 0.25,
+      fallbackCop: 3.2,
+      fallbackEer: 3.0,
+    });
+    // Comportamento convenzionale identico: fabbisogno da coefficiente.
+    expect(restored.rooms[0].designLoadW).toBe(
+      project.rooms[0].designLoadW,
+    );
+  });
   it("roundtrip ricalcola valori derivati", () => {
     const p = fixture();
     p.rooms[0].designLoadW = 1;

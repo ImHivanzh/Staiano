@@ -12,6 +12,7 @@ import {
   updateRoom,
 } from "@/domain/project";
 import { bounds, distance } from "@/domain/geometry/primitives";
+import { calculateBetaRoomLoad } from "@/domain/thermal/beta";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { useState } from "react";
 import { DeviceProperties } from "./DeviceProperties";
@@ -474,11 +475,33 @@ export function Properties() {
               <br />
               {r.conditioningExclusion
                 ? `Escluso dalla climatizzazione: ${r.conditioningExclusion.reason}. Carico da dimensionare: 0 W.`
-                : `× ${formatNumber(p.projectSettings.coefficientWm3)} W/m³ = ${formatNumber(r.designLoadW)} W`}
+                : p.projectSettings.thermalMethod === "uni12831-beta"
+                  ? `Fabbisogno: ${formatNumber(r.designLoadW)} W.`
+                  : `× ${formatNumber(p.projectSettings.coefficientWm3)} W/m³ = ${formatNumber(r.designLoadW)} W`}
             </p>
+            {p.projectSettings.thermalMethod === "uni12831-beta" &&
+              !r.conditioningExclusion &&
+              (() => {
+                const beta = calculateBetaRoomLoad(
+                  p,
+                  r,
+                  p.projectSettings.thermalBeta,
+                  r.volumeM3,
+                );
+                return (
+                  <p className="formula" data-testid="beta-breakdown">
+                    UNI 12831 semplificato <strong>(beta)</strong>: trasmissione{" "}
+                    {formatNumber(Math.round(beta.transmissionW))} W +
+                    ventilazione {formatNumber(Math.round(beta.ventilationW))}{" "}
+                    W (ΔT {formatNumber(beta.deltaT)} K) ={" "}
+                    {formatNumber(beta.totalW)} W.
+                  </p>
+                );
+              })()}
             <p className="nota">
-              Stima convenzionale. Verifica tecnica necessaria prima
-              dell&apos;esecuzione.
+              {p.projectSettings.thermalMethod === "uni12831-beta"
+                ? "Stima beta per dimensionamento preliminare: senza ponti termici né apporti solari. Verifica tecnica necessaria prima dell'esecuzione."
+                : "Stima convenzionale. Verifica tecnica necessaria prima dell'esecuzione."}
             </p>
           </details>
         </div>

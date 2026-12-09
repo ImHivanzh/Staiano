@@ -10,7 +10,7 @@ import {
 import QRCode from "qrcode";
 import { DOSSIER_GUIDE_URL, dossierGuideLink } from "./dossier-guide";
 import type { Project, Point } from "@/schemas/project";
-import { buildDossier, TECHNICAL_NOTE } from "./dossier";
+import { buildDossier, technicalNoteFor } from "./dossier";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { ductedRoomAllocation } from "@/domain/ducted/apply";
 import { machineLoadDivisor } from "@/domain/ducted/machine";
@@ -155,7 +155,11 @@ export async function renderDossierPdf(
       : `Dossier ${options.variant === "summary" ? "sintetico" : "tecnico"}${options.monochrome ? " - bianco e nero" : ""} - ${p.name}`,
   );
   doc.setAuthor("Staiano Point");
-  doc.setSubject("Configurazione HVAC e dimensionamento convenzionale");
+  doc.setSubject(
+    p.projectSettings.thermalMethod === "uni12831-beta"
+      ? "Configurazione HVAC e dimensionamento UNI 12831 semplificato (beta)"
+      : "Configurazione HVAC e dimensionamento convenzionale",
+  );
   doc.setCreationDate(date);
   let page!: PDFPage,
     coverPage: PDFPage | null = null,
@@ -1731,8 +1735,10 @@ export async function renderDossierPdf(
           "Render 3D e riepilogo dei materiali del progetto.",
         ]
       : [
-          `Documento preliminare. Il dimensionamento convenzionale (${n(p.projectSettings.coefficientWm3)} W/m³) non sostituisce il calcolo delle`,
-          "dispersioni né il progetto esecutivo. Verificare dati, fonti e disponibilità commerciale prima dell'ordine.",
+          p.projectSettings.thermalMethod === "uni12831-beta"
+            ? "Documento preliminare. Il dimensionamento UNI 12831 semplificato (beta) non sostituisce il calcolo"
+            : `Documento preliminare. Il dimensionamento convenzionale (${n(p.projectSettings.coefficientWm3)} W/m³) non sostituisce il calcolo delle`,
+          "delle dispersioni completo né il progetto esecutivo. Verificare dati, fonti e disponibilità commerciale prima dell'ordine.",
         ]
     ).forEach((line, index) => txt(line, 72, 80 - index * 12, 8, font, ink));
     page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
@@ -2225,7 +2231,11 @@ export async function renderDossierPdf(
     },
   ]);
   caption(
-    `Elaborato il ${date.toLocaleDateString("it-IT")} · coefficiente ${n(p.projectSettings.coefficientWm3)} W/m³ · superfici e volumi netti interni${
+    `Elaborato il ${date.toLocaleDateString("it-IT")} · ${
+      p.projectSettings.thermalMethod === "uni12831-beta"
+        ? "metodo UNI 12831 semplificato (beta)"
+        : `coefficiente ${n(p.projectSettings.coefficientWm3)} W/m³`
+    } · superfici e volumi netti interni${
       isSummary ? "" : " · metodo e limiti nella nota tecnica finale"
     }`,
   );
@@ -3443,7 +3453,7 @@ ${m.sku}` : ""}`,
       }
     }
     heading("Nota tecnica");
-    caption(TECHNICAL_NOTE, 7.6);
+    caption(technicalNoteFor(p), 7.6);
   }
   if ((options.includePrices ?? !isSummary) && p.airTerminals.length) {
     const bill = calculateEcoclimaBom(p);

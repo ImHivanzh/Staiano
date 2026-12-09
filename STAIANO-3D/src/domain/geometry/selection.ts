@@ -5,6 +5,7 @@ import { followWallTransforms } from "./follow-walls";
 import { movePlacedDevice } from "./move-device";
 import { overlappingPolygons } from "./rooms";
 import { removeEmptiedInstallations } from "../installations";
+import { normalizeCommentAnchors } from "../comments";
 import { drywallSides, withDrywallSides } from "./drywall-sides";
 
 function selectedGeometry(project: Project, selection: Selection[]) {
@@ -227,8 +228,9 @@ export function removeSelection(
         ),
     );
   const systemIds = new Set(systems.map((system) => system.id));
-  return recomputeProject(
-    removeEmptiedInstallations(
+  return normalizeCommentAnchors(
+    recomputeProject(
+      removeEmptiedInstallations(
       {
         ...project,
         walls: project.walls.filter((wall) => !wallIds.has(wall.id)),
@@ -277,7 +279,8 @@ export function removeSelection(
           (s) => !deviceIds.has(s.outdoorUnit.id),
         ),
       },
-      project,
+        project,
+      ),
     ),
   );
 }

@@ -1,7 +1,50 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
 
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
+const finite = z.number().finite();
+/** Parametri del metodo termico beta UNI 12831 (dimensionamento preliminare). */
+export const DEFAULT_THERMAL_BETA = {
+  uExternalWallWm2k: 0.35,
+  uWindowWm2k: 1.4,
+  uDoorWm2k: 2.0,
+  uRoofWm2k: 0.3,
+  uFloorWm2k: 0.35,
+  uInternalExcludedWm2k: 0.8,
+  indoorTempC: 20,
+  outdoorDesignTempC: -5,
+  airChangesPerHour: 0.5,
+} as const;
+/** Assunzioni della stima stagionale dei consumi (ore equivalenti e costi). */
+export const DEFAULT_SEASONAL_ASSUMPTIONS = {
+  energyPriceEuroPerKwh: 0.25,
+  heatingEquivalentHours: 1600,
+  coolingEquivalentHours: 600,
+  heatingLoadFactor: 0.55,
+  coolingLoadFactor: 0.5,
+  fallbackCop: 3.2,
+  fallbackEer: 3.0,
+} as const;
+const thermalBetaSchema = z.object({
+  uExternalWallWm2k: finite.min(0).max(10).default(0.35),
+  uWindowWm2k: finite.min(0).max(10).default(1.4),
+  uDoorWm2k: finite.min(0).max(10).default(2.0),
+  uRoofWm2k: finite.min(0).max(10).default(0.3),
+  uFloorWm2k: finite.min(0).max(10).default(0.35),
+  uInternalExcludedWm2k: finite.min(0).max(10).default(0.8),
+  indoorTempC: finite.min(-10).max(40).default(20),
+  outdoorDesignTempC: finite.min(-30).max(20).default(-5),
+  airChangesPerHour: finite.min(0).max(10).default(0.5),
+});
+const seasonalAssumptionsSchema = z.object({
+  energyPriceEuroPerKwh: finite.min(0).max(100).default(0.25),
+  heatingEquivalentHours: finite.min(0).max(8760).default(1600),
+  coolingEquivalentHours: finite.min(0).max(8760).default(600),
+  heatingLoadFactor: finite.min(0).max(1).default(0.55),
+  coolingLoadFactor: finite.min(0).max(1).default(0.5),
+  fallbackCop: finite.positive().max(20).default(3.2),
+  fallbackEer: finite.positive().max(20).default(3.0),
+});
 export const DIMENSION_MODES = ["internal", "axis", "external"] as const;
 export const DECISION_ORIGINS = [
   "calculated",
@@ -10,7 +53,6 @@ export const DECISION_ORIGINS = [
   "manual",
 ] as const;
 const id = z.string().min(1).max(120);
-const finite = z.number().finite();
 /** Quote dell'attacco dichiarate dall'operatore, mai dedotte dall'ingombro. */
 export const connectionDeclarationSchema = z.object({
   connectionWidthMm: finite.positive(),
@@ -405,10 +447,51 @@ export const projectSchema = z
     floors: z.array(floorSchema).min(1).max(30),
     walls: z.array(wallSchema).max(5000),
     rooms: z.array(roomSchema).max(1000),
+    /** Scenari A/B dentro lo stesso progetto: impianti alternativi confrontabili. */
+    scenarios: z
+      .array(
+        z.object({
+          id,
+          label: z.string().trim().min(1).max(100),
+          approval: z
+            .object({
+              status: z.enum(["draft", "proposed", "approved", "rejected"]),
+              by: z.string().trim().min(1).max(100).optional(),
+              at: z.iso.datetime().optional(),
+              note: z.string().trim().max(500).optional(),
+            })
+            .optional(),
+        }),
+      )
+      .max(20)
+      .default([]),
+    /** Scenario attivo in sola lettura; null = progetto completo. */
+    activeScenarioId: id.nullable().default(null),
+    /**
+     * Commenti di revisione ancorati a progetto, stanza o impianto.
+     * L'ancora orfana è ammessa in schema: il commento resta visibile con
+     * etichetta "elemento rimosso", così un progetto valido non smette di
+     * caricarsi dopo l'eliminazione dell'elemento ancorato.
+     */
+    comments: z
+      .array(
+        z.object({
+          id,
+          author: z.string().trim().min(1).max(100),
+          text: z.string().trim().min(1).max(2000),
+          createdAt: z.iso.datetime(),
+          resolved: z.boolean().default(false),
+          anchorKind: z.enum(["project", "room", "installation"]),
+          anchorId: id.nullable().optional(),
+        }),
+      )
+      .max(500)
+      .default([]),
     installations: z
       .array(
         z.object({
           id,
+          scenarioId: id.optional(),
           name: z.string().trim().min(1).max(100),
           type: z.enum(["radiator", "ducted", "split", "vrv", "fanCoil"]),
           radiatorDeltaTK: finite.min(1).max(100).optional(),
@@ -482,6 +565,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
+          scenarioId: id.optional(),
           roomId: id,
           floorId: id,
           position: pointSchema,
@@ -494,6 +578,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
+          scenarioId: id.optional(),
           floorId: id,
           position: pointSchema,
           terminalIds: z.array(id).max(2000).optional(),
@@ -505,6 +590,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
+          scenarioId: id.optional(),
           installationId: id,
           roomId: id,
           floorId: id,
@@ -546,6 +632,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
+          installationId: id.optional(),
           name: z.string().min(1).max(100),
           productId: id,
           catalogVersion: z.string().max(100),
@@ -671,6 +758,14 @@ export const projectSchema = z
       dimensionMode: z.enum(DIMENSION_MODES).default("internal"),
       /** Mostra il riepilogo dei controlli prima di esportare; `false` lo salta per questo progetto. */
       exportChecksEnabled: z.boolean().optional(),
+      /** Metodo di calcolo termico: convenzionale (default, storico) o beta UNI 12831. */
+      thermalMethod: z
+        .enum(["conventional", "uni12831-beta"])
+        .default("conventional"),
+      thermalBeta: thermalBetaSchema.default({ ...DEFAULT_THERMAL_BETA }),
+      seasonalAssumptions: seasonalAssumptionsSchema.default({
+        ...DEFAULT_SEASONAL_ASSUMPTIONS,
+      }),
     }),
     catalogVersions: z
       .record(z.string().max(100), z.string().max(100))
@@ -718,6 +813,8 @@ export const projectSchema = z
       p.ductedDrafts ?? [],
       p.heatPumpDrafts ?? [],
       p.equipmentDrafts ?? [],
+      p.scenarios,
+      p.comments,
     ];
     const ids = groups.flat().map((e) => e.id);
     if (new Set(ids).size !== ids.length)
@@ -751,6 +848,59 @@ export const projectSchema = z
     const installations = new Map(
       p.installations.map((item) => [item.id, item]),
     );
+    const scenarioIds = new Set(p.scenarios.map((s) => s.id));
+    if (scenarioIds.size !== p.scenarios.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Scenari con identificativi duplicati",
+      });
+    if (p.activeScenarioId !== null && !scenarioIds.has(p.activeScenarioId))
+      ctx.addIssue({
+        code: "custom",
+        message: "Scenario attivo inesistente",
+      });
+    for (const comment of p.comments) {
+      // Solo la forma dell'ancora è obbligatoria: un'ancora orfana (stanza o
+      // impianto eliminato) resta ammessa, mai un caricamento bloccato.
+      if (comment.anchorKind === "project" && comment.anchorId != null)
+        ctx.addIssue({
+          code: "custom",
+          message: "Commento ancorato al progetto con elemento incoerente",
+        });
+      if (comment.anchorKind !== "project" && !comment.anchorId)
+        ctx.addIssue({
+          code: "custom",
+          message: "Commento senza elemento di ancoraggio",
+        });
+    }
+    for (const installation of p.installations)
+      if (
+        installation.scenarioId !== undefined &&
+        !scenarioIds.has(installation.scenarioId)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Impianto associato a uno scenario inesistente",
+        });
+    for (const system of p.hydronicSystems ?? [])
+      if (
+        system.installationId !== undefined &&
+        !installations.has(system.installationId)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Sistema idronico associato a un impianto inesistente",
+        });
+    for (const draft of [
+      ...(p.equipmentDrafts ?? []),
+      ...(p.heatPumpDrafts ?? []),
+      ...(p.ductedDrafts ?? []),
+    ])
+      if (draft.scenarioId !== undefined && !scenarioIds.has(draft.scenarioId))
+        ctx.addIssue({
+          code: "custom",
+          message: "Elemento da configurare associato a uno scenario inesistente",
+        });
     for (const draft of p.ductedDrafts ?? []) {
       const installation = installations.get(draft.installationId);
       if (

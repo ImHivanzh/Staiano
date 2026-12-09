@@ -87,6 +87,7 @@ import { formatNumber } from "@/utils/format";
 import { wallCavityPolygons } from "./ducted/wall-cavity";
 import { ductScenePaths, findDuctCollisions } from "./ducted/collisions";
 import { validateHydronicSystem } from "./hydronic/validation";
+import { scenarioProject } from "./scenarios";
 import {
   fanCoilDefaultPanelType,
   fanCoilMaximumPoint,
@@ -213,16 +214,18 @@ const projectSignature = (p: Project) =>
  * contenuto, che intercetta anche le mutazioni sul posto.
  */
 export function validateProject(p: Project, revision?: number): Check[] {
+  // Scenario attivo: i controlli vedono solo gli impianti di quello scenario.
+  const view = scenarioProject(p, p.activeScenarioId ?? null);
   const cached = projectChecks.get(p);
   if (revision !== undefined) {
     if (cached?.revision === revision) return cached.checks.slice();
-    const checks = collectChecks(p);
+    const checks = collectChecks(view);
     projectChecks.set(p, { signature: null, revision, checks });
     return checks.slice();
   }
   const signature = projectSignature(p);
   if (cached?.signature === signature) return cached.checks.slice();
-  const checks = collectChecks(p);
+  const checks = collectChecks(view);
   projectChecks.set(p, { signature, revision: null, checks });
   return checks.slice();
 }
@@ -433,19 +436,27 @@ function collectChecks(p: Project): Check[] {
       message: `${r.name || "Senza nome"}: geometria ${valid ? "valida" : r.geometryStatus === "unresolved" ? "da richiudere; ultimo contorno e apparecchi conservati" : "non valida"}`,
       entityId: r.id,
     });
+    const betaMethod = p.projectSettings.thermalMethod === "uni12831-beta";
+    const betaLoadOk =
+      Number.isFinite(r.designLoadW) && r.designLoadW >= 0;
     checks.push({
       code: "thermal",
-      status:
-        valid &&
-        Math.abs(
-          r.designLoadW -
-            (r.conditioningExclusion
-              ? 0
-              : r.volumeM3 * p.projectSettings.coefficientWm3),
-        ) < 1e-5
+      status: betaMethod
+        ? !betaLoadOk
+          ? "invalid"
+          : r.conditioningExclusion || r.designLoadW > 0 || r.volumeM3 <= 0
+            ? "valid"
+            : "warning"
+        : valid &&
+            Math.abs(
+              r.designLoadW -
+                (r.conditioningExclusion
+                  ? 0
+                  : r.volumeM3 * p.projectSettings.coefficientWm3),
+            ) < 1e-5
           ? "valid"
           : "invalid",
-      message: `${r.name}: ${r.conditioningExclusion ? "ambiente non climatizzato: " + r.conditioningExclusion.reason : "fabbisogno convenzionale"}`,
+      message: `${r.name}: ${r.conditioningExclusion ? "ambiente non climatizzato: " + r.conditioningExclusion.reason : betaMethod ? betaLoadOk && r.designLoadW === 0 && r.volumeM3 > 0 ? "fabbisogno UNI 12831 (beta) azzerato con geometria degenere: verificare contorno e altezze" : "fabbisogno UNI 12831 (beta)" : "fabbisogno convenzionale"}`,
       entityId: r.id,
     });
     if (!r.name.trim())

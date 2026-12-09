@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { projectSchema } from "@/schemas/project";
+import { parseProject } from "@/services/project/format";
 import { ductLength, ductRoute } from "./routes";
 
-const project = projectSchema.parse(
+const project = parseProject(
   JSON.parse(readFileSync("tests/fixtures/low-collars.hvacproj", "utf8")),
 );
 const duct = project.ducts![0];

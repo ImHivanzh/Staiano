@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { projectSchema } from "@/schemas/project";
+import { parseProject } from "@/services/project/format";
 import { syncAttachedPlenums } from "./attached-plenums";
 import { healManualRoutes } from "./heal-routes";
 import { ductLength, ductPathHits, ductRoute } from "./routes";
@@ -15,7 +15,7 @@ const file = "tmp/celentano-live.hvacproj";
 it.skipIf(!existsSync(file))(
   "il flessibile lungo prende la corsia corta, non il cappio a ovest",
   () => {
-    const base = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const base = parseProject(JSON.parse(readFileSync(file, "utf8")));
     const project = syncAttachedPlenums(base);
     const duct = project
       .ducts!.find((item) => item.id.startsWith("835c735e"))!;
@@ -36,7 +36,7 @@ it.skipIf(!existsSync(file))(
 it.skipIf(!existsSync(file))(
   "alla riapertura scarta il percorso manuale stantio più lungo",
   () => {
-    const base = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const base = parseProject(JSON.parse(readFileSync(file, "utf8")));
     const healed = healManualRoutes(base);
     const stale = healed.ducts!.find((item) =>
       item.id.startsWith("10c9de73"),

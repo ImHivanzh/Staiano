@@ -18,6 +18,19 @@ export const heatPumpCatalogAtVersion = catalogHistory(
 export const heatPumpProductAtVersion = (id: string, version: string) =>
   heatPumpCatalogAtVersion(version)?.products.find((p) => p.id === id) ?? null;
 
+/** COP/EER dichiarati al punto operativo selezionato (null se non pubblicati). */
+export function heatPumpEfficiency(
+  productId: string,
+  catalogVersion: string,
+  operatingPointIndex: number,
+): { cop: number | null; eer: number | null } {
+  const point =
+    heatPumpProductAtVersion(productId, catalogVersion)?.operatingPoints[
+      operatingPointIndex
+    ];
+  return { cop: point?.cop ?? null, eer: point?.eer ?? null };
+}
+
 export function heatPumpCapacity(
   point: HeatPumpProduct["operatingPoints"][number],
 ) {

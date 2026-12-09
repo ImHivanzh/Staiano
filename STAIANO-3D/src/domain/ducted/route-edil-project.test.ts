@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { projectSchema } from "@/schemas/project";
 import type { Project } from "@/schemas/project";
 import { decodeProject, parseProject } from "@/services/project/format";
 import { freezeComputedRoutes } from "./freeze-routes";
@@ -17,7 +16,7 @@ const file = "tmp/edil/project.hvacproj";
 it.skipIf(!existsSync(file))(
   "i flessibili del progetto EDIL scelgono il percorso semplice e restano in piano",
   () => {
-    const project = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const project = parseProject(JSON.parse(readFileSync(file, "utf8")));
     const ducts = project.ducts ?? [];
     expect(ducts).toHaveLength(12);
     const hits: string[] = [];
@@ -56,7 +55,7 @@ const pairFile = "tmp/edil/project2.hvacproj";
 it.skipIf(!existsSync(pairFile))(
   "i due rami gemelli restano su corsie separate fino ai collari",
   () => {
-    const project = projectSchema.parse(
+    const project = parseProject(
       JSON.parse(readFileSync(pairFile, "utf8")),
     );
     const byPlenum = new Map<

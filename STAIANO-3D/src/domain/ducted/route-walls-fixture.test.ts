@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { projectSchema } from "@/schemas/project";
+import { parseProject } from "@/services/project/format";
 import { pointInPolygon } from "../geometry/primitives";
 import { footprintCorners } from "../geometry/footprint";
 import { ductRoute } from "./routes";
@@ -17,7 +17,7 @@ const file = "tmp/celentano-live.hvacproj";
 it.skipIf(!existsSync(file))(
   "i flessibili restano nella stanza scelta e nella propria metà del muro",
   () => {
-    const base = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const base = parseProject(JSON.parse(readFileSync(file, "utf8")));
     const project = structuredClone(base);
     project.plenums = project.plenums.map((plenum) =>
       plenum.attachmentId && plenum.roomId

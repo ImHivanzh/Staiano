@@ -24,6 +24,40 @@ it("elenca elementi aggiunti, tolti e modificati per elenco", () => {
   ]);
 });
 
+it("confronta anche scenari e commenti con etichette in italiano", () => {
+  const before = guidedProjectFixture();
+  const after = {
+    ...before,
+    scenarios: [{ id: "scen-a", label: "Scenario A" }],
+    comments: [
+      {
+        id: "c-1",
+        author: "Anna",
+        text: "Nota",
+        createdAt: "2026-12-09T10:00:00.000Z",
+        resolved: false,
+        anchorKind: "project" as const,
+        anchorId: null,
+      },
+    ],
+  };
+  const changes = compareProjects(before, after);
+  expect(changes).toContainEqual({
+    key: "scenarios",
+    label: "Scenari",
+    added: 1,
+    removed: 0,
+    changed: 0,
+  });
+  expect(changes).toContainEqual({
+    key: "comments",
+    label: "Commenti",
+    added: 1,
+    removed: 0,
+    changed: 0,
+  });
+});
+
 it("non segnala nulla se i progetti sono uguali", () => {
   const project = guidedProjectFixture();
   expect(compareProjects(project, structuredClone(project))).toEqual([]);

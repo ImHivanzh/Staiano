@@ -1,6 +1,7 @@
 import type { Project } from "@/schemas/project";
 import { projectSchema } from "@/schemas/project";
 import { validateProject } from "@/domain/validation";
+import { scenarioProject } from "@/domain/scenarios";
 import { radiatorProductAtVersion } from "@/domain/catalogs/radiators";
 import {
   resolveInstalledRadiatorFinish,
@@ -49,6 +50,13 @@ import {
 
 export const TECHNICAL_NOTE =
   "Dimensionamento convenzionale preliminare: Q = volume netto x coefficiente termico scelto nel progetto (W/m³). Non sostituisce un calcolo delle dispersioni dell'edificio o un progetto esecutivo. Il fabbisogno indicato deve essere verificato da un tecnico qualificato prima dell’esecuzione dell’impianto. Il coefficiente scelto non determina automaticamente clima, involucro, ricambi d'aria, apporti solari e condizioni di esercizio. Potenze e portate provengono dai cataloghi indicati; verificare condizioni nominali, installazione e disponibilità commerciale prima dell'ordine. I prezzi di listino Ecoclima, quando riportati, sono separati dal dimensionamento tecnico.";
+export const TECHNICAL_NOTE_BETA =
+  "Dimensionamento secondo metodo UNI 12831 semplificato (beta): dispersioni per trasmissione attraverso pareti esterne, tetto e pavimento con le trasmittanze scelte nel progetto, più ventilazione convenzionale; i divisori fra ambienti climatizzati non contribuiscono e verso un ambiente escluso si applica la trasmittanza interna dichiarata. Il metodo non considera ponti termici, apporti solari né apporti interni: è una stima per dimensionamento preliminare e non sostituisce un calcolo UNI 12831 completo o un progetto esecutivo. Il fabbisogno indicato deve essere verificato da un tecnico qualificato prima dell’esecuzione dell’impianto. Potenze e portate provengono dai cataloghi indicati; verificare condizioni nominali, installazione e disponibilità commerciale prima dell'ordine. I prezzi di listino Ecoclima, quando riportati, sono separati dal dimensionamento tecnico.";
+export function technicalNoteFor(project: Project): string {
+  return project.projectSettings.thermalMethod === "uni12831-beta"
+    ? TECHNICAL_NOTE_BETA
+    : TECHNICAL_NOTE;
+}
 type Source = z.infer<typeof sourceMetadataSchema>;
 const displayFormatter = new Intl.NumberFormat("it-IT", {
   maximumFractionDigits: 2,
@@ -83,7 +91,9 @@ export type MaterialRow = {
   pieceUnit?: string;
 };
 export function buildDossier(project: Project) {
-  const p = projectSchema.parse(project),
+  const parsed = projectSchema.parse(project);
+  // Scenario attivo: il dossier descrive solo gli impianti di quello scenario.
+  const p = scenarioProject(parsed, parsed.activeScenarioId ?? null),
     codes = deviceCodes(p);
   const roomIdsByCode = new Map<string, string[]>();
   const assignRooms = (id: string, roomIds: string[]) => {

@@ -20,6 +20,7 @@ import type { Point, Project, Selection } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
 import { addWall, moveWall } from "@/domain/project";
+import { scenarioProject } from "@/domain/scenarios";
 import {
   addPillarFromSegment,
   isCasing,
@@ -282,6 +283,15 @@ export function Editor2D({
     })),
   );
   const project = placement?.project ?? configuration?.project ?? savedProject;
+  // Solo rendering: gli elenchi in pianta seguono lo scenario attivo, mentre
+  // hit-test e commit continuano sul progetto completo.
+  const viewProject = useMemo(
+    () =>
+      project
+        ? scenarioProject(project, project.activeScenarioId ?? null)
+        : project,
+    [project],
+  );
   const editingFlexible = editFlexible && !readOnly && !presentation;
   const selectedDuct = project?.ducts?.find(
     (duct) => duct.kind === "flexible" && savedSelection[0]?.id === duct.id,
@@ -1470,7 +1480,7 @@ export function Editor2D({
         (terminalOwner && owner.id === terminalOwner.id && terminalPose
           ? { ...terminalOwner, ...terminalPose }
           : null) ?? { ...owner, position: add(owner.position, delta) };
-      for (const plenum of project.plenums) {
+      for (const plenum of viewProject?.plenums ?? []) {
         const attached =
           plenum.attachmentId === owner.id ||
           (plenum.attachmentId === undefined &&
@@ -1534,11 +1544,11 @@ export function Editor2D({
   // con gli EDSC-C, plenum della stessa misura). Restano sopra i plenum della
   // macchina, che il loro corpo non copre e che si scelgono dalla pianta.
   const attachedPlenumIds = new Set(
-    (project?.plenums ?? [])
+    (viewProject?.plenums ?? [])
       .filter(
         (plenum) =>
           !!plenum.attachmentId &&
-          !!project?.airTerminals.some((t) => t.id === plenum.attachmentId),
+          !!viewProject?.airTerminals.some((t) => t.id === plenum.attachmentId),
       )
       .map((plenum) => plenum.id),
   );
@@ -2284,9 +2294,9 @@ export function Editor2D({
             }}
           />
         )}
-        {project?.ducts
+        {viewProject?.ducts
           ?.filter((d) =>
-            project.plenums.some(
+            viewProject!.plenums.some(
               (pl) => pl.id === d.plenumId && pl.floorId === activeFloorId,
             ),
           )
@@ -2342,7 +2352,7 @@ export function Editor2D({
             )}
           </g>
         )}
-        {project?.radiators
+        {viewProject?.radiators
           .filter((d) => d.floorId === activeFloorId)
           .map((d) => {
             const pos = previewDevice(d);
@@ -2406,14 +2416,14 @@ export function Editor2D({
         {project?.pillars
           ?.filter((o) => o.floorId === activeFloorId)
           .map(plenumOutline)}
-        {project?.plenums
+        {viewProject?.plenums
           .filter(
             (plenum) =>
               plenum.floorId === activeFloorId &&
               attachedPlenumIds.has(plenum.id),
           )
           .map(plenumOutline)}
-        {project?.airTerminals
+        {viewProject?.airTerminals
           .filter((t) => t.floorId === activeFloorId)
           .map((t) => {
             const runPose = runPreview.find((item) => item.id === t.id);
@@ -2492,7 +2502,7 @@ export function Editor2D({
                   // Macchina cambiata: le bocchette non coprono più la sua portata.
                   if (!t.systemId) return null;
                   const balance = terminalAirflowBalance(
-                    project,
+                    project!,
                     t.systemId,
                     t.use,
                   );
@@ -2515,7 +2525,7 @@ export function Editor2D({
               </g>
             );
           })}
-        {project?.hvacSystems
+        {viewProject?.hvacSystems
           .filter((system) => !system.fanCoilId)
           .flatMap((system) => system.indoorUnits.map((d) => ({ d, system })))
           .filter(({ d }) => d.floorId === activeFloorId)
@@ -2612,7 +2622,7 @@ export function Editor2D({
                 )}
                 {system.type === "ducted" && (
                   <MachineAirflowText
-                    project={project}
+                    project={project!}
                     systemId={system.id}
                     rotation={d.rotation}
                     fontSize={airflowSize}
@@ -2638,7 +2648,7 @@ export function Editor2D({
               </g>
             );
           })}
-        {project?.fanCoils
+        {viewProject?.fanCoils
           ?.filter((u) => u.floorId === activeFloorId)
           .map((unit) => {
             const pos = previewDevice(unit),
@@ -2697,10 +2707,10 @@ export function Editor2D({
                   {codes.get(unit.id)}
                 </text>
                 {(() => {
-                  const airSystem = fanCoilAirSystem(project, unit.id);
+                  const airSystem = fanCoilAirSystem(project!, unit.id);
                   return airSystem ? (
                     <MachineAirflowText
-                      project={project}
+                      project={project!}
                       systemId={airSystem.id}
                       rotation={unit.rotation}
                       fontSize={Math.min(
@@ -2713,7 +2723,7 @@ export function Editor2D({
               </g>
             );
           })}
-        {project?.hydronicSystems
+        {viewProject?.hydronicSystems
           ?.filter((s) => s.outdoorUnit.floorId === activeFloorId)
           .map((system) => {
             const unit = system.outdoorUnit;
@@ -2724,7 +2734,7 @@ export function Editor2D({
                   <polyline
                     key={id}
                     className="percorso-pianta"
-                    points={hydronicPipeRoute(project, system, id)
+                    points={hydronicPipeRoute(project!, system, id)
                       .map((p) => `${p.x},${p.y}`)
                       .join(" ")}
                     fill="none"
@@ -2800,7 +2810,7 @@ export function Editor2D({
               </g>
             );
           })}
-        {project?.hvacSystems
+        {viewProject?.hvacSystems
           .filter((system) => system.outdoorUnit?.floorId === activeFloorId)
           .map((system) => {
             const unit = system.outdoorUnit!;
@@ -2808,7 +2818,7 @@ export function Editor2D({
             return (
               <g key={system.id}>
                 {system.indoorUnits.map((indoor) => {
-                  const route = refrigerantRoute(project, system, indoor.id);
+                  const route = refrigerantRoute(project!, system, indoor.id);
                   return route.length > 1 ? (
                     <polyline
                       key={indoor.id}
@@ -2893,7 +2903,7 @@ export function Editor2D({
               </g>
             );
           })}
-        {(project?.plenums ?? [])
+        {(viewProject?.plenums ?? [])
           .filter(
             (plenum) =>
               plenum.floorId === activeFloorId &&
@@ -3021,14 +3031,14 @@ export function Editor2D({
               />
             ))}
         {[
-          ...(project?.ductedDrafts ?? []),
-          ...(project?.equipmentDrafts ?? []).map((item) => ({
+          ...(viewProject?.ductedDrafts ?? []),
+          ...(viewProject?.equipmentDrafts ?? []).map((item) => ({
             ...item,
             kind: item.type,
             use: "supply" as const,
             installationId: null,
           })),
-          ...(project?.heatPumpDrafts ?? []).map((item) => ({
+          ...(viewProject?.heatPumpDrafts ?? []).map((item) => ({
             ...item,
             kind: "heatPump" as const,
             use: "supply" as const,
@@ -3140,7 +3150,7 @@ export function Editor2D({
             ?.filter(
               (duct) =>
                 duct.kind === "flexible" &&
-                project.plenums.some(
+                (viewProject?.plenums ?? project.plenums).some(
                   (plenum) =>
                     plenum.id === duct.plenumId &&
                     plenum.floorId === activeFloorId,

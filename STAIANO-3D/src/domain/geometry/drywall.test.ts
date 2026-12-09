@@ -8,7 +8,7 @@ import { roomWallSpan } from "./placement";
 import { area, distance } from "./primitives";
 import { duplicateSelection } from "./selection";
 import { recomputeProject } from "../project";
-import { projectSchema } from "@/schemas/project";
+import { projectSchema, CURRENT_SCHEMA_VERSION } from "@/schemas/project";
 import { parseProject } from "@/services/project/format";
 import { addRectangle, addWall, createProject } from "../project";
 import { drywallSideForRoom, drywallSides } from "./drywall-sides";
@@ -133,7 +133,7 @@ it("migrates a saved single-sided schema 9 lining without changing its room or o
     restored.walls.find((item) => item.id === wall.id)!,
     room.id,
   );
-  expect(restored.schemaVersion).toBe(12);
+  expect(restored.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
   expect(side).toEqual({ roomId: room.id, offsetM: -0.25 });
 });
 

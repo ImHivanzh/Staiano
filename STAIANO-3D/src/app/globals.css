@@ -373,6 +373,11 @@
   max-width: calc(100% - 12px);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='none' stroke='%23bbcfdf' stroke-width='1.6' d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
 }
+.nota-navigazione {
+  margin: 2px 12px 0;
+  font-size: 12px;
+  color: var(--nav-testo);
+}
 .aggiungi-piano {
   color: var(--nav-testo);
   background: transparent;

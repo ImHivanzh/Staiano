@@ -78,6 +78,7 @@ import { CeilingReference } from "./CeilingReference";
 import { ProductTools, type ProductTool } from "./ProductTools";
 import { FullscreenDialog } from "../FullscreenDialog";
 import { installationLabels } from "@/domain/installations";
+import { scenarioProject } from "@/domain/scenarios";
 import { sceneFrame, type SceneFrame } from "./scene-layout";
 import styles from "./Viewer3D.module.css";
 import type { Project, Selection } from "@/schemas/project";
@@ -433,9 +434,18 @@ export default function Viewer3D({
       window.removeEventListener("pointercancel", release);
     };
   }, []);
-  const sceneProject = preview
+  const sceneProjectRaw = preview
     ? syncAttachedPlenums(preview, p ?? undefined)
     : p;
+  // Solo rendering: con uno scenario attivo la scena mostra i suoi impianti;
+  // i commit continuano a ricevere il progetto completo dallo store.
+  const sceneProject = useMemo(
+    () =>
+      sceneProjectRaw
+        ? scenarioProject(sceneProjectRaw, sceneProjectRaw.activeScenarioId)
+        : sceneProjectRaw,
+    [sceneProjectRaw],
+  );
   const container = useRef<HTMLDivElement>(null);
   const selectedId = selection[0]?.id;
   const selectedWall = p?.walls.find((wall) => wall.id === selectedId);

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { projectSchema } from "@/schemas/project";
+import { parseProject } from "@/services/project/format";
 import { ductRoute } from "./routes";
 import { machinePlenum } from "./placement";
 import { pointInPolygon } from "../geometry/primitives";
@@ -15,7 +15,7 @@ const file = "tmp/edil/project.hvacproj";
 it.skipIf(!existsSync(file))(
   "i flessibili restano nelle stanze scelte anche se la bocchetta è fuori elenco",
   () => {
-    const base = projectSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    const base = parseProject(JSON.parse(readFileSync(file, "utf8")));
     const flexible = (base.ducts ?? []).filter(
       (duct) => duct.kind === "flexible" && duct.terminalId,
     );

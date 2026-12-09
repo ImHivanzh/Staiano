@@ -16,6 +16,13 @@ import {
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useProjectStore } from "@/stores/project-store";
 import { numberFromForm } from "@/utils/format";
+import {
+  assignInstallationScenario,
+  createScenario,
+  deleteScenario,
+  renameScenario,
+} from "@/domain/scenarios";
+import { installationLabels } from "@/domain/installations";
 import { LengthInput } from "./LengthInput";
 import styles from "./ProjectSettings.module.css";
 
@@ -96,6 +103,46 @@ export function ProjectSettings({
               externalWallThicknessM: numberFromForm(data.get("external")),
               internalWallThicknessM: numberFromForm(data.get("internal")),
               coefficientWm3: numberFromForm(data.get("coefficientWm3")),
+              thermalMethod:
+                data.get("thermalMethod") === "uni12831-beta"
+                  ? ("uni12831-beta" as const)
+                  : ("conventional" as const),
+              thermalBeta: {
+                uExternalWallWm2k: numberFromForm(data.get("tb_uExternalWallWm2k")),
+                uWindowWm2k: numberFromForm(data.get("tb_uWindowWm2k")),
+                uDoorWm2k: numberFromForm(data.get("tb_uDoorWm2k")),
+                uRoofWm2k: numberFromForm(data.get("tb_uRoofWm2k")),
+                uFloorWm2k: numberFromForm(data.get("tb_uFloorWm2k")),
+                uInternalExcludedWm2k: numberFromForm(
+                  data.get("tb_uInternalExcludedWm2k"),
+                ),
+                indoorTempC: numberFromForm(data.get("tb_indoorTempC")),
+                outdoorDesignTempC: numberFromForm(
+                  data.get("tb_outdoorDesignTempC"),
+                ),
+                airChangesPerHour: numberFromForm(
+                  data.get("tb_airChangesPerHour"),
+                ),
+              },
+              seasonalAssumptions: {
+                energyPriceEuroPerKwh: numberFromForm(
+                  data.get("sa_energyPriceEuroPerKwh"),
+                ),
+                heatingEquivalentHours: numberFromForm(
+                  data.get("sa_heatingEquivalentHours"),
+                ),
+                coolingEquivalentHours: numberFromForm(
+                  data.get("sa_coolingEquivalentHours"),
+                ),
+                heatingLoadFactor: numberFromForm(
+                  data.get("sa_heatingLoadFactor"),
+                ),
+                coolingLoadFactor: numberFromForm(
+                  data.get("sa_coolingLoadFactor"),
+                ),
+                fallbackCop: numberFromForm(data.get("sa_fallbackCop")),
+                fallbackEer: numberFromForm(data.get("sa_fallbackEer")),
+              },
             };
             if (
               submitter instanceof HTMLButtonElement &&
@@ -169,6 +216,133 @@ export function ProjectSettings({
               {/* Primo pulsante del modulo: Invio applica solo le impostazioni, mai i muri. */}
               <button className="bottone pieno">Applica impostazioni</button>
             </footer>
+          </section>
+          <section className="scheda-impostazioni">
+            <header>
+              <h3>
+                Metodo termico{" "}
+                {project.projectSettings.thermalMethod === "uni12831-beta" && (
+                  <strong>(beta)</strong>
+                )}
+              </h3>
+              <p className="nota">
+                Il metodo convenzionale (default) resta volume × coefficiente.
+                UNI 12831 semplificato è una stima di dimensionamento
+                preliminare: niente ponti termici, apporti solari o apporti
+                interni; i divisori fra ambienti climatizzati non
+                contribuiscono e sulle quote verso un ambiente escluso
+                (parete, tetto o pavimento) vale la U dei divisori verso
+                esclusi.
+              </p>
+            </header>
+            <label className="campo campo-spunta">
+              <input
+                type="radio"
+                name="thermalMethod"
+                value="conventional"
+                defaultChecked={
+                  project.projectSettings.thermalMethod === "conventional"
+                }
+              />
+              <span>Convenzionale (volume × coefficiente)</span>
+            </label>
+            <label className="campo campo-spunta">
+              <input
+                type="radio"
+                name="thermalMethod"
+                value="uni12831-beta"
+                defaultChecked={
+                  project.projectSettings.thermalMethod === "uni12831-beta"
+                }
+              />
+              <span>
+                UNI 12831 semplificato <strong>(beta)</strong>
+              </span>
+            </label>
+            <h4>Parametri beta</h4>
+            <div className="griglia-impostazioni">
+              {(
+                [
+                  ["uExternalWallWm2k", "U parete esterna (W/m²K)", 0, 10],
+                  ["uWindowWm2k", "U finestra (W/m²K)", 0, 10],
+                  ["uDoorWm2k", "U porta esterna (W/m²K)", 0, 10],
+                  ["uRoofWm2k", "U tetto (W/m²K)", 0, 10],
+                  ["uFloorWm2k", "U pavimento (W/m²K)", 0, 10],
+                  [
+                    "uInternalExcludedWm2k",
+                    "U divisorio verso escluso (W/m²K)",
+                    0,
+                    10,
+                  ],
+                  ["indoorTempC", "Temperatura interna (°C)", -10, 40],
+                  [
+                    "outdoorDesignTempC",
+                    "Temperatura esterna di progetto (°C)",
+                    -30,
+                    20,
+                  ],
+                  ["airChangesPerHour", "Ricambi aria (1/h)", 0, 10],
+                ] as const
+              ).map(([key, label, min, max]) => (
+                <label className="campo" key={key}>
+                  <span>{label}</span>
+                  <input
+                    name={`tb_${key}`}
+                    type="number"
+                    step="any"
+                    min={min}
+                    max={max}
+                    required
+                    defaultValue={project.projectSettings.thermalBeta[key]}
+                  />
+                </label>
+              ))}
+            </div>
+            <h4>Assunzioni consumi stagionali (stima)</h4>
+            <p className="nota">
+              Usate nella pagina Controlli per la stima preliminare dei
+              consumi: non è una certificazione energetica. Il carico estivo
+              è approssimato con il carico termico di progetto.
+            </p>
+            <div className="griglia-impostazioni">
+              {(
+                [
+                  ["energyPriceEuroPerKwh", "Prezzo energia (€/kWh)", 0, 100],
+                  [
+                    "heatingEquivalentHours",
+                    "Ore equivalenti riscaldamento (h)",
+                    0,
+                    8760,
+                  ],
+                  [
+                    "coolingEquivalentHours",
+                    "Ore equivalenti raffrescamento (h)",
+                    0,
+                    8760,
+                  ],
+                  ["heatingLoadFactor", "Fattore di carico riscaldamento", 0, 1],
+                  ["coolingLoadFactor", "Fattore di carico raffrescamento", 0, 1],
+                  // Schema: finite.positive().max(20) — 0 escluso, minimo pratico 0,01.
+                  ["fallbackCop", "COP di riserva", 0.01, 20],
+                  ["fallbackEer", "EER di riserva", 0.01, 20],
+                ] as const
+              ).map(([key, label, min, max]) => (
+                <label className="campo" key={key}>
+                  <span>{label}</span>
+                  <input
+                    name={`sa_${key}`}
+                    type="number"
+                    step="any"
+                    min={min}
+                    max={max}
+                    required
+                    defaultValue={
+                      project.projectSettings.seasonalAssumptions[key]
+                    }
+                  />
+                </label>
+              ))}
+            </div>
           </section>
           <section className="scheda-impostazioni">
             <header>
@@ -298,6 +472,144 @@ export function ProjectSettings({
               <button className="bottone">Salva codice</button>
             </footer>
             {codeError && <p role="alert">{codeError}</p>}
+          </form>
+        </section>
+        <section className="scheda-impostazioni">
+          <header>
+            <h3>Scenari</h3>
+            <p className="nota">
+              Alternative A/B nello stesso progetto: attivo in sola lettura
+              (planimetria, controlli e dossier mostrano solo i suoi
+              impianti), i commit lavorano sempre sul progetto completo. Gli
+              impianti senza scenario restano visibili in ogni scenario.
+            </p>
+          </header>
+          {project.scenarios.length === 0 ? (
+            <p className="nota">
+              Nessuno scenario. Creane uno per confrontare impianti
+              alternativi senza duplicare il progetto.
+            </p>
+          ) : (
+            <>
+              {project.scenarios.map((scenario) => (
+                <div className="gestione-piano" key={scenario.id}>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const label = String(
+                        new FormData(event.currentTarget).get("label"),
+                      ).trim();
+                      if (label)
+                        commit((p) => renameScenario(p, scenario.id, label));
+                    }}
+                  >
+                    <label className="campo">
+                      <span>Nome scenario</span>
+                      <input
+                        name="label"
+                        aria-label={`Nome scenario ${scenario.label}`}
+                        defaultValue={scenario.label}
+                        maxLength={100}
+                      />
+                    </label>
+                    <button className="bottone piccolo">Rinomina</button>
+                  </form>
+                  <button
+                    type="button"
+                    className="bottone piccolo"
+                    aria-pressed={project.activeScenarioId === scenario.id}
+                    onClick={() =>
+                      commit((p) => ({
+                        ...p,
+                        activeScenarioId:
+                          p.activeScenarioId === scenario.id
+                            ? null
+                            : scenario.id,
+                      }))
+                    }
+                  >
+                    {project.activeScenarioId === scenario.id
+                      ? "Disattiva"
+                      : "Attiva"}
+                  </button>
+                  <button
+                    type="button"
+                    className="bottone piccolo"
+                    aria-label={`Elimina scenario ${scenario.label}`}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          `Eliminare lo scenario "${scenario.label}"? Gli impianti associati tornano senza scenario e restano nel progetto.`,
+                        )
+                      )
+                        return;
+                      commit((p) => deleteScenario(p, scenario.id));
+                    }}
+                  >
+                    Elimina
+                  </button>
+                </div>
+              ))}
+              {project.installations.length > 0 && (
+                <div>
+                  <h4>Impianto → scenario</h4>
+                  {project.installations.map((installation) => (
+                    <label className="campo" key={installation.id}>
+                      <span>
+                        {installation.name} (
+                        {installationLabels[installation.type]})
+                      </span>
+                      <select
+                        aria-label={`Scenario di ${installation.name}`}
+                        value={installation.scenarioId ?? ""}
+                        onChange={(event) =>
+                          commit((p) =>
+                            assignInstallationScenario(
+                              p,
+                              installation.id,
+                              event.target.value || null,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="">Nessuno (sempre visibile)</option>
+                        {project.scenarios.map((scenario) => (
+                          <option key={scenario.id} value={scenario.id}>
+                            {scenario.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const label = String(
+                new FormData(form).get("label"),
+              ).trim();
+              if (!label) return;
+              commit((p) => createScenario(p, label));
+              form.reset();
+            }}
+          >
+            <label className="campo">
+              <span>Nuovo scenario</span>
+              <input
+                name="label"
+                aria-label="Nome del nuovo scenario"
+                placeholder="es. Scenario B — radiatori"
+                maxLength={100}
+                required
+              />
+            </label>
+            <button className="bottone piccolo">
+              <Plus aria-hidden="true" /> Aggiungi scenario
+            </button>
           </form>
         </section>
         <section className="scheda-impostazioni">

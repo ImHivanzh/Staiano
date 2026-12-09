@@ -1,9 +1,12 @@
 import {
   projectSchema,
   CURRENT_SCHEMA_VERSION,
+  DEFAULT_SEASONAL_ASSUMPTIONS,
+  DEFAULT_THERMAL_BETA,
   type Project,
 } from "@/schemas/project";
 import { projectCodeFromId } from "@/domain/project-code";
+import { normalizeCommentAnchors } from "@/domain/comments";
 
 // Retained original plan + raster preview can exceed the original 32 MB upload.
 export const MAX_PROJECT_BYTES = 128 * 1024 * 1024;
@@ -12,6 +15,8 @@ const TOP_LEVEL_ARRAY_CAPS = {
   floors: 30,
   walls: 5000,
   rooms: 1000,
+  scenarios: 20,
+  comments: 500,
   installations: 2000,
   openings: 2000,
   hvacSystems: 1000,
@@ -177,6 +182,25 @@ export function migrateProject(data: unknown): unknown {
       },
     });
   }
+  if (version === 12) {
+    // v13 aggiunge scenari, metodo termico beta e assunzioni stagionali:
+    // solo valori di default, il comportamento convenzionale resta identico.
+    const old = data as Record<string, unknown>;
+    const settings = (old.projectSettings ?? {}) as Record<string, unknown>;
+    return migrateProject({
+      ...old,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      scenarios: Array.isArray(old.scenarios) ? old.scenarios : [],
+      activeScenarioId: old.activeScenarioId ?? null,
+      projectSettings: {
+        ...settings,
+        thermalMethod: settings.thermalMethod ?? "conventional",
+        thermalBeta: settings.thermalBeta ?? { ...DEFAULT_THERMAL_BETA },
+        seasonalAssumptions:
+          settings.seasonalAssumptions ?? { ...DEFAULT_SEASONAL_ASSUMPTIONS },
+      },
+    });
+  }
   if (version !== CURRENT_SCHEMA_VERSION)
     throw new Error("Migration mancante per questa versione progetto.");
   const old = data as Record<string, unknown>;
@@ -211,7 +235,8 @@ export function parseProject(data: unknown): Project {
     throw new Error(
       `Progetto non valido: ${parsed.error.issues[0]?.message ?? "schema errato"}.`,
     );
-  return parsed.data;
+  // Idempotente e mai bloccante: le ancore orfane tornano al progetto.
+  return normalizeCommentAnchors(parsed.data);
 }
 export function decodeProject(text: string): Project {
   if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)

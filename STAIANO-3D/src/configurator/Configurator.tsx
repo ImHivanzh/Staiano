@@ -4,6 +4,7 @@ import { UpdateControl } from "./UpdateControl";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
 import { useExportGate } from "./ExportChecks";
+import { SeasonalEstimates } from "./SeasonalEstimates";
 import { terminalPlenum } from "@/domain/ducted/attached-plenums";
 import { CustomerViewButton } from "./CustomerViewButton";
 import dynamic from "next/dynamic";
@@ -77,6 +78,7 @@ import {
   normalizeProjectCode,
   uniqueProjectCode,
 } from "@/domain/project";
+import { scenarioProject } from "@/domain/scenarios";
 import {
   projectProgress,
   resolveCheckTarget,
@@ -133,6 +135,8 @@ import { withExportChecks } from "@/domain/project-commands";
 import { hasVisibleModal } from "@/configurator/visible-modal";
 import { LengthInput } from "./LengthInput";
 import { ProjectSharing } from "./ProjectSharing";
+import { ProjectComments } from "./ProjectComments";
+import { ProposalDialog } from "./ProposalDialog";
 
 const CatalogAdmin = dynamic(() =>
   import("./systems/CatalogAdmin").then((module) => module.CatalogAdmin),
@@ -1262,8 +1266,16 @@ export function Configurator() {
     revealedCheck.current = check;
     setPage("editor");
   }
+  // Vista scenario attivo: stesse stanze, systemType dei soli impianti visibili.
+  const scenarioView = useMemo(
+    () => (p ? scenarioProject(p, p.activeScenarioId) : null),
+    [p],
+  );
   const floor = p?.floors.find((f) => f.id === s.activeFloorId),
-    rooms = p?.rooms.filter((r) => r.floorId === s.activeFloorId) ?? [];
+    rooms =
+      (scenarioView?.rooms ?? []).filter(
+        (r) => r.floorId === s.activeFloorId,
+      ) ?? [];
   /** Muri del piano attivo scelti per la falsa trave continua. */
   const chainWallIds = p
     ? s.selection
@@ -1569,6 +1581,55 @@ export function Configurator() {
                 </option>
               ))}
             </select>
+            {p.scenarios.length > 0 && (
+              <>
+                <select
+                  aria-label="Scenario attivo"
+                  value={p.activeScenarioId ?? ""}
+                  onChange={(e) =>
+                    s.commit((current) => ({
+                      ...current,
+                      activeScenarioId: e.target.value || null,
+                    }))
+                  }
+                >
+                  <option value="">Tutti (completo)</option>
+                  {p.scenarios.map((scenario) => (
+                    <option key={scenario.id} value={scenario.id}>
+                      {scenario.label}
+                      {scenario.approval?.status === "approved"
+                        ? " ✓ approvata"
+                        : scenario.approval?.status === "proposed"
+                          ? " · proposta"
+                          : scenario.approval?.status === "rejected"
+                            ? " · rifiutata"
+                            : ""}
+                    </option>
+                  ))}
+                </select>
+                {(() => {
+                  const active = p.scenarios.find(
+                    (scenario) => scenario.id === p.activeScenarioId,
+                  );
+                  return active?.approval ? (
+                    <span className="nota-navigazione">
+                      {active.label}:{" "}
+                      {active.approval.status === "approved"
+                        ? "✓ approvata"
+                        : active.approval.status === "proposed"
+                          ? "proposta"
+                          : active.approval.status === "rejected"
+                            ? "rifiutata"
+                            : "bozza"}
+                      {active.approval.by
+                        ? ` da ${active.approval.by}`
+                        : ""}
+                    </span>
+                  ) : null;
+                })()}
+              </>
+            )}
+            <ProposalDialog project={p} />
             <button
               className="aggiungi-piano"
               onClick={() => {
@@ -1689,6 +1750,15 @@ export function Configurator() {
                 key={p.id}
                 project={p}
                 username={identity.username}
+              />
+            )}
+            {p && identity && (
+              <ProjectComments
+                project={p}
+                author={userName || identity.username}
+                username={identity.username}
+                isAdmin={identity.role === "admin"}
+                selection={s.selection}
               />
             )}
             {p && page === "editor" && (
@@ -2531,6 +2601,7 @@ export function Configurator() {
               {visibleChecks.length} di {checks.length} controlli. I controlli
               generali restano visibili nei filtri per piano e ambiente.
             </p>
+            {p && <SeasonalEstimates project={p} />}
             <div className="elenco lista-controlli">
               {!visibleChecks.length && (
                 <p className="vuoto">
@@ -3091,6 +3162,19 @@ export function Configurator() {
                   )}
                 </strong>{" "}
                 kW
+                {p.activeScenarioId && (
+                  <span>
+                    {" "}
+                    · Scenario:{" "}
+                    <strong>
+                      {
+                        p.scenarios.find(
+                          (scenario) => scenario.id === p.activeScenarioId,
+                        )?.label
+                      }
+                    </strong>
+                  </span>
+                )}
                 {p.rooms.some((r) => r.geometryStatus === "unresolved") && (
                   <span className="nota">
                     {" "}
