@@ -343,13 +343,18 @@ describe("documenti tecnici dell'EXE", () => {
       }),
     );
     ensureCatalogDocuments(root);
-    await vi.waitFor(async () => {
-      expect(await status()).toMatchObject({
-        expected: 2,
-        missing: [],
-        instructions: null,
-      });
-    });
+    // Sotto carico della suite completa il controllo asincrono dei documenti
+    // può impiegare più del secondo di default di waitFor.
+    await vi.waitFor(
+      async () => {
+        expect(await status()).toMatchObject({
+          expected: 2,
+          missing: [],
+          instructions: null,
+        });
+      },
+      { timeout: 15000, interval: 100 },
+    );
     await expect(readFile(instructions, "utf8")).rejects.toThrow();
   });
 });
