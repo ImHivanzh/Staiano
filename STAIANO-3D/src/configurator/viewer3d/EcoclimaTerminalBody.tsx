@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
 import { grilleHinge } from "./EcoclimaGrille";
@@ -71,15 +71,28 @@ export default function EcoclimaTerminalBody({
   useEffect(() => {
     hingeRef.current = hinge;
   }, [hinge]);
-  useFrame((_, delta) => {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [open, hinge, invalidate]);
+  const appliedHinge = useRef<THREE.Object3D | null>(null);
+  // frameloop "demand": invalidate() a ogni passo, altrimenti il Canvas non rigenera il frame e l'anta avanza a scatti.
+  useFrame(({ invalidate }, delta) => {
     if (!hingeRef.current) return;
-    progress.current = THREE.MathUtils.damp(
-      progress.current,
-      open ? 1 : 0,
-      3,
-      delta,
-    );
-    hingeRef.current.rotation.x = -progress.current * 1.15;
+    const target = open ? 1 : 0;
+    const current = hingeRef.current;
+    if (Math.abs(progress.current - target) > 0.001) {
+      progress.current = THREE.MathUtils.damp(progress.current, target, 3, delta);
+      if (Math.abs(progress.current - target) <= 0.001) progress.current = target;
+      current.rotation.x = -progress.current * 1.15;
+      appliedHinge.current = current;
+      invalidate();
+    } else if (appliedHinge.current !== current) {
+      progress.current = target;
+      current.rotation.x = -progress.current * 1.15;
+      appliedHinge.current = current;
+      invalidate();
+    }
   });
   const sx = width / size.x,
     sy = height / size.y;

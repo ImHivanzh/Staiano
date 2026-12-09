@@ -480,27 +480,35 @@ function crossesBody(
   for (const body of volumes) {
     if (!bounds.intersectsBox(body.bounds)) continue;
     // Bocchetta o plenum servito dall'interno del vano: i pannelli si possono
-    // attraversare solo per raggiungerlo, come nel controllo collisioni.
-    if (
+    // attraversare solo nella zona del collare, come nel controllo collisioni.
+    // A metà tratta il pannello è un ostacolo come gli altri: saltarlo del
+    // tutto faceva mordere la curva allo spigolo del pannello (falso pulito).
+    const recessedAtStart =
       "recessedIds" in body &&
-      body.recessedIds?.some(
-        (id) => startIds.includes(id) || endIds.includes(id),
-      )
-    )
-      continue;
+      body.recessedIds?.some((id) => startIds.includes(id));
+    const recessedAtEnd =
+      "recessedIds" in body &&
+      body.recessedIds?.some((id) => endIds.includes(id));
     for (let i = 1; i < samples.length; i++) {
       let lo = lengths[i - 1],
         hi = lengths[i];
       if (
         startIds.includes(body.deviceId) ||
+        recessedAtStart ||
         body.deviceId.startsWith("ceiling:")
       )
         lo = Math.max(lo, radius + HOSE_COLLAR_CONTACT_M);
       if (
         endIds.includes(body.deviceId) ||
+        recessedAtEnd ||
         body.deviceId.startsWith("ceiling:")
       )
-        hi = Math.min(hi, total - radius - 0.065);
+        hi = Math.min(
+          hi,
+          total -
+            radius -
+            (recessedAtEnd ? HOSE_COLLAR_CONTACT_M : 0.065),
+        );
       if (hi <= lo) continue;
       const span = lengths[i] - lengths[i - 1];
       const a = samples[i - 1]

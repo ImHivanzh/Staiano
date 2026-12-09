@@ -433,16 +433,19 @@ export function findDuctCollisions(
     for (const body of volumes) {
       if (body.floorId !== path.floorId || !bounds.intersectsBox(body.bounds))
         continue;
-      // Il flessibile di una bocchetta o di un plenum incassato attraversa la trave.
-      if (
+      // Il flessibile di una bocchetta o di un plenum incassato attraversa la
+      // trave solo nella zona del collare: a metà tratta il pannello è un
+      // ostacolo come gli altri (la curva non deve morderne lo spigolo).
+      const recessedAtStart =
         "recessedIds" in body &&
-        body.recessedIds?.some((id) => startIds.has(id) || endIds.has(id))
-      )
-        continue;
+        body.recessedIds?.some((id) => startIds.has(id));
+      const recessedAtEnd =
+        "recessedIds" in body &&
+        body.recessedIds?.some((id) => endIds.has(id));
       // Non dipendono dal segmento: si calcolano una volta per corpo.
       const onCeiling = body.deviceId.startsWith("ceiling:"),
-        atStart = onCeiling || startIds.has(body.deviceId),
-        atEnd = onCeiling || endIds.has(body.deviceId),
+        atStart = onCeiling || startIds.has(body.deviceId) || recessedAtStart,
+        atEnd = onCeiling || endIds.has(body.deviceId) || recessedAtEnd,
         soften = endIds.has(body.deviceId);
       for (let i = 1; i < points.length; i++) {
         let lo = lengths[i - 1],
@@ -556,6 +559,13 @@ export function findDuctCollisions(
       ? casingAt(project, plenum.floorId, plenum.position, plenum.elevationM)
       : undefined;
     const inCasing = !!casing;
+    // Solo il pannello colpito (niente controsoffitto): la stanza è quella del
+    // terminale servito dal cavedio, così l'avviso dice di quanto allargare
+    // il finto pilastro invece del generico «sposta il percorso».
+    const casingRoom =
+      room ??
+      project.rooms.find((r) => r.id === terminal?.roomId) ??
+      project.rooms.find((r) => r.id === plenum?.roomId);
     // Il deficit in millimetri: con due decimali «2.82 m, serve 2.82 m» sembra
     // un falso positivo e nasconde i pochi millimetri da recuperare.
     const deficit = Math.max(1, Math.round(-clearance * 1000));
@@ -568,11 +578,15 @@ export function findDuctCollisions(
                 ? "Scegli un tubo più piccolo o sposta il plenum."
                 : "Alza il plenum o scegli un tubo più piccolo."
           }`
-        : path && casing && room && room.ceilingHeightM !== null
+        : path &&
+            casing &&
+            casingRoom &&
+            casingRoom.ceilingHeightM !== null &&
+            casingRoom.ceilingHeightM !== undefined
           ? (casingCeilingHint(
               project,
               casing,
-              room,
+              casingRoom,
               path.radiusM,
               value.point,
               deviceCodesFor(project).get(casing.id) ?? "",

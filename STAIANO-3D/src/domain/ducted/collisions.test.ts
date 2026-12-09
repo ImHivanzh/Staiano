@@ -18,7 +18,7 @@ import {
   addGuidedTerminal,
   guidedProjectFixture,
 } from "../../../tests/guided-fixture";
-import { createDuctFromEndpoints, ductRoute } from "./routes";
+import { createDuctFromEndpoints, ductPathHits, ductRoute } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { ceilingSurfaces, segmentHitsCeilingSurface } from "./ceiling-surfaces";
 import { Vector3 } from "three";
@@ -26,7 +26,8 @@ import { placeSupplyPlenum } from "./placement";
 import { drywallGeometry } from "../geometry/drywall";
 import { ceilingBandPolygon, roofHeightAt } from "../geometry/ceilings";
 import { roomWallSpan } from "../geometry/placement";
-import { bodies } from "./duct-bodies";
+import { bodies, segmentBodyDistance } from "./duct-bodies";
+import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
 
 function fixture() {
   const p = createProject();
@@ -774,6 +775,79 @@ it("automatically chooses a clear bend around an obstacle without moving collars
     ).values(),
   ];
   expect(autoCollisions.length).toBe(0);
+});
+
+it("aggira il pannello del finto pilastro che serve la bocchetta invece di morderne lo spigolo a metà tratta", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 1.5, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const terminal = p.airTerminals[0];
+  p.plenums = p.plenums.map((pl) => {
+    const gap = (terminal.heightMm + pl.depthMm) / 2000;
+    return {
+      ...pl,
+      status: "manual" as const,
+      position: {
+        x: terminal.position.x + Math.sin(terminal.rotation) * gap,
+        y: terminal.position.y - Math.cos(terminal.rotation) * gap,
+      },
+      elevationM: p.rooms[0].heightM - pl.heightMm / 2000,
+    };
+  });
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const duct = p.ducts!.find((d) => d.terminalId)!;
+  // Senza finto pilastro il percorso passa radente allo spigolo sud-ovest dove
+  // il pannello poi sta: è il morso che la generazione deve rifiutare.
+  const baseRoute = ductRoute(p, duct);
+  const withCasing: Project = {
+    ...p,
+    pillars: [
+      {
+        id: "casing",
+        floorId: p.floors[0].id,
+        kind: "drywall",
+        position: { ...terminal.position },
+        rotation: terminal.rotation,
+        widthMm: 1200,
+        depthMm: 500,
+        heightMm: 2700,
+        locked: false,
+      },
+    ],
+  };
+  expect(ductPathHits(withCasing, duct, baseRoute)).toBe(true);
+  // Clearance fuori dalla zona del collare (stessa tolleranza del controllo
+  // collisioni: raggio esterno + 0,25 m dalla bocca).
+  const radius = flexibleDuctOuterRadiusM(duct.diameterMm!);
+  const panels = bodies(
+    withCasing,
+    new Set([withCasing.floors[0].id]),
+    new Map(),
+  ).filter((body) => body.deviceId === "casing");
+  const trimmedClearance = (route: ReturnType<typeof ductRoute>) => {
+    const rounded = flexibleDuctCurve(route, duct.diameterMm!)!;
+    const samples = rounded.curve.getSpacedPoints(
+      Math.ceil(rounded.curve.getLength() / 0.01),
+    );
+    const total = rounded.curve.getLength();
+    let arc = 0,
+      best = Infinity;
+    for (let i = 1; i < samples.length; i++) {
+      arc += samples[i].distanceTo(samples[i - 1]);
+      if (arc > total - radius - 0.25) break;
+      for (const body of panels)
+        best = Math.min(
+          best,
+          Math.sqrt(segmentBodyDistance(samples[i - 1], samples[i], body)),
+        );
+    }
+    return best - radius;
+  };
+  const generated = ductRoute(withCasing, duct);
+  expect(generated.length).toBeGreaterThan(1);
+  expect(trimmedClearance(generated)).toBeGreaterThanOrEqual(0);
+  expect(ductPathHits(withCasing, duct)).toBe(false);
 });
 
 it("uses finite concave ceiling faces and detects crossing in either direction", () => {

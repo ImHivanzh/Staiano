@@ -114,12 +114,33 @@ function repairPass(
   return current;
 }
 
-/** Canali ancora in collisione che la riparazione può toccare. */
+/**
+ * Severità delle collisioni rimaste sui canali riparabili: non il numero dei
+ * canali, ma i corpi toccati. Un percorso che morde solo lo spigolo di un
+ * pannello è meglio di uno che attraversa pannello e controsoffitto, anche se
+ * entrambi contano «un canale in collisione» (il confronto stretto/largo qui
+ * sotto deciderebbe altrimenti per il percorso vecchio).
+ */
 function repairableCollisions(project: Project) {
-  return collidingDuctIds(project).filter((id) => {
-    const duct = (project.ducts ?? []).find((item) => item.id === id);
-    return !!duct && !duct.locked && duct.decisionOrigin !== "manual";
-  }).length;
+  const paths = ductScenePaths(project);
+  const byId = new Map(paths.map((path) => [path.id, path] as const));
+  let total = 0;
+  for (const [key, collision] of findDuctCollisions(project, paths)) {
+    const duct = byId.get(key)?.duct;
+    if (
+      !duct ||
+      duct.kind !== "flexible" ||
+      duct.locked ||
+      duct.decisionOrigin === "manual"
+    )
+      continue;
+    if (
+      collision.withIds.some((id) => id !== key && byId.has(id)) ||
+      servesCasing(project, duct)
+    )
+      total += collision.withIds.length;
+  }
+  return total;
 }
 
 export function repairCollidingRoutes(
