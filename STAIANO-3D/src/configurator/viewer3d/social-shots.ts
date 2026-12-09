@@ -75,8 +75,8 @@ export function socialView(
   };
 }
 
-/** Camera della scena 3D (fov verticale 38°) nella colonna 9:16 del video. */
-const HALF_TAN_V = Math.tan((38 / 2) * (Math.PI / 180));
+/** Camera della scena 3D (fov verticale 90°) nella colonna 9:16 del video. */
+const HALF_TAN_V = Math.tan((90 / 2) * (Math.PI / 180));
 const HALF_TAN_H = HALF_TAN_V * (9 / 16);
 
 /**

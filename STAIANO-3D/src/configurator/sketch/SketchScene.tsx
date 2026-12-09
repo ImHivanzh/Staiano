@@ -251,7 +251,7 @@ function SketchController() {
       const horizontalHit = pick && pick.face.kind !== "side" && !s.pts.length;
       const raw: P3 = horizontalHit ? pick.point : (onPlane ?? pick?.point ?? { x: 0, y: 0, z });
       const distance = camera.position.distanceTo(new THREE.Vector3(raw.x, raw.z, raw.y));
-      const fov = ((camera as THREE.PerspectiveCamera).fov ?? 38) * (Math.PI / 180);
+      const fov = ((camera as THREE.PerspectiveCamera).fov ?? 90) * (Math.PI / 180);
       const tolerance = (12 * 2 * distance * Math.tan(fov / 2)) / rect.height;
       const usesInference = ["line", "rect", "circle", "move", "rotate", "tape"].includes(s.tool);
       const inference = usesInference

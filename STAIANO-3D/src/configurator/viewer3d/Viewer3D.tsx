@@ -219,7 +219,7 @@ function PoseProbe({ onPose }: { onPose: (pose: PhotoPose | null) => void }) {
     onPose({
       position: [camera.position.x, camera.position.y, camera.position.z],
       target: target ? [target.x, target.y, target.z] : [0, 0, 0],
-      fov: camera instanceof THREE.PerspectiveCamera ? camera.fov : 38,
+      fov: camera instanceof THREE.PerspectiveCamera ? camera.fov : 90,
     });
   });
   return null;
@@ -817,7 +817,7 @@ export default function Viewer3D({
                   rotation: unit.rotation,
                   eye: splitCenterElevationM(room, unit, p) + 0.1,
                   height: splitCenterElevationM(room, unit, p),
-                  close: { ahead: 0.9, radius: 4.2, polar: 1.2 },
+                  close: { ahead: 0.9, radius: 1.45, polar: 1.2 },
                 },
               ]
             : [];
@@ -842,8 +842,8 @@ export default function Viewer3D({
               eye: ceiling ? elevation - 0.5 : elevation,
               height: elevation,
               close: ceiling
-                ? { ahead: 0.8, radius: 3.6, polar: 1.5 }
-                : { ahead: 0.6, radius: 3.4, polar: 1.45 },
+                ? { ahead: 0.8, radius: 1.25, polar: 1.5 }
+                : { ahead: 0.6, radius: 1.2, polar: 1.45 },
               ceiling,
             },
           ];
@@ -857,7 +857,7 @@ export default function Viewer3D({
             rotation: item.rotation,
             eye: 0.7,
             height: 0.7,
-            close: { ahead: 0.5, radius: 3.2, polar: 1.3 },
+            close: { ahead: 0.5, radius: 1.1, polar: 1.3 },
             underWindow: underWindow(item),
           }))
         : []),
@@ -2165,7 +2165,7 @@ export default function Viewer3D({
                   toneMappingExposure: 1.05,
                 }}
                 camera={{
-                  fov: 38,
+                  fov: 90,
                   near: 0.02,
                   far: Math.max(
                     2000,
