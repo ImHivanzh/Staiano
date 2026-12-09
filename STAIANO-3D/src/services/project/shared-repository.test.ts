@@ -72,6 +72,23 @@ it("distinguishes an unavailable shared list from an empty one and keeps local p
   expect((await repository.list()).map((item) => item.id)).toEqual([local.id]);
   expect(repository.listError).toBeNull();
 });
+it("listHeaders fonde locali (DB header) e condivisi (sommari) e offline tiene i locali", async () => {
+  const { project } = server();
+  const repository = new SharedProjectRepository(
+    `sharing-header-${crypto.randomUUID()}`,
+  );
+  const local = createProject("Locale");
+  await repository.save(local);
+  const online = await repository.listHeaders();
+  expect(online.map((h) => h.id)).toContain(project.id);
+  expect(online.map((h) => h.id)).toContain(local.id);
+  expect(repository.listError).toBeNull();
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  const offline = await repository.listHeaders();
+  expect(offline.map((h) => h.id)).toEqual([local.id]);
+  expect(offline[0]).toMatchObject({ name: "Locale", code: local.code });
+  expect(repository.listError).toContain("Archivio condiviso non disponibile");
+});
 function server() {
   const project = createProject("Shared");
   const item: SharedRecord = {
@@ -150,6 +167,33 @@ it("refreshing the audit never advances the expected revision of unsaved local e
   expect(repository.details(project.id)?.revision).toBe(1);
   await expect(repository.save(project)).rejects.toThrow("Versione cambiata");
 });
+it("refresh con revisione cambiata adotta progetto e previous del server, ma non avanza la revisione attesa", async () => {
+  const { project, item } = server();
+  const repository = new SharedProjectRepository(
+    `sharing-refresh-${crypto.randomUUID()}`,
+  );
+  await repository.get(project.id);
+  // A parità di revisione: comportamento attuale (progetto locale tenuto).
+  item.previous = { ...project, name: "Prima" };
+  await repository.refresh(project.id);
+  expect(repository.details(project.id)?.project.name).toBe("Shared");
+  expect(repository.details(project.id)?.previous?.name).toBe("Prima");
+  // Revisione avanzata sul server con nuovo progetto e nuovo previous.
+  item.project = { ...item.project, name: "Salvato da un altro" };
+  item.previous = { ...project, name: "Appena sostituito" };
+  item.revision = 2;
+  await repository.refresh(project.id);
+  expect(repository.details(project.id)?.project.name).toBe(
+    "Salvato da un altro",
+  );
+  expect(repository.details(project.id)?.previous?.name).toBe(
+    "Appena sostituito",
+  );
+  // La revisione attesa resta quella locale: il save fallisce chiuso.
+  expect(repository.details(project.id)?.revision).toBe(1);
+  await expect(repository.save(project)).rejects.toThrow("Versione cambiata");
+});
+
 it("resume riprende la modifica dopo un errore temporaneo solo se la revisione non è cambiata", async () => {
   const { project, item } = server();
   const repository = new SharedProjectRepository(

@@ -171,7 +171,8 @@ export async function exportSketchup(input: unknown) {
     const result = await stat(output);
     if (result.size < 100 || result.size > MAX_SKETCHUP_BYTES)
       throw Error("File SKP non valido o troppo grande.");
-    return new Uint8Array(await readFile(output));
+    // readFile restituisce già Buffer (Uint8Array): niente ricopia.
+    return readFile(output);
   } finally {
     if (work && path.dirname(path.resolve(work)) === root)
       await rm(work, { recursive: true, force: true }).catch(() => {});

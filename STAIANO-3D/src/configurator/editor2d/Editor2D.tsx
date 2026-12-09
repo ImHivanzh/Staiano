@@ -54,6 +54,7 @@ import { ArrowsOut, ArrowsClockwise, Minus, Plus } from "@phosphor-icons/react";
 import {
   wallRun,
   wallRunMeasuredLength,
+  wallRunMeasuredLengthFromRun,
   type WallRun,
 } from "@/domain/geometry/wall-runs";
 import { snapTerminalPose } from "@/domain/geometry/terminal-snap";
@@ -103,6 +104,21 @@ function airflowFontSize(u: number, widthMm: number, depthMm: number) {
   return Math.min(u * 11, widthMm / 14000, depthMm / 5200);
 }
 type DuctLine = { valid: boolean; points: Point[] };
+/**
+ * OPT-RT-9 (subset): stringa `points` SVG memoizzata per identità dell'array.
+ * Vale per gli array stabili fra render (polygon delle stanze del progetto,
+ * punti delle ductLines memoizzate); per gli array ricreati a ogni render è
+ * solo una miss in più, senza cambio di output.
+ */
+const polygonPointsCache = new WeakMap<object, string>();
+function polygonPoints(points: readonly Point[]): string {
+  let hit = polygonPointsCache.get(points);
+  if (hit === undefined) {
+    hit = points.map((p) => `${p.x},${p.y}`).join(" ");
+    polygonPointsCache.set(points, hit);
+  }
+  return hit;
+}
 /** Polilinea di pianta di ogni canale: curve e campionamento una volta per progetto. */
 function ductPolylines(project: Project): Map<string, DuctLine> {
   return new Map(
@@ -617,22 +633,60 @@ export function Editor2D({
     // Lo spessore massimo della fila serve alla quota; si calcola una volta
     // per fila, non per ogni muro a ogni render.
     const runThickness = new Map<string, number>();
+    // OPT-RT-5: run calcolata una volta per gruppo collineare e riusata per i
+    // muri membri (canonica alla prima calcolata; per-muro si riorienta solo
+    // se il segmento è disegnato al contrario, come farebbe wallRun(wall)).
+    // Il valore misurato deriva dalla run già calcolata, una volta per gruppo.
+    const runByWallId = new Map<string, WallRun>();
+    const runValues = new Map<string, number>();
     for (const wall of project.walls)
       if (wall.floorId === activeFloorId) {
-        const run = wall.curveId ? null : wallRun(project, wall.id);
-        const key = run?.walls[0].id;
+        let run: WallRun | null = null;
+        let canonical: WallRun | null = null;
+        if (!wall.curveId) {
+          canonical = runByWallId.get(wall.id) ?? null;
+          if (canonical) {
+            const dot =
+              (wall.end.x - wall.start.x) *
+                (canonical.end.x - canonical.start.x) +
+              (wall.end.y - wall.start.y) *
+                (canonical.end.y - canonical.start.y);
+            run =
+              dot >= 0
+                ? canonical
+                : {
+                    walls: canonical.walls.toReversed(),
+                    start: canonical.end,
+                    end: canonical.start,
+                    floorId: canonical.floorId,
+                  };
+          } else {
+            run = wallRun(project, wall.id);
+            canonical = run;
+            if (run)
+              for (const member of run.walls)
+                if (!runByWallId.has(member.id))
+                  runByWallId.set(member.id, run);
+          }
+        }
+        const key = canonical?.walls[0].id;
         let thickness = wall.thickness;
-        if (run && key) {
+        if (canonical && key) {
           thickness =
             runThickness.get(key) ??
-            Math.max(...run.walls.map((item) => item.thickness));
+            Math.max(...canonical.walls.map((item) => item.thickness));
           runThickness.set(key, thickness);
         }
-        map.set(wall.id, {
-          run,
-          value: wallRunMeasuredLength(project, wall.id, "internal"),
-          thickness,
-        });
+        let value: number;
+        if (run && key) {
+          value =
+            runValues.get(key) ??
+            wallRunMeasuredLengthFromRun(project, run, "internal");
+          runValues.set(key, value);
+        } else {
+          value = wallRunMeasuredLength(project, wall.id, "internal");
+        }
+        map.set(wall.id, { run, value, thickness });
       }
     return map;
   }, [project, activeFloorId, showDimensions]);
@@ -1904,7 +1958,7 @@ export function Editor2D({
             }}
           >
             <polygon
-              points={r.polygon.map((p) => `${p.x},${p.y}`).join(" ")}
+              points={polygonPoints(r.polygon)}
               className={
                 selection.some((s) => s.id === r.id)
                   ? "stanza-pianta scelta"
@@ -1919,7 +1973,7 @@ export function Editor2D({
             />
             {floorPattern[roomTone(r.name, r.usage)] && (
               <polygon
-                points={r.polygon.map((p) => `${p.x},${p.y}`).join(" ")}
+                points={polygonPoints(r.polygon)}
                 fill={`url(#${floorPattern[roomTone(r.name, r.usage)]})`}
                 pointerEvents="none"
               />
@@ -2243,9 +2297,7 @@ export function Editor2D({
               <polyline
                 key={d.id}
                 className="percorso-pianta"
-                points={line.points
-                  .map((point) => `${point.x},${point.y}`)
-                  .join(" ")}
+                points={polygonPoints(line.points)}
                 fill="none"
                 stroke={!line.valid ? "#bd3434" : "#2589ac"}
                 strokeWidth={Math.max(
@@ -3139,9 +3191,7 @@ export function Editor2D({
                     data-collision={
                       ductCollisions.has(duct.id) ? "true" : undefined
                     }
-                    points={path.points
-                      .map((point) => `${point.x},${point.y}`)
-                      .join(" ")}
+                    points={polygonPoints(path.points)}
                     fill="none"
                     stroke={
                       !path.valid || ductCollisions.has(duct.id)

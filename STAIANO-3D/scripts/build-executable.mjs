@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey } from "node:crypto";
+import { createReadStream } from "node:fs";
 import {
   cp,
   mkdir,
+  open,
   readFile,
   readdir,
   rm,
@@ -11,7 +13,11 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { constants, zstdCompressSync } from "node:zlib";
+import { promisify } from "node:util";
+import {
+  constants,
+  zstdCompress as zstdCompressAsync,
+} from "node:zlib";
 import bytenode from "bytenode";
 import { executableIcon } from "./executable-icon.mjs";
 
@@ -109,37 +115,65 @@ async function files(directory, prefix = "") {
   return result;
 }
 
-/** Contenitore binario: indice compresso e poi i file, ognuno compresso a parte. */
-async function buildArchive(entries) {
+const zstdCompress = promisify(zstdCompressAsync);
+
+/**
+ * Contenitore binario: indice compresso e poi i file, ognuno compresso a parte.
+ * OPT-BE-2: compressione asincrona a concorrenza 4, in chunk; ordine e offset
+ * restano quelli di `entries` (i blob del chunk vengono scritti in ordine su
+ * uno spool temporaneo e rilasciati: in memoria resta solo il chunk corrente).
+ */
+async function buildArchive(entries, destination) {
   const started = Date.now();
   const names = [...entries.keys()];
   const index = [];
-  const blobs = [];
   let payload = 0;
-  for (const name of names) {
-    const blob = zstdCompressSync(await readFile(entries.get(name)), {
+  const spool = `${destination}.parts-${process.pid}.tmp`;
+  const spoolHandle = await open(spool, "w");
+  try {
+    for (let at = 0; at < names.length; at += 4) {
+      const chunk = names.slice(at, at + 4);
+      const blobs = await Promise.all(
+        chunk.map(async (name) =>
+          zstdCompress(await readFile(entries.get(name)), {
+            params: { [constants.ZSTD_c_compressionLevel]: ARCHIVE_LEVEL },
+          }),
+        ),
+      );
+      for (let i = 0; i < chunk.length; i++) {
+        index.push([chunk[i], payload, blobs[i].length]);
+        payload += blobs[i].length;
+        await spoolHandle.write(blobs[i]);
+      }
+    }
+  } catch (error) {
+    await spoolHandle.close().catch(() => {});
+    await rm(spool, { force: true });
+    throw error;
+  }
+  await spoolHandle.close();
+  try {
+    const header = await zstdCompress(Buffer.from(JSON.stringify(index)), {
       params: { [constants.ZSTD_c_compressionLevel]: ARCHIVE_LEVEL },
     });
-    index.push([name, payload, blob.length]);
-    payload += blob.length;
-    blobs.push(blob);
-  }
-  const header = zstdCompressSync(Buffer.from(JSON.stringify(index)), {
-    params: { [constants.ZSTD_c_compressionLevel]: ARCHIVE_LEVEL },
-  });
-  const prefix = Buffer.alloc(ARCHIVE_MAGIC.length + 4);
-  prefix.write(ARCHIVE_MAGIC, 0, "latin1");
-  prefix.writeUInt32BE(header.length, ARCHIVE_MAGIC.length);
-  const container = Buffer.allocUnsafe(prefix.length + header.length + payload);
-  let at = 0;
-  for (const part of [prefix, header, ...blobs]) {
-    part.copy(container, at);
-    at += part.length;
+    const prefix = Buffer.alloc(ARCHIVE_MAGIC.length + 4);
+    prefix.write(ARCHIVE_MAGIC, 0, "latin1");
+    prefix.writeUInt32BE(header.length, ARCHIVE_MAGIC.length);
+    const destinationHandle = await open(destination, "w");
+    try {
+      await destinationHandle.write(prefix);
+      await destinationHandle.write(header);
+      for await (const part of createReadStream(spool))
+        await destinationHandle.write(part);
+    } finally {
+      await destinationHandle.close();
+    }
+  } finally {
+    await rm(spool, { force: true });
   }
   console.log(
     `Runtime in archivio: ${names.length} file, ${(payload / 1048576).toFixed(1)} MB compressi in ${((Date.now() - started) / 1000).toFixed(1)} s.`,
   );
-  return container;
 }
 
 try {
@@ -205,24 +239,29 @@ try {
     (name) => name.endsWith(".js") && !path.basename(name).includes("manifest"),
   );
   console.log(`Compilazione in bytecode di ${serverFiles.length} moduli...`);
-  for (const name of serverFiles) {
-    // Next evaluates these data records in a VM without CommonJS module/require.
-    const source = path.join(runtime, dist, "server", name);
-    // Il bytecode resta non compresso: il brotli di bytenode costava minuti sui
-    // 182 moduli, mentre lo comprime già il contenitore zstd.
-    await bytenode.compileFile({
-      filename: source,
-      output: `${source}c`,
-      compileAsModule: true,
-      compress: false,
-    });
-    await writeFile(
-      source,
-      `module.exports = require(${JSON.stringify(`./${path.basename(name)}c`)});\n`,
+  // OPT-BE-3: compilazione a chunk Promise.all da 8 (file distinti, indipendenti).
+  for (let at = 0; at < serverFiles.length; at += 8) {
+    const chunk = serverFiles.slice(at, at + 8);
+    await Promise.all(
+      chunk.map(async (name) => {
+        // Next evaluates these data records in a VM without CommonJS module/require.
+        const source = path.join(runtime, dist, "server", name);
+        // Il bytecode resta non compresso: il brotli di bytenode costava minuti sui
+        // 182 moduli, mentre lo comprime già il contenitore zstd.
+        await bytenode.compileFile({
+          filename: source,
+          output: `${source}c`,
+          compileAsModule: true,
+          compress: false,
+        });
+        await writeFile(
+          source,
+          `module.exports = require(${JSON.stringify(`./${path.basename(name)}c`)});\n`,
+        );
+      }),
     );
-    compiled++;
-    if (compiled % 40 === 0)
-      console.log(`  ${compiled}/${serverFiles.length} moduli`);
+    compiled += chunk.length;
+    console.log(`  ${compiled}/${serverFiles.length} moduli`);
   }
   // Indice dei file del pacchetto. `public/` non viene copiata nella cartella
   // temporanea: si legge direttamente dal repository, come il resto dei file.
@@ -245,8 +284,7 @@ try {
     )
       throw new Error(`File vietato nel pacchetto: ${name}`);
   }
-  const container = await buildArchive(entries);
-  await writeFile(path.join(stage, "runtime.bin"), container);
+  await buildArchive(entries, path.join(stage, "runtime.bin"));
   const buildId = (
     await readFile(path.join(root, dist, "BUILD_ID"), "utf8")
   ).trim();

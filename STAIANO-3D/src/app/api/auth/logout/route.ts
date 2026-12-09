@@ -3,6 +3,7 @@ import {
   cookieOptions,
   getAccessConfig,
   isSameOrigin,
+  revokeSessionToken,
   SESSION_COOKIE,
   verifySession,
 } from "@/server/auth";
@@ -16,9 +17,10 @@ export async function POST(request: NextRequest) {
       { message: "Origine non consentita." },
       { status: 403 },
     );
+  const sessionValue = request.cookies.get(SESSION_COOKIE)?.value;
   try {
     const config = await getAccessConfig();
-    if (!verifySession(request.cookies.get(SESSION_COOKIE)?.value, config))
+    if (!verifySession(sessionValue, config))
       return NextResponse.json(
         { message: "Accesso richiesto." },
         { status: 401 },
@@ -29,6 +31,8 @@ export async function POST(request: NextRequest) {
       { status: 503 },
     );
   }
+  // SEC-AU-7: il cookie copiato non deve restare valido dopo il logout.
+  await revokeSessionToken(sessionValue);
   const response = new NextResponse(null, {
     status: 303,
     headers: {

@@ -195,7 +195,7 @@ function ductMissingRouteReason(
 // senza ripetere il calcolo, ma una mutazione sul posto invalida la cache.
 const projectChecks = new WeakMap<
   Project,
-  { signature: string; checks: Check[] }
+  { signature: string | null; revision: number | null; checks: Check[] }
 >();
 
 /** Firma del contenuto, senza lo sfondo del piano (fino a 28 MB di data URL). */
@@ -206,13 +206,24 @@ const projectSignature = (p: Project) =>
  * Verifica il progetto. L'esito è riusato fra chiamate sullo stesso oggetto
  * finché la firma non cambia; l'array restituito è una copia, gli elementi
  * sono condivisi fra i chiamanti.
+ *
+ * Con `revision` (quella dello store, valida solo se il chiamante passa lo
+ * stesso oggetto progetto che la revision descrive) la firma è la revision
+ * stessa: niente `JSON.stringify` intero. Senza revision resta la firma sul
+ * contenuto, che intercetta anche le mutazioni sul posto.
  */
-export function validateProject(p: Project): Check[] {
-  const signature = projectSignature(p);
+export function validateProject(p: Project, revision?: number): Check[] {
   const cached = projectChecks.get(p);
+  if (revision !== undefined) {
+    if (cached?.revision === revision) return cached.checks.slice();
+    const checks = collectChecks(p);
+    projectChecks.set(p, { signature: null, revision, checks });
+    return checks.slice();
+  }
+  const signature = projectSignature(p);
   if (cached?.signature === signature) return cached.checks.slice();
   const checks = collectChecks(p);
-  projectChecks.set(p, { signature, checks });
+  projectChecks.set(p, { signature, revision: null, checks });
   return checks.slice();
 }
 

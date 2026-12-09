@@ -15,10 +15,11 @@ export async function isLicenseAdmin(request: NextRequest): Promise<boolean> {
   }
 }
 
-/** Vista pubblica: stato e identificativo postazione, senza cliente, licenza, percorsi o server. */
+/** Vista pubblica (SEC-API-9): niente machineId, cliente, licenza, percorsi o server. */
 export function publicLicenseStatus(status: LicenseStatus): LicenseStatus {
   return {
     ...status,
+    machineId: "",
     serverUrl: "",
     licenseId: null,
     customer: null,

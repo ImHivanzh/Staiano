@@ -20,7 +20,7 @@ const quantity = (
 
 export async function renderMaterialsPdf(
   project: Project,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const dossier = buildDossier(project);
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -165,5 +165,5 @@ export async function renderMaterialsPdf(
   }
   doc.setTitle(`Distinta materiali - ${safe(dossier.project.name)}`);
   doc.setAuthor("Staiano Point");
-  return doc.save();
+  return doc.save() as Promise<Uint8Array<ArrayBuffer>>;
 }

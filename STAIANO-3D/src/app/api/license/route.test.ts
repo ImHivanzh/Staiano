@@ -91,9 +91,9 @@ it("il GET senza sessione amministratore non rivela cliente, licenza, percorsi o
     "lic_1",
     "license.json",
     "licenses.example",
+    "mch_x",
   ])
     expect(text).not.toContain(secret);
-  expect(text).toContain("mch_x");
 });
 
 it("il GET dell'amministratore mostra i dati completi", async () => {
@@ -134,6 +134,23 @@ it("l'amministratore può sostituire una licenza attiva", async () => {
   expect(activateLicense).toHaveBeenCalledOnce();
 });
 
+const postFrom = (address: string, body: object) => {
+  const text = JSON.stringify(body);
+  return POST(
+    new NextRequest("https://hvac.internal.staianopoint.com/api/license", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "content-length": String(Buffer.byteLength(text)),
+        origin: "https://hvac.internal.staianopoint.com",
+        host: "hvac.internal.staianopoint.com",
+        "x-forwarded-for": address,
+      },
+      body: text,
+    }),
+  );
+};
+
 it("avvia l'aggiornamento senza login solo con build obsoleta", async () => {
   vi.mocked(startUpdateTask).mockClear();
   vi.mocked(licenseStatus).mockResolvedValue(
@@ -144,4 +161,82 @@ it("avvia l'aggiornamento senza login solo con build obsoleta", async () => {
   vi.mocked(licenseStatus).mockResolvedValue(status("active", true) as never);
   expect((await post({ action: "update" })).status).toBe(409);
   expect(startUpdateTask).toHaveBeenCalledTimes(1);
+});
+
+it("il rate-limit di activate è per cliente: cinque fallimenti anonimi non bloccano gli altri", async () => {
+  vi.mocked(licenseStatus).mockResolvedValue(status("missing", false) as never);
+  const attacker = "203.0.113.41";
+  const legit = "203.0.113.42";
+  vi.mocked(activateLicense).mockRejectedValue(new Error("chiave rifiutata"));
+  for (let attempt = 0; attempt < 5; attempt++)
+    expect(
+      (
+        await postFrom(attacker, {
+          action: "activate",
+          licenseKey: "ABCDEFGHJKLMNPQRSTUV",
+        })
+      ).status,
+    ).toBe(400);
+  vi.mocked(activateLicense).mockClear();
+  expect(
+    (
+      await postFrom(attacker, {
+        action: "activate",
+        licenseKey: "ABCDEFGHJKLMNPQRSTUV",
+      })
+    ).status,
+  ).toBe(429);
+  expect(activateLicense).not.toHaveBeenCalled();
+  // Un altro cliente non è bloccato dal bucket dell'attaccante.
+  vi.mocked(activateLicense).mockResolvedValue(status("active", true) as never);
+  expect(
+    (
+      await postFrom(legit, {
+        action: "activate",
+        licenseKey: "ABCDEFGHJKLMNPQRSTUV",
+      })
+    ).status,
+  ).toBe(200);
+  expect(activateLicense).toHaveBeenCalledOnce();
+});
+
+it("il bucket di activate si azzera dopo un'attivazione riuscita", async () => {
+  vi.mocked(licenseStatus).mockResolvedValue(status("missing", false) as never);
+  const client = "203.0.113.43";
+  const activate = () =>
+    postFrom(client, {
+      action: "activate",
+      licenseKey: "ABCDEFGHJKLMNPQRSTUV",
+    });
+  vi.mocked(activateLicense).mockRejectedValue(new Error("chiave rifiutata"));
+  for (let attempt = 0; attempt < 3; attempt++)
+    expect((await activate()).status).toBe(400);
+  vi.mocked(activateLicense).mockResolvedValue(status("active", true) as never);
+  expect((await activate()).status).toBe(200);
+  // Senza azzeramento, dopo altri quattro fallimenti il quinto tentativo
+  // troverebbe già otto conteggi e verrebbe rifiutato con 429.
+  vi.mocked(activateLicense).mockRejectedValue(new Error("chiave rifiutata"));
+  for (let attempt = 0; attempt < 4; attempt++)
+    expect((await activate()).status).toBe(400);
+  vi.mocked(activateLicense).mockClear();
+  expect((await activate()).status).toBe(400);
+  expect(activateLicense).toHaveBeenCalledOnce();
+});
+
+it("il bucket di update si azzera quando l'aggiornamento viene avviato", async () => {
+  vi.mocked(startUpdateTask).mockClear();
+  const client = "203.0.113.51";
+  const update = () => postFrom(client, { action: "update" });
+  vi.mocked(licenseStatus).mockResolvedValue(status("active", true) as never);
+  for (let attempt = 0; attempt < 3; attempt++)
+    expect((await update()).status).toBe(409);
+  vi.mocked(licenseStatus).mockResolvedValue(
+    status("update-required", false) as never,
+  );
+  expect((await update()).status).toBe(202);
+  expect(startUpdateTask).toHaveBeenCalledTimes(1);
+  vi.mocked(licenseStatus).mockResolvedValue(status("active", true) as never);
+  for (let attempt = 0; attempt < 5; attempt++)
+    expect((await update()).status).toBe(409);
+  expect((await update()).status).toBe(429);
 });

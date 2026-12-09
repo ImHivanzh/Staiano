@@ -118,16 +118,34 @@ function pruneVersions(install, keepSha) {
   }
 }
 
-function safeRuntimePath(root, name) {
+// SEC-EXE-3: nomi di dispositivo Windows e segmenti con punto/spazio finale
+// (CON, NUL, COM1, "file.", "file ") non sono rappresentabili sul filesystem.
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+function validateArchiveName(name) {
   if (
     typeof name !== "string" ||
     !name ||
     name.includes("\\") ||
     name.includes(":") ||
+    name.includes("\0") ||
     name.startsWith("/") ||
-    name.split("/").some((p) => !p || p === "." || p === "..")
+    name
+      .split("/")
+      .some(
+        (p) =>
+          !p ||
+          p === "." ||
+          p === ".." ||
+          /[.\s]$/.test(p) ||
+          WINDOWS_RESERVED_NAME.test(p),
+      )
   )
     throw new Error("Percorso del pacchetto non valido.");
+}
+
+function safeRuntimePath(root, name) {
+  validateArchiveName(name);
   return path.join(root, ...name.split("/"));
 }
 
@@ -428,6 +446,13 @@ function ensureCatalogDocuments(dataRoot) {
 // intestazione "STAIANO-ARCHIVE-2\n", lunghezza dell'indice (uint32 BE), indice
 // compresso con zstd ([[nome, posizione, lunghezza], ...]) e poi i file.
 const ARCHIVE_MAGIC = "STAIANO-ARCHIVE-2\n";
+// SEC-EXE-3 (hardening): il file più grande atteso nel pacchetto è ~100 MB
+// (modello ONNX da 93 MB), quindi 1 GiB per file lascia ~10x di margine e
+// limita una singola decompressione; il budget totale copre l'intero runtime
+// reale (poche centinaia di MB non compressi) con ampio margine.
+const MAX_DECOMPRESSED_FILE_BYTES = 1024 * 1024 * 1024;
+const MAX_DECOMPRESSED_TOTAL_BYTES = 4 * 1024 * 1024 * 1024;
+const MAX_ARCHIVE_INDEX_BYTES = 64 * 1024 * 1024;
 
 function openArchive(buffer) {
   const magic = Buffer.byteLength(ARCHIVE_MAGIC);
@@ -437,57 +462,228 @@ function openArchive(buffer) {
     start = magic + 4 + length;
   if (start > buffer.length)
     throw new Error("Pacchetto incompleto: indice del runtime troncato.");
+  const indexBytes = buffer.subarray(magic + 4, start);
   let index;
   try {
     index = JSON.parse(
-      zstdDecompressSync(buffer.subarray(magic + 4, start)).toString("utf8"),
+      zstdDecompressSync(indexBytes, {
+        maxOutputLength: MAX_ARCHIVE_INDEX_BYTES,
+      }).toString("utf8"),
     );
   } catch {
     throw new Error("Pacchetto incompleto: indice del runtime illeggibile.");
   }
   if (!Array.isArray(index))
     throw new Error("Pacchetto incompleto: indice del runtime non valido.");
+  // SEC-EXE-3: indice ostile = nomi duplicati (anche solo per caso, su
+  // filesystem case-insensitive), intervalli [offset, offset+len) sovrapposti
+  // o fuori contenitore, nomi non rappresentabili su Windows. Falla chiusa.
+  const seen = new Set();
+  const ranges = [];
+  const files = [];
+  for (const entry of index) {
+    if (
+      !Array.isArray(entry) ||
+      typeof entry[0] !== "string" ||
+      !Number.isSafeInteger(entry[1]) ||
+      !Number.isSafeInteger(entry[2]) ||
+      entry[1] < 0 ||
+      entry[2] < 0
+    )
+      throw new Error("Pacchetto incompleto: indice del runtime non valido.");
+    validateArchiveName(entry[0]);
+    const key = entry[0].toLowerCase();
+    if (seen.has(key))
+      throw new Error(`Pacchetto non valido: nome duplicato nell'indice (${entry[0]}).`);
+    seen.add(key);
+    if (start + entry[1] + entry[2] > buffer.length)
+      throw new Error("Pacchetto incompleto: contenuto del runtime troncato.");
+    ranges.push([entry[1], entry[1] + entry[2]]);
+    files.push([entry[0], entry[1], entry[2]]);
+  }
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (let i = 1; i < ranges.length; i++)
+    if (ranges[i][0] < ranges[i - 1][1])
+      throw new Error("Pacchetto non valido: intervalli sovrapposti nell'indice del runtime.");
   return {
     buffer,
     start,
-    files: index.filter(
-      (entry) =>
-        Array.isArray(entry) &&
-        typeof entry[0] === "string" &&
-        Number.isSafeInteger(entry[1]) &&
-        Number.isSafeInteger(entry[2]),
-    ),
+    files,
+    indexSha256: crypto.createHash("sha256").update(indexBytes).digest("hex"),
   };
+}
+
+/** Rifiuta symlink/junction in qualunque componente già esistente del percorso. */
+function assertNoLinkComponents(root, target) {
+  const relative = path.relative(root, target);
+  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`)) return;
+  let current = root;
+  for (const part of relative.split(path.sep)) {
+    current = path.join(current, part);
+    let stat;
+    try {
+      stat = fs.lstatSync(current);
+    } catch {
+      return; // Componente assente: i successivi non esistono ancora.
+    }
+    if (stat.isSymbolicLink())
+      throw new Error("Percorso del runtime collegato (symlink/junction): scrittura rifiutata.");
+  }
+}
+
+// OPT-BE-7: stamp post-unpack con SHA-256 per file dei contenuti decompressi.
+// Il fast-path rilegge e ri-hasha i file esistenti (niente decompressione) e
+// li confronta con lo stamp e con l'hash dell'indice: una corruzione a parità
+// di dimensione viene rilevata e forza l'unpack completo. Garanzia contro la
+// corruzione, non contro uno scrittore privilegiato della stessa cartella:
+// lo stamp non è firmato, chi può scrivere in runtime/ può rigenerarlo.
+const UNPACK_STAMP = ".unpack-stamp.json";
+
+function readUnpackStamp(runtime) {
+  try {
+    const stamp = JSON.parse(fs.readFileSync(path.join(runtime, UNPACK_STAMP), "utf8"));
+    if (
+      typeof stamp?.indexSha256 === "string" &&
+      stamp.files &&
+      typeof stamp.files === "object" &&
+      !Array.isArray(stamp.files)
+    )
+      return stamp;
+  } catch {
+    /* Nessuno stamp valido: percorso completo. */
+  }
+  return null;
+}
+
+function stampHash(stamp, name) {
+  const value = stamp?.hashes?.[name];
+  return typeof value === "string" && /^[0-9a-f]{64}$/i.test(value)
+    ? value.toLowerCase()
+    : null;
+}
+
+/**
+ * SEC-AU-1: dopo loadEnvFile il launcher fissa le finestre di licenza.
+ * Valore operatore (env) lecito tenuto, al più al tetto 1440 (e al pin da
+ * build se la build ne dichiara uno); env assente o non numerico -> pin
+ * (1440 per la tolleranza, 30 per il controllo).
+ */
+function pinnedMinutes(name, configValue, defaultPin) {
+  const hasPin = typeof configValue === "number" && Number.isFinite(configValue);
+  const pin = hasPin ? Math.min(Math.max(configValue, 0), 1440) : defaultPin;
+  const cap = hasPin ? pin : 1440;
+  const raw = process.env[name];
+  const parsed = raw !== undefined && raw.trim() !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(parsed) || parsed < 0) return pin;
+  return Math.min(parsed, cap);
+}
+
+function pinLicenseEnvironment(config) {
+  process.env.LICENSE_TOLERANCE_MINUTES = String(
+    pinnedMinutes("LICENSE_TOLERANCE_MINUTES", config?.licenseToleranceMinutes, 1440),
+  );
+  process.env.LICENSE_CHECK_MINUTES = String(
+    pinnedMinutes("LICENSE_CHECK_MINUTES", config?.licenseCheckMinutes, 30),
+  );
 }
 
 function unpack(dataRoot, config) {
   const runtime = path.join(path.dirname(process.execPath), "runtime");
   const archive = openArchive(Buffer.from(sea.getAsset("runtime")));
   fs.mkdirSync(runtime, { recursive: true });
+  if (fs.lstatSync(runtime).isSymbolicLink())
+    throw new Error("Cartella runtime collegata (symlink/junction): avvio rifiutato.");
+  const stamp = readUnpackStamp(runtime);
+  const stampUsable = stamp !== null && stamp.indexSha256 === archive.indexSha256;
+  const writtenSizes = Object.create(null);
+  const writtenHashes = Object.create(null);
+  let totalBytes = 0;
   for (const [name, offset, length] of archive.files) {
     const target = safeRuntimePath(runtime, name);
     if (offset < 0 || length < 0 || archive.start + offset + length > archive.buffer.length)
       throw new Error("Pacchetto incompleto: contenuto del runtime troncato.");
+    assertNoLinkComponents(runtime, target);
+    // OPT-BE-7 fast-path: stamp valido per questo indice, size esistente
+    // uguale a quella scritta e SHA-256 del contenuto esistente uguale a
+    // quello salvato -> niente decompressione. Hash mancante o diverso:
+    // unpack completo qui sotto (stamp vecchi senza hash non bastano più).
+    const stampedSize = stampUsable ? stamp.files[name] : undefined;
+    const stampedHash = stampUsable ? stampHash(stamp, name) : null;
+    if (
+      stampedHash &&
+      Number.isSafeInteger(stampedSize) &&
+      stampedSize >= 0
+    ) {
+      let stat = null;
+      try {
+        stat = fs.lstatSync(target);
+      } catch {
+        stat = null;
+      }
+      if (stat?.isFile() && stat.size === stampedSize) {
+        const existingHash = crypto
+          .createHash("sha256")
+          .update(fs.readFileSync(target))
+          .digest();
+        if (
+          crypto.timingSafeEqual(
+            existingHash,
+            Buffer.from(stampedHash, "hex"),
+          )
+        ) {
+          totalBytes += stampedSize;
+          if (totalBytes > MAX_DECOMPRESSED_TOTAL_BYTES)
+            throw new Error("Pacchetto non valido: budget totale di decompressione superato.");
+          writtenSizes[name] = stampedSize;
+          writtenHashes[name] = stampedHash;
+          continue;
+        }
+      }
+    }
     const content = zstdDecompressSync(
       archive.buffer.subarray(archive.start + offset, archive.start + offset + length),
+      { maxOutputLength: MAX_DECOMPRESSED_FILE_BYTES },
     );
+    totalBytes += content.length;
+    if (totalBytes > MAX_DECOMPRESSED_TOTAL_BYTES)
+      throw new Error("Pacchetto non valido: budget totale di decompressione superato.");
+    const contentHash = crypto
+      .createHash("sha256")
+      .update(content)
+      .digest();
     const existing = fs.existsSync(target) ? fs.readFileSync(target) : null;
     if (
       !existing ||
+      existing.length !== content.length ||
       !crypto.timingSafeEqual(
         crypto.createHash("sha256").update(existing).digest(),
-        crypto.createHash("sha256").update(content).digest(),
+        contentHash,
       )
     ) {
+      assertNoLinkComponents(runtime, target);
       fs.mkdirSync(path.dirname(target), { recursive: true });
+      assertNoLinkComponents(runtime, target);
       fs.writeFileSync(target, content);
     }
+    writtenSizes[name] = content.length;
+    writtenHashes[name] = contentHash.toString("hex");
+  }
+  try {
+    atomicJson(path.join(runtime, UNPACK_STAMP), {
+      indexSha256: archive.indexSha256,
+      files: writtenSizes,
+      hashes: writtenHashes,
+    });
+  } catch (error) {
+    // Lo stamp è solo un fast-path: perderlo costa tempo al prossimo avvio, non la correttezza.
+    console.warn(`Stamp di unpack non scritto: ${error.message}`);
   }
   const cache = path.join(runtime, ".cache");
   if (!fs.existsSync(cache))
     fs.symlinkSync(path.join(dataRoot, ".cache"), cache, "junction");
   process.chdir(runtime);
   process.loadEnvFile(path.join(dataRoot, ".env.local"));
+  pinLicenseEnvironment(config);
   process.env.LICENSE_SERVER_URL = SERVER;
   // La build demo per la chiavetta gira su PC non licenziati: niente licenza né aggiornamento.
   const demo = config.demo === true;
@@ -616,6 +812,46 @@ function runHostAction(action) {
     );
 }
 
+// SEC-EXE-1/API-6: il segreto HMAC vive in <data>/.cache/host-maintenance.key,
+// creato dal writer (src/server/host-maintenance.ts) alla prima richiesta.
+// Qui si legge soltanto: senza segreto nessuna richiesta locale è verificabile.
+function hostMaintenanceSecret(dataRoot) {
+  try {
+    const secret = fs
+      .readFileSync(path.join(dataRoot, ".cache", "host-maintenance.key"), "utf8")
+      .trim();
+    if (!secret) return null;
+    return /^[0-9a-f]{64}$/i.test(secret) ? secret.toLowerCase() : secret;
+  } catch {
+    return null;
+  }
+}
+
+function hmacKeyBytes(secret) {
+  return /^[0-9a-f]{64}$/i.test(secret)
+    ? Buffer.from(secret, "hex")
+    : Buffer.from(secret, "utf8");
+}
+
+function verifyHostSignature(request, secret) {
+  if (
+    !secret ||
+    typeof request?.action !== "string" ||
+    typeof request?.requestedAt !== "string" ||
+    typeof request?.by !== "string" ||
+    typeof request?.signature !== "string" ||
+    !/^[0-9a-f]{64}$/i.test(request.signature)
+  )
+    throw new Error("Firma della richiesta host non valida.");
+  const expected = crypto
+    .createHmac("sha256", hmacKeyBytes(secret))
+    .update(`${request.action}|${request.requestedAt}|${request.by}`)
+    .digest();
+  const provided = Buffer.from(request.signature, "hex");
+  if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected))
+    throw new Error("Firma della richiesta host non valida.");
+}
+
 // Richiesta scritta dal pannello admin (src/server/host-maintenance.ts); l'app
 // ha permessi limitati, questo processo (task Update) è elevato.
 // shortcut: AnyDesk riavviato solo se installato come servizio Windows «AnyDesk»; il riavvio può interrompere un altro aggiornamento in corso.
@@ -627,21 +863,38 @@ function hostRequest(dataRoot, run = runHostAction) {
   } catch {
     return null;
   }
-  fs.rmSync(file, { force: true });
   const result = { at: new Date().toISOString() };
+  let request = null;
+  let verified = false;
   try {
-    const request = JSON.parse(raw);
-    result.action = request.action;
-    if (
-      !["anydesk", "reboot"].includes(request.action) ||
-      !(Date.now() - Date.parse(request.requestedAt) < 15 * 60 * 1000)
-    )
+    request = JSON.parse(raw);
+    if (typeof request?.action === "string") result.action = request.action;
+    // Firma prima di cancellare o eseguire: senza HMAC valido (o segreto
+    // assente) la richiesta è rifiutata e resta solo il result di log.
+    verifyHostSignature(request, hostMaintenanceSecret(dataRoot));
+    const age = Date.now() - Date.parse(request.requestedAt);
+    if (!["anydesk", "reboot"].includes(request.action) || !(age >= 0 && age < 15 * 60 * 1000))
       throw new Error("Richiesta scaduta o non valida.");
-    run(request.action);
-    result.ok = true;
+    verified = true;
   } catch (error) {
     result.ok = false;
     result.error = error.message;
+  }
+  // Rimossa dopo la verifica (riusa dello stesso file = replay): anche le
+  // richieste rifiutate vengono cancellate per non restare in attesa.
+  try {
+    fs.rmSync(file, { force: true });
+  } catch {
+    /* Il prossimo ciclo riproverà; il result resta la traccia. */
+  }
+  if (verified) {
+    try {
+      run(request.action);
+      result.ok = true;
+    } catch (error) {
+      result.ok = false;
+      result.error = error.message;
+    }
   }
   atomicJson(path.join(dataRoot, ".cache", "host-request-result.json"), result);
   return result;
@@ -716,7 +969,8 @@ async function remoteHostCommand(dataRoot, config, run = runHostAction) {
 async function update(dataRoot, config) {
   const install = path.dirname(dataRoot),
     activeFile = path.join(install, "active.json");
-  const current = JSON.parse(fs.readFileSync(activeFile, "utf8"));
+  const previousActiveText = fs.readFileSync(activeFile, "utf8");
+  const current = JSON.parse(previousActiveText);
   pruneVersions(install, current.sha256);
   const release = await authorization(dataRoot, config, current.sequence || 0);
   if (!release || release.commit === current.commit) {
@@ -762,6 +1016,17 @@ async function update(dataRoot, config) {
   }`;
     const switchTo = (exe) => powershell(switchScript, [exe, dataRoot]);
     try {
+      // active.json nuovo PRIMA dello switch: il nuovo EXE in --serve
+      // verifica il proprio SHA-256 contro active.json all'avvio; con lo
+      // SHA vecchio verrebbe rifiutato prima dell'unpack (rollback certo).
+      // previousSha256 conserva la versione da ripristinare in caso di errore.
+      atomicJson(activeFile, {
+        executable: target,
+        sequence: release.sequence,
+        commit: release.commit,
+        sha256: release.sha256,
+        previousSha256: current.sha256,
+      });
       switchTo(target);
       let healthy = false;
       for (let attempt = 0; attempt < 90; attempt++) {
@@ -795,15 +1060,20 @@ async function update(dataRoot, config) {
         throw new Error(
           "Nuovo EXE non risponde. Ripristino della versione precedente.",
         );
-      atomicJson(activeFile, {
-        executable: target,
-        sequence: release.sequence,
-        commit: release.commit,
-        sha256: release.sha256,
-        previousSha256: current.sha256,
-      });
       console.log(`Aggiornamento installato: ${release.commit}`);
     } catch (error) {
+      // Ripristina il precedente active.json esatto PRIMA di riavviare il
+      // vecchio EXE: alla sua partenza verificherà active.json.
+      try {
+        const restoreTemp = `${activeFile}.${process.pid}.tmp`;
+        fs.writeFileSync(restoreTemp, previousActiveText);
+        fs.renameSync(restoreTemp, activeFile);
+      } catch (restoreError) {
+        throw new Error(
+          `${error.message} Ripristino di active.json non riuscito: ${restoreError.message}`,
+          { cause: error },
+        );
+      }
       try {
         switchTo(current.executable);
       } catch (rollbackError) {
@@ -817,6 +1087,41 @@ async function update(dataRoot, config) {
   } finally {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
   }
+}
+
+function sha256File(file) {
+  const hash = crypto.createHash("sha256");
+  const fd = fs.openSync(file, "r");
+  try {
+    const chunk = Buffer.alloc(1024 * 1024);
+    let read;
+    while ((read = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0)
+      hash.update(chunk.subarray(0, read));
+  } finally {
+    fs.closeSync(fd);
+  }
+  return hash.digest("hex");
+}
+
+// SEC-EXE-2: in --serve, se esiste active.json, l'EXE in esecuzione deve
+// avere lo SHA-256 dichiarato, prima di qualunque unpack. Fail-closed;
+// unica eccezione la build demo (config.demo), che gira senza installazione.
+function verifyInstalledExecutable(dataRoot, config, executable = process.execPath) {
+  if (config?.demo === true) return;
+  const activeFile = path.join(path.dirname(dataRoot), "active.json");
+  if (!fs.existsSync(activeFile)) return;
+  let active;
+  try {
+    active = JSON.parse(fs.readFileSync(activeFile, "utf8"));
+  } catch {
+    throw new Error("active.json illeggibile: avvio rifiutato.");
+  }
+  if (typeof active?.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(active.sha256))
+    throw new Error("active.json senza SHA-256 valido: avvio rifiutato.");
+  if (sha256File(executable).toLowerCase() !== active.sha256.toLowerCase())
+    throw new Error(
+      "EXE in esecuzione diverso da active.json (SHA-256): avvio rifiutato prima dell'unpack.",
+    );
 }
 
 async function main() {
@@ -868,6 +1173,8 @@ async function main() {
     throw new Error("Usare --serve oppure --update.");
   // La build demo non interroga il server versioni: deve avviarsi anche senza rete.
   if (config.demo !== true) await requireCurrentVersion(dataRoot, config);
+  // SEC-EXE-2: confronto con active.json prima di prune e unpack (skip solo demo).
+  verifyInstalledExecutable(dataRoot, config);
   try {
     const active = JSON.parse(
       fs.readFileSync(path.join(path.dirname(dataRoot), "active.json"), "utf8"),
@@ -907,6 +1214,10 @@ module.exports = {
   hostRequest,
   verifyHostCommand,
   remoteHostCommand,
+  pinLicenseEnvironment,
+  verifyInstalledExecutable,
+  hostMaintenanceSecret,
+  validateArchiveName,
 };
 if (sea.isSea())
   main().catch((error) => {

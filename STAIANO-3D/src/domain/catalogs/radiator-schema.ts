@@ -1,7 +1,11 @@
 import { z } from "zod";
+/** Le fonti catalogo sono solo pagine editoriali https, mai schemi eseguibili. */
+export const httpsUrlSchema = z
+  .url()
+  .refine((url) => new URL(url).protocol === "https:", "Solo URL https");
 export const sourceMetadataSchema = z.object({
   manufacturer: z.string().min(1),
-  sourceUrl: z.url(),
+  sourceUrl: httpsUrlSchema,
   sourceType: z.enum(["pdf", "html", "excel", "json"]),
   documentRevision: z.string().nullable(),
   retrievedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -23,7 +27,7 @@ export const radiatorVariantSchema = z
     productPhoto: z
       .object({
         localPath: z.string().startsWith("/catalog-assets/"),
-        sourceUrl: z.url(),
+        sourceUrl: httpsUrlSchema,
         sha256: z.string().length(64),
         caption: z.string().min(1),
       })

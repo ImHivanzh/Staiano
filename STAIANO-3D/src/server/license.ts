@@ -88,14 +88,21 @@ export function licenseEnforced(): boolean {
   );
 }
 
+// Policy: tetto massimo (24h) per entrambe le finestre, anche se .env.local
+// dichiara valori enormi: una revoca deve emergere entro un giorno.
+export const LICENSE_MAX_TOLERANCE_MINUTES = 1440;
+export const LICENSE_MAX_CHECK_MINUTES = 1440;
+
 export function licenseToleranceMs(): number {
   const minutes = envNumber("LICENSE_TOLERANCE_MINUTES");
-  return (minutes !== null && minutes >= 0 ? minutes : 30) * 60_000;
+  const value = minutes !== null && minutes >= 0 ? minutes : 30;
+  return Math.min(value, LICENSE_MAX_TOLERANCE_MINUTES) * 60_000;
 }
 
 export function licenseCheckMs(): number {
   const minutes = envNumber("LICENSE_CHECK_MINUTES");
-  return (minutes !== null && minutes > 0 ? minutes : 10) * 60_000;
+  const value = minutes !== null && minutes > 0 ? minutes : 10;
+  return Math.min(value, LICENSE_MAX_CHECK_MINUTES) * 60_000;
 }
 
 export function licenseFilePath(): string {
@@ -252,32 +259,28 @@ export async function readLicenseFile(): Promise<LicenseFileState | null> {
 
 function restrictToCurrentUser(path: string): void {
   if (platform() !== "win32") return;
-  try {
-    const output = execFileSync(
-      `${process.env.SystemRoot ?? "C:/Windows"}/System32/whoami.exe`,
-      ["/user", "/fo", "csv", "/nh"],
-      {
-        encoding: "utf8",
-        windowsHide: true,
-      },
-    );
-    const sid = output.match(/S-1-\d+(?:-\d+)+/)?.[0];
-    if (!sid) return;
-    execFileSync(
-      "icacls.exe",
-      [
-        path,
-        "/inheritance:r",
-        "/grant:r",
-        `*${sid}:(F)`,
-        "*S-1-5-18:(F)",
-        "*S-1-5-32-544:(F)",
-      ],
-      { stdio: "ignore", windowsHide: true },
-    );
-  } catch {
-    return;
-  }
+  const output = execFileSync(
+    `${process.env.SystemRoot ?? "C:/Windows"}/System32/whoami.exe`,
+    ["/user", "/fo", "csv", "/nh"],
+    {
+      encoding: "utf8",
+      windowsHide: true,
+    },
+  );
+  const sid = output.match(/S-1-\d+(?:-\d+)+/)?.[0];
+  if (!sid) throw new Error("Impossibile determinare l'utente corrente.");
+  execFileSync(
+    "icacls.exe",
+    [
+      path,
+      "/inheritance:r",
+      "/grant:r",
+      `*${sid}:(F)`,
+      "*S-1-5-18:(F)",
+      "*S-1-5-32-544:(F)",
+    ],
+    { stdio: "ignore", windowsHide: true },
+  );
 }
 
 export async function writeLicenseFile(state: LicenseFileState): Promise<void> {
@@ -287,7 +290,12 @@ export async function writeLicenseFile(state: LicenseFileState): Promise<void> {
   await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, {
     mode: 0o600,
   });
-  restrictToCurrentUser(temporary);
+  try {
+    restrictToCurrentUser(temporary);
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
   await rename(temporary, target);
 }
 
@@ -414,7 +422,7 @@ async function refreshLicense(
     if (
       !payload ||
       payload.machineId !== machineId ||
-      (payload.productId ?? "staiano-hvac") !== "staiano-hvac"
+      payload.productId !== "staiano-hvac"
     )
       throw new LicenseError("Risposta del server licenze non valida.");
     const next: LicenseFileState = {
@@ -427,6 +435,7 @@ async function refreshLicense(
     };
     await writeLicenseFile(next);
     invalidateLicenseCache();
+    lastVerifyMonotonicMs = performance.now();
     return {
       ...status,
       ...fileStatus(next, payload),
@@ -485,11 +494,14 @@ async function evaluate(): Promise<LicenseStatus> {
   const payload = publicKey
     ? await verifyLicenseToken(state.token, publicKey)
     : null;
+  // productId assente = token legacy pre-stretta: non invalid immediato, si
+  // forza un refresh (le risposte nuove sono validate strict più sotto);
+  // presente ma diverso = token di un altro prodotto, invalid come prima.
   if (
     !payload ||
     !machineFingerprintMatches(payload.machineId) ||
     payload.machineId !== state.machineId ||
-    (payload.productId ?? "staiano-hvac") !== "staiano-hvac"
+    (payload.productId !== undefined && payload.productId !== "staiano-hvac")
   )
     return {
       ...status,
@@ -524,25 +536,41 @@ async function evaluate(): Promise<LicenseStatus> {
       message:
         "Data del token non valida. Verificare l'orologio e riattivare la licenza.",
     };
-  if (age > licenseToleranceMs())
+  // SEC-AU-2: anche con orologio di sistema congelato/all'indietro, il tempo
+  // monotono di processo dall'ultimo verify riuscito fa scattare il refresh.
+  // Cold-start: baseline monotona ancora assente in questo processo (mai un
+  // verify riuscito/seminato) -> monotonicAge varrebbe 0 e con l'orologio
+  // congelato nessun refresh scatterebbe mai: il primo evaluate deve tentare
+  // un verify e seminare la baseline al momento del tentativo.
+  const monotonicAge =
+    lastVerifyMonotonicMs === null
+      ? 0
+      : Math.max(0, performance.now() - lastVerifyMonotonicMs);
+  const effectiveAge = Math.max(age, monotonicAge);
+  if (effectiveAge > licenseToleranceMs())
     return refreshLicense(state, { blocking: true });
+  const coldStart = lastVerifyMonotonicMs === null;
+  const legacyToken = payload.productId === undefined;
   if (
     process.env.STAIANO_PACKAGED === "1" &&
-    age > licenseCheckMs() &&
+    (effectiveAge > licenseCheckMs() || coldStart || legacyToken) &&
     Date.now() >= offlineBackoffUntil
   ) {
+    if (coldStart) lastVerifyMonotonicMs = performance.now();
     const refreshed = await refreshLicense(state, { blocking: true });
     if (refreshed.state !== "unreachable") return refreshed;
-    // Server giù: vale la tolleranza calcolata dal timestamp firmato e per un minuto non si riprova
+    // Server giù: vale la tolleranza calcolata dal timestamp firmato (grace
+    // anche per cold-start e token legacy) e per un minuto non si riprova
     // (altrimenti ogni richiesta aspetterebbe il timeout di rete).
     offlineBackoffUntil = Date.now() + 60_000;
   }
   if (
     process.env.STAIANO_PACKAGED !== "1" &&
-    age > licenseCheckMs() &&
+    (effectiveAge > licenseCheckMs() || coldStart || legacyToken) &&
     Date.now() - lastRefreshAttemptAt > 60_000
   ) {
     lastRefreshAttemptAt = Date.now();
+    if (coldStart) lastVerifyMonotonicMs = performance.now();
     void refreshLicense(state, { blocking: false });
   }
   return {
@@ -558,10 +586,12 @@ let cached: { at: number; status: LicenseStatus } | null = null;
 let inFlight: Promise<LicenseStatus> | null = null;
 let lastRefreshAttemptAt = 0;
 let offlineBackoffUntil = 0;
+let lastVerifyMonotonicMs: number | null = null;
 
 export function invalidateLicenseCache(): void {
   cached = null;
   offlineBackoffUntil = 0;
+  lastVerifyMonotonicMs = null;
 }
 
 /** Stato della licenza, con cache breve per non ripetere la verifica a ogni richiesta. */
@@ -656,7 +686,7 @@ export async function activateLicense(value: string): Promise<LicenseStatus> {
   if (
     !payload ||
     payload.machineId !== machineId ||
-    (payload.productId ?? "staiano-hvac") !== "staiano-hvac"
+    payload.productId !== "staiano-hvac"
   )
     throw new LicenseError("Risposta del server licenze non valida.");
   // Sostituendo una licenza diversa si libera il posto della precedente (se il server non risponde, resta da liberare a mano).
@@ -680,6 +710,7 @@ export async function activateLicense(value: string): Promise<LicenseStatus> {
     lastVerifiedAt: now,
   });
   invalidateLicenseCache();
+  lastVerifyMonotonicMs = performance.now();
   return licenseStatus({ force: true });
 }
 

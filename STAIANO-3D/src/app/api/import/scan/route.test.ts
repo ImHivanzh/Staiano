@@ -6,16 +6,29 @@ vi.mock("@/services/import/pantum-server", async (original) => ({
   ...(await original<typeof import("@/services/import/pantum-server")>()),
   scanPantum: vi.fn(),
 }));
+vi.mock("@/server/auth", () => ({
+  SESSION_COOKIE: "staiano_session",
+  getAccessConfig: async () => ({}),
+  getSessionUser: (value: string | undefined) =>
+    value === "test-session"
+      ? { username: "operatore", role: "operator", mustChangePassword: false }
+      : null,
+  isSameOrigin: (request: Request) =>
+    request.headers.get("origin")?.startsWith("http://localhost:3015") ??
+    false,
+}));
 
 function request(
   body: unknown = { dpi: 150, sorgente: "adf" },
   origin = "http://localhost:3015",
+  cookie: string | null = "staiano_session=test-session",
 ) {
   const text = JSON.stringify(body);
   return new Request("http://localhost:3015/api/import/scan", {
     method: "POST",
     headers: {
       origin,
+      ...(cookie ? { cookie } : {}),
       "Content-Type": "application/json",
       "Content-Length": String(Buffer.byteLength(text)),
     },
@@ -36,6 +49,11 @@ it("rejects foreign origins and invalid parameters before contacting the scanner
     null,
   ])
     expect((await POST(request(body))).status).toBe(400);
+  expect(scanPantum).not.toHaveBeenCalled();
+});
+
+it("rejects requests without a valid session before contacting the scanner", async () => {
+  expect((await POST(request(undefined, "http://localhost:3015", null))).status).toBe(401);
   expect(scanPantum).not.toHaveBeenCalled();
 });
 

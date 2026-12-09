@@ -8,6 +8,8 @@ import {
 
 import {
   Component,
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -58,9 +60,7 @@ import { DeviceMeshes } from "./DeviceMeshes";
 import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
-import { SceneEffects } from "./SceneEffects";
 import { XrayController } from "./XrayController";
-import { PhotoMode } from "./PhotoMode";
 import { brandPhoto } from "./photo-brand";
 import { NavigationHint, CompassProbe } from "./NavigationHint";
 import { viewerMode, type ViewerMode } from "./navigation-help";
@@ -112,7 +112,6 @@ import { ComfortFlows } from "./ComfortFlows";
 import type { ComfortMode } from "./comfort-fields";
 import { useCustomerView } from "./customer-view-state";
 import { ViewShift } from "./ViewShift";
-import { SocialRecorder } from "./SocialRecorder";
 import {
   SOCIAL_MAX_SHOTS,
   fitSocialRoom,
@@ -127,6 +126,18 @@ import {
 import { SocialCeiling } from "./SocialCeiling";
 import { PlanAnnotations3D } from "./PlanAnnotations3D";
 import { planAnnotations } from "./plan-annotations";
+
+// Caricati solo all'attivazione della modalità: pathtracer, registratore video
+// (mediabunny) e post-processing restano fuori dal bundle iniziale del viewer.
+const SceneEffects = lazy(() =>
+  import("./SceneEffects").then((m) => ({ default: m.SceneEffects })),
+);
+const PhotoMode = lazy(() =>
+  import("./PhotoMode").then((m) => ({ default: m.PhotoMode })),
+);
+const SocialRecorder = lazy(() =>
+  import("./SocialRecorder").then((m) => ({ default: m.SocialRecorder })),
+);
 
 class WebGLError extends Component<
   { children: React.ReactNode },
@@ -2427,28 +2438,34 @@ export default function Viewer3D({
                     ).length ?? 0
                   }
                 />
-                <SceneEffects
-                  enabled={walls.length < 150}
-                  ao={!readOnly}
-                  suspended={photoMode && photoSamples > 0}
-                />
+                {walls.length < 150 && !readOnly && (
+                  <Suspense fallback={null}>
+                    <SceneEffects
+                      enabled
+                      ao
+                      suspended={photoMode && photoSamples > 0}
+                    />
+                  </Suspense>
+                )}
                 {photoMode && (
-                  <PhotoMode
-                    active={photoMode}
-                    sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}`}
-                    frame={frame}
-                    target={PHOTO_SAMPLES}
-                    floorSamples={PHOTO_SAMPLES}
-                    budgetMs={15000}
-                    onSamples={(samples, complete) => {
-                      setPhotoSamples(samples);
-                      setPhotoComplete(complete);
-                    }}
-                    onError={setPhotoError}
-                    onDenoise={setPhotoDenoise}
-                    capture={photoCapture}
-                    onImage={savePhoto}
-                  />
+                  <Suspense fallback={null}>
+                    <PhotoMode
+                      active={photoMode}
+                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}`}
+                      frame={frame}
+                      target={PHOTO_SAMPLES}
+                      floorSamples={PHOTO_SAMPLES}
+                      budgetMs={15000}
+                      onSamples={(samples, complete) => {
+                        setPhotoSamples(samples);
+                        setPhotoComplete(complete);
+                      }}
+                      onError={setPhotoError}
+                      onDenoise={setPhotoDenoise}
+                      capture={photoCapture}
+                      onImage={savePhoto}
+                    />
+                  </Suspense>
                 )}
                 <XrayController
                   active={xray}
@@ -2460,7 +2477,9 @@ export default function Viewer3D({
                 <CompassProbe needle={compassNeedle} />
                 <CameraHeight onHeight={setCameraY} />
                 {readOnly && social && (
-                  <SocialRecorder invite={socialPlan.invite} />
+                  <Suspense fallback={null}>
+                    <SocialRecorder invite={socialPlan.invite} />
+                  </Suspense>
                 )}
               </Canvas>
             </WebGLError>

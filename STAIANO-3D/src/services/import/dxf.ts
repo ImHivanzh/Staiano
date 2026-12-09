@@ -55,6 +55,17 @@ export function parseDxf(
     throw new Error("DXF troppo grande. Limite 32 MB.");
   if (!/\bSECTION\b/.test(text) || !/\bEOF\b/.test(text))
     throw new Error("Il file non contiene un DXF ASCII completo.");
+  // Pre-scan economico a coppie codice/valore: oltre 200k marcatori (codice 0)
+  // il parse completo non sta comunque nei cap di visita (50k) a valle.
+  const lines = text.split(/\r?\n/);
+  let markers = 0;
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    if (lines[i].trim() === "0" && ++markers > 200_000)
+      throw new Error(
+        "DXF troppo complesso: ridurre entità e blocchi prima di importare.",
+      );
+    // Una riga malformata sposta la parità: resta solo un prescan, decide parseSync.
+  }
   let dxf: IDxf | null;
   try {
     dxf = new DxfParser().parseSync(text);
@@ -271,6 +282,12 @@ export function extractDxf(
     ...segments.map((s) => s.layer),
     ...annotations.map((a) => a.layer),
   ]);
+  const segmentCounts = new Map<string, number>();
+  for (const segment of segments)
+    segmentCounts.set(
+      segment.layer,
+      (segmentCounts.get(segment.layer) ?? 0) + 1,
+    );
   const unit = units[Number(dxf.header?.$INSUNITS)];
   if (!unit)
     warnings.add(
@@ -285,7 +302,7 @@ export function extractDxf(
     annotations,
     layers: [...layerNames].map((name) => ({
       name,
-      count: segments.filter((s) => s.layer === name).length,
+      count: segmentCounts.get(name) ?? 0,
       visible:
         dxf.tables?.layer?.layers?.[name]?.visible !== false &&
         dxf.tables?.layer?.layers?.[name]?.frozen !== true,

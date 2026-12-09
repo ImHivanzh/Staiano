@@ -112,16 +112,67 @@ export function refreshDuctedBindings(project: Project): Project {
         }
       : { ...system, compatibilityStatus: "invalid" as const };
   });
+  // OPT-RT-3: allocazione e indici identici per sistema, calcolati una volta
+  // (lazy: distributeAirflow lancia solo quando un terminale lo richiede davvero).
+  const systemsById = new Map<string, (typeof systems)[number]>();
+  for (const s of systems) if (!systemsById.has(s.id)) systemsById.set(s.id, s);
+  const roomsById = new Map<string, Project["rooms"][number]>();
+  for (const r of project.rooms) if (!roomsById.has(r.id)) roomsById.set(r.id, r);
+  const roomByInstallation = new Map<string, Project["rooms"][number]>();
+  const instRoom = (
+    room: Project["rooms"][number],
+    installationId?: string,
+  ) => {
+    const key = `${installationId ?? ""}\0${room.id}`;
+    let hit = roomByInstallation.get(key);
+    if (!hit) {
+      hit = installationRoom(project, room, installationId);
+      roomByInstallation.set(key, hit);
+    }
+    return hit;
+  };
+  const allocationBySystem = new Map<
+    string,
+    Map<string, ReturnType<typeof distributeAirflow>[number]> | null
+  >();
+  const allocationFor = (
+    system: (typeof systems)[number],
+  ): Map<string, ReturnType<typeof distributeAirflow>[number]> | null => {
+    if (allocationBySystem.has(system.id))
+      return allocationBySystem.get(system.id) ?? null;
+    const rooms = project.rooms
+      .filter(
+        (r) => system.roomIds.includes(r.id) && !r.conditioningExclusion,
+      )
+      .map((r) => instRoom(r, system.installationId));
+    const map = rooms.length
+      ? new Map(
+          distributeAirflow(rooms, system.airflowM3h!).map((a) => [
+            a.roomId,
+            a,
+          ]),
+        )
+      : null;
+    allocationBySystem.set(system.id, map);
+    return map;
+  };
+  const pointMatesByKey = new Map<string, typeof project.airTerminals>();
+  for (const t of project.airTerminals) {
+    const key = `${t.systemId ?? ""}\0${t.roomId}\0${t.use}\0${t.pointIndex}`;
+    const list = pointMatesByKey.get(key);
+    if (list) list.push(t);
+    else pointMatesByKey.set(key, [t]);
+  }
   const airTerminals = project.airTerminals.map((terminal) => {
     if (needsTerminalReconfiguration(terminal)) return terminal;
-    const originalRoom = project.rooms.find((r) => r.id === terminal.roomId);
+    const originalRoom = roomsById.get(terminal.roomId);
     const room =
       originalRoom &&
-      installationRoom(
-        project,
+      instRoom(
         originalRoom,
-        systems.find((system) => system.id === terminal.systemId)
-          ?.installationId,
+        systemsById.get(terminal.systemId ?? "")?.installationId ??
+          systems.find((system) => system.id === terminal.systemId)
+            ?.installationId,
       );
     if (
       !room ||
@@ -136,30 +187,16 @@ export function refreshDuctedBindings(project: Project): Project {
           ductedMaximumAirflow(s) !== null &&
           s.airflowM3h !== null,
       ),
-      rooms = system
-        ? project.rooms
-            .filter(
-              (r) => system.roomIds.includes(r.id) && !r.conditioningExclusion,
-            )
-            .map((room) =>
-              installationRoom(project, room, system.installationId),
-            )
-        : [];
-    const allocation =
-        system && rooms.length
-          ? distributeAirflow(rooms, system.airflowM3h!).find(
-              (r) => r.roomId === room.id,
-            )
+      allocation =
+        system?.roomIds && allocationFor(system)
+          ? (allocationFor(system)!.get(room.id) ?? null)
           : null,
       points =
         terminal.use === "supply" ? room.supplyPoints : room.returnPoints;
-    const pointMates = project.airTerminals.filter(
-      (t) =>
-        t.systemId === terminal.systemId &&
-        t.roomId === room.id &&
-        t.use === terminal.use &&
-        t.pointIndex === terminal.pointIndex,
-    );
+    const pointMates =
+      pointMatesByKey.get(
+        `${terminal.systemId ?? ""}\0${room.id}\0${terminal.use}\0${terminal.pointIndex}`,
+      ) ?? [];
     const siblings = pointMates.length;
     // Portata del punto ripartita in proporzione alla lunghezza dei moduli:
     // per unità uguali resta la vecchia divisione in parti uguali.

@@ -67,8 +67,17 @@ export function RecalibrationDialog({
       );
   const before = totals(project),
     after = preview ? totals(preview) : null;
+  // OPT-RT-6: se il progetto è quello corrente dello store, firma su revision
+  // (niente JSON.stringify a ogni render del dialog). Gli checks dello store
+  // non sono etichettati per revision e restano indietro di proposito (worker
+  // deferred): riusarli qui darebbe un "prima" stantio.
+  const storeState = useProjectStore.getState();
+  const beforeChecks =
+    storeState.project === project
+      ? validateProject(project, storeState.revision)
+      : validateProject(project);
   const beforeIssues = new Set(
-    validateProject(project)
+    beforeChecks
       .filter((check) => check.status !== "valid")
       .map((check) => `${check.code}:${check.entityId}:${check.status}`),
   );

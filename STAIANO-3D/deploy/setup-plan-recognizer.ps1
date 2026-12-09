@@ -43,6 +43,11 @@ if (-not (Test-Path -LiteralPath (Join-Path $taskSource '.source-revision'))) {
         'a6c4e27a68d11d7a459f6e4a2601fd887227dd1a' | Set-Content -LiteralPath (Join-Path $taskSource '.source-revision')
     } finally { $taskZip.Dispose() }
 }
+# Il checkpoint CubiCasa5K e' distribuito con licenza CC BY-NC (uso non commerciale):
+# il download procede solo con conferma esplicita dell'operatore per questa installazione.
+if ($env:STAIANO_PLAN_RECOGNIZER_LICENSE_OK -ne '1') {
+    throw 'Download del checkpoint CC BY-NC non avviato: conferma prima il vincolo non commerciale impostando $env:STAIANO_PLAN_RECOGNIZER_LICENSE_OK = ''1'' in questa sessione PowerShell e riesegui lo script.'
+}
 $taskWeights = Join-Path $taskCache 'models\raster2seq\cubicasa5k\checkpoint.pth'
 New-Item -ItemType Directory -Path (Split-Path -Parent $taskWeights) -Force | Out-Null
 Get-VerifiedAsset 'https://huggingface.co/haopt/Raster2Seq/resolve/c9a9c439ba66594dab701b77b7df52a5f75a5fce/cubicasa5k/checkpoint.pth' $taskWeights 'F7C0EF9379AA8CF11349DA8B2179214E0D495AF758383984A2361A1309AAB3B7'

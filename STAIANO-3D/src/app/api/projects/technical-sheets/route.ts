@@ -7,7 +7,7 @@ import {
 } from "@/server/auth";
 import { MAX_PROJECT_BYTES, parseProject } from "@/services/project/format";
 import {
-  technicalSheetsArchive,
+  technicalSheetsArchiveStream,
   TechnicalSheetsError,
 } from "@/server/technical-sheets";
 
@@ -55,9 +55,11 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const result = await technicalSheetsArchive(project);
+    // Streaming: count/missing sono noti prima del corpo, header invariati
+    // per il client; niente Content-Length (descriptor chunked).
+    const result = await technicalSheetsArchiveStream(project);
     const filename = `${project.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 70)}-schede-tecniche.zip`;
-    return new Response(new Uint8Array(result.archive), {
+    return new Response(result.stream, {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${filename}"`,

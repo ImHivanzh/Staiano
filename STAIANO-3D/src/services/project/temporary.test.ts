@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { createProject } from "@/domain/project";
+import { projectHeader, type ProjectHeader } from "./repository";
 import { deleteTemporaryProjects } from "./temporary";
 
 it("cancella i temporanei tranne quello aperto e non tocca gli altri", async () => {
@@ -8,7 +9,8 @@ it("cancella i temporanei tranne quello aperto e non tocca gli altri", async () 
   const old = { ...createProject("Vecchio"), temporary: true };
   let store = [keep, open, old];
   const repository = {
-    list: async () => store,
+    listHeaders: async (): Promise<ProjectHeader[]> =>
+      store.map(projectHeader),
     delete: async (id: string) => {
       store = store.filter((p) => p.id !== id);
     },
@@ -27,7 +29,8 @@ it("la copia di un temporaneo (Salva con nome, Duplica) è permanente", async ()
   let store = [open, copy];
   await deleteTemporaryProjects(
     {
-      list: async () => store,
+      listHeaders: async (): Promise<ProjectHeader[]> =>
+        store.map(projectHeader),
       delete: async (id: string) => {
         store = store.filter((p) => p.id !== id);
       },

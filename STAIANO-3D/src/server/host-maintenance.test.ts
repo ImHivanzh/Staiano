@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -17,6 +18,17 @@ async function dataRoot() {
   return root;
 }
 const request = (root: string) => path.join(root, ".cache", "host-request.json");
+const keyFile = (root: string) => path.join(root, ".cache", "host-maintenance.key");
+
+function signedBody(
+  rootKey: string,
+  body: { action: string; by: string; requestedAt: string },
+) {
+  const signature = createHmac("sha256", Buffer.from(rootKey, "hex"))
+    .update(`${body.action}|${body.requestedAt}|${body.by}`)
+    .digest("hex");
+  return JSON.stringify({ ...body, signature });
+}
 
 afterEach(async () => {
   delete process.env.HOST_REQUEST_FILE;
@@ -30,11 +42,16 @@ describe("richieste al computer host", () => {
     expect(isHostAction("format c:")).toBe(false);
   });
 
-  it("scrive la richiesta e la esegue una sola volta", async () => {
+  it("scrive la richiesta firmata e la esegue una sola volta", async () => {
     const root = await dataRoot();
     process.env.HOST_REQUEST_FILE = request(root);
     await requestHostAction("anydesk", "admin");
-    expect((await hostStatus()).pending.action).toBe("anydesk");
+    const pending = (await hostStatus()).pending;
+    expect(pending.action).toBe("anydesk");
+    expect(pending.signature).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      await readFile(path.join(root, ".cache", "host-maintenance.key"), "utf8"),
+    ).toMatch(/^[0-9a-f]{64}\n$/);
     const run = vi.fn();
     expect(hostRequest(root, run).ok).toBe(true);
     expect(run).toHaveBeenCalledWith("anydesk");
@@ -59,9 +76,49 @@ describe("richieste al computer host", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("rifiuta richieste senza firma valida e le registra nel result", async () => {
+    const root = await dataRoot();
+    process.env.HOST_REQUEST_FILE = request(root);
+    const run = vi.fn();
+    // Nessun segreto e nessuna firma: rifiutata prima di eseguire.
+    await writeFile(
+      request(root),
+      JSON.stringify({ action: "reboot", by: "admin", requestedAt: new Date().toISOString() }),
+    );
+    expect(hostRequest(root, run)).toMatchObject({ ok: false, action: "reboot" });
+    expect(existsSync(request(root))).toBe(false);
+    expect((await hostStatus()).last.ok).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("rifiuta firma manomessa e richieste firmate fuori finestra (futura/scaduta)", async () => {
+    const root = await dataRoot();
+    process.env.HOST_REQUEST_FILE = request(root);
+    await requestHostAction("anydesk", "admin"); // crea il segreto
+    await rm(request(root), { force: true });
+    const key = (await readFile(keyFile(root), "utf8")).trim();
+    const run = vi.fn();
+    const by = "admin";
+    for (const body of [
+      // Firma valida ma su un'azione diversa da quella dichiarata.
+      signedBody(key, { action: "reboot", by, requestedAt: new Date().toISOString() }).replace(
+        '"action":"reboot"',
+        '"action":"anydesk"',
+      ),
+      signedBody(key, { action: "anydesk", by, requestedAt: new Date(Date.now() + 3_600_000).toISOString() }),
+      signedBody(key, { action: "anydesk", by, requestedAt: new Date(Date.now() - 3_600_000).toISOString() }),
+    ]) {
+      await writeFile(request(root), body);
+      expect(hostRequest(root, run).ok).toBe(false);
+      expect(existsSync(request(root))).toBe(false);
+    }
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("registra l'errore se il comando fallisce", async () => {
     const root = await dataRoot();
-    await writeFile(request(root), JSON.stringify({ action: "anydesk", requestedAt: new Date().toISOString() }));
+    process.env.HOST_REQUEST_FILE = request(root);
+    await requestHostAction("anydesk", "admin");
     const result = hostRequest(root, () => { throw new Error("servizio assente"); });
     expect(result).toMatchObject({ ok: false, error: "servizio assente" });
     expect(JSON.parse(await readFile(path.join(root, ".cache", "host-request-result.json"), "utf8")).ok).toBe(false);

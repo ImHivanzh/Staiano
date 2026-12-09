@@ -14,7 +14,10 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   stat: mocks.stat,
 }));
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
-vi.mock("./plan-recognizer-setup", () => ({ setupState: mocks.setupState }));
+vi.mock("./plan-recognizer-setup", () => ({
+  setupState: mocks.setupState,
+  recognizerHome: () => `${process.cwd()}/fake-ai`,
+}));
 import { recognitionAiStatus, reconstructImage } from "./reconstruction-server";
 
 beforeEach(() => {

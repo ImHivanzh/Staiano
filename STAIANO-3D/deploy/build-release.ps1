@@ -97,11 +97,9 @@ Write-Host "revisione $($head.Substring(0, 12)) allineata"
 Write-Step 'Manifest dei documenti tecnici'
 Invoke-Native $node @('scripts/catalog-sources.mjs', 'check')
 
-# 4. Dipendenze.
-if (-not (Test-Path (Join-Path $root 'node_modules'))) {
-  Write-Step 'Installazione delle dipendenze'
-  Invoke-Native $npm @('ci')
-}
+# 4. Dipendenze: reinstallazione incondizionata (lockfile sempre applicato).
+Write-Step 'Installazione delle dipendenze'
+Invoke-Native $npm @('ci')
 
 # 5. Test.
 if ($skipTests) {
@@ -160,9 +158,11 @@ if (-not $skipPublish -and -not $install -and (Get-ScheduledTask -TaskName 'Stai
   Write-Step 'Aggiornamento di questa postazione'
   Start-ScheduledTask -TaskName 'Staiano HVAC Update'
   $live = ''
-  for ($i = 0; $i -lt 60 -and $live -ne $release.buildId; $i++) {
-    Start-Sleep -Seconds 3
+  $updateDeadline = (Get-Date).AddSeconds(180)
+  while ((Get-Date) -lt $updateDeadline -and $live -ne $release.buildId) {
     try { $live = (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:3015/accedi' -TimeoutSec 5).Headers['X-Staiano-Build'] } catch { }
+    if ($live -eq $release.buildId) { break }
+    Start-Sleep -Milliseconds 500
   }
   if ($live -eq $release.buildId) { Write-Host "postazione aggiornata alla build $live" }
   else { Write-Host "la postazione non e ancora sulla build $($release.buildId): si aggiornera col prossimo ciclo (5 minuti)." -ForegroundColor Yellow }

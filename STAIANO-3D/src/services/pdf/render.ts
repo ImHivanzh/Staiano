@@ -106,7 +106,7 @@ const safe = (s: string) =>
 export async function renderDossierPdf(
   project: Project,
   options: DossierRenderOptions = {},
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const data = buildDossier(project),
     p = data.project;
   const isSummary = options.variant === "summary";
@@ -2202,7 +2202,7 @@ export async function renderDossierPdf(
         navText,
       );
     }
-    return doc.save();
+    return doc.save() as Promise<Uint8Array<ArrayBuffer>>;
   };
   if (isPlenums) {
     drawPlenumsCover();

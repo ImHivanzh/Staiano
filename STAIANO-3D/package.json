@@ -61,7 +61,6 @@
     "three": "^0.183.0",
     "three-gpu-pathtracer": "^0.0.24",
     "three-mesh-bvh": "^0.7.8",
-    "xatlas-web": "^0.1.0",
     "zod": "^4.6.7",
     "zustand": "^5.0.0"
   },

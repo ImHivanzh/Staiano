@@ -144,10 +144,27 @@ export function recomputeProject(project: Project): Project {
   // Otherwise deleting a shared section could also delete an exterior wall.
   const expanded = new Map<string, string[]>();
   const splitWalls: Wall[] = [];
-  for (const w of p.walls) {
+  // Potatura bbox (OPT-RT-1): con gap oltre la tolleranza di onSegment (1e-5)
+  // la coppia non può né incrociarsi né appoggiare un estremo sull'altro.
+  const wallBoxes = p.walls.map((w) => ({
+    minX: Math.min(w.start.x, w.end.x),
+    minY: Math.min(w.start.y, w.end.y),
+    maxX: Math.max(w.start.x, w.end.x),
+    maxY: Math.max(w.start.y, w.end.y),
+  }));
+  for (let wi = 0; wi < p.walls.length; wi++) {
+    const w = p.walls[wi];
+    const wb = wallBoxes[wi];
     const cuts = [w.start, w.end];
-    for (const other of p.walls) {
+    for (let oi = 0; oi < p.walls.length; oi++) {
+      const other = p.walls[oi];
       if (other.id === w.id || other.floorId !== w.floorId) continue;
+      const ob = wallBoxes[oi];
+      if (
+        Math.max(wb.minX, ob.minX) - Math.min(wb.maxX, ob.maxX) > 1e-5 ||
+        Math.max(wb.minY, ob.minY) - Math.min(wb.maxY, ob.maxY) > 1e-5
+      )
+        continue;
       const hit = lineIntersection(w.start, w.end, other.start, other.end);
       if (
         hit &&
@@ -192,6 +209,8 @@ export function recomputeProject(project: Project): Project {
       p.projectSettings.defaultHeightM,
       p.projectSettings.coefficientWm3,
       p.projectSettings.defaultCeilingHeightM ?? null,
+      // I muri sono già quelli splittati qui sopra: niente secondo split.
+      true,
     ),
   );
   p.rooms = p.rooms.map((room) => {

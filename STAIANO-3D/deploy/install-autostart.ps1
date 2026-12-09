@@ -28,6 +28,17 @@ try {
         throw 'Build assente. Eseguire npm run build prima di installare l''avvio automatico.'
     }
     $taskUserSid = ([Security.Principal.NTAccount]::new($RunAsUser)).Translate([Security.Principal.SecurityIdentifier]).Value
+    # SEC-EXE-10: stessa verifica ACL della radice di install-executable.ps1. Il task
+    # esegue uno script da questa cartella: abort se altri SID possono accedervi.
+    $taskAcl = Get-Acl -LiteralPath $taskAppRoot
+    $taskOwnerSid = $taskAcl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+    $taskAllowedSids = @($taskOwnerSid, $taskUserSid, 'S-1-5-18', 'S-1-5-32-544')
+    foreach ($taskRule in $taskAcl.Access) {
+        $taskRuleSid = $taskRule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+        if ($taskRule.AccessControlType -eq 'Allow' -and $taskRuleSid -notin $taskAllowedSids) {
+            throw ('Radice applicazione accessibile a utenti non ammessi (' + $taskRuleSid + '): consentire solo owner, SYSTEM, Administrators e ' + $RunAsUser + '. Nessuna modifica applicata.')
+        }
+    }
     $taskExisting = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
     if ($taskExisting) {
         if (-not ($taskExisting.Actions | Where-Object { $_.Arguments -like ('*"' + $taskStartScript + '"*') })) {

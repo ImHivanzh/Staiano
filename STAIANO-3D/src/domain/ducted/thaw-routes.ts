@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { vec3 } from "../geometry/vectors";
 import type { Duct, Pillar, Point, Project } from "@/schemas/project";
 import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
 import { pillarFootprint, pillarSpanM } from "../geometry/pillars";
@@ -172,7 +172,7 @@ function crossesFootprint(
 /** Distanza fra il tracciato e il poligono sotto il margine. */
 function planTouchesPolygon(plan: RoutePoint[], polygon: Point[], margin = 0) {
   const reach = margin + 1e-6;
-  const at = (point: { x: number; y: number }) => new Vector3(point.x, point.y, 0);
+  const at = (point: { x: number; y: number }) => vec3(point.x, point.y, 0);
   for (let i = 1; i < plan.length; i++) {
     if (pointInPolygon(plan[i], polygon)) return true;
     for (let j = 0; j < polygon.length; j++)

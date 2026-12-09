@@ -15,6 +15,8 @@ import {
   accessible,
   acquireLease,
   audit,
+  leaseFilePath,
+  leaseTransaction,
   requireLease,
   readSharedProjects,
   sharedTransaction,
@@ -116,6 +118,41 @@ it("limita il registro audit alle voci più recenti", () => {
   for (let i = 0; i < 250; i++) audit(item, "admin", `azione ${i}`);
   expect(item.audit).toHaveLength(200);
   expect(item.audit.at(-1)?.action).toBe("azione 249");
+});
+it("migra le lease dal formato combinato e le transazioni lease non toccano i records", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "staiano-lease-"));
+  const file = join(folder, "projects.json");
+  try {
+    const item = record();
+    item.lease = { username: "admin", token: "tok", expires: 1_000_000 };
+    // Vecchio formato: lease dentro il file records, nessun file lease.
+    await writeFile(file, JSON.stringify({ test: item }), { mode: 0o600 });
+    expect((await readSharedProjects(file)).test.lease?.token).toBe("tok");
+    const before = JSON.parse(await readFile(file, "utf8"));
+    expect(before.test.lease.token).toBe("tok");
+    await leaseTransaction((items) => {
+      acquireLease(items.test, "admin", "tok", 999_000);
+    }, file);
+    // Solo il file lease è stato scritto/aggiornato.
+    const leases = JSON.parse(await readFile(leaseFilePath(file), "utf8"));
+    expect(leases.test).toEqual({
+      username: "admin",
+      token: "tok",
+      expires: 999_000 + 90_000,
+    });
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual(before);
+    // Una transazione records azzera la lease nel file ma la preserva in lettura.
+    await sharedTransaction((items) => {
+      items.test.revision++;
+    }, file);
+    expect(JSON.parse(await readFile(file, "utf8")).test.lease).toBeNull();
+    expect((await readSharedProjects(file)).test.lease?.expires).toBe(
+      999_000 + 90_000,
+    );
+    expect((await readSharedProjects(file)).test.revision).toBe(2);
+  } finally {
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
 });
 it("recupera un lock abbandonato anche se il PID è stato riassegnato a un processo vivo", async () => {
   const dir = await mkdtemp(join(tmpdir(), "shared-stale-"));

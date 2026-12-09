@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isSameOrigin, requestOrigin } from "@/server/auth";
+import {
+  clearBucketAttempts,
+  isSameOrigin,
+  requestOrigin,
+  takeBucketAttempt,
+} from "@/server/auth";
 import { isLicenseAdmin, publicLicenseStatus } from "@/server/license-access";
 import { startUpdateTask } from "@/server/host-maintenance";
 import { readBoundedBody, RequestBodyTooLargeError } from "@/server/request-body";
@@ -57,7 +62,9 @@ async function view(admin: boolean) {
   ]);
   return {
     status: admin ? status : publicLicenseStatus(status),
-    setup: admin ? setup : { ...setup, serverUrl: "", filePath: "" },
+    setup: admin
+      ? setup
+      : { ...setup, serverUrl: "", filePath: "", machineId: "" },
     build: buildInfo(),
   };
 }
@@ -100,8 +107,23 @@ export async function POST(request: NextRequest) {
   const redirect = (query: string) =>
     NextResponse.redirect(new URL(`/licenza?${query}`, origin), 303);
   const admin = await isLicenseAdmin(request);
+  // SEC-AU-5/6/API-2: activate e update (recovery pre-login) sono rate-limited
+  // per cliente prima di qualsiasi effetto; l'update resta senza login di
+  // proposito. Il bucket si azzera al successo dell'operazione.
+  const rateLimited = (bucket: string) => {
+    const retry = takeBucketAttempt(request, bucket);
+    if (!retry) return null;
+    const message = "Troppi tentativi. Riprova più tardi.";
+    if (fromForm) return redirect(`error=${encodeURIComponent(message)}`);
+    return NextResponse.json(
+      { message },
+      { status: 429, headers: { ...headers, "Retry-After": String(retry) } },
+    );
+  };
   try {
     if (action === "activate") {
+      const limited = rateLimited("license-activate");
+      if (limited) return limited;
       // Senza login si attiva solo una postazione senza licenza valida: sostituire una licenza attiva è da amministratore.
       if (
         !admin &&
@@ -117,10 +139,13 @@ export async function POST(request: NextRequest) {
           { status: 403, headers },
         );
       await activateLicense(licenseKey);
+      clearBucketAttempts(request, "license-activate");
       if (fromForm) return redirect("ok=1");
       return NextResponse.json(await view(admin), { headers });
     }
     if (action === "update") {
+      const limited = rateLimited("license-update");
+      if (limited) return limited;
       // Solo a build obsoleta: avvia lo stesso controllo aggiornamenti del ciclo di 5 minuti.
       if ((await licenseStatus({ force: true })).state !== "update-required") {
         if (fromForm) return redirect("refresh=1");
@@ -130,6 +155,7 @@ export async function POST(request: NextRequest) {
         );
       }
       startUpdateTask();
+      clearBucketAttempts(request, "license-update");
       if (fromForm) return redirect("aggiornamento=1");
       return NextResponse.json({ started: true }, { status: 202, headers });
     }
@@ -147,6 +173,10 @@ export async function POST(request: NextRequest) {
       );
     if (action === "refresh") {
       const status = await licenseStatus({ force: true });
+      if (status.ok) {
+        clearBucketAttempts(request, "license-activate");
+        clearBucketAttempts(request, "license-update");
+      }
       if (fromForm) return redirect(status.ok ? "ok=1" : "refresh=1");
       return NextResponse.json(await view(admin), { headers });
     }

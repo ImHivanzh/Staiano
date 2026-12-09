@@ -191,15 +191,25 @@ async function readPdf(file: File, pageNumber: number): Promise<ParsedPlan> {
     // Extract before rendering: PDF.js mutates the packed operators into Path2D during render.
     const operators = await page.getOperatorList();
     let vectors: { segments: ParsedPlan["segments"]; warnings: string[] };
-    try {
-      vectors = extractPdfVectors(operators, pdfjs.OPS, viewport.transform);
-    } catch {
+    // Oltre 1M operatori l'estrazione non vale il costo: resta lo sfondo raster.
+    if (operators.fnArray.length > 1_000_000) {
       vectors = {
         segments: [],
         warnings: [
           "Troppi tracciati vettoriali: disponibile l'importazione come sfondo.",
         ],
       };
+    } else {
+      try {
+        vectors = extractPdfVectors(operators, pdfjs.OPS, viewport.transform);
+      } catch {
+        vectors = {
+          segments: [],
+          warnings: [
+            "Troppi tracciati vettoriali: disponibile l'importazione come sfondo.",
+          ],
+        };
+      }
     }
     await page.render({
       canvas,

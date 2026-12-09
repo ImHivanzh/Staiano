@@ -1,5 +1,6 @@
 import { z } from "zod";
 import snapshot from "../../../catalog-data/generated/models3d.json" with { type: "json" };
+import { httpsUrlSchema } from "./radiator-schema";
 
 const dimensions = z.tuple([
   z.number().positive().max(10000),
@@ -15,8 +16,8 @@ export const model3dSchema = z
     columns: z.number().int().min(2).max(6),
     elements: z.number().int().positive(),
     revision: z.string().min(1),
-    sourceUrl: z.url(),
-    sourcePage: z.url(),
+    sourceUrl: httpsUrlSchema,
+    sourcePage: httpsUrlSchema,
     sourceFormat: z.literal("obj"),
     sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
     sourceBytes: z.number().int().positive(),

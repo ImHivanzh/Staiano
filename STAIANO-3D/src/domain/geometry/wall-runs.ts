@@ -101,6 +101,15 @@ export function wallRunMeasuredLength(
 ): number {
   const run = wallRun(project, wallId);
   if (!run) return 0;
+  return wallRunMeasuredLengthFromRun(project, run, mode);
+}
+
+/** Come `wallRunMeasuredLength`, ma sulla run già calcolata dal chiamante. */
+export function wallRunMeasuredLengthFromRun(
+  project: Project,
+  run: WallRun,
+  mode: DimensionMode = "internal",
+): number {
   if (run.walls.length === 1) return wallMeasuredLength(project, run.walls[0], mode);
   const axis = distance(run.start, run.end);
   if (axis < 1e-9) return 0;

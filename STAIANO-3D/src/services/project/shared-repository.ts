@@ -1,5 +1,10 @@
-import type { Project } from "@/schemas/project";
-import { IndexedDbProjectRepository, ProjectConflictError } from "./repository";
+import { CURRENT_SCHEMA_VERSION, type Project } from "@/schemas/project";
+import {
+  IndexedDbProjectRepository,
+  ProjectConflictError,
+  projectHeader,
+  type ProjectHeader,
+} from "./repository";
 import { MAX_PROJECT_BYTES, prepareProject } from "./format";
 import { assertPayloadSize, PayloadTooLargeError } from "@/utils/payload-size";
 export type SharedDetails = {
@@ -11,6 +16,51 @@ export type SharedDetails = {
   audit: { at: string; username: string; action: string; revision: number }[];
   editingBy?: string | null;
 };
+/** Riepilogo lista (`GET /api/projects` senza `full=1`): niente progetto intero. */
+export type SharedProjectSummary = {
+  id: string;
+  name: string;
+  code: string;
+  updatedAt: string;
+  revision: number;
+  owner: string;
+  roomCount: number;
+  floorCount: number;
+  editingBy: string | null;
+};
+function isSummary(item: unknown): item is SharedProjectSummary {
+  return (
+    !!item &&
+    typeof item === "object" &&
+    !("schemaVersion" in (item as Record<string, unknown>))
+  );
+}
+/**
+ * Fonde una risposta metadata-only (acquire/renew/release) o completa sui
+ * dettagli già noti: il progetto locale non si perde se il server non lo
+ * rimanda. Le risposte complete storiche restano accettate.
+ */
+function mergeSharedDetails(
+  existing: SharedDetails | undefined,
+  updated: SharedDetails,
+): SharedDetails {
+  if (!updated?.project) {
+    return {
+      ...existing,
+      revision: updated?.revision ?? existing?.revision,
+      owner: updated?.owner ?? existing?.owner,
+      members: updated?.members ?? existing?.members,
+      audit: updated?.audit ?? existing?.audit,
+      editingBy: updated?.editingBy ?? existing?.editingBy,
+    } as SharedDetails;
+  }
+  return {
+    ...existing,
+    ...updated,
+    previous:
+      updated.previous !== undefined ? updated.previous : existing?.previous,
+  } as SharedDetails;
+}
 // Le letture dall'archivio condiviso non devono congelare l'app se il servizio
 // locale non risponde: scadono e il chiamante ripiega sui progetti locali.
 const SHARED_READ_TIMEOUT_MS = 8_000;
@@ -72,8 +122,13 @@ export async function sharedRequest(path = "", body?: object) {
   }
   if (result.project) result.project = await prepareProject(result.project);
   if (result.previous) result.previous = await prepareProject(result.previous);
+  // I riepiloghi lista non sono progetti: niente prepareProject su di essi.
   if (Array.isArray(result.projects))
-    result.projects = await Promise.all(result.projects.map(prepareProject));
+    result.projects = await Promise.all(
+      result.projects.map((item: unknown) =>
+        isSummary(item) ? item : prepareProject(item),
+      ),
+    );
   return result;
 }
 export class SharedProjectRepository extends IndexedDbProjectRepository {
@@ -99,6 +154,13 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
       `?id=${encodeURIComponent(id)}`,
     );
     const existing = this.shared.get(id);
+    // Revisione cambiata sul server: si adotta anche il progetto (previous è
+    // il suo predecessore, tenerlo col progetto locale sarebbe incoerente),
+    // ma la revisione attesa resta quella locale — un save con modifiche
+    // locali non salvate fallisce chiuso invece di sovrascrivere la versione
+    // nuova. A parità di revisione il comportamento resta quello attuale.
+    const revisionChanged =
+      existing !== undefined && details.revision !== existing.revision;
     this.shared.set(
       id,
       existing
@@ -107,6 +169,9 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
             owner: details.owner,
             members: details.members,
             audit: details.audit,
+            ...(revisionChanged && details.project
+              ? { project: details.project }
+              : {}),
             previous: details.previous,
             editingBy: details.editingBy,
           }
@@ -118,10 +183,13 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
     const id = details.project.id;
     this.shared.set(id, details);
     try {
-      this.shared.set(
+      // Acquire metadata-only: il dettaglio scaricato da refresh resta valido.
+      const acquired = await sharedRequest("", {
+        action: "acquire",
         id,
-        await sharedRequest("", { action: "acquire", id, token: this.token }),
-      );
+        token: this.token,
+      });
+      this.shared.set(id, mergeSharedDetails(details, acquired));
       this.readonlyIds.delete(id);
     } catch (error) {
       this.readonlyIds.add(id);
@@ -156,17 +224,22 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
         token: this.token,
         revision: details.revision,
       });
-      if (action !== "release" && action !== "delete")
+      if (action !== "release" && action !== "delete") {
+        const existing = this.shared.get(id)!;
+        // Renew: come prima, non avanzare la revisione attesa di modifiche
+        // locali non salvate (audit/members/editingBy sì).
         this.shared.set(
           id,
           action === "renew"
             ? {
-                ...this.shared.get(id)!,
-                audit: updated.audit,
-                members: updated.members,
+                ...existing,
+                audit: updated.audit ?? existing.audit,
+                members: updated.members ?? existing.members,
+                editingBy: updated.editingBy ?? existing.editingBy,
               }
-            : updated,
+            : mergeSharedDetails(existing, updated),
         );
+      }
       return updated;
     } catch (error) {
       if (error instanceof ProjectConflictError) {
@@ -176,14 +249,65 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
       throw error;
     }
   }
+  /**
+   * Elenco leggero: locali dal DB header separato, condivisi dai sommari
+   * server (`?summaries=1`). `list()` resta per compatibilità di contratto.
+   */
+  async listHeaders(): Promise<ProjectHeader[]> {
+    const local = await super.listHeaders();
+    try {
+      const { projects } = await sharedRequest("?summaries=1");
+      this.listError = null;
+      const ids = new Set(projects.map((p: { id: string }) => p.id));
+      const sharedHeaders: ProjectHeader[] = projects.map((item: unknown) =>
+        isSummary(item)
+          ? {
+              id: item.id,
+              name: item.name,
+              code: item.code,
+              updatedAt: item.updatedAt,
+              schemaVersion: CURRENT_SCHEMA_VERSION,
+              roomCount: item.roomCount,
+              floorCount: item.floorCount,
+            }
+          : projectHeader(item as Project),
+      );
+      return [
+        ...sharedHeaders,
+        ...local.filter((h) => !ids.has(h.id)),
+      ].toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    } catch {
+      this.listError =
+        "Archivio condiviso non disponibile. Sono visibili solo i progetti locali; quelli condivisi non sono stati cancellati.";
+      return local.filter((h) => !this.isShared(h.id));
+    }
+  }
   async list() {
     const local = await super.list();
     try {
-      const { projects } = await sharedRequest();
+      const { projects } = await sharedRequest("?summaries=1");
       this.listError = null;
-      const ids = new Set(projects.map((p: Project) => p.id));
-      return [...projects, ...local.filter((p) => !ids.has(p.id))].toSorted(
-        (a: Project, b: Project) => b.updatedAt.localeCompare(a.updatedAt),
+      const ids = new Set(projects.map((p: { id: string }) => p.id));
+      // I riepiloghi diventano stub con i campi che l'elenco usa
+      // (name/code/updatedAt e lunghezze rooms/floors); il progetto vero
+      // si scarica all'apertura con get(). I server storici rispondono
+      // ancora con progetti completi: quelli passano invariati.
+      const sharedProjects: Project[] = projects.map((item: unknown) =>
+        isSummary(item)
+          ? ({
+              ...item,
+              schemaVersion: CURRENT_SCHEMA_VERSION,
+              floors: Array.from({ length: item.floorCount }, () => ({})),
+              rooms: Array.from({ length: item.roomCount }, () => ({})),
+              walls: [],
+            } as unknown as Project)
+          : (item as Project),
+      );
+      return [
+        ...sharedProjects,
+        ...local.filter((p) => !ids.has(p.id)),
+      ].toSorted((a: Project, b: Project) =>
+        b.updatedAt.localeCompare(a.updatedAt),
       );
     } catch {
       this.listError =
@@ -194,10 +318,8 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
   async get(id: string) {
     let details: SharedDetails;
     try {
-      if (!this.isShared(id)) {
-        const { projects } = await sharedRequest();
-        if (!projects.some((p: Project) => p.id === id)) return super.get(id);
-      }
+      // Dettaglio una volta sola: niente download della lista per sapere se
+      // il progetto è condiviso (404 sul dettaglio = ripiega sul locale).
       details = await this.refresh(id);
     } catch (error) {
       if (this.isShared(id)) throw error;
@@ -217,7 +339,12 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
         revision: details.revision,
         project,
       });
-      this.shared.set(project.id, { ...updated, previous: details.project });
+      const merged = mergeSharedDetails(details, updated);
+      this.shared.set(project.id, {
+        ...merged,
+        previous: details.project,
+        project: updated.project ? merged.project : project,
+      });
     } catch (error) {
       // Un salvataggio troppo grande non è partito: il progetto resta modificabile.
       // Ogni altro errore blocca in sola lettura (lo stato del lease è incerto); `resume` lo sblocca.
@@ -245,7 +372,10 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
         await sharedRequest("", { action: "release", id, token: this.token });
         return false;
       }
-      this.shared.set(id, { ...acquired, previous: local.previous });
+      this.shared.set(id, {
+        ...mergeSharedDetails(local, acquired),
+        previous: local.previous,
+      });
       this.readonlyIds.delete(id);
       this.notify();
       return true;

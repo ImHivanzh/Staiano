@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sourceMetadataSchema } from "./radiator-schema";
+import { httpsUrlSchema, sourceMetadataSchema } from "./radiator-schema";
 
 /** Recorded order choices. Absence never means a guessed finish or model. */
 export const terminalCommercialOptionsSchema = z.object({
@@ -94,7 +94,7 @@ export const ecoclimaPriceCatalogSchema = z
     coverage: z.array(
       z.object({
         familyCode: z.string(),
-        sourceUrl: z.url(),
+        sourceUrl: httpsUrlSchema,
         status: z.enum([
           "published",
           "no-published-price",

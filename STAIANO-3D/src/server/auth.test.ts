@@ -11,6 +11,7 @@ import {
   changeUserPassword,
   getSessionUser,
   manageUser,
+  revokeSessionToken,
   cookieOptions,
   createSession,
   getAccessConfig,
@@ -18,6 +19,9 @@ import {
   safeReturnPath,
   SESSION_COOKIE,
   SESSION_SECONDS,
+  clearBucketAttempts,
+  requestOrigin,
+  takeBucketAttempt,
   takeLoginAttempt,
   takeLoginAccountAttempt,
   verifyPassword,
@@ -56,11 +60,11 @@ async function configure(value = config()) {
 }
 
 function request(path: string, options: RequestInit = {}) {
-  return new NextRequest(`https://hvac.example${path}`, {
+  return new NextRequest(`https://hvac.internal.staianopoint.com${path}`, {
     ...options,
     signal: options.signal ?? undefined,
     headers: {
-      host: "hvac.example",
+      host: "hvac.internal.staianopoint.com",
       ...Object.fromEntries(new Headers(options.headers)),
     },
   });
@@ -79,7 +83,7 @@ describe("gestione utenti dal profilo admin", () => {
   const post = (
     cookie: string,
     fields: Record<string, string>,
-    origin = "https://hvac.example",
+    origin = "https://hvac.internal.staianopoint.com",
   ) =>
     manageUsers(
       request("/api/admin/users", {
@@ -343,8 +347,8 @@ describe("request security", () => {
   it("checks public HTTPS origin against the Host preserved by Caddy", () => {
     const forwarded = request("/api/auth/login", {
       headers: {
-        origin: "https://hvac.example",
-        "x-forwarded-host": "hvac.example",
+        origin: "https://hvac.internal.staianopoint.com",
+        "x-forwarded-host": "hvac.internal.staianopoint.com",
         "x-forwarded-proto": "https",
       },
     });
@@ -370,6 +374,98 @@ describe("request security", () => {
         }),
       ),
     ).toBe(false);
+  });
+
+  it("rejects hosts outside the allowlist even when Origin matches Host", () => {
+    const rebound = new Request("https://evil.example/api/auth/login", {
+      headers: { host: "evil.example", origin: "https://evil.example" },
+    });
+    expect(isSameOrigin(rebound)).toBe(false);
+    const canonical = new Request(
+      "https://hvac.internal.staianopoint.com/api/auth/login",
+      {
+        headers: {
+          host: "hvac.internal.staianopoint.com",
+          origin: "https://hvac.internal.staianopoint.com",
+        },
+      },
+    );
+    expect(isSameOrigin(canonical)).toBe(true);
+  });
+
+  it("revokes a copied cookie at logout, in memory and on disk", async () => {
+    const value = await configure();
+    const token = createSession(value);
+    expect(verifySession(token, value)).toBe(true);
+    await revokeSessionToken(token);
+    const updated = await getAccessConfig();
+    expect(updated.revokedSessions).toHaveLength(1);
+    expect(verifySession(token, updated)).toBe(false);
+    expect(verifySession(token, value)).toBe(false);
+  });
+
+  it("normalizes host case and trailing dot before the allowlist check", () => {
+    const local = new Request("http://localhost:3015/api/auth/login", {
+      headers: {
+        host: "LOCALHOST.:3015",
+        origin: "http://localhost:3015",
+      },
+    });
+    expect(requestOrigin(local)).toBe("http://localhost:3015");
+    expect(isSameOrigin(local)).toBe(true);
+    const canonical = new Request(
+      "https://hvac.internal.staianopoint.com/api/auth/login",
+      {
+        headers: {
+          host: "HVAC.INTERNAL.STAIANOPOINT.COM.",
+          origin: "https://hvac.internal.staianopoint.com",
+        },
+      },
+    );
+    expect(requestOrigin(canonical)).toBe(
+      "https://hvac.internal.staianopoint.com",
+    );
+    expect(isSameOrigin(canonical)).toBe(true);
+    // Fuori allowlist resta fuori, anche con punto finale; la LAN non entra.
+    expect(
+      requestOrigin(
+        new Request("https://evil.example/api/auth/login", {
+          headers: { host: "EVIL.example." },
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      requestOrigin(
+        new Request("http://192.168.1.10:3015/api/auth/login", {
+          headers: { host: "192.168.1.10:3015" },
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it("bucket attempts are per client and clearing one does not touch the login limiter", () => {
+    const now = Date.now() + 5 * 86400000;
+    const client = (address: string) =>
+      request("/api/license", { headers: { "x-forwarded-for": address } });
+    for (let count = 0; count < 5; count++)
+      expect(takeBucketAttempt(client("203.0.113.201"), "license-activate", now)).toBe(0);
+    expect(
+      takeBucketAttempt(client("203.0.113.201"), "license-activate", now),
+    ).toBeGreaterThan(0);
+    // Altro cliente e altro bucket non sono bloccati.
+    expect(
+      takeBucketAttempt(client("203.0.113.202"), "license-activate", now),
+    ).toBe(0);
+    expect(
+      takeBucketAttempt(client("203.0.113.201"), "license-update", now),
+    ).toBe(0);
+    // Il limiter login per username resta indipendente.
+    expect(takeLoginAttempt(client("203.0.113.201"), now, "admin")).toBe(0);
+    // Clear al successo: il bucket riparte da zero.
+    clearBucketAttempts(client("203.0.113.201"), "license-activate");
+    expect(
+      takeBucketAttempt(client("203.0.113.201"), "license-activate", now),
+    ).toBe(0);
   });
 
   it("allows local HTTP without dropping same-origin validation", () => {
@@ -501,7 +597,7 @@ describe("protected app", () => {
       const response = await proxy(request(path));
       expect(response.status).toBe(303);
       expect(response.headers.get("location")).toBe(
-        `https://hvac.example/accedi?next=${encodeURIComponent(path)}`,
+        `https://hvac.internal.staianopoint.com/accedi?next=${encodeURIComponent(path)}`,
       );
     }
     // I chunk compilati devono caricarsi anche dal visore senza cookie: sono
@@ -563,7 +659,7 @@ describe("protected app", () => {
       request("/api/auth/login", {
         method: "POST",
         headers: {
-          origin: "https://hvac.example",
+          origin: "https://hvac.internal.staianopoint.com",
           "content-type": "application/x-www-form-urlencoded",
           "x-forwarded-for": "203.0.113.76",
         },
@@ -584,7 +680,7 @@ describe("protected app", () => {
       request("/api/auth/logout", {
         method: "POST",
         headers: {
-          origin: "https://hvac.example",
+          origin: "https://hvac.internal.staianopoint.com",
           cookie: cookie.split(";")[0],
         },
       }),
@@ -609,7 +705,7 @@ describe("protected app", () => {
       request("/api/auth/login", {
         method: "POST",
         headers: {
-          origin: "https://hvac.example",
+          origin: "https://hvac.internal.staianopoint.com",
           "content-type": "application/x-www-form-urlencoded",
           "x-forwarded-for": "203.0.113.99",
         },
@@ -622,7 +718,7 @@ describe("protected app", () => {
       request("/api/auth/login", {
         method: "POST",
         headers: {
-          origin: "https://hvac.example",
+          origin: "https://hvac.internal.staianopoint.com",
           "content-type": "application/x-www-form-urlencoded",
           "x-forwarded-for": "203.0.113.99",
         },
@@ -782,7 +878,7 @@ describe("named users", () => {
       (entry) => entry.username === "samuele",
     )!;
     const headers = {
-      origin: "https://hvac.example",
+      origin: "https://hvac.internal.staianopoint.com",
       "content-type": "application/x-www-form-urlencoded",
       "x-forwarded-for": "203.0.113.101",
     };
@@ -815,7 +911,7 @@ describe("named users", () => {
     const page = await loginPage(request("/accedi", { headers: { cookie } }));
     expect(await page.text()).toContain('action="/api/auth/change-password"');
     const newPassword = "Personal-test-password-2026";
-    const change = (currentPassword: string, origin = "https://hvac.example") =>
+    const change = (currentPassword: string, origin = "https://hvac.internal.staianopoint.com") =>
       changePassword(
         request("/api/auth/change-password", {
           method: "POST",

@@ -112,8 +112,17 @@ function ductSegmentPolygon(start: Point, end: Point, widthM: number) {
   ].join(" ");
 }
 
-/** Problemi dei canali tra una bocchetta e una macchina, nel progetto dato. */
-function ductProblems(saved: Project, terminalId: string, systemId: string) {
+/**
+ * Problemi dei canali tra una bocchetta e una macchina, nel progetto dato.
+ * OPT-RT-6: con `revision` (solo per il progetto corrente dello store) la
+ * cache di validateProject firma sulla revision invece che sul contenuto.
+ */
+function ductProblems(
+  saved: Project,
+  terminalId: string,
+  systemId: string,
+  revision?: number,
+) {
   const ductIds = (saved.ducts ?? [])
     .filter(
       (item) => item.terminalId === terminalId && item.systemId === systemId,
@@ -121,7 +130,7 @@ function ductProblems(saved: Project, terminalId: string, systemId: string) {
     .map((item) => item.id);
   return {
     ductIds,
-    problems: validateProject(saved).filter(
+    problems: validateProject(saved, revision).filter(
       (check) =>
         check.status !== "valid" && ductIds.includes(check.entityId ?? ""),
     ),
@@ -740,8 +749,14 @@ export function GraphicalDuctedConfigurator({
             .project,
       );
       if (useProjectStore.getState().error) return;
-      const saved = useProjectStore.getState().project!;
-      const { ductIds, problems } = ductProblems(saved, terminalId, systemId);
+      const savedState = useProjectStore.getState();
+      const saved = savedState.project!;
+      const { ductIds, problems } = ductProblems(
+        saved,
+        terminalId,
+        systemId,
+        savedState.project === saved ? savedState.revision : undefined,
+      );
       const machine = saved.hvacSystems.find((item) => item.id === systemId)
         ?.indoorUnits[0];
       setActiveSystemId(systemId);

@@ -10,11 +10,79 @@ type Reply = {
   error?: string;
   phase?: string;
   progress?: { done: number; total: number };
+  requestId?: number;
 };
 
 // Una richiesta alla volta: il calcolo è pesante e la coda è corta (una passata
 // per i canali legacy).
 let queue: Promise<void> = Promise.resolve();
+
+// Worker persistente: spawn/re-parse a ogni modifica erano il costo. Respawn
+// solo su timeout idle (120s senza messaggi) o errore fatale (onerror).
+let worker: Worker | null = null;
+let workerCtor: typeof Worker | undefined;
+let nextId = 1;
+let pending: {
+  id: number;
+  resolve: (ducts: Duct[] | null) => void;
+  onProgress?: (done: number, total: number) => void;
+  timer: ReturnType<typeof setTimeout> | undefined;
+} | null = null;
+
+function killWorker() {
+  if (!worker) return;
+  worker.onmessage = null;
+  worker.onerror = null;
+  worker.terminate();
+  worker = null;
+  workerCtor = undefined;
+}
+function finish(ducts: Duct[] | null) {
+  const current = pending;
+  if (!current) return;
+  pending = null;
+  clearTimeout(current.timer);
+  current.resolve(ducts);
+}
+function alive() {
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending.timer = setTimeout(() => {
+    killWorker();
+    finish(null);
+  }, IDLE_MS);
+}
+function ensureWorker(): Worker | null {
+  if (worker && workerCtor === Worker) return worker;
+  killWorker();
+  try {
+    worker = new Worker("/workers/project.worker.js");
+  } catch {
+    worker = null;
+    return null;
+  }
+  workerCtor = Worker;
+  worker.onmessage = (event: MessageEvent<Reply>) => {
+    if (!pending) return;
+    const data = event.data;
+    // Il worker storico non rimanda l'id nei progressi: accettiamo risposte
+    // senza, scartando quelle di una richiesta non più corrente se l'id c'è.
+    if (data.requestId !== undefined && data.requestId !== pending.id) return;
+    // Ogni messaggio, fase o progresso che sia, è un segno di vita.
+    alive();
+    if (data.error) return finish(null);
+    if (data.progress) {
+      pending.onProgress?.(data.progress.done, data.progress.total);
+      return;
+    }
+    if (data.ducts) finish(data.ducts);
+  };
+  worker.onerror = () => {
+    killWorker();
+    finish(null);
+  };
+  return worker;
+}
 
 function send(
   project: Project,
@@ -22,34 +90,17 @@ function send(
   onProgress?: (done: number, total: number) => void,
 ): Promise<Duct[] | null> {
   return new Promise<Duct[] | null>((resolve) => {
-    const worker = new Worker("/workers/project.worker.js");
-    let settled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const finish = (ducts: Duct[] | null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      worker.terminate();
-      resolve(ducts);
-    };
-    const alive = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => finish(null), IDLE_MS);
-    };
-    worker.onmessage = (event: MessageEvent<Reply>) => {
-      const data = event.data;
-      // Ogni messaggio, fase o progresso che sia, è un segno di vita.
-      alive();
-      if (data.error) return finish(null);
-      if (data.progress) {
-        onProgress?.(data.progress.done, data.progress.total);
-        return;
-      }
-      if (data.ducts) finish(data.ducts);
-    };
-    worker.onerror = () => finish(null);
+    const current = ensureWorker();
+    if (!current) return resolve(null);
+    const id = nextId++;
+    pending = { id, resolve, onProgress, timer: undefined };
     alive();
-    worker.postMessage({ kind: "percorsi", project, ids });
+    try {
+      current.postMessage({ kind: "percorsi", project, ids, requestId: id });
+    } catch {
+      killWorker();
+      finish(null);
+    }
   });
 }
 

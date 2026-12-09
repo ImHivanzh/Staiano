@@ -10,7 +10,7 @@ import {
 import path from "node:path";
 import { z } from "zod";
 import { reconstructionSchema } from "./reconstruction-schema";
-import { setupState } from "./plan-recognizer-setup";
+import { recognizerHome, setupState } from "./plan-recognizer-setup";
 
 const runtimeSchema = z.object({
   python: z.string(),
@@ -167,15 +167,28 @@ export async function planRecognizerRuntime() {
   );
   if (!config.success) return null;
   const runtime = config.data;
-  for (const file of [
+  // plan-ai.json dichiara solo percorsi già scaricati sotto recognizerHome():
+  // python/source/checkpoint altrove significano runtime non configurato.
+  const home = path.resolve(recognizerHome());
+  const underHome = (target: string) => {
+    const relative = path.relative(home, path.resolve(target));
+    return (
+      relative !== "" &&
+      relative !== ".." &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative)
+    );
+  };
+  for (const candidate of [
     runtime.python,
     path.join(runtime.source, "models/raster2seq.py"),
     runtime.checkpoint,
   ])
     if (
-      !path.isAbsolute(file) ||
+      !path.isAbsolute(candidate) ||
+      !underHome(candidate) ||
       !(
-        await stat(/* turbopackIgnore: true */ file).catch(() => null)
+        await stat(/* turbopackIgnore: true */ candidate).catch(() => null)
       )?.isFile()
     )
       return null;
@@ -311,6 +324,7 @@ export async function reconstructImage(request: Request) {
     return result;
   } finally {
     busy = false;
-    if (work) await rm(work, { recursive: true, force: true });
+    if (work && path.dirname(work) === root)
+      await rm(work, { recursive: true, force: true });
   }
 }

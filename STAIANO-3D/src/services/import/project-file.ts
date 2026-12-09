@@ -1,4 +1,4 @@
-import type { Project } from "@/schemas/project";
+import { projectSchema, type Project } from "@/schemas/project";
 import {
   MAX_PROJECT_BYTES,
   openProjectStaged,
@@ -7,10 +7,7 @@ import { ductsNeedingRoute, frozenDuct } from "@/domain/ducted/freeze-routes";
 import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { loadProjectCatalogs } from "@/services/project/catalogs";
-import {
-  decodeProjectBufferWithVersion,
-  parseProject,
-} from "@/services/project/parse";
+import { decodeProjectBufferWithVersion } from "@/services/project/parse";
 
 /**
  * L'import è solo lettura: decodifica, migrazione, validazione e cataloghi.
@@ -108,7 +105,14 @@ function readInWorker(
       if (!data.project)
         return finish(new Error(data.error ?? "Importazione fallita."));
       try {
-        finish(undefined, parseProject(data.project));
+        // Worker ha già decodificato/migrato/aperto: qui solo safeParse leggero,
+        // niente seconda migrazione né refresh sul main thread.
+        const parsed = projectSchema.safeParse(data.project);
+        if (!parsed.success)
+          throw new Error(
+            `Progetto non valido: ${parsed.error.issues[0]?.message ?? "schema errato"}.`,
+          );
+        finish(undefined, parsed.data);
       } catch (error) {
         finish(
           error instanceof Error ? error : new Error("Importazione fallita."),

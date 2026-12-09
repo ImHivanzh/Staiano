@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
@@ -44,6 +44,30 @@ it("builds immutable per-revision assets without changing the canonical archives
     }
     expect(await readFile(source, "utf8")).toBe(original);
     expect((await buildCatalogHistory(root)).catalogs).toEqual(index.catalogs);
+    // OPT-BE-8/BD-1: asset orfani eliminati, quelli del solo indice precedente
+    // conservati per una generazione (build precedente ancora in servizio).
+    const exists = async (file: string) =>
+      stat(file).then(() => true, () => false);
+    const orphan = `${"0".repeat(64)}.json`;
+    await writeFile(path.join(root, "public/catalog-history", orphan), "{}");
+    await writeFile(source, JSON.stringify({ old: archive.old }, null, 2));
+    const second = await buildCatalogHistory(root);
+    expect(Object.keys(second.catalogs.hvac)).toEqual(["old"]);
+    const olderFile = index.catalogs.hvac.older.file;
+    expect(
+      await exists(path.join(root, "public/catalog-history", olderFile)),
+    ).toBe(true);
+    expect(await exists(path.join(root, "public/catalog-history", orphan))).toBe(
+      false,
+    );
+    await buildCatalogHistory(root); // precedente = secondo indice (solo "old"), prev2 = indice iniziale
+    expect(
+      await exists(path.join(root, "public/catalog-history", olderFile)),
+    ).toBe(true);
+    await buildCatalogHistory(root); // prev1/prev2 ora solo "old": l'asset di due generazioni prima decade
+    expect(
+      await exists(path.join(root, "public/catalog-history", olderFile)),
+    ).toBe(false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

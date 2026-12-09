@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
@@ -155,6 +156,13 @@ function executeOda(
   });
 }
 
+/** La cartella di lavoro deve essere reale: un collegamento qui dirotta scritture e rm. */
+async function assertNotSymlink(directory: string) {
+  const info = await lstat(directory).catch(() => null);
+  if (info?.isSymbolicLink())
+    throw new Error("Cartella di lavoro DWG non sicura: collegamento rilevato.");
+}
+
 export async function convertDwgDetailed(data: Uint8Array) {
   if (data.byteLength > MAX_DWG_BYTES)
     throw new Error("DWG troppo grande. Limite32MB.");
@@ -171,8 +179,11 @@ export async function convertDwgDetailed(data: Uint8Array) {
   const root = path.resolve(process.cwd(), ".cache", "dwg-import");
   let work: string | undefined;
   try {
+    await assertNotSymlink(root);
     await mkdir(root, { recursive: true });
+    await assertNotSymlink(root);
     work = await mkdtemp(path.join(root, "job-"));
+    await assertNotSymlink(work);
     const input = path.join(work, "input"),
       output = path.join(work, "output");
     await mkdir(input);
@@ -206,8 +217,11 @@ export async function convertDwgDetailed(data: Uint8Array) {
       warnings: metadata.warnings,
     };
   } finally {
-    if (work && path.dirname(work) === root)
-      await rm(work, { recursive: true, force: true }).catch(() => {});
+    if (work && path.dirname(work) === root) {
+      const info = await lstat(work).catch(() => null);
+      if (!info?.isSymbolicLink())
+        await rm(work, { recursive: true, force: true }).catch(() => {});
+    }
     busy = false;
   }
 }

@@ -7,6 +7,24 @@ const buildId =
   process.env.NODE_ENV === "production"
     ? (process.env.STAIANO_BUILD_ID ??= randomBytes(12).toString("hex"))
     : "development";
+// CSP restrittiva per l'app locale: tutto same-origin, tranne
+// licenses.ivanbuonocore.dev in connect-src e i data:/blob: di canvas e download.
+// 'unsafe-eval' solo in dev (HMR); 'wasm-unsafe-eval' sempre, per onnxruntime-web
+// nel worker del piano (plan.worker.ts), senza aprire l'eval di JS in produzione.
+const isDev = process.env.NODE_ENV !== "production";
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  `connect-src 'self' https://licenses.ivanbuonocore.dev${isDev ? " ws: wss:" : ""}`,
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join("; ");
 const config: NextConfig = {
   generateBuildId: () => buildId,
   env: { NEXT_PUBLIC_STAIANO_BUILD: buildId },
@@ -14,8 +32,24 @@ const config: NextConfig = {
   output: process.env.STAIANO_PACKAGE === "1" ? "standalone" : undefined,
   allowedDevOrigins: ["hvac.internal.staianopoint.com"],
   poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: csp },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
   // Il Proxy bufferizza il body e lo tronca a 10 MB: i limiti reali sono in MAX_PROJECT_BYTES e MAX_SKETCHUP_BYTES.
-  experimental: { proxyClientMaxBodySize: "128mb" },
+  experimental: {
+    proxyClientMaxBodySize: "128mb",
+    optimizePackageImports: ["@phosphor-icons/react", "@react-three/drei"],
+  },
   outputFileTracingExcludes: {
     "/*": [
       ".cache/**/*",

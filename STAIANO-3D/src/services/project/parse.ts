@@ -7,7 +7,42 @@ import { projectCodeFromId } from "@/domain/project-code";
 
 // Retained original plan + raster preview can exceed the original 32 MB upload.
 export const MAX_PROJECT_BYTES = 128 * 1024 * 1024;
+/** Cap schema degli array di primo livello: verificati prima di ogni migrazione. */
+const TOP_LEVEL_ARRAY_CAPS = {
+  floors: 30,
+  walls: 5000,
+  rooms: 1000,
+  installations: 2000,
+  openings: 2000,
+  hvacSystems: 1000,
+  equipmentDrafts: 2000,
+  heatPumpDrafts: 2000,
+  ductedDrafts: 2000,
+  plenums: 1000,
+  pillars: 2000,
+  solids: 5000,
+  sketchLines: 20000,
+  ducts: 5000,
+  quoteLines: 5000,
+  hydronicSystems: 1000,
+  radiators: 2000,
+  fanCoils: 2000,
+  airTerminals: 2000,
+  sourceFilesMetadata: 100,
+} as const;
+function assertTopLevelArrayCaps(data: unknown) {
+  if (typeof data !== "object" || data === null) return;
+  const record = data as Record<string, unknown>;
+  for (const [key, cap] of Object.entries(TOP_LEVEL_ARRAY_CAPS)) {
+    const value = record[key];
+    if (Array.isArray(value) && value.length > cap)
+      throw new Error(
+        `Progetto non valido: ${key} oltre il limite di ${cap} elementi.`,
+      );
+  }
+}
 export function migrateProject(data: unknown): unknown {
+  assertTopLevelArrayCaps(data);
   if (typeof data !== "object" || data === null || !("schemaVersion" in data))
     throw new Error("Formato progetto non riconosciuto.");
   const version = (data as { schemaVersion: unknown }).schemaVersion;

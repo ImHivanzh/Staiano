@@ -89,10 +89,25 @@ export function audit(record: SharedRecord, username: string, action: string) {
   if (record.audit.length > MAX_AUDIT_ENTRIES)
     record.audit.splice(0, record.audit.length - MAX_AUDIT_ENTRIES);
 }
-// Atomic rename publishes a complete snapshot; readers need no writer lock.
-export async function readSharedProjects(
+
+// Lease in file separato: acquire/renew/release (ogni ~25s) riscrivono solo
+// poche centinaia di byte, non l'intero archivio progetti. Il file records
+// contiene lease:null; le lease vivono in `<records>-leases.json`.
+export function leaseFilePath(
   file = resolve(process.cwd(), ".cache/shared-projects.json"),
-): Promise<Record<string, SharedRecord>> {
+) {
+  return /\.json$/i.test(file)
+    ? file.replace(/\.json$/i, "-leases.json")
+    : `${file}-leases.json`;
+}
+function leasesFrom(records: Record<string, SharedRecord>) {
+  const leases: Record<string, NonNullable<SharedRecord["lease"]>> =
+    Object.create(null);
+  for (const [id, record] of Object.entries(records))
+    if (record.lease) leases[id] = record.lease;
+  return leases;
+}
+async function readJsonObject(file: string): Promise<Record<string, never>> {
   try {
     return Object.assign(
       Object.create(null),
@@ -103,10 +118,54 @@ export async function readSharedProjects(
     return Object.create(null);
   }
 }
+/**
+ * Records + lease fusi in memoria. Se il file lease non esiste ancora
+ * (migrazione dal vecchio formato combinato), le lease vengono dai records;
+ * la prima transazione le persiste nel file separato.
+ */
+async function readMerged(file: string): Promise<{
+  records: Record<string, SharedRecord>;
+  leasesLoaded: boolean;
+}> {
+  const records = (await readJsonObject(file)) as Record<
+    string,
+    SharedRecord
+  >;
+  const leasesFile = leaseFilePath(file);
+  let leasesLoaded = true;
+  let leases: Record<string, SharedRecord["lease"]>;
+  try {
+    leases = JSON.parse(await readFile(leasesFile, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    leasesLoaded = false;
+    leases = Object.create(null);
+  }
+  for (const [id, record] of Object.entries(records)) {
+    record.lease = leasesLoaded ? (leases[id] ?? null) : (record.lease ?? null);
+  }
+  return { records, leasesLoaded };
+}
+// Atomic rename publishes a complete snapshot; readers need no writer lock.
+export async function readSharedProjects(
+  file = resolve(process.cwd(), ".cache/shared-projects.json"),
+): Promise<Record<string, SharedRecord>> {
+  return (await readMerged(file)).records;
+}
+async function writeAtomic(target: string, content: string) {
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, content, { mode: 0o600 });
+    await rename(temporary, target);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
 // An atomic filesystem lock also serializes requests across overlapping server builds.
 export async function sharedTransaction<T>(
   operation: (records: Record<string, SharedRecord>) => T | Promise<T>,
   file = resolve(process.cwd(), ".cache/shared-projects.json"),
+  options?: { leaseOnly?: boolean },
 ) {
   await mkdir(dirname(file), { recursive: true });
   const lock = `${file}.lock`;
@@ -158,15 +217,36 @@ export async function sharedTransaction<T>(
     }
   }
   if (!acquired) throw new SharingError("Archivio occupato. Riprova.", 503);
-  const temporary = `${file}.${randomUUID()}.tmp`;
   try {
-    const records = await readSharedProjects(file);
+    const { records, leasesLoaded } = await readMerged(file);
+    const leasesBefore = JSON.stringify(leasesFrom(records));
+    // Se l'operazione lancia, nessun file viene scritto (rollback come prima).
     const result = await operation(records);
-    await writeFile(temporary, JSON.stringify(records), { mode: 0o600 });
-    await rename(temporary, file);
+    const leasesAfter = leasesFrom(records);
+    const leasesChanged =
+      !leasesLoaded || JSON.stringify(leasesAfter) !== leasesBefore;
+    if (options?.leaseOnly) {
+      // Solo lease: il file records (progetti) non viene toccato.
+      await writeAtomic(leaseFilePath(file), JSON.stringify(leasesAfter));
+    } else {
+      // Records (lease azzerate) + lease solo se cambiate o da migrare:
+      // publish/save rinnovano la lease, share/revoke no.
+      if (leasesChanged)
+        await writeAtomic(leaseFilePath(file), JSON.stringify(leasesAfter));
+      const stripped: Record<string, SharedRecord> = Object.create(null);
+      for (const [id, record] of Object.entries(records))
+        stripped[id] = { ...record, lease: null };
+      await writeAtomic(file, JSON.stringify(stripped));
+    }
     return result;
   } finally {
-    await rm(temporary, { force: true });
     await rm(lock, { recursive: true, force: true });
   }
+}
+/** Transazione che scrive solo il file lease (acquire/renew/release). */
+export async function leaseTransaction<T>(
+  operation: (records: Record<string, SharedRecord>) => T | Promise<T>,
+  file?: string,
+) {
+  return sharedTransaction(operation, file, { leaseOnly: true });
 }

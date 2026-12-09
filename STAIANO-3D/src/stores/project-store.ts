@@ -262,17 +262,63 @@ export const useProjectStore = create<State>((set, get) => ({
         syncCeilingTerminals(structuredClone(state.project)),
         state.project,
       );
+      // OPT-RT-7: l'ottimizzazione degli stacchi serve solo se il comando
+      // tocca plenum/bocchette/canali/macchine/strutture/stanze. Segnale
+      // primario: riferimenti (e lunghezze) delle collezioni prima/dopo il
+      // comando, sullo stesso clone passato a `fn`. Segnale di riserva: il
+      // confronto per valore tra il risultato sincronizzato e la baseline,
+      // che vede anche le mutazioni a parità di riferimento (del comando o
+      // propagate dai sync di plenum/bocchette qui sotto).
+      const fnInput = structuredClone(baseline);
+      const fnInputLengths = {
+        plenums: fnInput.plenums.length,
+        airTerminals: fnInput.airTerminals.length,
+        ducts: fnInput.ducts?.length ?? 0,
+        hvacSystems: fnInput.hvacSystems.length,
+        pillars: fnInput.pillars?.length ?? 0,
+        rooms: fnInput.rooms.length,
+      };
+      const rawChanged = fn(fnInput);
+      const touchesDuctedGeometry =
+        rawChanged.plenums !== fnInput.plenums ||
+        rawChanged.airTerminals !== fnInput.airTerminals ||
+        rawChanged.ducts !== fnInput.ducts ||
+        rawChanged.hvacSystems !== fnInput.hvacSystems ||
+        rawChanged.pillars !== fnInput.pillars ||
+        rawChanged.rooms !== fnInput.rooms ||
+        rawChanged.plenums.length !== fnInputLengths.plenums ||
+        rawChanged.airTerminals.length !== fnInputLengths.airTerminals ||
+        (rawChanged.ducts?.length ?? 0) !== fnInputLengths.ducts ||
+        rawChanged.hvacSystems.length !== fnInputLengths.hvacSystems ||
+        (rawChanged.pillars?.length ?? 0) !== fnInputLengths.pillars ||
+        rawChanged.rooms.length !== fnInputLengths.rooms;
       const changed = syncAttachedPlenums(
-        syncCeilingTerminals(fn(structuredClone(baseline))),
+        syncCeilingTerminals(rawChanged),
         baseline,
       );
+      // OR dei due segnali RT-7: se il primo non ha visto sostituzioni, un
+      // confronto per valore col baseline intercetta ciò che i sync hanno
+      // toccato (o il comando ha mutato a parità di riferimento).
+      const syncTouchedDuctedGeometry =
+        !touchesDuctedGeometry &&
+        [
+          [baseline.plenums, changed.plenums],
+          [baseline.airTerminals, changed.airTerminals],
+          [baseline.ducts, changed.ducts],
+          [baseline.hvacSystems, changed.hvacSystems],
+          [baseline.pillars, changed.pillars],
+          [baseline.rooms, changed.rooms],
+        ].some(
+          ([before, after]) => JSON.stringify(before) !== JSON.stringify(after),
+        );
       // Incroci fra flessibili: prova a spostare gli stacchi prima di salvare.
       let optimized = attachTerminalsToStructures(changed);
-      try {
-        optimized = optimizePlenumPortOrders(optimized);
-      } catch {
-        // L'ottimizzazione non deve impedire la modifica richiesta.
-      }
+      if (touchesDuctedGeometry || syncTouchedDuctedGeometry)
+        try {
+          optimized = optimizePlenumPortOrders(optimized);
+        } catch {
+          // L'ottimizzazione non deve impedire la modifica richiesta.
+        }
       // Macchina o plenum spostati: i percorsi a mano non valgono più.
       const routed = clearManualRoutesForMovedMachines(baseline, optimized);
       const removedSides = removedMachineSides(routed, baseline);

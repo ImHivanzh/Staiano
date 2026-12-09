@@ -612,7 +612,10 @@ async function renderView(
   }
 }
 
-/** Local snapshot; floor views plus optional views for each room. */
+/**
+ * Floor views plus optional views for each room. Il chiamante fornisce lo
+ * snapshot locale (un solo clone per percorso): qui non se ne fa un secondo.
+ */
 export async function renderProjectPanoramas(
   project: Project,
   options: PanoramaOptions = {},
@@ -621,7 +624,7 @@ export async function renderProjectPanoramas(
     throw new Error("I render 3D richiedono un browser con WebGL.");
   options.signal?.throwIfAborted();
   const settings = renderSettings(options);
-  const snapshot = structuredClone(project);
+  const snapshot = project;
   const views = projectPanoramaViews(snapshot, options);
   const images: ProjectPanorama[] = [];
   for (const [index, view] of views.entries()) {

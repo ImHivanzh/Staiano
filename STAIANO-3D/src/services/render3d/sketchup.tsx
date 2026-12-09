@@ -9,7 +9,7 @@ import {
   MAX_SKETCHUP_BYTES,
   type SketchupModel,
 } from "@/services/export/sketchup-schema";
-import { assertPayloadSize } from "@/utils/payload-size";
+import { PayloadTooLargeError } from "@/utils/payload-size";
 import { ArchitectureMeshes } from "@/configurator/viewer3d/ArchitectureMeshes";
 import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
 import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
@@ -205,15 +205,24 @@ export async function downloadSketchup(project: Project, floorId: string) {
   const controller = new AbortController(),
     timeout = setTimeout(() => controller.abort(), 150000);
   try {
-    const body = assertPayloadSize(
-      JSON.stringify({
-        name: `${snapshot.name} - ${floor.name}`,
-        meshes,
-        background,
-      }),
-      MAX_SKETCHUP_BYTES,
-      "Il modello SKP",
+    // Blob.size misura i byte UTF-8 senza la copia di TextEncoder; il Blob
+    // stesso va in fetch senza riserializzare la stringa.
+    const body = new Blob(
+      [
+        JSON.stringify({
+          name: `${snapshot.name} - ${floor.name}`,
+          meshes,
+          background,
+        }),
+      ],
+      { type: "application/json" },
     );
+    if (body.size > MAX_SKETCHUP_BYTES) {
+      const MB = 1024 * 1024;
+      throw new PayloadTooLargeError(
+        `Il modello SKP è troppo grande: ${(body.size / MB).toFixed(1).replace(".", ",")} MB, il limite è ${Math.round(MAX_SKETCHUP_BYTES / MB)} MB. Elimina sfondi o immagini non necessari, oppure dividi il progetto.`,
+      );
+    }
     const response = await fetch("/api/export/sketchup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

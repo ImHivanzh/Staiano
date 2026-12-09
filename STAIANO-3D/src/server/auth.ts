@@ -1,4 +1,10 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
 import { readFile, stat, rename, writeFile, unlink } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { isIP } from "node:net";
@@ -7,12 +13,19 @@ import { resolve } from "node:path";
 export const SESSION_COOKIE = "staiano_session";
 export const SESSION_SECONDS = 8 * 60 * 60;
 
+export interface RevokedSession {
+  hash: string;
+  exp: number;
+}
+
 export interface AccessConfig {
   version: 1;
   salt: string;
   passwordHash: string;
   sessionSecret: string;
   users?: AccessUser[];
+  // SEC-AU-7: hash SHA-256 dei nonce revocati al logout (default: assente/vuoto).
+  revokedSessions?: RevokedSession[];
 }
 
 export interface AccessUser {
@@ -111,7 +124,17 @@ export async function getAccessConfig(): Promise<AccessConfig> {
       !/^[a-f0-9]{64}$/.test(config.salt) ||
       !/^[a-f0-9]{128}$/.test(config.passwordHash) ||
       !/^[a-f0-9]{64}$/.test(config.sessionSecret) ||
-      (config.users !== undefined && !validUsers(config.users))
+      (config.users !== undefined && !validUsers(config.users)) ||
+      (config.revokedSessions !== undefined &&
+        (!Array.isArray(config.revokedSessions) ||
+          config.revokedSessions.length > 1000 ||
+          config.revokedSessions.some(
+            (entry) =>
+              !entry ||
+              !/^[a-f0-9]{64}$/.test(entry.hash) ||
+              !Number.isSafeInteger(entry.exp) ||
+              entry.exp < 1,
+          )))
     ) {
       throw new AccessConfigurationError();
     }
@@ -175,6 +198,88 @@ export function verifySession(
   return getSessionUser(value, config, now) !== null;
 }
 
+// SEC-AU-7: denylist nonce (hash) scritta al logout; in memoria + persistita.
+const MAX_REVOKED_SESSIONS = 1000;
+const revokedInMemory = new Map<string, number>();
+
+function sessionNonce(value: string): { hash: string; exp: number } | null {
+  const parts = value.split(".");
+  try {
+    if (parts.length === 3 && parts[0] === "v2") {
+      const claims = JSON.parse(
+        Buffer.from(parts[1], "base64url").toString("utf8"),
+      );
+      if (!/^[\w-]{32}$/.test(claims.nonce) || !Number.isSafeInteger(claims.exp))
+        return null;
+      return {
+        hash: createHash("sha256").update(claims.nonce).digest("hex"),
+        exp: claims.exp,
+      };
+    }
+    if (
+      parts.length === 3 &&
+      /^\d{10}$/.test(parts[0]) &&
+      /^[\w-]{32}$/.test(parts[1])
+    )
+      return {
+        hash: createHash("sha256").update(parts[1]).digest("hex"),
+        exp: Number(parts[0]),
+      };
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function isRevokedSession(
+  value: string,
+  config: AccessConfig,
+  now: number,
+): boolean {
+  const parsed = sessionNonce(value);
+  if (!parsed) return false;
+  const seconds = Math.floor(now / 1000);
+  const inMemory = revokedInMemory.get(parsed.hash);
+  if (inMemory !== undefined && inMemory > seconds) return true;
+  return (config.revokedSessions ?? []).some(
+    (entry) => entry.hash === parsed.hash && entry.exp > seconds,
+  );
+}
+
+/** Revoca la sessione (logout): denylist in memoria sempre, persistenza best-effort. */
+export async function revokeSessionToken(
+  value: string | undefined,
+): Promise<void> {
+  if (!value) return;
+  const parsed = sessionNonce(value);
+  if (!parsed) return;
+  const seconds = Math.floor(Date.now() / 1000);
+  for (const [hash, exp] of revokedInMemory)
+    if (exp <= seconds) revokedInMemory.delete(hash);
+  revokedInMemory.set(parsed.hash, parsed.exp);
+  while (revokedInMemory.size > MAX_REVOKED_SESSIONS) {
+    const oldest = revokedInMemory.keys().next().value;
+    if (oldest === undefined) break;
+    revokedInMemory.delete(oldest);
+  }
+  try {
+    await updateAccounts(async () => {
+      const config = await getAccessConfig();
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      const kept = (config.revokedSessions ?? []).filter(
+        (entry) => entry.exp > nowSeconds && entry.hash !== parsed.hash,
+      );
+      kept.push({ hash: parsed.hash, exp: parsed.exp });
+      await writeAccessConfig({
+        ...config,
+        revokedSessions: kept.slice(-MAX_REVOKED_SESSIONS),
+      });
+    });
+  } catch {
+    // Best-effort: resta valida la denylist in memoria di questo processo.
+  }
+}
+
 export function getSessionUser(
   value: string | undefined,
   config: AccessConfig,
@@ -212,6 +317,7 @@ export function getSessionUser(
         !/^[\w-]{32}$/.test(claims.nonce)
       )
         return null;
+      if (isRevokedSession(value, config, now)) return null;
       const user = config.users?.find(
         (candidate) =>
           candidate.username === claims.sub &&
@@ -243,6 +349,7 @@ export function getSessionUser(
     .update(`${parts[0]}.${parts[1]}`)
     .digest();
   const signature = Buffer.from(parts[2], "base64url");
+  if (isRevokedSession(value, config, now)) return null;
   return signature.length === expected.length &&
     timingSafeEqual(signature, expected)
     ? {
@@ -571,10 +678,33 @@ export function safeReturnPath(value: unknown): string {
   }
 }
 
+// SEC-AU-10/API-3: l'origine attesa non si ricava dal solo Host (tautologia
+// in DNS-rebinding): solo loopback e host canonico sono ammessi.
+const ALLOWED_HOSTS = new Set([
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  "[::1]",
+  "hvac.internal.staianopoint.com",
+]);
+
+/** Hostname in forma canonica: minuscolo, senza punto finale (la porta resta). */
+function normalizeHost(value: string): string {
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed.startsWith("[")) return trimmed;
+  const colon = trimmed.lastIndexOf(":");
+  const hasPort = colon > 0 && /^\d+$/.test(trimmed.slice(colon + 1));
+  const name = hasPort ? trimmed.slice(0, colon) : trimmed;
+  const port = hasPort ? trimmed.slice(colon) : "";
+  return `${name.replace(/\.$/, "")}${port}`;
+}
+
 export function requestOrigin(request: Request): string | null {
-  const host = request.headers.get("host") || new URL(request.url).host;
+  const host = normalizeHost(
+    request.headers.get("host") || new URL(request.url).host,
+  );
   const forwardedHost = request.headers.get("x-forwarded-host");
-  if (forwardedHost && forwardedHost !== host) return null;
+  if (forwardedHost && normalizeHost(forwardedHost) !== host) return null;
   const forwardedProtocol = request.headers.get("x-forwarded-proto");
   const protocol =
     forwardedProtocol || new URL(request.url).protocol.slice(0, -1);
@@ -585,7 +715,8 @@ export function requestOrigin(request: Request): string | null {
       parsed.host !== host ||
       parsed.username ||
       parsed.password ||
-      parsed.pathname !== "/"
+      parsed.pathname !== "/" ||
+      !ALLOWED_HOSTS.has(parsed.hostname.toLowerCase().replace(/\.$/, ""))
     )
       return null;
     return parsed.origin;
@@ -707,4 +838,22 @@ export async function verifyLoginPassword(
 export function clearLoginAttempts(request: Request, username?: string) {
   if (username === undefined) attempts.delete(clientAddress(request));
   else passwordAttempts.delete(username);
+}
+
+/**
+ * Bucket di rate-limit per cliente (recupero licenza pre-login): la chiave è
+ * `bucket|clientAddress` nello stesso registro dei tentativi password, così
+ * cinque tentativi anonimi da un indirizzo non bloccano gli altri e il
+ * contatore non interferisce con il limiter di login per username.
+ */
+export function takeBucketAttempt(
+  request: Request,
+  bucket: string,
+  now = Date.now(),
+): number {
+  return takeLoginAttempt(request, now, `${bucket}|${clientAddress(request)}`);
+}
+
+export function clearBucketAttempts(request: Request, bucket: string) {
+  passwordAttempts.delete(`${bucket}|${clientAddress(request)}`);
 }

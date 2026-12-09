@@ -38,9 +38,9 @@ console.log(`Chiavi generate:
 
 Passi successivi
   1. Registra il segreto di firma sul Worker:
-     Get-Content "${privatePath}" -Raw | npx --yes wrangler secret put LICENSE_PRIVATE_KEY -c ../../staiano-license-server/wrangler.toml
+     Get-Content "${privatePath}" -Raw | .\\node_modules\\.bin\\wrangler.cmd secret put LICENSE_PRIVATE_KEY -c ../../staiano-license-server/wrangler.toml
   2. Token amministrativo per emettere le licenze:
-     npx --yes wrangler secret put ADMIN_TOKEN -c ../../staiano-license-server/wrangler.toml
+     .\\node_modules\\.bin\\wrangler.cmd secret put ADMIN_TOKEN -c ../../staiano-license-server/wrangler.toml
   3. Configura il server locale:
      LICENSE_SERVER_URL=https://licenses.ivanbuonocore.dev
      LICENSE_PUBLIC_KEY_FILE=${publicPath}

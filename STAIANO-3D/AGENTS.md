@@ -64,7 +64,7 @@ Una modifica a plenum, attacchi o flessibili **non si chiude con unit test e `ts
 
 ## Repository GitLab e distribuzione
 
-- Repository sorgente canonico: https://gitlab.com/imhivanzh/Staiano3D, ramo `main`, progetto nella sottocartella `STAIANO-3D/`. Eseguire npm e gli script da questa sottocartella. GitHub resta sospeso e non viene usato per la distribuzione.
+- Repository sorgente canonico: https://gitlab.com/imhivanzh/Staiano3D, ramo `main`, progetto nella sottocartella `STAIANO-3D/`. Eseguire npm e gli script da questa sottocartella. Per decisione dell'operatore (2026-12-09) lo stesso `main` viene aggiornato anche su GitHub (https://github.com/ImHivanzh/Staiano, remote `github`): pushare i sorgenti su entrambi i remote; la distribuzione EXE resta su GitLab.
 - `origin` punta a GitLab; sorgenti, release e pacchetti EXE usano esclusivamente questo progetto.
 - Dopo la registrazione della release, `scripts/publish-executable.mjs` conserva nel registro pacchetti solo gli ultimi due EXE `staiano-hvac`, come autorizzato dall'utente. I pacchetti più vecchi vengono eliminati definitivamente; commit e tag Git restano disponibili.
 - Pubblicazione EXE: `compila.bat`; accesso GitLab (scope `api`) per il canale EXE tramite Git Credential Manager oppure `GITLAB_TOKEN`. `LICENSE_PUBLISH_TOKEN` resta locale e corrisponde al segreto `PUBLISH_TOKEN` del Worker. Il server di sviluppo resta gestito da Next; il pacchetto EXE viene collaudato su una porta separata.

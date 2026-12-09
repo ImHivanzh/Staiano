@@ -97,6 +97,15 @@ if (artifact.status === 404) {
   bytes = Buffer.from(await artifact.arrayBuffer());
   if (!bytes.length || bytes.length > 536870912)
     throw new Error("Dimensione allegato non valida.");
+  // SEC-EXE-6: l'artefatto remoto recuperato deve essere byte-identico alla
+  // build locale, altrimenti si abortisce prima di registrare qualunque hash.
+  if (
+    bytes.length !== metadata.size ||
+    createHash("sha256").update(bytes).digest("hex") !== metadata.sha256
+  )
+    throw new Error(
+      "Pacchetto già pubblicato non corrispondente alla build locale (dimensione o SHA-256 diversi): pubblicazione annullata.",
+    );
 }
 let response = await request(`/releases/${tag}`);
 if (response.status === 404)

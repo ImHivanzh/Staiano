@@ -36,6 +36,22 @@ describe("saldatura dei muri quasi coincidenti", () => {
     );
     expect(out.walls[1].start).toEqual({ x: 3, y: 0 });
   });
+  it("dopo uno snap a T riallinea la box: la coppia successiva non viene potata sulla geometria vecchia", () => {
+    // m si inclina quando il suo estremo si appoggia a d (y=0.03); l'estremo
+    // di t a y=0.06 è oltre la vecchia box di m (+tolleranza) ma vicino al
+    // segmento inclinato: senza riallineo verrebbe potato in questa passata.
+    const out = weldWalls(
+      project([
+        wall("m", [0, 0], [2, 0]),
+        wall("d", [1, 0.03], [3, 0.03]),
+        wall("t", [1.9, 0.06], [1.9, 2]),
+      ]),
+    );
+    expect(out.walls.find((w) => w.id === "m")!.end).toEqual({ x: 2, y: 0.03 });
+    const t = out.walls.find((w) => w.id === "t")!;
+    expect(t.start.x).toBeCloseTo(1.9005, 3);
+    expect(t.start.y).toBeCloseTo(0.0285, 3);
+  });
   it("non tocca muri distanti e restituisce lo stesso progetto", () => {
     const p = project([wall("a", [0, 0], [4, 0]), wall("b", [4, 0.2], [4, 3])]);
     expect(weldWalls(p)).toBe(p);

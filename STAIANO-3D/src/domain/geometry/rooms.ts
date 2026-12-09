@@ -29,16 +29,44 @@ export type RoomFace = {
 };
 const key = (p: Point) => `${Math.round(p.x * 1e5)},${Math.round(p.y * 1e5)}`;
 
-/** Build planar half-edge faces, splitting crossings and collinear T junctions. */
-export function detectRoomFaces(walls: Wall[]): RoomFace[] {
+/**
+ * Build planar half-edge faces, splitting crossings and collinear T junctions.
+ * Con `alreadySplit` i muri sono già tagliati a ogni giunzione (come fa
+ * `recomputeProject`): i tagli interni non esistono e gli edge sono i muri
+ * stessi, senza rifare lo split O(W²).
+ */
+export function detectRoomFaces(
+  walls: Wall[],
+  alreadySplit = false,
+): RoomFace[] {
   const edges: Edge[] = [];
   const valid = walls.filter(
     (w) => distance(w.start, w.end) > EPS && w.thickness > 0,
   );
-  for (const w of valid) {
+  if (alreadySplit) {
+    for (const w of valid) edges.push({ a: w.start, b: w.end, wall: w });
+  } else {
+  // Potatura bbox: coppie con bbox distanti oltre la tolleranza di onSegment
+  // (1e-5) non possono né incrociarsi né appoggiare un estremo sull'altro.
+  const boxes = valid.map((w) => ({
+    minX: Math.min(w.start.x, w.end.x),
+    minY: Math.min(w.start.y, w.end.y),
+    maxX: Math.max(w.start.x, w.end.x),
+    maxY: Math.max(w.start.y, w.end.y),
+  }));
+  for (let wi = 0; wi < valid.length; wi++) {
+    const w = valid[wi];
+    const wb = boxes[wi];
     const cuts = [w.start, w.end];
-    for (const v of valid) {
+    for (let vi = 0; vi < valid.length; vi++) {
+      const v = valid[vi];
       if (v.id === w.id) continue;
+      const vb = boxes[vi];
+      if (
+        Math.max(wb.minX, vb.minX) - Math.min(wb.maxX, vb.maxX) > 1e-5 ||
+        Math.max(wb.minY, vb.minY) - Math.min(wb.maxY, vb.maxY) > 1e-5
+      )
+        continue;
       const hit = lineIntersection(w.start, w.end, v.start, v.end);
       if (
         hit &&
@@ -54,6 +82,7 @@ export function detectRoomFaces(walls: Wall[]): RoomFace[] {
     );
     for (let i = 0; i < unique.length - 1; i++)
       edges.push({ a: unique[i], b: unique[i + 1], wall: w });
+  }
   }
   const uniqueEdges = [
     ...new Map(
@@ -185,9 +214,13 @@ export function reconcileRooms(
   defaultHeightM: number,
   coefficientWm3: number = THERMAL_COEFFICIENT_W_M3,
   defaultCeilingHeightM: number | null = null,
+  alreadySplit = false,
 ): Room[] {
   const used = new Set<string>();
-  return detectRoomFaces(walls.filter((w) => w.floorId === floorId)).map(
+  return detectRoomFaces(
+    walls.filter((w) => w.floorId === floorId),
+    alreadySplit,
+  ).map(
     (face, i) => {
       const center = centroid(face.polygon);
       const candidates = previous

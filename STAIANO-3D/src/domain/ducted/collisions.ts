@@ -296,7 +296,56 @@ export function casingCeilingHint(
   return `Il flessibile sfiora il bordo del foro del controsoffitto sul ${label}: allarga il ${noun} di circa ${need} mm verso ${side} (o sposta il plenum di altrettanto).`;
 }
 
+// OPT-RT-8: stessa scena (array restituito da ductScenePaths, stessa identità)
+// + stesso progetto → stesso esito. La firma sui percorsi intercetta le
+// mutazioni sul posto dei punti; il progetto è trattato come immutabile
+// (come già fa scenePathCache sopra).
+const collisionCache = new WeakMap<
+  DuctScenePath[],
+  WeakMap<
+    Project,
+    { signature: string; result: Map<string, DuctCollision> }
+  >
+>();
+
+function collisionSignature(paths: DuctScenePath[]): string {
+  return paths
+    .map((p) =>
+      [
+        p.id,
+        p.entityId,
+        p.floorId,
+        p.terminalId ?? "",
+        p.flexible ? 1 : 0,
+        p.diameterMm,
+        p.radiusM,
+        p.duct?.shape ?? "",
+        p.duct?.widthMm ?? "",
+        p.duct?.heightMm ?? "",
+        p.duct?.flexibleProductId ?? "",
+        p.duct?.plenumId ?? "",
+        p.points.map((pt) => `${pt.x},${pt.y},${pt.elevationM}`).join(";"),
+      ].join("|"),
+    )
+    .join("\n");
+}
+
 export function findDuctCollisions(
+  project: Project,
+  paths: DuctScenePath[],
+): Map<string, DuctCollision> {
+  if (!paths.some((path) => path.flexible)) return new Map();
+  const signature = collisionSignature(paths);
+  let byProject = collisionCache.get(paths);
+  const cached = byProject?.get(project);
+  if (cached?.signature === signature) return new Map(cached.result);
+  const result = computeDuctCollisions(project, paths);
+  if (!byProject) collisionCache.set(paths, (byProject = new WeakMap()));
+  byProject.set(project, { signature, result });
+  return new Map(result);
+}
+
+function computeDuctCollisions(
   project: Project,
   paths: DuctScenePath[],
 ): Map<string, DuctCollision> {

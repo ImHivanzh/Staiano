@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sourceMetadataSchema } from "./radiator-schema";
+import { httpsUrlSchema, sourceMetadataSchema } from "./radiator-schema";
 export const operatingPointSchema = z.object({
   airflowM3h: z.number().positive(),
   airflowPerMeterM3h: z.number().positive().nullable(),
@@ -42,7 +42,7 @@ export const airTerminalVariantSchema = z.object({
   dimensionDrawing: z
     .object({
       localPath: z.string().startsWith("/catalog-assets/"),
-      sourceUrl: z.url(),
+      sourceUrl: httpsUrlSchema,
       sha256: z.string().length(64),
       caption: z.string().min(1),
     })
@@ -60,7 +60,7 @@ export const airTerminalFamilySchema = z.object({
   use: z.array(z.enum(["supply", "return", "transfer"])).min(1),
   isLinearPerMeter: z.boolean(),
   linearFaceLengthOffsetMm: z.number().nonnegative().optional(),
-  image: z.string().nullable(),
+  image: z.string().startsWith("/catalog/").nullable(),
   operatingConditions: z.string(),
   variants: z.array(airTerminalVariantSchema).min(1),
   sourceMetadata: sourceMetadataSchema,

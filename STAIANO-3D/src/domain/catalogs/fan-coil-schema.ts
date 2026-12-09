@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { sourceMetadataSchema } from "./radiator-schema";
+import { httpsUrlSchema, sourceMetadataSchema } from "./radiator-schema";
 const positive = z.number().finite().positive();
 export const productPhotoSchema = z.object({
   localPath: z.string().startsWith("/catalog-assets/"),
-  sourceUrl: z.url(),
+  sourceUrl: httpsUrlSchema,
   sha256: z.string().length(64),
   caption: z.string(),
 });

@@ -22,7 +22,7 @@ async function authorized(request: NextRequest) {
     request.cookies.get(SESSION_COOKIE)?.value,
     await getAccessConfig(),
   );
-  return user && !user.mustChangePassword;
+  return user && !user.mustChangePassword ? user : null;
 }
 export async function GET(request: NextRequest) {
   try {
@@ -49,10 +49,17 @@ export async function POST(request: NextRequest) {
         { message: "Origine non consentita." },
         { status: 403, headers },
       );
-    if (!(await authorized(request)))
+    const user = await authorized(request);
+    if (!user)
       return NextResponse.json(
         { message: "Accesso richiesto." },
         { status: 401, headers },
+      );
+    // SEC-API-7: i mapping sono globali condivisi, li scrive solo l'admin.
+    if (user.role !== "admin")
+      return NextResponse.json(
+        { message: "Operazione riservata all'amministratore." },
+        { status: 403, headers },
       );
     const reader = request.body?.getReader();
     if (!reader) throw new Error("body");

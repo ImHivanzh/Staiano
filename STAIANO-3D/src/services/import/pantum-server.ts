@@ -9,6 +9,8 @@ export class ScannerError extends Error {
   constructor(
     message: string,
     public status = 502,
+    /** Dettaglio grezzo del worker: solo log server e ripieghi interni, mai al client. */
+    public detail?: string,
   ) {
     super(message);
   }
@@ -42,15 +44,21 @@ export async function scanPantum(
           { windowsHide: true, timeout: 125_000, maxBuffer: 4096 },
           (error, _stdout, stderr) => {
             if (!error) return resolve();
+            const detail = stderr.trim().slice(0, 500) || undefined;
+            if (detail)
+              console.error("Acquisizione Pantum non riuscita:", {
+                code: error.code,
+                stderr: detail,
+              });
             reject(
               new ScannerError(
                 error.killed
                   ? "Timeout scanner. Riprova quando la Pantum è pronta."
                   : error.code === "ENOENT"
                     ? "Python scanner non disponibile. Verifica STAIANO_SCANNER_PYTHON sul server."
-                    : stderr.trim().slice(0, 500) ||
-                      "Acquisizione Pantum non riuscita.",
+                    : "Acquisizione Pantum non riuscita.",
                 error.killed ? 504 : error.code === "ENOENT" ? 503 : 502,
+                detail,
               ),
             );
           },
@@ -62,10 +70,11 @@ export async function scanPantum(
       // Il .pyc vale solo per la versione di Python della build: con un'altra
       // (es. 3.14 contro 3.13) python rifiuta il magic number, e se il .pyc manca, si usa il sorgente.
       await run(`${script}c`).catch((error: unknown) => {
-        if (
-          error instanceof ScannerError &&
-          /bad magic number|can.t open file|no such file/i.test(error.message)
-        )
+        const detail =
+          error instanceof ScannerError
+            ? (error.detail ?? error.message)
+            : "";
+        if (/bad magic number|can.t open file|no such file/i.test(detail))
           return run(script);
         throw error;
       });

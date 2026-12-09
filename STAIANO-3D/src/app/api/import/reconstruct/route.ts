@@ -1,5 +1,10 @@
 import type { NextRequest } from "next/server";
-import { isSameOrigin } from "@/server/auth";
+import {
+  getAccessConfig,
+  getSessionUser,
+  isSameOrigin,
+  SESSION_COOKIE,
+} from "@/server/auth";
 import { isLicenseAdmin } from "@/server/license-access";
 import { localDwgRequestAllowed } from "@/services/import/dwg-server";
 import {
@@ -14,9 +19,34 @@ import {
 } from "@/services/import/plan-recognizer-setup";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** SEC-API-5: sessione valida in-handler, oltre al gate del proxy. */
+async function identity(request: Request) {
+  try {
+    const cookie = request.headers.get("cookie") ?? "";
+    const prefix = `${SESSION_COOKIE}=`;
+    const value = cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(prefix))
+      ?.slice(prefix.length);
+    const user = getSessionUser(value, await getAccessConfig());
+    return user && !user.mustChangePassword ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+const unauthorized = () =>
+  Response.json(
+    { message: "Accesso richiesto." },
+    { status: 401, headers: { "Cache-Control": "no-store" } },
+  );
+
 export async function GET(request: Request) {
   if (!localDwgRequestAllowed(request))
     return Response.json({ available: false }, { status: 403 });
+  if (!(await identity(request))) return unauthorized();
   return Response.json(await recognitionAiStatus(false), {
     headers: { "Cache-Control": "no-store" },
   });
@@ -27,6 +57,7 @@ export async function POST(request: NextRequest) {
       { message: "Ricostruzione disponibile solo sul server locale." },
       { status: 403 },
     );
+  if (!(await identity(request))) return unauthorized();
   try {
     const action = new URL(request.url).searchParams.get("action");
     if (action === "install-python" || action === "check") {
@@ -60,14 +91,17 @@ export async function POST(request: NextRequest) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
+    // Errori intenzionali (throw Error(...) in reconstruction-server): messaggio
+    // utente + 400 invariati. Tutto il resto: solo log server, generico + 500.
+    if (error instanceof Error && error.constructor === Error)
+      return Response.json(
+        { message: error.message },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    console.error(error);
     return Response.json(
-      {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Ricostruzione 2D non riuscita.",
-      },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      { message: "Ricostruzione 2D non riuscita." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     );
   }
 }

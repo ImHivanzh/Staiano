@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { parseProject } from "@/services/project/format";
 import { installedTechnicalSheets } from "@/services/export/technical-sheets";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
-import { zipFiles } from "./zip";
+import { zipFiles, zipFilesStream } from "./zip";
 import { technicalSheetsArchive } from "./technical-sheets";
 
 function zipEntries(zip: Buffer) {
@@ -37,6 +37,44 @@ it("writes ZIP entries with valid CRC, UTF8 names and central directory, rejecti
   expect(() =>
     zipFiles([{ name: "../secret.txt", data: Buffer.alloc(0) }]),
   ).toThrow("non valido");
+});
+
+it("streams ZIP entries with data-descriptor and a central directory matching CRCs", async () => {
+  const chunks: Uint8Array[] = [];
+  const reader = zipFilesStream([
+    { name: "scheda-è.txt", data: Buffer.from("123456789") },
+    { name: "vuoto.txt", data: Buffer.alloc(0) },
+  ]).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+  }
+  const zip = Buffer.concat(chunks);
+  // Local header: flag descriptor, dimensioni azzerate.
+  expect(zip.readUInt16LE(6)).toBe(0x0808);
+  expect(zip.readUInt32LE(14)).toBe(0);
+  expect(zip.readUInt32LE(18)).toBe(0);
+  // Descriptor dopo i dati, con CRC valido.
+  const dataAt = 30 + zip.readUInt16LE(26);
+  const descriptorAt = dataAt + 9;
+  expect(zip.readUInt32LE(descriptorAt)).toBe(0x08074b50);
+  expect(zip.readUInt32LE(descriptorAt + 4)).toBe(0xcbf43926);
+  expect(zip.readUInt32LE(descriptorAt + 8)).toBe(9);
+  // Directory centrale: CRC/dimensioni/offset coerenti con i descriptor.
+  const centralAt = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  expect(zip.readUInt16LE(centralAt + 8)).toBe(0x0808);
+  expect(zip.readUInt32LE(centralAt + 16)).toBe(0xcbf43926);
+  expect(zip.readUInt32LE(centralAt + 20)).toBe(9);
+  expect(zip.readUInt32LE(centralAt + 42)).toBe(0);
+  const secondCentral = centralAt + 46 + zip.readUInt16LE(centralAt + 28);
+  expect(zip.readUInt32LE(secondCentral + 16)).toBe(0);
+  expect(zip.readUInt32LE(secondCentral + 20)).toBe(0);
+  expect(zip.readUInt32LE(secondCentral + 42)).toBe(descriptorAt + 16);
+  const end = zip.length - 22;
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50);
+  expect(zip.readUInt16LE(end + 10)).toBe(2);
+  expect(zip.readUInt32LE(end + 16)).toBe(centralAt);
 });
 
 it("archives installed originals once, preserves model associations and reports manual devices", async () => {

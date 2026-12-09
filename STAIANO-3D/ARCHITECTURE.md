@@ -60,6 +60,12 @@ PDF: pdfjs-dist (Apache-2.0) per rasterizzazione locale; pdf-lib (MIT) per dossi
 DWG: conversione esterna a DXF finché non esiste parser commerciale compatibile;
 LibreDWG GPL non viene incluso. Import non deve eseguire dati caricati.
 Next/React/Zustand/Three/R3F/Zod/Vitest/Phosphor: MIT; Playwright: Apache-2.0.
+Video (SocialRecorder): mediabunny MPL-2.0.
+Riconoscimento ONNX nel browser: onnxruntime-web MIT.
+WebAuthn (passkey): @simplewebauthn/server e @simplewebauthn/browser MIT.
+Solo toolchain di sviluppo, fuori dall'EXE: wrangler (MIT OR Apache-2.0, devDependency) e
+sharp/libvips (Apache-2.0, transitiva di wrangler/miniflare); scripts/build-executable.mjs
+copia nell'EXE solo lo standalone Next, che include le dipendenze di produzione importate dal codice.
 Verificare licenze delle versioni installate e diritti di redistribuzione dei
 cataloghi prima di pubblicare il prodotto. Nessuna libreria GPL selezionata.
 

@@ -47,18 +47,41 @@ export async function GET(request: NextRequest) {
     const { user, config } = await identity(request);
     const id = request.nextUrl.searchParams.get("id");
     const records = await readSharedProjects();
-    if (!id)
+    if (!id) {
+      const accessibleRecords = Object.values(records).filter((r) =>
+        accessible(r, user.username),
+      );
+      // DTO riepilogativo: la lista non scarica né prepara ogni progetto
+      // completo. `?full=1` resta per i chiamanti storici che vogliono i
+      // progetti interi. Conteggi dai campi già nei record, senza parse.
+      const summaries = accessibleRecords.map((r) => ({
+        id: r.project.id,
+        name: r.project.name,
+        code: r.project.code,
+        updatedAt: r.project.updatedAt,
+        revision: r.revision,
+        owner: r.owner,
+        roomCount: Array.isArray(r.project.rooms) ? r.project.rooms.length : 0,
+        floorCount: Array.isArray(r.project.floors)
+          ? r.project.floors.length
+          : 0,
+        editingBy:
+          r.lease && r.lease.expires > Date.now() ? r.lease.username : null,
+      }));
       return NextResponse.json(
         {
-          projects: Object.values(records)
-            .filter((r) => accessible(r, user.username))
-            .map((r) => r.project),
+          projects:
+            request.nextUrl.searchParams.get("full") === "1"
+              ? accessibleRecords.map((r) => r.project)
+              : summaries,
+          summaries,
           users: managedUsers(config)
             .filter((u) => !u.disabled)
             .map((u) => ({ username: u.username, displayName: u.displayName })),
         },
         { headers },
       );
+    }
     const record = Object.hasOwn(records, id) ? records[id] : undefined;
     requireAccess(record, user.username);
     return NextResponse.json(
@@ -125,7 +148,15 @@ export async function POST(request: NextRequest) {
       !Number.isSafeInteger(body.revision)
     )
       throw new SharingError("Versione non valida.", 400);
-    const result = await sharedTransaction(async (records) => {
+    // acquire/renew/release toccano solo le lease: transazione sul file
+    // piccolo, risposta metadata-only (niente progetto intero in andata e
+    // ritorno a ogni renew da ~25s).
+    const leaseOnly =
+      body.action === "acquire" ||
+      body.action === "renew" ||
+      body.action === "release";
+    const result = await sharedTransaction(
+      async (records) => {
       let record = Object.hasOwn(records, body.id)
         ? records[body.id]
         : undefined;
@@ -180,14 +211,11 @@ export async function POST(request: NextRequest) {
             throw new SharingError("Progetto non valido.");
           const changes: string[] = [];
           for (const key of Object.keys(project) as (keyof typeof project)[]) {
-            if (
-              key === "updatedAt" ||
-              JSON.stringify(record.project[key]) ===
-                JSON.stringify(project[key])
-            )
-              continue;
+            if (key === "updatedAt") continue;
             const before = record.project[key],
               after = project[key];
+            // Riferimento/primitivi uguali: nessun cambiamento, senza stringify.
+            if (before === after) continue;
             if (
               Array.isArray(before) &&
               Array.isArray(after) &&
@@ -195,16 +223,18 @@ export async function POST(request: NextRequest) {
                 (entry) => entry && typeof entry === "object" && "id" in entry,
               )
             ) {
+              // Map per-entry: una sola stringify per voce confrontata,
+              // niente stringify top-level duplicato dell'intero array.
               const oldItems = new Map(
                 before.map((entry) => [
                   (entry as { id: string }).id,
-                  JSON.stringify(entry),
+                  entry,
                 ]),
               );
               const newItems = new Map(
                 after.map((entry) => [
                   (entry as { id: string }).id,
-                  JSON.stringify(entry),
+                  entry,
                 ]),
               );
               const added = [...newItems.keys()].filter(
@@ -214,17 +244,43 @@ export async function POST(request: NextRequest) {
                 (id) => !newItems.has(id),
               ).length;
               const changed = [...newItems].filter(
-                ([id, value]) => oldItems.has(id) && oldItems.get(id) !== value,
+                ([id, entry]) =>
+                  oldItems.has(id) &&
+                  JSON.stringify(oldItems.get(id)) !== JSON.stringify(entry),
               ).length;
+              if (!added && !removed && !changed) {
+                // Stesso insieme di voci: invariato (l'ordine da solo
+                // produceva comunque la voce +0/−0 nel registro storico).
+                const reordered =
+                  before.length !== after.length ||
+                  before.some(
+                    (entry, i) =>
+                      (entry as { id: string }).id !==
+                      (after[i] as { id: string }).id,
+                  );
+                if (!reordered) continue;
+              }
               changes.push(
                 `${key}: +${added}, −${removed}, modificati ${changed}`,
               );
-            } else
+            } else {
+              // Oggetti annidati non-array: il confronto per riferimento
+              // darebbe falsi positivi (prepareProject ricrea gli oggetti),
+              // quindi qui resta il confronto per valore.
+              if (
+                before &&
+                after &&
+                typeof before === "object" &&
+                typeof after === "object" &&
+                JSON.stringify(before) === JSON.stringify(after)
+              )
+                continue;
               changes.push(
                 key === "name"
                   ? `nome: ${record.project.name} → ${project.name}`
                   : `${key}: modificato`,
               );
+            }
           }
           record.previous = record.project;
           record.project = project;
@@ -271,6 +327,19 @@ export async function POST(request: NextRequest) {
           );
         } else throw new SharingError("Operazione non valida.");
       }
+      if (leaseOnly)
+        return {
+          id: body.id as string,
+          revision: record.revision,
+          owner: record.owner,
+          members: record.members,
+          audit: record.audit,
+          editingBy:
+            record.lease && record.lease.expires > Date.now()
+              ? record.lease.username
+              : null,
+          leaseExpires: record.lease?.expires ?? null,
+        };
       return {
         project: record.project,
         revision: record.revision,
@@ -278,7 +347,10 @@ export async function POST(request: NextRequest) {
         members: record.members,
         audit: record.audit,
       };
-    });
+      },
+      undefined,
+      { leaseOnly },
+    );
     return NextResponse.json(result, { headers });
   } catch (error) {
     return failure(error);

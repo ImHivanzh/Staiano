@@ -70,6 +70,7 @@ async function readPassword() {
           const password = input.subarray(0, delimiter).toString("utf8");
           if (
             !password ||
+            password.length < 12 ||
             password.length > 256 ||
             /[\x00-\x1f\x7f]/.test(password)
           ) {
@@ -97,7 +98,12 @@ async function readPassword() {
   }
   const input = Buffer.concat(chunks).toString("utf8");
   const password = input.replace(/\r?\n$/, "");
-  if (!password || password.length > 256 || /[\r\n]/.test(password))
+  if (
+    !password ||
+    password.length < 12 ||
+    password.length > 256 ||
+    /[\r\n]/.test(password)
+  )
     throw new Error("input");
   return password;
 }
@@ -169,6 +175,9 @@ try {
               }
             : user,
         );
+      // Denylist sessioni (SEC-AU-7): preservarla dal file esistente, come gli utenti.
+      if (previous.revokedSessions)
+        config.revokedSessions = previous.revokedSessions;
     }
   }
   mkdirSync(resolve(file, ".."), { recursive: true, mode: 0o700 });
@@ -185,7 +194,7 @@ try {
 } catch {
   if (temporary) rmSync(temporary, { force: true });
   console.error(
-    "Configurazione fallita. Verificare input (una password, massimo 256 caratteri) e permessi della cartella privata.",
+    "Configurazione fallita. Verificare input (una password fra 12 e 256 caratteri) e permessi della cartella privata.",
   );
   process.exitCode = 1;
 }

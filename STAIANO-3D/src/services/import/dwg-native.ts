@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -38,6 +38,49 @@ export async function nativeDwgRuntime() {
   return null;
 }
 
+/** Solo le variabili che servono al runtime .NET: niente segreti ereditati nel figlio. */
+function nativeDwgEnv(): NodeJS.ProcessEnv {
+  const byLowerCase = new Map(
+    Object.entries(process.env).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  // Type di Next richiede NODE_ENV in ProcessEnv: costruisco un Record e
+  // converto solo al ritorno (runtime invariato: solo le variabili allowlist).
+  const env: Record<string, string> = {};
+  for (const name of [
+    "SystemRoot",
+    "PATH",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "LC_ALL",
+    "DOTNET_ROOT",
+    "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT",
+  ]) {
+    const value = byLowerCase.get(name.toLowerCase());
+    if (value !== undefined) env[name] = value;
+  }
+  env.DOTNET_CLI_TELEMETRY_OPTOUT = "1";
+  env.DOTNET_GENERATE_ASPNET_CERTIFICATE = "false";
+  env.DOTNET_GCHeapHardLimit = "0x20000000";
+  return env as NodeJS.ProcessEnv;
+}
+function stopProcessTree(child: ChildProcess) {
+  if (process.platform === "win32" && child.pid) {
+    const killer = spawn(
+      path.join(
+        process.env.SystemRoot ?? "C:\\Windows",
+        "System32/taskkill.exe",
+      ),
+      ["/PID", String(child.pid), "/T", "/F"],
+      { shell: false, windowsHide: true, stdio: "ignore" },
+    );
+    killer.once("error", () => child.kill());
+    killer.once("exit", (code) => {
+      if (code !== 0) child.kill();
+    });
+  } else child.kill();
+}
+
 export async function executeNativeDwg(input: string, output: string) {
   const runtime = await nativeDwgRuntime();
   if (!runtime)
@@ -49,17 +92,12 @@ export async function executeNativeDwg(input: string, output: string) {
       shell: false,
       windowsHide: true,
       stdio: "ignore",
-      env: {
-        ...process.env,
-        DOTNET_CLI_TELEMETRY_OPTOUT: "1",
-        DOTNET_GENERATE_ASPNET_CERTIFICATE: "false",
-        DOTNET_GCHeapHardLimit: "0x20000000",
-      },
+      env: nativeDwgEnv(),
     });
     let expired = false;
     const timeout = setTimeout(() => {
       expired = true;
-      child.kill();
+      stopProcessTree(child);
     }, 30000);
     child.once("error", () => {
       clearTimeout(timeout);

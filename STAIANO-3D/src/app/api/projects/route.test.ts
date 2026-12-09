@@ -30,7 +30,12 @@ vi.mock("@/server/project-sharing", async (original) => {
     readSharedProjects: () => routeModule.readSharedProjects(state.file),
     sharedTransaction: (
       operation: Parameters<typeof routeModule.sharedTransaction>[0],
-    ) => routeModule.sharedTransaction(operation, state.file),
+      _file?: string,
+      options?: Parameters<typeof routeModule.sharedTransaction>[2],
+    ) => routeModule.sharedTransaction(operation, state.file, options),
+    leaseTransaction: (
+      operation: Parameters<typeof routeModule.sharedTransaction>[0],
+    ) => routeModule.sharedTransaction(operation, state.file, { leaseOnly: true }),
   };
 });
 import { GET, POST } from "./route";

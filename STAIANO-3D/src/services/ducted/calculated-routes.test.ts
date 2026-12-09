@@ -12,8 +12,10 @@ class FakeWorker {
   onerror: (() => void) | null = null;
   terminated = false;
   static last: FakeWorker | null = null;
+  static created = 0;
   constructor() {
     FakeWorker.last = this;
+    FakeWorker.created++;
   }
   postMessage(_message: unknown) {}
   terminate() {
@@ -21,7 +23,8 @@ class FakeWorker {
   }
 }
 
-it("riporta l'avanzamento e chiude il worker alla risposta", async () => {
+it("riporta l'avanzamento e riusa il worker persistente alla risposta", async () => {
+  FakeWorker.created = 0;
   class Answering extends FakeWorker {
     override postMessage() {
       queueMicrotask(() => {
@@ -42,10 +45,15 @@ it("riporta l'avanzamento e chiude il worker alla risposta", async () => {
     ),
   ).resolves.toEqual([]);
   expect(progress).toEqual(["1/2"]);
-  expect(FakeWorker.last!.terminated).toBe(true);
+  // Persistente: niente terminate a fine richiesta, una sola istanza.
+  expect(FakeWorker.last!.terminated).toBe(false);
+  await expect(
+    calculateRoutesOffThread(createProject("Percorsi"), ["a"]),
+  ).resolves.toEqual([]);
+  expect(FakeWorker.created).toBe(1);
 });
 
-it("un worker che tace restituisce null senza rompere il chiamante", async () => {
+it("un worker che tace restituisce null e viene terminato allo scadere", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("Worker", FakeWorker);
   const ducts = calculateRoutesOffThread(createProject("Percorsi"), ["a"]);

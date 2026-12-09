@@ -1,5 +1,15 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { useProjectStore } from "./project-store";
+import { optimizePlenumPortOrders } from "@/domain/ducted/auto-ports";
+
+vi.mock("@/domain/ducted/auto-ports", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/domain/ducted/auto-ports")>();
+  return {
+    ...actual,
+    optimizePlenumPortOrders: vi.fn(actual.optimizePlenumPortOrders),
+  };
+});
 import {
   guidedProjectFixture,
   addGuidedTerminal,
@@ -387,4 +397,39 @@ it("spostare la macchina riporta i tubi manuali al percorso automatico", () => {
     .project!.ducts!.find((item) => item.id === ductId)!;
   expect(duct.routing).toBe("orthogonal");
   expect(duct.waypoints).toEqual([]);
+});
+
+it("RT-7: una mutazione a parità di riferimenti intercettata dal confronto col baseline lancia l'ottimizzazione degli stacchi", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+  p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  useProjectStore.getState().load(p);
+  const optimize = vi.mocked(optimizePlenumPortOrders);
+  optimize.mockClear();
+  const before =
+    useProjectStore.getState().project!.hvacSystems[0].indoorUnits[0].position.x;
+  useProjectStore.getState().commit((project) => {
+    // Stesso array e stesso oggetto macchina: il segnale per riferimento
+    // non vede nulla, il confronto per valore col baseline sì (e i sync
+    // propagano la nuova posa ai plenum attaccati).
+    const unit = project.hvacSystems[0].indoorUnits[0];
+    unit.position = { ...unit.position, x: unit.position.x + 0.5 };
+    return project;
+  });
+  expect(useProjectStore.getState().error).toBeNull();
+  expect(
+    useProjectStore.getState().project!.hvacSystems[0].indoorUnits[0].position.x,
+  ).toBeCloseTo(before + 0.5);
+  expect(optimize).toHaveBeenCalled();
+});
+
+it("RT-7: un commit senza variazioni non lancia l'ottimizzazione degli stacchi", () => {
+  const optimize = vi.mocked(optimizePlenumPortOrders);
+  optimize.mockClear();
+  useProjectStore.getState().commit((current) => current);
+  expect(useProjectStore.getState().error).toBeNull();
+  expect(optimize).not.toHaveBeenCalled();
 });

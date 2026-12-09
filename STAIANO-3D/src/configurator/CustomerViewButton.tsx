@@ -11,7 +11,10 @@ import {
 } from "./viewer3d/customer-view-state";
 
 export function CustomerViewButton() {
-  const connection = useRef<{ window: Window; close: () => void } | null>(null);
+  const connection = useRef<{
+    window: Window | null;
+    close: () => void;
+  } | null>(null);
   useEffect(() => () => connection.current?.close(), []);
   return (
     <button
@@ -19,27 +22,24 @@ export function CustomerViewButton() {
       aria-label="Apri vista cliente"
       title="Apri una finestra separata da spostare sulla TV collegata al PC"
       onClick={() => {
-        if (connection.current && !connection.current.window.closed) {
+        if (
+          connection.current?.window &&
+          !connection.current.window.closed
+        ) {
           connection.current.window.focus();
           return;
         }
         connection.current?.close();
         const token = crypto.randomUUID();
         const channel = new BroadcastChannel(`staiano-customer-${token}`);
+        // `noopener` puo restituire null anche con la finestra aperta: il
+        // BroadcastChannel non dipende dall'opener, quindi si prosegue
+        // senza maniglia (niente focus/controllo chiusura in quel caso).
         const customer = window.open(
           `/cliente#${token}`,
           "_blank",
-          "popup,width=1280,height=800",
+          "popup,width=1280,height=800,noopener",
         );
-        if (!customer) {
-          channel.close();
-          useProjectStore
-            .getState()
-            .setError(
-              "Finestra bloccata. Consenti i popup per aprire la vista cliente.",
-            );
-          return;
-        }
         const send = () => {
           const { project, activeFloorId, revision } =
             useProjectStore.getState();
@@ -99,12 +99,14 @@ export function CustomerViewButton() {
           window.removeEventListener("pagehide", close);
           clearInterval(poll);
         };
-        const poll = window.setInterval(() => {
-          if (customer.closed) {
-            close();
-            connection.current = null;
-          }
-        }, 1000);
+        const poll = customer
+          ? window.setInterval(() => {
+              if (customer?.closed) {
+                close();
+                connection.current = null;
+              }
+            }, 1000)
+          : 0;
         window.addEventListener("pagehide", close, { once: true });
         connection.current = { window: customer, close };
       }}

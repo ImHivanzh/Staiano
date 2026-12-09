@@ -26,12 +26,22 @@ tmp/
 .cache/
 .env.local
 .env.build
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.pkcs8
+!deploy/license-public.pem
 dist-exe/
 dist-demo/
 public/workers/plan.worker.js
 public/workers/project.worker.js
 public/workers/size.worker.js
 public/catalog-history/
+catalog-data/generated/catalog-history-index.prev1.json
+catalog-data/generated/catalog-history-index.prev2.json
 public/workers/ort-wasm-simd-threaded.asyncify.*
 dossier-guide/.wrangler/
 istruzioni apiduck.txt

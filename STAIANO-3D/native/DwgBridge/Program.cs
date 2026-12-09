@@ -1,10 +1,12 @@
 using ACadSharp;
 using ACadSharp.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
 const long limit = 32L * 1024 * 1024;
 if (args.Length != 2) return 2;
+JobLimits.TryApply();
 try
 {
     var input = Path.GetFullPath(args[0]);
@@ -50,4 +52,61 @@ sealed class LimitedWriteStream(Stream inner, long maximum) : Stream
     public override void Write(byte[] buffer, int offset, int count) { Guard(inner.Position + count); inner.Write(buffer, offset, count); }
     public override void Write(ReadOnlySpan<byte> buffer) { Guard(inner.Position + buffer.Length); inner.Write(buffer); }
     protected override void Dispose(bool disposing) { if (disposing) inner.Dispose(); base.Dispose(disposing); }
+}
+
+// Best-effort: assegna questo processo a un Job Object (memoria 512MB, un solo processo attivo).
+// Se il SO/API non lo consente si continua senza: resta il GC heap limit impostato dal chiamante.
+static class JobLimits
+{
+    const uint LimitActiveProcess = 0x0000_0008;
+    const uint LimitJobMemory = 0x0000_0200;
+    const int ExtendedLimitInformation = 9;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BasicLimits
+    {
+        public nuint PerProcessUserTimeLimit, PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public nuint MinimumWorkingSetSize, MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public nuint Affinity;
+        public uint PriorityClass, SchedulingClass;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct IoCounters
+    {
+        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+        public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct ExtendedLimits
+    {
+        public BasicLimits Basic;
+        public IoCounters Io;
+        public nuint ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+    }
+
+    [DllImport("kernel32", SetLastError = true)] static extern IntPtr CreateJobObject(IntPtr attributes, string? name);
+    [DllImport("kernel32", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref ExtendedLimits limits, uint length);
+    [DllImport("kernel32", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32", SetLastError = true)] static extern IntPtr GetCurrentProcess();
+
+    public static void TryApply()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var job = CreateJobObject(IntPtr.Zero, null);
+            if (job == IntPtr.Zero) return;
+            var limits = new ExtendedLimits
+            {
+                Basic = new BasicLimits { LimitFlags = LimitActiveProcess | LimitJobMemory, ActiveProcessLimit = 1 },
+                JobMemoryLimit = (nuint)(512L * 1024 * 1024),
+            };
+            if (SetInformationJobObject(job, ExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimits>())
+                && AssignProcessToJobObject(job, GetCurrentProcess()))
+                GC.KeepAlive(job);
+        }
+        catch { /* fallback silenzioso: il processo continua senza Job Object */ }
+    }
 }

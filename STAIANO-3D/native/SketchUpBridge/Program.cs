@@ -5,9 +5,10 @@ if (args.Length != 3) return 2;
 try
 {
     var api = Path.GetFullPath(args[0]);
-    if (Path.GetFileName(api) != "SketchUpAPI.dll" || new FileInfo(args[1]).Length > 64L * 1024 * 1024) return 2;
+    if (!ApiPathPolicy.IsAllowed(api) || new FileInfo(args[1]).Length > 64L * 1024 * 1024) return 2;
     NativeLibrary.SetDllImportResolver(typeof(SU).Assembly, (name, _, _) => name == "SketchUpAPI" ? NativeLibrary.Load(api) : IntPtr.Zero);
     var input = JsonSerializer.Deserialize<ModelData>(File.ReadAllText(args[1]), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+    if (!ModelValidator.TryValidate(input, out var error)) { Console.Error.WriteLine(error); return 2; }
     SU.SUInitialize();
     var model = new Ref();
     try
@@ -132,6 +133,48 @@ record ModelData(string Name, MeshData[] Meshes, BackgroundData? Background);
 /// <summary>Faces: ogni faccia è un elenco di anelli (il primo è il contorno, gli altri fori) di indici in Points (metri, xyz).</summary>
 record MeshData(string Name, double[] Points, int[][][] Faces, int[] Color, string? GroupId = null);
 record BackgroundData(string File, double WidthM, double HeightM, double X, double Y);
+static class ApiPathPolicy
+{
+    /// <summary>Accetta solo SketchUpAPI.dll sotto %ProgramFiles%\SketchUp* oppure nella directory di SKETCHUP_API_DIR.</summary>
+    public static bool IsAllowed(string api)
+    {
+        if (Path.GetFileName(api) != "SketchUpAPI.dll") return false;
+        var directory = Path.GetDirectoryName(api);
+        if (string.IsNullOrEmpty(directory)) return false;
+        // SKETCHUP_API_DIR e' impostata dall'operatore/amministratore di questa postazione
+        // (sketchup-server.ts): quel path resta trust dell'operatore, non una verifica di provenienza.
+        var configured = Environment.GetEnvironmentVariable("SKETCHUP_API_DIR");
+        if (!string.IsNullOrWhiteSpace(configured) && string.Equals(directory, Path.GetFullPath(configured), StringComparison.OrdinalIgnoreCase)) return true;
+        var programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        if (string.IsNullOrWhiteSpace(programFiles)) return false;
+        var relative = Path.GetRelativePath(Path.GetFullPath(programFiles), directory);
+        if (Path.IsPathRooted(relative)) return false;
+        var first = relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries)[0];
+        return first.StartsWith("SketchUp", StringComparison.OrdinalIgnoreCase);
+    }
+}
+static class ModelValidator
+{
+    // Cap allineati a sketchup-schema.ts: max 10.000 mesh; somma delle lunghezze piatte di Points <= 3.000.000.
+    const int MaxMeshes = 10_000;
+    const long MaxTotalPoints = 3_000_000;
+    public static bool TryValidate(ModelData? input, out string error)
+    {
+        error = "";
+        if (input?.Meshes is null || input.Meshes.Length is 0 or > MaxMeshes || string.IsNullOrEmpty(input.Name)) { error = "Modello SketchUp non valido: mesh o nome mancanti."; return false; }
+        long total = 0;
+        foreach (var mesh in input.Meshes)
+        {
+            if (mesh is null || mesh.Name is null || mesh.Points is null || mesh.Points.Length == 0 || mesh.Points.Length % 3 != 0
+                || mesh.Color is null || mesh.Color.Length != 4 || mesh.Color.Any(c => c is < 0 or > 255)
+                || mesh.Faces is null || mesh.Faces.Any(f => f is null || f.Length == 0 || f.Any(l => l is null || l.Length == 0 || l.Any(i => i < 0 || i >= mesh.Points.Length / 3))))
+            { error = "Modello SketchUp non valido: geometria, indici faccia o colore fuori intervallo."; return false; }
+            total += mesh.Points.Length;
+            if (total > MaxTotalPoints) { error = "Modello SketchUp troppo complesso."; return false; }
+        }
+        return true;
+    }
+}
 [StructLayout(LayoutKind.Sequential)] struct Ref { public IntPtr Ptr; }
 [StructLayout(LayoutKind.Sequential)] struct Point(double x, double y, double z) { public double X = x, Y = y, Z = z; }
 [StructLayout(LayoutKind.Sequential)] struct Point2D { public double X, Y; }

@@ -126,13 +126,18 @@ export const floorSchema = z.object({
       dataUrl: z
         .string()
         .max(28_000_000)
-        .regex(/^data:image\/(png|jpeg|webp);base64,/),
+        .regex(
+          /^data:image\/(png|jpeg|webp);base64,(?:[A-Za-z0-9+\/]{4})*(?:[A-Za-z0-9+\/]{2}==|[A-Za-z0-9+\/]{3}=)?$/,
+        ),
       widthPx: finite.positive().max(20000),
       heightPx: finite.positive().max(20000),
       metersPerPixel: finite.positive().max(100),
       origin: pointSchema,
       opacity: finite.min(0).max(1),
       filename: z.string().max(255),
+    })
+    .refine((value) => value.widthPx * value.heightPx <= 40_000_000, {
+      message: "Sfondo troppo grande: massimo 40 milioni di pixel.",
     })
     .nullable(),
   importAnalysis: importAnalysisSchema.nullable().default(null),
@@ -600,7 +605,7 @@ export const projectSchema = z
           /** Colore delle griglie a profilo ricurvo della posa a soffitto (listino Innova). */
           grilleColor: z.enum(["grey", "white"]).optional(),
           /** Chiavi (codice o descrizione) degli accessori di installazione tolti dalla lista. */
-          accessoriesOff: z.array(z.string().max(200)).optional(),
+          accessoriesOff: z.array(z.string().max(200)).max(100).optional(),
           /** Canalizzato posato senza taglia: si sceglie dopo aver collegato le bocchette. */
           sizePending: z.boolean().optional(),
         }),
@@ -667,7 +672,11 @@ export const projectSchema = z
       /** Mostra il riepilogo dei controlli prima di esportare; `false` lo salta per questo progetto. */
       exportChecksEnabled: z.boolean().optional(),
     }),
-    catalogVersions: z.record(z.string().max(100), z.string().max(100)),
+    catalogVersions: z
+      .record(z.string().max(100), z.string().max(100))
+      .refine((value) => Object.keys(value).length <= 200, {
+        message: "Troppe versioni di catalogo.",
+      }),
     sourceFilesMetadata: z
       .array(
         z.object({

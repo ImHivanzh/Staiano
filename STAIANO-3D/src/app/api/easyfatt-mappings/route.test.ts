@@ -2,13 +2,16 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const state = vi.hoisted(() => ({
   user: true,
+  role: "admin",
   records: {} as Record<string, unknown>,
 }));
 vi.mock("@/server/auth", () => ({
   SESSION_COOKIE: "session",
   getAccessConfig: async () => ({}),
   getSessionUser: () =>
-    state.user ? { username: "operator", mustChangePassword: false } : null,
+    state.user
+      ? { username: "utente", role: state.role, mustChangePassword: false }
+      : null,
   isSameOrigin: (request: NextRequest) =>
     request.headers.get("origin") === "http://localhost",
 }));
@@ -28,6 +31,25 @@ const request = (body: unknown, origin = "http://localhost") =>
 beforeEach(() => {
   state.records = {};
   state.user = true;
+  state.role = "admin";
+});
+it("allows operators to read but only administrators to write mappings", async () => {
+  state.role = "operator";
+  expect(
+    (await GET(new NextRequest("http://localhost/api/easyfatt-mappings")))
+      .status,
+  ).toBe(200);
+  expect(
+    (
+      await POST(
+        request({
+          key: "fan-coil:x",
+          mapping: { code: "0001", multiplier: 1, quantity: "pieces" },
+        }),
+      )
+    ).status,
+  ).toBe(403);
+  expect(state.records).toEqual({});
 });
 it("shares saved mappings and rejects invalid or cross-origin updates", async () => {
   const body = {

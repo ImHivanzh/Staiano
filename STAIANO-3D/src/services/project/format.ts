@@ -54,8 +54,10 @@ export function decodeProjectBuffer(buffer: ArrayBuffer): Project {
   return openProject(decodeProjectBufferData(buffer));
 }
 export function encodeProject(p: Project): string {
-  const text = JSON.stringify(projectSchema.parse(refreshProject(p)), null, 2);
-  if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)
+  // Compatto: l'import usa JSON.parse, che accetta qualsiasi spaziatura.
+  const text = JSON.stringify(projectSchema.parse(refreshProject(p)));
+  // blob.size è in byte UTF-8 senza la copia di TextEncoder.
+  if (new Blob([text]).size > MAX_PROJECT_BYTES)
     throw new Error(
       "Progetto troppo grande. Limite 128 MB incluso il file originale.",
     );

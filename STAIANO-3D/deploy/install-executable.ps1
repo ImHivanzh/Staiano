@@ -1,5 +1,23 @@
 param([string]$InstallRoot = 'C:\local-software\StaianoHVAC\application')
 $ErrorActionPreference = 'Stop'
+# SEC-EXE-4: prima del rilancio elevato, verifica hash vs release.json,
+# firma Authenticode se presente e probe --version dell'EXE da installare.
+$precheckSourceRoot = Split-Path -Parent $PSScriptRoot
+$precheckRelease = Get-Content -LiteralPath (Join-Path $precheckSourceRoot 'dist-exe\release.json') -Raw | ConvertFrom-Json
+if ($precheckRelease.demo -eq $true) { throw 'Pacchetto demo: non si installa come produzione.' }
+$precheckExe = Join-Path $precheckSourceRoot 'dist-exe\StaianoHVAC.exe'
+if ((Get-FileHash -LiteralPath $precheckExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string]$precheckRelease.sha256).ToLowerInvariant()) { throw 'EXE diverso dalla build verificata.' }
+$precheckSignature = Get-AuthenticodeSignature -LiteralPath $precheckExe
+if ($precheckSignature.Status -eq [System.Management.Automation.SignatureStatus]::NotSigned -or -not $precheckSignature.SignerCertificate) {
+  Write-Warning 'EXE senza firma Authenticode: si continua (nessun certificato disponibile), la verifica resta hash SHA-256 vs release.json.'
+} elseif ($precheckSignature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
+  throw ('Firma Authenticode non valida: ' + $precheckSignature.Status)
+}
+$precheckProbeDir = Join-Path ([IO.Path]::GetTempPath()) 'staiano-install-probe'
+New-Item -ItemType Directory -Path $precheckProbeDir -Force | Out-Null
+$precheckReported = (& $precheckExe --version --data-dir $precheckProbeDir | Select-Object -Last 1)
+if ($LASTEXITCODE -ne 0) { throw ('Probe --version dell EXE non riuscito (codice ' + $LASTEXITCODE + ').') }
+if ([string]$precheckReported -ne [string]$precheckRelease.buildId) { throw 'Probe --version dell EXE: build non corrispondente a release.json.' }
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -65,24 +83,61 @@ try {
   $portProbe.Start()
   $testPort = $portProbe.LocalEndpoint.Port
 } finally { $portProbe.Stop() }
+# active.json nuovo PRIMA del probe: l'EXE in --serve verifica il proprio
+# SHA-256 contro active.json all'avvio; con lo SHA vecchio (installazione
+# esistente) il probe fallirebbe sempre. previousSha256 = SHA della versione
+# precedente (active.json esistente, altrimenti record del server), così
+# pruneVersions non cancella la cartella della versione ancora attiva.
+# In caso di fallimento si ripristina il precedente active.json esatto.
+$activePath = Join-Path $InstallRoot 'active.json'
+$previousActiveText = if (Test-Path -LiteralPath $activePath) { [IO.File]::ReadAllText($activePath) } else { $null }
+function Restore-PreviousActive {
+  if ($null -ne $previousActiveText) {
+    [IO.File]::WriteAllText(($activePath + '.tmp'), [string]$previousActiveText, [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath ($activePath + '.tmp') -Destination $activePath -Force
+  } elseif (Test-Path -LiteralPath $activePath) {
+    Remove-Item -LiteralPath $activePath -Force
+  }
+}
+$previousActiveSha256 = $null
+if ($previousActiveText) {
+  try { $previousActiveSha256 = [string](($previousActiveText | ConvertFrom-Json).sha256) } catch { $previousActiveSha256 = $null }
+}
+if (-not $previousActiveSha256) {
+  $recordSourceForActive = if ($existingInstall) { Join-Path $dataRoot '.cache\production-server.json' } else { Join-Path $sourceRoot '.cache\production-server.json' }
+  try {
+    $previousRecordForActive = Get-Content -LiteralPath $recordSourceForActive -Raw | ConvertFrom-Json
+    $previousActiveSha256 = Split-Path -Leaf (Split-Path -Parent ([string]$previousRecordForActive.executable))
+  } catch { $previousActiveSha256 = $null }
+}
+$preProbeActive = @{ executable=$exe; sequence=0; commit=$release.commit; sha256=$release.sha256; previousSha256=$previousActiveSha256 } | ConvertTo-Json
+[IO.File]::WriteAllText(($activePath + '.tmp'), $preProbeActive, [Text.UTF8Encoding]::new($false))
+Move-Item -LiteralPath ($activePath + '.tmp') -Destination $activePath -Force
 $env:STAIANO_EXE_TEST_PORT = [string]$testPort
+try {
 try {
   $testProcess = Start-Process -FilePath $exe -ArgumentList @('--serve','--data-dir',('"' + $dataRoot + '"')) -WorkingDirectory $versionRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $dataRoot '.cache\exe-test.stdout.log') -RedirectStandardError (Join-Path $dataRoot '.cache\exe-test.stderr.log')
 } finally { Remove-Item Env:STAIANO_EXE_TEST_PORT }
 try {
   $ready = $false
-  for ($attempt=0; $attempt -lt 90; $attempt++) {
-    Start-Sleep -Seconds 1
+  $readyDeadline = (Get-Date).AddSeconds(90)
+  while (-not $ready -and (Get-Date) -lt $readyDeadline) {
     if ($testProcess.HasExited) { throw 'EXE terminato durante il collaudo. Consultare exe-test.stderr.log.' }
     try {
       $response = Invoke-WebRequest ('http://127.0.0.1:' + $testPort + '/accedi') -UseBasicParsing -TimeoutSec 3
       $ready = $response.StatusCode -eq 200 -and $response.Headers['X-Staiano-Build'] -eq $release.buildId -and $response.Content -match '<title>Accesso'
       if ($ready) { break }
     } catch { }
+    Start-Sleep -Milliseconds 500
   }
   if (-not $ready) { throw 'EXE non verificato sulla porta di collaudo. Produzione invariata.' }
 } finally {
   if (-not $testProcess.HasExited) { Stop-Process -Id $testProcess.Id -Force }
+}
+} catch {
+  $probeFailure = $_
+  try { Restore-PreviousActive } catch { Write-Warning ('Ripristino active.json: ' + $_.Exception.Message) }
+  throw $probeFailure
 }
 
 # Link AR/VR dal telefono o dal visore: il ponte locale ascolta su 3016 e in un
@@ -121,14 +176,15 @@ try {
   Start-Sleep -Seconds 2
   if ((Get-ScheduledTaskInfo -TaskName 'Staiano HVAC').LastRunTime -le $last) { Start-ScheduledTask -TaskName 'Staiano HVAC' }
   $ready = $false
-  for ($attempt=0; $attempt -lt 60; $attempt++) {
-    Start-Sleep -Seconds 1
+  $readyDeadline = (Get-Date).AddSeconds(60)
+  while (-not $ready -and (Get-Date) -lt $readyDeadline) {
     try {
       $record = Get-Content -LiteralPath (Join-Path $dataRoot '.cache\production-server.json') -Raw | ConvertFrom-Json
       $response = Invoke-WebRequest 'http://127.0.0.1:3015/accedi' -UseBasicParsing -TimeoutSec 3
       $ready = $record.buildId -eq $release.buildId -and $record.executable -eq $exe -and $response.StatusCode -eq 200 -and $response.Headers['X-Staiano-Build'] -eq $release.buildId
       if ($ready) { break }
     } catch { }
+    Start-Sleep -Milliseconds 500
   }
   if (-not $ready) { throw 'Nuova produzione non verificata: ripristino dell attivita precedente.' }
   $previousSha256 = Split-Path -Leaf (Split-Path -Parent $previousRecord.executable)
@@ -146,6 +202,9 @@ try {
 } catch {
   $failure = $_
   Write-Error $failure -ErrorAction Continue
+  # active.json nuovo era gia scritto prima del probe: ripristina il
+  # precedente esatto PRIMA di riavviare la vecchia attivita (verifica all'avvio).
+  try { Restore-PreviousActive } catch { Write-Warning ('Ripristino active.json: ' + $_.Exception.Message) }
   try { Set-ScheduledTask -TaskName 'Staiano HVAC' -Action $oldActions | Out-Null; Start-ScheduledTask -TaskName 'Staiano HVAC' } catch { Write-Warning ('Ripristino attivita: '+$_.Exception.Message) }
   throw $failure
 } finally {

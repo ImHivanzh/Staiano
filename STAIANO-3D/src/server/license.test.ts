@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   signLicenseToken,
+  verifyLicenseToken,
   type LicenseTokenPayload,
 } from "@/domain/license/token";
 import {
@@ -43,6 +44,7 @@ function payload(overrides: Partial<LicenseTokenPayload> = {}) {
   const machineId = machineFingerprint();
   return {
     v: 1,
+    productId: "staiano-hvac",
     licenseId: "lic_test",
     customer: "Staiano Point",
     plan: "standard",
@@ -214,7 +216,13 @@ describe("stato della licenza", () => {
   });
 
   it("riconosce un token valido e aggiornato", async () => {
-    await writeToken(await signLicenseToken(payload(), privateKeyPem));
+    vi.stubEnv("STAIANO_PACKAGED", "1");
+    const token = await signLicenseToken(payload(), privateKeyPem);
+    await writeToken(token);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ status: "active", token })),
+    );
     const status = await licenseStatus({ force: true });
     expect(status).toMatchObject({
       ok: true,
@@ -256,12 +264,19 @@ describe("stato della licenza", () => {
   });
 
   it("evita la rete finché il token è fresco e la usa quando scade la tolleranza", async () => {
-    await writeToken(await signLicenseToken(payload(), privateKeyPem), {
-      lastVerifiedAt: Date.now(),
-    });
-    const fresh = vi.fn();
+    vi.stubEnv("STAIANO_PACKAGED", "1");
+    const token = await signLicenseToken(payload(), privateKeyPem);
+    await writeToken(token, { lastVerifiedAt: Date.now() });
+    const fresh = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: "active", token }));
     vi.stubGlobal("fetch", fresh);
     invalidateLicenseCache();
+    // Primo evaluate del processo: baseline monotona assente, un verify di
+    // avvio (AU-2) avviene comunque; da lì in poi il token fresco non usa rete.
+    expect(await licenseStatus({ force: true })).toMatchObject({ ok: true });
+    expect(fresh).toHaveBeenCalledOnce();
+    fresh.mockClear();
     expect(await licenseStatus({ force: true })).toMatchObject({ ok: true });
     expect(fresh).not.toHaveBeenCalled();
 
@@ -465,6 +480,151 @@ it("conserva la licenza se il server rifiuta la disattivazione", async () => {
   expect(await readLicenseFile()).not.toBeNull();
 });
 
+it("clampa tolleranza e controllo a 1440 minuti anche con env enormi", async () => {
+  process.env.LICENSE_TOLERANCE_MINUTES = "999999999";
+  process.env.LICENSE_CHECK_MINUTES = "999999999";
+  expect(await licenseSetup()).toMatchObject({
+    toleranceMinutes: 1440,
+    checkMinutes: 1440,
+  });
+  // Token più vecchio della finestra cappata: refresh forzato nonostante l'env.
+  await writeToken(
+    await signLicenseToken(
+      payload({ issuedAt: Math.floor(Date.now() / 1000) - 25 * 3600 }),
+      privateKeyPem,
+    ),
+    { lastVerifiedAt: Date.now() - 25 * 3600_000 },
+  );
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  expect(await licenseStatus({ force: true })).toMatchObject({
+    ok: false,
+    state: "unreachable",
+  });
+});
+
+it("forza il refresh se il tempo monotono supera la tolleranza con orologio fermo", async () => {
+  vi.stubEnv("STAIANO_PACKAGED", "1");
+  let mono = 1_000;
+  const spy = vi.spyOn(performance, "now").mockImplementation(() => mono);
+  try {
+    await writeToken(
+      await signLicenseToken(
+        payload({ issuedAt: Math.floor(Date.now() / 1000) - 11 * 60 }),
+        privateKeyPem,
+      ),
+      { lastVerifiedAt: Date.now() - 11 * 60_000 },
+    );
+    const fresh = await signLicenseToken(payload(), privateKeyPem);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ status: "active", token: fresh })),
+    );
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: true,
+      state: "active",
+    });
+    // Orologio di parete fermo (token appena rinnovato), monotono oltre tolleranza (30m).
+    mono = 1_000 + 31 * 60_000;
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: false,
+      state: "unreachable",
+    });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("AU-2: al primo evaluate tenta un verify anche con orologio congelato e nessun verify nel processo", async () => {
+  vi.stubEnv("STAIANO_PACKAGED", "1");
+  const frozen = Date.now();
+  const token = await signLicenseToken(
+    payload({ issuedAt: Math.floor(frozen / 1000) }),
+    privateKeyPem,
+  );
+  await writeToken(token, { lastVerifiedAt: frozen });
+  const call = vi
+    .fn()
+    .mockResolvedValue(jsonResponse({ status: "active", token }));
+  vi.stubGlobal("fetch", call);
+  const nowSpy = vi.spyOn(Date, "now").mockReturnValue(frozen);
+  try {
+    invalidateLicenseCache();
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: true,
+      state: "active",
+    });
+    expect(call).toHaveBeenCalledOnce();
+    expect(String(call.mock.calls[0][0])).toContain("/verify");
+    // Baseline monotona seminata dal tentativo: nessun secondo verify.
+    expect(await licenseStatus({ force: true })).toMatchObject({ ok: true });
+    expect(call).toHaveBeenCalledOnce();
+  } finally {
+    nowSpy.mockRestore();
+  }
+});
+
+it("AU-2: cold-start con server giù resta attivo in grace ma il tentativo avviene", async () => {
+  vi.stubEnv("STAIANO_PACKAGED", "1");
+  await writeToken(await signLicenseToken(payload(), privateKeyPem));
+  const offline = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", offline);
+  invalidateLicenseCache();
+  expect(await licenseStatus({ force: true })).toMatchObject({
+    ok: true,
+    state: "active",
+  });
+  expect(offline).toHaveBeenCalledOnce();
+});
+
+describe("token legacy senza productId", () => {
+  function legacyPayload() {
+    const { productId: _legacy, ...rest } = payload();
+    return rest;
+  }
+
+  it("con server raggiungibile fa refresh e il nuovo token è strict", async () => {
+    vi.stubEnv("STAIANO_PACKAGED", "1");
+    await writeToken(await signLicenseToken(legacyPayload(), privateKeyPem));
+    const fresh = await signLicenseToken(payload(), privateKeyPem);
+    const call = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: "active", token: fresh }));
+    vi.stubGlobal("fetch", call);
+    invalidateLicenseCache();
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: true,
+      state: "active",
+    });
+    expect(call).toHaveBeenCalledOnce();
+    expect(String(call.mock.calls[0][0])).toContain("/verify");
+    const stored = await readLicenseFile();
+    expect(stored?.token).toBe(fresh);
+    const decoded = stored?.token
+      ? await verifyLicenseToken(stored.token, publicKeyPem)
+      : null;
+    expect(decoded?.productId).toBe("staiano-hvac");
+  });
+
+  it("con server irraggiungibile resta attivo in grace entro la tolleranza", async () => {
+    vi.stubEnv("STAIANO_PACKAGED", "1");
+    const legacy = await signLicenseToken(legacyPayload(), privateKeyPem);
+    await writeToken(legacy);
+    const offline = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", offline);
+    invalidateLicenseCache();
+    expect(await licenseStatus({ force: true })).toMatchObject({
+      ok: true,
+      state: "active",
+    });
+    expect(offline).toHaveBeenCalledOnce();
+    expect((await readLicenseFile())?.token).toBe(legacy);
+    // Backoff: un secondo evaluate entro un minuto non ritenta.
+    expect(await licenseStatus({ force: true })).toMatchObject({ ok: true });
+    expect(offline).toHaveBeenCalledOnce();
+  });
+});
+
 it("rifiuta un token firmato valido emesso per un altro software", async () => {
   await writeToken(
     await signLicenseToken(
@@ -472,10 +632,13 @@ it("rifiuta un token firmato valido emesso per un altro software", async () => {
       privateKeyPem,
     ),
   );
+  const call = vi.fn();
+  vi.stubGlobal("fetch", call);
   expect(await licenseStatus({ force: true })).toMatchObject({
     ok: false,
     state: "invalid",
   });
+  expect(call).not.toHaveBeenCalled();
 });
 
 describe("errori del server licenze", () => {

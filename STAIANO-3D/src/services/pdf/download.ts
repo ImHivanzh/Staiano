@@ -48,7 +48,8 @@ export async function generateDossier(
     includePrices: options.includePrices,
   });
   options.signal?.throwIfAborted();
-  const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+  // renderDossierPdf restituisce già Uint8Array: niente ricopia.
+  const blob = new Blob([bytes], { type: "application/pdf" });
   return {
     blob,
     name: `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-dossier-${options.variant === "summary" ? "sintetico" : "completo"}${options.monochrome ? "-bianco-nero" : ""}${options.includePrices ? "-con-prezzi" : ""}.pdf`,
@@ -72,10 +73,7 @@ export async function downloadPlenums(project: Project): Promise<void> {
     logoSvg,
   });
   const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-plenum-mandata-ripresa.pdf`;
-  downloadFile(
-    name,
-    new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
-  );
+  downloadFile(name, new Blob([bytes], { type: "application/pdf" }));
 }
 
 export async function downloadMaterials(project: Project): Promise<void> {
@@ -84,8 +82,5 @@ export async function downloadMaterials(project: Project): Promise<void> {
     await import("./materials")
   ).renderMaterialsPdf(snapshot);
   const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-distinta-materiali.pdf`;
-  downloadFile(
-    name,
-    new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
-  );
+  downloadFile(name, new Blob([bytes], { type: "application/pdf" }));
 }

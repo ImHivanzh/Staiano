@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { httpsUrlSchema } from "./radiator-schema";
 
 export const radiatorFinishRoleSchema = z.enum([
   "body",
@@ -34,10 +35,10 @@ export const radiatorFinishSchema = z.object({
   availability: roleFamiliesSchema,
   sourceId: z.string().min(1),
   availabilitySourceId: z.string().min(1).optional(),
-  availabilitySourceUrl: z.url().optional(),
-  sourceUrl: z.url(),
+  availabilitySourceUrl: httpsUrlSchema.optional(),
+  sourceUrl: httpsUrlSchema,
   sourcePage: z.number().int().positive().nullable(),
-  swatchSourceUrl: z.url().optional(),
+  swatchSourceUrl: httpsUrlSchema.optional(),
   swatchSha256: z.string().length(64).optional(),
   previewMethod: z.enum([
     "manufacturer-pdf-swatch",
@@ -67,7 +68,7 @@ export const radiatorFinishCatalogSchema = z
       .array(
         z.object({
           id: z.string().min(1),
-          sourceUrl: z.url(),
+          sourceUrl: httpsUrlSchema,
           sourceType: z.enum(["pdf", "html", "web-extract"]),
           localPath: z.string().startsWith("catalog-data/sources/"),
           retrievedAt: z.iso.datetime({ offset: true }),

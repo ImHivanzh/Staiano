@@ -100,13 +100,19 @@ export function weldWalls(project: Project): Project {
     const find = (i: number): number =>
       parent[i] === i ? i : (parent[i] = find(parent[i]));
     for (let i = 0; i < ends.length; i++)
-      for (let j = i + 1; j < ends.length; j++)
+      for (let j = i + 1; j < ends.length; j++) {
+        if (ends[i].wall === ends[j].wall) continue;
+        const a = ends[i].wall[ends[i].key],
+          b = ends[j].wall[ends[j].key];
+        // Potatura bbox (OPT-RT-1): oltre la tolleranza su un asse la distanza
+        // non può essere sotto WELD_TOLERANCE_M.
         if (
-          ends[i].wall !== ends[j].wall &&
-          distance(ends[i].wall[ends[i].key], ends[j].wall[ends[j].key]) <
-            WELD_TOLERANCE_M
+          Math.abs(a.x - b.x) >= WELD_TOLERANCE_M ||
+          Math.abs(a.y - b.y) >= WELD_TOLERANCE_M
         )
-          parent[find(i)] = find(j);
+          continue;
+        if (distance(a, b) < WELD_TOLERANCE_M) parent[find(i)] = find(j);
+      }
     const clusters = new Map<number, number[]>();
     ends.forEach((_, i) => {
       const root = find(i);
@@ -133,11 +139,30 @@ export function weldWalls(project: Project): Project {
       }
     }
     alignNearAxisWalls(flat);
+    // Box ricalcolate dopo l'allineamento (le coordinate possono essere cambiate).
+    const boxOf = (w: Wall) => ({
+      minX: Math.min(w.start.x, w.end.x),
+      minY: Math.min(w.start.y, w.end.y),
+      maxX: Math.max(w.start.x, w.end.x),
+      maxY: Math.max(w.start.y, w.end.y),
+    });
+    const flatBoxes = new Map(flat.map((w) => [w, boxOf(w)]));
     // Estremo quasi appoggiato a un altro muro: appoggio vero (giunzione a T).
     for (const { wall, key } of ends) {
       const point = wall[key];
       for (const other of flat) {
         if (other === wall) continue;
+        // Potatura bbox (OPT-RT-1): punto oltre WELD_TOLERANCE_M dalla box del
+        // muro → gap ≥ tolleranza, nessuna azione possibile (anche il break
+        // per estremo coincidente richiede distanza < 1e-6).
+        const ob = flatBoxes.get(other)!;
+        if (
+          point.x < ob.minX - WELD_TOLERANCE_M ||
+          point.x > ob.maxX + WELD_TOLERANCE_M ||
+          point.y < ob.minY - WELD_TOLERANCE_M ||
+          point.y > ob.maxY + WELD_TOLERANCE_M
+        )
+          continue;
         if (
           distance(point, other.start) < 1e-6 ||
           distance(point, other.end) < 1e-6
@@ -153,6 +178,10 @@ export function weldWalls(project: Project): Project {
         ) {
           wall[key] = foot;
           changed = true;
+          // Il segmento è cambiato: la box va riallineata, altrimenti le
+          // coppie successive con questo muro come `other` vengono potate
+          // sulla geometria vecchia in questa stessa passata.
+          flatBoxes.set(wall, boxOf(wall));
           break;
         }
       }

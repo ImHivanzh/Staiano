@@ -96,6 +96,7 @@ import { ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
 import { calculateRoutesOffThread } from "@/services/ducted/calculated-routes";
 import { validateProjectOffThread } from "@/services/ducted/calculated-checks";
 import {
+  clearLocalArchiveOnLogout,
   configureProjectSession,
   flushSave,
   repository,
@@ -103,6 +104,7 @@ import {
   settlePendingSaves,
 } from "@/services/project/session";
 import { deleteTemporaryProjects } from "@/services/project/temporary";
+import type { ProjectHeader } from "@/services/project/repository";
 import { addBeamChain, canBeamChain } from "@/domain/geometry/beam-chain";
 import {
   BEAM_SECTION_STEP_MM,
@@ -254,7 +256,8 @@ export function Configurator() {
       | "license"
       | "settings"
     >("editor"),
-    [projects, setProjects] = useState<Project[]>([]);
+    // Solo intestazioni per l'elenco progetti: i corpi si caricano all'apertura.
+    [projects, setProjects] = useState<ProjectHeader[]>([]);
   const [projectSearch, setProjectSearch] = useState("");
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [projectOrder, setProjectOrder] = useState("recent");
@@ -769,11 +772,11 @@ export function Configurator() {
     }
   }
   async function refreshProjects() {
-    setProjects(await repository.list());
+    setProjects(await repository.listHeaders());
     setArchiveError(repository.listError);
   }
   const takenProjectCodes = async () =>
-    (await repository.list()).map((project) => project.code);
+    (await repository.listHeaders()).map((project) => project.code);
   async function importFile(file: File) {
     useProjectStore.getState().beginBusy("Lettura del progetto", true);
     try {
@@ -785,8 +788,11 @@ export function Configurator() {
       useProjectStore.getState().beginBusy("Salvataggio del progetto");
       await flushSave();
       // Solo esistenza: aprire il progetto trovato ricomputerebbe geometria
-      // che qui non serve.
-      const existing = await repository.getStored(incoming.id);
+      // che qui non serve. Un record illeggibile conta come esistente, cosi
+      // l'import continua con un id nuovo invece di fallire.
+      const existing = await repository
+        .getStored(incoming.id)
+        .catch(() => true as const);
       const takenCodes = await takenProjectCodes();
       const incomingCode = normalizeProjectCode(incoming.code);
       const imported = existing
@@ -2037,6 +2043,12 @@ export function Configurator() {
                   action="/api/auth/logout"
                   method="post"
                   className="file-logout"
+                  onSubmit={async (event) => {
+                    const form = event.currentTarget;
+                    event.preventDefault();
+                    await clearLocalArchiveOnLogout();
+                    form.submit();
+                  }}
                 >
                   <button
                     className="bottone tenue"
@@ -2281,7 +2293,7 @@ export function Configurator() {
                       <strong>{item.name}</strong>
                       <p className="nota">
                         <span className="codice-progetto">{item.code}</span> ·{" "}
-                        {item.rooms.length} ambienti · {item.floors.length}{" "}
+                        {item.roomCount} ambienti · {item.floorCount}{" "}
                         piani ·{" "}
                         {new Date(item.updatedAt).toLocaleString("it-IT")}
                       </p>
@@ -2322,8 +2334,16 @@ export function Configurator() {
                             if (!name?.trim()) return;
                             try {
                               await flushSave();
+                              // La voce di elenco e solo un header: la copia
+                              // parte dal progetto completo (quello condiviso
+                              // si scarica dal server senza acquisire la
+                              // modifica, quello locale si rilegge validato).
+                              const source = repository.isShared(item.id)
+                                ? (await repository.refresh(item.id)).project
+                                : await repository.getStored(item.id);
+                              if (!source) throw new Error("Progetto assente.");
                               const copy = duplicateProject(
-                                item,
+                                source,
                                 name.trim(),
                                 await takenProjectCodes(),
                               );

@@ -67,11 +67,16 @@ export function extractPdfVectors(
       });
   }
   const fullMatrix = () => multiplyMatrices(viewport, matrix);
-  const save = () =>
+  const save = () => {
+    if (stack.length >= 50)
+      throw new Error(
+        "PDF con troppi stati grafici annidati. Importare come sfondo oppure semplificare il PDF.",
+      );
     stack.push({
       matrix: [...matrix],
       style: { ...style, dash: [...style.dash] },
     });
+  };
   const restore = () => {
     const state = stack.pop();
     matrix = state?.matrix ?? [1, 0, 0, 1, 0, 0];
