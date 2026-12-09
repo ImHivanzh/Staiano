@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/emv-j/ecoclima-emv-j-emv-250-j.glb",
+  "bytes": 7536,
+  "objects": 12,
+  "vertices": 132,
+  "triangles": 216,
+  "materials": 2,
+  "images": {},
+  "expectedMm": [
+    250.0,
+    214.0,
+    15.0
+  ],
+  "measuredMm": [
+    250.0,
+    214.0,
+    15.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

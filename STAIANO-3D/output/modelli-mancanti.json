@@ -1,13 +1,35 @@
 {
-  "generatedAt": "2026-11-28T16:29:18.592Z",
+  "generatedAt": "2026-12-09T09:10:20.760Z",
   "terminals": {
     "missingCount": 0,
     "families": [],
     "items": []
   },
   "fanCoils": {
-    "missingCount": 0,
-    "families": []
+    "missingCount": 14,
+    "families": [
+      {
+        "family": "Innova | Filoterra",
+        "products": 3,
+        "reasons": [
+          "nessun modello dedicato"
+        ]
+      },
+      {
+        "family": "Olimpia Splendid | Bi2 SLR Air",
+        "products": 7,
+        "reasons": [
+          "nessun modello dedicato"
+        ]
+      },
+      {
+        "family": "Olimpia Splendid | Bi2 SLR SMART S1",
+        "products": 4,
+        "reasons": [
+          "nessun modello dedicato"
+        ]
+      }
+    ]
   },
   "splits": {
     "missingCount": 0,

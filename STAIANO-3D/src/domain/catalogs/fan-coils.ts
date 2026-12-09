@@ -61,6 +61,9 @@ export function isConcealedFanCoil(
     "AirLeaf SLSI",
     "FCZ P",
     "FCZ PO",
+    "FCZ PR",
+    "FCZ POR",
+    "FCZ PPC",
     "Bi2 Naked SLI",
     "Bi2 Naked SLIR",
   ].includes(product?.family ?? "");
@@ -69,7 +72,7 @@ export function isConcealedFanCoil(
 /**
  * Prodotti per installazione ad incasso con faccia anteriore a filo muro:
  * il corpo resta nella parete o nel vuoto tecnico e il pannello chiude il vano.
- * Le serie canalizzabili (Aermec FCZ P/PO) sono nascoste ma distribuite a
+ * Le serie canalizzabili (Aermec FCZ P/PO/PR/POR/PPC) sono nascoste ma distribuite a
  * canali: non richiedono il filo muro e non hanno pannello frontale.
  */
 export function isRecessedFanCoil(
@@ -86,10 +89,17 @@ export function isRecessedFanCoil(
 
 /**
  * Famiglie canalizzabili: il costruttore le pubblica per distribuzione a canali
- * (Aermec FCZ, FCZ P e FCZ PO, scheda FCZ-P_I_UN50_16). Restano
- * ventilconvettori, ma non hanno pannello frontale a filo muro.
+ * (Aermec FCZ, FCZ P, FCZ PO, FCZ PR, FCZ POR e FCZ PPC, scheda FCZ-P_I_UN50_16).
+ * Restano ventilconvettori, ma non hanno pannello frontale a filo muro.
  */
-const DUCTED_FAMILIES: readonly string[] = ["FCZ", "FCZ P", "FCZ PO"];
+const DUCTED_FAMILIES: readonly string[] = [
+  "FCZ",
+  "FCZ P",
+  "FCZ PO",
+  "FCZ PR",
+  "FCZ POR",
+  "FCZ PPC",
+];
 
 export function isDuctedFanCoil(
   product: Pick<FanCoilProduct, "family"> | null | undefined,
@@ -98,14 +108,16 @@ export function isDuctedFanCoil(
 }
 
 /**
- * Gruppi nudi canalizzabili Aermec FCZ P/PO: a soffitto si posano distesi,
- * con l'altezza di catalogo in verticale e la profondità in pianta. Non sono
- * cassette da controsoffitto, quindi la faccia frontale non guarda in basso.
+ * Gruppi nudi canalizzabili Aermec FCZ P/PO/PR/POR/PPC: a soffitto si posano
+ * distesi, con l'altezza di catalogo in verticale e la profondità in pianta.
+ * Non sono cassette da controsoffitto, quindi la faccia frontale non guarda in basso.
  */
 export function isHorizontalCeilingFanCoil(
   product: Pick<FanCoilProduct, "family"> | null | undefined,
 ) {
-  return ["FCZ P", "FCZ PO"].includes(product?.family ?? "");
+  return ["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"].includes(
+    product?.family ?? "",
+  );
 }
 
 export const fanCoilCategoryLabels: Record<FanCoilCategory, string> = {

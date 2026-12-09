@@ -30,12 +30,17 @@ export function fanCoilModelUrl(
       const size = `${product.widthMm}-${product.heightMm}`;
       return FCZ_CABINETS.has(size) ? `/models/hvac/aermec-fcz-realistic-${size}.glb` : null;
     }
-    if (product.family === "FCZ P" || product.family === "FCZ PO") {
+    if (
+      ["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"].includes(
+        product.family,
+      )
+    ) {
       // Il gruppo nudo è lo stesso: cambia la profondità della taglia, non la famiglia.
+      // PR/POR hanno gli attacchi idraulici a destra: usano la variante specchiata.
       const depth = product.depthMm;
-      return depth === 453 || depth === 558
-        ? `/models/hvac/aermec-fcz-bare-realistic-${depth}.glb`
-        : null;
+      if (depth !== 453 && depth !== 558) return null;
+      const right = product.family === "FCZ PR" || product.family === "FCZ POR";
+      return `/models/hvac/aermec-fcz-bare${right ? "-right" : ""}-realistic-${depth}.glb`;
     }
     return null;
   }

@@ -79,9 +79,10 @@ export function sizeFanCoils(
     if (
       (options.manufacturer && options.manufacturer !== product.manufacturer) ||
       (options.family && options.family !== product.family) ||
-      // FCZ PO a 2 tubi: si consigliano solo le taglie ...50 (250, 350, 750…);
+      // FCZ PO/POR a 2 tubi: si consigliano solo le taglie ...50 (250, 350, 750…);
       // le ...00 restano selezionabili a mano.
-      (product.family === "FCZ PO" && /00PO$/i.test(product.model))
+      ((product.family === "FCZ PO" && /00PO$/i.test(product.model)) ||
+        (product.family === "FCZ POR" && /00POR$/i.test(product.model)))
     )
       return [];
     const pose = initialFanCoilPose(

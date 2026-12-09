@@ -112,6 +112,14 @@ it("models exactly three EDFL openings even though the data does not separately 
   ).toBe(1050);
 });
 
+it("assigns the EDFL 52 mm profile also to EDFLB-FL (same 3F/4F section, filter variant)", () => {
+  const family = airTerminalCatalog.families.find(
+    (f) => f.familyCode === "EDFLB-FL",
+  )!;
+  expect(terminalBodyDepthMm(family, family.variants[0])).toBe(52);
+  expect(terminalBodyDepthMm(family, family.variants.at(-1))).toBe(52);
+});
+
 it("keeps existing verified depths and does not assign EDFL depths to unrelated unknown profiles", () => {
   const family = airTerminalCatalog.families.find(
     (f) => f.familyCode === "EDLS",

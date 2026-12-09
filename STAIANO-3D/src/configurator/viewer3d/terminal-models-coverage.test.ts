@@ -8,7 +8,7 @@ const hvacGrille = (code: string) =>
   code === "EGA6" ? "ega6" : code === "EBL" ? "ebl" : code === "EGF" ? "egf" : ["EGF-PUSH", "EGFR-PUSH"].includes(code) ? "egf-push" : null;
 
 /** Famiglie senza modello 3D: il viewer usa il corpo generico con i dettagli frontali. */
-const withoutModel = /^(EDFLB-FL|EGE|EAMV-V|EVREA|EVVAIR-[CQ]|EVVBOR|EVALI|EMV-.+)$/;
+const withoutModel = /^(EGE|EVALI|EMV-(?!PFS$|BVS$|S$|J$|350$).+)$/;
 
 test("ogni variante del catalogo Ecoclima ha il GLB che il viewer carica", () => {
   const missing: string[] = [];

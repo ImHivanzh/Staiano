@@ -16,6 +16,7 @@ export default function EcoclimaTerminalBody({
   natural,
   open = false,
   openable = false,
+  frontOffsetMm = 0,
 }: {
   url: string;
   width: number;
@@ -26,6 +27,8 @@ export default function EcoclimaTerminalBody({
   /** Chiusura PUSH: anta aperta. */
   open?: boolean;
   openable?: boolean;
+  /** Part of the model protruding beyond the frame plane (EAMV-V hood): the frame plane, not the tip, sits on the wall. */
+  frontOffsetMm?: number;
 }) {
   const gltf = useLoader(GLTFLoader, url);
   const { scene, center, size, front, hinge } = useMemo(() => {
@@ -101,7 +104,7 @@ export default function EcoclimaTerminalBody({
       scale={[sx, sy, depth ? depth / size.z : (sx + sy) / 2]}
       dispose={null}
     >
-      <primitive object={scene} position={[-center.x, -center.y, -front]} />
+      <primitive object={scene} position={[-center.x, -center.y, -front + frontOffsetMm / 1000]} />
     </group>
   );
 }

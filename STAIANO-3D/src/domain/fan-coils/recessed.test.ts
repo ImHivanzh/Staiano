@@ -48,6 +48,20 @@ it("places an FCZ PO behind a sufficiently deep drywall front", () => {
   expect(fanCoilPlacementValid(p, unit)).toBe(true);
 });
 
+it("places an FCZ POR behind a sufficiently deep drywall front", () => {
+  let p = fixture();
+  const wall = p.walls[0];
+  // Il corpo FCZ POR è profondo 453 mm come il PO (clone speculare): stessa intercapedine.
+  p = setWallDrywall(p, wall.id, { roomId: p.rooms[0].id, offsetM: 0.5 });
+  p = applyFanCoil(p, p.rooms[0].id, "aermec-fcz200por", { mounting: "wall" });
+  const span = roomWallSpan(p.rooms[0], p.walls.find((w) => w.id === wall.id)!)!;
+  p = movePlacedDevice(p, p.fanCoils![0].id, { x: (span.start.x + span.end.x) / 2, y: (span.start.y + span.end.y) / 2 });
+  const unit = p.fanCoils![0];
+  expect(unit.wallId).toBe(wall.id);
+  expect(distance(unit.position, projection(unit.position, span.start, span.end))).toBeCloseTo(unit.depthMm / 2000 - 0.002);
+  expect(fanCoilPlacementValid(p, unit)).toBe(true);
+});
+
 it("recesses a wall-mounted SLI inside the wall with a flush front", () => {
   let p = fixture();
   p = applyFanCoil(p, p.rooms[0].id, "innova-airleaf-sli-200-2t", {

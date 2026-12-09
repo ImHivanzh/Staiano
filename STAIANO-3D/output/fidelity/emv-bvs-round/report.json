@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/diffusers/emv-bvs-round.glb",
+  "bytes": 163032,
+  "objects": 10,
+  "vertices": 5784,
+  "triangles": 2964,
+  "materials": 3,
+  "images": {},
+  "expectedMm": [
+    160.0,
+    160.0,
+    40.0
+  ],
+  "measuredMm": [
+    160.0,
+    160.0,
+    40.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

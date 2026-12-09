@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
-import { Box3, Material, Mesh, Texture, Vector3 } from "three";
+import { expect, it, vi } from "vitest";
+import { Box3, Material, Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { terminalFaceDimensions } from "@/domain/air-terminals/geometry";
@@ -8,9 +8,30 @@ import {
   ecoclimaDiffuserFamilies,
   ecoclimaDiffuserModel,
   ecoclimaDiffuserModels,
+  ecoclimaFrontOffsetMm,
   ecoclimaGrilleFamilies,
   ecoclimaGrilleUrl,
 } from "./ecoclima-diffuser-models";
+import EcoclimaTerminalBody from "./EcoclimaTerminalBody";
+
+// EcoclimaTerminalBody usa hook (useLoader/useFrame/useThree + useMemo/useRef/useEffect):
+// in Node si invoca il componente reale mockando solo gli hook, come il pattern JSX di
+// fan-coil-ducted-body.test.ts (la' il componente era senza hook, qui serve il mock).
+const hoisted = vi.hoisted(() => ({ gltf: null as unknown }));
+vi.mock("@react-three/fiber", () => ({
+  useLoader: () => hoisted.gltf,
+  useThree: () => () => {},
+  useFrame: () => {},
+}));
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  return {
+    ...actual,
+    useMemo: (fn: () => unknown) => fn(),
+    useRef: (init: unknown) => ({ current: init }),
+    useEffect: () => {},
+  } as unknown as typeof actual;
+});
 
 async function load(path: string) {
   const data = readFileSync(path);
@@ -69,6 +90,99 @@ it.each(ecoclimaDiffuserModels)(
       .setFromObject(named("Profile")[0])
       .getCenter(new Vector3());
     expect(collar.z).toBeLessThan(face.z);
+  },
+);
+
+it("EAMV-V: the frame plane lands on the wall plane after the front shift, the hood protrudes L1", async () => {
+  const family = airTerminalCatalog.families.find((f) => f.familyCode === "EAMV-V")!;
+  for (const variant of family.variants) {
+    const { meshes, box } = await load(`public${ecoclimaGrilleUrl("EAMV-V", variant.id)}`);
+    const l1 = ecoclimaFrontOffsetMm("EAMV-V", variant.originalDimensionsMm);
+    expect(l1, variant.id).toBe(variant.originalDimensionsMm?.L1);
+    const cornice = new Box3();
+    for (const mesh of meshes.filter((m) => m.name.startsWith("Profile_cornice")))
+      cornice.expandByObject(mesh);
+    // Il modello monta la punta della cappa in bounds.max.z: la cornice sta L1 dietro quel piano.
+    expect(box.max.z - cornice.max.z, variant.id).toBeCloseTo(l1 / 1000, 3);
+    // Shift del viewer (-box.max.z + offset): il piano cornice effettivo finisce a 0 (piano parete).
+    expect(cornice.max.z - box.max.z + l1 / 1000, variant.id).toBeCloseTo(0, 3);
+  }
+  // Fuori da EAMV-V nessun offset: EMV-J assorbe la sua sporgenza nel corpo del modello.
+  expect(ecoclimaFrontOffsetMm("EMV-J", { L1: 45 })).toBe(0);
+  expect(ecoclimaFrontOffsetMm("EAMV-V", undefined)).toBe(0);
+});
+
+it("EAMV-V in scena col componente reale e profondita forzata 2x (sz=2): cornice a filo parete in mondo", async () => {
+  const family = airTerminalCatalog.families.find((f) => f.familyCode === "EAMV-V")!;
+  const variant = family.variants.find((v) => v.id === "ecoclima-eamv-v-eamv-122-v")!;
+  const path = `public${ecoclimaGrilleUrl("EAMV-V", variant.id)}`;
+  const { meshes, box, size } = await load(path);
+  const cornice = new Box3();
+  for (const mesh of meshes.filter((m) => m.name.startsWith("Profile_cornice")))
+    cornice.expandByObject(mesh);
+  const l1 = ecoclimaFrontOffsetMm("EAMV-V", variant.originalDimensionsMm);
+  const data = readFileSync(path);
+  const loader = new GLTFLoader();
+  loader.register(() => ({
+    name: "NoTextures",
+    loadTexture: () => Promise.resolve(new Texture()),
+  }));
+  hoisted.gltf = await loader.parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    "",
+  );
+  const tree = EcoclimaTerminalBody({
+    url: ecoclimaGrilleUrl("EAMV-V", variant.id)!,
+    width: size.x,
+    height: size.y,
+    depth: size.z * 2,
+    color: "",
+    natural: false,
+    frontOffsetMm: l1,
+  }) as unknown as {
+    props: { scale: number[]; children: { props: { position: number[] } } };
+  };
+  expect(tree.props.scale[0]).toBeCloseTo(1, 3);
+  expect(tree.props.scale[2]).toBeCloseTo(2, 3);
+  const [sz] = [tree.props.scale[2]];
+  const positionZ = tree.props.children.props.position[2];
+  // Piano cornice in mondo: sz * (cornice locale + shift locale) = 0 anche con sz=2.
+  expect(sz * (cornice.max.z + positionZ)).toBeCloseTo(0, 3);
+  // La punta cappa sporge in mondo di L1 scalata (2 * 45 = 90 mm con profondita forzata 2x).
+  expect(sz * (box.max.z + positionZ) * 1000).toBeCloseTo(2 * l1, 0);
+});
+
+it.each([
+  ["ecoclima-edflb-fl-3f-1000", 3],
+  ["ecoclima-edflb-fl-4f-2000", 4],
+] as const)(
+  "EDFLB-FL %s: filtro scuro arretrato 28-34 mm, feritoie dichiarate, profondita 52 mm",
+  async (id, slots) => {
+    const { meshes, box } = await load(`public/models/ecoclima/edflb-fl/${id}.glb`);
+    expect(box.getSize(new Vector3()).z * 1000, id).toBeCloseTo(52, 0);
+    const filtro = meshes.filter((m) => m.name.startsWith("Filtro"));
+    expect(filtro, id).toHaveLength(1);
+    const material = filtro[0].material as MeshStandardMaterial;
+    expect(material.name, id).toBe("Filtro scuro");
+    expect(material.name.startsWith("Profile"), id).toBe(false);
+    expect(material.color.r, id).toBeCloseTo(0.22, 2);
+    expect(material.color.g, id).toBeCloseTo(0.24, 2);
+    expect(material.color.b, id).toBeCloseTo(0.26, 2);
+    const filterBox = new Box3().setFromObject(filtro[0]);
+    // Fronte del modello a bounds.max.z: il filtro sta 28..34 mm dietro il fronte.
+    expect((box.max.z - filterBox.max.z) * 1000, id).toBeCloseTo(28, 0);
+    expect((box.max.z - filterBox.min.z) * 1000, id).toBeCloseTo(34, 0);
+    // Due testate (e due pareti) per feritoia: conteggio slot dai nodi del GLB.
+    const testate = meshes.filter((m) => m.name.startsWith("Profile_testata"));
+    expect(testate.length / 2, id).toBe(slots);
+    expect(meshes.filter((m) => m.name.startsWith("Profile_parete")).length / 2, id).toBe(slots);
+    // Altezza libera della feritoia alle testate: 20 mm. Le pareti slot stanno fuori
+    // dall'apertura libera per costruzione del generatore; dal GLB si osserva che i
+    // nodi parete sono lamelle da 2 mm a filo dei bordi slot (altezza bbox 2 mm).
+    for (const mesh of testate)
+      expect(new Box3().setFromObject(mesh).getSize(new Vector3()).y * 1000, id).toBeCloseTo(20, 0);
+    for (const mesh of meshes.filter((m) => m.name.startsWith("Profile_parete")))
+      expect(new Box3().setFromObject(mesh).getSize(new Vector3()).y * 1000, id).toBeCloseTo(2, 0);
   },
 );
 

@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/diffusers/emv-pfs-round.glb",
+  "bytes": 83700,
+  "objects": 9,
+  "vertices": 2952,
+  "triangles": 1800,
+  "materials": 3,
+  "images": {},
+  "expectedMm": [
+    240.0,
+    240.0,
+    58.0
+  ],
+  "measuredMm": [
+    240.0,
+    240.0,
+    58.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

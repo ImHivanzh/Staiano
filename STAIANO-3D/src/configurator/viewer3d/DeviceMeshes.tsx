@@ -10,7 +10,7 @@ import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import EcoclimaLinearBody from "./EcoclimaLinearBody";
 import { EcoclimaGrille, grilleOpens } from "./EcoclimaGrille";
 import EcoclimaTerminalBody from "./EcoclimaTerminalBody";
-import { ecoclimaDiffuserModel, ecoclimaGrilleIsNatural, ecoclimaGrilleUrl, ecoclimaNaturalModels } from "./ecoclima-diffuser-models";
+import { ecoclimaDiffuserModel, ecoclimaFrontOffsetMm, ecoclimaGrilleIsNatural, ecoclimaGrilleUrl, ecoclimaNaturalModels } from "./ecoclima-diffuser-models";
 import {
   splitCenterElevationM,
   roomCeilingHeightM,
@@ -603,7 +603,7 @@ const TerminalMesh = memo(function TerminalMesh({
       <ModelAssetBoundary fallback={fallback}>
         <Suspense fallback={fallback}>
           <group position={[0, 0, d / 2]}>
-            <EcoclimaTerminalBody url={modelUrl} width={w} height={h} depth={d || null} color={item.color} natural={diffuser ? ecoclimaNaturalModels.includes(diffuser) : ecoclimaGrilleIsNatural(item.family)} open={grilleOpen && grilleOpens(item)} openable={grilleOpens(item)} />
+            <EcoclimaTerminalBody url={modelUrl} width={w} height={h} depth={d || null} color={item.color} natural={diffuser ? ecoclimaNaturalModels.includes(diffuser) : ecoclimaGrilleIsNatural(item.family)} open={grilleOpen && grilleOpens(item)} openable={grilleOpens(item)} frontOffsetMm={ecoclimaFrontOffsetMm(item.family, variant?.originalDimensionsMm)} />
           </group>
         </Suspense>
       </ModelAssetBoundary>

@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/aermec-fcz-bare-right-realistic-558.glb",
+  "bytes": 43908,
+  "objects": 12,
+  "vertices": 879,
+  "triangles": 550,
+  "materials": 6,
+  "images": {
+    "Alette FCZ P/PO 793x216x558 lato destro": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    793.0,
+    216.0,
+    558.0
+  ],
+  "measuredMm": [
+    793.0,
+    216.0,
+    557.5
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.5
+  ],
+  "withinTolerance": true
+}

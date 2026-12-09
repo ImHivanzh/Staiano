@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/edflb-fl/ecoclima-edflb-fl-4f-800.glb",
+  "bytes": 13432,
+  "objects": 25,
+  "vertices": 200,
+  "triangles": 300,
+  "materials": 3,
+  "images": {},
+  "expectedMm": [
+    800.0,
+    190.0,
+    52.0
+  ],
+  "measuredMm": [
+    800.0,
+    190.0,
+    52.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

@@ -46,6 +46,21 @@ import { FanCoilControlChoice } from "./FanCoilControlChoice";
 import styles from "./SystemConfiguration.module.css";
 import choiceStyles from "./RadiatorPanel.module.css";
 
+/**
+ * Famiglie mostrate di serie nel selettore: con Aermec a 2 tubi sono i gruppi
+ * senza mobile (P/PO e i cloni PR/POR/PPC); le altre si aprono con il toggle.
+ * Per gli altri marchi o circuiti nessuna restrizione.
+ */
+export function standardFanCoilFamilies(
+  manufacturer: string,
+  pipes: string,
+  families: string[],
+): string[] {
+  return manufacturer === "Aermec" && pipes === "2"
+    ? ["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"]
+    : families;
+}
+
 export function FanCoilPanel({
   project,
   room,
@@ -80,7 +95,7 @@ export function FanCoilPanel({
   );
   // 2 tubi è la scelta di serie: gli altri circuiti si aprono su richiesta.
   const [morePipes, setMorePipes] = useState(false);
-  // Aermec: con 2 tubi le famiglie di serie sono FCZ P e FCZ PO; le altre si aprono.
+  // Aermec: con 2 tubi le famiglie di serie sono i gruppi senza mobile; le altre si aprono.
   const [moreFamilies, setMoreFamilies] = useState(false);
   const [family, setFamily] = useState(existingProduct?.family ?? "");
   const [productId, setProductId] = useState(existingDevice?.productId ?? "");
@@ -122,8 +137,7 @@ export function FanCoilPanel({
   const availablePipes = [...new Set(brandProducts.map((p) => p.pipes))];
   const pipeProducts = brandProducts.filter((p) => !pipes || p.pipes === pipes);
   const families = [...new Set(pipeProducts.map((p) => p.family))];
-  const standardFamilies =
-    manufacturer === "Aermec" && pipes === "2" ? ["FCZ P", "FCZ PO"] : families;
+  const standardFamilies = standardFanCoilFamilies(manufacturer, pipes, families);
   const visibleFamilies = families.filter(
     (name) => standardFamilies.includes(name) || moreFamilies,
   );

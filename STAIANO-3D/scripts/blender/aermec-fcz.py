@@ -1,4 +1,4 @@
-"""Aermec FCZ (a vista) e FCZ P/PO (senza mobile): ricostruzioni dalle foto ufficiali.
+"""Aermec FCZ (a vista) e FCZ P/PO/PR/POR/PPC (senza mobile): ricostruzioni dalle foto ufficiali.
 
 Fonti in catalog-data/sources/fan-coils:
   aermec-fcz.pdf   (sha c6553b66…, tabella dimensioni p. 15)  A altezza, B lunghezza, C profondità
@@ -194,9 +194,12 @@ def cabinet(w, h, d):
     export(coll, f"aermec-fcz-realistic-{round(w*1000)}-{round(h*1000)}.glb")
 
 
-def bare(w, h, d, filename):
-    """FCZ P/PO senza mobile: lamiera zincata, batteria a vista, attacchi e scarico."""
-    name = f"FCZ P/PO {w*1000:.0f}x{h*1000:.0f}x{d*1000:.0f}"
+def bare(w, h, d, filename, side=-1):
+    """FCZ P/PO/PR/POR/PPC senza mobile: lamiera zincata, batteria a vista, attacchi e scarico.
+
+    side=-1: attacchi a sinistra (P/PO/PPC); side=+1: lato destro (PR/POR).
+    """
+    name = f"FCZ P/PO {w*1000:.0f}x{h*1000:.0f}x{d*1000:.0f}" + (" lato destro" if side > 0 else "")
     coll = bpy.data.collections.new(name)
     scene.collection.children.link(coll)
     # Corpo arretrato di 5 mm: il fronte resta scoperto per batteria e pannello.
@@ -210,10 +213,10 @@ def bare(w, h, d, filename):
     # Pannello inferiore verniciato bianco (dalla foto).
     box(coll, "Pannello inferiore", (0, -d / 2 + 0.0030, -h / 2 + h * 0.17), (w - 0.06, 0.005, h * 0.30), white)
 
-    # Attacchi idraulici e scarico condensa sul fianco sinistro, dentro l'ingombro.
-    x_face = -w / 2
+    # Attacchi idraulici e scarico condensa sul fianco (sinistro o destro), dentro l'ingombro.
+    x_face = side * w / 2
     for z, radius, material, length in ((h * 0.22, 0.012, brass, 0.018), (-h * 0.22, 0.012, brass, 0.018), (-h * 0.02, 0.010, rubber, 0.014)):
-        cylinder(coll, "Attacco", (x_face + length / 2, -d * 0.22, z), radius, length, material, "X", 16)
+        cylinder(coll, "Attacco", (x_face - side * length / 2, -d * 0.22, z), radius, length, material, "X", 16)
 
     # Staffe di sospensione sull'estradosso.
     for x in (-w * 0.32, w * 0.32):
@@ -234,6 +237,9 @@ for width, height in ((640, 486), (750, 486), (980, 486), (1200, 486), (1320, 48
 # il passo della batteria (texture), mentre viti e attacchi restano sotto il pixel.
 bare(0.793, 0.216, 0.453, "aermec-fcz-bare-realistic-453.glb")
 bare(0.793, 0.216, 0.558, "aermec-fcz-bare-realistic-558.glb")
+# PR/POR: stessi gruppi con attacchi idraulici a destra (scheda FCZ-P, p. 2).
+bare(0.793, 0.216, 0.453, "aermec-fcz-bare-right-realistic-453.glb", side=+1)
+bare(0.793, 0.216, 0.558, "aermec-fcz-bare-right-realistic-558.glb", side=+1)
 
 for coll in scene.collection.children:
     coll.hide_render = coll.hide_viewport = False

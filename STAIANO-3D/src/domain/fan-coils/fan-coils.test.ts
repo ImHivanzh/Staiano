@@ -23,6 +23,7 @@ import {
   fanCoilRecessDepthMm,
   isDuctedFanCoil,
   isConcealedFanCoil,
+  isHorizontalCeilingFanCoil,
   isRecessedFanCoil,
   fanCoilCategory,
   fanCoilCategories,
@@ -348,6 +349,19 @@ describe("ventilconvettori originali", () => {
     expect(fanCoilPlacementValid(placed, placed.fanCoils![0])).toBe(true);
   });
 
+  it("tratta le Aermec FCZ PR/POR/PPC come P/PO: canalizzabili nascoste, non incassi a filo muro", () => {
+    for (const id of ["aermec-fcz100pr", "aermec-fcz200por", "aermec-fcz100ppc"]) {
+      const product = fanCoilCatalog.products.find((item) => item.id === id)!;
+      expect(isConcealedFanCoil(product), id).toBe(true);
+      expect(isDuctedFanCoil(product), id).toBe(true);
+      expect(isHorizontalCeilingFanCoil(product), id).toBe(true);
+      expect(isRecessedFanCoil(product), id).toBe(false);
+      expect(fanCoilCategory(product), id).toBe("ducted");
+      expect(fanCoilPanelOptions(product, "wall"), id).toEqual([]);
+      expect(fanCoilPanelOptions(product, "ceiling"), id).toEqual([]);
+    }
+  });
+
   it("seleziona accessori SLI distinti per finitura, taglia, tubi e posa", () => {
     expect(fanCoilPanelTypeLabel("traditional")).toContain(
       "Incasso tradizionale",
@@ -444,9 +458,16 @@ describe("ventilconvettori originali", () => {
       (p) => fanCoilCategory(p) === "ducted",
     );
     expect(new Set(ducted.map((p) => `${p.manufacturer} ${p.family}`))).toEqual(
-      new Set(["Aermec FCZ", "Aermec FCZ P", "Aermec FCZ PO"]),
+      new Set([
+        "Aermec FCZ",
+        "Aermec FCZ P",
+        "Aermec FCZ PO",
+        "Aermec FCZ PR",
+        "Aermec FCZ POR",
+        "Aermec FCZ PPC",
+      ]),
     );
-    expect(ducted).toHaveLength(76);
+    expect(ducted).toHaveLength(142);
     for (const product of fanCoilCatalog.products.filter(
       (p) => p.manufacturer !== "Aermec",
     ))
@@ -693,20 +714,24 @@ describe("ventilconvettori originali", () => {
     ).toBe(true);
   });
 
-  it("FCZ PO: consiglia solo le taglie ...50 a 2 tubi, tutte le 4 tubi", () => {
+  it("FCZ PO/POR: consiglia solo le taglie ...50 a 2 tubi, tutte le 4 tubi", () => {
     const p = fixture();
     const room = { ...p.rooms[0], designLoadW: 1500 };
-    const ids = (pipes: string) =>
+    const ids = (pipes: string, family: string) =>
       sizeFanCoils(p, room, {
         manufacturer: "Aermec",
-        family: "FCZ PO",
+        family,
         mounting: "wall",
       })
         .filter((item) => item.product.pipes === pipes)
         .map((item) => item.product.model);
-    expect(ids("2").length).toBeGreaterThan(0);
-    expect(ids("2").every((model) => /50PO$/.test(model))).toBe(true);
-    expect(ids("4").length).toBeGreaterThan(0);
+    expect(ids("2", "FCZ PO").length).toBeGreaterThan(0);
+    expect(ids("2", "FCZ PO").every((model) => /50PO$/.test(model))).toBe(true);
+    expect(ids("4", "FCZ PO").length).toBeGreaterThan(0);
+    // POR è il clone speculare del PO: stesse classi di taglia ...50/...00.
+    expect(ids("2", "FCZ POR").length).toBeGreaterThan(0);
+    expect(ids("2", "FCZ POR").every((model) => /50POR$/.test(model))).toBe(true);
+    expect(ids("4", "FCZ POR").length).toBeGreaterThan(0);
   });
 
   it("ignora la potenza in freddo: basta quella in riscaldamento", () => {

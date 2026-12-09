@@ -46,7 +46,7 @@ export function airTerminalRenderDepthMm(
     : depthMm;
 }
 
-/** EDFL / EDFL-B: profile 52 mm in the official cross-section (Ecoclima, EDFL/EDFLB product page). */
+/** EDFL / EDFL-B / EDFLB-FL: profile 52 mm in the official cross-section (Ecoclima, EDFL/EDFLB product page); EDFLB-FL has the same 3F/4F section, only the filter differs. */
 export function terminalBodyDepthMm(
   family: AirTerminalFamily | null | undefined,
   variant: AirTerminalVariant | undefined,
@@ -54,7 +54,7 @@ export function terminalBodyDepthMm(
   return (
     variant?.bodyDepthMm ??
     variant?.depthMm ??
-    (family && /^EDFL(B)?-\d+$/.test(family.familyCode) ? 52 : null)
+    (family && /^(EDFL(B)?-\d+|EDFLB-FL)$/.test(family.familyCode) ? 52 : null)
   );
 }
 

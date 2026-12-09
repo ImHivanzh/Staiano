@@ -349,6 +349,92 @@ def build(code):
         prism(c, "Profile_pannello", square(270), 0, 16, PROFILE)
         prism(c, "Interno", square(285), 16, 1, DARK)
         revolve(c, "Collo", [(50, 21), (50, 80)], DARK)
+    elif code == "emv-pfs-round":
+        # EMV-PFS: ABS diffuser with four fixed concentric cones, mesh behind, rear collar (photo).
+        # Modelled at EMV-200-PFS: face Ø240, neck Ø200, depth 58 (catalog sizes 141/100/58,
+        # 166/125/58, 188/150/58, 240/200/58, 294/250/58, 371/315/58). The viewer scales Z to
+        # bodyDepthMm 58, exact at every size; the neck stays proportional (Ø117 on the Ø141
+        # face against catalog Ø100, the declared residual of the single archetype).
+        revolve(c, "Profile_flangia", [(120, 0), (120, 4), (96, 4), (96, 0), (120, 0)], PROFILE)
+        for k, (r, y) in enumerate(((92, 6), (72, 12), (53, 18), (36, 23))):
+            revolve(c, f"Profile_cono{k}", [(r, y), (r - 14, y + 12)], PROFILE)
+        revolve(c, "Profile_mozzo", [(0, 26), (15, 28), (15, 34), (0, 34)], PROFILE, seg=36)
+        revolve(c, "Rete", disc(96, 38), MESH)
+        revolve(c, "Profile_collo", [(100, 5), (100, 58)], PROFILE)
+        revolve(c, "Interno", disc(100, 57), DARK)
+    elif code in ("evvair-round", "evvair-square"):
+        # EVVAIR-C/Q: adjustable front panel over a round/square flange with a perimeter shadow
+        # gap (photo; article sheets: C "a pannello circolare", Q "a pannello quadro"), neck Ø125.
+        # Real face sizes: C Ø228, Q 230x230 (catalogue, bodyDepth not published); depth 57
+        # proportional to valve-round (50 on Ø200 face), front panel Ø0.86 of the face.
+        if code == "evvair-round":
+            revolve(c, "Profile_flangia", [(114, 6), (114, 11), (84, 11), (84, 6), (114, 6)], PROFILE)
+            revolve(c, "Profile_disco", [(0, 0), (90, 0), (98, 3), (98, 8), (0, 8)], PROFILE)
+        else:
+            prism(c, "Profile_flangia", square(230), 7, 4, PROFILE)
+            half, rad = 99, 14  # 198x198 front panel, lightly rounded corners like the photo
+            base = [(cx + rad * math.cos(math.radians(a0 + 22.5 * k)), cz + rad * math.sin(math.radians(a0 + 22.5 * k)))
+                    for cx, cz, a0 in ((half - rad, half - rad, 0), (-(half - rad), half - rad, 90),
+                                       (-(half - rad), -(half - rad), 180), (half - rad, -(half - rad), 270))
+                    for k in range(5)]
+            prism(c, "Profile_pannello", base, 0, 6, PROFILE)
+        revolve(c, "Collare", [(62.5, 9), (62.5, 57)], NECK)
+        revolve(c, "Interno", disc(62.5, 56), DARK)
+    elif code == "evvbor-round":
+        # EVVBOR: stepped rings with 9 wavy horizontal bars (photo), modelled at EVVBOR-125:
+        # face Ø165, neck Ø119, axial depth 24 (catalog sheet: 80 = Ø110/Ø74, 9-20 mm;
+        # 125 = Ø165/Ø119, 12-24 mm). Opening Ø102 (0.62 of face) and 11 mm bar pitch are
+        # proportional, so the 80 size renders Ø79 neck against catalog Ø74 (declared residual).
+        revolve(c, "Profile_anello", torus_ring(63, 82.5, 10), PROFILE, seg=48)
+        revolve(c, "Profile_piastra", [(51, 5), (70, 5), (70, 9), (51, 9), (51, 5)], PROFILE, seg=48)
+        for i in range(9):
+            z0 = -44 + 11 * i
+            hx = math.sqrt(51 * 51 - z0 * z0) + 3
+            xs = [-hx + 2 * hx * j / 16 for j in range(17)]
+            wave = lambda x: 2.2 * math.sin(x * math.tau / 36)  # noqa: E731
+            base = [(x, z0 + 1.5 + wave(x)) for x in xs] + [(x, z0 - 1.5 + wave(x)) for x in reversed(xs)]
+            prism(c, "Profile_barra", base, 10, 1.5, PROFILE)
+        revolve(c, "Collare", [(59.5, 9), (59.5, 24)], NECK, seg=48)
+        revolve(c, "Interno", disc(59.5, 23), DARK, seg=48)
+    elif code == "emv-bvs-round":
+        # EMV-BVS: round grille with collar and 7 inclined horizontal slats (photo), modelled at
+        # EMV 125 BVS: face Ø160, neck Ø125, hole pitch Ø148 (catalog sizes 128/100/118,
+        # 160/125/148, 200/150/176; bodyDepth not published, collar 40 proportional to
+        # valve-round 50 on Ø200 face). Neck proportional: exact at 100/125, Ø156 against
+        # catalog Ø150 at the largest size (declared residual).
+        revolve(c, "Profile_anello", torus_ring(64, 80, 14), PROFILE)
+        tilt = math.radians(38)
+        for i in range(7):
+            z0 = -51 + 17 * i
+            hx = math.sqrt(64 * 64 - z0 * z0) + 2
+            verts = [(
+                sx * hx * MM,
+                (16 + sw * 7.5 * math.sin(tilt) + st * .75 * math.cos(tilt)) * MM,
+                (z0 + sw * 7.5 * math.cos(tilt) - st * .75 * math.sin(tilt)) * MM,
+            ) for sx, sw, st in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+                                 (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1))]
+            build_mesh(c, "Profile_lamella", verts,
+                       [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], PROFILE)
+        revolve(c, "Collare", [(62.5, 12), (62.5, 40)], NECK)
+        revolve(c, "Interno", disc(62.5, 39), DARK)
+    elif code == "evrea-square":
+        # EVREA: ABS square diffuser, blind rounded plate with a black round collar behind the centre (photo).
+        # Modelled at EVREA-125: face A=185, neck D=118 (catalog sizes 119/73, 185/93, 185/118, 236/148,
+        # 280/185). Hypothesis: B+C (29+30) is the total axial depth (thin plate step + collar step);
+        # the viewer scales the collar proportionally (declared residual, like lotto A archetypes).
+        # Residuals of the single archetype (bodyDepthMm null, so the viewer scales depth with the face):
+        # collar 80 -> Ø76 vs catalog Ø73, 100 -> Ø118 vs Ø93 (+27%), 200 -> Ø178 vs Ø185;
+        # depth 80 -> 38 vs B+C 50, 200 -> 89 vs B+C 71. Accepted: collar and depth sit in the ceiling
+        # void / plenum, same prassi as lotto A archetypes.
+        half, rad = 92.5, 14  # lightly rounded corners like the photo
+        base = [(cx + rad * math.cos(math.radians(a0 + 22.5 * k)), cz + rad * math.sin(math.radians(a0 + 22.5 * k)))
+                for cx, cz, a0 in ((half - rad, half - rad, 0), (-(half - rad), half - rad, 90),
+                                   (-(half - rad), -(half - rad), 180), (half - rad, -(half - rad), 270))
+                for k in range(5)]
+        prism(c, "Profile_piastra", base, 0, 6, PROFILE)
+        revolve(c, "Interno_raccordo", [(78, 5), (59, 16)], DARK, seg=48)
+        revolve(c, "Interno_collo", [(59, 16), (59, 59)], DARK, seg=48)
+        revolve(c, "Interno", disc(59, 58), DARK, seg=48)
     bpy.ops.object.select_all(action="DESELECT")
     for o in c.objects:
         o.select_set(True)
@@ -362,7 +448,8 @@ def build(code):
 
 MODELS = ("edrc-round", "edrc-square", "edrf-round", "edrf-square", "edra-round", "edra-square", "edcs-round", "edcs-square", "edqv-square", "edu-round",
           "ede-square", "ede2-square", "valve-round", "valve-abs", "valve-inox", "edcf-round", "edcc-round", "edqf-square", "edqc-square", "edea-round",
-          "edqm-square", "edqm-round", "edfds-round", "edsc-round", "edsc-square", "eadd-square")
+          "edqm-square", "edqm-round", "edfds-round", "edsc-round", "edsc-square", "eadd-square",
+          "emv-pfs-round", "evvair-round", "evvair-square", "evvbor-round", "emv-bvs-round", "evrea-square")
 for model in globals().get('ONLY_MODELS', MODELS):
     build(model)
 for c in scene.collection.children:

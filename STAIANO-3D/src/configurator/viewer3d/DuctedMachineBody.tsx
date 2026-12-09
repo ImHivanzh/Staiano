@@ -12,6 +12,7 @@ import { Suspense } from "react";
 import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import GreeDuctedBody from "./GreeDuctedBody";
 import { fanCoilModelUrl } from "@/domain/catalogs/fan-coil-models";
+import { fanCoilProductAtVersion } from "@/domain/catalogs/fan-coils";
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const metal = new THREE.MeshStandardMaterial({
@@ -50,32 +51,50 @@ export function ductedOpening(
   ];
 }
 
+type DuctedMachineItem = Pick<
+  Project["hvacSystems"][number]["indoorUnits"][number],
+  "widthMm" | "heightMm" | "depthMm" | "productId" | "catalogVersion"
+>;
+
+/** Famiglie Aermec senza mobile: stesso set del ramo bare in fan-coil-models.ts. */
+const BARE_FAMILIES = new Set(["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"]);
+
+/**
+ * GLB dedicato per le macchine Aermec FCZ bare (P/PO/PR/POR/PPC): il GLB cambia
+ * con la taglia (453/558) e col lato attacchi. Gli id aermec-fcz stanno nel
+ * catalogo ventilconvettori, non in hvac.json: con hvacProductAtVersion il
+ * prodotto sarebbe null e il corpo cadrebbe sul default Gree, senza il bare.
+ * Il cabinet FCZ (con mobile) non è un bare: gate esplicito sulla famiglia, così
+ * l'URL cabinet non finisce mai nel corpo canalizzato. Per i canalizzati non
+ * bare resta undefined (default Gree a valle).
+ */
+export function ductedMachineModelUrl(item: DuctedMachineItem): string | undefined {
+  if (!item.productId.startsWith("aermec-fcz")) return undefined;
+  const product = fanCoilProductAtVersion(item.productId, item.catalogVersion);
+  if (!product || !BARE_FAMILIES.has(product.family)) return undefined;
+  return (
+    fanCoilModelUrl({
+      manufacturer: product.manufacturer,
+      family: product.family,
+      widthMm: item.widthMm,
+      heightMm: item.heightMm,
+      depthMm: item.depthMm,
+    }) ?? undefined
+  );
+}
+
 /** Reconstructed sheet-metal casing, discharge frame, rear filter and stiffening ribs. */
 export function DuctedMachineBody({
   item,
   selected,
   connection: suppliedConnection,
 }: {
-  item: Pick<
-    Project["hvacSystems"][number]["indoorUnits"][number],
-    "widthMm" | "heightMm" | "depthMm" | "productId" | "catalogVersion"
-  >;
+  item: DuctedMachineItem;
   selected: boolean;
   connection?: DischargeConnection | null;
 }) {
   const fallback = <DuctedMachineSketch item={item} selected={selected} connection={suppliedConnection} />;
-  const product = hvacProductAtVersion(item.productId, item.catalogVersion);
-  // Il GLB cambia con la taglia (453/558): un solo file storico era stato rimosso.
-  const url =
-    item.productId.startsWith("aermec-fcz") && product
-      ? (fanCoilModelUrl({
-          manufacturer: product.manufacturer,
-          family: product.family,
-          widthMm: item.widthMm,
-          heightMm: item.heightMm,
-          depthMm: item.depthMm,
-        }) ?? undefined)
-      : undefined;
+  const url = ductedMachineModelUrl(item);
   return <ModelAssetBoundary fallback={fallback}>
     <Suspense fallback={fallback}>
       <GreeDuctedBody width={item.widthMm / 1000} height={item.heightMm / 1000} depth={item.depthMm / 1000} selected={selected} url={url} />

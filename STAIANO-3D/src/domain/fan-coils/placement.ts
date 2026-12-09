@@ -119,7 +119,9 @@ export function highWallElevationM(
 }
 
 export function fanCoilWallRecess(product: Pick<FanCoilProduct, "family" | "features" | "depthMm"> | null, wall: Wall, roomId: string) {
-  return isRecessedFanCoil(product) || (product?.family === "FCZ PO" && (drywallSideForRoom(wall, roomId)?.offsetM ?? 0) >= product.depthMm / 1000);
+  // FCZ PO/POR: gruppi canalizzati profondi quanto taglia; dietro una controparete
+  // abbastanza profonda il corpo sta nell'intercapedine, a filo fronte come un incasso.
+  return isRecessedFanCoil(product) || ((product?.family === "FCZ PO" || product?.family === "FCZ POR") && (drywallSideForRoom(wall, roomId)?.offsetM ?? 0) >= product.depthMm / 1000);
 }
 /** Ceiling poses retain a lower-face datum: exposed bodies hang below, concealed bodies occupy the technical void. */
 export function fanCoilCeilingRange(

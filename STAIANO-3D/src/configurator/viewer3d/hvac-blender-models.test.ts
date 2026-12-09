@@ -137,7 +137,9 @@ it("opens the grille only for PUSH closures", () => {
 });
 
 it.each([
+  "egq-push/ecoclima-egq-push-200x200",
   "egq-push/ecoclima-egq-push-600x300",
+  "egq-push/ecoclima-egq-push-1000x600",
   "egqr-push/ecoclima-egqr-push-595x595",
 ])(
   "hinges the %s front on a runtime axis over the fixed return",
@@ -163,6 +165,32 @@ it.each([
     expect(scene.children.some((object) => /^Filtro/.test(object.name))).toBe(
       true,
     );
+    // Cartuccia filtro fissa dietro l'anta: telaio, rete a maglia e fermi bianchi in basso.
+    const names = scene.children.map((object) => object.name);
+    expect(names.filter((name) => /^Filtro_telaio/.test(name))).toHaveLength(4);
+    expect(
+      names.filter((name) => /^Filtro_rete/.test(name)).length,
+    ).toBeGreaterThan(10);
+    expect(names.filter((name) => /^Filtro_fermo/.test(name))).toHaveLength(2);
+    // La flangia esterna resta fissa a parete: fuori dal pattern dell'anta.
+    expect(names.some((name) => /^Cornice_fissa/.test(name))).toBe(true);
+    // Il materassino ha UV e texture tessuto incorporata, materiale mai ritinto (non Profile*).
+    const gltfJson = JSON.parse(
+      data.toString("utf8", 20, 20 + data.readUInt32LE(12)),
+    );
+    const media = gltfJson.nodes.find((node: { name: string }) =>
+      /^Filtro(\.|$)/.test(node.name),
+    );
+    const primitive = gltfJson.meshes[media.mesh].primitives[0];
+    expect(primitive.attributes.TEXCOORD_0).toBeDefined();
+    const mediaMaterial = gltfJson.materials[primitive.material];
+    expect(mediaMaterial.name.startsWith("Profile")).toBe(false);
+    const texture = mediaMaterial.pbrMetallicRoughness.baseColorTexture;
+    expect(texture).toBeDefined();
+    const image = gltfJson.images[gltfJson.textures[texture.index].source];
+    expect(gltfJson.bufferViews[image.bufferView].byteLength).toBeGreaterThan(
+      1000,
+    );
     const closed = new Box3();
     for (const piece of door) closed.expandByObject(piece);
     const before = door.map((piece) => piece.getWorldPosition(new Vector3()));
@@ -185,10 +213,54 @@ it.each([
     expect(opened.getCenter(new Vector3()).z).toBeGreaterThan(
       closed.getCenter(new Vector3()).z,
     );
+    // Cornice dell'anta tra i figli della cerniera; materiali di TUTTA la cartuccia mai Profile*.
+    expect(
+      hinge.children.some((piece) => /^Profile_cornice_porta/.test(piece.name)),
+    ).toBe(true);
+    const filterMeshes: Mesh[] = [];
+    scene.traverse((object) => {
+      if (object instanceof Mesh && object.name.startsWith("Filtro")) filterMeshes.push(object);
+    });
+    expect(filterMeshes.length).toBeGreaterThan(0);
+    for (const mesh of filterMeshes) {
+      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      expect(material?.name ?? "", mesh.name).not.toMatch(/^Profile/);
+    }
+    // Sweep di apertura (pattern egf-push): nessun pezzo dell'anta penetra cornice fissa o cartuccia.
+    // Le box fisse sono ristrette di 0,2 mm per lato: a anta chiusa c'e' contatto nominale sui piani.
+    const fixedBoxes = scene.children
+      .filter((object) => /^(Cornice_fissa|Filtro|Profile_ritorno)/.test(object.name))
+      .map((object) => {
+        const box = new Box3().setFromObject(object);
+        return {
+          name: object.name,
+          box: new Box3(box.min.clone().addScalar(2e-4), box.max.clone().subScalar(2e-4)),
+        };
+      });
+    for (let step = 0; step <= 66; step++) {
+      hinge.rotation.x = (-step * 1.15) / 66;
+      scene.updateMatrixWorld(true);
+      for (const piece of hinge.children)
+        for (const fixed of fixedBoxes)
+          expect(
+            new Box3().setFromObject(piece).intersectsBox(fixed.box),
+            `${piece.name} vs ${fixed.name} at step ${step}`,
+          ).toBe(false);
+    }
     // Il corpo di ritorno resta fermo: non entra nell'anta.
     expect(
       hinge.children.some((piece) => /^Profile_ritorno/.test(piece.name)),
     ).toBe(false);
+    // Con l'anta aperta cartuccia e flangia fissa restano fuori dalla cerniera.
+    expect(
+      hinge.children.some((piece) => /^Filtro/.test(piece.name)),
+    ).toBe(false);
+    expect(
+      hinge.children.some((piece) => /^Cornice_fissa/.test(piece.name)),
+    ).toBe(false);
+    expect(
+      scene.children.some((object) => /^Filtro_telaio/.test(object.name)),
+    ).toBe(true);
   },
 );
 

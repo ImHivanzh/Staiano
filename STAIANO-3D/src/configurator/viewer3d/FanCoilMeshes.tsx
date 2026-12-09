@@ -666,7 +666,7 @@ export function FanCoilMeshes({
             }
             onClick={choose(unit.id)}
           >
-            {["FCZ P", "FCZ PO"].includes(
+            {["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"].includes(
               fanCoilProductAtVersion(unit.productId, unit.catalogVersion)
                 ?.family ?? "",
             ) ? (

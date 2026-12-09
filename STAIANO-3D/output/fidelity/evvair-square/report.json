@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/diffusers/evvair-square.glb",
+  "bytes": 19580,
+  "objects": 4,
+  "vertices": 576,
+  "triangles": 376,
+  "materials": 3,
+  "images": {},
+  "expectedMm": [
+    230.0,
+    230.0,
+    57.0
+  ],
+  "measuredMm": [
+    230.0,
+    230.0,
+    57.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

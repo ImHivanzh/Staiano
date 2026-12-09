@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/eamv-v/ecoclima-eamv-v-eamv-152-v.glb",
+  "bytes": 20536,
+  "objects": 15,
+  "vertices": 596,
+  "triangles": 1136,
+  "materials": 3,
+  "images": {},
+  "expectedMm": [
+    186.0,
+    186.0,
+    101.0
+  ],
+  "measuredMm": [
+    186.0,
+    186.0,
+    101.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}

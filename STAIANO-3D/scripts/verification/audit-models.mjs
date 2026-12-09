@@ -34,7 +34,7 @@ for (const [, model, list] of diffuserMap.matchAll(/^ {2}"([a-z0-9-]+)": \[([^\]
 const grilleFamilies = [
   ...(diffuserMap.match(/export const ecoclimaGrilleFamilies = \[([\s\S]*?)\];/)?.[1] ?? "").matchAll(/"([^"]+)"/g),
 ].map((m) => m[1]);
-const withoutModel = /^(EDFLB-FL|EGE|EAMV-V|EVREA|EVVAIR-[CQ]|EVVBOR|EVALI|EMV-.+)$/;
+const withoutModel = /^(EGE|EVALI|EMV-(?!PFS$|BVS$|S$|J$|350$).+)$/;
 const hvacGrille = (code) =>
   code === "EGA6" ? "ega6" : code === "EBL" ? "ebl" : code === "EGF" ? "egf" : ["EGF-PUSH", "EGFR-PUSH"].includes(code) ? "egf-push" : null;
 
@@ -92,9 +92,11 @@ function dedicatedFanCoilUrl({ manufacturer, family, widthMm, heightMm, depthMm 
       const size = `${widthMm}-${heightMm}`;
       return FCZ_CABINETS.has(size) ? `/models/hvac/aermec-fcz-realistic-${size}.glb` : null;
     }
-    if (family === 'FCZ P' || family === 'FCZ PO') {
+    if (['FCZ P', 'FCZ PO', 'FCZ PR', 'FCZ POR', 'FCZ PPC'].includes(family)) {
       const depth = depthMm;
-      return depth === 453 || depth === 558 ? `/models/hvac/aermec-fcz-bare-realistic-${depth}.glb` : null;
+      if (depth !== 453 && depth !== 558) return null;
+      const right = family === 'FCZ PR' || family === 'FCZ POR';
+      return `/models/hvac/aermec-fcz-bare${right ? '-right' : ''}-realistic-${depth}.glb`;
     }
     return null;
   }

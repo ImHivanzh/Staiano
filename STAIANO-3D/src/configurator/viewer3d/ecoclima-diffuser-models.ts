@@ -26,6 +26,12 @@ const families = {
   "edsc-round": ["EDSC-C", "EDSC-CC"],
   "edsc-square": ["EDSC-Q"],
   "eadd-square": ["EADD"],
+  "emv-pfs-round": ["EMV-PFS"],
+  "evvair-round": ["EVVAIR-C"],
+  "evvair-square": ["EVVAIR-Q"],
+  "evvbor-round": ["EVVBOR"],
+  "emv-bvs-round": ["EMV-BVS"],
+  "evrea-square": ["EVREA"],
 } as const;
 
 export type EcoclimaDiffuserModel = keyof typeof families;
@@ -42,12 +48,18 @@ export const ecoclimaGrilleFamilies = [
   "EGA", "EGA1-4", "EGA50", "EGA50-3F", "EGA50-3S", "EGZ50", "EGZ100", "ETA", "EGS", "EDC1", "EDC2", "EDC3", "EDC4", "EDC5", "EDC6",
   "EAG", "EAL", "EAG-AL", "EAG-INOX", "EGQ", "EGQR", "EGQIF", "EGQ1-4", "EGQ-PUSH", "EGQR-PUSH", "EGFR", "EGFF", "EAGF", "EGA-ONE", "EGFC",
   "EDMP-P", "EDMP-C", "EDMF-S", "EDLH", "EDLSV", "EBP", "EBP-T",
+  "EMV-S", "EMV-J", "EMV-350", "EAMV-V", "EDFLB-FL",
 ];
 export const ecoclimaGrilleUrl = (familyCode: string, productId: string) =>
   ecoclimaGrilleFamilies.includes(familyCode) ? `/models/ecoclima/${familyCode.toLowerCase()}/${productId}.glb` : null;
 
+/** EAMV-V: the hood protrudes L1 (catalog originalDimensionsMm) beyond the frame plane; the viewer
+ * shifts the model so the frame plane stays on the wall. Every other terminal: no offset. */
+export const ecoclimaFrontOffsetMm = (familyCode: string, dimensions?: Readonly<Record<string, number>>) =>
+  familyCode === "EAMV-V" ? dimensions?.L1 ?? 0 : 0;
+
 /** Grilles delivered in white lacquer; the others are bare aluminium or steel. */
-const lacquered = ["EBLF", "EBLR", "EBL3", "EGA", "EGA1-4", "EGS", "EAG", "EAL", "EAG-AL", "EGQ", "EGQR", "EGQIF", "EGQ1-4", "EGQ-PUSH", "EGQR-PUSH", "EGFR", "EGFF", "EAGF", "EGA-ONE", "EGFC", "EDMP-P", "EDMP-C", "EDMF-S", ...["EDC1", "EDC2", "EDC3", "EDC4", "EDC5", "EDC6"]];
+const lacquered = ["EBLF", "EBLR", "EBL3", "EGA", "EGA1-4", "EGS", "EAG", "EAL", "EAG-AL", "EGQ", "EGQR", "EGQIF", "EGQ1-4", "EGQ-PUSH", "EGQR-PUSH", "EGFR", "EGFF", "EAGF", "EGA-ONE", "EGFC", "EDMP-P", "EDMP-C", "EDMF-S", "EMV-S", "EMV-350", "EAMV-V", "EDFLB-FL", ...["EDC1", "EDC2", "EDC3", "EDC4", "EDC5", "EDC6"]];
 export const ecoclimaGrilleIsNatural = (familyCode: string) => !lacquered.includes(familyCode);
 
 /** Bare-metal terminals: no tint unless the project sets a colour. */

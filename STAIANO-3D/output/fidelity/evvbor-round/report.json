@@ -1,0 +1,25 @@
+{
+  "glb": "public/models/ecoclima/diffusers/evvbor-round.glb",
+  "bytes": 173972,
+  "objects": 13,
+  "vertices": 6120,
+  "triangles": 3492,
+  "materials": 3,
+  "images": {},
+  "expectedMm": [
+    165.0,
+    165.0,
+    24.0
+  ],
+  "measuredMm": [
+    165.0,
+    165.0,
+    24.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "withinTolerance": true
+}
