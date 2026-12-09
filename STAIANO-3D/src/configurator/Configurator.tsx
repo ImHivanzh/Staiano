@@ -403,6 +403,23 @@ export function Configurator() {
       if (bootGeneration.current === generation) bootGeneration.current++;
     };
   }, [router, bootAttempt]);
+  // Sessione sliding: il ping periodico fa rinnovare il cookie dal proxy
+  // finché la pagina resta aperta; a sessione morta si torna al login.
+  useEffect(() => {
+    const check = () => {
+      void fetch("/api/auth/session", { cache: "no-store" })
+        .then((response) => {
+          if (response.status === 401) router.replace("/accedi");
+        })
+        .catch(() => {});
+    };
+    const timer = window.setInterval(check, 5 * 60 * 1000);
+    window.addEventListener("focus", check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [router]);
   // Aperto o creato un altro progetto: i temporanei precedenti vengono cancellati.
   const activeProjectKey = s.project?.id;
   useEffect(() => {

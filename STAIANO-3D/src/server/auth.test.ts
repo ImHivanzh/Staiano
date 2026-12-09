@@ -12,6 +12,7 @@ import {
   getSessionUser,
   manageUser,
   revokeSessionToken,
+  renewedSessionToken,
   cookieOptions,
   createSession,
   getAccessConfig,
@@ -329,6 +330,73 @@ describe("password and sessions", () => {
     expect(verifySession("../../invalid", value)).toBe(false);
   });
 
+  it("rinnova in sliding solo nella seconda metà, conservando l'identità", () => {
+    const base = config();
+    const salt = randomBytes(32).toString("hex");
+    const operator = {
+      username: "operatore",
+      displayName: "Operatore",
+      role: "operator" as const,
+      salt,
+      passwordHash: scryptSync(
+        "Operator-test-only-password",
+        Buffer.from(salt, "hex"),
+        64,
+      ).toString("hex"),
+      revision: 3,
+      disabled: false,
+      mustChangePassword: false,
+    };
+    const value: AccessConfig = {
+      ...base,
+      users: [
+        {
+          username: "admin",
+          displayName: "Ivan",
+          role: "admin",
+          salt: base.salt,
+          passwordHash: base.passwordHash,
+          revision: 1,
+          disabled: false,
+          mustChangePassword: false,
+        },
+        operator,
+      ],
+    };
+    const now = Date.now();
+    const session = { username: "operatore", displayName: "Operatore", role: "operator" as const, revision: 3, mustChangePassword: false };
+    const fresh = createSession(value, now, session);
+    expect(renewedSessionToken(fresh, value, now)).toBeNull();
+    const old = createSession(value, now - (SESSION_SECONDS * 3) / 4 * 1000, session);
+    const renewed = renewedSessionToken(old, value, now);
+    expect(renewed).not.toBeNull();
+    expect(renewed).not.toBe(old);
+    expect(getSessionUser(renewed!, value, now)).toMatchObject({
+      username: "operatore",
+      role: "operator",
+      revision: 3,
+    });
+    const expired = createSession(value, now - SESSION_SECONDS * 1000 - 1000, session);
+    expect(renewedSessionToken(expired, value, now)).toBeNull();
+    // Token manomesso (firma non valida): nessun rinnovo, nessun utente inventato.
+    expect(renewedSessionToken(`${old.slice(0, -2)}XX`, value, now)).toBeNull();
+    // Legacy senza utenti nominati: rinnovo in formato legacy, stesso admin.
+    const legacy = config();
+    const legacyOld = createSession(legacy, now - (SESSION_SECONDS * 3) / 4 * 1000);
+    expect(getSessionUser(legacyOld, legacy, now)).toMatchObject({
+      username: "admin",
+      role: "admin",
+    });
+    const legacyRenewed = renewedSessionToken(legacyOld, legacy, now);
+    expect(legacyRenewed).not.toBeNull();
+    expect(legacyRenewed!.startsWith("v2.")).toBe(false);
+    expect(getSessionUser(legacyRenewed!, legacy, now)).toMatchObject({
+      username: "admin",
+      role: "admin",
+    });
+    expect(renewedSessionToken(createSession(legacy, now), legacy, now)).toBeNull();
+  });
+
   it("loads private credentials and fails closed for absent or malformed files", async () => {
     const value = await configure();
     expect(await getAccessConfig()).toEqual(value);
@@ -617,6 +685,41 @@ describe("protected app", () => {
       );
       expect(response.headers.get("x-middleware-next")).toBe("1");
       expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+  });
+
+  it("rinnova il cookie di sessione solo quando manca meno della metà", async () => {
+    const value = await configure();
+    const now = Date.now();
+    const old = createSession(value, now - (SESSION_SECONDS * 3) / 4 * 1000);
+    const renewedResponse = await proxy(
+      request("/", { headers: { cookie: `${SESSION_COOKIE}=${old}` } }),
+    );
+    expect(renewedResponse.headers.get("x-middleware-next")).toBe("1");
+    expect(renewedResponse.headers.get("set-cookie") ?? "").toContain(
+      `${SESSION_COOKIE}=`,
+    );
+    const freshResponse = await proxy(
+      request("/", {
+        headers: { cookie: `${SESSION_COOKIE}=${createSession(value, now)}` },
+      }),
+    );
+    expect(freshResponse.headers.get("x-middleware-next")).toBe("1");
+    expect(freshResponse.headers.get("set-cookie") ?? "").not.toContain(
+      `${SESSION_COOKIE}=`,
+    );
+    // Logout e cambio password impostano il cookie loro stessi: niente rinnovo del proxy.
+    for (const path of ["/api/auth/logout", "/api/auth/change-password"]) {
+      const ownCookieResponse = await proxy(
+        request(path, {
+          method: "POST",
+          headers: { cookie: `${SESSION_COOKIE}=${old}` },
+        }),
+      );
+      expect(ownCookieResponse.headers.get("x-middleware-next")).toBe("1");
+      expect(ownCookieResponse.headers.get("set-cookie") ?? "").not.toContain(
+        `${SESSION_COOKIE}=`,
+      );
     }
   });
 

@@ -362,6 +362,20 @@ export function getSessionUser(
     : null;
 }
 
+// Riverifica la firma con getSessionUser: il rinnovo usa solo identità già validate.
+export function renewedSessionToken(
+  value: string,
+  config: AccessConfig,
+  now = Date.now(),
+): string | null {
+  const user = getSessionUser(value, config, now);
+  if (!user) return null;
+  const parsed = sessionNonce(value);
+  if (!parsed) return null;
+  if (parsed.exp - Math.floor(now / 1000) >= SESSION_SECONDS / 2) return null;
+  return createSession(config, now, config.users ? user : undefined);
+}
+
 export function publicUser(user: AccessUser): SessionUser {
   return {
     username: user.username,

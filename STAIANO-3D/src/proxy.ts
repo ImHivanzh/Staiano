@@ -4,6 +4,7 @@ import {
   createSession,
   getAccessConfig,
   getSessionUser,
+  renewedSessionToken,
   requestOrigin,
   SESSION_COOKIE,
 } from "@/server/auth";
@@ -156,6 +157,17 @@ export async function proxy(request: NextRequest) {
       );
     }
     const response = NextResponse.next();
+    // Logout e cambio password impostano il cookie loro stessi: niente rinnovo su quei path.
+    const renewed = ["/api/auth/logout", "/api/auth/change-password"].includes(
+      pathname,
+    )
+      ? null
+      : renewedSessionToken(
+          request.cookies.get(SESSION_COOKIE)?.value ?? "",
+          config,
+        );
+    if (renewed)
+      response.cookies.set(SESSION_COOKIE, renewed, cookieOptions(request));
     // The 98 MB model and ORT runtime change only with a release: cache them
     // for an hour instead of downloading them again for every scan.
     response.headers.set(

@@ -99,6 +99,7 @@ export function ArLink({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: [{ label, variants }] }),
         });
+        if (response.status === 401) window.location.assign("/accedi");
         body = await response.json();
         if (!response.ok)
           throw new Error((body as { message?: string }).message);

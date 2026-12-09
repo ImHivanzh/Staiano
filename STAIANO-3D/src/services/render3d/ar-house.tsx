@@ -325,6 +325,16 @@ async function houseGlb(project: Project) {
   );
 }
 
+/** Body JSON delle risposte AR: sessione morta (401) va al login, altrimenti solleva il messaggio del server. */
+async function arBody(response: Response) {
+  if (response.status === 401) window.location.assign("/accedi");
+  const body = (await response.json().catch(() => ({}))) as {
+    message?: string;
+  } & Record<string, unknown>;
+  if (!response.ok) throw Error(body.message);
+  return body;
+}
+
 /** Esporta tutti i piani in GLB e crea il link AR da 30 minuti. */
 export async function shareHouseAr(project: Project) {
   if (
@@ -350,8 +360,7 @@ export async function shareHouseAr(project: Project) {
     },
     body: house.glb,
   });
-  const body = await response.json();
-  if (!response.ok) throw Error(body.message);
+  const body = await arBody(response);
   return body as {
     urls: string[];
     expiresAt: number;
@@ -398,8 +407,7 @@ export async function shareRoomAr(project: Project, roomId: string) {
     },
     body: glb,
   });
-  const body = await response.json();
-  if (!response.ok) throw Error(body.message);
+  const body = await arBody(response);
   return body as {
     urls: string[];
     expiresAt: number;
@@ -424,8 +432,7 @@ export async function updateRoomAr(
     },
     body: glb,
   });
-  const body = await response.json();
-  if (!response.ok) throw Error(body.message);
+  const body = await arBody(response);
   if (typeof body.version !== "number")
     throw Error("Stanza non aggiornata: ricrea il link.");
   return body as { version: number; label: string };
