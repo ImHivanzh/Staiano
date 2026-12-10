@@ -519,14 +519,28 @@ describe("ventilconvettori originali", () => {
   it("posa P/PO a soffitto e conserva i prodotti delle versioni precedenti", () => {
     const previous = fanCoilCatalogAtVersion("fan-coils-211ce7f343b9c3dd")!;
     expect(previous).not.toBeNull();
+    // FASE I1: inputW (per punto) e inputWMax (di prodotto) sono campi energetici
+    // additivi dell'integrazione dati energetici: l'uguaglianza col catalogo
+    // corrente vale a meno di quei campi (strippati su entrambi i lati).
+    const stripEnergy = (p: (typeof previous.products)[number]) => {
+      const { inputWMax: _inputWMax, operatingPoints, ...rest } = p;
+      return {
+        ...rest,
+        operatingPoints: operatingPoints.map(
+          ({ inputW: _inputW, ...point }) => point,
+        ),
+      };
+    };
     for (const product of previous.products) {
       expect(fanCoilProductAtVersion(product.id, previous.version)).toEqual(
         product,
       );
       if (product.manufacturer !== "Innova")
         expect(
-          fanCoilCatalog.products.find((p) => p.id === product.id),
-        ).toEqual(product);
+          stripEnergy(
+            fanCoilCatalog.products.find((p) => p.id === product.id)!,
+          ),
+        ).toEqual(stripEnergy(product));
     }
     expect(fanCoilCatalog.controls).toEqual(previous.controls);
     for (const id of ["aermec-fcz200p", "aermec-fcz201po"]) {
