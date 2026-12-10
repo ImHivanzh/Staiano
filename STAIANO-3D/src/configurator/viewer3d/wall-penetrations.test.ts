@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addRectangle, createProject } from "@/domain/project";
 import type { Duct, Project, Wall } from "@/schemas/project";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { wallPanels } from "./architecture-geometry";
-import { recessedTerminalOpenings, shiftPenetrations, wallPenetrations } from "./wall-penetrations";
+import { isRecessedWallTerminal, recessedTerminalOpenings, shiftPenetrations, wallPenetrations } from "./wall-penetrations";
 
 it("apre solo la lastra della stanza che ospita la bocchetta incassata", () => {
   const { project: base, wall: original } = setup();
@@ -25,6 +26,48 @@ it("apre solo la lastra della stanza che ospita la bocchetta incassata", () => {
   const circular = recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, shape: "circle", widthMm: 200, heightMm: 200 }] }, wall, room.id);
   expect(circular.length).toBeGreaterThan(10);
   expect(Math.max(...circular.map((hole) => hole.right - hole.left))).toBeCloseTo(0.194);
+});
+
+it("foro a misura di feritoia per la lineare EDLS incassata a parete", () => {
+  const { project: base, wall: original } = setup();
+  const room = { ...base.rooms[0], polygon: [{ x: 0, y: 0.05 }, { x: 4, y: 0.05 }, { x: 4, y: 3 }, { x: 0, y: 3 }] };
+  const wall = { ...original, drywall: { roomId: room.id, offsetM: 0.1 } };
+  const edls = {
+    wallId: wall.id, roomId: room.id, mounting: "wall", shape: "rectangle",
+    position: { x: 2, y: 0.122 }, elevationM: 2.2, depthMm: 60,
+    widthMm: 1000, heightMm: 80, family: "EDLS", catalogVersion: airTerminalCatalog.version,
+    productId: "ecoclima-edls-1f-20",
+  } as Project["airTerminals"][number];
+  const project = { ...base, rooms: [room], walls: [wall], airTerminals: [edls] };
+  expect(isRecessedWallTerminal(project, edls)).toBe(true);
+  // Applique: controparete più sottile della profondità del corpo.
+  const appliqueWall = { ...wall, drywall: { roomId: room.id, offsetM: 0.05 } };
+  const applique = { ...project, walls: [appliqueWall] };
+  expect(isRecessedWallTerminal(applique, edls)).toBe(false);
+  expect(recessedTerminalOpenings(applique, appliqueWall, room.id)).toEqual([]);
+  // 1F-20: frame 8 mm (altezza 80), larghezza feritoia 1000-16, altezza 20 centrata.
+  const holes = recessedTerminalOpenings(project, wall, room.id);
+  expect(holes).toHaveLength(1);
+  expect(holes[0].left).toBeCloseTo(1.508);
+  expect(holes[0].right).toBeCloseTo(2.492);
+  expect(holes[0].bottom).toBeCloseTo(2.19);
+  expect(holes[0].top).toBeCloseTo(2.21);
+  // 2F-20: due strisce separate.
+  const two = { ...edls, productId: "ecoclima-edls-2f-20", heightMm: 120 };
+  const twoHoles = recessedTerminalOpenings({ ...project, airTerminals: [two] }, wall, room.id);
+  expect(twoHoles).toHaveLength(2);
+  expect(twoHoles[0].right - twoHoles[0].left).toBeCloseTo(0.976);
+  expect(twoHoles[0].bottom).toBeCloseTo(2.166);
+  expect(twoHoles[0].top).toBeCloseTo(2.186);
+  expect(twoHoles[1].bottom).toBeCloseTo(2.214);
+  expect(twoHoles[1].top).toBeCloseTo(2.234);
+  // Verticale: lunghezza feritoia in quota, altezza feritoia lungo il muro.
+  const vertical = recessedTerminalOpenings({ ...project, airTerminals: [{ ...edls, wallVertical: true }] }, wall, room.id);
+  expect(vertical).toHaveLength(1);
+  expect(vertical[0].left).toBeCloseTo(1.99);
+  expect(vertical[0].right).toBeCloseTo(2.01);
+  expect(vertical[0].bottom).toBeCloseTo(2.2 - 0.492);
+  expect(vertical[0].top).toBeCloseTo(2.2 + 0.492);
 });
 
 function setup() {

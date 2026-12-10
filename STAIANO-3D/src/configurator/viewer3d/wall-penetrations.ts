@@ -6,6 +6,8 @@ import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { ductScenePaths } from "@/domain/ducted/collisions";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
+import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
+import { linearTerminalSlots } from "./device-detail";
 
 /** Foro quadrato in coordinate locali del muro: `left/right` da `wall.start`, `bottom/top` in quota. */
 export type WallPenetration = {
@@ -21,6 +23,28 @@ const PIPE_SIDE_M = Math.max(0.05, PIPE_SECTION_M + 0.03);
 /** Intersezione sull'estremo del segmento: un waypoint appoggiato al filo del muro vale. */
 const EPS = 1e-9;
 
+/**
+ * Bocchetta a parete incassata nella controparete: stessa condizione del foro
+ * (cartongesso con segno >= profondità, corpo a filo span meno 2 mm).
+ */
+export function isRecessedWallTerminal(
+  project: Project,
+  terminal: Project["airTerminals"][number],
+): boolean {
+  const depth = (terminal.depthMm ?? 0) / 1000;
+  if (terminal.mounting !== "wall" || needsTerminalReconfiguration(terminal) || terminal.elevationM == null || depth <= 0)
+    return false;
+  const wall = project.walls.find((item) => item.id === terminal.wallId);
+  const room = project.rooms.find((item) => item.id === terminal.roomId);
+  if (!wall || !room) return false;
+  const side = drywallSideForRoom(wall, terminal.roomId);
+  if (!side || side.offsetM < depth) return false;
+  const span = roomWallSpan(room, wall);
+  if (!span) return false;
+  const fromFace = distance(terminal.position, projection(terminal.position, span.start, span.end));
+  return Math.abs(fromFace - (depth / 2 - 0.002)) <= 0.005;
+}
+
 /** Aperture della sola lastra frontale: lasciano visibile la cavità delle bocchette incassate. */
 export function recessedTerminalOpenings(project: Project, wall: Wall, roomId: string): WallPenetration[] {
   const room = project.rooms.find((item) => item.id === roomId);
@@ -31,14 +55,23 @@ export function recessedTerminalOpenings(project: Project, wall: Wall, roomId: s
   const tx = (wall.end.x - wall.start.x) / length;
   const ty = (wall.end.y - wall.start.y) / length;
   return project.airTerminals.flatMap((terminal) => {
-    const depth = (terminal.depthMm ?? 0) / 1000;
-    if (terminal.wallId !== wall.id || terminal.roomId !== roomId || terminal.mounting !== "wall" || needsTerminalReconfiguration(terminal) || terminal.elevationM == null || depth <= 0 || side.offsetM < depth) return [];
-    // Non forare la lastra se l'operatore ha spostato la bocchetta dal filo.
-    const fromFace = distance(terminal.position, projection(terminal.position, span.start, span.end));
-    if (Math.abs(fromFace - (depth / 2 - 0.002)) > 0.005) return [];
+    if (terminal.wallId !== wall.id || terminal.roomId !== roomId || !isRecessedWallTerminal(project, terminal)) return [];
     const along = (terminal.position.x - wall.start.x) * tx + (terminal.position.y - wall.start.y) * ty;
+    const faceWidthM = airTerminalFaceWidthMm(terminal) / 1000;
     const width = (terminal.wallVertical ? terminal.heightMm : airTerminalFaceWidthMm(terminal)) / 1000;
     const height = (terminal.wallVertical ? airTerminalFaceWidthMm(terminal) : terminal.heightMm) / 1000;
+    const variant = airTerminalFamilyAtVersion(terminal.family, terminal.catalogVersion)?.variants.find((v) => v.id === terminal.productId);
+    if (variant?.slotCount) {
+      const slots = linearTerminalSlots(variant, faceWidthM, terminal.heightMm / 1000, 0);
+      return slots.flatMap((slot) => {
+        const [cx, cy] = slot.position;
+        const [sx, sy] = slot.scale;
+        const hole = terminal.wallVertical
+          ? { left: along - cy - sy / 2, right: along - cy + sy / 2, bottom: terminal.elevationM! + cx - sx / 2, top: terminal.elevationM! + cx + sx / 2 }
+          : { left: along + cx - sx / 2, right: along + cx + sx / 2, bottom: terminal.elevationM! + cy - sy / 2, top: terminal.elevationM! + cy + sy / 2 };
+        return hole.right > hole.left && hole.top > hole.bottom ? [hole] : [];
+      });
+    }
     const inset = 0.003;
     if (width <= 2 * inset || height <= 2 * inset) return [];
     const halfWidth = width / 2 - inset, halfHeight = height / 2 - inset;
@@ -51,7 +84,7 @@ export function recessedTerminalOpenings(project: Project, wall: Wall, roomId: s
         return { left: along - halfChord, right: along + halfChord, bottom: terminal.elevationM! + low * halfHeight, top: terminal.elevationM! + high * halfHeight };
       }).filter((hole) => hole.right > hole.left);
     }
-    return [{ left: along - halfWidth, right: along + halfWidth, bottom: terminal.elevationM - halfHeight, top: terminal.elevationM + halfHeight }];
+    return [{ left: along - halfWidth, right: along + halfWidth, bottom: terminal.elevationM! - halfHeight, top: terminal.elevationM! + halfHeight }];
   });
 }
 

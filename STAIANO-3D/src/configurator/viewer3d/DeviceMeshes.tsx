@@ -16,7 +16,8 @@ import {
   roomCeilingHeightM,
 } from "@/domain/air-conditioning/elevation";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
-import { radiatorDetail, type DetailPart } from "./device-detail";
+import { linearTerminalSlots, radiatorDetail, type DetailPart } from "./device-detail";
+import { isRecessedWallTerminal } from "./wall-penetrations";
 import {
   airTerminalFaceWidthMm,
   airTerminalRenderDepthMm,
@@ -107,6 +108,12 @@ const deepRecess = new THREE.MeshStandardMaterial({
   color: "#242c31",
   roughness: 0.82,
   side: THREE.DoubleSide,
+});
+// Feritoia a scomparsa: nero PBR opaco, visibile anche nel path tracer F4.
+const slotRecess = new THREE.MeshStandardMaterial({
+  color: "#14161a",
+  roughness: 0.9,
+  metalness: 0,
 });
 const accent = new THREE.MeshStandardMaterial({
   color: "#627578",
@@ -549,10 +556,12 @@ const TerminalMesh = memo(function TerminalMesh({
   item,
   selected,
   grilleOpen = false,
+  recessedWallTerminal = false,
 }: {
   item: Project["airTerminals"][number];
   selected: boolean;
   grilleOpen?: boolean;
+  recessedWallTerminal?: boolean;
 }) {
   const w = airTerminalFaceWidthMm(item) / 1000,
     h = item.heightMm / 1000;
@@ -581,6 +590,26 @@ const TerminalMesh = memo(function TerminalMesh({
     () => terminalFaceDetail(family, variant, w, h, z, item.shape === "circle"),
     [w, h, z, family, variant, item.shape],
   );
+  // A scomparsa a parete (solo lineari a feritoie): si vede soltanto il nero
+  // scavato, 25 mm dietro il filo controparete (fronte corpo a d/2 - 2 mm).
+  if (recessedWallTerminal && variant?.slotCount && d > 0) {
+    const frontZ = d / 2 - 0.002 - 0.025;
+    return (
+      <>
+        {linearTerminalSlots(variant, w, h, 0).map((slot, i) => (
+          <mesh
+            key={i}
+            geometry={box}
+            material={slotRecess}
+            position={[slot.position[0], slot.position[1], frontZ - 0.01]}
+            scale={[slot.scale[0], slot.scale[1], 0.02]}
+            receiveShadow
+          />
+        ))}
+        {selected && <SelectionOutline dimensions={[w, h, d]} />}
+      </>
+    );
+  }
   const grille = item.family === "EGA6" ? "ega6" : item.family === "EBL" ? "ebl" : item.family === "EGF" ? "egf" : ["EGF-PUSH", "EGFR-PUSH"].includes(item.family) ? "egf-push" : null;
   if (grille) {
     const fallback = <mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />;
@@ -934,7 +963,7 @@ export function DeviceMeshes({
               onGrilleToggle?.(item.id);
             }}
           >
-            <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} />
+            <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} recessedWallTerminal={isRecessedWallTerminal(project, item)} />
           </group>
         ))}
     </group>
