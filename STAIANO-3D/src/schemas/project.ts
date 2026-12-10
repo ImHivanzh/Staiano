@@ -465,6 +465,11 @@ export const projectSchema = z
     name: z.string().trim().min(1).max(150),
     /** Codice umano stabile, unico nell'archivio; l'id resta la chiave. */
     code: z.string().trim().min(1).max(40),
+    /** Indirizzo dell'immobile dichiarato in creazione/impostazioni. */
+    address: z.string().trim().max(200).optional(),
+    /** Comune dell'immobile; la zona climatica resta in projectSettings.contotermico. */
+    comune: z.string().trim().max(80).optional(),
+    provincia: z.string().trim().max(4).optional(),
     /** Progetto temporaneo: si cancella dall'archivio alla chiusura. */
     temporary: z.boolean().optional(),
     floorFinish: z.enum(["oak", "stone"]).optional(),

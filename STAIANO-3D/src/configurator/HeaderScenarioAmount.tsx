@@ -1,0 +1,106 @@
+"use client";
+import { useMemo } from "react";
+import type { Project } from "@/schemas/project";
+import { scenarioProject } from "@/domain/scenarios";
+import {
+  estimateContoTermico,
+  type ContoTermicoEstimate,
+} from "@/domain/contotermico/estimate";
+import { formatNumber } from "@/utils/format";
+import { contoTermicoCardState } from "./SeasonalEstimates";
+
+export type HeaderAmountState =
+  | { kind: "amount"; euro: number }
+  | { kind: "placeholder"; euro: null }
+  | { kind: "noGenerators"; euro: null }
+  | { kind: "noneEligible"; euro: null };
+
+/**
+ * Mappa lo stato della card Controlli nel chip di testata. Con scenari
+ * presenti ma nessuno attivo niente stima sul progetto intero (F4):
+ * placeholder anche se `estimate` venisse passato per errore.
+ */
+export function headerAmountState(
+  project: Pick<Project, "scenarios" | "activeScenarioId">,
+  estimate: Pick<ContoTermicoEstimate, "generators" | "totalEuro"> | null,
+): HeaderAmountState {
+  if (contoTermicoCardState(project).kind === "placeholder")
+    return { kind: "placeholder", euro: null };
+  if (!estimate || estimate.generators.length === 0)
+    return { kind: "noGenerators", euro: null };
+  if (estimate.totalEuro > 0)
+    return { kind: "amount", euro: estimate.totalEuro };
+  return { kind: "noneEligible", euro: null };
+}
+
+export function HeaderScenarioAmount({
+  project,
+  readOnly,
+  onSelectScenario,
+  onOpenChecks,
+}: {
+  project: Project;
+  readOnly?: boolean;
+  onSelectScenario(id: string | null): void;
+  onOpenChecks(): void;
+}) {
+  const estimate = useMemo<ContoTermicoEstimate | null>(() => {
+    const cardState = contoTermicoCardState(project);
+    return cardState.kind === "estimate"
+      ? estimateContoTermico(scenarioProject(project, cardState.scenarioId))
+      : null;
+  }, [project]);
+
+  const state = headerAmountState(project, estimate);
+  const amountLabel =
+    state.kind === "amount"
+      ? `Conto Termico stimato ${formatNumber(state.euro, 0)} €: apri i Controlli`
+      : "Conto Termico stimato: apri i Controlli";
+  const buttonText =
+    state.kind === "amount"
+      ? `${formatNumber(state.euro, 0)} €`
+      : "Conto Termico —";
+  const buttonTitle =
+    state.kind === "amount" && estimate
+      ? `Conto Termico 3.0 stimato: totale ${formatNumber(state.euro)} € su ${estimate.years} anni (vedi Controlli)`
+      : state.kind === "placeholder"
+        ? "Attiva uno scenario per vedere la stima Conto Termico"
+        : state.kind === "noGenerators"
+          ? "Nessun generatore incentivabile presente nel progetto"
+          : "Nessun generatore ammesso al Conto Termico (vedi Controlli)";
+
+  return (
+    <div className="scenario-testata">
+      {project.scenarios.length > 0 && (
+        <select
+          aria-label="Scenario Conto Termico"
+          value={
+            project.activeScenarioId &&
+            project.scenarios.some((s) => s.id === project.activeScenarioId)
+              ? project.activeScenarioId
+              : ""
+          }
+          disabled={readOnly}
+          onChange={(e) => onSelectScenario(e.target.value || null)}
+        >
+          <option value="">Tutti (completo)</option>
+          {project.scenarios.map((scenario) => (
+            <option key={scenario.id} value={scenario.id}>
+              {scenario.label}
+              {scenario.id === project.finalScenarioId ? " (finale)" : ""}
+            </option>
+          ))}
+        </select>
+      )}
+      <button
+        type="button"
+        className="bottone piccolo tenue"
+        aria-label={amountLabel}
+        title={buttonTitle}
+        onClick={onOpenChecks}
+      >
+        {buttonText}
+      </button>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
 import { useExportGate } from "./ExportChecks";
 import { SeasonalEstimates } from "./SeasonalEstimates";
+import { HeaderScenarioAmount } from "./HeaderScenarioAmount";
 import { terminalPlenum } from "@/domain/ducted/attached-plenums";
 import { CustomerViewButton } from "./CustomerViewButton";
 import dynamic from "next/dynamic";
@@ -137,6 +138,8 @@ import { checkHelp, genericHelp } from "@/domain/check-help";
 import { withExportChecks } from "@/domain/project-commands";
 import { hasVisibleModal } from "@/configurator/visible-modal";
 import { LengthInput } from "./LengthInput";
+import { ComuneField } from "./ComuneField";
+import type { ComuneInfo } from "@/domain/comuni";
 import { ProjectSharing } from "./ProjectSharing";
 import { ProjectComments } from "./ProjectComments";
 import { ProposalDialog } from "./ProposalDialog";
@@ -296,6 +299,7 @@ export function Configurator() {
   const [newCoefficient, setNewCoefficient] = useState(
     String(THERMAL_COEFFICIENT_W_M3),
   );
+  const [comuneNuovo, setComuneNuovo] = useState<ComuneInfo | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [skpBusy, setSkpBusy] = useState(false);
   const [sheetsBusy, setSheetsBusy] = useState(false);
@@ -801,6 +805,12 @@ export function Configurator() {
     mode: "manual" | "import",
     name = "Nuovo progetto",
     temporary = false,
+    options?: {
+      address?: string;
+      comune?: string;
+      provincia?: string;
+      climateZone?: string;
+    },
   ) {
     try {
       await flushSave();
@@ -809,6 +819,7 @@ export function Configurator() {
         name,
         numberFromForm(newCoefficient),
         takenCodes,
+        options,
       );
       if (temporary) next.temporary = true;
       await repository.save(next);
@@ -816,6 +827,7 @@ export function Configurator() {
       s.load(next);
       setPage("editor");
       setNewDialog(false);
+      setComuneNuovo(null);
       if (mode === "manual") setRectangleOpen(true);
       else if (mode === "import") {
         setPlanFile(undefined);
@@ -1813,6 +1825,19 @@ export function Configurator() {
                 selection={s.selection}
               />
             )}
+            {p && (
+              <HeaderScenarioAmount
+                project={p}
+                readOnly={s.readOnly}
+                onSelectScenario={(id) =>
+                  s.commit((current) => ({
+                    ...current,
+                    activeScenarioId: id,
+                  }))
+                }
+                onOpenChecks={() => setPage("checks")}
+              />
+            )}
             {p && page === "editor" && (
               <div
                 className="comandi-rapidi"
@@ -1890,7 +1915,10 @@ export function Configurator() {
               className="bottone nuovo-progetto"
               aria-label="Nuovo progetto"
               title="Nuovo progetto"
-              onClick={() => setNewDialog("choose")}
+              onClick={() => {
+                setComuneNuovo(null);
+                setNewDialog("choose");
+              }}
             >
               <FilePlus aria-hidden="true" />
               Nuovo
@@ -2419,7 +2447,10 @@ export function Configurator() {
               <h2>Archivio progetti</h2>
               <button
                 className="bottone chiara"
-                onClick={() => setNewDialog("choose")}
+                onClick={() => {
+                  setComuneNuovo(null);
+                  setNewDialog("choose");
+                }}
               >
                 <Plus />
                 Nuovo progetto
@@ -3460,7 +3491,10 @@ export function Configurator() {
               <button
                 aria-label="Chiudi nuovo progetto"
                 className="bottone tenue"
-                onClick={() => setNewDialog(false)}
+                onClick={() => {
+                  setComuneNuovo(null);
+                  setNewDialog(false);
+                }}
               >
                 <X />
               </button>
@@ -3479,6 +3513,12 @@ export function Configurator() {
                   mode,
                   String(data.get("name")),
                   data.get("temporary") === "on",
+                  {
+                    address: String(data.get("address") ?? ""),
+                    comune: comuneNuovo?.nome,
+                    provincia: comuneNuovo?.provincia,
+                    climateZone: comuneNuovo?.zona,
+                  },
                 );
               }}
             >
@@ -3492,6 +3532,16 @@ export function Configurator() {
                   autoFocus
                 />
               </label>
+              <label className="campo">
+                <span>Indirizzo</span>
+                <input
+                  name="address"
+                  maxLength={200}
+                  autoComplete="street-address"
+                  placeholder="Via e numero civico (facoltativo)"
+                />
+              </label>
+              <ComuneField onSelect={setComuneNuovo} />
               <label className="campo campo-spunta">
                 <input type="checkbox" name="temporary" />
                 <span>Progetto temporaneo (si cancella alla chiusura)</span>

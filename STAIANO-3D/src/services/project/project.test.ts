@@ -100,6 +100,25 @@ describe("formato e archivio", () => {
     expect(projectCodeConflict(" ST-2026-ABC234 ", [own], own)).toBe(false);
     expect(projectCodeConflict("ST-2026-NEW234", [own], own)).toBe(false);
   });
+  it("imposta indirizzo, comune e zona climatica solo se indicati", () => {
+    const project = createProject("Casa", 37, [], {
+      address: " Via Roma 1 ",
+      comune: " Sant'Antonio Abate ",
+      provincia: "NA",
+      climateZone: "c",
+    });
+    expect(project.address).toBe("Via Roma 1");
+    expect(project.comune).toBe("Sant'Antonio Abate");
+    expect(project.provincia).toBe("NA");
+    expect(project.projectSettings.contotermico.climateZone).toBe("C");
+    const saved = decodeProject(encodeProject(project));
+    expect(saved.comune).toBe("Sant'Antonio Abate");
+    expect(saved.projectSettings.contotermico.climateZone).toBe("C");
+    const plain = createProject("Senza indirizzo");
+    expect(plain.address).toBeUndefined();
+    expect(plain.comune).toBeUndefined();
+    expect(decodeProject(encodeProject(plain)).address).toBeUndefined();
+  });
   it("duplica il progetto con un codice diverso", () => {
     const project = fixture();
     const copy = duplicateProject(project, "Copia", [project.code]);

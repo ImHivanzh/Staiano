@@ -1471,6 +1471,7 @@ export function GraphicalDuctedConfigurator({
                 <ArrowUp size={20} aria-hidden="true" />
               </button>
             </div>
+            <span className={styles.toolSeparator} aria-hidden="true" />
             <button
               className={`bottone chiara ${styles.iconButton}`}
               aria-label="Collega"
@@ -1483,15 +1484,6 @@ export function GraphicalDuctedConfigurator({
             </button>
             <button
               className={`bottone chiara ${styles.iconButton}`}
-              aria-label="Copia proprietà"
-              title="Copia proprietà: rendi uguali gli apparecchi della stessa categoria"
-              aria-pressed={mode === "copyProperties"}
-              onClick={() => start("copyProperties")}
-            >
-              <Copy size={20} aria-hidden="true" />
-            </button>
-            <button
-              className={`bottone chiara ${styles.iconButton}`}
               aria-label="Canale"
               title="Disegna il canale della bocchetta (K)"
               aria-keyshortcuts="K"
@@ -1499,6 +1491,16 @@ export function GraphicalDuctedConfigurator({
               onClick={() => start("duct")}
             >
               <PathIcon size={20} aria-hidden="true" />
+            </button>
+            <span className={styles.toolSeparator} aria-hidden="true" />
+            <button
+              className={`bottone chiara ${styles.iconButton}`}
+              aria-label="Copia proprietà"
+              title="Copia proprietà: rendi uguali gli apparecchi della stessa categoria"
+              aria-pressed={mode === "copyProperties"}
+              onClick={() => start("copyProperties")}
+            >
+              <Copy size={20} aria-hidden="true" />
             </button>
             {selectedId && (
               <button

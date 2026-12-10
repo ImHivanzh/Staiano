@@ -30,6 +30,8 @@ import {
 } from "@/domain/scenarios";
 import { installationLabels } from "@/domain/installations";
 import { LengthInput } from "./LengthInput";
+import { ComuneField } from "./ComuneField";
+import type { ComuneInfo } from "@/domain/comuni";
 import styles from "./ProjectSettings.module.css";
 
 /** Pianta di un angolo: la faccia interna resta ferma, lo spessore si aggiunge fuori. */
@@ -77,7 +79,20 @@ export function ProjectSettings({
   const commit = useProjectStore((state) => state.commit),
     setFloor = useProjectStore((state) => state.setFloor),
     [code, setCode] = useState(project.code),
-    [codeError, setCodeError] = useState("");
+    [codeError, setCodeError] = useState(""),
+    [ctZone, setCtZone] = useState<ContotermicoSettings["climateZone"]>(
+      project.projectSettings.contotermico.climateZone,
+    ),
+    [comuneSelezionato, setComuneSelezionato] = useState<ComuneInfo | null>(
+      () =>
+        project.comune
+          ? {
+              nome: project.comune,
+              provincia: project.provincia ?? "",
+              zona: project.projectSettings.contotermico.climateZone,
+            }
+          : null,
+    );
   return (
     <main className={`pagina archivio impostazioni-progetto ${styles.root}`}>
       {onBack && (
@@ -174,20 +189,41 @@ export function ProjectSettings({
                 noOtherIncentives: data.get("ct_noOther") === "on",
               } satisfies ContotermicoSettings,
             };
+            const address = String(data.get("address") ?? "")
+              .trim()
+              .slice(0, 200);
+            const withTopLevel = (p: Project): Project => {
+              const next: Project = { ...p, projectSettings: settings };
+              if (address) next.address = address;
+              else delete next.address;
+              const comune = comuneSelezionato?.nome.trim().slice(0, 80);
+              if (comune) {
+                next.comune = comune;
+                const provincia = comuneSelezionato?.provincia
+                  .trim()
+                  .slice(0, 4);
+                if (provincia) next.provincia = provincia;
+                else delete next.provincia;
+              } else {
+                delete next.comune;
+                delete next.provincia;
+              }
+              return next;
+            };
             if (
               submitter instanceof HTMLButtonElement &&
               ["walls", "external-walls"].includes(submitter.value)
             ) {
               commit((p) =>
                 applyWallThicknessPreservingInterior(
-                  { ...p, projectSettings: settings },
+                  withTopLevel(p),
                   settings,
                   submitter.value === "external-walls" ? "ESTERNO" : undefined,
                 ),
               );
               return;
             }
-            commit((p) => ({ ...p, projectSettings: settings }));
+            commit(withTopLevel);
           }}
         >
           <section className="scheda-impostazioni">
@@ -376,18 +412,50 @@ export function ProjectSettings({
             <h4>Conto Termico 3.0 (stima)</h4>
             <p className="nota">
               Dichiarazioni per la stima dell’incentivo pompe di calore
-              (DM 7/8/2025, III.A) nella pagina Controlli: zona climatica del
-              comune, soggetto e spesa ammissibile. Vuoto sulla spesa = nessun
+              (DM 7/8/2025, III.A) nella pagina Controlli: il comune imposta
+              la zona climatica, modificabile a mano come override; soggetto
+              e spesa ammissibile seguono. Vuoto sulla spesa = nessun
               massimale percentuale applicato. La stima non entra in distinta
               né nel dossier.
             </p>
             <div className="griglia-impostazioni">
               <label className="campo">
+                <span>Indirizzo</span>
+                <input
+                  name="address"
+                  maxLength={200}
+                  autoComplete="street-address"
+                  defaultValue={project.address ?? ""}
+                  placeholder="Via e numero civico (facoltativo)"
+                />
+              </label>
+              <ComuneField
+                initial={{
+                  comune: project.comune,
+                  provincia: project.provincia,
+                }}
+                onSelect={(info) => {
+                  setComuneSelezionato(info);
+                  if (
+                    info?.zona &&
+                    (CONTOTERMINO_CLIMATE_ZONES as readonly string[]).includes(
+                      info.zona,
+                    )
+                  )
+                    setCtZone(
+                      info.zona as ContotermicoSettings["climateZone"],
+                    );
+                }}
+              />
+              <label className="campo">
                 <span>Zona climatica</span>
                 <select
                   name="ct_climateZone"
-                  defaultValue={
-                    project.projectSettings.contotermico.climateZone
+                  value={ctZone}
+                  onChange={(event) =>
+                    setCtZone(
+                      event.target.value as ContotermicoSettings["climateZone"],
+                    )
                   }
                 >
                   {CONTOTERMINO_CLIMATE_ZONES.map((zone) => (

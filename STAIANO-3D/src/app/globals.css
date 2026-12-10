@@ -289,6 +289,29 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+.scenario-testata {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scenario-testata select {
+  height: 32px;
+  max-width: 160px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--bordo);
+  background: #fff;
+  padding: 0 8px;
+  font-size: 12.5px;
+  border-radius: var(--r-p);
+}
+@media (max-width: 640px) {
+  .scenario-testata select {
+    max-width: 110px;
+  }
+}
 .aggiornamento-versione {
   display: flex;
   align-items: center;
@@ -1835,8 +1858,13 @@ input[type="checkbox"] {
 }
 /* Impostazioni progetto: un foglio solo, largo metà pagina, con le sezioni
    separate da filetti. Prima erano tre schede larghe quanto lo schermo, con
-   riquadri dentro i riquadri. */
-.impostazioni-progetto {
+   riquadri dentro i riquadri. La restrizione va sui figli, non sulla radice:
+   la radice è il contenitore di scroll e la sua scrollbar finirebbe a metà
+   schermo invece che sul bordo destro della finestra. */
+.impostazioni-progetto > h2,
+.impostazioni-progetto > .nota,
+.impostazioni-progetto > .indietro-pagina,
+.impostazioni-progetto > .foglio-impostazioni {
   max-width: max(680px, 50vw);
 }
 .indietro-pagina {
@@ -3689,6 +3717,46 @@ input[type="checkbox"] {
 .campo.campo-spunta > span {
   margin-bottom: 0;
   font-weight: 500;
+}
+
+/* Suggerimenti comune: elenco ancorato al campo, sopra il resto del modulo. */
+.comune-field {
+  position: relative;
+}
+.comune-suggerimenti {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--carta);
+  border: 1px solid var(--bordo-forte);
+  border-radius: var(--r-p);
+  box-shadow: var(--ombra-3, 0 12px 32px rgb(24 50 73 / 18%));
+}
+.comune-suggerimento {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-p);
+  background: transparent;
+  color: var(--testo);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.comune-suggerimento:hover,
+.comune-suggerimento.attivo {
+  background: var(--tinta-tenue);
+}
+.comune-hint {
+  display: block;
+  margin-top: 4px;
 }
 
 /* Attesa delle operazioni pesanti: scheda centrata per i salvataggi (compare

@@ -3,6 +3,7 @@ import type { Point, Project, Room, Wall } from "@/schemas/project";
 import {
   projectSchema,
   CURRENT_SCHEMA_VERSION,
+  CONTOTERMINO_CLIMATE_ZONES,
   DEFAULT_CONTOTERMINO,
   DEFAULT_SEASONAL_ASSUMPTIONS,
   DEFAULT_THERMAL_BETA,
@@ -62,11 +63,17 @@ export function createProject(
   name = "Nuovo progetto",
   coefficientWm3: number = THERMAL_COEFFICIENT_W_M3,
   takenCodes: Iterable<string> = [],
+  options?: {
+    address?: string;
+    comune?: string;
+    provincia?: string;
+    climateZone?: string;
+  },
 ): Project {
   if (!Number.isFinite(coefficientWm3) || coefficientWm3 <= 0)
     throw new Error("Il coefficiente termico deve essere positivo e finito.");
   const now = new Date().toISOString();
-  return {
+  const project: Project = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id: newId(),
     name,
@@ -119,6 +126,20 @@ export function createProject(
     catalogVersions: {},
     sourceFilesMetadata: [],
   };
+  const address = options?.address?.trim().slice(0, 200);
+  if (address) project.address = address;
+  const comune = options?.comune?.trim().slice(0, 80);
+  if (comune) project.comune = comune;
+  const provincia = options?.provincia?.trim().slice(0, 4);
+  if (provincia) project.provincia = provincia;
+  const climateZone = options?.climateZone?.trim().toUpperCase();
+  if (
+    climateZone &&
+    (CONTOTERMINO_CLIMATE_ZONES as readonly string[]).includes(climateZone)
+  )
+    project.projectSettings.contotermico.climateZone =
+      climateZone as (typeof CONTOTERMINO_CLIMATE_ZONES)[number];
+  return project;
 }
 export function clearProjectSystems(project: Project): Project {
   return {
