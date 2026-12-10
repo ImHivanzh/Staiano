@@ -15,6 +15,12 @@ export type DwellState = {
   since: number | null;
   /** Già scattato per questa permanenza: non ripetere finché non cambia bersaglio. */
   fired: boolean;
+  /**
+   * Dopo lo scatto: nessun nuovo trigger (né ripartenza del timing su un
+   * bersaglio diverso) finché `targetId` non torna null. Solo il null
+   * riarmo — così guardare il pavimento in continuazione non fa catene.
+   */
+  needsRearm?: boolean;
 };
 
 export type DwellStep = {
@@ -26,13 +32,16 @@ export type DwellStep = {
 };
 
 export function createDwellState(): DwellState {
-  return { targetId: null, since: null, fired: false };
+  return { targetId: null, since: null, fired: false, needsRearm: false };
 }
 
 /**
- * Avanza di un passo. `targetId` null (o stringa vuota) azzera tutto, un
- * bersaglio diverso ricomincia da capo sullo stesso passo; sullo stesso
- * bersaglio il progresso cresce col tempo trascorso da `since`.
+ * Avanza di un passo. `targetId` null (o stringa vuota) azzera tutto e riarmo
+ * anche dopo lo scatto. Prima dello scatto un bersaglio diverso ricomincia da
+ * capo sullo stesso passo; dopo lo scatto invece lo stato resta agganciato
+ * (`needsRearm`): stesso o diverso bersaglio, nessun trigger e nessun nuovo
+ * timing finché non passa un null. Sullo stesso bersaglio (pre-scatto) il
+ * progresso cresce col tempo trascorso da `since`.
  */
 export function stepDwell(
   state: DwellState,
@@ -43,20 +52,31 @@ export function stepDwell(
   if (!targetId) {
     return { state: createDwellState(), progress: 0, triggered: false };
   }
+  if (state.needsRearm || state.fired) {
+    return {
+      state: state.needsRearm ? state : { ...state, needsRearm: true },
+      progress: 0,
+      triggered: false,
+    };
+  }
   if (state.targetId !== targetId || state.since === null) {
     const instant = thresholdMs <= 0;
     return {
-      state: { targetId, since: now, fired: instant },
+      state: {
+        targetId,
+        since: now,
+        fired: instant,
+        needsRearm: instant,
+      },
       progress: instant ? 1 : 0,
       triggered: instant,
     };
   }
   const elapsed = Math.max(0, now - state.since);
-  const progress =
-    thresholdMs <= 0 ? 1 : Math.min(1, elapsed / thresholdMs);
+  const progress = thresholdMs <= 0 ? 1 : Math.min(1, elapsed / thresholdMs);
   if (elapsed >= thresholdMs && !state.fired) {
     return {
-      state: { ...state, fired: true },
+      state: { ...state, fired: true, needsRearm: true },
       progress: 1,
       triggered: true,
     };

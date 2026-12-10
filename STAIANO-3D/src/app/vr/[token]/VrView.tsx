@@ -1,11 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  CursorClick,
-  Eye,
-  Timer,
-  VirtualReality,
-} from "@phosphor-icons/react";
+import { CursorClick, Eye, Timer, VirtualReality } from "@phosphor-icons/react";
 import { createVrScene, type Hud, type VrApi } from "./vr-engine";
 import styles from "./VrView.module.css";
 
@@ -67,6 +62,7 @@ export function VrView({
 
   const enter = () => void api.current?.enter();
   const leave = () => void api.current?.leave();
+  const retryLoad = () => api.current?.retryLoad();
   const snapLeft = () => api.current?.snap(-1);
   const snapRight = () => api.current?.snap(1);
   const toggleMode = () => api.current?.toggleMode();
@@ -99,18 +95,6 @@ export function VrView({
           <span className={styles.brandPage}>Realtà virtuale</span>
         </div>
         <div className={styles.headerMeta}>
-          {!room && (
-            <p className={styles.status}>
-              <span
-                className={guideLive ? styles.dotOn : styles.dotOff}
-                aria-hidden="true"
-              />
-              <span className={styles.statusText}>
-                {guideState}
-                {hud.guideRoom && ` · ${hud.guideRoom}`}
-              </span>
-            </p>
-          )}
           <span className={styles.modeTag}>
             {hud.mode === "real" ? "1:1" : hud.ratio}
           </span>
@@ -119,7 +103,11 @@ export function VrView({
 
       <div className={styles.stage}>
         <div className={styles.stageFrame}>
-          <div ref={host} className={styles.canvas} />
+          <div
+            ref={host}
+            className={styles.canvas}
+            aria-label="Scena 3D interattiva del modello in realtà virtuale"
+          />
         </div>
         <p className={styles.caption}>
           <span>Anteprima 3D</span>
@@ -137,15 +125,32 @@ export function VrView({
         {hud.status === "loading" && (
           <>
             <p className={styles.note}>Caricamento del modello…</p>
-            <div className={styles.bar} aria-hidden="true">
-              <span style={{ width: `${Math.max(4, hud.progress)}%` }} />
+            <div
+              className={styles.bar}
+              role="progressbar"
+              aria-label="Caricamento del modello"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={hud.progress}
+            >
+              <span
+                aria-hidden="true"
+                style={{ width: `${Math.max(4, hud.progress)}%` }}
+              />
             </div>
           </>
         )}
         {hud.status === "error" && !hud.error && (
-          <p role="alert" className={styles.warn}>
-            Modello non disponibile: il link potrebbe essere scaduto.
-          </p>
+          <div role="alert" className={styles.warn}>
+            <p>
+              {hud.expired
+                ? "Modello non disponibile: il link è scaduto. Chiedi un nuovo link dal computer."
+                : "Modello non disponibile: controlla la connessione e riprova."}
+            </p>
+            <button type="button" className={styles.chip} onClick={retryLoad}>
+              Riprova
+            </button>
+          </div>
         )}
         {hud.status === "ready" && (
           <p className={styles.note}>
@@ -184,11 +189,17 @@ export function VrView({
           <button
             type="button"
             className={styles.button}
-            disabled={hud.supported !== true}
+            disabled={hud.supported !== true || hud.status !== "ready"}
             onClick={enter}
           >
             <VirtualReality size={20} aria-hidden="true" />
-            {hud.supported === null ? "Controllo del visore…" : "Entra in VR"}
+            {hud.supported === null
+              ? "Controllo del visore…"
+              : hud.status === "loading"
+                ? "Caricamento del modello…"
+                : hud.status === "error"
+                  ? "Modello non disponibile"
+                  : "Entra in VR"}
           </button>
         )}
 
@@ -202,13 +213,14 @@ export function VrView({
             </li>
             <li>Girati girando la testa, come nella stanza vera.</li>
             <li>Il computer può portarti in una stanza della casa.</li>
+            <li>Per uscire dalla VR: pulsante Meta del visore.</li>
           </ul>
         )}
         {hud.inSession && !hud.handsfree && (
           <ul className={styles.hints}>
             <li>Grilletto destro su un punto a terra: teletrasporto.</li>
             <li>Levetta analogica: rotazione a scatti di 30°.</li>
-            <li>B / Y: menù da polso del controller sinistro.</li>
+            <li>B / Y: menù da polso del controller connesso.</li>
             <li>Il computer può portarti in una stanza della casa.</li>
           </ul>
         )}
@@ -291,8 +303,11 @@ export function VrView({
                 </li>
               </ol>
               <p className={styles.blockNote}>
-                Il pannello comandi resta davanti agli occhi. Per girarti,
-                gira la testa: sei tu a muoverti, come nella stanza vera.
+                Il pannello comandi è ancorato nel mondo davanti a te: si
+                riposiziona a ogni teletrasporto. Le righe «Gira …» ruotano la
+                vista a scatti; per girarti a mano, gira la testa come nella
+                stanza vera. Per uscire dalla VR usa il pulsante Meta del
+                visore.
               </p>
             </section>
 
@@ -305,7 +320,8 @@ export function VrView({
               </h2>
               <p className={styles.blockNote}>
                 Con i controller in mano restano teletrasporto col grilletto,
-                rotazione a scatti e menù da polso sinistro, come prima.
+                rotazione a scatti e menù da polso del primo controller connesso
+                (di solito il sinistro), come prima.
               </p>
             </section>
           </>

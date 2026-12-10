@@ -69,25 +69,6 @@
   gap: 10px;
   min-width: 0;
 }
-.status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  height: 26px;
-  margin: 0;
-  padding: 0 10px;
-  border: 1px solid #dfe6ed;
-  border-radius: 6px;
-  background: #f7f9fb;
-  font-size: 12px;
-  color: #516679;
-}
-.statusText {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 .modeTag {
   display: inline-flex;
   align-items: center;
@@ -228,6 +209,9 @@
 }
 .warn p {
   margin: 0;
+}
+.warn button {
+  justify-self: start;
 }
 .warn code {
   padding: 1px 5px;

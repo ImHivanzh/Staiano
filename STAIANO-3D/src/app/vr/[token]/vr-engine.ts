@@ -53,6 +53,7 @@ export type Hud = {
 export type VrApi = {
   enter(): Promise<void>;
   leave(): Promise<void>;
+  retryLoad(): void;
   setMode(mode: VrMode): void;
   toggleMode(): void;
   toggleGrid(): void;
@@ -91,6 +92,8 @@ const COLORS = {
 
 /** Cadenza del poll della guida remota (contratto: ~1 s). */
 const GUIDE_POLL_MS = 1000;
+/** Durata del toast 3D in immersione. */
+const TOAST_3D_MS = 3000;
 const UP = new THREE.Vector3(0, 1, 0);
 
 const GROUP_RULES: { kind: GroupKind; label: string; test: RegExp }[] = [
@@ -153,7 +156,13 @@ function makeLabelTexture(text: string): THREE.CanvasTexture {
   ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
   ctx.fillStyle = "#e8f0ff";
-  ctx.font = "600 44px system-ui, sans-serif";
+  // Testi lunghi (nomi stanza) si rimpiccioliscono per restare nella riga.
+  let fontPx = 44;
+  ctx.font = `600 ${fontPx}px system-ui, sans-serif`;
+  while (ctx.measureText(text).width > canvas.width - 32 && fontPx > 18) {
+    fontPx -= 4;
+    ctx.font = `600 ${fontPx}px system-ui, sans-serif`;
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
@@ -212,6 +221,7 @@ export function createVrScene(
 const STUB: VrApi = {
   enter: async () => {},
   leave: async () => {},
+  retryLoad: () => {},
   setMode: () => {},
   toggleMode: () => {},
   toggleGrid: () => {},
@@ -494,10 +504,18 @@ function buildScene(
   let guideExpired = false;
   let pendingRoom = "";
   let pendingLabel = "";
+  /** Versione accodata in `pendingRoom`: consumata e ackata solo all'applicazione in onLoad. */
+  let pendingGuideVersion = 0;
+  /** Versione già applicata il cui ack non ha ancora avuto risposta ok. */
+  let pendingAckVersion: number | null = null;
+  let pendingAckAttempts = 0;
+  let ackBusy = false;
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   const showToast = (text: string) => {
     hud.toast = text;
+    // In immersione il DOM non si vede: lo stesso avviso va anche sul toast 3D.
+    showToast3D(text);
     notify();
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
@@ -517,13 +535,14 @@ function buildScene(
     showToast("Link scaduto");
   }
 
-  /** Porta la stanza richiesta sotto i piedi (1:1) o davanti al plastico (tavolo). */
+  /** Porta la stanza richiesta sotto i piedi (1:1) o davanti al plastico (tavolo).
+   *  `true` = applicata subito; `false` = solo accodata, da applicare in onLoad. */
   function focusRoom(room: GuideRoom, label: string) {
     const name = label || room.name;
     if (hud.status !== "ready") {
       pendingRoom = room.id;
       pendingLabel = name;
-      return;
+      return false;
     }
     flash(0.95, 420);
     const scale = hud.mode === "table" ? 1 : floorScale;
@@ -556,15 +575,68 @@ function buildScene(
         ),
       );
     } else {
+      // `target` è il centro stanza e il teletrasporto ci mette i piedi:
+      // nessuno yaw d'ingresso (guardare dal centro verso il centro non ha
+      // verso); lo yaw resterebbe da definire solo con un atterraggio fuori centro.
       applyPose(teleport(pose, { x: head.x, y: floorY(), z: head.z }, target));
     }
     // Il teletrasporto remoto sposta il mondo: il pannello handsfree va
     // riposizionato e un dwell in corso non deve scattare sul vecchio bersaglio.
-    dwell = createDwellState();
+    // Se era già scattato, l'aggancio resta: si riarmo solo sollevando lo sguardo.
+    dwell =
+      dwell.needsRearm || dwell.fired
+        ? { ...createDwellState(), fired: true, needsRearm: true }
+        : createDwellState();
     setGazeProgress(0);
     placeWorldMenu();
     hud.guideRoom = name;
     showToast(`Ti porto in ${name}`);
+    return true;
+  }
+
+  /**
+   * Ack della guida applicata: un tentativo per volta (niente doppi ack).
+   * Se non arriva un ok la versione resta in `pendingAckVersion` e il poll
+   * ritenta (~1 s, tetto 30 tentativi); una guida più nuova la sostituisce.
+   */
+  async function sendAck() {
+    if (ackBusy || pendingAckVersion == null || guideExpired) return;
+    ackBusy = true;
+    const version = pendingAckVersion;
+    try {
+      const response = await fetch(`/api/vr/${token}/guide-ack`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version }),
+      });
+      if (response.status === 404) {
+        pendingAckVersion = null;
+        expireLink();
+        return;
+      }
+      if (!response.ok) return;
+      if (pendingAckVersion === version) pendingAckVersion = null;
+    } catch {
+      // Rete assente: si riprova al giro successivo del poll.
+    } finally {
+      ackBusy = false;
+      // Solo i fallimenti contano: oltre il tetto si rinuncia e il PC
+      // resta onestamente "non confermato" invece di martellare il server.
+      if (pendingAckVersion === version) {
+        pendingAckAttempts += 1;
+        if (pendingAckAttempts >= 30) pendingAckVersion = null;
+      }
+    }
+  }
+
+  /** Guida applicata davvero: consuma la versione e mette l'ack in coda. */
+  function appliedGuide(version: number) {
+    guideVersion = version;
+    if (pendingAckVersion !== version) {
+      pendingAckVersion = version;
+      pendingAckAttempts = 0;
+    }
+    void sendAck();
   }
 
   function parseRooms(value: unknown): GuideRoom[] {
@@ -596,6 +668,7 @@ function buildScene(
       if (!response.ok) return;
       const body = (await response.json()) as { rooms?: unknown };
       guideRooms = parseRooms(body.rooms);
+      rebuildRoomLabels();
       infoLoaded = true;
       hud.rooms = guideRooms.map((room) => ({ id: room.id, name: room.name }));
       if (!hud.guideActive) hud.guideActive = true;
@@ -613,6 +686,8 @@ function buildScene(
       void loadInfo();
       return;
     }
+    // Ack di una guida già applicata ma non ancora confermato: ritenta qui.
+    if (pendingAckVersion != null) void sendAck();
     guideBusy = true;
     try {
       const response = await fetch(`/api/vr/${token}/guide`, {
@@ -631,10 +706,17 @@ function buildScene(
         notify();
       }
       if (body.version === guideVersion) return;
-      guideVersion = body.version;
+      // La versione si consuma (e si ack-a) solo ad applicazione avvenuta:
+      // accodata in `pendingRoom` prima del ready resta da applicare in
+      // onLoad; scartata per guida spenta resta da riprovare.
       if (!hud.guideOn || !body.roomId) return;
       const room = guideRooms.find((item) => item.id === body.roomId);
-      if (room) focusRoom(room, body.label || room.name);
+      if (!room) return;
+      if (!focusRoom(room, body.label || room.name)) {
+        pendingGuideVersion = body.version;
+        return;
+      }
+      appliedGuide(body.version);
     } catch {
       // Rete assente: si riprova al giro successivo.
     } finally {
@@ -772,6 +854,105 @@ function buildScene(
   gazeMarker.add(gazeMarkerDot);
   gazeMarker.visible = false;
   scene.add(gazeMarker);
+
+  // Toast in-world: sprite con la stessa etichetta dei menù, ancorato sopra
+  // il pannello mondo (o in basso davanti alla camera senza pannello mondo).
+  // Scade col timestamp controllato nel loop; fuori immersione resta nascosto
+  // (sul PC comanda il toast DOM in `hud.toast`).
+  const toastSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  toastSprite.scale.set(0.6, 0.1125, 1);
+  toastSprite.renderOrder = 998;
+  toastSprite.visible = false;
+  scene.add(toastSprite);
+  let toast3DExpiresAt = 0;
+
+  function showToast3D(text: string) {
+    const material = toastSprite.material;
+    material.map?.dispose();
+    material.map = makeLabelTexture(text);
+    material.needsUpdate = true;
+    toast3DExpiresAt = performance.now() + TOAST_3D_MS;
+    if (!renderer.xr.isPresenting) {
+      toastSprite.visible = false;
+      return;
+    }
+    if (menuRoot.parent === scene) {
+      toastSprite.position.copy(menuRoot.position);
+      const panelHeight =
+        menuButtons.length * (ROW_M + GAP_M) * WORLD_MENU_SCALE;
+      toastSprite.position.y += panelHeight / 2 + 0.1;
+    } else {
+      const cam = activeCamera();
+      const origin = cam.getWorldPosition(new THREE.Vector3());
+      const quat = cam.getWorldQuaternion(new THREE.Quaternion());
+      tmpB.set(0, -0.22, -0.9).applyQuaternion(quat);
+      toastSprite.position.copy(origin).add(tmpB);
+    }
+    toastSprite.visible = true;
+  }
+
+  function updateToast3D(now: number) {
+    if (
+      toastSprite.visible &&
+      (!renderer.xr.isPresenting || now >= toast3DExpiresAt)
+    )
+      toastSprite.visible = false;
+  }
+
+  // Etichette stanza 1:1: sprite ai centri già caricati da `info` (x/z in
+  // coordinate GLB), visibili solo a modello pronto in scala reale. Poche
+  // (prime 32 stanze), riposizionate a ogni frame con la stessa formula di
+  // `focusRoom`/`roomWorldTarget`; in tavolo restano nascoste.
+  const roomLabels: THREE.Sprite[] = [];
+
+  function rebuildRoomLabels() {
+    for (const sprite of roomLabels) {
+      scene.remove(sprite);
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    }
+    roomLabels.length = 0;
+    for (const guideRoom of guideRooms.slice(0, 32)) {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: makeLabelTexture(guideRoom.name),
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      sprite.scale.set(0.9, 0.169, 1);
+      sprite.visible = false;
+      sprite.userData.room = guideRoom;
+      scene.add(sprite);
+      roomLabels.push(sprite);
+    }
+  }
+
+  function updateRoomLabels() {
+    const show = !room && hud.status === "ready" && hud.mode === "real";
+    for (const sprite of roomLabels) {
+      sprite.visible = show;
+      if (!show) continue;
+      const guideRoom = sprite.userData.room as GuideRoom;
+      const shift = normalShift
+        .clone()
+        .multiplyScalar(floorScale)
+        .applyAxisAngle(UP, pose.yaw);
+      const target = roomWorldTarget(
+        guideRoom,
+        { x: pose.x + shift.x, y: pose.y + shift.y, z: pose.z + shift.z },
+        floorScale * normalK,
+        pose.yaw,
+      );
+      sprite.position.set(target.x, target.y + 1.5, target.z);
+    }
+  }
 
   function walkable(
     object: THREE.Object3D,
@@ -941,8 +1122,7 @@ function buildScene(
    * notifica per transizione.
    */
   function refreshHandsfree() {
-    const next =
-      renderer.xr.isPresenting && !hands.some((hand) => hand.input);
+    const next = renderer.xr.isPresenting && !hands.some((hand) => hand.input);
     if (next === hud.handsfree) return;
     hud.handsfree = next;
     if (next) activateWorldMenu();
@@ -978,6 +1158,8 @@ function buildScene(
 
   function menuAction(action: string) {
     if (action === "recenter") recenterNow();
+    else if (action.startsWith("rotate:"))
+      snap(Number(action.slice(7)) < 0 ? -1 : 1);
     else if (action === "mode") toggleMode();
     else if (action === "grid") setGrid(!hud.grid);
     else if (action === "guide") toggleGuide();
@@ -995,6 +1177,10 @@ function buildScene(
 
     const rows: { label: string; action: string }[] = [
       { label: "Recenter", action: "recenter" },
+      // Rotazione a scatti dal menù (anche handsfree): comando esplicito
+      // dell'utente, consentita anche in modalità tavolo come da controller.
+      { label: "Gira a sinistra 30°", action: "rotate:-30" },
+      { label: "Gira a destra 30°", action: "rotate:30" },
       ...(room
         ? []
         : [
@@ -1123,7 +1309,10 @@ function buildScene(
       hand.input = event.data;
       hand.handedness = event.data.handedness;
       model.visible = true;
-      if (event.data.handedness === "left") attachMenu(hand);
+      // Menu sul primo controller connesso, qualsiasi mano (anche destro da
+      // solo: senza, il cliente restava senza menù). Se poi arriva il
+      // sinistro, il menù migra al suo polso (`attachMenu` lo stacca prima).
+      if (event.data.handedness === "left" || !menuHost) attachMenu(hand);
       refreshHandsfree();
     });
     controller.addEventListener("disconnected", () => {
@@ -1134,6 +1323,9 @@ function buildScene(
       arc.visible = false;
       model.visible = false;
       detachMenu(hand);
+      // Se resta un altro controller connesso, il menù passa al suo polso.
+      const remaining = hands.find((item) => item.input);
+      if (remaining) attachMenu(remaining);
       refreshHandsfree();
     });
     controller.addEventListener("selectstart", () => {
@@ -1159,7 +1351,15 @@ function buildScene(
   createHand(1);
 
   function updateMenuHover(hand: Hand): THREE.Intersection | null {
-    if (!hud.menuOpen || !menuButtons.length || hand === menuHost) {
+    // La mano host è esclusa solo se un'altra mano connessa può puntare il
+    // pannello al suo polso: da sola (es. solo controller destro) deve poterlo
+    // usare lei, altrimenti il menù si apre ma nessuna riga è selezionabile.
+    const anotherConnected = hands.some((item) => item !== hand && item.input);
+    if (
+      !hud.menuOpen ||
+      !menuButtons.length ||
+      (hand === menuHost && anotherConnected)
+    ) {
       hand.hover = null;
       return null;
     }
@@ -1237,17 +1437,17 @@ function buildScene(
 
     // Prima il pannello: se lo sguardo è sul fondo tra le righe non deve
     // trapassare e far partire un teletrasporto dietro il pannello.
+    // (La rotazione a scatti resta possibile solo dalle righe «Gira …» del
+    // menù: comando volontario, mai snap-turn continuo da rotazione della testa.)
     raycaster.set(origin, direction);
     raycaster.far = 6;
-    const menuTargets = menuPanel
-      ? [...menuButtons, menuPanel]
-      : menuButtons;
+    const menuTargets = menuPanel ? [...menuButtons, menuPanel] : menuButtons;
     const menuHit = hud.menuOpen
       ? (raycaster.intersectObjects(menuTargets, false)[0] ?? null)
       : null;
     if (menuHit) {
-      const action = (menuHit.object as THREE.Mesh).userData
-        .action as string | undefined;
+      const action = (menuHit.object as THREE.Mesh).userData.action as
+        string | undefined;
       if (action) {
         menuButton = menuHit.object as THREE.Mesh;
         targetId = `menu:${action}`;
@@ -1262,9 +1462,10 @@ function buildScene(
         hit.point.y > floorY() - 0.4
       ) {
         groundHit = hit;
-        targetId = `teleport:${Math.round(hit.point.x / 0.3)}:${Math.round(
-          hit.point.z / 0.3,
-        )}:${Math.round(hit.point.y / 0.3)}`;
+        // Bucket da 0,5 m: i micro-movimenti dello sguardo non azzerano il dwell.
+        targetId = `teleport:${Math.round(hit.point.x / 0.5)}:${Math.round(
+          hit.point.z / 0.5,
+        )}:${Math.round(hit.point.y / 0.5)}`;
       }
     }
 
@@ -1302,7 +1503,9 @@ function buildScene(
           groundHit.point,
         ),
       );
-      dwell = createDwellState();
+      // Niente reset: `step.state` è agganciato (`needsRearm`) finché lo
+      // sguardo non lascia ogni bersaglio (null) — niente teleport a catena
+      // tenendo gli occhi sul pavimento.
       setGazeProgress(0);
       gazeMarker.visible = false;
       placeWorldMenu();
@@ -1362,83 +1565,111 @@ function buildScene(
 
   // ---- Modello ------------------------------------------------------------
 
-  new GLTFLoader().load(
-    `/ar/${token}/m/0/0.glb`,
-    (gltf) => {
-      const box = new THREE.Box3().setFromObject(gltf.scene);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      // La stanza è già in metri e con l'origine al centro: non si normalizza.
-      const k = room ? 1 : Math.min(1, 1 / Math.max(size.x, size.z, 0.001));
+  let loadedModel: THREE.Object3D | null = null;
 
-      normalised.add(gltf.scene);
-      normalised.scale.setScalar(k);
-      normalised.position.set(
-        room ? 0 : -center.x * k,
-        room ? 0 : -box.min.y * k,
-        room ? 0 : -center.z * k,
-      );
-      normalK = k;
-      normalShift.set(
-        room ? 0 : -center.x * k,
-        room ? 0 : -box.min.y * k,
-        room ? 0 : -center.z * k,
-      );
+  const loadModel = () => {
+    if (loadedModel) {
+      normalised.remove(loadedModel);
+      disposeObject(loadedModel);
+      loadedModel = null;
+      groups.clear();
+      hidden.clear();
+      hud.groups = [];
+    }
+    hud.status = "loading";
+    hud.progress = 0;
+    hud.error = "";
+    notify();
+    new GLTFLoader().load(
+      `/ar/${token}/m/0/0.glb`,
+      (gltf) => {
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        // La stanza è già in metri e con l'origine al centro: non si normalizza.
+        const k = room ? 1 : Math.min(1, 1 / Math.max(size.x, size.z, 0.001));
 
-      const floors = gltf.scene.getObjectByName("Casa")?.children.length || 1;
-      floorScale = room ? 1 : realScale(floors, Math.max(0.05, size.y * k));
-      modelRadius = 0.5 * Math.max(size.x, size.z) * (room ? 1 : k);
-      roomBounds.minX = box.min.x;
-      roomBounds.maxX = box.max.x;
-      roomBounds.minZ = box.min.z;
-      roomBounds.maxZ = box.max.z;
+        normalised.add(gltf.scene);
+        loadedModel = gltf.scene;
+        normalised.scale.setScalar(k);
+        normalised.position.set(
+          room ? 0 : -center.x * k,
+          room ? 0 : -box.min.y * k,
+          room ? 0 : -center.z * k,
+        );
+        normalK = k;
+        normalShift.set(
+          room ? 0 : -center.x * k,
+          room ? 0 : -box.min.y * k,
+          room ? 0 : -center.z * k,
+        );
 
-      for (const rule of GROUP_RULES) {
-        const found: THREE.Object3D[] = [];
-        gltf.scene.traverse((object) => {
-          if (!object.name || !rule.test.test(object.name)) return;
-          if (found.some((parent) => isAncestor(parent, object))) return;
-          found.push(object);
-        });
-        if (!found.length) continue;
-        groups.set(rule.kind, found);
-        hidden.set(rule.kind, true);
-        hud.groups.push({ kind: rule.kind, label: rule.label, visible: true });
-      }
+        const floors = gltf.scene.getObjectByName("Casa")?.children.length || 1;
+        floorScale = room ? 1 : realScale(floors, Math.max(0.05, size.y * k));
+        modelRadius = 0.5 * Math.max(size.x, size.z) * (room ? 1 : k);
+        roomBounds.minX = box.min.x;
+        roomBounds.maxX = box.max.x;
+        roomBounds.minZ = box.min.z;
+        roomBounds.maxZ = box.max.z;
 
-      hud.status = "ready";
-      hud.progress = 100;
-      applyMode();
-      rebuildMenu();
-      recenterNow();
-      // Anteprima desktop della stanza: la guardi da fuori, in VR sei dentro.
-      if (room && !hud.inSession) {
-        camera.position.set(3.4, 6, 3.4);
-        controls.target.set(0, 0.8, 0);
-        controls.update();
-      }
-      if (pendingRoom) {
-        const room = guideRooms.find((item) => item.id === pendingRoom);
-        pendingRoom = "";
-        if (room) focusRoom(room, pendingLabel || room.name);
-        pendingLabel = "";
-      }
-      notify();
-    },
-    (event) => {
-      if (!event.total) return;
-      hud.progress = clamp(
-        Math.round((event.loaded / event.total) * 100),
-        0,
-        99,
-      );
-      notify();
-    },
-    () => {
-      hud.status = "error";
-      notify();
-    },
-  );
+        for (const rule of GROUP_RULES) {
+          const found: THREE.Object3D[] = [];
+          gltf.scene.traverse((object) => {
+            if (!object.name || !rule.test.test(object.name)) return;
+            if (found.some((parent) => isAncestor(parent, object))) return;
+            found.push(object);
+          });
+          if (!found.length) continue;
+          groups.set(rule.kind, found);
+          hidden.set(rule.kind, true);
+          hud.groups.push({
+            kind: rule.kind,
+            label: rule.label,
+            visible: true,
+          });
+        }
+
+        hud.status = "ready";
+        hud.progress = 100;
+        applyMode();
+        rebuildMenu();
+        recenterNow();
+        // Anteprima desktop della stanza: la guardi da fuori, in VR sei dentro.
+        if (room && !hud.inSession) {
+          camera.position.set(3.4, 6, 3.4);
+          controls.target.set(0, 0.8, 0);
+          controls.update();
+        }
+        if (pendingRoom) {
+          const room = guideRooms.find((item) => item.id === pendingRoom);
+          const label = pendingLabel;
+          pendingRoom = "";
+          pendingLabel = "";
+          // Solo ora la guida accodata è applicata: consumo e ack qui.
+          if (room && focusRoom(room, label || room.name)) {
+            if (pendingGuideVersion > 0) appliedGuide(pendingGuideVersion);
+          }
+          pendingGuideVersion = 0;
+        }
+        notify();
+      },
+      (event) => {
+        if (!event.total) return;
+        hud.progress = clamp(
+          Math.round((event.loaded / event.total) * 100),
+          0,
+          99,
+        );
+        notify();
+      },
+      () => {
+        hud.status = "error";
+        notify();
+      },
+    );
+  };
+
+  loadModel();
 
   async function enterSession() {
     const xr = navigator.xr;
@@ -1590,6 +1821,8 @@ function buildScene(
     }
 
     updateVeil(now);
+    updateToast3D(now);
+    updateRoomLabels();
     renderer.render(scene, camera);
   }
 
@@ -1669,6 +1902,9 @@ function buildScene(
     },
     async leave() {
       await leaveSession();
+    },
+    retryLoad() {
+      loadModel();
     },
     setMode(mode) {
       if (!room && hud.mode !== mode) toggleMode();

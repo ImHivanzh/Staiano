@@ -24,8 +24,14 @@ describe("dwell da sguardo", () => {
 
   it("scatta una sola volta per permanenza, anche restando fermi dopo", () => {
     const a = stepDwell(createDwellState(), "menu:recenter", 0, MENU_DWELL_MS);
-    const hit = stepDwell(a.state, "menu:recenter", MENU_DWELL_MS, MENU_DWELL_MS);
+    const hit = stepDwell(
+      a.state,
+      "menu:recenter",
+      MENU_DWELL_MS,
+      MENU_DWELL_MS,
+    );
     expect(hit.triggered).toBe(true);
+    expect(hit.state.needsRearm).toBe(true);
 
     const after = stepDwell(
       hit.state,
@@ -34,7 +40,103 @@ describe("dwell da sguardo", () => {
       MENU_DWELL_MS,
     );
     expect(after.triggered).toBe(false);
-    expect(after.progress).toBe(1);
+    // Agganciato: nessun progresso finché lo sguardo non si solleva (null).
+    expect(after.progress).toBe(0);
+  });
+
+  it("dopo lo scatto, un bersaglio diverso senza null non fa ripartire il timing", () => {
+    const a = stepDwell(
+      createDwellState(),
+      "teleport:0:0:0",
+      0,
+      TELEPORT_DWELL_MS,
+    );
+    const hit = stepDwell(
+      a.state,
+      "teleport:0:0:0",
+      TELEPORT_DWELL_MS,
+      TELEPORT_DWELL_MS,
+    );
+    expect(hit.triggered).toBe(true);
+
+    // Lo sguardo scorre sul pavimento: niente catena di teletrasporti.
+    const moved = stepDwell(
+      hit.state,
+      "teleport:3:0:0",
+      TELEPORT_DWELL_MS + 100,
+      TELEPORT_DWELL_MS,
+    );
+    expect(moved.triggered).toBe(false);
+    expect(moved.progress).toBe(0);
+
+    const later = stepDwell(
+      moved.state,
+      "teleport:3:0:0",
+      TELEPORT_DWELL_MS + 100 + TELEPORT_DWELL_MS * 3,
+      TELEPORT_DWELL_MS,
+    );
+    expect(later.triggered).toBe(false);
+    expect(later.progress).toBe(0);
+  });
+
+  it("dopo lo scatto serve il null per riarmare, poi il nuovo bersaglio scatta", () => {
+    const a = stepDwell(
+      createDwellState(),
+      "teleport:0:0:0",
+      0,
+      TELEPORT_DWELL_MS,
+    );
+    const hit = stepDwell(
+      a.state,
+      "teleport:0:0:0",
+      TELEPORT_DWELL_MS,
+      TELEPORT_DWELL_MS,
+    );
+    expect(hit.triggered).toBe(true);
+
+    const same = stepDwell(
+      hit.state,
+      "teleport:0:0:0",
+      5000,
+      TELEPORT_DWELL_MS,
+    );
+    expect(same.triggered).toBe(false);
+
+    const lifted = stepDwell(same.state, null, 5100, TELEPORT_DWELL_MS);
+    expect(lifted.state).toEqual(createDwellState());
+
+    const again = stepDwell(
+      lifted.state,
+      "teleport:9:9:0",
+      5200,
+      TELEPORT_DWELL_MS,
+    );
+    expect(again.progress).toBe(0);
+    expect(again.triggered).toBe(false);
+    const early = stepDwell(
+      again.state,
+      "teleport:9:9:0",
+      5200 + 600,
+      TELEPORT_DWELL_MS,
+    );
+    expect(early.triggered).toBe(false);
+    expect(early.progress).toBeCloseTo(0.5);
+    const refired = stepDwell(
+      again.state,
+      "teleport:9:9:0",
+      5200 + TELEPORT_DWELL_MS,
+      TELEPORT_DWELL_MS,
+    );
+    expect(refired.triggered).toBe(true);
+    expect(refired.state.needsRearm).toBe(true);
+  });
+
+  it("la soglia istantanea scatta una volta e poi resta agganciata", () => {
+    const hit = stepDwell(createDwellState(), "menu:grid", 100, 0);
+    expect(hit.triggered).toBe(true);
+    const after = stepDwell(hit.state, "menu:exit", 200, 0);
+    expect(after.triggered).toBe(false);
+    expect(after.progress).toBe(0);
   });
 
   it("l'assenza di bersaglio azzera progresso e permanenza", () => {
@@ -55,7 +157,12 @@ describe("dwell da sguardo", () => {
   });
 
   it("il cambio bersaglio ricomincia da capo senza ereditare il tempo", () => {
-    const a = stepDwell(createDwellState(), "teleport:0:0:0", 0, TELEPORT_DWELL_MS);
+    const a = stepDwell(
+      createDwellState(),
+      "teleport:0:0:0",
+      0,
+      TELEPORT_DWELL_MS,
+    );
     const near = stepDwell(a.state, "teleport:0:0:0", 1100, TELEPORT_DWELL_MS);
     expect(near.progress).toBeCloseTo(1100 / TELEPORT_DWELL_MS);
     expect(near.triggered).toBe(false);
@@ -82,7 +189,12 @@ describe("dwell da sguardo", () => {
     expect(TELEPORT_DWELL_MS).toBe(1200);
     expect(MENU_DWELL_MS).toBe(1500);
 
-    const t0 = stepDwell(createDwellState(), "teleport:1:1:0", 0, TELEPORT_DWELL_MS);
+    const t0 = stepDwell(
+      createDwellState(),
+      "teleport:1:1:0",
+      0,
+      TELEPORT_DWELL_MS,
+    );
     const tHit = stepDwell(
       t0.state,
       "teleport:1:1:0",
