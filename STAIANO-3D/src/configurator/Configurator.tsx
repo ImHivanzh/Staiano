@@ -81,6 +81,7 @@ import {
   uniqueProjectCode,
 } from "@/domain/project";
 import {
+  createScenario,
   resolveDossierScenarioId,
   scenarioProject,
 } from "@/domain/scenarios";
@@ -1740,6 +1741,47 @@ export function Configurator() {
               }}
             >
               <Plus weight="bold" /> Aggiungi piano
+            </button>
+            <button
+              className="aggiungi-piano"
+              disabled={s.readOnly || p.scenarios.length >= 20}
+              title={
+                s.readOnly
+                  ? "Progetto in sola lettura"
+                  : p.scenarios.length >= 20
+                    ? "Limite di 20 alternative raggiunto"
+                    : undefined
+              }
+              onClick={() => {
+                const used = new Set(
+                  p.scenarios.map((scenario) =>
+                    scenario.label.trim().toLowerCase(),
+                  ),
+                );
+                let nextNumber = 1;
+                while (used.has(`alternativa ${nextNumber}`)) nextNumber += 1;
+                const name = window.prompt(
+                  "Nome nuova alternativa",
+                  `Alternativa ${nextNumber}`,
+                );
+                if (name?.trim()) {
+                  let label = name.trim().slice(0, 100);
+                  // Niente surrogate solitario a fine nome dopo il taglio.
+                  const lastCode = label.charCodeAt(label.length - 1);
+                  if (lastCode >= 0xd800 && lastCode <= 0xdbff)
+                    label = label.slice(0, -1);
+                  s.commit((cur) => {
+                    const next = createScenario(cur, label);
+                    return {
+                      ...next,
+                      activeScenarioId:
+                        next.scenarios[next.scenarios.length - 1].id,
+                    };
+                  });
+                }
+              }}
+            >
+              <Plus weight="bold" /> Aggiungi alternativa
             </button>
             <div className="stanze-nav">
               {rooms.map((r) => (
