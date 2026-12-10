@@ -656,6 +656,9 @@ function PlenumMesh({
         !inlet ||
         inlet.side !== "bottom" ||
         terminal.mounting !== "ceiling" ||
+        // EDSC incassata: il suo collo riempie già il distacco plenum-faccia;
+        // il cilindro del plenum lo duplica e il tappo copre la piastra recessed.
+        terminal.family === "EDSC-C" ||
         usesTrapezoidalShell(plenum, terminal)
       )
         return null;
