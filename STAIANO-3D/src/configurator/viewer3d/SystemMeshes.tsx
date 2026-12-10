@@ -2,7 +2,7 @@
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import type { Plenum, Project, Selection } from "@/schemas/project";
+import type { Pillar, Plenum, Project, Selection } from "@/schemas/project";
 import { placedPlenumGeometry, machinePlenum } from "@/domain/ducted/placement";
 import { ductedMachineElevationM } from "@/domain/ducted/machine";
 import {
@@ -28,6 +28,7 @@ import {
   casingPanels,
   isHollowBeam,
   isPanelled,
+  pillarInRoom,
   pillarSpanM,
 } from "@/domain/geometry/pillars";
 import { plenumMaterial } from "@/domain/ducted/plenum-material";
@@ -779,6 +780,11 @@ export function SystemMeshes({
   realistic?: boolean;
 }) {
   const chosen = (id: string) => selection.some((s) => s.id === id);
+  const isolatedRoom = isolatedRoomId
+    ? project.rooms.find((r) => r.id === isolatedRoomId)
+    : undefined;
+  const pillarVisible = (c: Pillar) =>
+    !isolatedRoomId || (!!isolatedRoom && pillarInRoom(c, isolatedRoom));
   const { gl } = useThree();
   // Solo i plenum salvati sono oggetti fisici: né la macchina né la bocchetta
   // ne mostrano uno finché l'operatore non lo crea con lo strumento Plenum.
@@ -798,7 +804,10 @@ export function SystemMeshes({
   return (
     <group userData={{ [XRAY_TAG]: "system" }}>
       {(project.pillars ?? [])
-        .filter((c) => c.floorId === activeFloorId && isPanelled(c))
+        .filter(
+          (c) =>
+            c.floorId === activeFloorId && isPanelled(c) && pillarVisible(c),
+        )
         .map((c) => {
           const [low, high] = pillarSpanM(project, c);
           const hollow = isHollowBeam(c);
@@ -858,7 +867,10 @@ export function SystemMeshes({
           );
         })}
       {(project.pillars ?? [])
-        .filter((c) => c.floorId === activeFloorId && !isPanelled(c))
+        .filter(
+          (c) =>
+            c.floorId === activeFloorId && !isPanelled(c) && pillarVisible(c),
+        )
         .map((c) => {
           // Nel render le travi piene non si mostrano affatto: come vetro il
           // tracer le fa lastre piene e il raster le tinge sopra gli impianti.

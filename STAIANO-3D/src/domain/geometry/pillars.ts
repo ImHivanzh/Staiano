@@ -1,4 +1,4 @@
-import type { Pillar, Point, Project, Selection } from "@/schemas/project";
+import type { Pillar, Point, Project, Room, Selection } from "@/schemas/project";
 import { newId } from "@/domain/project";
 import {
   area,
@@ -386,6 +386,19 @@ export function outerPillars(pillars: Pillar[]): Pillar[] {
 export function pillarAreaInRoom(pillar: Pillar, polygon: Point[]) {
   const polygonInRoom = clipToConvex(polygon, pillarFootprint(pillar));
   return polygonInRoom.length >= 3 ? area(polygonInRoom) : 0;
+}
+
+/**
+ * I pilastri non hanno roomId: l'appartenenza è geometrica, così la trave a
+ * cavallo del muro conta per entrambe le stanze. Il test su centro e vertici
+ * copre i profili drywall concavi, che il clipping convesso può perdere.
+ */
+export function pillarInRoom(pillar: Pillar, room: Room): boolean {
+  if (pillar.floorId !== room.floorId) return false;
+  if (pillarAreaInRoom(pillar, room.polygon) > 1e-9) return true;
+  return [pillar.position, ...pillarFootprint(pillar)].some((point) =>
+    pointInPolygon(point, room.polygon),
+  );
 }
 
 // shortcut: il ritaglio presume il contorno del pilastro convesso; un profilo
