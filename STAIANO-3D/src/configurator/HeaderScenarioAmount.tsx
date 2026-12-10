@@ -59,7 +59,7 @@ export function HeaderScenarioAmount({
   const buttonText =
     state.kind === "amount"
       ? `${formatNumber(state.euro, 0)} €`
-      : "Conto Termico —";
+      : "Conto Termico";
   const buttonTitle =
     state.kind === "amount" && estimate
       ? `Conto Termico 3.0 stimato: totale ${formatNumber(state.euro)} € su ${estimate.years} anni (vedi pagina Conto Termico)`

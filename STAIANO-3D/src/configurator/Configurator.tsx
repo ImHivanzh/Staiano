@@ -601,7 +601,10 @@ export function Configurator() {
         if (
           e.target instanceof Element &&
           e.target.closest("button,summary,a,[role=button]") &&
-          !e.target.closest('[role="toolbar"]')
+          // Nelle barre strumenti Spazio è «Seleziona», non riattiva il pulsante
+          // con focus; «Stanza rettangolare» apre un dialog, resta nativa.
+          (e.target.closest(".strumento-stanza") ||
+            !e.target.closest('[role="toolbar"], .strumenti-disegno'))
         )
           return;
         e.preventDefault();

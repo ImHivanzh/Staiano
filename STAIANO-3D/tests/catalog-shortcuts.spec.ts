@@ -5,7 +5,23 @@ test("equipment shortcuts preserve inputs and work across 2D and 3D", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Disegna manualmente" }).click();
+  await page.getByRole("button", { name: "Chiudi stanza rettangolare" }).click();
+  // Senza stanze la paletta è fuori toolbar: Space sul pulsante con focus
+  // deve tornare a Seleziona, non riattivare lo strumento.
+  const wall = page.getByRole("button", { name: "Disegna muro", exact: true });
+  await wall.click();
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByRole("button", { name: "Seleziona", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  // Space resta nativo su «Stanza rettangolare»: apre il dialog della stanza.
+  await page
+    .getByRole("button", { name: "Stanza rettangolare", exact: true })
+    .focus();
+  await page.keyboard.press("Space");
   const rectangle = page.getByRole("dialog");
+  await expect(rectangle).toBeVisible();
   const name = rectangle.locator('input[name="name"]');
   await name.fill("camera");
   await name.press("b");
@@ -25,6 +41,14 @@ test("equipment shortcuts preserve inputs and work across 2D and 3D", async ({
       new RegExp(String.raw`\(${key === "Space" ? "Spazio" : key}\)$`),
     );
   }
+  // Space con focus sul pulsante cliccato torna a Seleziona (non lo riattiva).
+  const move = toolbar.getByRole("button", { name: "Muovi (M)", exact: true });
+  await move.click();
+  await expect(move).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(
+    toolbar.getByRole("button", { name: "Seleziona", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   for (const [key, label] of [
     ["c", "Collega"],
     ["p", "Pompa di calore"],
