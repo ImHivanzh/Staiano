@@ -305,8 +305,10 @@ describe("Conto Termico 3.0 — progetto: split/VRV e fan-coil senza PdC", () =>
     expect(estimate.generators).toHaveLength(1);
     const gen = estimate.generators[0];
     expect(gen.technology).toBe("split");
-    expect(gen.pratedKw).toBeCloseTo(combo.heatingCapacityW! / 1000, 6);
+    // Prated dichiarato dal blocco contoTermico (2,3) vince sul nominale combo (2,5)
+    expect(gen.pratedKw).toBeCloseTo(combo.contoTermico!.pratedKw!, 6);
     expect(gen.scopUsed).toBe(combo.scop);
+    expect(gen.preciseCtData).toBe(true);
     expect(gen.eligible).toBe(true);
   });
 
@@ -329,7 +331,9 @@ describe("Conto Termico 3.0 — progetto: split/VRV e fan-coil senza PdC", () =>
     const estimate = estimateContoTermico(project);
     const gen = estimate.generators[0];
     expect(gen.technology).toBe("vrf");
-    expect(gen.scopUsed).toBe(outdoor.scop);
+    // SCOP dichiarato outdoor (blocco GSE 4,0) vince sul campo scop di serie (4,06)
+    expect(gen.scopUsed).toBe(outdoor.contoTermico!.scop);
+    expect(gen.preciseCtData).toBe(true);
     expect(gen.reasons.join(" ")).toContain("outdoor di serie");
   });
 
@@ -509,6 +513,10 @@ describe("Conto Termico 3.0 — F1: snapshot storici, efficienze dal catalogo co
     expect(gen.pratedKw).toBeCloseTo(hist.heatingCapacityW! / 1000, 6);
     expect(gen.eligible).toBe(true);
     expect(gen.reasons.join(" ")).toContain("catalogo corrente");
+    // Blocco contoTermico assente nello snapshot: dichiarati via fallback corrente
+    expect(gen.preciseCtData).toBe(true);
+    expect(gen.derivedEta).toBe(false);
+    expect(gen.etaUsed).toBe(current.contoTermico!.etaSPercent);
   });
 
   it("canalizzato storico senza SCOP: SCOP corrente annotato, Prated storico", () => {
@@ -531,6 +539,7 @@ describe("Conto Termico 3.0 — F1: snapshot storici, efficienze dal catalogo co
     expect(gen.pratedKw).toBeCloseTo(hist.heatingCapacityW! / 1000, 6);
     expect(gen.eligible).toBe(true);
     expect(gen.reasons.join(" ")).toContain("catalogo corrente");
+    expect(gen.preciseCtData).toBe(true);
   });
 });
 
@@ -644,6 +653,93 @@ describe("Conto Termico 3.0 — F3: ducted da fan-coil escluso dai generatori", 
 });
 
 /* ------------------------- m4: precedenza GWP ------------------------- */
+
+/* ------------------------- dati dichiarati (blocco contoTermico) ------------------------- */
+
+describe("Conto Termico 3.0 — dati dichiarati produttore/GSE", () => {
+  it("Gree Versati V BT: Prated/SCOP/ηs dichiarati W35, nessuna derivazione", () => {
+    const project = baseProject();
+    const product = heatPumpCatalog.products.find(
+      (p) => p.id === "gree-versati-v-6-monofase",
+    )!;
+    const ct = product.contoTermico!;
+    expect(ct.source).toBe("gree");
+    project.hydronicSystems = [
+      hydronicSystem(project, {
+        productId: product.id,
+        fanCoilIds: ["fc-x"],
+      }),
+    ];
+    const gen = estimateContoTermico(project).generators[0];
+    expect(gen.category).toContain("BT");
+    expect(gen.pratedKw).toBeCloseTo(ct.pratedKwW35!, 6);
+    expect(gen.scopUsed).toBe(ct.scopW35);
+    expect(gen.etaUsed).toBe(ct.etaSW35Percent);
+    expect(gen.derivedScop).toBe(false);
+    expect(gen.derivedEta).toBe(false);
+    expect(gen.preciseCtData).toBe(true);
+    expect(gen.eligible).toBe(true);
+  });
+
+  it("Chaffoteaux MT: ηs/SCOP da GSE (W55) senza flag derivedScop", () => {
+    const project = baseProject();
+    project.radiators = [radiatorInRoom(project)];
+    const product = heatPumpCatalog.products.find(
+      (p) => p.id === "chaffoteaux-arianext-plus-35-m-r32",
+    )!;
+    const ct = product.contoTermico!;
+    expect(ct.source).toBe("gse");
+    project.hydronicSystems = [
+      hydronicSystem(project, { productId: product.id }),
+    ];
+    const gen = estimateContoTermico(project).generators[0];
+    expect(gen.category).toContain("MT");
+    expect(gen.pratedKw).toBeCloseTo(ct.pratedKwW55!, 6);
+    expect(gen.scopUsed).toBe(ct.scopW55);
+    expect(gen.etaUsed).toBe(ct.etaSW55Percent);
+    expect(gen.derivedScop).toBe(false);
+    expect(gen.derivedEta).toBe(false);
+    expect(gen.preciseCtData).toBe(true);
+    expect(gen.eligible).toBe(true);
+  });
+
+  it("Daikin HP BT: ηs dichiarata (non derivata) e kp su ηs dichiarato", () => {
+    const project = baseProject();
+    project.hydronicSystems = [
+      hydronicSystem(project, { fanCoilIds: ["fc-x"] }),
+    ];
+    const product = heatPumpCatalog.products.find((p) => p.id === DAIKIN_PDC)!;
+    const ct = product.contoTermico!;
+    expect(ct.source).toBe("daikin");
+    const gen = estimateContoTermico(project).generators[0];
+    expect(gen.category).toContain("BT");
+    expect(gen.pratedKw).toBeCloseTo(ct.pratedKwW35!, 6);
+    expect(gen.etaUsed).toBe(ct.etaSW35Percent);
+    expect(gen.derivedEta).toBe(false);
+    expect(gen.kp).toBeCloseTo(ct.etaSW35Percent! / 125, 6);
+    expect(gen.preciseCtData).toBe(true);
+  });
+
+  it("split combo con contoTermico GSE: SCOP/ηs/Prated dichiarati", () => {
+    const project = baseProject();
+    const combo = splitCatalog.combinations.find(
+      (c) => c.contoTermico?.source === "gse" && c.mode === "mono",
+    )!;
+    const ct = combo.contoTermico!;
+    project.hvacSystems = [
+      hvacSystem(project, {
+        productId: combo.id,
+        manufacturer: combo.manufacturer,
+      }),
+    ];
+    const gen = estimateContoTermico(project).generators[0];
+    expect(gen.scopUsed).toBe(ct.scop);
+    expect(gen.etaUsed).toBe(ct.etaSPercent);
+    expect(gen.pratedKw).toBeCloseTo(ct.pratedKw!, 6);
+    expect(gen.derivedEta).toBe(false);
+    expect(gen.preciseCtData).toBe(true);
+  });
+});
 
 describe("Conto Termico 3.0 — m4: gas ad alto GWP vincono su token a basso GWP", () => {
   it("testo con R290 e R32 → soglie standard (false)", () => {

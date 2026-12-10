@@ -98,6 +98,8 @@ export interface ContoTermicoGeneratorInput {
   sumPratedSameTechKw: number;
   /** true solo se il refrigerante è noto e ha GWP < 150 (soglie split ridotte). */
   gwpLess150?: boolean;
+  /** true se Prated/SCOP/ηs vengono dal blocco contoTermico dichiarato (produttore/GSE). */
+  preciseCtData?: boolean;
 }
 
 export interface ContoTermicoGeneratorResult {
@@ -114,6 +116,7 @@ export interface ContoTermicoGeneratorResult {
   etaUsed: number | null;
   scopMin: number;
   etaMin: number;
+  preciseCtData: boolean;
 }
 
 function positive(value: number | null | undefined): number | null {
@@ -205,6 +208,7 @@ export function estimateContoTermicoGenerator(
     etaUsed: etaS,
     scopMin: minima.scopMin,
     etaMin: minima.etaMin,
+    preciseCtData: input.preciseCtData ?? false,
   };
 }
 
@@ -254,6 +258,7 @@ interface RawGenerator {
   etaS: number | null;
   applicationClass?: ContoTermicoApplicationClass;
   gwpLess150?: boolean;
+  preciseCtData?: boolean;
   notes: string[];
 }
 
@@ -348,43 +353,82 @@ function hydronicGenerator(
   base.applicationClass = applicationClass;
   base.category = `Aria/acqua ${applicationClass} (${applicationClass === "BT" ? "W35" : "W55"})`;
 
-  // Prated dal punto operativo più vicino a −7 °C / temperatura applicativa
-  // (shortcut: non è la Prated da Scheda Prodotto ErP, vedi nota in UI).
-  const targetSupplyC = applicationClass === "BT" ? 35 : 55;
-  const points = product.operatingPoints ?? [];
-  let best: (typeof points)[number] | null = null;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const point of points) {
-    const distance =
-      Math.abs(point.heatingOutdoorC - -7) +
-      Math.abs(point.heatingWaterSupplyC - targetSupplyC);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = point;
-    }
-  }
-  if (best) {
-    base.pratedKw = best.heatingW / 1000;
-    base.notes.push(
-      `Prated dal punto operativo di catalogo più vicino a −7 °C/${targetSupplyC} °C (esterna ${best.heatingOutdoorC} °C, mandata ${best.heatingWaterSupplyC} °C): non è la Prated da Scheda Prodotto ErP.`,
-    );
-  } else {
-    base.notes.push(
-      "Nessun punto operativo di riscaldamento in catalogo: Prated non determinabile.",
-    );
-  }
-
   // F1: solo campi seasonal energetici dal corrente se assenti nello snapshot.
   const seasonal = heatPumpSeasonalEnergy(
     product,
     system.catalogVersion,
     system.productId,
   );
-  base.scop =
+  // Dati dichiarati Conto Termico: Prated/SCOP/ηs del blocco contoTermico
+  // (per classe applicativa) vincono su punto operativo e seasonal; se il
+  // blocco viene dal corrente via fallback storico, il Prated resta quello
+  // AtVersion (F1: la potenza non passa mai dal corrente), SCOP/ηs dichiarati
+  // si usano comunque.
+  const ct = seasonal.contoTermico;
+  const ctPrated =
+    ct == null
+      ? null
+      : applicationClass === "BT"
+        ? (positive(ct.pratedKwW35) ?? positive(ct.pratedKw) ?? positive(ct.pratedKwW55))
+        : (positive(ct.pratedKwW55) ?? positive(ct.pratedKw) ?? positive(ct.pratedKwW35));
+  const ctScop =
+    ct == null
+      ? null
+      : applicationClass === "BT"
+        ? positive(ct.scopW35)
+        : positive(ct.scopW55);
+  const ctEta =
+    ct == null
+      ? null
+      : applicationClass === "BT"
+        ? positive(ct.etaSW35Percent)
+        : positive(ct.etaSW55Percent);
+  if (ctPrated !== null || ctScop !== null || ctEta !== null) {
+    base.preciseCtData = true;
+    base.notes.push(
+      `Dati dichiarati Conto Termico 3.0 (fonte ${ct?.source}): ${applicationClass === "BT" ? "W35" : "W55"} usati al posto dei valori di catalogo${seasonal.contoTermicoFromCurrent ? ` (${ENERGY_FALLBACK_NOTE})` : ""}.`,
+    );
+  }
+
+  if (ctPrated !== null && !seasonal.contoTermicoFromCurrent) {
+    base.pratedKw = ctPrated;
+  } else {
+    // Prated dal punto operativo più vicino a −7 °C / temperatura applicativa
+    // (shortcut: non è la Prated da Scheda Prodotto ErP, vedi nota in UI).
+    const targetSupplyC = applicationClass === "BT" ? 35 : 55;
+    const points = product.operatingPoints ?? [];
+    let best: (typeof points)[number] | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const point of points) {
+      const distance =
+        Math.abs(point.heatingOutdoorC - -7) +
+        Math.abs(point.heatingWaterSupplyC - targetSupplyC);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = point;
+      }
+    }
+    if (best) {
+      base.pratedKw = best.heatingW / 1000;
+      base.notes.push(
+        `Prated dal punto operativo di catalogo più vicino a −7 °C/${targetSupplyC} °C (esterna ${best.heatingOutdoorC} °C, mandata ${best.heatingWaterSupplyC} °C): non è la Prated da Scheda Prodotto ErP.`,
+      );
+    } else if (ctPrated !== null) {
+      // Fallback storico senza punti utilizzabili: resta il Prated dichiarato
+      // dal corrente (nessun Prated AtVersion determinabile).
+      base.pratedKw = ctPrated;
+    } else {
+      base.notes.push(
+        "Nessun punto operativo di riscaldamento in catalogo: Prated non determinabile.",
+      );
+    }
+  }
+
+  const seasonalScop =
     applicationClass === "BT"
       ? seasonal.scopLowTempW35
       : seasonal.scopMediumTempW55;
-  base.etaS =
+  const seasonalEta =
     applicationClass === "BT"
       ? seasonal.etaLowTempPercent
       : seasonal.etaMediumTempPercent;
@@ -394,13 +438,17 @@ function hydronicGenerator(
     applicationClass === "BT"
       ? "etaLowTempPercent"
       : "etaMediumTempPercent";
+  base.scop = ctScop ?? seasonalScop;
+  base.etaS = ctEta ?? seasonalEta;
   if (
-    (base.scop !== null && seasonal.fromCurrent[scopField]) ||
-    (base.etaS !== null && seasonal.fromCurrent[etaField])
+    (ctScop === null &&
+      base.scop !== null &&
+      seasonal.fromCurrent[scopField]) ||
+    (ctEta === null &&
+      base.etaS !== null &&
+      seasonal.fromCurrent[etaField])
   )
-    base.notes.push(
-      `SCOP/ηs: ${ENERGY_FALLBACK_NOTE}.`,
-    );
+    base.notes.push(`SCOP/ηs: ${ENERGY_FALLBACK_NOTE}.`);
   return base;
 }
 
@@ -428,9 +476,26 @@ function splitGenerator(
       system.catalogVersion,
       system.productId,
     );
-    base.scop = effComboOnly.scop;
+    const ctOnly = effComboOnly.contoTermico;
+    const ctScopOnly = positive(ctOnly?.scop);
+    const ctEtaOnly = positive(ctOnly?.etaSPercent);
+    const ctPratedOnly =
+      ctOnly != null && !effComboOnly.contoTermicoFromCurrent
+        ? positive(ctOnly.pratedKw)
+        : null;
+    base.scop = ctScopOnly ?? effComboOnly.scop;
+    base.etaS = ctEtaOnly;
+    if (ctScopOnly !== null || ctEtaOnly !== null || ctPratedOnly !== null) {
+      base.preciseCtData = true;
+      base.notes.push(
+        `Dati dichiarati Conto Termico 3.0 (fonte ${ctOnly?.source}) dal catalogo corrente stesso id.`,
+      );
+    }
     base.pratedKw =
-      system.capacityW != null ? system.capacityW / 1000 : null;
+      ctPratedOnly ??
+      (system.capacityW != null ? system.capacityW / 1000 : null);
+    if (positive(ctOnly?.gwp) !== null)
+      base.gwpLess150 = (ctOnly?.gwp ?? 0) < 150;
     base.technology = airAirTechnology(base.pratedKw);
     base.notes.push(
       base.scop !== null
@@ -459,17 +524,58 @@ function splitGenerator(
     combo.outdoorModel,
     combo.manufacturer,
   );
-  base.scop = effCombo.scop ?? effOutdoor.scop;
-  const scopFromCurrent =
-    effCombo.scop !== null
-      ? effCombo.fromCurrent.scop
-      : effOutdoor.fromCurrent.scop;
+  // Dati dichiarati: blocco combo > campo scop combo > blocco outdoor >
+  // campo scop outdoor; ηs solo dai blocchi (i campi energetici non la hanno).
+  const ctCombo = effCombo.contoTermico;
+  const ctOutdoor = effOutdoor.contoTermico;
+  const ctComboScop = positive(ctCombo?.scop);
+  const ctComboEta = positive(ctCombo?.etaSPercent);
+  const ctOutdoorScop = positive(ctOutdoor?.scop);
+  const ctOutdoorEta = positive(ctOutdoor?.etaSPercent);
+  const ctComboPrated =
+    ctCombo != null && !effCombo.contoTermicoFromCurrent
+      ? positive(ctCombo.pratedKw)
+      : null;
+  let scopFromCurrent = false;
+  let scopFromOutdoor = false;
+  let scopFromOutdoorCt = false;
+  if (ctComboScop !== null) {
+    base.scop = ctComboScop;
+    scopFromCurrent = effCombo.contoTermicoFromCurrent;
+  } else if (effCombo.scop !== null) {
+    base.scop = effCombo.scop;
+    scopFromCurrent = effCombo.fromCurrent.scop;
+  } else if (ctOutdoorScop !== null) {
+    base.scop = ctOutdoorScop;
+    scopFromCurrent = effOutdoor.contoTermicoFromCurrent;
+    scopFromOutdoor = true;
+    scopFromOutdoorCt = true;
+  } else {
+    base.scop = effOutdoor.scop;
+    scopFromCurrent = effOutdoor.fromCurrent.scop;
+    scopFromOutdoor = effOutdoor.scop !== null;
+  }
+  const etaFromOutdoor =
+    ctComboEta === null && ctOutdoorEta !== null && !scopFromOutdoorCt;
+  base.etaS = ctComboEta ?? ctOutdoorEta;
+  if (
+    ctComboScop !== null ||
+    ctComboEta !== null ||
+    ctComboPrated !== null ||
+    scopFromOutdoorCt ||
+    etaFromOutdoor
+  ) {
+    base.preciseCtData = true;
+    base.notes.push(
+      `Dati dichiarati Conto Termico 3.0 (fonte ${ctCombo != null && (ctComboScop !== null || ctComboEta !== null || ctComboPrated !== null) ? ctCombo.source : ctOutdoor?.source}): usati al posto dei valori di catalogo${effCombo.contoTermicoFromCurrent || effOutdoor.contoTermicoFromCurrent ? ` (${ENERGY_FALLBACK_NOTE})` : ""}.`,
+    );
+  }
   if (base.scop === null && (effCombo.cop ?? effOutdoor.cop) !== null) {
     base.notes.push(
       "Sulla combinazione è pubblicato solo il COP nominale, nessun SCOP: il COP non si usa come SCOP (CT 3.0).",
     );
   } else if (base.scop !== null) {
-    if (effCombo.scop === null && effOutdoor.scop !== null) {
+    if (scopFromOutdoor) {
       base.notes.push(
         `SCOP assente per la combinazione: usato il valore outdoor di serie (${combo.outdoorModel}, confidenza ${effOutdoor.energyConfidence ?? outdoor?.energyConfidence ?? "serie"}).`,
       );
@@ -478,9 +584,12 @@ function splitGenerator(
       base.notes.push(`SCOP: ${ENERGY_FALLBACK_NOTE}.`);
   }
 
-  // Prated: nominale riscaldamento della combinazione (= unità esterna);
-  // se assente, somma delle potenze nominali delle indoor della combinazione.
-  if (combo.heatingCapacityW != null) {
+  // Prated: dichiarato del blocco combo (se AtVersion) vince sul nominale di
+  // catalogo; altrimenti nominale riscaldamento della combinazione (= unità
+  // esterna); se assente, somma delle potenze nominali delle indoor.
+  if (ctComboPrated !== null) {
+    base.pratedKw = ctComboPrated;
+  } else if (combo.heatingCapacityW != null) {
     base.pratedKw = combo.heatingCapacityW / 1000;
   } else {
     const indoorIds =
@@ -507,24 +616,34 @@ function splitGenerator(
   const currentComboForGwp = effCombo.usedCurrent
     ? currentSplitCombination(combo.id)
     : null;
-  const gwpLess150 = gwpLess150FromTexts([
-    combo.id,
-    combo.outdoorModel,
-    combo.notes,
-    combo.energyConditions,
-    effCombo.energyConditions,
-    currentComboForGwp?.notes,
-    outdoor?.model,
-    outdoor?.energyConditions,
-    effOutdoor.energyConditions,
-    combo.sourceMetadata?.documentRevision,
-    system.productId,
-  ]);
-  if (gwpLess150 === true) {
-    base.gwpLess150 = true;
-    base.notes.push(
-      "Refrigerante con GWP < 150 desunto dai dati di catalogo: applicate le soglie split ridotte (ηs 134% / SCOP 3,42).",
-    );
+  const declaredGwp =
+    positive(ctCombo?.gwp) ?? positive(ctOutdoor?.gwp);
+  if (declaredGwp !== null) {
+    base.gwpLess150 = declaredGwp < 150;
+    if (base.gwpLess150)
+      base.notes.push(
+        `Refrigerante dichiarato con GWP ${declaredGwp} (< 150): applicate le soglie split ridotte (ηs 134% / SCOP 3,42).`,
+      );
+  } else {
+    const gwpLess150 = gwpLess150FromTexts([
+      combo.id,
+      combo.outdoorModel,
+      combo.notes,
+      combo.energyConditions,
+      effCombo.energyConditions,
+      currentComboForGwp?.notes,
+      outdoor?.model,
+      outdoor?.energyConditions,
+      effOutdoor.energyConditions,
+      combo.sourceMetadata?.documentRevision,
+      system.productId,
+    ]);
+    if (gwpLess150 === true) {
+      base.gwpLess150 = true;
+      base.notes.push(
+        "Refrigerante con GWP < 150 desunto dai dati di catalogo: applicate le soglie split ridotte (ηs 134% / SCOP 3,42).",
+      );
+    }
   }
 
   base.technology = airAirTechnology(base.pratedKw);
@@ -551,9 +670,24 @@ function vrvGenerator(
   };
   if (!outdoor) {
     const effOnly = vrvEnergy(null, system.catalogVersion, system.productId);
-    base.scop = effOnly.scop;
+    const ctOnlyV = effOnly.contoTermico;
+    const ctScopV = positive(ctOnlyV?.scop);
+    const ctEtaV = positive(ctOnlyV?.etaSPercent);
+    const ctPratedV =
+      ctOnlyV != null && !effOnly.contoTermicoFromCurrent
+        ? positive(ctOnlyV.pratedKw)
+        : null;
+    base.scop = ctScopV ?? effOnly.scop;
+    base.etaS = ctEtaV;
+    if (ctScopV !== null || ctEtaV !== null || ctPratedV !== null) {
+      base.preciseCtData = true;
+      base.notes.push(
+        `Dati dichiarati Conto Termico 3.0 (fonte ${ctOnlyV?.source}) dal catalogo corrente stesso id.`,
+      );
+    }
     base.pratedKw =
-      system.capacityW != null ? system.capacityW / 1000 : null;
+      ctPratedV ??
+      (system.capacityW != null ? system.capacityW / 1000 : null);
     base.notes.push(
       base.scop !== null
         ? `Unità esterna VRV non trovata alla versione salvata: SCOP da catalogo corrente (${ENERGY_FALLBACK_NOTE}).`
@@ -562,14 +696,32 @@ function vrvGenerator(
     return base;
   }
   base.label = system.name ?? outdoor.model;
-  base.pratedKw = outdoor.heatingW / 1000;
   const effVrv = vrvEnergy(outdoor, system.catalogVersion, outdoor.id);
-  base.scop = effVrv.scop;
+  const ctVrv = effVrv.contoTermico;
+  const ctScopVrv = positive(ctVrv?.scop);
+  const ctEtaVrv = positive(ctVrv?.etaSPercent);
+  const ctPratedVrv =
+    ctVrv != null && !effVrv.contoTermicoFromCurrent
+      ? positive(ctVrv.pratedKw)
+      : null;
+  base.pratedKw = ctPratedVrv ?? outdoor.heatingW / 1000;
+  base.scop = ctScopVrv ?? effVrv.scop;
+  base.etaS = ctEtaVrv;
+  if (ctScopVrv !== null || ctEtaVrv !== null || ctPratedVrv !== null) {
+    base.preciseCtData = true;
+    base.notes.push(
+      `Dati dichiarati Conto Termico 3.0 (fonte ${ctVrv?.source}): usati al posto dei valori di catalogo${effVrv.contoTermicoFromCurrent ? ` (${ENERGY_FALLBACK_NOTE})` : ""}.`,
+    );
+  }
   if (base.scop === null && effVrv.cop !== null)
     base.notes.push(
       "Sull'unità esterna VRV è pubblicato solo il COP nominale, nessun SCOP: il COP non si usa come SCOP (CT 3.0).",
     );
-  else if (base.scop !== null && effVrv.fromCurrent.scop)
+  else if (
+    base.scop !== null &&
+    ctScopVrv === null &&
+    effVrv.fromCurrent.scop
+  )
     base.notes.push(`SCOP: ${ENERGY_FALLBACK_NOTE}.`);
   return base;
 }
@@ -601,9 +753,24 @@ function ductedGenerator(
     );
     if (!product) {
       const effOnly = hvacEnergy(null, system.catalogVersion, system.productId);
-      base.scop = effOnly.scop;
+      const ctOnlyH = effOnly.contoTermico;
+      const ctScopH = positive(ctOnlyH?.scop);
+      const ctEtaH = positive(ctOnlyH?.etaSPercent);
+      const ctPratedH =
+        ctOnlyH != null && !effOnly.contoTermicoFromCurrent
+          ? positive(ctOnlyH.pratedKw)
+          : null;
+      base.scop = ctScopH ?? effOnly.scop;
+      base.etaS = ctEtaH;
+      if (ctScopH !== null || ctEtaH !== null || ctPratedH !== null) {
+        base.preciseCtData = true;
+        base.notes.push(
+          `Dati dichiarati Conto Termico 3.0 (fonte ${ctOnlyH?.source}) dal catalogo corrente stesso id.`,
+        );
+      }
       base.pratedKw =
-        system.capacityW != null ? system.capacityW / 1000 : null;
+        ctPratedH ??
+        (system.capacityW != null ? system.capacityW / 1000 : null);
       base.notes.push(
         base.scop !== null
           ? `Macchina canalizzata non trovata alla versione salvata: SCOP da catalogo corrente (${ENERGY_FALLBACK_NOTE}).`
@@ -611,15 +778,34 @@ function ductedGenerator(
       );
     } else {
       base.label = system.name ?? product.indoorModel;
-      const heatingW = product.heatingCapacityW ?? system.capacityW ?? null;
-      base.pratedKw = heatingW != null ? heatingW / 1000 : null;
       const effHvac = hvacEnergy(product, system.catalogVersion, product.id);
-      base.scop = effHvac.scop;
+      const ctHvac = effHvac.contoTermico;
+      const ctScopHvac = positive(ctHvac?.scop);
+      const ctEtaHvac = positive(ctHvac?.etaSPercent);
+      const ctPratedHvac =
+        ctHvac != null && !effHvac.contoTermicoFromCurrent
+          ? positive(ctHvac.pratedKw)
+          : null;
+      const heatingW = product.heatingCapacityW ?? system.capacityW ?? null;
+      base.pratedKw =
+        ctPratedHvac ?? (heatingW != null ? heatingW / 1000 : null);
+      base.scop = ctScopHvac ?? effHvac.scop;
+      base.etaS = ctEtaHvac;
+      if (ctScopHvac !== null || ctEtaHvac !== null || ctPratedHvac !== null) {
+        base.preciseCtData = true;
+        base.notes.push(
+          `Dati dichiarati Conto Termico 3.0 (fonte ${ctHvac?.source}): usati al posto dei valori di catalogo${effHvac.contoTermicoFromCurrent ? ` (${ENERGY_FALLBACK_NOTE})` : ""}.`,
+        );
+      }
       if (base.scop === null && effHvac.cop !== null)
         base.notes.push(
           "Sulla macchina canalizzata è pubblicato solo il COP nominale, nessun SCOP: il COP non si usa come SCOP (CT 3.0).",
         );
-      else if (base.scop !== null && effHvac.fromCurrent.scop)
+      else if (
+        base.scop !== null &&
+        ctScopHvac === null &&
+        effHvac.fromCurrent.scop
+      )
         base.notes.push(`SCOP: ${ENERGY_FALLBACK_NOTE}.`);
     }
   }
@@ -641,6 +827,7 @@ export interface ContoTermicoMachineEstimate {
   etaUsed: number | null;
   derivedEta: boolean;
   derivedScop: boolean;
+  preciseCtData: boolean;
   kp: number;
   quKwh: number;
   eiKwh: number;
@@ -715,6 +902,7 @@ export function estimateContoTermico(project: Project): ContoTermicoEstimate {
       climateZone: settings.climateZone,
       sumPratedSameTechKw: sumByTechnology.get(raw.technology) ?? 0,
       gwpLess150: raw.gwpLess150,
+      preciseCtData: raw.preciseCtData ?? false,
     });
     return {
       systemId: raw.systemId,
@@ -726,6 +914,7 @@ export function estimateContoTermico(project: Project): ContoTermicoEstimate {
       etaUsed: core.etaUsed,
       derivedEta: core.derivedEta,
       derivedScop: core.derivedScop,
+      preciseCtData: core.preciseCtData,
       kp: core.kp,
       quKwh: core.quKwh,
       eiKwh: core.eiKwh,

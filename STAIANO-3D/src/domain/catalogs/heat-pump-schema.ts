@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sourceMetadataSchema } from "./radiator-schema";
 import { productPhotoSchema } from "./fan-coil-schema";
+import { heatPumpContoTermicoSchema } from "./conto-termico-schema";
 const positive = z.number().finite().positive();
 export const heatPumpProductSchema = z.object({
   id: z.string().min(1),
@@ -42,7 +43,7 @@ export const heatPumpProductSchema = z.object({
         ),
     )
     .min(1),
-  // shortcut: seasonal FASE I1 a mano in heat-pumps.json da energy-recovery; scripts/catalog-import/heat-pumps.py lo perderebbe in rigenerazione, riapplicarlo finché l'import non lo produce.
+  // shortcut: seasonal FASE I1 + blocco contoTermico (dati dichiarati CT 3.0) a mano in heat-pumps.json da energy-recovery; scripts/catalog-import/heat-pumps.py li perderebbe in rigenerazione, riapplicarli finché l'import non li produce.
   seasonal: z
     .object({
       scopLowTempW35: positive.nullable().optional(),
@@ -53,6 +54,7 @@ export const heatPumpProductSchema = z.object({
     })
     .nullable()
     .optional(),
+  contoTermico: heatPumpContoTermicoSchema.nullable().optional(),
 });
 export const heatPumpCatalogSchema = z
   .object({

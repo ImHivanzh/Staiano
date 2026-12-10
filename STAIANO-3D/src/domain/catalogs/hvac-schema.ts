@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sourceMetadataSchema } from "./radiator-schema";
+import { airAirContoTermicoSchema } from "./conto-termico-schema";
 export const dischargeConnectionSchema = z.object({
   connectionWidthMm: z.number().positive(),
   connectionHeightMm: z.number().positive(),
@@ -47,13 +48,14 @@ export const hvacProductSchema = z
     availability: z.enum(["published", "archived", "unknown"]),
     technicalNotes: z.string(),
     sourceMetadata: sourceMetadataSchema,
-    // shortcut: campi energetici FASE I1 a mano in hvac.json da energy-recovery (vrv-canalizzati ducted); scripts/catalog-import/hvac.ts li perderebbe in rigenerazione, riapplicarli finché l'import non li produce.
+    // shortcut: campi energetici FASE I1 + blocco contoTermico (dati dichiarati CT 3.0) a mano in hvac.json da energy-recovery (vrv-canalizzati ducted); scripts/catalog-import/hvac.ts li perderebbe in rigenerazione, riapplicarli finché l'import non li produce.
     eer: z.number().positive().nullable().default(null),
     cop: z.number().positive().nullable().default(null),
     seer: z.number().positive().nullable().default(null),
     scop: z.number().positive().nullable().default(null),
     inputCoolingW: z.number().positive().nullable().default(null),
     inputHeatingW: z.number().positive().nullable().default(null),
+    contoTermico: airAirContoTermicoSchema.nullable().optional(),
   })
   .superRefine((p, ctx) => {
     if (

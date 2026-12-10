@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sourceMetadataSchema } from "./radiator-schema";
 import { productPhotoSchema } from "./fan-coil-schema";
+import { airAirContoTermicoSchema } from "./conto-termico-schema";
 const positive = z.number().finite().positive();
 const watts = z.number().int().positive();
 const ratio = z.number().finite().min(1).max(500);
@@ -23,7 +24,7 @@ export const vrvOutdoorSchema = z
     features: z.array(z.string()),
     productPhoto: productPhotoSchema,
     sourceMetadata: sourceMetadataSchema,
-    // shortcut: campi energetici FASE I1 a mano in vrv.json da energy-recovery; scripts/catalog-import/vrv.py li perderebbero in rigenerazione, riapplicarli finché l'import non li produce.
+    // shortcut: campi energetici FASE I1 + blocco contoTermico (dati dichiarati CT 3.0) a mano in vrv.json da energy-recovery; scripts/catalog-import/vrv.py li perderebbero in rigenerazione, riapplicarli finché l'import non li produce.
     eer: positive.nullable().default(null),
     cop: positive.nullable().default(null),
     seer: positive.nullable().default(null),
@@ -35,6 +36,7 @@ export const vrvOutdoorSchema = z
       .nullable()
       .default(null),
     energyConditions: z.string().nullable().default(null),
+    contoTermico: airAirContoTermicoSchema.nullable().optional(),
   })
   .superRefine((unit, ctx) => {
     if (

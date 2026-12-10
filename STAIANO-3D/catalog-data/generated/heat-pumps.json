@@ -80,7 +80,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -162,7 +174,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -244,7 +268,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -330,7 +366,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -416,7 +464,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -502,7 +562,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -588,7 +660,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -674,7 +758,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -760,7 +856,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -846,7 +954,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -932,7 +1052,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -1016,7 +1148,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -1100,7 +1244,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -1184,7 +1340,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -1268,7 +1436,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -1352,7 +1532,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -1437,7 +1629,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -1522,7 +1726,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -1607,7 +1823,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -1692,7 +1920,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -1777,7 +2017,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -1862,7 +2114,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -1947,7 +2211,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -2032,7 +2308,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -2117,7 +2405,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -2202,7 +2502,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -2287,7 +2599,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -2372,7 +2696,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -2457,7 +2793,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -2542,7 +2890,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -2627,7 +2987,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -2712,7 +3084,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -2790,7 +3174,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -2868,7 +3264,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -2946,7 +3354,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -3024,7 +3444,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -3102,7 +3534,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 141
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 181.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.75,
+        "pratedKwW55": 9.39,
+        "scopW35": 4.6,
+        "scopW55": 3.6,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -3180,7 +3624,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 141
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 181.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.75,
+        "pratedKwW55": 9.39,
+        "scopW35": 4.6,
+        "scopW55": 3.6,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -3258,7 +3714,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 178.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.43,
+        "pratedKwW55": 11.47,
+        "scopW35": 4.54,
+        "scopW55": 3.85,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -3336,7 +3804,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 178.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.43,
+        "pratedKwW55": 11.47,
+        "scopW35": 4.54,
+        "scopW55": 3.85,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -3415,7 +3895,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -3494,7 +3986,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.89,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 193.0,
+        "etaMediumTempPercent": 134.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.89,
+        "scopW55": 3.43,
+        "etaSW35Percent": 193.0,
+        "etaSW55Percent": 134.0,
+        "source": "gse"
       }
     },
     {
@@ -3573,7 +4077,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -3652,7 +4168,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -3731,7 +4259,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -3810,7 +4350,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -3889,7 +4441,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -3968,7 +4532,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -4047,7 +4623,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 141
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 181.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.75,
+        "pratedKwW55": 9.39,
+        "scopW35": 4.6,
+        "scopW55": 3.6,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -4126,7 +4714,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 141
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 181.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.75,
+        "pratedKwW55": 9.39,
+        "scopW35": 4.6,
+        "scopW55": 3.6,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -4205,7 +4805,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 141
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 181.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.75,
+        "pratedKwW55": 9.39,
+        "scopW35": 4.6,
+        "scopW55": 3.6,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -4284,7 +4896,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 141
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 181.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.75,
+        "pratedKwW55": 9.39,
+        "scopW35": 4.6,
+        "scopW55": 3.6,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -4363,7 +4987,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 178.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.43,
+        "pratedKwW55": 11.47,
+        "scopW35": 4.54,
+        "scopW55": 3.85,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -4442,7 +5078,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 178.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.43,
+        "pratedKwW55": 11.47,
+        "scopW35": 4.54,
+        "scopW55": 3.85,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -4521,7 +5169,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 178.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.43,
+        "pratedKwW55": 11.47,
+        "scopW35": 4.54,
+        "scopW55": 3.85,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -4600,7 +5260,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 178.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.43,
+        "pratedKwW55": 11.47,
+        "scopW35": 4.54,
+        "scopW55": 3.85,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -4685,7 +5357,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.48,
+        "etaLowTempPercent": 184.0,
+        "etaMediumTempPercent": 136.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.67,
+        "scopW55": 3.48,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -4770,7 +5454,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -4855,7 +5551,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 195.0,
+        "etaMediumTempPercent": 140.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.95,
+        "scopW55": 3.58,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 140.0,
+        "source": "gse"
       }
     },
     {
@@ -4940,7 +5648,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -5025,7 +5745,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.16,
+        "scopMediumTempW55": 3.65,
+        "etaLowTempPercent": 204.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.16,
+        "scopW55": 3.65,
+        "etaSW35Percent": 204.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -5110,7 +5842,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -5195,7 +5939,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.85,
+        "etaLowTempPercent": 202.0,
+        "etaMediumTempPercent": 151.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.12,
+        "scopW55": 3.85,
+        "etaSW35Percent": 202.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -6434,7 +7190,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.94,
+        "scopMediumTempW55": 3.46,
+        "etaLowTempPercent": 194.0,
+        "etaMediumTempPercent": 135.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.94,
+        "scopW55": 3.46,
+        "etaSW35Percent": 194.0,
+        "etaSW55Percent": 135.0,
+        "source": "gse"
       }
     },
     {
@@ -6517,7 +7285,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.71,
+        "scopMediumTempW55": 3.51,
+        "etaLowTempPercent": 186.0,
+        "etaMediumTempPercent": 137.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.71,
+        "scopW55": 3.51,
+        "etaSW35Percent": 186.0,
+        "etaSW55Percent": 137.0,
+        "source": "gse"
       }
     },
     {
@@ -6600,7 +7380,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.98,
+        "scopMediumTempW55": 3.59,
+        "etaLowTempPercent": 196.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.98,
+        "scopW55": 3.59,
+        "etaSW35Percent": 196.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -6683,7 +7475,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.98,
+        "scopMediumTempW55": 3.59,
+        "etaLowTempPercent": 196.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.98,
+        "scopW55": 3.59,
+        "etaSW35Percent": 196.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -6766,7 +7570,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.34,
+        "scopMediumTempW55": 3.66,
+        "etaLowTempPercent": 211.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.34,
+        "scopW55": 3.66,
+        "etaSW35Percent": 211.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -6849,7 +7665,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.34,
+        "scopMediumTempW55": 3.66,
+        "etaLowTempPercent": 211.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.34,
+        "scopW55": 3.66,
+        "etaSW35Percent": 211.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -6932,7 +7760,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.15,
+        "scopMediumTempW55": 3.88,
+        "etaLowTempPercent": 203.0,
+        "etaMediumTempPercent": 152.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.15,
+        "scopW55": 3.88,
+        "etaSW35Percent": 203.0,
+        "etaSW55Percent": 152.0,
+        "source": "gse"
       }
     },
     {
@@ -7015,7 +7855,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.15,
+        "scopMediumTempW55": 3.88,
+        "etaLowTempPercent": 203.0,
+        "etaMediumTempPercent": 152.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.15,
+        "scopW55": 3.88,
+        "etaSW35Percent": 203.0,
+        "etaSW55Percent": 152.0,
+        "source": "gse"
       }
     },
     {
@@ -7098,7 +7950,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 134
+        "scopLowTempW35": 4.94,
+        "scopMediumTempW55": 3.46,
+        "etaLowTempPercent": 194.0,
+        "etaMediumTempPercent": 135.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.2,
+        "pratedKwW55": 4.63,
+        "scopW35": 4.94,
+        "scopW55": 3.46,
+        "etaSW35Percent": 194.0,
+        "etaSW55Percent": 135.0,
+        "source": "gse"
       }
     },
     {
@@ -7181,7 +8045,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 136
+        "scopLowTempW35": 4.71,
+        "scopMediumTempW55": 3.51,
+        "etaLowTempPercent": 186.0,
+        "etaMediumTempPercent": 137.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.65,
+        "pratedKwW55": 5.65,
+        "scopW35": 4.71,
+        "scopW55": 3.51,
+        "etaSW35Percent": 186.0,
+        "etaSW55Percent": 137.0,
+        "source": "gse"
       }
     },
     {
@@ -7264,7 +8140,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.98,
+        "scopMediumTempW55": 3.59,
+        "etaLowTempPercent": 196.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.98,
+        "scopW55": 3.59,
+        "etaSW35Percent": 196.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -7347,7 +8235,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 140
+        "scopLowTempW35": 4.98,
+        "scopMediumTempW55": 3.59,
+        "etaLowTempPercent": 196.0,
+        "etaMediumTempPercent": 141.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.37,
+        "pratedKwW55": 7.62,
+        "scopW35": 4.98,
+        "scopW55": 3.59,
+        "etaSW35Percent": 196.0,
+        "etaSW55Percent": 141.0,
+        "source": "gse"
       }
     },
     {
@@ -7430,7 +8330,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.34,
+        "scopMediumTempW55": 3.66,
+        "etaLowTempPercent": 211.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.34,
+        "scopW55": 3.66,
+        "etaSW35Percent": 211.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -7513,7 +8425,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 143
+        "scopLowTempW35": 5.34,
+        "scopMediumTempW55": 3.66,
+        "etaLowTempPercent": 211.0,
+        "etaMediumTempPercent": 143.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.84,
+        "pratedKwW55": 9.42,
+        "scopW35": 5.34,
+        "scopW55": 3.66,
+        "etaSW35Percent": 211.0,
+        "etaSW55Percent": 143.0,
+        "source": "gse"
       }
     },
     {
@@ -7596,7 +8520,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.15,
+        "scopMediumTempW55": 3.88,
+        "etaLowTempPercent": 203.0,
+        "etaMediumTempPercent": 152.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.15,
+        "scopW55": 3.88,
+        "etaSW35Percent": 203.0,
+        "etaSW55Percent": 152.0,
+        "source": "gse"
       }
     },
     {
@@ -7679,7 +8615,19 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 151
+        "scopLowTempW35": 5.15,
+        "scopMediumTempW55": 3.88,
+        "etaLowTempPercent": 203.0,
+        "etaMediumTempPercent": 152.0
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.48,
+        "pratedKwW55": 11.59,
+        "scopW35": 5.15,
+        "scopW55": 3.88,
+        "etaSW35Percent": 203.0,
+        "etaSW55Percent": 152.0,
+        "source": "gse"
       }
     },
     {
@@ -7747,6 +8695,16 @@
       "seasonal": {
         "scopLowTempW35": 4.54,
         "scopMediumTempW55": 3.29
+      },
+      "contoTermico": {
+        "pratedKwW35": 6.0,
+        "pratedKwW55": 6.0,
+        "scopW35": 4.54,
+        "scopW55": 3.29,
+        "etaSW35Percent": 179.0,
+        "etaSW55Percent": 129.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -7814,6 +8772,16 @@
       "seasonal": {
         "scopLowTempW35": 4.52,
         "scopMediumTempW55": 3.28
+      },
+      "contoTermico": {
+        "pratedKwW35": 7.0,
+        "pratedKwW55": 7.0,
+        "scopW35": 4.52,
+        "scopW55": 3.28,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 128.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -7881,6 +8849,16 @@
       "seasonal": {
         "scopLowTempW35": 4.61,
         "scopMediumTempW55": 3.35
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.0,
+        "pratedKwW55": 8.0,
+        "scopW35": 4.61,
+        "scopW55": 3.35,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 131.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -7949,6 +8927,16 @@
         "scopLowTempW35": 4.82,
         "scopMediumTempW55": 3.44,
         "seer": 5.62
+      },
+      "contoTermico": {
+        "pratedKwW35": 9.0,
+        "pratedKwW55": 9.0,
+        "scopW35": 4.82,
+        "scopW55": 3.44,
+        "etaSW35Percent": 190.0,
+        "etaSW55Percent": 135.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8085,6 +9073,16 @@
         "scopLowTempW35": 4.73,
         "scopMediumTempW55": 3.37,
         "seer": 5.79
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.0,
+        "pratedKwW55": 10.0,
+        "scopW35": 4.73,
+        "scopW55": 3.37,
+        "etaSW35Percent": 186.0,
+        "etaSW55Percent": 132.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8153,6 +9151,16 @@
         "scopLowTempW35": 4.73,
         "scopMediumTempW55": 3.37,
         "seer": 5.79
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.0,
+        "pratedKwW55": 10.0,
+        "scopW35": 4.73,
+        "scopW55": 3.37,
+        "etaSW35Percent": 186.0,
+        "etaSW55Percent": 132.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8221,6 +9229,16 @@
         "scopLowTempW35": 4.7,
         "scopMediumTempW55": 3.42,
         "seer": 5.71
+      },
+      "contoTermico": {
+        "pratedKwW35": 11.0,
+        "pratedKwW55": 11.0,
+        "scopW35": 4.7,
+        "scopW55": 3.42,
+        "etaSW35Percent": 185.0,
+        "etaSW55Percent": 134.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8289,6 +9307,16 @@
         "scopLowTempW35": 4.7,
         "scopMediumTempW55": 3.42,
         "seer": 5.71
+      },
+      "contoTermico": {
+        "pratedKwW35": 11.0,
+        "pratedKwW55": 11.0,
+        "scopW35": 4.7,
+        "scopW55": 3.42,
+        "etaSW35Percent": 185.0,
+        "etaSW55Percent": 134.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8357,6 +9385,16 @@
         "scopLowTempW35": 4.69,
         "scopMediumTempW55": 3.37,
         "seer": 5.59
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.69,
+        "scopW55": 3.37,
+        "etaSW35Percent": 185.0,
+        "etaSW55Percent": 132.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8425,6 +9463,16 @@
         "scopLowTempW35": 4.69,
         "scopMediumTempW55": 3.37,
         "seer": 5.59
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.69,
+        "scopW55": 3.37,
+        "etaSW35Percent": 185.0,
+        "etaSW55Percent": 132.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8491,6 +9539,16 @@
       "seasonal": {
         "scopLowTempW35": 4.54,
         "scopMediumTempW55": 3.29
+      },
+      "contoTermico": {
+        "pratedKwW35": 6.0,
+        "pratedKwW55": 6.0,
+        "scopW35": 4.54,
+        "scopW55": 3.29,
+        "etaSW35Percent": 179.0,
+        "etaSW55Percent": 129.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8557,6 +9615,16 @@
       "seasonal": {
         "scopLowTempW35": 4.52,
         "scopMediumTempW55": 3.28
+      },
+      "contoTermico": {
+        "pratedKwW35": 7.0,
+        "pratedKwW55": 7.0,
+        "scopW35": 4.52,
+        "scopW55": 3.28,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 128.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8623,6 +9691,16 @@
       "seasonal": {
         "scopLowTempW35": 4.61,
         "scopMediumTempW55": 3.35
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.0,
+        "pratedKwW55": 8.0,
+        "scopW35": 4.61,
+        "scopW55": 3.35,
+        "etaSW35Percent": 181.0,
+        "etaSW55Percent": 131.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8689,6 +9767,16 @@
       "seasonal": {
         "scopLowTempW35": 4.72,
         "scopMediumTempW55": 3.27
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.0,
+        "pratedKwW55": 10.0,
+        "scopW35": 4.72,
+        "scopW55": 3.27,
+        "etaSW35Percent": 186.0,
+        "etaSW55Percent": 128.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8755,6 +9843,16 @@
       "seasonal": {
         "scopLowTempW35": 4.72,
         "scopMediumTempW55": 3.27
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.0,
+        "pratedKwW55": 10.0,
+        "scopW35": 4.72,
+        "scopW55": 3.27,
+        "etaSW35Percent": 186.0,
+        "etaSW55Percent": 128.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8821,6 +9919,16 @@
       "seasonal": {
         "scopLowTempW35": 4.68,
         "scopMediumTempW55": 3.26
+      },
+      "contoTermico": {
+        "pratedKwW35": 11.0,
+        "pratedKwW55": 11.0,
+        "scopW35": 4.68,
+        "scopW55": 3.26,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 128.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8887,6 +9995,16 @@
       "seasonal": {
         "scopLowTempW35": 4.68,
         "scopMediumTempW55": 3.26
+      },
+      "contoTermico": {
+        "pratedKwW35": 11.0,
+        "pratedKwW55": 11.0,
+        "scopW35": 4.68,
+        "scopW55": 3.26,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 128.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -8953,6 +10071,16 @@
       "seasonal": {
         "scopLowTempW35": 4.68,
         "scopMediumTempW55": 3.35
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.68,
+        "scopW55": 3.35,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 131.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9019,6 +10147,16 @@
       "seasonal": {
         "scopLowTempW35": 4.68,
         "scopMediumTempW55": 3.35
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.68,
+        "scopW55": 3.35,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 131.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9085,6 +10223,16 @@
       "seasonal": {
         "scopLowTempW35": 4.79,
         "scopMediumTempW55": 3.37
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.3,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.79,
+        "scopW55": 3.37,
+        "etaSW35Percent": 188.0,
+        "etaSW55Percent": 132.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9151,6 +10299,16 @@
       "seasonal": {
         "scopLowTempW35": 4.95,
         "scopMediumTempW55": 3.47
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.3,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.95,
+        "scopW55": 3.47,
+        "etaSW35Percent": 195.0,
+        "etaSW55Percent": 136.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9217,6 +10375,16 @@
       "seasonal": {
         "scopLowTempW35": 4.82,
         "scopMediumTempW55": 3.38
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.3,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.82,
+        "scopW55": 3.38,
+        "etaSW35Percent": 190.0,
+        "etaSW55Percent": 132.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9283,6 +10451,16 @@
       "seasonal": {
         "scopLowTempW35": 4.98,
         "scopMediumTempW55": 3.48
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.3,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.98,
+        "scopW55": 3.48,
+        "etaSW35Percent": 196.0,
+        "etaSW55Percent": 136.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9349,6 +10527,16 @@
       "seasonal": {
         "scopLowTempW35": 4.82,
         "scopMediumTempW55": 3.47
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.3,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.82,
+        "scopW55": 3.47,
+        "etaSW35Percent": 190.0,
+        "etaSW55Percent": 136.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9415,6 +10603,16 @@
       "seasonal": {
         "scopLowTempW35": 4.98,
         "scopMediumTempW55": 3.58
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.3,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.98,
+        "scopW55": 3.58,
+        "etaSW35Percent": 196.0,
+        "etaSW55Percent": 140.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9481,6 +10679,16 @@
       "seasonal": {
         "scopLowTempW35": 4.57,
         "scopMediumTempW55": 3.62
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.5,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.57,
+        "scopW55": 3.62,
+        "etaSW35Percent": 180.0,
+        "etaSW55Percent": 142.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9547,6 +10755,16 @@
       "seasonal": {
         "scopLowTempW35": 4.81,
         "scopMediumTempW55": 3.63
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.5,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.81,
+        "scopW55": 3.63,
+        "etaSW35Percent": 190.0,
+        "etaSW55Percent": 142.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9613,6 +10831,16 @@
       "seasonal": {
         "scopLowTempW35": 4.57,
         "scopMediumTempW55": 3.62
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.5,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.57,
+        "scopW55": 3.62,
+        "etaSW35Percent": 180.0,
+        "etaSW55Percent": 142.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9679,6 +10907,16 @@
       "seasonal": {
         "scopLowTempW35": 4.81,
         "scopMediumTempW55": 3.63
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.5,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.81,
+        "scopW55": 3.63,
+        "etaSW35Percent": 190.0,
+        "etaSW55Percent": 142.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9745,6 +10983,16 @@
       "seasonal": {
         "scopLowTempW35": 4.57,
         "scopMediumTempW55": 3.62
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.5,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.57,
+        "scopW55": 3.62,
+        "etaSW35Percent": 180.0,
+        "etaSW55Percent": 142.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9811,6 +11059,16 @@
       "seasonal": {
         "scopLowTempW35": 4.81,
         "scopMediumTempW55": 3.63
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.5,
+        "pratedKwW55": 12.5,
+        "scopW35": 4.81,
+        "scopW55": 3.63,
+        "etaSW35Percent": 190.0,
+        "etaSW55Percent": 142.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -9873,8 +11131,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 205,
-        "etaMediumTempPercent": 152
+        "scopLowTempW35": 5.2,
+        "scopMediumTempW55": 3.89,
+        "etaLowTempPercent": 204.8,
+        "etaMediumTempPercent": 152.4
+      },
+      "contoTermico": {
+        "pratedKwW35": 5.71,
+        "pratedKwW55": 6.11,
+        "scopW35": 5.2,
+        "scopW55": 3.89,
+        "etaSW35Percent": 204.8,
+        "etaSW55Percent": 152.4,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -9937,8 +11207,20 @@
         }
       ],
       "seasonal": {
+        "scopLowTempW35": 5.12,
+        "scopMediumTempW55": 3.88,
         "etaLowTempPercent": 202,
-        "etaMediumTempPercent": 152
+        "etaMediumTempPercent": 152.2
+      },
+      "contoTermico": {
+        "pratedKwW35": 8,
+        "pratedKwW55": 6.68,
+        "scopW35": 5.12,
+        "scopW55": 3.88,
+        "etaSW35Percent": 202,
+        "etaSW55Percent": 152.2,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10002,8 +11284,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 194,
-        "etaMediumTempPercent": 152
+        "scopLowTempW35": 4.94,
+        "scopMediumTempW55": 3.88,
+        "etaLowTempPercent": 194.5,
+        "etaMediumTempPercent": 152.3
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.89,
+        "pratedKwW55": 7.72,
+        "scopW35": 4.94,
+        "scopW55": 3.88,
+        "etaSW35Percent": 194.5,
+        "etaSW55Percent": 152.3,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10067,8 +11361,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 189,
-        "etaMediumTempPercent": 147
+        "scopLowTempW35": 4.81,
+        "scopMediumTempW55": 3.75,
+        "etaLowTempPercent": 189.3,
+        "etaMediumTempPercent": 147.2
+      },
+      "contoTermico": {
+        "pratedKwW35": 8.91,
+        "pratedKwW55": 7.55,
+        "scopW35": 4.81,
+        "scopW55": 3.75,
+        "etaSW35Percent": 189.3,
+        "etaSW55Percent": 147.2,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10132,8 +11438,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 188,
-        "etaMediumTempPercent": 141
+        "scopLowTempW35": 4.77,
+        "scopMediumTempW55": 3.6,
+        "etaLowTempPercent": 187.6,
+        "etaMediumTempPercent": 140.9
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.07,
+        "pratedKwW55": 12.28,
+        "scopW35": 4.77,
+        "scopW55": 3.6,
+        "etaSW35Percent": 187.6,
+        "etaSW55Percent": 140.9,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10197,8 +11515,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 187,
-        "etaMediumTempPercent": 140
+        "scopLowTempW35": 4.76,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 187.5,
+        "etaMediumTempPercent": 140.3
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.15,
+        "pratedKwW55": 11.9,
+        "scopW35": 4.76,
+        "scopW55": 3.58,
+        "etaSW35Percent": 187.5,
+        "etaSW55Percent": 140.3,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10262,8 +11592,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 186,
-        "etaMediumTempPercent": 140
+        "scopLowTempW35": 4.74,
+        "scopMediumTempW55": 3.57,
+        "etaLowTempPercent": 186.7,
+        "etaMediumTempPercent": 139.7
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.6,
+        "pratedKwW55": 12.67,
+        "scopW35": 4.74,
+        "scopW55": 3.57,
+        "etaSW35Percent": 186.7,
+        "etaSW55Percent": 139.7,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10327,8 +11669,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 187,
-        "etaMediumTempPercent": 140
+        "scopLowTempW35": 4.75,
+        "scopMediumTempW55": 3.58,
+        "etaLowTempPercent": 186.9,
+        "etaMediumTempPercent": 140.1
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.78,
+        "pratedKwW55": 13.19,
+        "scopW35": 4.75,
+        "scopW55": 3.58,
+        "etaSW35Percent": 186.9,
+        "etaSW55Percent": 140.1,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10392,8 +11746,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 188,
-        "etaMediumTempPercent": 137
+        "scopLowTempW35": 4.77,
+        "scopMediumTempW55": 3.51,
+        "etaLowTempPercent": 187.8,
+        "etaMediumTempPercent": 137.3
+      },
+      "contoTermico": {
+        "pratedKwW35": 13.87,
+        "pratedKwW55": 14.13,
+        "scopW35": 4.77,
+        "scopW55": 3.51,
+        "etaSW35Percent": 187.8,
+        "etaSW55Percent": 137.3,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10457,8 +11823,20 @@
         }
       ],
       "seasonal": {
-        "etaLowTempPercent": 186,
-        "etaMediumTempPercent": 134
+        "scopLowTempW35": 4.72,
+        "scopMediumTempW55": 3.43,
+        "etaLowTempPercent": 185.7,
+        "etaMediumTempPercent": 134.1
+      },
+      "contoTermico": {
+        "pratedKwW35": 13.84,
+        "pratedKwW55": 13.65,
+        "scopW35": 4.72,
+        "scopW55": 3.43,
+        "etaSW35Percent": 185.7,
+        "etaSW55Percent": 134.1,
+        "gwp": 0.02,
+        "source": "gree"
       }
     },
     {
@@ -10583,7 +11961,23 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "contoTermico": {
+        "pratedKwW35": 6,
+        "pratedKwW55": 5,
+        "scopW35": 4.54,
+        "scopW55": 3.26,
+        "etaSW35Percent": 178.7,
+        "etaSW55Percent": 127.4,
+        "gwp": 675,
+        "source": "gree"
+      },
+      "seasonal": {
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.26,
+        "etaLowTempPercent": 178.7,
+        "etaMediumTempPercent": 127.4
+      }
     },
     {
       "id": "gree-versati-iii-8-split-monofase",
@@ -10645,7 +12039,23 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "contoTermico": {
+        "pratedKwW35": 7,
+        "pratedKwW55": 7,
+        "scopW35": 4.6,
+        "scopW55": 3.3,
+        "etaSW35Percent": 181,
+        "etaSW55Percent": 129,
+        "gwp": 675,
+        "source": "gree"
+      },
+      "seasonal": {
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.3,
+        "etaLowTempPercent": 181,
+        "etaMediumTempPercent": 129
+      }
     },
     {
       "id": "gree-versati-iii-10-split-monofase",
@@ -10707,7 +12117,23 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "contoTermico": {
+        "pratedKwW35": 9,
+        "pratedKwW55": 8,
+        "scopW35": 4.6,
+        "scopW55": 3.25,
+        "etaSW35Percent": 181,
+        "etaSW55Percent": 127,
+        "gwp": 675,
+        "source": "gree"
+      },
+      "seasonal": {
+        "scopLowTempW35": 4.6,
+        "scopMediumTempW55": 3.25,
+        "etaLowTempPercent": 181,
+        "etaMediumTempPercent": 127
+      }
     },
     {
       "id": "gree-versati-iii-4-all-in-one-monofase",
@@ -10831,7 +12257,23 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "contoTermico": {
+        "pratedKwW35": 6,
+        "pratedKwW55": 5,
+        "scopW35": 4.54,
+        "scopW55": 3.26,
+        "etaSW35Percent": 178.7,
+        "etaSW55Percent": 127.4,
+        "gwp": 675,
+        "source": "gree"
+      },
+      "seasonal": {
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.26,
+        "etaLowTempPercent": 178.7,
+        "etaMediumTempPercent": 127.4
+      }
     },
     {
       "id": "gree-versati-iii-8-all-in-one-monofase",
@@ -10893,7 +12335,23 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "contoTermico": {
+        "pratedKwW35": 7,
+        "pratedKwW55": 7,
+        "scopW35": 4.59,
+        "scopW55": 3.31,
+        "etaSW35Percent": 180.7,
+        "etaSW55Percent": 129.3,
+        "gwp": 675,
+        "source": "gree"
+      },
+      "seasonal": {
+        "scopLowTempW35": 4.59,
+        "scopMediumTempW55": 3.31,
+        "etaLowTempPercent": 180.7,
+        "etaMediumTempPercent": 129.3
+      }
     },
     {
       "id": "gree-versati-iii-10-all-in-one-monofase",
@@ -10955,7 +12413,23 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "contoTermico": {
+        "pratedKwW35": 9,
+        "pratedKwW55": 8,
+        "scopW35": 4.61,
+        "scopW55": 3.25,
+        "etaSW35Percent": 181.2,
+        "etaSW55Percent": 126.9,
+        "gwp": 675,
+        "source": "gree"
+      },
+      "seasonal": {
+        "scopLowTempW35": 4.61,
+        "scopMediumTempW55": 3.25,
+        "etaLowTempPercent": 181.2,
+        "etaMediumTempPercent": 126.9
+      }
     },
     {
       "id": "lg-hm051mrs-ua40",
@@ -11046,6 +12520,15 @@
       "seasonal": {
         "scopLowTempW35": 4.46,
         "scopMediumTempW55": 3.2
+      },
+      "contoTermico": {
+        "pratedKwW35": 6.0,
+        "pratedKwW55": 7.0,
+        "scopW35": 4.46,
+        "scopW55": 3.2,
+        "etaSW35Percent": 175.0,
+        "etaSW55Percent": 125.0,
+        "source": "gse"
       }
     },
     {
@@ -11137,6 +12620,15 @@
       "seasonal": {
         "scopLowTempW35": 4.48,
         "scopMediumTempW55": 3.2
+      },
+      "contoTermico": {
+        "pratedKwW35": 6.0,
+        "pratedKwW55": 7.0,
+        "scopW35": 4.48,
+        "scopW55": 3.2,
+        "etaSW35Percent": 176.0,
+        "etaSW55Percent": 125.0,
+        "source": "gse"
       }
     },
     {
@@ -11228,6 +12720,15 @@
       "seasonal": {
         "scopLowTempW35": 4.55,
         "scopMediumTempW55": 3.2
+      },
+      "contoTermico": {
+        "pratedKwW35": 6.0,
+        "pratedKwW55": 7.0,
+        "scopW35": 4.55,
+        "scopW55": 3.2,
+        "etaSW35Percent": 179.0,
+        "etaSW55Percent": 125.0,
+        "source": "gse"
       }
     },
     {
@@ -11319,6 +12820,15 @@
       "seasonal": {
         "scopLowTempW35": 5.2,
         "scopMediumTempW55": 3.86
+      },
+      "contoTermico": {
+        "pratedKwW35": 6.0,
+        "pratedKwW55": 7.0,
+        "scopW35": 5.2,
+        "scopW55": 3.86,
+        "etaSW35Percent": 205.0,
+        "etaSW55Percent": 151.0,
+        "source": "gse"
       }
     },
     {
@@ -11410,6 +12920,15 @@
       "seasonal": {
         "scopLowTempW35": 5.45,
         "scopMediumTempW55": 3.97
+      },
+      "contoTermico": {
+        "pratedKwW35": 10.0,
+        "pratedKwW55": 10.0,
+        "scopW35": 5.45,
+        "scopW55": 3.97,
+        "etaSW35Percent": 215.0,
+        "etaSW55Percent": 156.0,
+        "source": "gse"
       }
     },
     {
@@ -11501,6 +13020,15 @@
       "seasonal": {
         "scopLowTempW35": 4.67,
         "scopMediumTempW55": 3.47
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.67,
+        "scopW55": 3.47,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -11592,6 +13120,15 @@
       "seasonal": {
         "scopLowTempW35": 4.67,
         "scopMediumTempW55": 3.47
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.67,
+        "scopW55": 3.47,
+        "etaSW35Percent": 184.0,
+        "etaSW55Percent": 136.0,
+        "source": "gse"
       }
     },
     {
@@ -11774,6 +13311,15 @@
       "seasonal": {
         "scopLowTempW35": 4.62,
         "scopMediumTempW55": 3.46
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.62,
+        "scopW55": 3.46,
+        "etaSW35Percent": 182.0,
+        "etaSW55Percent": 135.0,
+        "source": "gse"
       }
     },
     {
@@ -11865,6 +13411,15 @@
       "seasonal": {
         "scopLowTempW35": 4.62,
         "scopMediumTempW55": 3.46
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.62,
+        "scopW55": 3.46,
+        "etaSW35Percent": 182.0,
+        "etaSW55Percent": 135.0,
+        "source": "gse"
       }
     },
     {
@@ -12047,6 +13602,15 @@
       "seasonal": {
         "scopLowTempW35": 4.53,
         "scopMediumTempW55": 3.45
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.53,
+        "scopW55": 3.45,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 135.0,
+        "source": "gse"
       }
     },
     {
@@ -12138,6 +13702,15 @@
       "seasonal": {
         "scopLowTempW35": 4.53,
         "scopMediumTempW55": 3.45
+      },
+      "contoTermico": {
+        "pratedKwW35": 12.0,
+        "pratedKwW55": 12.0,
+        "scopW35": 4.53,
+        "scopW55": 3.45,
+        "etaSW35Percent": 178.0,
+        "etaSW55Percent": 135.0,
+        "source": "gse"
       }
     },
     {

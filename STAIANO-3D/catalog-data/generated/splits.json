@@ -3217,6 +3217,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 47
+      },
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "source": "gse"
       }
     },
     {
@@ -3235,6 +3241,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 47
+      },
+      "contoTermico": {
+        "pratedKw": 2.45,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "source": "gse"
       }
     },
     {
@@ -3253,6 +3265,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 47
+      },
+      "contoTermico": {
+        "pratedKw": 2.5,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "source": "gse"
       }
     },
     {
@@ -3271,6 +3289,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 47
+      },
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
       }
     },
     {
@@ -3289,6 +3313,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 47
+      },
+      "contoTermico": {
+        "pratedKw": 4.0,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
       }
     },
     {
@@ -3361,6 +3391,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 49
+      },
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
       }
     },
     {
@@ -3523,6 +3559,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 54
+      },
+      "contoTermico": {
+        "pratedKw": 2.2,
+        "scop": 4.65,
+        "etaSPercent": 183.0,
+        "source": "gse"
       }
     },
     {
@@ -3541,6 +3583,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 54
+      },
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 4.61,
+        "etaSPercent": 181.4,
+        "source": "gse"
       }
     },
     {
@@ -3559,6 +3607,12 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 54
+      },
+      "contoTermico": {
+        "pratedKw": 2.8,
+        "scop": 4.64,
+        "etaSPercent": 182.6,
+        "source": "gse"
       }
     },
     {
@@ -3757,6 +3811,13 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "b64d191043def7bd9c7aa0334bacb46cbfe1647d922ab1a35f703254428c6a38",
         "page": 5
+      },
+      "contoTermico": {
+        "pratedKw": 3.2,
+        "scop": 4.64,
+        "etaSPercent": 182.6,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -3793,6 +3854,13 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "b64d191043def7bd9c7aa0334bacb46cbfe1647d922ab1a35f703254428c6a38",
         "page": 5
+      },
+      "contoTermico": {
+        "pratedKw": 4.8,
+        "scop": 4.0,
+        "etaSPercent": 157.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -3847,6 +3915,13 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "b64d191043def7bd9c7aa0334bacb46cbfe1647d922ab1a35f703254428c6a38",
         "page": 5
+      },
+      "contoTermico": {
+        "pratedKw": 5.3,
+        "scop": 4.14,
+        "etaSPercent": 162.6,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -3865,6 +3940,13 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "b64d191043def7bd9c7aa0334bacb46cbfe1647d922ab1a35f703254428c6a38",
         "page": 5
+      },
+      "contoTermico": {
+        "pratedKw": 5.8,
+        "scop": 4.2,
+        "etaSPercent": 165.0,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -3883,6 +3965,13 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "b64d191043def7bd9c7aa0334bacb46cbfe1647d922ab1a35f703254428c6a38",
         "page": 5
+      },
+      "contoTermico": {
+        "pratedKw": 6.46,
+        "scop": 4.02,
+        "etaSPercent": 157.8,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -3901,6 +3990,13 @@
         "importedAt": "2026-10-23T07:38:31.669730+00:00",
         "sha256": "b64d191043def7bd9c7aa0334bacb46cbfe1647d922ab1a35f703254428c6a38",
         "page": 5
+      },
+      "contoTermico": {
+        "pratedKw": 6.46,
+        "scop": 4.64,
+        "etaSPercent": 182.6,
+        "gwp": 675,
+        "source": "daikin"
       }
     },
     {
@@ -4233,7 +4329,13 @@
       "inputCoolingW": 850,
       "inputHeatingW": 910,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 2.7,
+        "scop": 4.0,
+        "etaSPercent": 157.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4259,7 +4361,13 @@
       "inputCoolingW": 980,
       "inputHeatingW": 880,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 3.5,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4285,7 +4393,13 @@
       "inputCoolingW": 1400,
       "inputHeatingW": 1560,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 3.5,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4311,7 +4425,13 @@
       "inputCoolingW": 1320,
       "inputHeatingW": 1400,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 5.2,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4337,7 +4457,13 @@
       "inputCoolingW": 1840,
       "inputHeatingW": 1910,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 6.8,
+        "scop": 4.1,
+        "etaSPercent": 161.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4363,7 +4489,13 @@
       "inputCoolingW": 1850,
       "inputHeatingW": 1870,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 7.0,
+        "scop": 4.1,
+        "etaSPercent": 161.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4389,7 +4521,13 @@
       "inputCoolingW": 2800,
       "inputHeatingW": 2280,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 7.4,
+        "scop": 4.7,
+        "etaSPercent": 185.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Mitsubishi Electric",
@@ -4415,7 +4553,13 @@
       "inputCoolingW": 3600,
       "inputHeatingW": 3310,
       "energyConfidence": "series",
-      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel."
+      "energyConditions": "Valori di serie outdoor MXZ (EN14511/EN14825 della sola unità esterna): nessun valore per-combo pubblicato; a valle join combo→outdoorModel.",
+      "contoTermico": {
+        "pratedKw": 8.1,
+        "scop": 4.0,
+        "etaSPercent": 157.0,
+        "source": "gse"
+      }
     },
     {
       "manufacturer": "Gree",
@@ -5245,7 +5389,14 @@
       "inputCoolingW": 370,
       "inputHeatingW": 500,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.3,
+        "scop": 5.2,
+        "etaSPercent": 205.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-mono-25",
@@ -5289,7 +5440,14 @@
       "inputCoolingW": 480,
       "inputHeatingW": 560,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 5.2,
+        "etaSPercent": 205.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-mono-35",
@@ -5333,7 +5491,14 @@
       "inputCoolingW": 760,
       "inputHeatingW": 880,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.5,
+        "scop": 5.2,
+        "etaSPercent": 205.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-mono-42",
@@ -5377,7 +5542,14 @@
       "inputCoolingW": 1000,
       "inputHeatingW": 1290,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.0,
+        "scop": 5.0,
+        "etaSPercent": 197.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-mono-50",
@@ -5421,7 +5593,14 @@
       "inputCoolingW": 1360,
       "inputHeatingW": 1400,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.5,
+        "scop": 4.8,
+        "etaSPercent": 189.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-mono-60",
@@ -5465,7 +5644,14 @@
       "inputCoolingW": 1770,
       "inputHeatingW": 1940,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.8,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-mono-71",
@@ -5509,7 +5695,14 @@
       "inputCoolingW": 2340,
       "inputHeatingW": 2570,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 6.2,
+        "scop": 4.1,
+        "etaSPercent": 161.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-multi-2mxm40a9-15-15",
@@ -58216,7 +58409,13 @@
       "inputCoolingW": 460,
       "inputHeatingW": 600,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.3,
+        "scop": 4.2,
+        "etaSPercent": 165.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-mono-ay25-vgkp",
@@ -58260,7 +58459,13 @@
       "inputCoolingW": 600,
       "inputHeatingW": 780,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 4.8,
+        "etaSPercent": 189.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-mono-ay35-vgkp",
@@ -58304,7 +58509,13 @@
       "inputCoolingW": 990,
       "inputHeatingW": 1030,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.9,
+        "scop": 4.7,
+        "etaSPercent": 185.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-mono-ay42-vgkp",
@@ -58348,7 +58559,13 @@
       "inputCoolingW": 1300,
       "inputHeatingW": 1390,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.7,
+        "etaSPercent": 185.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-mono-ay50-vgkp",
@@ -58392,7 +58609,13 @@
       "inputCoolingW": 1540,
       "inputHeatingW": 1470,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.2,
+        "scop": 4.7,
+        "etaSPercent": 185.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-mono-ay20-vgk",
@@ -140286,7 +140509,14 @@
       "inputCoolingW": 735,
       "inputHeatingW": 695,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.6,
+        "scop": 4.2,
+        "etaSPercent": 165,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-pular-mono-12",
@@ -140330,7 +140560,14 @@
       "inputCoolingW": 933,
       "inputHeatingW": 872,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.8,
+        "scop": 4.1,
+        "etaSPercent": 161,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-pular-mono-18",
@@ -140374,7 +140611,14 @@
       "inputCoolingW": 1355,
       "inputHeatingW": 1340,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.7,
+        "scop": 4,
+        "etaSPercent": 157,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-pular-mono-24",
@@ -140418,7 +140662,14 @@
       "inputCoolingW": 1786,
       "inputHeatingW": 1645,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.7,
+        "scop": 4,
+        "etaSPercent": 157,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-free-match-14-9-9",
@@ -147271,7 +147522,14 @@
       "inputCoolingW": 430,
       "inputHeatingW": 500,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxa25cw-mono",
@@ -147315,7 +147573,14 @@
       "inputCoolingW": 560,
       "inputHeatingW": 560,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.45,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxa35cw-mono",
@@ -147359,7 +147624,14 @@
       "inputCoolingW": 780,
       "inputHeatingW": 990,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.5,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxa42cw-mono",
@@ -147403,7 +147675,14 @@
       "inputCoolingW": 1050,
       "inputHeatingW": 1310,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxa50cw-mono",
@@ -147447,7 +147726,14 @@
       "inputCoolingW": 1360,
       "inputHeatingW": 1450,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.0,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxj20aw-mono",
@@ -147491,7 +147777,14 @@
       "inputCoolingW": 430,
       "inputHeatingW": 500,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxj25aw-mono",
@@ -147535,7 +147828,14 @@
       "inputCoolingW": 560,
       "inputHeatingW": 560,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.45,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxj35aw-mono",
@@ -147579,7 +147879,14 @@
       "inputCoolingW": 780,
       "inputHeatingW": 990,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.5,
+        "scop": 5.15,
+        "etaSPercent": 203.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxj42aw-mono",
@@ -147623,7 +147930,14 @@
       "inputCoolingW": 1050,
       "inputHeatingW": 1310,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxj50aw-mono",
@@ -147667,7 +147981,14 @@
       "inputCoolingW": 1360,
       "inputHeatingW": 1450,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.0,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxp20n9-mono",
@@ -147711,7 +148032,14 @@
       "inputCoolingW": 530,
       "inputHeatingW": 520,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.2,
+        "scop": 4.65,
+        "etaSPercent": 183.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxp25n9-mono",
@@ -147755,7 +148083,14 @@
       "inputCoolingW": 660,
       "inputHeatingW": 690,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 4.61,
+        "etaSPercent": 181.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxp35n9-mono",
@@ -147799,7 +148134,14 @@
       "inputCoolingW": 1070,
       "inputHeatingW": 1000,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.8,
+        "scop": 4.64,
+        "etaSPercent": 182.6,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxp50n9-mono",
@@ -147843,7 +148185,14 @@
       "inputCoolingW": 1390,
       "inputHeatingW": 1580,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.6,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxp60n-mono",
@@ -147887,7 +148236,14 @@
       "inputCoolingW": 1820,
       "inputHeatingW": 1930,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.8,
+        "scop": 4.1,
+        "etaSPercent": 161.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxp71n-mono",
@@ -147931,7 +148287,14 @@
       "inputCoolingW": 2690,
       "inputHeatingW": 2570,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 6.2,
+        "scop": 4.01,
+        "etaSPercent": 157.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf20e-mono",
@@ -147975,7 +148338,14 @@
       "inputCoolingW": 590,
       "inputHeatingW": 640,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.2,
+        "scop": 4.2,
+        "etaSPercent": 165.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf25e-mono",
@@ -148019,7 +148389,14 @@
       "inputCoolingW": 770,
       "inputHeatingW": 750,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 4.2,
+        "etaSPercent": 165.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf35e-mono",
@@ -148063,7 +148440,14 @@
       "inputCoolingW": 1000,
       "inputHeatingW": 940,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.6,
+        "scop": 4.2,
+        "etaSPercent": 165.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf42e-mono",
@@ -148107,7 +148491,14 @@
       "inputCoolingW": 1270,
       "inputHeatingW": 1240,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.3,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf50d-mono",
@@ -148151,7 +148542,14 @@
       "inputCoolingW": 1500,
       "inputHeatingW": 1620,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.6,
+        "scop": 4.06,
+        "etaSPercent": 159.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf60d-mono",
@@ -148195,7 +148593,14 @@
       "inputCoolingW": 1850,
       "inputHeatingW": 1630,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.8,
+        "scop": 4.06,
+        "etaSPercent": 159.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-ftxf71d-mono",
@@ -148239,7 +148644,14 @@
       "inputCoolingW": 2770,
       "inputHeatingW": 2210,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 6.2,
+        "scop": 3.81,
+        "etaSPercent": 149.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "gree-gwh09aucxb-k6dna1a-i-mono",
@@ -148283,7 +148695,14 @@
       "inputCoolingW": 670,
       "inputHeatingW": 680,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.7,
+        "scop": 4.6,
+        "etaSPercent": 181,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh12aucxb-k6dna1a-i-mono",
@@ -148327,7 +148746,14 @@
       "inputCoolingW": 989,
       "inputHeatingW": 977,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.2,
+        "scop": 4.1,
+        "etaSPercent": 161,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh18audxd-k6dna1a-i-mono",
@@ -148371,7 +148797,14 @@
       "inputCoolingW": 1582,
       "inputHeatingW": 1393,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.2,
+        "scop": 4.2,
+        "etaSPercent": 165,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh24audxf-k6dna1a-i-mono",
@@ -148415,7 +148848,14 @@
       "inputCoolingW": 2030,
       "inputHeatingW": 1870,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 5.6,
+        "scop": 4.3,
+        "etaSPercent": 169,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh09avcxb-k6dna1b-i-mono",
@@ -148459,7 +148899,14 @@
       "inputCoolingW": 600,
       "inputHeatingW": 680,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.7,
+        "scop": 4.6,
+        "etaSPercent": 181,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh12avcxd-k6dna1a-i-mono",
@@ -148503,7 +148950,14 @@
       "inputCoolingW": 875,
       "inputHeatingW": 952,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3,
+        "scop": 4.6,
+        "etaSPercent": 181,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh18avdxe-k6dna1a-i-mono",
@@ -148547,7 +149001,14 @@
       "inputCoolingW": 1472,
       "inputHeatingW": 1365,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.1,
+        "scop": 4.6,
+        "etaSPercent": 181,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "gree-gwh24avexf-k6dna1a-i-mono",
@@ -148591,7 +149052,14 @@
       "inputCoolingW": 1870,
       "inputHeatingW": 1900,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 5.6,
+        "scop": 4.6,
+        "etaSPercent": 181,
+        "gwp": 675,
+        "source": "gree"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-hr25vf-mono",
@@ -148635,7 +149103,13 @@
       "inputCoolingW": 800,
       "inputHeatingW": 850,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 1.9,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-hr35vf-mono",
@@ -148679,7 +149153,13 @@
       "inputCoolingW": 1210,
       "inputHeatingW": 980,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-hr50vf-mono",
@@ -148723,7 +149203,13 @@
       "inputCoolingW": 2050,
       "inputHeatingW": 1550,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-hr60vf-mono",
@@ -148767,7 +149253,13 @@
       "inputCoolingW": 1810,
       "inputHeatingW": 1810,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.6,
+        "scop": 4.5,
+        "etaSPercent": 177.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-hr71vf-mono",
@@ -148811,7 +149303,13 @@
       "inputCoolingW": 2330,
       "inputHeatingW": 2440,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 5.4,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ef25vgkw-mono",
@@ -148855,7 +149353,13 @@
       "inputCoolingW": 540,
       "inputHeatingW": 700,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.5,
+        "scop": 4.7,
+        "etaSPercent": 185.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ef35vgkw-mono",
@@ -148899,7 +149403,13 @@
       "inputCoolingW": 910,
       "inputHeatingW": 950,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 2.9,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ef50vgkw-mono",
@@ -148943,7 +149453,13 @@
       "inputCoolingW": 1540,
       "inputHeatingW": 1560,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.2,
+        "scop": 4.5,
+        "etaSPercent": 177.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ln25vg2w-mono",
@@ -148987,7 +149503,13 @@
       "inputCoolingW": 485,
       "inputHeatingW": 580,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.0,
+        "scop": 5.2,
+        "etaSPercent": 205.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ln35vg2w-mono",
@@ -149031,7 +149553,13 @@
       "inputCoolingW": 820,
       "inputHeatingW": 800,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 3.6,
+        "scop": 5.1,
+        "etaSPercent": 201.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ln50vg2w-mono",
@@ -149075,7 +149603,13 @@
       "inputCoolingW": 1380,
       "inputHeatingW": 1480,
       "energyConfidence": "exact",
-      "energyConditions": null
+      "energyConditions": null,
+      "contoTermico": {
+        "pratedKw": 4.5,
+        "scop": 4.6,
+        "etaSPercent": 181.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-electric-msz-ln60vg2w-mono",

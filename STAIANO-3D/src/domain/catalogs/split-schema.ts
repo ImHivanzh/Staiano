@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { sourceMetadataSchema } from "./radiator-schema";
+import { airAirContoTermicoSchema } from "./conto-termico-schema";
 const manufacturer = z.enum(["Daikin", "Mitsubishi Electric", "Gree", "LG"]);
 const capacity = z.number().finite().positive();
-// shortcut: campi energetici FASE I1 aggiunti a mano in splits.json (da catalog-data/energy-recovery); scripts/catalog-import/split*.py rigenerano il file e li perderebbero, riapplicarli a ogni rigenerazione finché l'import non li produce.
+// shortcut: campi energetici FASE I1 + blocco contoTermico (dati dichiarati CT 3.0) aggiunti a mano in splits.json (da catalog-data/energy-recovery); scripts/catalog-import/split*.py rigenerano il file e li perderebbero, riapplicarli a ogni rigenerazione finché l'import non li produce.
 const energyFields = {
   eer: capacity.nullable().default(null),
   cop: capacity.nullable().default(null),
@@ -15,6 +16,7 @@ const energyFields = {
     .nullable()
     .default(null),
   energyConditions: z.string().nullable().default(null),
+  contoTermico: airAirContoTermicoSchema.nullable().optional(),
 };
 export const splitOutdoorSchema = z.object({
   manufacturer,

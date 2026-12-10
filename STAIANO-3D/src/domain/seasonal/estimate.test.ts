@@ -106,11 +106,12 @@ it("fallback COP/EER non validi (0, NaN) non dividono mai: si usa il default di 
   expect(Number.isFinite(split.electricTotalKwh)).toBe(true);
 });
 
-it("pompa di calore: COP/EER reali dal punto operativo selezionato", () => {
+it("pompa di calore: SCOP stagionale W55 da seasonal (non COP puntuale), EER dal punto", () => {
   const project = fixture();
   const [, r2] = project.rooms;
   const productId = "chaffoteaux-arianext-lite-35-m-r32";
-  // Punto 1 (45 °C): COP 3,74 ed EER 3,4 pubblicati (hydronic.test.ts).
+  // Punto 1 (45 °C): COP 3,74 al punto, ma seasonal ora ha lo SCOP W55 da GSE
+  // (3,43): l'elettrico di riscaldamento usa lo SCOP stagionale, non il COP.
   project.installations = [
     {
       id: "inst-pdc",
@@ -144,17 +145,71 @@ it("pompa di calore: COP/EER reali dal punto operativo selezionato", () => {
   ];
   const estimate = estimateSeasonal(project, assumptions);
   const pdc = estimate.installations[0];
-  expect(pdc.cop).toBe(3.74);
+  const product = heatPumpCatalog.products.find((p) => p.id === productId)!;
+  expect(product.seasonal?.scopMediumTempW55).toBe(3.43);
+  expect(pdc.cop).toBe(product.seasonal?.scopMediumTempW55);
   expect(pdc.eer).toBe(3.4);
   expect(pdc.electricHeatingKwh).toBeCloseTo(
-    pdc.thermalHeatingKwh / 3.74,
+    pdc.thermalHeatingKwh / 3.43,
   );
+  expect(pdc.efficiencySource).toContain("SCOP stagionale (W55)");
   expect(pdc.electricCoolingKwh).toBeCloseTo(pdc.thermalCoolingKwh / 3.4);
   expect(pdc.costEuro).toBeCloseTo(
     pdc.electricTotalKwh! * assumptions.energyPriceEuroPerKwh,
   );
   expect(estimate.totals.electricComplete).toBe(true);
   expect(estimate.notes.join(" ")).toContain("approssimato");
+});
+
+it("pompa di calore Chaffoteaux W35: elettrico da SCOP seasonal dichiarato, efficiencySource lo dichiara", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const productId = "chaffoteaux-arianext-lite-35-m-r32";
+  const product = heatPumpCatalog.products.find((p) => p.id === productId)!;
+  // seasonal popolato da GSE in integrazione CT: SCOP W35 4,89 (punto 0 a 35 °C
+  // ha COP puntuale 5,1: vince lo SCOP seasonal, non il COP né il fallback).
+  expect(product.seasonal?.scopLowTempW35).toBe(4.89);
+  expect(product.operatingPoints[0].cop).toBe(5.1);
+  project.installations = [
+    {
+      id: "inst-pdc-w35",
+      name: "Fan-coil con PdC",
+      type: "fanCoil",
+      roomIds: [r2.id],
+    },
+  ];
+  project.hydronicSystems = [
+    {
+      id: "hydro-w35",
+      installationId: "inst-pdc-w35",
+      name: "PdC",
+      productId,
+      catalogVersion: heatPumpCatalog.version,
+      roomIds: [r2.id],
+      fanCoilIds: [],
+      operatingPointIndex: 0,
+      outdoorUnit: {
+        id: "hp-out-w35",
+        floorId: project.floors[0].id,
+        position: { x: 0, y: 0 },
+        rotation: 0,
+        widthMm: product.widthMm,
+        heightMm: product.heightMm,
+        depthMm: product.depthMm,
+        elevationM: 0,
+        locked: false,
+      },
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const pdc = estimate.installations[0];
+  expect(pdc.cop).toBe(product.seasonal?.scopLowTempW35);
+  expect(pdc.electricHeatingKwh).toBeCloseTo(
+    pdc.thermalHeatingKwh / product.seasonal!.scopLowTempW35!,
+  );
+  expect(pdc.efficiencySource).toContain("SCOP stagionale (W35)");
+  expect(pdc.efficiencySource).not.toContain("COP al punto operativo");
+  expect(estimate.totals.electricComplete).toBe(true);
 });
 
 function splitSystem(
@@ -342,11 +397,13 @@ it("pompa di calore Daikin: SCOP stagionale di prodotto preferito al COP puntual
   expect(pdc.efficiencySource).toContain("W35");
 });
 
-it("m1: prodotto solo-ηs (Chaffoteaux) — SCOP derivato da ηs prima del COP puntuale", () => {
+it("m1: prodotto solo-ηs (Chaffoteaux Pigma Hybrid) — SCOP derivato da ηs prima del COP puntuale", () => {
   const project = fixture();
   const [, r2] = project.rooms;
+  // Arianext lite-35 ha ora seasonal completo da GSE (caso W35 sopra); il
+  // Pigma Hybrid resta solo-ηs in catalogo e copre ancora la derivazione m1.
   const product = heatPumpCatalog.products.find(
-    (p) => p.id === "chaffoteaux-arianext-lite-35-m-r32",
+    (p) => p.id === "chaffoteaux-pigma-advance-hybrid-flex-in-25-35-r32",
   )!;
   expect(product.seasonal?.scopLowTempW35 ?? null).toBeNull();
   const eta = product.seasonal?.etaLowTempPercent!;

@@ -9,12 +9,17 @@ import type { HvacProduct } from "./hvac-schema";
 import { vrvCatalog } from "./vrv";
 import type { VrvOutdoor } from "./vrv-schema";
 import { fanCoilCatalog, type FanCoilProduct } from "./fan-coils";
+import type {
+  AirAirContoTermico,
+  HeatPumpContoTermico,
+} from "./conto-termico-schema";
 
 /**
  * Fallback energetico-only per snapshot storici (F1): quando un campo
  * energetico (SCOP/SEER/COP/EER/inputW/input di raffreddamento-riscaldamento,
- * seasonal PdC) è assente/nullo sull'entità alla `catalogVersion` salvata nel
- * progetto, si legge lo STESSO id (o modello outdoor) nel catalogo corrente.
+ * seasonal PdC, blocco contoTermico dichiarato) è assente/nullo sull'entità
+ * alla `catalogVersion` salvata nel progetto, si legge lo STESSO id (o modello
+ * outdoor) nel catalogo corrente — blocco contoTermico incluso (stessa chiave).
  * Geometria, capacità, punti operativi e Prated NON passano mai da qui:
  * restano rigorosamente quelli AtVersion.
  */
@@ -48,6 +53,18 @@ function pickText(
   };
 }
 
+function pickContoTermico<T>(
+  hist: T | null | undefined,
+  curr: T | null | undefined,
+  isCurrent: boolean,
+): { value: T | null; fromCurrent: boolean } {
+  if (hist != null) return { value: hist, fromCurrent: false };
+  return {
+    value: curr ?? null,
+    fromCurrent: curr != null && !isCurrent,
+  };
+}
+
 export interface ResolvedEnergyEntry {
   scop: number | null;
   seer: number | null;
@@ -57,6 +74,9 @@ export interface ResolvedEnergyEntry {
   inputHeatingW: number | null;
   energyConfidence: string | null;
   energyConditions: string | null;
+  /** Blocco contoTermico dichiarato (stessa chiave id/modello; AtVersion, ripiego corrente). */
+  contoTermico: AirAirContoTermico | null;
+  contoTermicoFromCurrent: boolean;
   /** Per campo: true se il valore viene dal catalogo corrente (snapshot storico). */
   fromCurrent: Record<string, boolean>;
   usedCurrent: boolean;
@@ -71,6 +91,7 @@ interface EnergySource {
   inputHeatingW?: number | null;
   energyConfidence?: string | null;
   energyConditions?: string | null;
+  contoTermico?: AirAirContoTermico | null;
 }
 
 function resolveEntry(
@@ -102,6 +123,11 @@ function resolveEntry(
     curr?.energyConditions,
     isCurrent,
   );
+  const contoTermico = pickContoTermico(
+    hist?.contoTermico,
+    curr?.contoTermico,
+    isCurrent,
+  );
   const fromCurrent: Record<string, boolean> = {
     scop: scop.fromCurrent,
     seer: seer.fromCurrent,
@@ -111,6 +137,7 @@ function resolveEntry(
     inputHeatingW: inputHeatingW.fromCurrent,
     energyConfidence: confidence.fromCurrent,
     energyConditions: conditions.fromCurrent,
+    contoTermico: contoTermico.fromCurrent,
   };
   return {
     scop: scop.value,
@@ -121,6 +148,8 @@ function resolveEntry(
     inputHeatingW: inputHeatingW.value,
     energyConfidence: confidence.value,
     energyConditions: conditions.value,
+    contoTermico: contoTermico.value,
+    contoTermicoFromCurrent: contoTermico.fromCurrent,
     fromCurrent,
     usedCurrent: Object.values(fromCurrent).some(Boolean),
   };
@@ -178,6 +207,9 @@ export interface ResolvedHeatPumpSeasonal {
   seer: number | null;
   etaLowTempPercent: number | null;
   etaMediumTempPercent: number | null;
+  /** Blocco contoTermico dichiarato (stessa chiave id; AtVersion, ripiego corrente). */
+  contoTermico: HeatPumpContoTermico | null;
+  contoTermicoFromCurrent: boolean;
   fromCurrent: Record<string, boolean>;
   usedCurrent: boolean;
 }
@@ -218,12 +250,18 @@ export function heatPumpSeasonalEnergy(
     c?.etaMediumTempPercent,
     isCurrent,
   );
+  const contoTermico = pickContoTermico(
+    hist?.contoTermico,
+    curr?.contoTermico,
+    isCurrent,
+  );
   const fromCurrent: Record<string, boolean> = {
     scopLowTempW35: scopLowTempW35.fromCurrent,
     scopMediumTempW55: scopMediumTempW55.fromCurrent,
     seer: seer.fromCurrent,
     etaLowTempPercent: etaLowTempPercent.fromCurrent,
     etaMediumTempPercent: etaMediumTempPercent.fromCurrent,
+    contoTermico: contoTermico.fromCurrent,
   };
   return {
     scopLowTempW35: scopLowTempW35.value,
@@ -231,6 +269,8 @@ export function heatPumpSeasonalEnergy(
     seer: seer.value,
     etaLowTempPercent: etaLowTempPercent.value,
     etaMediumTempPercent: etaMediumTempPercent.value,
+    contoTermico: contoTermico.value,
+    contoTermicoFromCurrent: contoTermico.fromCurrent,
     fromCurrent,
     usedCurrent: Object.values(fromCurrent).some(Boolean),
   };

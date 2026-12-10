@@ -215,6 +215,9 @@ export function ContoTermicoCard({ project }: { project: Project }) {
                     {generator.scopUsed === null
                       ? "—"
                       : formatNumber(generator.scopUsed)}
+                    {generator.preciseCtData && (
+                      <span className="nota"> (dati dichiarati)</span>
+                    )}
                     {generator.derivedScop && (
                       <span className="nota"> (SCOP derivato da ηs)</span>
                     )}

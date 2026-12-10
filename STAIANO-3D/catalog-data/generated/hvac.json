@@ -83,7 +83,13 @@
       "seer": 6.3,
       "scop": 4.1,
       "inputCoolingW": 837,
-      "inputHeatingW": 911
+      "inputHeatingW": 911,
+      "contoTermico": {
+        "pratedKw": 2.4,
+        "scop": 4.1,
+        "etaSPercent": 161.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-pead-m50ja2-puz-zm50vka2",
@@ -167,7 +173,13 @@
       "seer": 6.4,
       "scop": 4.4,
       "inputCoolingW": 1190,
-      "inputHeatingW": 1363
+      "inputHeatingW": 1363,
+      "contoTermico": {
+        "pratedKw": 3.8,
+        "scop": 4.4,
+        "etaSPercent": 173.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-pead-m60ja2-puz-zm60vha2",
@@ -251,7 +263,13 @@
       "seer": 6.2,
       "scop": 4.2,
       "inputCoolingW": 1487,
-      "inputHeatingW": 1590
+      "inputHeatingW": 1590,
+      "contoTermico": {
+        "pratedKw": 4.4,
+        "scop": 4.2,
+        "etaSPercent": 165.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-pead-m71ja2-puz-zm71vha2",
@@ -335,7 +353,13 @@
       "seer": 6.3,
       "scop": 4.3,
       "inputCoolingW": 1775,
-      "inputHeatingW": 1904
+      "inputHeatingW": 1904,
+      "contoTermico": {
+        "pratedKw": 4.9,
+        "scop": 4.3,
+        "etaSPercent": 169.0,
+        "source": "gse"
+      }
     },
     {
       "id": "mitsubishi-pead-m100ja2-puz-zm100vka2",
@@ -662,7 +686,14 @@
       "seer": 6.23,
       "scop": 4.07,
       "inputCoolingW": 850,
-      "inputHeatingW": 1000
+      "inputHeatingW": 1000,
+      "contoTermico": {
+        "pratedKw": 2.9,
+        "scop": 4.17,
+        "etaSPercent": 163.8,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-fba50a9-rxm50a-9-",
@@ -737,7 +768,14 @@
       "seer": 6.27,
       "scop": 4.06,
       "inputCoolingW": 1410,
-      "inputHeatingW": 1440
+      "inputHeatingW": 1440,
+      "contoTermico": {
+        "pratedKw": 4.4,
+        "scop": 4.06,
+        "etaSPercent": 159.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-fba60a9-rxm60a",
@@ -812,7 +850,14 @@
       "seer": 5.91,
       "scop": 4.01,
       "inputCoolingW": 1640,
-      "inputHeatingW": 1890
+      "inputHeatingW": 1890,
+      "contoTermico": {
+        "pratedKw": 4.6,
+        "scop": 4.01,
+        "etaSPercent": 157.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-fba71a9-rzasg71mv1",
@@ -887,7 +932,14 @@
       "seer": 6.19,
       "scop": 4.01,
       "inputCoolingW": null,
-      "inputHeatingW": null
+      "inputHeatingW": null,
+      "contoTermico": {
+        "pratedKw": 4.5,
+        "scop": 4.01,
+        "etaSPercent": 157.4,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-fba100a-rzasg100mv-1-",
@@ -962,7 +1014,14 @@
       "seer": 5.83,
       "scop": 3.85,
       "inputCoolingW": null,
-      "inputHeatingW": null
+      "inputHeatingW": null,
+      "contoTermico": {
+        "pratedKw": 6.0,
+        "scop": 3.85,
+        "etaSPercent": 151.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "daikin-fba125a-rzasg125mv-1-",
@@ -1037,7 +1096,13 @@
       "seer": 5.49,
       "scop": 3.63,
       "inputCoolingW": null,
-      "inputHeatingW": null
+      "inputHeatingW": null,
+      "contoTermico": {
+        "pratedKw": 6.0,
+        "scop": 3.63,
+        "etaSPercent": 142.0,
+        "source": "gse"
+      }
     },
     {
       "id": "daikin-fba140a-rzasg140mv-1-",
@@ -1112,7 +1177,14 @@
       "seer": 5.81,
       "scop": 3.85,
       "inputCoolingW": null,
-      "inputHeatingW": null
+      "inputHeatingW": null,
+      "contoTermico": {
+        "pratedKw": 7.8,
+        "scop": 3.85,
+        "etaSPercent": 151.0,
+        "gwp": 675,
+        "source": "daikin"
+      }
     },
     {
       "id": "gree-gud35ps1-a-s-gud35w1-nha-s",

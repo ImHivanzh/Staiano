@@ -43,6 +43,18 @@
 - Limiti dichiarati: Prated preso dal punto operativo e non dalla Scheda ErP; ηs derivata da SCOP con ΣF=3 quando assente; la stima non entra in distinta/dossier; richiede sostituzione di un generatore esistente e non-cumulo sulle stesse spese.
 - Esempio (oracolo di test): PdC aria-acqua 10 kW in zona E, BT → 2.402,10 €/anno, 4.804,20 € totali.
 
+### Dati Conto Termico dichiarati (produttori e GSE) e verifica importi
+
+- Fonti integrate: autocertificazioni Gree CT3.0 (PdC elettriche), dichiarazione Daikin IIIA (13/10/2026) da daikincontotermico.it, catalogo GSE III.A apparecchi prequalificati (13.613 righe elaborate, 704 match col nostro catalogo). I dati sono ora nei cataloghi come blocco opzionale `contoTermico` (Prated ErP — per le idroniche separati W35/W55 —, SCOP, ηs, GWP, fonte).
+- Copertura: heat-pumps 137/157 con blocco (Gree 16, Daikin 31, GSE 90; senza: 20 tra cui Pigma Hybrid e grandi esterne Chaffoteaux), VRV 18/18 (Daikin), canalizzate hvac 11/21, split combo 58/2472 con blocco proprio (le multi MXZ/Gree hanno i valori a livello outdoor di serie, con join in stima).
+- Provenienza pagina-per-pagina dei dati: `catalog-data\energy-recovery\conto-termico-{gree,daikin,gse-match}.json`.
+- Calcolo CT: i dati dichiarati hanno precedenza (Prated/SCOP/ηs dichiarati > valori recuperati/derivati; derivazione ηs↔SCOP con ΣF=3 solo se manca uno dei due). Correzione ηs Chaffoteaux: la riga GSE «aria/acqua» è W55/MT, quella «a bassa temperatura» è W35/BT; LG assegnate per valore.
+- Convenzioni dichiarate: per le multi MXZ il Prated resta la capacità nominale della combinazione (il Prated outdoor di serie non viene applicato alla combo); i canalizzati dichiarati (es. FBA) possono cambiare categoria split/VRF per effetto del Prated dichiarato; la categoria `fixed-double-duct` resta esclusa in v1.
+- Fallback energetico-only al catalogo corrente per i progetti salvati con snapshot storici (solo campi energetici/`contoTermico`; geometria, capacità e Prated storici invariati; nota in UI «(SCOP da catalogo corrente)» a fianco del valore stimato).
+- Correzioni incluse: classe BT/MT idronica via linkage reale dei terminali (anche radiatori nelle `roomIds`); ventilconvettori canalizzati (`fanCoilId`) esclusi dai generatori DX in CT e in stima stagionale; card CT con segnaposto se scenari presenti ma nessuno attivo (niente somme A+B).
+- Verifica: ricalcolo indipendente (script Python esterno al software) su 23 casi (BT/MT, split mono/multi, VRV, canalizzati, LG, cap vincolante, oltre 35 kW/5 anni, sotto-soglia) — scostamento 0,00 € su tutti; fixture realistic-home confermata a 1.458,42 €.
+- **Avviso rigenerazione:** gli importer cataloghi non producono ancora i blocchi `contoTermico` (commenti `shortcut:` negli schemi): a ogni rigenerazione vanno riapplicati dai recovery JSON.
+
 ## 2026-12-09
 
 ### Scenari A/B nello stesso progetto
