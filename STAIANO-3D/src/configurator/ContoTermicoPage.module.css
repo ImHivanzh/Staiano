@@ -65,10 +65,24 @@
   font-variant-numeric: tabular-nums;
 }
 .importoDettaglio {
-  margin: 8px 0 0;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 6px 11px;
+  border: 1px solid var(--verde);
+  border-radius: 999px;
+  background: var(--verde-tenue);
+  color: #205c33;
   font-size: 13px;
-  color: var(--testo-tenue);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.importoDettaglio svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
 }
 .pannelloVuoto {
   padding: 22px;

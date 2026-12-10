@@ -1,8 +1,10 @@
 "use client";
 import {
+  CalendarCheck,
   Certificate,
   CircleDashed,
   ClipboardText,
+  Coins,
   FileText,
   GearSix,
   Stack,
@@ -164,11 +166,18 @@ export function ContoTermicoPage({
             {formatNumber(estimate.totalEuro, 0)} €
           </p>
           <p className={styles.importoDettaglio}>
-            {formatNumber(annualEligibleEuro)} €/anno ammissibili ·{" "}
-            {estimate.singlePayment
-              ? "rata unica"
-              : `${estimate.years} anni`}{" "}
-            · {capText}
+            {estimate.singlePayment ? (
+              <Coins weight="bold" aria-hidden="true" />
+            ) : (
+              <CalendarCheck weight="bold" aria-hidden="true" />
+            )}
+            <span>
+              {formatNumber(annualEligibleEuro)} €/anno ammissibili ·{" "}
+              {estimate.singlePayment
+                ? "rata unica"
+                : `${estimate.years} anni`}{" "}
+              · {capText}
+            </span>
           </p>
         </section>
       ) : (
