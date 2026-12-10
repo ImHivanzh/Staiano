@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Cube, VectorThree } from "@phosphor-icons/react";
 import type { Project } from "@/schemas/project";
 import { ArLink } from "./ArLink";
 import styles from "./ArModes.module.css";
@@ -34,6 +35,9 @@ export function ArModes({
           aria-pressed={mode === "house"}
           onClick={() => setMode("house")}
         >
+          <span className={styles.modeIcon} aria-hidden="true">
+            <Cube size={24} />
+          </span>
           <strong>Plastico della casa</strong>
           <span>Il progetto in miniatura, da esplorare su un tavolo.</span>
         </button>
@@ -43,6 +47,9 @@ export function ArModes({
           aria-pressed={mode === "room"}
           onClick={() => setMode("room")}
         >
+          <span className={styles.modeIcon} aria-hidden="true">
+            <VectorThree size={24} />
+          </span>
           <strong>Stanza in scala 1:1</strong>
           <span>Una stanza a grandezza reale, da collocare sul pavimento.</span>
         </button>

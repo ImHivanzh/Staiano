@@ -36,6 +36,19 @@ test("la stanza selezionata si condivide in AR a grandezza reale", async ({
   await expect(vrLink).toBeVisible();
   const vrHref = (await vrLink.getAttribute("href"))!;
   expect(vrHref).toContain(`/vr/${token}`);
+  // Due QR distinti: AR (telefono/tablet) e VR (da puntare sul visore).
+  const vrQr = page.getByRole("img", { name: "QR code VR" });
+  await expect(vrQr).toBeVisible();
+  const arQrSrc = await page
+    .getByRole("img", { name: "QR code del link AR" })
+    .getAttribute("src");
+  const vrQrSrc = await vrQr.getAttribute("src");
+  expect(vrQrSrc).toBeTruthy();
+  expect(vrQrSrc).not.toBe(arQrSrc);
+  expect((await vrQr.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(120);
+  expect(await page.getByLabel("Link VR").inputValue()).toContain(
+    `/vr/${token}`,
+  );
   // Il telefono resta aperto sullo stesso link mentre il computer cambia stanza.
   const arPage = await page.context().newPage();
   await arPage.goto(base);

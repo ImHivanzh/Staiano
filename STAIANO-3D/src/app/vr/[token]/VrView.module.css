@@ -276,6 +276,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   width: 100%;
   min-height: 44px;
   padding: 0 16px;
@@ -307,6 +308,61 @@
   padding-left: 18px;
   font-size: 13px;
   color: #516679;
+}
+
+/* ------------------------------------------------- come si entra in VR -- */
+
+.howto,
+.operator {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #dfe6ed;
+}
+.blockTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: #183249;
+}
+.blockNote {
+  margin: 0;
+  font-size: 13px;
+  color: #516679;
+}
+.steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.steps p {
+  margin: 0;
+  padding-top: 2px;
+  font-size: 13px;
+  color: #516679;
+}
+.steps strong {
+  color: #183249;
+  font-weight: 650;
+}
+.stepIcon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid #dfe6ed;
+  border-radius: 8px;
+  background: #f7f9fb;
+  color: #365aa8;
 }
 .rooms {
   display: flex;
@@ -341,9 +397,9 @@
   grid-column: 1;
   grid-row: 3;
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 12px 20px 16px;
+  padding: 10px 20px 12px;
 }
 .toolbarTitle {
   margin: 0;
@@ -359,8 +415,10 @@
   gap: 6px;
 }
 .chip {
-  height: 32px;
-  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
   border: 1px solid #bac8d6;
   border-radius: 6px;
   background: #fff;

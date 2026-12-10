@@ -328,68 +328,77 @@ const html = (token: string, link: Link) => {
 :root{color-scheme:light}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow-x:hidden;background:#edf2f6;color:#183249;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:#edf2f6;color:#183249;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 ::selection{background:#c0cfea;color:#183249}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;padding:0 16px;background:#fff;border-bottom:1px solid #dfe6ed}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;height:54px;padding:0 16px;background:#fff;border-bottom:1px solid #dfe6ed}
 .brand{display:flex;align-items:center;gap:9px;flex:none;min-width:0}
 .brand img{width:26px;height:26px;display:block}
 .brand-name{display:block;font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:1.15;white-space:nowrap}
-.brand-name small{display:block;font-size:11px;font-weight:450;letter-spacing:0;color:#617589}
-.head{display:grid;justify-items:end;gap:1px;flex:1;min-width:0}
-#title{max-width:100%;margin:0;font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#left{max-width:100%;margin:0;font-size:11px;color:#516679;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.stage{display:flex;flex-direction:column;gap:6px;min-height:0;padding:12px 16px 0}
-.stage-frame{position:relative;flex:1;min-height:0;background:#0b111b;border:1px solid #bac8d6;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(19,24,32,.06),0 8px 24px rgba(19,24,32,.07)}
+.brand-name small{display:block;font-size:11px;font-weight:450;letter-spacing:0;color:#43586b}
+.head{display:grid;justify-items:end;gap:1px;flex:1;min-width:0;overflow:hidden}
+#title{max-width:100%;margin:0;font-size:16px;font-weight:650;letter-spacing:-.01em;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.count{display:flex;align-items:center;gap:5px;color:#43586b;width:100%;min-width:0}
+.clock{width:14px;height:14px;flex:none}
+#left{flex:1;min-width:0;margin:0;font-size:12px;color:#43586b;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.stage{position:relative;display:flex;flex-direction:column;min-height:0;padding:0}
+.stage-frame{position:relative;flex:1;min-height:0;background:#0b111b;overflow:hidden}
 #mv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#0b111b;--poster-color:transparent}
-#hint{margin:0;font-size:12px;color:#516679}
-.sheet{display:grid;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dfe6ed}
-#item{width:100%;height:36px;padding:0 10px;border:1px solid #bac8d6;border-radius:6px;background:#fff;color:#183249;font:inherit;font-size:14px}
+#hint{position:absolute;top:12px;left:12px;z-index:2;max-width:min(430px,calc(100% - 24px));margin:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.94);color:#2c4257;font-size:12.5px;line-height:1.45;pointer-events:none;box-shadow:0 2px 10px rgba(8,15,26,.25)}
+.sheet{display:grid;gap:12px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dfe6ed}
+.group{display:grid;gap:6px}
+.group-item:has(#item[hidden]),.group-tools:has(#tools[hidden]){display:none}
+.group-variants:has(#variants>button:only-of-type) .micro{display:none}
+.micro{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#43586b}
+#item{width:100%;height:44px;padding:0 12px;border:1px solid #bac8d6;border-radius:8px;background:#fff;color:#183249;font:inherit;font-size:14px}
 #item[hidden]{display:none}
-#variants{min-height:38px;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;scrollbar-color:#bac8d6 transparent}
+#variants{min-height:44px;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;scrollbar-color:#bac8d6 transparent}
 #variants::-webkit-scrollbar{height:6px}
 #variants::-webkit-scrollbar-thumb{background:#bac8d6;border-radius:99px}
 #tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #tools[hidden]{display:none}
-#variants button,#tools button{flex:none;height:36px;padding:0 12px;border:1px solid #bac8d6;border-radius:6px;background:#fff;color:#516679;font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+#variants button,#tools button{flex:none;min-height:44px;padding:10px 16px;border:1px solid #bac8d6;border-radius:8px;background:#fff;color:#43586b;font:inherit;font-size:13.5px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s}
 #variants button:hover,#tools button:hover{background:#f4f7fa;color:#183249}
-#variants button[aria-pressed=true],#tools button[aria-pressed=true]{background:#edf2fc;border-color:#c0cfea;color:#365aa8}
-button:focus-visible,select:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
-.ar{position:absolute;right:12px;bottom:12px;height:40px;padding:0 18px;border:0;border-radius:6px;background:#365aa8;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(24,50,73,.28)}
+#variants button[aria-pressed=true],#tools button[aria-pressed=true]{background:#365aa8;border-color:#365aa8;color:#fff}
+#variants button[aria-pressed=true]:hover,#tools button[aria-pressed=true]:hover{background:#294781;border-color:#294781}
+button:active,a.vr-open:active,.ar:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
+.ar{position:absolute;right:12px;bottom:12px;height:48px;padding:0 20px;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;background:#365aa8;color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(24,50,73,.28)}
+.ar-ico{width:19px;height:19px;flex:none}
 .ar:hover{background:#294781}
-.credit{margin:0;font-size:11px;letter-spacing:.03em;color:#617589;cursor:default}
+.vr-open{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:8px;background:#365aa8;color:#fff;font-weight:600;font-size:15px;text-decoration:none}
+.vr-open:hover{background:#294781}
+.vr-open[hidden]{display:none}
+.credit{margin:0;font-size:11px;letter-spacing:.03em;color:#43586b;cursor:default}
 .scaduto{grid-row:1/-1;min-height:100dvh;display:grid;place-items:center;padding:24px}
-.scaduto-carta{width:min(400px,100%);display:grid;gap:8px;padding:24px;background:#fff;border:1px solid #dfe6ed;border-radius:14px;box-shadow:0 1px 3px rgba(19,24,32,.06),0 8px 24px rgba(19,24,32,.07)}
-.scaduto .occhiello{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#617589}
-.scaduto h1{margin:0;font-size:19px;letter-spacing:-.02em}
-.scaduto p{margin:0;font-size:14px;line-height:1.6;color:#516679}
+.scaduto-carta{width:min(400px,100%);display:grid;gap:10px;padding:28px;background:#fff;border:1px solid #dfe6ed;border-radius:16px;box-shadow:0 1px 3px rgba(19,24,32,.06),0 8px 24px rgba(19,24,32,.07)}
+.scaduto .occhiello{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#43586b}
+.scaduto h1{margin:0;font-size:24px;letter-spacing:-.02em}
+.scaduto p{margin:0;font-size:15px;line-height:1.6;color:#43586b}
 @media (max-width:400px){
 header{padding:0 12px;gap:8px}
 .brand img{width:22px;height:22px}
-#left{font-size:11px}
-.stage{padding:10px 12px 0}
+#title{font-size:15px}
 .sheet{padding-left:12px;padding-right:12px}
-}
-@media (pointer:coarse){
-#item,#variants button,#tools button,.ar{height:44px}
-#hint{min-height:2.9em}
+#hint{top:10px;left:10px}
 }
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><img src="/ar/${token}/logo.svg" width="26" height="26" alt=""><span class="brand-name">Aurum<small>Realtà aumentata</small></span></div>
-<div class="head"><h1 id="title"></h1><p id="left"></p></div>
+<div class="head"><h1 id="title"></h1><span class="count"><svg class="clock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><p id="left"></p></span></div>
 </header>
 <main class="stage">
 <div class="stage-frame">
-<model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" min-camera-orbit="auto auto 0.3m" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar">Vedi nella stanza (AR)</button></model-viewer>
+<model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" min-camera-orbit="auto auto 0.3m" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar"><svg class="ar-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9Z"/><path d="M3 7.5 12 12.5 21 7.5"/><path d="M12 12.5v9"/></svg>Vedi nella stanza (AR)</button></model-viewer>
 </div>
 <p id="hint">Modello 3D della casa.</p>
 </main>
 <footer class="sheet">
-<select id="item" hidden aria-label="Modello"></select>
-<div id="variants"></div>
-<div id="tools" hidden><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div>
+<div class="group group-item"><label class="micro" for="item">Modello</label><select id="item" hidden aria-label="Modello"></select></div>
+<div class="group group-variants"><span class="micro">Finitura</span><div id="variants"></div></div>
+<div class="group group-tools"><span class="micro">Strumento</span><div id="tools" hidden><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div></div>
+<a id="vr-open" class="vr-open" href="/vr/${token}" hidden>Apri in VR sul visore</a>
 <p class="credit">made by ivanbuonocore.dev</p>
 </footer>
 <script type="module" src="/ar/${token}/mv.js"></script>
@@ -430,6 +439,8 @@ mv.addEventListener("load",async()=>{
   paint();
 });
 $("flame").onclick=e=>{flame=!flame;e.target.setAttribute("aria-pressed",flame);e.target.textContent=flame?"Spegni fiamma":"Accendi fiamma";paint()};
+// Sul visore la stessa pagina offre la VR immersiva: scorciatoia alla /vr.
+try{if(window.isSecureContext&&navigator.xr)navigator.xr.isSessionSupported("immersive-vr").then(ok=>{if(ok)$("vr-open").hidden=false}).catch(()=>{})}catch{}
 // Link perso (scaduto o server riavviato): la pagina lo dice e smette di chiedere.
 function expire(){
   document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Aurum · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";

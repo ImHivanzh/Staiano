@@ -10,7 +10,7 @@ import {
   scenarioProject,
   setFinalScenario,
 } from "./scenarios";
-import { createInstallation } from "./installations";
+import { createInstallation, ensureInstallations } from "./installations";
 import { useProjectStore } from "@/stores/project-store";
 
 const cast = <T,>(value: unknown): T => value as T;
@@ -818,4 +818,58 @@ it("il progetto da createScenario supera projectSchema; schema rifiuta duplicati
       }),
     ),
   ).toThrow();
+});
+
+it("percorso UI reale: hvac orfano materializzato da ensureInstallations nasce escluso dal nuovo scenario", () => {
+  const base = fixture();
+  const [, r2] = base.rooms;
+  base.hvacSystems = [
+    ...base.hvacSystems,
+    cast({
+      id: "split-orfa-ui",
+      type: "split",
+      manufacturer: "Daikin",
+      productId: "split-1",
+      roomIds: [r2.id],
+      capacityW: 3000,
+      airflowM3h: null,
+      catalogVersion: "v1",
+      indoorUnits: [],
+      outdoorUnit: null,
+      compatibilityStatus: "verified",
+      linearPlan: null,
+    }),
+  ];
+  // Il pool legacy dichiarato in scenarios.ts vale solo per agganci non
+  // risolvibili: finché l'impianto materializzato non esiste, il sistema
+  // orfano è tenuto in ogni scenario. Ma il percorso UI reale passa da
+  // ensureInstallations, che materializza `installation-<id>` agganciandolo:
+  // da lì in poi è un sistema agganciato a tutti gli effetti e, alla nascita
+  // di un nuovo scenario, viene escluso come gli altri impianti.
+  expect(
+    scenarioProject(base, "scen-a").hvacSystems.map((s) => s.id),
+  ).toContain("split-orfa-ui");
+
+  const materialized = ensureInstallations(base);
+  expect(
+    materialized.hvacSystems.find((s) => s.id === "split-orfa-ui")
+      ?.installationId,
+  ).toBe("installation-split-orfa-ui");
+  expect(materialized.installations.map((i) => i.id)).toContain(
+    "installation-split-orfa-ui",
+  );
+
+  const created = createScenario(materialized, "Nuovo");
+  const nuovoId = created.scenarios.at(-1)!.id;
+  const viewNuovo = scenarioProject(created, nuovoId);
+  expect(viewNuovo.installations.map((i) => i.id)).not.toContain(
+    "installation-split-orfa-ui",
+  );
+  expect(viewNuovo.hvacSystems.map((s) => s.id)).not.toContain(
+    "split-orfa-ui",
+  );
+  // Nel progetto completo il sistema materializzato resta.
+  expect(scenarioProject(created, null).hvacSystems.map((s) => s.id)).toContain(
+    "split-orfa-ui",
+  );
 });

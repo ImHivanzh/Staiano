@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { VirtualReality } from "@phosphor-icons/react";
 import { arRoomSelection } from "./ar-room-selection";
 import styles from "./ArLink.module.css";
 
@@ -10,6 +11,7 @@ type Link = {
   expiresAt: number;
   qr: string;
   vr?: string;
+  vrQr?: string;
   token?: string;
   rooms?: Room[];
 };
@@ -104,13 +106,20 @@ export function ArLink({
         if (!response.ok)
           throw new Error((body as { message?: string }).message);
       }
+      const [qr, vrQr] = await Promise.all([
+        QRCode.toDataURL(body.urls[0], { margin: 1, width: 240 }),
+        body.vr
+          ? QRCode.toDataURL(body.vr, { margin: 1, width: 240 })
+          : Promise.resolve(undefined),
+      ]);
       setLink({
         urls: body.urls,
         expiresAt: body.expiresAt,
         vr: body.vr,
+        vrQr,
         token: body.token,
         rooms: body.rooms,
-        qr: await QRCode.toDataURL(body.urls[0], { margin: 1, width: 240 }),
+        qr,
       });
       setCurrentRoom(selectedRoom);
       setNow(Date.now());
@@ -246,37 +255,44 @@ export function ArLink({
       {link &&
         (seconds ? (
           <div role="status">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={link.qr}
-              alt="QR code del link AR"
-              width={240}
-              height={240}
-            />
-            <input
-              readOnly
-              aria-label="Link AR"
-              value={link.urls[0]}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <button
-              type="button"
-              className="bottone tenue"
-              onClick={() =>
-                navigator.clipboard
-                  ?.writeText(link.urls[0])
-                  .then(() => setCopied(true))
-                  .catch(() => setCopied(false))
-              }
-            >
-              {copied ? "Copiato" : "Copia link"}
-            </button>
-            <p className="nota">
-              Valido ancora {Math.floor(seconds / 60)}:
-              {String(seconds % 60).padStart(2, "0")} · funziona solo sulla
-              stessa rete Wi-Fi, senza accedere. Inquadra il QR con iPad o
-              telefono.
-            </p>
+            <div className={styles.qrPanel}>
+              <div className={styles.qrBox}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={link.qr}
+                  alt="QR code del link AR"
+                  width={240}
+                  height={240}
+                  className={styles.qr}
+                />
+              </div>
+              <div className={styles.qrMain}>
+                <input
+                  readOnly
+                  aria-label="Link AR"
+                  value={link.urls[0]}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <button
+                  type="button"
+                  className="bottone tenue"
+                  onClick={() =>
+                    navigator.clipboard
+                      ?.writeText(link.urls[0])
+                      .then(() => setCopied(true))
+                      .catch(() => setCopied(false))
+                  }
+                >
+                  {copied ? "Copiato" : "Copia link"}
+                </button>
+                <p className="nota">
+                  Valido ancora {Math.floor(seconds / 60)}:
+                  {String(seconds % 60).padStart(2, "0")} · funziona solo sulla
+                  stessa rete Wi-Fi, senza accedere. Inquadra il QR con iPad o
+                  telefono.
+                </p>
+              </div>
+            </div>
             {!!variants?.length && variants.length > 1 && link.token && (
               <div
                 className={styles.guide}
@@ -288,7 +304,7 @@ export function ArLink({
                   Cambia finitura dal computer: sul telefono arriva subito, il
                   QR resta lo stesso.
                 </p>
-                <div className={styles.rooms}>
+                <div className={`${styles.rooms} ${styles.segmented}`}>
                   {variants.map((variant, index) => {
                     const current = currentVariant === index;
                     return (
@@ -296,7 +312,7 @@ export function ArLink({
                         key={variant.label}
                         type="button"
                         className={
-                          current ? "bottone" : "bottone tenue piccolo"
+                          current ? "bottone pieno" : "bottone tenue piccolo"
                         }
                         aria-pressed={current}
                         disabled={variantBusy}
@@ -316,24 +332,49 @@ export function ArLink({
               </p>
             )}
             {link.vr && (
-              <>
-                <a
-                  className="bottone tenue"
-                  href={link.vr}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Apri in VR (Meta Quest)
-                </a>
-                <input readOnly aria-label="Link VR" value={link.vr} />
-                <p className="nota">
-                  Su Meta Quest 3S: apri questo indirizzo nel browser del visore
-                  e premi «Entra in VR». Serve lo stesso indirizzo HTTPS o di
-                  rete usato dal computer.
+              <section className={styles.vr}>
+                <h3 className={styles.vrTitle}>
+                  <VirtualReality size={26} aria-hidden="true" />
+                  Meta Quest · VR immersiva
+                </h3>
+                <p className={styles.vrText}>
+                  Il QR sopra apre l&apos;AR su telefono o tablet. Per la VR
+                  apri questo indirizzo nel browser del visore e premi «Entra
+                  in VR».
                 </p>
+                <div className={styles.vrRow}>
+                  <div className={styles.vrMain}>
+                    <a
+                      className="bottone pieno grande"
+                      href={link.vr}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <VirtualReality size={18} aria-hidden="true" />
+                      Apri in VR (Meta Quest)
+                    </a>
+                    <input readOnly aria-label="Link VR" value={link.vr} />
+                  </div>
+                  {link.vrQr && (
+                    <figure className={styles.vrQrBox}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={link.vrQr}
+                        alt="QR code VR"
+                        width={240}
+                        height={240}
+                        className={styles.vrQr}
+                      />
+                      <figcaption>
+                        Scansiona con l&apos;app telefono per aprire la VR sul
+                        Meta Quest
+                      </figcaption>
+                    </figure>
+                  )}
+                </div>
                 {!!link.rooms?.length && link.token && (
                   <div className={styles.guide}>
-                    <h3>Guida VR</h3>
+                    <h4>Guida VR</h4>
                     <p className="nota">
                       Porta il cliente in un&apos;altra stanza: il visore la
                       raggiunge subito.
@@ -361,7 +402,7 @@ export function ArLink({
                     {guideError && <p role="alert">{guideError}</p>}
                   </div>
                 )}
-              </>
+              </section>
             )}
           </div>
         ) : (

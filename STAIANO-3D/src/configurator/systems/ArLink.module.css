@@ -1,27 +1,64 @@
 .ar {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   justify-items: start;
-  margin-block: 8px;
+  margin-block: 12px;
+}
+.ar :global(.bottone) {
+  min-height: 44px;
 }
 .ar input {
   width: min(100%, 420px);
+  height: 44px;
+  padding: 0 12px;
   font: inherit;
-  padding: 8px;
 }
 .ar select {
   max-width: 100%;
   min-width: 220px;
-  padding: 9px;
+  height: 44px;
+  padding: 0 12px;
   font: inherit;
 }
 .ar label {
   font-weight: 600;
 }
-.ar img {
-  background: white;
-  border: 1px solid var(--bordo);
-  border-radius: 8px;
+/* QR AR grande su carta bianca; URL e copia gli stanno a fianco. */
+.qrPanel {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.qrBox {
+  background: #fff;
+  border: 1px solid var(--bordo-forte);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: var(--ombra-1);
+}
+.qr {
+  display: block;
+  width: 240px;
+  height: 240px;
+  max-width: 100%;
+}
+.qrMain {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  align-content: start;
+  flex: 1;
+  min-width: min(320px, 100%);
+  max-width: 440px;
+  padding-top: 6px;
+}
+.qrMain input {
+  width: 100%;
+}
+.qrMain :global(.nota) {
+  margin: 0;
 }
 .guide {
   display: grid;
@@ -29,7 +66,8 @@
   justify-items: start;
   margin-top: 4px;
 }
-.guide h3 {
+.guide h3,
+.guide h4 {
   font-size: 15px;
   margin: 0;
 }
@@ -37,4 +75,92 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* Varianti: un solo contenitore raggruppato, voce attiva piena. */
+.segmented {
+  display: inline-flex;
+  gap: 0;
+  border: 1px solid var(--bordo-forte);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  max-width: 100%;
+}
+.segmented :global(.bottone) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.segmented :global(.bottone + .bottone) {
+  border-left: 1px solid var(--bordo-forte);
+}
+/* Blocco VR a sé, impossibile da confondere col QR AR sopra. */
+.vr {
+  margin-top: 16px;
+  border: 1px solid var(--tinta-linea);
+  border-left: 4px solid var(--tinta);
+  border-radius: 14px;
+  background: var(--tinta-tenue);
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.vrTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  color: var(--testo);
+}
+.vrTitle svg {
+  color: var(--tinta);
+  flex: none;
+}
+.vrText {
+  margin: 0;
+  color: var(--testo-tenue);
+  line-height: 1.55;
+  max-width: 62ch;
+}
+.vrRow {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.vrMain {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  align-content: start;
+  flex: 1;
+  min-width: min(300px, 100%);
+}
+.vrMain input {
+  width: 100%;
+}
+.vrQrBox {
+  margin: 0;
+  background: #fff;
+  border: 1px solid var(--bordo-forte);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+.vrQr {
+  display: block;
+  width: 160px;
+  height: 160px;
+}
+.vrQrBox figcaption {
+  font-size: 12.5px;
+  color: var(--testo-tenue);
+  line-height: 1.4;
+  max-width: 184px;
 }

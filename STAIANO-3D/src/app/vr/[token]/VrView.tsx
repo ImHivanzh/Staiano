@@ -1,5 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  CursorClick,
+  Eye,
+  Timer,
+  VirtualReality,
+} from "@phosphor-icons/react";
 import { createVrScene, type Hud, type VrApi } from "./vr-engine";
 import styles from "./VrView.module.css";
 
@@ -7,6 +13,7 @@ const INITIAL: Hud = {
   status: "loading",
   progress: 0,
   inSession: false,
+  handsfree: false,
   supported: null,
   mode: "table",
   ratio: "1:12",
@@ -27,9 +34,10 @@ const browserUrl = () => window.location.href;
 const serverUrl = () => "";
 
 /**
- * Esperienza VR della casa: teleport a raggio curvo, rotazione a scatti,
- * menù da polso e modalità tavolo/1:1. Su desktop la stessa scena si esplora
- * con OrbitControls e i pulsanti in basso.
+ * Esperienza VR della casa. Il cliente entra senza controller e guida tutto
+ * con lo sguardo (dwell su pavimento e pannello comandi nel mondo); con i
+ * controller restano teleport a raggio, rotazione a scatti e menù da polso.
+ * Su desktop la stessa scena si esplora con OrbitControls e i pulsanti in basso.
  */
 export function VrView({
   token,
@@ -179,11 +187,24 @@ export function VrView({
             disabled={hud.supported !== true}
             onClick={enter}
           >
+            <VirtualReality size={20} aria-hidden="true" />
             {hud.supported === null ? "Controllo del visore…" : "Entra in VR"}
           </button>
         )}
 
-        {hud.inSession && (
+        {hud.inSession && hud.handsfree && (
+          <ul className={styles.hints}>
+            <li>
+              Guarda un punto a terra e tieni fermo lo sguardo: ti sposti lì.
+            </li>
+            <li>
+              Guarda una riga del pannello comandi davanti a te per attivarla.
+            </li>
+            <li>Girati girando la testa, come nella stanza vera.</li>
+            <li>Il computer può portarti in una stanza della casa.</li>
+          </ul>
+        )}
+        {hud.inSession && !hud.handsfree && (
           <ul className={styles.hints}>
             <li>Grilletto destro su un punto a terra: teletrasporto.</li>
             <li>Levetta analogica: rotazione a scatti di 30°.</li>
@@ -217,7 +238,10 @@ export function VrView({
               quindi dal visore usa l&apos;indirizzo <code>https://…</code> del
               dominio interno.
             </p>
-            <p>Qui intanto puoi esplorare la scena con il mouse.</p>
+            <p>
+              Qui intanto puoi esplorare la scena con il mouse. Nel visore,
+              anche senza controller in mano, ci si muove con lo sguardo.
+            </p>
           </div>
         )}
 
@@ -228,6 +252,63 @@ export function VrView({
               : "Premi «Entra in VR»: la casa compare sul piedistallo davanti a te."}{" "}
             Il visore chiede il permesso di usare il movimento nella stanza.
           </p>
+        )}
+
+        {!hud.inSession && (
+          <>
+            <section
+              className={styles.howto}
+              aria-label="Usare la VR senza controller"
+            >
+              <h2 className={styles.blockTitle}>Cliente — senza controller</h2>
+              <ol className={styles.steps}>
+                <li>
+                  <span className={styles.stepIcon} aria-hidden="true">
+                    <Eye size={20} aria-hidden="true" />
+                  </span>
+                  <p>
+                    <strong>Guarda un punto.</strong> Il pavimento dove vuoi
+                    andare, oppure una riga del pannello comandi.
+                  </p>
+                </li>
+                <li>
+                  <span className={styles.stepIcon} aria-hidden="true">
+                    <Timer size={20} aria-hidden="true" />
+                  </span>
+                  <p>
+                    <strong>Tieni fermo lo sguardo.</strong> L&apos;anello
+                    intorno al centro si chiude, in poco più di un secondo.
+                  </p>
+                </li>
+                <li>
+                  <span className={styles.stepIcon} aria-hidden="true">
+                    <CursorClick size={20} aria-hidden="true" />
+                  </span>
+                  <p>
+                    <strong>Scatta da solo.</strong> Ti sposti nel punto
+                    guardato, oppure si attiva il comando scelto.
+                  </p>
+                </li>
+              </ol>
+              <p className={styles.blockNote}>
+                Il pannello comandi resta davanti agli occhi. Per girarti,
+                gira la testa: sei tu a muoverti, come nella stanza vera.
+              </p>
+            </section>
+
+            <section
+              className={styles.operator}
+              aria-label="Operatore con controller"
+            >
+              <h2 className={styles.blockTitle}>
+                Operatore — con controller, per il setup
+              </h2>
+              <p className={styles.blockNote}>
+                Con i controller in mano restano teletrasporto col grilletto,
+                rotazione a scatti e menù da polso sinistro, come prima.
+              </p>
+            </section>
+          </>
         )}
 
         {hud.rooms.length > 0 && (

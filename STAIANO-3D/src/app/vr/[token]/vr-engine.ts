@@ -14,6 +14,13 @@ import {
   type GuideRoom,
   type Pose,
 } from "./vr-scale";
+import {
+  MENU_DWELL_MS,
+  TELEPORT_DWELL_MS,
+  createDwellState,
+  stepDwell,
+  type DwellState,
+} from "./vr-dwell";
 
 export type VrMode = "table" | "real";
 export type GroupKind = "walls" | "ducts" | "terminals" | "radiators";
@@ -25,6 +32,8 @@ export type Hud = {
   status: "loading" | "ready" | "error";
   progress: number;
   inSession: boolean;
+  /** Sessione immersiva senza controller connessi: si guida solo con lo sguardo. */
+  handsfree: boolean;
   supported: boolean | null;
   mode: VrMode;
   ratio: string;
@@ -68,6 +77,12 @@ const ARC_STEPS = 36;
 const ROW_M = 0.023;
 const GAP_M = 0.006;
 const PANEL_W_M = 0.18;
+
+/** Pannello comandi nel mondo (handsfree): distanza e ingrandimento per leggibilità a 1,3 m. */
+const WORLD_MENU_DISTANCE_M = 1.3;
+const WORLD_MENU_SCALE = 1.5;
+/** Reticolo da sguardo davanti alla camera. */
+const GAZE_DISTANCE_M = 0.5;
 
 const COLORS = {
   accent: 0x4f8cff,
@@ -213,6 +228,7 @@ function initialHud(room = false): Hud {
     status: "loading",
     progress: 0,
     inSession: false,
+    handsfree: false,
     supported: null,
     mode: room ? "real" : "table",
     ratio: room ? "1:1" : "1:12",
@@ -409,6 +425,7 @@ function buildScene(
     if (room) {
       // Dentro la stanza: il pavimento del modello sta sotto i piedi.
       applyPose({ x: 0, y: floorY(), z: 0, yaw: 0 });
+      placeWorldMenu();
       return;
     }
     const head = activeCamera().getWorldPosition(tmpA);
@@ -417,6 +434,7 @@ function buildScene(
     applyPose(
       recenter({ x: head.x, y: floorY(), z: head.z }, heading(), distance),
     );
+    placeWorldMenu();
   };
 
   const flash = (peak: number, ms: number) => {
@@ -540,6 +558,11 @@ function buildScene(
     } else {
       applyPose(teleport(pose, { x: head.x, y: floorY(), z: head.z }, target));
     }
+    // Il teletrasporto remoto sposta il mondo: il pannello handsfree va
+    // riposizionato e un dwell in corso non deve scattare sul vecchio bersaglio.
+    dwell = createDwellState();
+    setGazeProgress(0);
+    placeWorldMenu();
     hud.guideRoom = name;
     showToast(`Ti porto in ${name}`);
   }
@@ -666,6 +689,90 @@ function buildScene(
   markerDot.rotation.x = Math.PI / 2;
   markerDot.position.z = 0.001;
 
+  // Reticolo da sguardo per il cliente senza controller: punto centrale e
+  // anello di progresso che si chiude col dwell. Non è figlio della camera
+  // perché in WebXR three rende con cameraXR (i figli della camera utente
+  // non compaiono): come il velo, viene allineato alla posa attiva a ogni
+  // frame. Visibile solo in sessione handsfree.
+  const gazeGroup = new THREE.Group();
+  gazeGroup.visible = false;
+  scene.add(gazeGroup);
+  const gazeDotMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0035, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  gazeDotMesh.renderOrder = 999;
+  gazeGroup.add(gazeDotMesh);
+  const gazeProgress = new THREE.Mesh(
+    new THREE.TorusGeometry(0.011, 0.0016, 8, 40, 0.0001),
+    new THREE.MeshBasicMaterial({
+      color: COLORS.accent,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  gazeProgress.rotation.z = Math.PI / 2;
+  gazeProgress.renderOrder = 999;
+  gazeProgress.visible = false;
+  gazeGroup.add(gazeProgress);
+  let gazeArcStep = -1;
+  function setGazeProgress(progress: number) {
+    const step = Math.round(progress * 24);
+    if (step === gazeArcStep) return;
+    gazeArcStep = step;
+    if (step <= 0) {
+      gazeProgress.visible = false;
+      return;
+    }
+    gazeProgress.visible = true;
+    gazeProgress.geometry.dispose();
+    gazeProgress.geometry = new THREE.TorusGeometry(
+      0.011,
+      0.0016,
+      8,
+      40,
+      (step / 24) * Math.PI * 2,
+    );
+  }
+
+  // Marcatore a terra guardato: il centro si riempie col dwell, poi scatta.
+  const gazeMarker = new THREE.Group();
+  const gazeMarkerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.09, 0.13, 40),
+    new THREE.MeshBasicMaterial({
+      color: COLORS.accent,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  gazeMarkerRing.rotation.x = -Math.PI / 2;
+  gazeMarker.add(gazeMarkerRing);
+  const gazeMarkerDot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.035, 24),
+    new THREE.MeshBasicMaterial({
+      color: COLORS.accent,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  gazeMarkerDot.rotation.x = Math.PI / 2;
+  gazeMarkerDot.position.z = 0.001;
+  gazeMarker.add(gazeMarkerDot);
+  gazeMarker.visible = false;
+  scene.add(gazeMarker);
+
   function walkable(
     object: THREE.Object3D,
     face: THREE.Face | null | undefined,
@@ -778,11 +885,76 @@ function buildScene(
   menuRoot.position.set(0, 0.05, 0.03);
   menuRoot.rotation.x = -Math.PI / 2.6;
   let menuButtons: THREE.Mesh[] = [];
+  let menuPanel: THREE.Mesh | null = null;
   let menuHost: Hand | null = null;
+
+  /** Ripristina posa e scala del pannello quando torna al polso del controller. */
+  function restoreWristMenuTransform() {
+    menuRoot.position.set(0, 0.05, 0.03);
+    menuRoot.rotation.set(-Math.PI / 2.6, 0, 0);
+    menuRoot.scale.setScalar(1);
+  }
+
+  /**
+   * Pannello handsfree nel mondo: 1,3 m davanti alla testa, un poco a destra
+   * e in basso, rivolto all'utente. Si richiama solo al riposizionamento
+   * (attivazione, teletrasporto, recenter): poi resta fermo nel mondo.
+   */
+  function placeWorldMenu() {
+    if (menuRoot.parent !== scene || !renderer.xr.isPresenting) return;
+    const head = activeCamera().getWorldPosition(new THREE.Vector3());
+    const yaw = heading();
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    menuRoot.position.set(
+      head.x - sin * WORLD_MENU_DISTANCE_M + cos * 0.18,
+      head.y - 0.18,
+      head.z - cos * WORLD_MENU_DISTANCE_M - sin * 0.18,
+    );
+    menuRoot.lookAt(head.x, head.y, head.z);
+  }
+
+  /** Ancoraggio nel mondo e apertura immediata per chi guarda senza controller. */
+  function activateWorldMenu() {
+    if (menuHost) {
+      menuHost.grip.remove(menuRoot);
+      menuHost = null;
+    }
+    if (menuRoot.parent !== scene) scene.add(menuRoot);
+    menuRoot.scale.setScalar(WORLD_MENU_SCALE);
+    placeWorldMenu();
+    hud.menuOpen = true;
+    menuRoot.visible = true;
+  }
+
+  /** Con un controller connesso il pannello torna al polso (setup operatore). */
+  function deactivateWorldMenu() {
+    if (menuRoot.parent === scene) scene.remove(menuRoot);
+    restoreWristMenuTransform();
+    hud.menuOpen = false;
+    menuRoot.visible = false;
+  }
+
+  /**
+   * Handsfree = sessione immersiva senza alcun input controller: lo sguardo
+   * è l'unico puntatore. Aggiorna `hud.handsfree` e il pannello, un'unica
+   * notifica per transizione.
+   */
+  function refreshHandsfree() {
+    const next =
+      renderer.xr.isPresenting && !hands.some((hand) => hand.input);
+    if (next === hud.handsfree) return;
+    hud.handsfree = next;
+    if (next) activateWorldMenu();
+    else deactivateWorldMenu();
+    notify();
+  }
 
   function attachMenu(hand: Hand) {
     if (menuHost) menuHost.grip.remove(menuRoot);
     menuHost = hand;
+    if (menuRoot.parent === scene) scene.remove(menuRoot);
+    restoreWristMenuTransform();
     hand.grip.add(menuRoot);
   }
 
@@ -796,7 +968,8 @@ function buildScene(
   }
 
   function setMenu(open: boolean) {
-    if (open && !menuHost) return;
+    if (open && !menuHost && !hud.handsfree) return;
+    if (open && !menuHost) placeWorldMenu();
     hud.menuOpen = open;
     menuRoot.visible = open;
     if (!open) for (const hand of hands) hand.hover = null;
@@ -856,6 +1029,7 @@ function buildScene(
       }),
     );
     panel.position.z = -0.001;
+    menuPanel = panel;
     menuRoot.add(panel);
 
     menuButtons = rows.map((row, index) => {
@@ -950,6 +1124,7 @@ function buildScene(
       hand.handedness = event.data.handedness;
       model.visible = true;
       if (event.data.handedness === "left") attachMenu(hand);
+      refreshHandsfree();
     });
     controller.addEventListener("disconnected", () => {
       hand.input = null;
@@ -959,6 +1134,7 @@ function buildScene(
       arc.visible = false;
       model.visible = false;
       detachMenu(hand);
+      refreshHandsfree();
     });
     controller.addEventListener("selectstart", () => {
       if (!renderer.xr.isPresenting) return;
@@ -1026,6 +1202,111 @@ function buildScene(
     hand.arcGeo.setDrawRange(0, 2);
     hand.arc.visible = true;
     (hand.arc.material as THREE.LineBasicMaterial).color.set(0x9ec1ff);
+  }
+
+  // ---- Sguardo handsfree ---------------------------------------------------
+  // Il raggio è la direzione della camera: sulle righe del pannello attiva
+  // `menuAction` (1500 ms), sul pavimento/modello teletrasporta (1200 ms) con
+  // lo stesso percorso del controller. La rotazione resta fisica 1:1: niente
+  // scatti da sguardo, che darebbero motion sickness.
+
+  let dwell: DwellState = createDwellState();
+  let gazeHover: THREE.Mesh | null = null;
+
+  function clearGazeHover() {
+    if (gazeHover)
+      (gazeHover.material as THREE.MeshBasicMaterial).color.set(0xffffff);
+    gazeHover = null;
+  }
+
+  function updateGaze(now: number) {
+    const cam = activeCamera();
+    const origin = cam.getWorldPosition(new THREE.Vector3());
+    const quat = cam.getWorldQuaternion(new THREE.Quaternion());
+    const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(quat);
+
+    tmpB.set(0, 0, -GAZE_DISTANCE_M).applyQuaternion(quat);
+    gazeGroup.position.copy(origin).add(tmpB);
+    gazeGroup.quaternion.copy(quat);
+    gazeGroup.visible = true;
+
+    let targetId: string | null = null;
+    let threshold = TELEPORT_DWELL_MS;
+    let menuButton: THREE.Mesh | null = null;
+    let groundHit: THREE.Intersection | null = null;
+
+    // Prima il pannello: se lo sguardo è sul fondo tra le righe non deve
+    // trapassare e far partire un teletrasporto dietro il pannello.
+    raycaster.set(origin, direction);
+    raycaster.far = 6;
+    const menuTargets = menuPanel
+      ? [...menuButtons, menuPanel]
+      : menuButtons;
+    const menuHit = hud.menuOpen
+      ? (raycaster.intersectObjects(menuTargets, false)[0] ?? null)
+      : null;
+    if (menuHit) {
+      const action = (menuHit.object as THREE.Mesh).userData
+        .action as string | undefined;
+      if (action) {
+        menuButton = menuHit.object as THREE.Mesh;
+        targetId = `menu:${action}`;
+        threshold = MENU_DWELL_MS;
+      }
+    } else {
+      const hit = closestHit(10);
+      if (
+        hit &&
+        Math.hypot(hit.point.x - origin.x, hit.point.z - origin.z) <=
+          MAX_TELEPORT_M &&
+        hit.point.y > floorY() - 0.4
+      ) {
+        groundHit = hit;
+        targetId = `teleport:${Math.round(hit.point.x / 0.3)}:${Math.round(
+          hit.point.z / 0.3,
+        )}:${Math.round(hit.point.y / 0.3)}`;
+      }
+    }
+
+    const step = stepDwell(dwell, targetId, now, threshold);
+    dwell = step.state;
+    setGazeProgress(step.progress);
+
+    if (groundHit) {
+      gazeMarker.visible = true;
+      gazeMarker.position.copy(groundHit.point);
+      gazeMarker.position.y += 0.006;
+      gazeMarkerDot.scale.setScalar(0.25 + 0.75 * step.progress);
+    } else {
+      gazeMarker.visible = false;
+    }
+
+    if (menuButton !== gazeHover) {
+      clearGazeHover();
+      gazeHover = menuButton;
+      if (gazeHover)
+        (gazeHover.material as THREE.MeshBasicMaterial).color.set(0x9ec1ff);
+    }
+
+    if (!step.triggered) return;
+    if (menuButton) {
+      const action = menuButton.userData.action as string | undefined;
+      clearGazeHover();
+      if (action) menuAction(action);
+    } else if (groundHit) {
+      flash(0.95, 400);
+      applyPose(
+        teleport(
+          pose,
+          { x: origin.x, y: floorY(), z: origin.z },
+          groundHit.point,
+        ),
+      );
+      dwell = createDwellState();
+      setGazeProgress(0);
+      gazeMarker.visible = false;
+      placeWorldMenu();
+    }
   }
 
   // ---- Dissolvenza / vignetta --------------------------------------------
@@ -1191,6 +1472,8 @@ function buildScene(
     controls.enabled = false;
     hud.inSession = true;
     setMenu(false);
+    // Senza controller già connessi si parte subito in modalità sguardo.
+    refreshHandsfree();
   }
 
   async function leaveSession() {
@@ -1207,6 +1490,13 @@ function buildScene(
     controls.enabled = true;
     camera.position.set(0, 1.6, 0);
     setMenu(false);
+    hud.handsfree = false;
+    deactivateWorldMenu();
+    dwell = createDwellState();
+    gazeGroup.visible = false;
+    gazeMarker.visible = false;
+    setGazeProgress(0);
+    clearGazeHover();
     recenterNow();
     if (room) {
       camera.position.set(3.4, 6, 3.4);
@@ -1256,6 +1546,7 @@ function buildScene(
     scene.updateMatrixWorld();
     if (!renderer.xr.isPresenting) controls.update();
 
+    refreshHandsfree();
     let showingMarker = false;
     for (const hand of hands) {
       if (!hand.input) continue;
@@ -1285,6 +1576,18 @@ function buildScene(
       }
     }
     if (!showingMarker) marker.visible = false;
+
+    if (hud.handsfree) {
+      updateGaze(now);
+    } else {
+      gazeGroup.visible = false;
+      gazeMarker.visible = false;
+      // Azzera il dwell: se l'handsfree torna nella stessa sessione,
+      // stepDwell non deve riprendere dal vecchio `since`.
+      dwell = createDwellState();
+      setGazeProgress(0);
+      if (gazeHover) clearGazeHover();
+    }
 
     updateVeil(now);
     renderer.render(scene, camera);
