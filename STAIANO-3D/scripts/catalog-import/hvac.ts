@@ -114,6 +114,13 @@ const products: HvacProduct[] = [];
         1,
         "PEAD-M JA2 — scheda5027",
       ),
+      // shortcut: campi energetici FASE I1 a mano in hvac.json (energy-recovery); qui null, riapplicarli a ogni rigenerazione.
+      eer: null,
+      cop: null,
+      seer: null,
+      scop: null,
+      inputCoolingW: null,
+      inputHeatingW: null,
     }),
   );
 }
@@ -175,6 +182,13 @@ for (const curatedFile of ["daikin-fba.json", "daikin-fba-large.json"]) {
           ? "Celle unite verificate sul PDF p.90: FBA100/125/140 condividono dimensioni;125/140 portate e pressione. Calcolo alla velocità Media. Abbinamenti monofase MV; suffisso(1) mantenuto dalla scheda originale, da precisare per l'ordine. La pubblicazione2025 non conferma disponibilità a magazzino."
           : "Celle unite verificate sul PDF: taglie35/50 condividono dimensioni e portate. Calcolo alla velocità Media. RXM50A(9) mantiene la designazione della scheda originale, da precisare per l'ordine.",
       sourceMetadata: metadata(s, "Daikin", curated.page, curated.revision),
+      // shortcut: campi energetici FASE I1 a mano in hvac.json (energy-recovery); qui null, riapplicarli a ogni rigenerazione.
+      eer: null,
+      cop: null,
+      seer: null,
+      scop: null,
+      inputCoolingW: null,
+      inputHeatingW: null,
     }),
   );
 }
@@ -269,6 +283,13 @@ for (const curatedFile of ["daikin-fba.json", "daikin-fba-large.json"]) {
           index + 1,
           "U-MatchVI — Technical Sales Guide",
         ),
+        // shortcut: campi energetici FASE I1 a mano in hvac.json (energy-recovery); qui null, riapplicarli a ogni rigenerazione.
+        eer: null,
+        cop: null,
+        seer: null,
+        scop: null,
+        inputCoolingW: null,
+        inputHeatingW: null,
       }),
     );
   }

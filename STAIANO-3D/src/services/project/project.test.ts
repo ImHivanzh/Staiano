@@ -156,7 +156,7 @@ describe("formato e archivio", () => {
       project.rooms[0].designLoadW,
     );
   });
-  it("migra i progetti v13 nella v14 con finalScenarioId null", () => {
+  it("migra i progetti v13 nella v15 con finalScenarioId null e default Conto Termico", () => {
     const project = fixture();
     project.scenarios = [
       { id: "scen-a", label: "Scenario A" },
@@ -170,6 +170,34 @@ describe("formato e archivio", () => {
     expect(restored.finalScenarioId).toBeNull();
     expect(restored.activeScenarioId).toBe("scen-b");
     expect(restored.scenarios).toEqual(project.scenarios);
+    expect(restored.projectSettings.contotermico).toEqual({
+      climateZone: "E",
+      subjectType: "privato",
+      eligibleSpendEuro: null,
+      replacesExistingGenerator: false,
+      noOtherIncentives: false,
+    });
+  });
+  it("migra i progetti v14 nella v15 con i default Conto Termico espliciti", () => {
+    const project = fixture();
+    const legacy: Record<string, unknown> = { ...project };
+    const settings: Record<string, unknown> = {
+      ...project.projectSettings,
+    };
+    delete settings.contotermico;
+    const restored = parseProject({
+      ...legacy,
+      schemaVersion: 14,
+      projectSettings: settings,
+    });
+    expect(restored.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(restored.projectSettings.contotermico).toEqual({
+      climateZone: "E",
+      subjectType: "privato",
+      eligibleSpendEuro: null,
+      replacesExistingGenerator: false,
+      noOtherIncentives: false,
+    });
   });
   it("roundtrip ricalcola valori derivati", () => {
     const p = fixture();

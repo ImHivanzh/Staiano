@@ -19,6 +19,30 @@
 - Logout più sicuro (`src/services/project/session.ts:prepareLogout`, sostituisce `clearLocalArchiveOnLogout`): il logout salva prima le modifiche in sospeso (`flushSave` in ciclo finché non resta nulla di dirty), conserva gli archivi locali di ogni utente (niente più cancellazione dell'archivio dell'utente che esce) e non procede se il salvataggio fallisce.
 - Aperture senza ricalcolo e copie (`src/services/project/shared-repository.ts:openStored/getCopySource`, `src/services/project/repository.ts:getStored`): `openStored` apre il progetto locale/condiviso senza ricalcolare i valori salvati (fallback locale via `getStored`); `getCopySource` legge una copia senza acquisire il lease di modifica condiviso. Gli id condivisi elencati vengono ricordati (`sharedIds`) così un errore di rete su un progetto condiviso noto non ripiega sul locale.
 
+### Dati energetici nei cataloghi (COP/SCOP/SEER/EER, assorbimenti)
+
+- Campi energetici aggiunti ai cataloghi: split (combo e outdoor series MXZ/Gree multi), VRV, canalizzate, fan-coil (`inputW` per velocità, `inputWMax` Ducto), PdC (SCOP stagionale W35/W55, SEER, ηs dove è solo quella l'efficienza pubblicata).
+- Copertura: split Mitsubishi/Daikin 2301 combo coperte con multi MXZ a livello outdoor series; Gree 145/145; LG 26/26 combo con buchi dichiarati; VRV 18/18 stagionali; canalizzate 21/21; fan-coil 254/254, con max azzerato per 6 Aermec PO/POR da refuso nella fonte; PdC 157 prodotti con COP/EER completi su 435/435 punti e SCOP su 46, ηs su Chaffoteaux/Gree.
+- Provenienza tracciata in `catalog-data/energy-recovery/` (JSON di recupero e `conto-termico-3-regole.md`).
+- **Avviso:** una rigenerazione dei cataloghi dagli importer non produce ancora i campi energetici (commenti `shortcut:` negli schemi): vanno riapplicati dopo la rigenerazione.
+- Versioni catalogo invariate: i campi energetici sono additivi opzionali, gli storici restano intatti.
+
+### Stima consumi stagionali con efficienze reali
+
+- Precedenza: SCOP/SEER > COP/EER > valori di riserva per famiglia (PdC stagionale per classe W35/W55, split combo/outdoor series con soli rapporti, mai `inputW` assoluti outdoor).
+- Per le PdC con sola ηs lo SCOP viene derivato da ηs (ΣF=3 dichiarata).
+- I fan-coil senza PdC ora mostrano il consumo di ventilazione da `inputW` (velocità max) invece di null.
+- Fallback al catalogo corrente per i soli campi energetici quando lo snapshot storico del progetto non li ha (nota in `efficiencySource`); geometria, capacità e Prated restano alla versione salvata.
+
+### Conto Termico 3.0 (stima per macchina)
+
+- Intervento III.A del DM 7/8/2025. Si configura in **Impostazioni → Metodo termico**: zona climatica A–F, soggetto, spesa ammissibile, dichiarazioni di sostituzione e non-cumulo. In **Controlli** compare una card per macchina con €/anno, totale, massimale e rata unica.
+- Formula in breve: Qu = Prated × Quf (zona); Ei = Qu × (1 − 1/SCOP) × kp; Ia = Ei × Ci; durata 2/5 anni alla soglia di 35 kW; importo limitato dal massimale (intensità % × spesa ammissibile).
+- Requisiti minimi SCOP/ηs per categoria (split/VRF, aria-acqua BT/MT) e mapping: PdC idroniche BT/MT dai terminali, split/VRF/canalizzate per potenza della singola unità esterna, `fixed-double-duct` escluso in v1.
+- Schema progetto v15: migrazione automatica dalla v14, con default zona E e soggetto privato.
+- Limiti dichiarati: Prated preso dal punto operativo e non dalla Scheda ErP; ηs derivata da SCOP con ΣF=3 quando assente; la stima non entra in distinta/dossier; richiede sostituzione di un generatore esistente e non-cumulo sulle stesse spese.
+- Esempio (oracolo di test): PdC aria-acqua 10 kW in zona E, BT → 2.402,10 €/anno, 4.804,20 € totali.
+
 ## 2026-12-09
 
 ### Scenari A/B nello stesso progetto

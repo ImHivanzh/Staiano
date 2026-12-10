@@ -23,6 +23,18 @@ export const vrvOutdoorSchema = z
     features: z.array(z.string()),
     productPhoto: productPhotoSchema,
     sourceMetadata: sourceMetadataSchema,
+    // shortcut: campi energetici FASE I1 a mano in vrv.json da energy-recovery; scripts/catalog-import/vrv.py li perderebbero in rigenerazione, riapplicarli finché l'import non li produce.
+    eer: positive.nullable().default(null),
+    cop: positive.nullable().default(null),
+    seer: positive.nullable().default(null),
+    scop: positive.nullable().default(null),
+    inputCoolingW: positive.nullable().default(null),
+    inputHeatingW: positive.nullable().default(null),
+    energyConfidence: z
+      .enum(["exact", "series", "reference-indoor"])
+      .nullable()
+      .default(null),
+    energyConditions: z.string().nullable().default(null),
   })
   .superRefine((unit, ctx) => {
     if (

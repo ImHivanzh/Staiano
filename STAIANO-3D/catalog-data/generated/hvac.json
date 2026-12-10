@@ -77,7 +77,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 4.3,
+      "cop": 4.5,
+      "seer": 6.3,
+      "scop": 4.1,
+      "inputCoolingW": 837,
+      "inputHeatingW": 911
     },
     {
       "id": "mitsubishi-pead-m50ja2-puz-zm50vka2",
@@ -155,7 +161,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 4.2,
+      "cop": 4.4,
+      "seer": 6.4,
+      "scop": 4.4,
+      "inputCoolingW": 1190,
+      "inputHeatingW": 1363
     },
     {
       "id": "mitsubishi-pead-m60ja2-puz-zm60vha2",
@@ -233,7 +245,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 4.1,
+      "cop": 4.4,
+      "seer": 6.2,
+      "scop": 4.2,
+      "inputCoolingW": 1487,
+      "inputHeatingW": 1590
     },
     {
       "id": "mitsubishi-pead-m71ja2-puz-zm71vha2",
@@ -311,7 +329,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 4.0,
+      "cop": 4.2,
+      "seer": 6.3,
+      "scop": 4.3,
+      "inputCoolingW": 1775,
+      "inputHeatingW": 1904
     },
     {
       "id": "mitsubishi-pead-m100ja2-puz-zm100vka2",
@@ -389,7 +413,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 4.2,
+      "cop": 4.4,
+      "seer": 6.6,
+      "scop": 4.4,
+      "inputCoolingW": 2261,
+      "inputHeatingW": 2545
     },
     {
       "id": "mitsubishi-pead-m125ja2-puz-zm125vka2",
@@ -467,7 +497,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 3.75,
+      "cop": 3.72,
+      "seer": 6.2,
+      "scop": 4.1,
+      "inputCoolingW": 3333,
+      "inputHeatingW": 3763
     },
     {
       "id": "mitsubishi-pead-m140ja2-puz-zm140vka2",
@@ -545,7 +581,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "dda8969e5a6cca55fac8ab9174cb2539dabd01032097c6eae102c13bc49a6f0a",
         "page": 1
-      }
+      },
+      "eer": 3.62,
+      "cop": 3.9,
+      "seer": 6.1,
+      "scop": 4.1,
+      "inputCoolingW": 3701,
+      "inputHeatingW": 4102
     },
     {
       "id": "daikin-fba35a9-rxm35a9",
@@ -614,7 +656,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 57
-      }
+      },
+      "eer": 4.02,
+      "cop": 4.02,
+      "seer": 6.23,
+      "scop": 4.07,
+      "inputCoolingW": 850,
+      "inputHeatingW": 1000
     },
     {
       "id": "daikin-fba50a9-rxm50a-9-",
@@ -683,7 +731,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 57
-      }
+      },
+      "eer": 3.55,
+      "cop": 3.83,
+      "seer": 6.27,
+      "scop": 4.06,
+      "inputCoolingW": 1410,
+      "inputHeatingW": 1440
     },
     {
       "id": "daikin-fba60a9-rxm60a",
@@ -752,7 +806,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 57
-      }
+      },
+      "eer": 3.48,
+      "cop": 3.71,
+      "seer": 5.91,
+      "scop": 4.01,
+      "inputCoolingW": 1640,
+      "inputHeatingW": 1890
     },
     {
       "id": "daikin-fba71a9-rzasg71mv1",
@@ -821,7 +881,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 90
-      }
+      },
+      "eer": 3.6,
+      "cop": 3.89,
+      "seer": 6.19,
+      "scop": 4.01,
+      "inputCoolingW": null,
+      "inputHeatingW": null
     },
     {
       "id": "daikin-fba100a-rzasg100mv-1-",
@@ -890,7 +956,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 90
-      }
+      },
+      "eer": 3.2,
+      "cop": 4.77,
+      "seer": 5.83,
+      "scop": 3.85,
+      "inputCoolingW": null,
+      "inputHeatingW": null
     },
     {
       "id": "daikin-fba125a-rzasg125mv-1-",
@@ -959,7 +1031,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 90
-      }
+      },
+      "eer": 2.61,
+      "cop": 4.01,
+      "seer": 5.49,
+      "scop": 3.63,
+      "inputCoolingW": null,
+      "inputHeatingW": null
     },
     {
       "id": "daikin-fba140a-rzasg140mv-1-",
@@ -1028,7 +1106,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "a4414ccfb82ba4e6f29c6d456c53ffb7ab2dcb26a48f78be9b9f1fe815d4129a",
         "page": 90
-      }
+      },
+      "eer": 2.81,
+      "cop": 3.98,
+      "seer": 5.81,
+      "scop": 3.85,
+      "inputCoolingW": null,
+      "inputHeatingW": null
     },
     {
       "id": "gree-gud35ps1-a-s-gud35w1-nha-s",
@@ -1100,7 +1184,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 35
-      }
+      },
+      "eer": 3.4,
+      "cop": 4.0,
+      "seer": 6.5,
+      "scop": 4.0,
+      "inputCoolingW": 1030,
+      "inputHeatingW": 1000
     },
     {
       "id": "gree-gud50ps1-a-s-gud50w1-nha-s",
@@ -1172,7 +1262,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 35
-      }
+      },
+      "eer": 3.5,
+      "cop": 3.95,
+      "seer": 6.3,
+      "scop": 4.0,
+      "inputCoolingW": 1510,
+      "inputHeatingW": 1420
     },
     {
       "id": "gree-gud71phs1-a-s-gud71w1-nha-s",
@@ -1244,7 +1340,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 35
-      }
+      },
+      "eer": 3.7,
+      "cop": 4.0,
+      "seer": 6.6,
+      "scop": 4.1,
+      "inputCoolingW": 1920,
+      "inputHeatingW": 2000
     },
     {
       "id": "gree-gud85phs1-a-s-gud85w1-nha-s",
@@ -1316,7 +1418,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 35
-      }
+      },
+      "eer": 3.4,
+      "cop": 3.9,
+      "seer": 6.4,
+      "scop": 4.1,
+      "inputCoolingW": 2500,
+      "inputHeatingW": 2250
     },
     {
       "id": "gree-gud100phs1-a-s-gud100w1-nha-s",
@@ -1388,7 +1496,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 36
-      }
+      },
+      "eer": 3.5,
+      "cop": 4.1,
+      "seer": 6.4,
+      "scop": 4.2,
+      "inputCoolingW": 3000,
+      "inputHeatingW": 2800
     },
     {
       "id": "gree-gud125phs1-a-s-gud125w1-nha-s",
@@ -1460,7 +1574,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 36
-      }
+      },
+      "eer": 3.38,
+      "cop": 3.65,
+      "seer": 6.1,
+      "scop": 4.1,
+      "inputCoolingW": 3580,
+      "inputHeatingW": 3700
     },
     {
       "id": "gree-gud140phs1-a-s-gud140w1-nha-s",
@@ -1532,7 +1652,13 @@
         "importedAt": "2026-10-03T23:16:57.406Z",
         "sha256": "6ac1d6dcc340a219280fd5399fa1f0992485323a503becb77d1be2e6fd2263e7",
         "page": 36
-      }
+      },
+      "eer": 2.98,
+      "cop": 3.44,
+      "seer": 6.1,
+      "scop": 4.0,
+      "inputCoolingW": 4500,
+      "inputHeatingW": 4500
     }
   ]
 }

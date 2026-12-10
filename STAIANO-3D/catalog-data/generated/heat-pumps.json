@@ -78,7 +78,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-50-m-r32",
@@ -157,7 +160,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-80-m-r32",
@@ -236,7 +242,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-35-m-r32",
@@ -319,7 +328,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-50-m-r32",
@@ -402,7 +414,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-80-m-r32",
@@ -485,7 +500,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-80-m-t-r32",
@@ -568,7 +586,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-120-m-r32",
@@ -651,7 +672,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-120-m-t-r32",
@@ -734,7 +758,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-150-m-r32",
@@ -817,7 +844,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-lite-150-m-t-r32",
@@ -900,7 +930,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-80-m-t-r32",
@@ -981,7 +1014,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-120-m-r32",
@@ -1062,7 +1098,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-120-m-t-r32",
@@ -1143,7 +1182,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-150-m-r32",
@@ -1224,7 +1266,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-150-m-t-r32",
@@ -1305,7 +1350,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-35-m-r32",
@@ -1387,7 +1435,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-35-m-2z-r32",
@@ -1469,7 +1520,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-50-m-r32",
@@ -1551,7 +1605,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-50-m-2z-r32",
@@ -1633,7 +1690,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-m-r32",
@@ -1715,7 +1775,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-m-2z-r32",
@@ -1797,7 +1860,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-m-t-r32",
@@ -1879,7 +1945,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-m-t-2z-r32",
@@ -1961,7 +2030,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-m-r32",
@@ -2043,7 +2115,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-m-2z-r32",
@@ -2125,7 +2200,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-m-t-r32",
@@ -2207,7 +2285,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-m-t-2z-r32",
@@ -2289,7 +2370,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-m-r32",
@@ -2371,7 +2455,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-m-2z-r32",
@@ -2453,7 +2540,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-m-t-r32",
@@ -2535,7 +2625,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-m-t-2z-r32",
@@ -2617,7 +2710,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-35-s-r32",
@@ -2692,7 +2788,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-50-s-r32",
@@ -2767,7 +2866,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-80-s-r32",
@@ -2842,7 +2944,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-80-s-t-r32",
@@ -2917,7 +3022,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-120-s-r32",
@@ -2992,7 +3100,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 141
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-120-s-t-r32",
@@ -3067,7 +3178,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 141
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-150-s-r32",
@@ -3142,7 +3256,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-plus-150-s-t-r32",
@@ -3217,7 +3334,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-35-s-r32",
@@ -3293,7 +3413,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-35-s-2z-r32",
@@ -3369,7 +3492,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-50-s-r32",
@@ -3445,7 +3571,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-50-s-2z-r32",
@@ -3521,7 +3650,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-s-r32",
@@ -3597,7 +3729,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-s-2z-r32",
@@ -3673,7 +3808,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-s-t-r32",
@@ -3749,7 +3887,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-80-s-t-2z-r32",
@@ -3825,7 +3966,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-s-r32",
@@ -3901,7 +4045,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 141
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-s-2z-r32",
@@ -3977,7 +4124,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 141
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-s-t-r32",
@@ -4053,7 +4203,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 141
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-120-s-t-2z-r32",
@@ -4129,7 +4282,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 141
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-s-r32",
@@ -4205,7 +4361,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-s-2z-r32",
@@ -4281,7 +4440,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-s-t-r32",
@@ -4357,7 +4519,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-compact-150-s-t-2z-r32",
@@ -4433,7 +4598,10 @@
           "heatingConditions": "EN 14511 · aria esterna -7 °C · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-50-r32",
@@ -4515,7 +4683,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-80-r32",
@@ -4597,7 +4768,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-80-t-r32",
@@ -4679,7 +4853,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-120-r32",
@@ -4761,7 +4938,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-120-t-r32",
@@ -4843,7 +5023,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-150-r32",
@@ -4925,7 +5108,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-flex-in-150-t-r32",
@@ -5007,7 +5193,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-80-m-ext-r32",
@@ -5086,7 +5275,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-80-m-t-ext-r32",
@@ -5165,7 +5357,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-120-m-ext-r32",
@@ -5244,7 +5439,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-120-m-t-ext-r32",
@@ -5323,7 +5521,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-150-m-ext-r32",
@@ -5402,7 +5603,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-150-m-t-ext-r32",
@@ -5481,7 +5685,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-35-r32",
@@ -5561,7 +5768,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-50-r32",
@@ -5641,7 +5851,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-80-r32",
@@ -5721,7 +5934,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-80-t-r32",
@@ -5801,7 +6017,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-120-r32",
@@ -5881,7 +6100,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-120-t-r32",
@@ -5961,7 +6183,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-150-r32",
@@ -6041,7 +6266,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-pigma-advance-hybrid-flex-in-25-150-t-r32",
@@ -6121,7 +6349,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-35-r32",
@@ -6201,7 +6432,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-50-r32",
@@ -6281,7 +6515,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-80-r32",
@@ -6361,7 +6598,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-80-t-r32",
@@ -6441,7 +6681,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-120-r32",
@@ -6521,7 +6764,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-120-t-r32",
@@ -6601,7 +6847,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-150-r32",
@@ -6681,7 +6930,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-150-t-r32",
@@ -6761,7 +7013,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-35-r32",
@@ -6841,7 +7096,10 @@
           "maxHeatingW": 4520,
           "maxCoolingW": 3810
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 134
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-50-r32",
@@ -6921,7 +7179,10 @@
           "maxHeatingW": 5200,
           "maxCoolingW": 5400
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 136
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-80-r32",
@@ -7001,7 +7262,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-80-t-r32",
@@ -7081,7 +7345,10 @@
           "maxHeatingW": 8450,
           "maxCoolingW": 8500
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 140
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-120-r32",
@@ -7161,7 +7428,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-120-t-r32",
@@ -7241,7 +7511,10 @@
           "maxHeatingW": 11470,
           "maxCoolingW": 10300
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 143
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-150-r32",
@@ -7321,7 +7594,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "chaffoteaux-arianext-m-hybrid-universal-150-t-r32",
@@ -7401,7 +7677,10 @@
           "maxHeatingW": 13790,
           "maxCoolingW": 11880
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 151
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla04ev3",
@@ -7464,7 +7743,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.29
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla06ev3",
@@ -7527,7 +7810,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.52,
+        "scopMediumTempW55": 3.28
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla08ev3",
@@ -7590,7 +7877,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.61,
+        "scopMediumTempW55": 3.35
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla09dv3",
@@ -7653,7 +7944,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.82,
+        "scopMediumTempW55": 3.44,
+        "seer": 5.62
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla09dw1",
@@ -7716,7 +8012,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.82,
+        "scopMediumTempW55": 3.44,
+        "seer": 5.62
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla11dv3",
@@ -7779,7 +8080,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.73,
+        "scopMediumTempW55": 3.37,
+        "seer": 5.79
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla11dw1",
@@ -7842,7 +8148,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.73,
+        "scopMediumTempW55": 3.37,
+        "seer": 5.79
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla14dv3",
@@ -7905,7 +8216,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.7,
+        "scopMediumTempW55": 3.42,
+        "seer": 5.71
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla14dw1",
@@ -7968,7 +8284,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.7,
+        "scopMediumTempW55": 3.42,
+        "seer": 5.71
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla16dv3",
@@ -8031,7 +8352,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.69,
+        "scopMediumTempW55": 3.37,
+        "seer": 5.59
+      }
     },
     {
       "id": "daikin-altherma-3m-ebla16dw1",
@@ -8094,7 +8420,12 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.69,
+        "scopMediumTempW55": 3.37,
+        "seer": 5.59
+      }
     },
     {
       "id": "daikin-altherma-3-r-erga04ev",
@@ -8156,7 +8487,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.54,
+        "scopMediumTempW55": 3.29
+      }
     },
     {
       "id": "daikin-altherma-3-r-erga06evh",
@@ -8218,7 +8553,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.52,
+        "scopMediumTempW55": 3.28
+      }
     },
     {
       "id": "daikin-altherma-3-r-erga08evh7",
@@ -8280,7 +8619,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.61,
+        "scopMediumTempW55": 3.35
+      }
     },
     {
       "id": "daikin-altherma-3-r-erla11dv3",
@@ -8342,7 +8685,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.72,
+        "scopMediumTempW55": 3.27
+      }
     },
     {
       "id": "daikin-altherma-3-r-erla11dw1",
@@ -8404,7 +8751,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.72,
+        "scopMediumTempW55": 3.27
+      }
     },
     {
       "id": "daikin-altherma-3-r-erla14dv3",
@@ -8466,7 +8817,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.68,
+        "scopMediumTempW55": 3.26
+      }
     },
     {
       "id": "daikin-altherma-3-r-erla14dw1",
@@ -8528,7 +8883,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.68,
+        "scopMediumTempW55": 3.26
+      }
     },
     {
       "id": "daikin-altherma-3-r-erla16dv37",
@@ -8590,7 +8949,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.68,
+        "scopMediumTempW55": 3.35
+      }
     },
     {
       "id": "daikin-altherma-3-r-erla16dw17",
@@ -8652,7 +9015,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.68,
+        "scopMediumTempW55": 3.35
+      }
     },
     {
       "id": "daikin-altherma-3-r-mt-erra08ev3",
@@ -8714,7 +9081,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.79,
+        "scopMediumTempW55": 3.37
+      }
     },
     {
       "id": "daikin-altherma-3-r-mt-erra08ew1",
@@ -8776,7 +9147,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.95,
+        "scopMediumTempW55": 3.47
+      }
     },
     {
       "id": "daikin-altherma-3-r-mt-erra10ev3",
@@ -8838,7 +9213,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.82,
+        "scopMediumTempW55": 3.38
+      }
     },
     {
       "id": "daikin-altherma-3-r-mt-erra10ew1",
@@ -8900,7 +9279,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.98,
+        "scopMediumTempW55": 3.48
+      }
     },
     {
       "id": "daikin-altherma-3-r-mt-erra12ev3",
@@ -8962,7 +9345,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.82,
+        "scopMediumTempW55": 3.47
+      }
     },
     {
       "id": "daikin-altherma-3-r-mt-erra12ew1",
@@ -9024,7 +9411,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.98,
+        "scopMediumTempW55": 3.58
+      }
     },
     {
       "id": "daikin-altherma-3-h-ht-epra14dv37",
@@ -9086,7 +9477,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.57,
+        "scopMediumTempW55": 3.62
+      }
     },
     {
       "id": "daikin-altherma-3-h-ht-epra14dw17",
@@ -9148,7 +9543,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.81,
+        "scopMediumTempW55": 3.63
+      }
     },
     {
       "id": "daikin-altherma-3-h-ht-epra16dv37",
@@ -9210,7 +9609,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.57,
+        "scopMediumTempW55": 3.62
+      }
     },
     {
       "id": "daikin-altherma-3-h-ht-epra16dw17",
@@ -9272,7 +9675,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.81,
+        "scopMediumTempW55": 3.63
+      }
     },
     {
       "id": "daikin-altherma-3-h-ht-epra18dv37",
@@ -9334,7 +9741,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.57,
+        "scopMediumTempW55": 3.62
+      }
     },
     {
       "id": "daikin-altherma-3-h-ht-epra18dw17",
@@ -9396,7 +9807,11 @@
           "heatingConditions": "EN 14511 · aria esterna −7 °C BS · acqua mandata/ritorno 35/30 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.81,
+        "scopMediumTempW55": 3.63
+      }
     },
     {
       "id": "gree-versati-v-6-monofase",
@@ -9456,7 +9871,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 205,
+        "etaMediumTempPercent": 152
+      }
     },
     {
       "id": "gree-versati-v-8-monofase",
@@ -9516,7 +9935,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 202,
+        "etaMediumTempPercent": 152
+      }
     },
     {
       "id": "gree-versati-v-10-monofase",
@@ -9577,7 +10000,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 194,
+        "etaMediumTempPercent": 152
+      }
     },
     {
       "id": "gree-versati-v-10-trifase",
@@ -9638,7 +10065,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 189,
+        "etaMediumTempPercent": 147
+      }
     },
     {
       "id": "gree-versati-v-12-monofase",
@@ -9699,7 +10130,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 188,
+        "etaMediumTempPercent": 141
+      }
     },
     {
       "id": "gree-versati-v-12-trifase",
@@ -9760,7 +10195,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 187,
+        "etaMediumTempPercent": 140
+      }
     },
     {
       "id": "gree-versati-v-14-monofase",
@@ -9821,7 +10260,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 186,
+        "etaMediumTempPercent": 140
+      }
     },
     {
       "id": "gree-versati-v-14-trifase",
@@ -9882,7 +10325,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 187,
+        "etaMediumTempPercent": 140
+      }
     },
     {
       "id": "gree-versati-v-16-monofase",
@@ -9943,7 +10390,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 188,
+        "etaMediumTempPercent": 137
+      }
     },
     {
       "id": "gree-versati-v-16-trifase",
@@ -10004,7 +10455,11 @@
           "heatingConditions": "EN 14511 · aria esterna 7 °C · acqua mandata/ritorno 45/40 °C",
           "coolingConditions": "EN 14511 · aria esterna 35 °C · acqua mandata/ritorno 7/12 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "etaLowTempPercent": 186,
+        "etaMediumTempPercent": 134
+      }
     },
     {
       "id": "gree-versati-iii-4-split-monofase",
@@ -10587,7 +11042,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.46,
+        "scopMediumTempW55": 3.2
+      }
     },
     {
       "id": "lg-hm071mrs-ua40",
@@ -10674,7 +11133,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.48,
+        "scopMediumTempW55": 3.2
+      }
     },
     {
       "id": "lg-hm091mrs-ua40",
@@ -10761,7 +11224,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.55,
+        "scopMediumTempW55": 3.2
+      }
     },
     {
       "id": "lg-hm093hf-ub40",
@@ -10848,7 +11315,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 5.2,
+        "scopMediumTempW55": 3.86
+      }
     },
     {
       "id": "lg-hm121hf-ub60",
@@ -10935,7 +11406,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 5.45,
+        "scopMediumTempW55": 3.97
+      }
     },
     {
       "id": "lg-hm121mrs-ub40",
@@ -11022,7 +11497,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.47
+      }
     },
     {
       "id": "lg-hm123mrs-ub40",
@@ -11109,7 +11588,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.67,
+        "scopMediumTempW55": 3.47
+      }
     },
     {
       "id": "lg-hm141hf-ub60",
@@ -11196,7 +11679,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 5.38,
+        "scopMediumTempW55": 3.96
+      }
     },
     {
       "id": "lg-hm141mrs-ub40",
@@ -11283,7 +11770,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.62,
+        "scopMediumTempW55": 3.46
+      }
     },
     {
       "id": "lg-hm143mrs-ub40",
@@ -11370,7 +11861,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.62,
+        "scopMediumTempW55": 3.46
+      }
     },
     {
       "id": "lg-hm161hf-ub60",
@@ -11457,7 +11952,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 5.11,
+        "scopMediumTempW55": 3.92
+      }
     },
     {
       "id": "lg-hm161mrs-ub40",
@@ -11544,7 +12043,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.53,
+        "scopMediumTempW55": 3.45
+      }
     },
     {
       "id": "lg-hm163mrs-ub40",
@@ -11631,7 +12134,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.53,
+        "scopMediumTempW55": 3.45
+      }
     },
     {
       "id": "lg-hm513mr-uxc0",
@@ -11717,7 +12224,11 @@
           "heatingConditions": "Scheda LG · aria esterna 7 °C · acqua mandata 35 °C",
           "coolingConditions": "Scheda LG · aria esterna 35 °C · acqua mandata 18 °C"
         }
-      ]
+      ],
+      "seasonal": {
+        "scopLowTempW35": 4.26,
+        "scopMediumTempW55": 3.21
+      }
     }
   ]
 }

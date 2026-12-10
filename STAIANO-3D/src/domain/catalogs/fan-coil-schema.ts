@@ -32,9 +32,12 @@ export const fanCoilProductSchema = z.object({
         coolingConditions: z.string(),
         heatingConditions: z.string(),
         noiseConditions: z.string(),
+        // shortcut: inputW per velocità FASE I1 a mano in fan-coils.json da energy-recovery; scripts/catalog-import/fan-coils.py li perderebbe in rigenerazione, riapplicarli finché l'import non li produce.
+        inputW: positive.nullable().default(null),
       }),
     )
     .min(1),
+  inputWMax: positive.nullable().optional(),
   sourceMetadata: sourceMetadataSchema,
   ceilingInstallation: z
     .object({

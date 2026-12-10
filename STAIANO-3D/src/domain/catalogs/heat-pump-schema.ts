@@ -42,6 +42,17 @@ export const heatPumpProductSchema = z.object({
         ),
     )
     .min(1),
+  // shortcut: seasonal FASE I1 a mano in heat-pumps.json da energy-recovery; scripts/catalog-import/heat-pumps.py lo perderebbe in rigenerazione, riapplicarlo finché l'import non lo produce.
+  seasonal: z
+    .object({
+      scopLowTempW35: positive.nullable().optional(),
+      scopMediumTempW55: positive.nullable().optional(),
+      seer: positive.nullable().optional(),
+      etaLowTempPercent: positive.nullable().optional(),
+      etaMediumTempPercent: positive.nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 export const heatPumpCatalogSchema = z
   .object({

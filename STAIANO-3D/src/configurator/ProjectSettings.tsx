@@ -1,7 +1,12 @@
 "use client";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "@phosphor-icons/react";
-import type { Project } from "@/schemas/project";
+import {
+  CONTOTERMINO_CLIMATE_ZONES,
+  CONTOTERMINO_SUBJECT_TYPES,
+  type ContotermicoSettings,
+  type Project,
+} from "@/schemas/project";
 import {
   newId,
   normalizeProjectCode,
@@ -98,6 +103,8 @@ export function ProjectSettings({
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             const submitter = (event.nativeEvent as SubmitEvent).submitter;
+            const ctZone = String(data.get("ct_climateZone"));
+            const ctSubject = String(data.get("ct_subjectType"));
             const settings = {
               ...project.projectSettings,
               defaultHeightM: numberFromForm(data.get("height")),
@@ -144,6 +151,28 @@ export function ProjectSettings({
                 fallbackCop: numberFromForm(data.get("sa_fallbackCop")),
                 fallbackEer: numberFromForm(data.get("sa_fallbackEer")),
               },
+              contotermico: {
+                climateZone: CONTOTERMINO_CLIMATE_ZONES.includes(
+                  ctZone as ContotermicoSettings["climateZone"],
+                )
+                  ? (ctZone as ContotermicoSettings["climateZone"])
+                  : project.projectSettings.contotermico.climateZone,
+                subjectType: CONTOTERMINO_SUBJECT_TYPES.includes(
+                  ctSubject as ContotermicoSettings["subjectType"],
+                )
+                  ? (ctSubject as ContotermicoSettings["subjectType"])
+                  : project.projectSettings.contotermico.subjectType,
+                eligibleSpendEuro:
+                  String(data.get("ct_eligibleSpendEuro") ?? "").trim() === ""
+                    ? null
+                    : Math.max(
+                        0,
+                        numberFromForm(data.get("ct_eligibleSpendEuro")),
+                      ),
+                replacesExistingGenerator:
+                  data.get("ct_replaces") === "on",
+                noOtherIncentives: data.get("ct_noOther") === "on",
+              } satisfies ContotermicoSettings,
             };
             if (
               submitter instanceof HTMLButtonElement &&
@@ -344,6 +373,89 @@ export function ProjectSettings({
                 </label>
               ))}
             </div>
+            <h4>Conto Termico 3.0 (stima)</h4>
+            <p className="nota">
+              Dichiarazioni per la stima dell’incentivo pompe di calore
+              (DM 7/8/2025, III.A) nella pagina Controlli: zona climatica del
+              comune, soggetto e spesa ammissibile. Vuoto sulla spesa = nessun
+              massimale percentuale applicato. La stima non entra in distinta
+              né nel dossier.
+            </p>
+            <div className="griglia-impostazioni">
+              <label className="campo">
+                <span>Zona climatica</span>
+                <select
+                  name="ct_climateZone"
+                  defaultValue={
+                    project.projectSettings.contotermico.climateZone
+                  }
+                >
+                  {CONTOTERMINO_CLIMATE_ZONES.map((zone) => (
+                    <option key={zone} value={zone}>
+                      Zona {zone}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="campo">
+                <span>Soggetto</span>
+                <select
+                  name="ct_subjectType"
+                  defaultValue={
+                    project.projectSettings.contotermico.subjectType
+                  }
+                >
+                  <option value="privato">Privato</option>
+                  <option value="pa">PA</option>
+                  <option value="paSpecial">
+                    PA casi 100% (Comuni ≤15.000 ab. / scuole / ospedali SSN)
+                  </option>
+                  <option value="impresaPiccola">Impresa piccola</option>
+                  <option value="impresaMedia">Impresa media</option>
+                  <option value="impresaGrande">Impresa grande</option>
+                  <option value="etsNonEconomico">ETS non economico</option>
+                </select>
+              </label>
+              <label className="campo">
+                <span>Spesa ammissibile (€)</span>
+                <input
+                  name="ct_eligibleSpendEuro"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="vuoto = nessun massimale"
+                  defaultValue={
+                    project.projectSettings.contotermico.eligibleSpendEuro ??
+                    ""
+                  }
+                />
+              </label>
+            </div>
+            <label className="campo campo-spunta">
+              <input
+                type="checkbox"
+                name="ct_replaces"
+                defaultChecked={
+                  project.projectSettings.contotermico
+                    .replacesExistingGenerator
+                }
+              />
+              <span>
+                Sostituzione di generatore esistente (edificio esistente)
+              </span>
+            </label>
+            <label className="campo campo-spunta">
+              <input
+                type="checkbox"
+                name="ct_noOther"
+                defaultChecked={
+                  project.projectSettings.contotermico.noOtherIncentives
+                }
+              />
+              <span>
+                Nessun altro incentivo statale sulle stesse spese
+              </span>
+            </label>
           </section>
           <section className="scheda-impostazioni">
             <header>

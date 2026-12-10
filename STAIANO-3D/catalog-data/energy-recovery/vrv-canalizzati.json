@@ -1,0 +1,1280 @@
+{
+  "family": "vrv+ducted",
+  "recoveredAt": "2026-12-10",
+  "agent": "C",
+  "records": [
+    {
+      "productId": "daikin-rxyscq4tv1",
+      "outdoorId": "daikin-rxyscq4tv1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSCQ4TV1",
+      "modelOutdoor": "RXYSCQ4TV1",
+      "modelIndoor": null,
+      "eer": null,
+      "cop": null,
+      "seer": 8.1,
+      "scop": 4.6,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 107
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 3x FXSQ25A2VEB + 1x FXSQ32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSCQ-TV1.html): COP nominale 'COP at nom. capacity 6°CWB' = None; EERd condizione A (35°C - 27/19) pubblicato = None (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella ufficiale RXYSCQ-TV1: celle COP/EERd A per 4TV1 vuote nella sezione principale.",
+      "kind": "vrv-outdoor"
+    },
+    {
+      "productId": "daikin-rxyscq5tv1",
+      "outdoorId": "daikin-rxyscq5tv1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSCQ5TV1",
+      "modelOutdoor": "RXYSCQ5TV1",
+      "modelIndoor": null,
+      "eer": 2.7,
+      "cop": 4.07,
+      "seer": 7.7,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": 3440,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 107
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXSQ32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SCOP in cella unita' per 5TV1+6TV1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSCQ-TV1.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.07; EERd condizione A (35°C - 27/19) pubblicato = 2.7 (Pdc dichiarata = capacita' nominale di tabella). Power input riscaldamento nominale 6°CWB pubblicato = 3.44 kW. Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 107
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSCQ-TV1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop",
+            "inputHeatingW"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxyscq6tv1",
+      "outdoorId": "daikin-rxyscq6tv1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSCQ6TV1",
+      "modelOutdoor": "RXYSCQ6TV1",
+      "modelIndoor": null,
+      "eer": 2.7,
+      "cop": 3.71,
+      "seer": 7.1,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": 4180,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 107
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 2x FXSQ32A2VEB + 2x FXSQ40A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SCOP in cella unita' per 5TV1+6TV1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSCQ-TV1.html): COP nominale 'COP at nom. capacity 6°CWB' = 3.71; EERd condizione A (35°C - 27/19) pubblicato = 2.7 (Pdc dichiarata = capacita' nominale di tabella). Power input riscaldamento nominale 6°CWB pubblicato = 4.18 kW. Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 107
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSCQ-TV1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop",
+            "inputHeatingW"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq4tv9",
+      "outdoorId": "daikin-rxysq4tv9",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ4TV9",
+      "modelOutdoor": "RXYSQ4TV9",
+      "modelIndoor": null,
+      "eer": 3.1,
+      "cop": 4.52,
+      "seer": 7.0,
+      "scop": 4.4,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 3x FXSQ25A2VEB + 1x FXSQ32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TV9.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.52; EERd condizione A (35°C - 27/19) pubblicato = 3.1 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TV9.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq5tv9",
+      "outdoorId": "daikin-rxysq5tv9",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ5TV9",
+      "modelOutdoor": "RXYSQ5TV9",
+      "modelIndoor": null,
+      "eer": 2.7,
+      "cop": 4.28,
+      "seer": 6.8,
+      "scop": 4.6,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXSQ32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TV9.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.28; EERd condizione A (35°C - 27/19) pubblicato = 2.7 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TV9.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq6tv9",
+      "outdoorId": "daikin-rxysq6tv9",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ6TV9",
+      "modelOutdoor": "RXYSQ6TV9",
+      "modelIndoor": null,
+      "eer": 2.7,
+      "cop": 3.9,
+      "seer": 7.0,
+      "scop": 4.9,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 2x FXSA32A2VEB + 2x FXSA40A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TV9.html): COP nominale 'COP at nom. capacity 6°CWB' = 3.9; EERd condizione A (35°C - 27/19) pubblicato = 2.7 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TV9.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq4ty9",
+      "outdoorId": "daikin-rxysq4ty9",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ4TY9",
+      "modelOutdoor": "RXYSQ4TY9",
+      "modelIndoor": null,
+      "eer": 3.1,
+      "cop": 4.52,
+      "seer": 6.8,
+      "scop": 3.9,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 3x FXSQ25A2VEB + 1x FXSQ32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY9.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.52; EERd condizione A (35°C - 27/19) pubblicato = 3.1 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. COP/EERd da tabella RXYSQ-TY9 (colonne RXYSQ4/5/6T8YB9); COP coincidenti anche in tabella RXYSQ-TY1 per le colonne T7Y1B 4/5/6.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY9.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq5ty9",
+      "outdoorId": "daikin-rxysq5ty9",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ5TY9",
+      "modelOutdoor": "RXYSQ5TY9",
+      "modelIndoor": null,
+      "eer": 2.6,
+      "cop": 4.28,
+      "seer": 6.6,
+      "scop": 4.2,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXSQ32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY9.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.28; EERd condizione A (35°C - 27/19) pubblicato = 2.6 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. COP/EERd da tabella RXYSQ-TY9 (colonne RXYSQ4/5/6T8YB9); COP coincidenti anche in tabella RXYSQ-TY1 per le colonne T7Y1B 4/5/6.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY9.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq6ty9",
+      "outdoorId": "daikin-rxysq6ty9",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ6TY9",
+      "modelOutdoor": "RXYSQ6TY9",
+      "modelIndoor": null,
+      "eer": 2.6,
+      "cop": 3.9,
+      "seer": 6.8,
+      "scop": 4.4,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 2x FXSQ32A2VEB + 2x FXSQ40A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY9.html): COP nominale 'COP at nom. capacity 6°CWB' = 3.9; EERd condizione A (35°C - 27/19) pubblicato = 2.6 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. COP/EERd da tabella RXYSQ-TY9 (colonne RXYSQ4/5/6T8YB9); COP coincidenti anche in tabella RXYSQ-TY1 per le colonne T7Y1B 4/5/6.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY9.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq8ty1",
+      "outdoorId": "daikin-rxysq8ty1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ8TY1",
+      "modelOutdoor": "RXYSQ8TY1",
+      "modelIndoor": null,
+      "eer": 2.6,
+      "cop": 3.85,
+      "seer": 6.3,
+      "scop": 4.2,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXMQ50P7VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SEER in cella unita' per 8TY1+10TY1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY1.html): COP nominale 'COP at nom. capacity 6°CWB' = 3.85; EERd condizione A (35°C - 27/19) pubblicato = 2.6 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSQ-TY1: intestazioni colonne verificati (8TMY1B); 6T7Y1B e' in ultima colonna (Archived).",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq10ty1",
+      "outdoorId": "daikin-rxysq10ty1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ10TY1",
+      "modelOutdoor": "RXYSQ10TY1",
+      "modelIndoor": null,
+      "eer": 2.8,
+      "cop": 4.24,
+      "seer": 6.3,
+      "scop": 4.1,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXMQ63P7VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SEER in cella unita' per 8TY1+10TY1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY1.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.24; EERd condizione A (35°C - 27/19) pubblicato = 2.8 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSQ-TY1: intestazioni colonne verificati (10TMY1B); 6T7Y1B e' in ultima colonna (Archived).",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysq12ty1",
+      "outdoorId": "daikin-rxysq12ty1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSQ12TY1",
+      "modelOutdoor": "RXYSQ12TY1",
+      "modelIndoor": null,
+      "eer": 2.7,
+      "cop": 4.09,
+      "seer": 6.5,
+      "scop": 4.3,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 108
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 6x FXMQ50P7VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY1.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.09; EERd condizione A (35°C - 27/19) pubblicato = 2.7 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSQ-TY1: intestazioni colonne verificati (12TMY1B); 6T7Y1B e' in ultima colonna (Archived).",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 108
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSQ-TY1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysa4av1",
+      "outdoorId": "daikin-rxysa4av1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSA4AV1",
+      "modelOutdoor": "RXYSA4AV1",
+      "modelIndoor": null,
+      "eer": null,
+      "cop": null,
+      "seer": 8.2,
+      "scop": 5.1,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 111
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 3x FXSA25A2VEB + 1x FXSA32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AV1.html): COP nominale 'COP at nom. capacity 6°CWB' = None; EERd condizione A (35°C - 27/19) pubblicato = None (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSA-AV1 ufficiale non restituita dal sito al fetch (pagina senza tabella / snippet non utilizzabile come fonte): COP/EERd non riportati per non attribuire valori della versione AY1.",
+      "kind": "vrv-outdoor"
+    },
+    {
+      "productId": "daikin-rxysa5av1",
+      "outdoorId": "daikin-rxysa5av1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSA5AV1",
+      "modelOutdoor": "RXYSA5AV1",
+      "modelIndoor": null,
+      "eer": null,
+      "cop": null,
+      "seer": 7.7,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 111
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXSA32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SCOP in cella unita' per 5AV1+6AV1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AV1.html): COP nominale 'COP at nom. capacity 6°CWB' = None; EERd condizione A (35°C - 27/19) pubblicato = None (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSA-AV1 ufficiale non restituita dal sito al fetch (pagina senza tabella / snippet non utilizzabile come fonte): COP/EERd non riportati per non attribuire valori della versione AY1.",
+      "kind": "vrv-outdoor"
+    },
+    {
+      "productId": "daikin-rxysa6av1",
+      "outdoorId": "daikin-rxysa6av1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSA6AV1",
+      "modelOutdoor": "RXYSA6AV1",
+      "modelIndoor": null,
+      "eer": null,
+      "cop": null,
+      "seer": 7.6,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 111
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 2x FXSA32A2VEB + 2x FXSA40A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SCOP in cella unita' per 5AV1+6AV1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AV1.html): COP nominale 'COP at nom. capacity 6°CWB' = None; EERd condizione A (35°C - 27/19) pubblicato = None (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSA-AV1 ufficiale non restituita dal sito al fetch (pagina senza tabella / snippet non utilizzabile come fonte): COP/EERd non riportati per non attribuire valori della versione AY1.",
+      "kind": "vrv-outdoor"
+    },
+    {
+      "productId": "daikin-rxysa4ay1",
+      "outdoorId": "daikin-rxysa4ay1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSA4AY1",
+      "modelOutdoor": "RXYSA4AY1",
+      "modelIndoor": null,
+      "eer": 3.4,
+      "cop": 4.49,
+      "seer": 7.9,
+      "scop": 4.9,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 111
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 3x FXSA25A2VEB + 1x FXSA32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AY1.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.49; EERd condizione A (35°C - 27/19) pubblicato = 3.4 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSA-AY1: colonne 4A7Y1B/5A7Y1B/6A7Y1B (Archived) allineate a SEER/SCOP combinazione consigliata coincidenti con catalogo locale.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 111
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AY1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysa5ay1",
+      "outdoorId": "daikin-rxysa5ay1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSA5AY1",
+      "modelOutdoor": "RXYSA5AY1",
+      "modelIndoor": null,
+      "eer": 3.1,
+      "cop": 4.2,
+      "seer": 7.4,
+      "scop": 4.5,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 111
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 4x FXSA32A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SCOP in cella unita' per 5AY1+6AY1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AY1.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.2; EERd condizione A (35°C - 27/19) pubblicato = 3.1 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSA-AY1: colonne 4A7Y1B/5A7Y1B/6A7Y1B (Archived) allineate a SEER/SCOP combinazione consigliata coincidenti con catalogo locale.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 111
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AY1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-rxysa6ay1",
+      "outdoorId": "daikin-rxysa6ay1",
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "RXYSA6AY1",
+      "modelOutdoor": "RXYSA6AY1",
+      "modelIndoor": null,
+      "eer": 3.0,
+      "cop": 4.1,
+      "seer": 7.3,
+      "scop": 4.5,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali Prated,c/Prated,h in tabella; efficienze stagionali eta_s,c/eta_s,h, SEER, SCOP riferiti alla combinazione consigliata (vedi notes); pagina senza valori EER/COP/assorbimento e senza condizioni T interne/esterne esplicite per SEER/SCOP oltre LOT21 Tier 2; COP/EERd(/assorbimento riscaldamento SCQ5-6) da tabella prodotto ufficiale Daikin EU indicata in notes, accesso 2026-12-10",
+      "granularity": "outdoor",
+      "confidence": "reference-indoor",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 111
+      },
+      "notes": "SEER/SCOP pubblicati con la combinazione consigliata in tabella: 2x FXSA32A2VEB + 2x FXSA40A2VEB. La pagina dichiara 'Dati pubblicati con unita' interne operanti in condizioni reali' e conformita' LOT 21 - Tier 2. Nessun EER/COP ne' potenza assorbita nominale pubblicati nella tabella della pagina: campi lasciati null (non stimati). SCOP in cella unita' per 5AY1+6AY1. Integrazione web ufficiale (accesso 2026-12-10, https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AY1.html): COP nominale 'COP at nom. capacity 6°CWB' = 4.1; EERd condizione A (35°C - 27/19) pubblicato = 3.0 (Pdc dichiarata = capacita' nominale di tabella). Nessuna riga Power input raffrescamento pubblicata nelle tabelle ufficiali consultate: inputCoolingW null. Tabella RXYSA-AY1: colonne 4A7Y1B/5A7Y1B/6A7Y1B (Archived) allineate a SEER/SCOP combinazione consigliata coincidenti con catalogo locale.",
+      "kind": "vrv-outdoor",
+      "sources": [
+        {
+          "kind": "local",
+          "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+          "page": 111
+        },
+        {
+          "kind": "web",
+          "url": "https://www.daikin.eu/en_us/products/product.table.html/RXYSA-AY1.html",
+          "accessed": "2026-12-10",
+          "fields": [
+            "eer",
+            "cop"
+          ],
+          "detail": "Tabella prodotto ufficiale Daikin EU: EERd condizione A / COP / assorbimento riscaldamento (valori gia' in notes/conditions)"
+        }
+      ]
+    },
+    {
+      "productId": "daikin-fba35a9-rxm35a9",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA35A9 + RXM35A9",
+      "modelOutdoor": "RXM35A9",
+      "modelIndoor": "FBA35A9",
+      "eer": 4.02,
+      "cop": 4.02,
+      "seer": 6.23,
+      "scop": 4.07,
+      "inputCoolingW": 850,
+      "inputHeatingW": 1000,
+      "conditions": "Potenza assorbita nominale Raffrescamento/Riscaldamento (kW) in tabella; efficienza stagionale in conformita' a EN14825 (raffrescamento Pdesign, riscaldamento condizioni climatiche medie); EER/COP 'Efficienza nominale'. Nota a pie' pagina: valori EER/COP dichiarati solo ai fini delle detrazioni fiscali.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 57
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "daikin-fba50a9-rxm50a-9-",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA50A9 + RXM50A(9)",
+      "modelOutdoor": "RXM50A(9)",
+      "modelIndoor": "FBA50A9",
+      "eer": 3.55,
+      "cop": 3.83,
+      "seer": 6.27,
+      "scop": 4.06,
+      "inputCoolingW": 1410,
+      "inputHeatingW": 1440,
+      "conditions": "Potenza assorbita nominale Raffrescamento/Riscaldamento (kW) in tabella; efficienza stagionale in conformita' a EN14825 (raffrescamento Pdesign, riscaldamento condizioni climatiche medie); EER/COP 'Efficienza nominale'. Nota a pie' pagina: valori EER/COP dichiarati solo ai fini delle detrazioni fiscali.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 57
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "daikin-fba60a9-rxm60a",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA60A9 + RXM60A",
+      "modelOutdoor": "RXM60A",
+      "modelIndoor": "FBA60A9",
+      "eer": 3.48,
+      "cop": 3.71,
+      "seer": 5.91,
+      "scop": 4.01,
+      "inputCoolingW": 1640,
+      "inputHeatingW": 1890,
+      "conditions": "Potenza assorbita nominale Raffrescamento/Riscaldamento (kW) in tabella; efficienza stagionale in conformita' a EN14825 (raffrescamento Pdesign, riscaldamento condizioni climatiche medie); EER/COP 'Efficienza nominale'. Nota a pie' pagina: valori EER/COP dichiarati solo ai fini delle detrazioni fiscali.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 57
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "daikin-fba71a9-rzasg71mv1",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA71A9 + RZASG71MV1",
+      "modelOutdoor": "RZASG71MV1",
+      "modelIndoor": "FBA71A9",
+      "eer": 3.6,
+      "cop": 3.89,
+      "seer": 6.19,
+      "scop": 4.01,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali (Nom.) in tabella; raffrescamento/riscadamento di ambienti con Pdesign, SEER, eta_s,c; riscaldamento condizioni climatiche medie (SCOP/A, eta_s,h); EER/COP 'Efficienza nominale'.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 90
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella. Nessuna riga 'Potenza assorbita' nella tabella p.90: assorbimenti nominali non pubblicati in questa fonte, lasciati null.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "daikin-fba100a-rzasg100mv-1-",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA100A + RZASG100MV(1)",
+      "modelOutdoor": "RZASG100MV(1)",
+      "modelIndoor": "FBA100A",
+      "eer": 3.2,
+      "cop": 4.77,
+      "seer": 5.83,
+      "scop": 3.85,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali (Nom.) in tabella; raffrescamento/riscadamento di ambienti con Pdesign, SEER, eta_s,c; riscaldamento condizioni climatiche medie (SCOP/A, eta_s,h); EER/COP 'Efficienza nominale'.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 90
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella. Nessuna riga 'Potenza assorbita' nella tabella p.90: assorbimenti nominali non pubblicati in questa fonte, lasciati null.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "daikin-fba125a-rzasg125mv-1-",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA125A + RZASG125MV(1)",
+      "modelOutdoor": "RZASG125MV(1)",
+      "modelIndoor": "FBA125A",
+      "eer": 2.61,
+      "cop": 4.01,
+      "seer": 5.49,
+      "scop": 3.63,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali (Nom.) in tabella; raffrescamento/riscadamento di ambienti con Pdesign, SEER, eta_s,c; riscaldamento condizioni climatiche medie (SCOP/A, eta_s,h); EER/COP 'Efficienza nominale'.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 90
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella. Nessuna riga 'Potenza assorbita' nella tabella p.90: assorbimenti nominali non pubblicati in questa fonte, lasciati null.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "daikin-fba140a-rzasg140mv-1-",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Daikin",
+      "model": "FBA140A + RZASG140MV(1)",
+      "modelOutdoor": "RZASG140MV(1)",
+      "modelIndoor": "FBA140A",
+      "eer": 2.81,
+      "cop": 3.98,
+      "seer": 5.81,
+      "scop": 3.85,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "conditions": "Capacita' nominali (Nom.) in tabella; raffrescamento/riscadamento di ambienti con Pdesign, SEER, eta_s,c; riscaldamento condizioni climatiche medie (SCOP/A, eta_s,h); EER/COP 'Efficienza nominale'.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/daikin-residential-2025.pdf",
+        "page": 90
+      },
+      "notes": "Combinazione esatta indoor+outdoor come da intestazione tabella. SCOP/Pdesign riscaldamento in cella unita' tra colonna 140MV(1) e 100MY(1) (stesso valore 3,85 pubblicato per entrambe). Nessuna riga 'Potenza assorbita' nella tabella p.90.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m35ja2-puz-zm35vka2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M35JA2 + PUZ-ZM35VKA2",
+      "modelOutdoor": "PUZ-ZM35VKA2",
+      "modelIndoor": "PEAD-M35JA2",
+      "eer": 4.3,
+      "cop": 4.5,
+      "seer": 6.3,
+      "scop": 4.1,
+      "inputCoolingW": 837,
+      "inputHeatingW": 911,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m50ja2-puz-zm50vka2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M50JA2 + PUZ-ZM50VKA2",
+      "modelOutdoor": "PUZ-ZM50VKA2",
+      "modelIndoor": "PEAD-M50JA2",
+      "eer": 4.2,
+      "cop": 4.4,
+      "seer": 6.4,
+      "scop": 4.4,
+      "inputCoolingW": 1190,
+      "inputHeatingW": 1363,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m60ja2-puz-zm60vha2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M60JA2 + PUZ-ZM60VHA2",
+      "modelOutdoor": "PUZ-ZM60VHA2",
+      "modelIndoor": "PEAD-M60JA2",
+      "eer": 4.1,
+      "cop": 4.4,
+      "seer": 6.2,
+      "scop": 4.2,
+      "inputCoolingW": 1487,
+      "inputHeatingW": 1590,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m71ja2-puz-zm71vha2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M71JA2 + PUZ-ZM71VHA2",
+      "modelOutdoor": "PUZ-ZM71VHA2",
+      "modelIndoor": "PEAD-M71JA2",
+      "eer": 4.0,
+      "cop": 4.2,
+      "seer": 6.3,
+      "scop": 4.3,
+      "inputCoolingW": 1775,
+      "inputHeatingW": 1904,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m100ja2-puz-zm100vka2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M100JA2 + PUZ-ZM100VKA2",
+      "modelOutdoor": "PUZ-ZM100VKA2",
+      "modelIndoor": "PEAD-M100JA2",
+      "eer": 4.2,
+      "cop": 4.4,
+      "seer": 6.6,
+      "scop": 4.4,
+      "inputCoolingW": 2261,
+      "inputHeatingW": 2545,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41). Valori SEER/SCOP/consumo per 100-140 sono pubblicati come coppia 1f/3f: registrato il valore 1f coerente con l'unita' esterna di catalogo VKA2 monofase (SEER 100: 6,6/6,5 - 1f/3f (verificato visivamente su render pagina); 125: 6,2/6,1; 140: 6,1/6,1; SCOP 100-140 identico 1f/3f).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m125ja2-puz-zm125vka2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M125JA2 + PUZ-ZM125VKA2",
+      "modelOutdoor": "PUZ-ZM125VKA2",
+      "modelIndoor": "PEAD-M125JA2",
+      "eer": 3.75,
+      "cop": 3.72,
+      "seer": 6.2,
+      "scop": 4.1,
+      "inputCoolingW": 3333,
+      "inputHeatingW": 3763,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41). Valori SEER/SCOP/consumo per 100-140 sono pubblicati come coppia 1f/3f: registrato il valore 1f coerente con l'unita' esterna di catalogo VKA2 monofase (SEER 100: 6,6/6,5 - 1f/3f; 125: 6,2/6,1; 140: 6,1/6,1; SCOP 100-140 identico 1f/3f). FIX R1: coppia SEER 100 corretta 6,6/6,5 (1f/3f) nella parentesi (il valore record SEER resta invariato).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "mitsubishi-pead-m140ja2-puz-zm140vka2",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Mitsubishi Electric",
+      "model": "PEAD-M140JA2 + PUZ-ZM140VKA2",
+      "modelOutdoor": "PUZ-ZM140VKA2",
+      "modelIndoor": "PEAD-M140JA2",
+      "eer": 3.62,
+      "cop": 3.9,
+      "seer": 6.1,
+      "scop": 4.1,
+      "inputCoolingW": 3701,
+      "inputHeatingW": 4102,
+      "conditions": "EER e Potenza assorbita nominale raffrescamento a T+35C; COP e potenza assorbita nominale riscaldamento a T+7C; SEER/eta_sc (PdesignC) e SCOP/eta_sh riscaldamento stagione media (Pdesignh a T-10C) come da righe tabella. Condizioni aria interne non riportate nella scheda.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/mitsubishi-electric/scheda_tecnica_5027-dda8969e.pdf",
+        "page": 1
+      },
+      "notes": "Tabella 'CANALIZZATA - POWER INVERTER R32', scheda_tecnica_5027 p.1 (doc. pag. 41). Valori SEER/SCOP/consumo per 100-140 sono pubblicati come coppia 1f/3f: registrato il valore 1f coerente con l'unita' esterna di catalogo VKA2 monofase (SEER 100: 6,6/6,5 - 1f/3f; 125: 6,2/6,1; 140: 6,1/6,1; SCOP 100-140 identico 1f/3f). FIX R1: coppia SEER 100 corretta 6,6/6,5 (1f/3f) nella parentesi (il valore record SEER resta invariato).",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud35ps1-a-s-gud35w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD35PS1/A-S + GUD35W1/NhA-S",
+      "modelOutdoor": "GUD35W1/NhA-S",
+      "modelIndoor": "GUD35PS1/A-S",
+      "eer": 3.4,
+      "cop": 4.0,
+      "seer": 6.5,
+      "scop": 4.0,
+      "inputCoolingW": 1030,
+      "inputHeatingW": 1000,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 35
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud50ps1-a-s-gud50w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD50PS1/A-S + GUD50W1/NhA-S",
+      "modelOutdoor": "GUD50W1/NhA-S",
+      "modelIndoor": "GUD50PS1/A-S",
+      "eer": 3.5,
+      "cop": 3.95,
+      "seer": 6.3,
+      "scop": 4.0,
+      "inputCoolingW": 1510,
+      "inputHeatingW": 1420,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 35
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud71phs1-a-s-gud71w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD71PHS1/A-S + GUD71W1/NhA-S",
+      "modelOutdoor": "GUD71W1/NhA-S",
+      "modelIndoor": "GUD71PHS1/A-S",
+      "eer": 3.7,
+      "cop": 4.0,
+      "seer": 6.6,
+      "scop": 4.1,
+      "inputCoolingW": 1920,
+      "inputHeatingW": 2000,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 35
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud85phs1-a-s-gud85w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD85PHS1/A-S + GUD85W1/NhA-S",
+      "modelOutdoor": "GUD85W1/NhA-S",
+      "modelIndoor": "GUD85PHS1/A-S",
+      "eer": 3.4,
+      "cop": 3.9,
+      "seer": 6.4,
+      "scop": 4.1,
+      "inputCoolingW": 2500,
+      "inputHeatingW": 2250,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 35
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud100phs1-a-s-gud100w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD100PHS1/A-S + GUD100W1/NhA-S",
+      "modelOutdoor": "GUD100W1/NhA-S",
+      "modelIndoor": "GUD100PHS1/A-S",
+      "eer": 3.5,
+      "cop": 4.1,
+      "seer": 6.4,
+      "scop": 4.2,
+      "inputCoolingW": 3000,
+      "inputHeatingW": 2800,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 36
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud125phs1-a-s-gud125w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD125PHS1/A-S + GUD125W1/NhA-S",
+      "modelOutdoor": "GUD125W1/NhA-S",
+      "modelIndoor": "GUD125PHS1/A-S",
+      "eer": 3.38,
+      "cop": 3.65,
+      "seer": 6.1,
+      "scop": 4.1,
+      "inputCoolingW": 3580,
+      "inputHeatingW": 3700,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 36
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    },
+    {
+      "productId": "gree-gud140phs1-a-s-gud140w1-nha-s",
+      "outdoorId": null,
+      "indoorId": null,
+      "brand": "Gree",
+      "model": "GUD140PHS1/A-S + GUD140W1/NhA-S",
+      "modelOutdoor": "GUD140W1/NhA-S",
+      "modelIndoor": "GUD140PHS1/A-S",
+      "eer": 2.98,
+      "cop": 3.44,
+      "seer": 6.1,
+      "scop": 4.0,
+      "inputCoolingW": 4500,
+      "inputHeatingW": 4500,
+      "conditions": "Technical Sales Guide U-Match VI sez. 4.2 Duct Type Data, nota 1 condizioni di prova: raffrescamento indoor DB27C/WB19C outdoor DB35C/WB24C; riscaldamento indoor DB20C/WB15C outdoor DB7C/WB6C. EER/COP da Input Power/Capacita' rated; SEER/SCOP da riga dedicata.",
+      "granularity": "combo",
+      "confidence": "exact",
+      "source": {
+        "kind": "local",
+        "doc": "catalog-data/sources/hvac/gree-technical-sales.pdf (U-Match_6_technical_sales_guide-6ac1d6dc.pdf)",
+        "page": 36
+      },
+      "notes": "Combinazione esatta indoor PS/PHS + outdoor NhA-S monofase 220-240V come da intestazione tabella sez. 4.2.",
+      "kind": "ducted"
+    }
+  ],
+  "searchedButNotFound": [
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa15a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 17 W, riscaldamento 25 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    },
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa20a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 19 W, riscaldamento 29 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    },
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa25a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 28 W, riscaldamento 34 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    },
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa32a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 30 W, riscaldamento 35 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    },
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa40a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 25 W, riscaldamento 30 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    },
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa50a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 33 W, riscaldamento 39 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    },
+    {
+      "kind": "vrv-indoor",
+      "id": "daikin-fxaa63a",
+      "sourcesSearched": [
+        "catalog-data/sources/hvac/daikin-residential-2025.pdf p.117 (tabella FXAA-A)"
+      ],
+      "reason": "Not-found per efficienza di sistema: la tabella p.117 pubblica solo la potenza assorbita del ventilatore interno (raffrescamento 50 W, riscaldamento 60 W ad alta velocita'), non EER/COP/SEER/SCOP ne' assorbimento del sistema VRV. Valori non attribuibili alla sola unita' indoor e non registrati come dato energetico di sistema."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import {
   projectSchema,
   CURRENT_SCHEMA_VERSION,
+  DEFAULT_CONTOTERMINO,
   DEFAULT_SEASONAL_ASSUMPTIONS,
   DEFAULT_THERMAL_BETA,
   type Project,
@@ -45,6 +46,16 @@ function assertTopLevelArrayCaps(data: unknown) {
         `Progetto non valido: ${key} oltre il limite di ${cap} elementi.`,
       );
   }
+}
+/** v15 aggiunge le dichiarazioni Conto Termico: default espliciti, mai dedotti. */
+function withContotermicoDefault(
+  settings: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const base = settings ?? {};
+  return {
+    ...base,
+    contotermico: base.contotermico ?? { ...DEFAULT_CONTOTERMINO },
+  };
 }
 export function migrateProject(data: unknown): unknown {
   assertTopLevelArrayCaps(data);
@@ -175,11 +186,11 @@ export function migrateProject(data: unknown): unknown {
               typeof old.id === "string" ? old.id : "",
               typeof old.createdAt === "string" ? old.createdAt : undefined,
             ),
-      projectSettings: {
+      projectSettings: withContotermicoDefault({
         ...settings,
         coefficientWm3: settings.coefficientWm3 ?? 35,
         externalWallThicknessM: settings.externalWallThicknessM ?? 0.3,
-      },
+      }),
     });
   }
   if (version === 12) {
@@ -192,22 +203,38 @@ export function migrateProject(data: unknown): unknown {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       scenarios: Array.isArray(old.scenarios) ? old.scenarios : [],
       activeScenarioId: old.activeScenarioId ?? null,
-      projectSettings: {
+      projectSettings: withContotermicoDefault({
         ...settings,
         thermalMethod: settings.thermalMethod ?? "conventional",
         thermalBeta: settings.thermalBeta ?? { ...DEFAULT_THERMAL_BETA },
         seasonalAssumptions:
           settings.seasonalAssumptions ?? { ...DEFAULT_SEASONAL_ASSUMPTIONS },
-      },
+      }),
     });
   }
   if (version === 13) {
     // v14 aggiunge finalScenarioId (null = nessuno scenario finale).
     const old = data as Record<string, unknown>;
+    const settings = old.projectSettings as
+      | Record<string, unknown>
+      | undefined;
     return migrateProject({
       ...old,
       schemaVersion: CURRENT_SCHEMA_VERSION,
       finalScenarioId: old.finalScenarioId ?? null,
+      projectSettings: withContotermicoDefault(settings),
+    });
+  }
+  if (version === 14) {
+    // v15 aggiunge le dichiarazioni Conto Termico 3.0 in projectSettings.
+    const old = data as Record<string, unknown>;
+    const settings = old.projectSettings as
+      | Record<string, unknown>
+      | undefined;
+    return migrateProject({
+      ...old,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      projectSettings: withContotermicoDefault(settings),
     });
   }
   if (version !== CURRENT_SCHEMA_VERSION)

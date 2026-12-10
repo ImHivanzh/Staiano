@@ -37,7 +37,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 107
-      }
+      },
+      "eer": null,
+      "cop": null,
+      "seer": 8.1,
+      "scop": 4.6,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "SEER/SCOP riferiti alla combinazione consigliata; EERd/COP nominali non pubblicati in fonte (null) (3x FXSQ25A2VEB + 1x FXSQ32A2VEB)."
     },
     {
       "id": "daikin-rxyscq5tv1",
@@ -75,7 +83,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 107
-      }
+      },
+      "eer": 2.7,
+      "cop": 4.07,
+      "seer": 7.7,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": 3440,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (4x FXSQ32A2VEB)."
     },
     {
       "id": "daikin-rxyscq6tv1",
@@ -113,7 +129,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 107
-      }
+      },
+      "eer": 2.7,
+      "cop": 3.71,
+      "seer": 7.1,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": 4180,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (2x FXSQ32A2VEB + 2x FXSQ40A2VEB)."
     },
     {
       "id": "daikin-rxysq4tv9",
@@ -151,7 +175,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 3.1,
+      "cop": 4.52,
+      "seer": 7.0,
+      "scop": 4.4,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (3x FXSQ25A2VEB + 1x FXSQ32A2VEB)."
     },
     {
       "id": "daikin-rxysq5tv9",
@@ -189,7 +221,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.7,
+      "cop": 4.28,
+      "seer": 6.8,
+      "scop": 4.6,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (4x FXSQ32A2VEB)."
     },
     {
       "id": "daikin-rxysq6tv9",
@@ -227,7 +267,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.7,
+      "cop": 3.9,
+      "seer": 7.0,
+      "scop": 4.9,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (2x FXSA32A2VEB + 2x FXSA40A2VEB)."
     },
     {
       "id": "daikin-rxysq4ty9",
@@ -265,7 +313,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 3.1,
+      "cop": 4.52,
+      "seer": 6.8,
+      "scop": 3.9,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (3x FXSQ25A2VEB + 1x FXSQ32A2VEB)."
     },
     {
       "id": "daikin-rxysq5ty9",
@@ -303,7 +359,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.6,
+      "cop": 4.28,
+      "seer": 6.6,
+      "scop": 4.2,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (4x FXSQ32A2VEB)."
     },
     {
       "id": "daikin-rxysq6ty9",
@@ -341,7 +405,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.6,
+      "cop": 3.9,
+      "seer": 6.8,
+      "scop": 4.4,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (2x FXSQ32A2VEB + 2x FXSQ40A2VEB)."
     },
     {
       "id": "daikin-rxysq8ty1",
@@ -379,7 +451,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.6,
+      "cop": 3.85,
+      "seer": 6.3,
+      "scop": 4.2,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (4x FXMQ50P7VEB)."
     },
     {
       "id": "daikin-rxysq10ty1",
@@ -417,7 +497,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.8,
+      "cop": 4.24,
+      "seer": 6.3,
+      "scop": 4.1,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (4x FXMQ63P7VEB)."
     },
     {
       "id": "daikin-rxysq12ty1",
@@ -455,7 +543,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 108
-      }
+      },
+      "eer": 2.7,
+      "cop": 4.09,
+      "seer": 6.5,
+      "scop": 4.3,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (6x FXMQ50P7VEB)."
     },
     {
       "id": "daikin-rxysa4av1",
@@ -493,7 +589,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 111
-      }
+      },
+      "eer": null,
+      "cop": null,
+      "seer": 8.2,
+      "scop": 5.1,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "SEER/SCOP riferiti alla combinazione consigliata; EERd/COP nominali non pubblicati in fonte (null) (3x FXSA25A2VEB + 1x FXSA32A2VEB)."
     },
     {
       "id": "daikin-rxysa5av1",
@@ -531,7 +635,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 111
-      }
+      },
+      "eer": null,
+      "cop": null,
+      "seer": 7.7,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "SEER/SCOP riferiti alla combinazione consigliata; EERd/COP nominali non pubblicati in fonte (null) (4x FXSA32A2VEB)."
     },
     {
       "id": "daikin-rxysa6av1",
@@ -569,7 +681,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 111
-      }
+      },
+      "eer": null,
+      "cop": null,
+      "seer": 7.6,
+      "scop": 4.7,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "SEER/SCOP riferiti alla combinazione consigliata; EERd/COP nominali non pubblicati in fonte (null) (2x FXSA32A2VEB + 2x FXSA40A2VEB)."
     },
     {
       "id": "daikin-rxysa4ay1",
@@ -607,7 +727,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 111
-      }
+      },
+      "eer": 3.4,
+      "cop": 4.49,
+      "seer": 7.9,
+      "scop": 4.9,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (3x FXSA25A2VEB + 1x FXSA32A2VEB)."
     },
     {
       "id": "daikin-rxysa5ay1",
@@ -645,7 +773,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 111
-      }
+      },
+      "eer": 3.1,
+      "cop": 4.2,
+      "seer": 7.4,
+      "scop": 4.5,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (4x FXSA32A2VEB)."
     },
     {
       "id": "daikin-rxysa6ay1",
@@ -683,7 +819,15 @@
         "retrievedAt": "2026-10-03T02:41:21.764272+00:00",
         "importedAt": "2026-10-03T02:41:21.764272+00:00",
         "page": 111
-      }
+      },
+      "eer": 3.0,
+      "cop": 4.1,
+      "seer": 7.3,
+      "scop": 4.5,
+      "inputCoolingW": null,
+      "inputHeatingW": null,
+      "energyConfidence": "reference-indoor",
+      "energyConditions": "EER = EERd condizione A (esterno 35 °C DB, interno 27/19 °C); COP nominale; SEER/SCOP riferiti alla combinazione consigliata (2x FXSA32A2VEB + 2x FXSA40A2VEB)."
     }
   ],
   "indoorUnits": [

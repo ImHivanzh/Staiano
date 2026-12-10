@@ -3,6 +3,7 @@ import type { Point, Project, Room, Wall } from "@/schemas/project";
 import {
   projectSchema,
   CURRENT_SCHEMA_VERSION,
+  DEFAULT_CONTOTERMINO,
   DEFAULT_SEASONAL_ASSUMPTIONS,
   DEFAULT_THERMAL_BETA,
 } from "@/schemas/project";
@@ -113,6 +114,7 @@ export function createProject(
       thermalMethod: "conventional",
       thermalBeta: { ...DEFAULT_THERMAL_BETA },
       seasonalAssumptions: { ...DEFAULT_SEASONAL_ASSUMPTIONS },
+      contotermico: { ...DEFAULT_CONTOTERMINO },
     },
     catalogVersions: {},
     sourceFilesMetadata: [],

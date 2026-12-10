@@ -91,7 +91,14 @@ it("keeps every product of the previous revision unchanged", () => {
       !p.family.startsWith("Bi2 Naked") &&
       !/^FCZ P/.test(p.family),
   );
-  for (const product of previous) expect(current.get(product.id)).toEqual(product);
+  // FASE I1: inputW per velocità è additivo (opzionale, default null nelle
+  // revisioni storiche): l'uguaglianza col precedente vale a meno di quel campo.
+  const stripInputW = (p: (typeof previous)[number]) => ({
+    ...p,
+    operatingPoints: p.operatingPoints.map(({ inputW: _inputW, ...point }) => point),
+  });
+  for (const product of previous)
+    expect(stripInputW(current.get(product.id)!)).toEqual(stripInputW(product));
   expect(
     fanCoilCatalog.products.filter((p) => p.family.startsWith("Bi2 Naked")),
   ).toHaveLength(14);

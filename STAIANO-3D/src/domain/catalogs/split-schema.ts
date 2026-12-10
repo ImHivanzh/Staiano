@@ -2,6 +2,20 @@ import { z } from "zod";
 import { sourceMetadataSchema } from "./radiator-schema";
 const manufacturer = z.enum(["Daikin", "Mitsubishi Electric", "Gree", "LG"]);
 const capacity = z.number().finite().positive();
+// shortcut: campi energetici FASE I1 aggiunti a mano in splits.json (da catalog-data/energy-recovery); scripts/catalog-import/split*.py rigenerano il file e li perderebbero, riapplicarli a ogni rigenerazione finché l'import non li produce.
+const energyFields = {
+  eer: capacity.nullable().default(null),
+  cop: capacity.nullable().default(null),
+  seer: capacity.nullable().default(null),
+  scop: capacity.nullable().default(null),
+  inputCoolingW: capacity.nullable().default(null),
+  inputHeatingW: capacity.nullable().default(null),
+  energyConfidence: z
+    .enum(["exact", "series", "reference-indoor"])
+    .nullable()
+    .default(null),
+  energyConditions: z.string().nullable().default(null),
+};
 export const splitOutdoorSchema = z.object({
   manufacturer,
   model: z.string().min(1),
@@ -10,6 +24,7 @@ export const splitOutdoorSchema = z.object({
   depthMm: capacity,
   dimensionNote: z.string().min(1),
   sourceMetadata: sourceMetadataSchema,
+  ...energyFields,
 });
 export const splitIndoorSchema = z.object({
   id: z.string().min(1),
@@ -49,6 +64,7 @@ export const splitCombinationSchema = z
     sourceMetadata: sourceMetadataSchema,
     region: z.string().nullable().default(null),
     secondarySourceMetadata: z.array(sourceMetadataSchema).default([]),
+    ...energyFields,
   })
   .superRefine((c, ctx) => {
     const n = c.indoorProductIds.length;

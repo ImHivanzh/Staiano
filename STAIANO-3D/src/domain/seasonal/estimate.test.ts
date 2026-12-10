@@ -6,6 +6,8 @@ import {
 import { addRectangle, createProject } from "../project";
 import { estimateSeasonal, type SeasonalAssumptions } from "./estimate";
 import { heatPumpCatalog } from "../catalogs/heat-pumps";
+import { splitCatalog } from "../catalogs/splits";
+import { fanCoilCatalog } from "../catalogs/fan-coils";
 
 const assumptions: SeasonalAssumptions = {
   energyPriceEuroPerKwh: 0.3,
@@ -153,4 +155,390 @@ it("pompa di calore: COP/EER reali dal punto operativo selezionato", () => {
   );
   expect(estimate.totals.electricComplete).toBe(true);
   expect(estimate.notes.join(" ")).toContain("approssimato");
+});
+
+function splitSystem(
+  project: Project,
+  roomId: string,
+  comboId: string,
+  manufacturer: string,
+): Project["hvacSystems"][number] {
+  return {
+    id: "sys-split-1",
+    type: "split",
+    installationId: "inst-split-real",
+    manufacturer,
+    productId: comboId,
+    roomIds: [roomId],
+    capacityW: null,
+    airflowM3h: null,
+    catalogVersion: splitCatalog.version,
+    indoorUnits: [],
+    outdoorUnit: null,
+    compatibilityStatus: "verified",
+    linearPlan: null,
+  };
+}
+
+it("split combo con SCOP/SEER di catalogo: elettrico = termico/SCOP", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const combo = splitCatalog.combinations.find(
+    (c) => c.id === "daikin-mono-20",
+  )!;
+  expect(combo.scop).not.toBeNull();
+  expect(combo.seer).not.toBeNull();
+  project.installations = [
+    { id: "inst-split-real", name: "Split reale", type: "split", roomIds: [r2.id] },
+  ];
+  project.hvacSystems = [
+    splitSystem(project, r2.id, combo.id, combo.manufacturer),
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const split = estimate.installations[0];
+  expect(split.cop).toBe(combo.scop);
+  expect(split.eer).toBe(combo.seer);
+  expect(split.electricHeatingKwh).toBeCloseTo(
+    split.thermalHeatingKwh / combo.scop!,
+  );
+  expect(split.electricCoolingKwh).toBeCloseTo(
+    split.thermalCoolingKwh / combo.seer!,
+  );
+  expect(split.efficiencySource).toContain("SCOP");
+  expect(split.efficiencySource).toContain("combo");
+});
+
+it("Mitsubishi MXZ multi: nessun valore per-combo, efficienze outdoor di serie via join", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const combo = splitCatalog.combinations.find(
+    (c) =>
+      c.manufacturer === "Mitsubishi Electric" &&
+      c.mode === "multi" &&
+      c.outdoorModel === "MXZ-2F33VF4",
+  )!;
+  // Premessa dati: la combo multi non ha campi energetici propri.
+  expect(combo.scop).toBeNull();
+  expect(combo.cop).toBeNull();
+  const outdoor = splitCatalog.outdoorUnits.find(
+    (u) => u.manufacturer === "Mitsubishi Electric" && u.model === combo.outdoorModel,
+  )!;
+  expect(outdoor.energyConfidence).toBe("series");
+  expect(outdoor.scop).not.toBeNull();
+  project.installations = [
+    { id: "inst-split-real", name: "Multi MXZ", type: "split", roomIds: [r2.id] },
+  ];
+  project.hvacSystems = [
+    splitSystem(project, r2.id, combo.id, combo.manufacturer),
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const split = estimate.installations[0];
+  expect(split.cop).toBe(outdoor.scop);
+  expect(split.eer).toBe(outdoor.seer);
+  expect(split.electricHeatingKwh).toBeCloseTo(
+    split.thermalHeatingKwh / outdoor.scop!,
+  );
+  expect(split.efficiencySource).toContain("outdoor di serie");
+});
+
+it("fan-coil senza PdC: solo ventilazione da inputW a velocità max", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const product = fanCoilCatalog.products.find(
+    (p) => p.id === "innova-airleaf-sl-200-2t",
+  )!;
+  const maxPoint = product.operatingPoints.reduce((best, point) =>
+    (point.airflowM3h ?? -1) > (best.airflowM3h ?? -1) ? point : best,
+  );
+  expect(maxPoint.inputW).not.toBeNull();
+  project.installations = [
+    { id: "inst-fc", name: "Fan-coil", type: "fanCoil", roomIds: [r2.id] },
+  ];
+  project.fanCoils = [
+    {
+      id: "fc-1",
+      installationId: "inst-fc",
+      roomId: r2.id,
+      floorId: project.floors[0].id,
+      wallId: null,
+      mounting: "wall",
+      position: { x: 0, y: 0 },
+      rotation: 0,
+      widthMm: product.widthMm,
+      heightMm: product.heightMm,
+      depthMm: product.depthMm,
+      elevationM: 1,
+      productId: product.id,
+      catalogVersion: fanCoilCatalog.version,
+      operatingPointIndex: 0,
+      locked: false,
+      controllerId: null,
+      controllerBoard: null,
+      panelType: null,
+      coverType: null,
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const fc = estimate.installations[0];
+  const inputKw = maxPoint.inputW! / 1000;
+  expect(fc.cop).toBeNull();
+  expect(fc.eer).toBeNull();
+  expect(fc.electricHeatingKwh).toBeCloseTo(
+    inputKw * assumptions.heatingEquivalentHours * assumptions.heatingLoadFactor,
+  );
+  expect(fc.electricCoolingKwh).toBeCloseTo(
+    inputKw * assumptions.coolingEquivalentHours * assumptions.coolingLoadFactor,
+  );
+  expect(fc.electricTotalKwh).toBeCloseTo(
+    fc.electricHeatingKwh! + fc.electricCoolingKwh!,
+  );
+  expect(fc.efficiencyNote.toLowerCase()).toContain("solo ventilazione");
+  expect(fc.efficiencySource).toContain("solo ventilazione");
+});
+
+it("pompa di calore Daikin: SCOP stagionale di prodotto preferito al COP puntuale", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const product = heatPumpCatalog.products.find(
+    (p) => p.id === "daikin-altherma-3m-ebla04ev3",
+  )!;
+  const scopLow = product.seasonal?.scopLowTempW35!;
+  expect(scopLow).toBeGreaterThan(0);
+  const pointIndex = product.operatingPoints.findIndex(
+    (point) => point.heatingWaterSupplyC === 35,
+  );
+  expect(pointIndex).toBeGreaterThanOrEqual(0);
+  project.installations = [
+    { id: "inst-pdc", name: "Fan-coil con PdC", type: "fanCoil", roomIds: [r2.id] },
+  ];
+  project.hydronicSystems = [
+    {
+      id: "hydro-1",
+      installationId: "inst-pdc",
+      name: "PdC",
+      productId: product.id,
+      catalogVersion: heatPumpCatalog.version,
+      roomIds: [r2.id],
+      fanCoilIds: [],
+      operatingPointIndex: pointIndex,
+      outdoorUnit: {
+        id: "hp-out",
+        floorId: project.floors[0].id,
+        position: { x: 0, y: 0 },
+        rotation: 0,
+        widthMm: product.widthMm,
+        heightMm: product.heightMm,
+        depthMm: product.depthMm,
+        elevationM: 0,
+        locked: false,
+      },
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const pdc = estimate.installations[0];
+  expect(pdc.cop).toBe(scopLow);
+  expect(pdc.electricHeatingKwh).toBeCloseTo(pdc.thermalHeatingKwh / scopLow);
+  expect(pdc.efficiencySource).toContain("SCOP stagionale");
+  expect(pdc.efficiencySource).toContain("W35");
+});
+
+it("m1: prodotto solo-ηs (Chaffoteaux) — SCOP derivato da ηs prima del COP puntuale", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const product = heatPumpCatalog.products.find(
+    (p) => p.id === "chaffoteaux-arianext-lite-35-m-r32",
+  )!;
+  expect(product.seasonal?.scopLowTempW35 ?? null).toBeNull();
+  const eta = product.seasonal?.etaLowTempPercent!;
+  expect(eta).toBe(134);
+  const expectedScop = ((eta + 3) * 2.5) / 100; // (134+3)×2,5/100 = 3,425
+  project.installations = [
+    { id: "inst-pdc", name: "Fan-coil con PdC", type: "fanCoil", roomIds: [r2.id] },
+  ];
+  project.hydronicSystems = [
+    {
+      id: "hydro-1",
+      installationId: "inst-pdc",
+      name: "PdC",
+      productId: product.id,
+      catalogVersion: heatPumpCatalog.version,
+      roomIds: [r2.id],
+      fanCoilIds: [],
+      operatingPointIndex: 0, // 35 °C → classe bassa W35
+      outdoorUnit: {
+        id: "hp-out",
+        floorId: project.floors[0].id,
+        position: { x: 0, y: 0 },
+        rotation: 0,
+        widthMm: 1016,
+        heightMm: 756,
+        depthMm: 383,
+        elevationM: 0,
+        locked: false,
+      },
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const pdc = estimate.installations[0];
+  expect(pdc.cop).toBeCloseTo(expectedScop, 6);
+  expect(pdc.electricHeatingKwh).toBeCloseTo(
+    pdc.thermalHeatingKwh / expectedScop,
+  );
+  expect(pdc.efficiencySource).toContain("SCOP derivato da ηs");
+});
+
+it("F1: split con snapshot storico senza campi energetici — SCOP/SEER dal corrente annotati", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const version = "split-53035a43d1e114cd"; // fixture realistic-home
+  const current = splitCatalog.combinations.find(
+    (c) => c.id === "daikin-mono-20",
+  )!;
+  project.installations = [
+    { id: "inst-split-real", name: "Split storico", type: "split", roomIds: [r2.id] },
+  ];
+  project.hvacSystems = [
+    {
+      ...splitSystem(project, r2.id, "daikin-mono-20", current.manufacturer),
+      catalogVersion: version,
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const split = estimate.installations[0];
+  expect(split.cop).toBe(current.scop); // 5,2 dal corrente
+  expect(split.eer).toBe(current.seer);
+  expect(split.electricHeatingKwh).toBeCloseTo(
+    split.thermalHeatingKwh / current.scop!,
+  );
+  expect(split.efficiencySource).toContain("catalogo corrente");
+});
+
+/* ------------------------- F3: fan-coil canalizzato ------------------------- */
+
+function innovaFanCoil(
+  project: Project,
+  roomId: string,
+  extra: Partial<NonNullable<Project["fanCoils"]>[number]> = {},
+): NonNullable<Project["fanCoils"]>[number] {
+  const product = fanCoilCatalog.products.find(
+    (p) => p.id === "innova-airleaf-sl-200-2t",
+  )!;
+  return {
+    id: "fc-1",
+    roomId,
+    floorId: project.floors[0].id,
+    wallId: null,
+    mounting: "wall",
+    position: { x: 0, y: 0 },
+    rotation: 0,
+    widthMm: product.widthMm,
+    heightMm: product.heightMm,
+    depthMm: product.depthMm,
+    elevationM: 1,
+    productId: product.id,
+    catalogVersion: fanCoilCatalog.version,
+    operatingPointIndex: 0,
+    locked: false,
+    controllerId: null,
+    controllerBoard: null,
+    panelType: null,
+    coverType: null,
+    ...extra,
+  };
+}
+
+function fanCoilAirDucted(
+  project: Project,
+  roomId: string,
+): Project["hvacSystems"][number] {
+  return {
+    id: "sys-fc-air",
+    type: "ducted",
+    manufacturer: "Innova",
+    productId: "innova-airleaf-sl-200-2t",
+    roomIds: [roomId],
+    capacityW: null,
+    airflowM3h: null,
+    catalogVersion: fanCoilCatalog.version,
+    indoorUnits: [],
+    outdoorUnit: null,
+    compatibilityStatus: "verified",
+    linearPlan: null,
+    fanCoilId: "fc-1",
+    dataOrigin: "fanCoil",
+  };
+}
+
+it("F3: fan-coil canalizzato senza PdC — solo ventilazione inputW, cop/eer null", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const product = fanCoilCatalog.products.find(
+    (p) => p.id === "innova-airleaf-sl-200-2t",
+  )!;
+  const maxPoint = product.operatingPoints.reduce((best, point) =>
+    (point.airflowM3h ?? -1) > (best.airflowM3h ?? -1) ? point : best,
+  );
+  expect(maxPoint.inputW).not.toBeNull();
+  project.installations = [
+    { id: "inst-dc", name: "Canalizzato da fan-coil", type: "ducted", roomIds: [r2.id] },
+  ];
+  project.fanCoils = [innovaFanCoil(project, r2.id)];
+  project.hvacSystems = [fanCoilAirDucted(project, r2.id)];
+  const estimate = estimateSeasonal(project, assumptions);
+  const inst = estimate.installations[0];
+  expect(inst.cop).toBeNull();
+  expect(inst.eer).toBeNull();
+  const inputKw = maxPoint.inputW! / 1000;
+  expect(inst.electricHeatingKwh).toBeCloseTo(
+    inputKw * assumptions.heatingEquivalentHours * assumptions.heatingLoadFactor,
+  );
+  expect(inst.electricTotalKwh).not.toBeNull();
+  expect(inst.efficiencyNote.toLowerCase()).toContain("solo ventilazione");
+});
+
+it("F3: fan-coil canalizzato con PdC collegata — termico/elettrico da PdC", () => {
+  const project = fixture();
+  const [, r2] = project.rooms;
+  const product = heatPumpCatalog.products.find(
+    (p) => p.id === "daikin-altherma-3m-ebla04ev3",
+  )!;
+  const scopLow = product.seasonal?.scopLowTempW35!;
+  const pointIndex = product.operatingPoints.findIndex(
+    (point) => point.heatingWaterSupplyC === 35,
+  );
+  project.installations = [
+    { id: "inst-dc", name: "Canalizzato da fan-coil", type: "ducted", roomIds: [r2.id] },
+  ];
+  project.fanCoils = [innovaFanCoil(project, r2.id)];
+  project.hvacSystems = [fanCoilAirDucted(project, r2.id)];
+  project.hydronicSystems = [
+    {
+      id: "hydro-1",
+      installationId: "inst-dc",
+      name: "PdC",
+      productId: product.id,
+      catalogVersion: heatPumpCatalog.version,
+      roomIds: [r2.id],
+      fanCoilIds: ["fc-1"],
+      operatingPointIndex: pointIndex,
+      outdoorUnit: {
+        id: "hp-out",
+        floorId: project.floors[0].id,
+        position: { x: 0, y: 0 },
+        rotation: 0,
+        widthMm: product.widthMm,
+        heightMm: product.heightMm,
+        depthMm: product.depthMm,
+        elevationM: 0,
+        locked: false,
+      },
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const inst = estimate.installations[0];
+  expect(inst.cop).toBe(scopLow);
+  expect(inst.electricHeatingKwh).toBeCloseTo(
+    inst.thermalHeatingKwh / scopLow,
+  );
+  expect(inst.efficiencySource).toContain("SCOP stagionale");
 });

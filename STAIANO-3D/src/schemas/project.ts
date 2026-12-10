@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
 
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 15;
 const finite = z.number().finite();
 /** Parametri del metodo termico beta UNI 12831 (dimensionamento preliminare). */
 export const DEFAULT_THERMAL_BETA = {
@@ -45,6 +45,32 @@ const seasonalAssumptionsSchema = z.object({
   fallbackCop: finite.positive().max(20).default(3.2),
   fallbackEer: finite.positive().max(20).default(3.0),
 });
+/** Dichiarazioni per la stima Conto Termico 3.0 (DM 7/8/2025, III.A pompe di calore). */
+export const DEFAULT_CONTOTERMINO = {
+  climateZone: "E",
+  subjectType: "privato",
+  eligibleSpendEuro: null,
+  replacesExistingGenerator: false,
+  noOtherIncentives: false,
+} as const;
+export const CONTOTERMINO_CLIMATE_ZONES = ["A", "B", "C", "D", "E", "F"] as const;
+export const CONTOTERMINO_SUBJECT_TYPES = [
+  "privato",
+  "pa",
+  "paSpecial",
+  "impresaPiccola",
+  "impresaMedia",
+  "impresaGrande",
+  "etsNonEconomico",
+] as const;
+const contotermicoSchema = z.object({
+  climateZone: z.enum(CONTOTERMINO_CLIMATE_ZONES).default("E"),
+  subjectType: z.enum(CONTOTERMINO_SUBJECT_TYPES).default("privato"),
+  eligibleSpendEuro: finite.min(0).nullable().default(null),
+  replacesExistingGenerator: z.boolean().default(false),
+  noOtherIncentives: z.boolean().default(false),
+});
+export type ContotermicoSettings = z.infer<typeof contotermicoSchema>;
 export const DIMENSION_MODES = ["internal", "axis", "external"] as const;
 export const DECISION_ORIGINS = [
   "calculated",
@@ -767,6 +793,9 @@ export const projectSchema = z
       thermalBeta: thermalBetaSchema.default({ ...DEFAULT_THERMAL_BETA }),
       seasonalAssumptions: seasonalAssumptionsSchema.default({
         ...DEFAULT_SEASONAL_ASSUMPTIONS,
+      }),
+      contotermico: contotermicoSchema.default({
+        ...DEFAULT_CONTOTERMINO,
       }),
     }),
     catalogVersions: z
