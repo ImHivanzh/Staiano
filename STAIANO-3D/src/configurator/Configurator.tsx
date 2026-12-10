@@ -1197,9 +1197,12 @@ export function Configurator() {
         useProjectStore.getState().endBusy();
       return;
     }
-    if (!attemptedRoutes.current.has(p.id))
-      attemptedRoutes.current.set(p.id, new Set());
-    const attempted = attemptedRoutes.current.get(p.id)!;
+    // Chiave con updatedAt: un progetto ricaricato con lo stesso id non
+    // eredita i canali già provati senza esito della revisione precedente.
+    const attemptedKey = `${p.id}:${p.updatedAt}`;
+    if (!attemptedRoutes.current.has(attemptedKey))
+      attemptedRoutes.current.set(attemptedKey, new Set());
+    const attempted = attemptedRoutes.current.get(attemptedKey)!;
     const ids = ductsNeedingRoute(p).filter((id) => !attempted.has(id));
     if (!ids.length || routeRevision.current === s.revision) {
       const busy = useProjectStore.getState().busy;
@@ -1218,6 +1221,10 @@ export function Configurator() {
       const run = ++routeRun.current;
       useProjectStore.getState().beginBusy(label, true);
       void (async () => {
+        // Id dei canali per cui il calcolo è tornato un risultato: solo questi
+        // possono finire in `attempted`. Un giro perso (null per errore o
+        // timeout del worker) lascia i canali ritentabili al giro successivo.
+        let computedIds: Set<string> | null = null;
         try {
           const ducts = await calculateRoutesOffThread(
             p,
@@ -1237,6 +1244,7 @@ export function Configurator() {
             current.project.updatedAt !== p.updatedAt
           )
             return;
+          computedIds = new Set(ducts.map((duct) => duct.id));
           // Un risultato identico non deve creare una revisione: l'effetto
           // ripartirebbe e rifarebbe lo stesso calcolo.
           const changed = ducts.some((duct) => {
@@ -1262,12 +1270,14 @@ export function Configurator() {
           // Altrimenti la pianta ricalcolerebbe i percorsi sul thread della
           // pagina proprio nel momento che lo skeleton vuole evitare.
           if (current.busy?.label === "Ricalcolo percorsi…") return;
-          if (current.project?.id === p.id) {
+          if (current.project?.id === p.id && computedIds) {
             // Si segnano come provati solo i canali rimasti senza percorso: un
             // canale congelato non va ricordato, altrimenti una nuova opzione di
-            // percorso (stanze, ventaglio) non lo rifarebbe.
+            // percorso (stanze, ventaglio) non lo rifarebbe. E solo se il giro
+            // ha restituito un risultato: con `null` restano ritentabili.
             const pending = new Set(ductsNeedingRoute(current.project));
-            for (const id of ids) if (pending.has(id)) attempted.add(id);
+            for (const id of ids)
+              if (computedIds.has(id) && pending.has(id)) attempted.add(id);
           }
           current.endBusy();
         }

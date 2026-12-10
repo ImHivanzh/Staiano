@@ -1,7 +1,9 @@
 import { vec3 } from "../geometry/vectors";
-import type { Duct, Pillar, Point, Project } from "@/schemas/project";
+import type { Duct, Pillar, Point, Project, Wall } from "@/schemas/project";
 import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
 import { pillarFootprint, pillarSpanM } from "../geometry/pillars";
+import { footprintCorners } from "../geometry/footprint";
+import { drywallGeometries } from "../geometry/drywall";
 import { pointInPolygon } from "../geometry/primitives";
 import { segmentDistance } from "../geometry/segment-distance";
 import { ductRoute, type RoutePoint } from "./routes";
@@ -65,6 +67,27 @@ export function thawStaleRoutes(previous: Project, next: Project): Project {
       return !before || !samePillar(before, pillar);
     })
     .map((pillar) => ({ pillar, project: next }));
+  // Muri aggiunti, tolti o spostati e contropareti cambiate: conta solo se
+  // l'impronta (vecchia o nuova) tocca il tracciato, come per le stanze. Un
+  // muro nuovo che attraversa il tubo congelato, o una controparete che gli
+  // sposta il cavedio, rendono il percorso salvato obsoleto.
+  const beforeWalls = new Map(previous.walls.map((wall) => [wall.id, wall] as const));
+  const changedWalls: { floorId: string; polygon: Point[] }[] = [];
+  for (const wall of next.walls) {
+    const before = beforeWalls.get(wall.id);
+    if (!before || !sameWall(before, wall)) {
+      changedWalls.push(...wallPolygons(next, wall));
+      // Anche la vecchia impronta/cavità: un muro spostato via dal tracciato
+      // o una controparete ridotta lasciano il percorso nella geometria di prima.
+      if (before) changedWalls.push(...wallPolygons(previous, before));
+    }
+  }
+  const nextWallIds = new Set(next.walls.map((wall) => wall.id));
+  for (const wall of previous.walls) {
+    if (nextWallIds.has(wall.id)) continue;
+    changedWalls.push(...wallPolygons(previous, wall));
+  }
+
   // Un pilastro tolto sposta il percorso anche se non c'è più: si prova sulla
   // sua vecchia impronta.
   const pillarIds = new Set(nextPillars.map((pillar) => pillar.id));
@@ -94,7 +117,8 @@ export function thawStaleRoutes(previous: Project, next: Project): Project {
       (plenum) => plenum.id === duct.plenumId,
     )?.floorId;
     if (floorId && changedRoomFloors.has(floorId)) return reopen(duct);
-    if (!movedPolygons.length && !changedPillars.length) return duct;
+    if (!movedPolygons.length && !changedPillars.length && !changedWalls.length)
+      return duct;
     const plan = routePlan(next, duct);
     if (!plan.length) return duct;
     if (
@@ -105,18 +129,22 @@ export function thawStaleRoutes(previous: Project, next: Project): Project {
       )
     )
       return reopen(duct);
+    const radiusM = flexibleDuctOuterRadiusM(
+      duct.diameterMm ?? 160,
+      duct.flexibleProductId,
+    );
+    if (
+      changedWalls.some(
+        (wall) =>
+          (!floorId || wall.floorId === floorId) &&
+          planTouchesPolygon(plan, wall.polygon, radiusM + 0.01),
+      )
+    )
+      return reopen(duct);
     const under = changedPillars.some(
       ({ pillar, project }) =>
         (!floorId || pillar.floorId === floorId) &&
-        crossesFootprint(
-          project,
-          pillar,
-          plan,
-          flexibleDuctOuterRadiusM(
-            duct.diameterMm ?? 160,
-            duct.flexibleProductId,
-          ),
-        ),
+        crossesFootprint(project, pillar, plan, radiusM),
     );
     return under ? reopen(duct) : duct;
   });
@@ -129,6 +157,45 @@ const stale = (duct: Duct) =>
   !duct.locked &&
   duct.routing === "manual" &&
   duct.decisionOrigin === "calculated";
+
+const sameWall = (a: Wall, b: Wall) =>
+  a.floorId === b.floorId &&
+  a.start.x === b.start.x &&
+  a.start.y === b.start.y &&
+  a.end.x === b.end.x &&
+  a.end.y === b.end.y &&
+  a.thickness === b.thickness &&
+  JSON.stringify(a.drywall ?? null) === JSON.stringify(b.drywall ?? null);
+
+/** Impronta rettangolare più i poligoni cavità dei lati con controparete. */
+function wallPolygons(
+  project: Project,
+  wall: Wall,
+): { floorId: string; polygon: Point[] }[] {
+  const polygons: { floorId: string; polygon: Point[] }[] = [];
+  const footprint = wallFootprint(wall);
+  if (footprint) polygons.push({ floorId: wall.floorId, polygon: footprint });
+  for (const geometry of drywallGeometries(project, wall))
+    polygons.push({ floorId: wall.floorId, polygon: geometry.polygon });
+  return polygons;
+}
+
+/** Impronta rettangolare del muro, come `routeWallPolygons` in routes.ts. */
+function wallFootprint(wall: Wall): Point[] | null {
+  const dx = wall.end.x - wall.start.x,
+    dy = wall.end.y - wall.start.y,
+    length = Math.hypot(dx, dy);
+  if (length < 1e-6) return null;
+  return footprintCorners(
+    {
+      x: (wall.start.x + wall.end.x) / 2,
+      y: (wall.start.y + wall.end.y) / 2,
+    },
+    length,
+    wall.thickness,
+    Math.atan2(dy, dx),
+  );
+}
 
 const samePillar = (a: Pillar, b: Pillar) =>
   a.floorId === b.floorId &&

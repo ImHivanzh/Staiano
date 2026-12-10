@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
   guidedProjectFixture,
@@ -12,9 +13,18 @@ import {
 import { movePlacedDevice } from "../geometry/move-device";
 import { ductLength, ductRoute } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
-import { wallCavityGeometry, wallCavityPolygon } from "./wall-cavity";
+import {
+  wallCavityGeometry,
+  wallCavityPolygon,
+  wallCavityPolygons,
+} from "./wall-cavity";
 import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
-import { decodeProject, encodeProject } from "@/services/project/format";
+import {
+  decodeProject,
+  encodeProject,
+  parseProject,
+} from "@/services/project/format";
+import { addRectangle } from "../project";
 import { validateProject } from "../validation";
 import { setWallDrywall } from "../geometry/drywall";
 
@@ -241,6 +251,140 @@ it("already-working cavity routes keep the same lengths (rescue only fires when 
     ),
   );
 });
+
+// R1-A2: cavità più bassa del plenum (0,22 < 0,24 m) ma bocca che sta
+// (profondità bocca + raggio <= fondo): prima il gate scartava ogni lead
+// (clausola depth) e il flessibile spariva. Ora il salvataggio clampato
+// produce la traccia; crossesBody la classifica.
+it.each([
+  [-0.22, 160],
+  [-0.23, 200],
+])(
+  "shallow cavity with mouth fitting (offset %s, Ø%s): rescue produces the route",
+  (offsetM, diameterMm) => {
+    let p = fixture();
+    p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+      roomId: p.rooms[0].id,
+      offsetM,
+    });
+    p = {
+      ...p,
+      ducts: p.ducts!.map((duct) => ({ ...duct, diameterMm })),
+    };
+    for (const duct of p.ducts!) {
+      const route = ductRoute(p, duct);
+      expect(route.length).toBeGreaterThan(2);
+      expect(flexibleDuctCurve(route, diameterMm)).not.toBeNull();
+    }
+  },
+);
+
+// R1-B: vuoto soffitto più stretto del tubo Ø200 con terminale a parete.
+// Prima ogni candidato moriva sul controllo tetto (elev+raggio > solaio);
+// ora è declassato a ripiego: percorso presente (in collisione col solaio),
+// non il cappio a forcina.
+function hasHairpin(
+  route: ReturnType<typeof ductRoute>,
+  radiusM: number,
+) {
+  const first = route[0],
+    last = route.at(-1)!;
+  for (let i = 1; i < route.length - 1; i++) {
+    const a = route[i - 1],
+      b = route[i],
+      c = route[i + 1];
+    const ux = b.x - a.x,
+      uy = b.y - a.y,
+      vx = c.x - b.x,
+      vy = c.y - b.y;
+    const lu = Math.hypot(ux, uy),
+      lv = Math.hypot(vx, vy);
+    if (lu < 0.06 || lv < 0.06) continue;
+    if ((ux * vx + uy * vy) / (lu * lv) >= -0.72) continue;
+    const collar =
+      Math.hypot(b.x - first.x, b.y - first.y) < radiusM + 0.35 ||
+      Math.hypot(b.x - last.x, b.y - last.y) < radiusM + 0.35;
+    if (!collar) return true;
+  }
+  return false;
+}
+
+it("tight ceiling void at Ø200 with wall terminal: roof hit is downgraded, not discarded", () => {
+  let p = fixture();
+  p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+    roomId: p.rooms[0].id,
+    offsetM: -0.6,
+  });
+  p = {
+    ...p,
+    ducts: p.ducts!.map((duct) => ({ ...duct, diameterMm: 200 })),
+    rooms: p.rooms.map((room, i) =>
+      i === 0 ? { ...room, heightM: 2.55, ceilingHeightM: 2.4 } : room,
+    ),
+  };
+  const radius = flexibleDuctOuterRadiusM(200);
+  for (const duct of p.ducts!) {
+    const route = ductRoute(p, duct);
+    expect(route.length).toBeGreaterThan(2);
+    expect(flexibleDuctCurve(route, 200)).not.toBeNull();
+    expect(hasHairpin(route, radius)).toBe(false);
+    // La traccia declassata supera davvero il solaio (void 2,40–2,55 m).
+    expect(Math.max(...route.map((point) => point.elevationM)) + radius).toBeGreaterThan(2.55);
+  }
+});
+
+// R1-F: wallCavityPolygons accetta un insieme di stanze (terminale + plenum
+// macchina + passaggio) e resta retrocompatibile con la singola stringa.
+it("wallCavityPolygons unions cavities of several rooms and accepts a single room", () => {
+  let p = fixture();
+  p = addRectangle(p, p.floors[0].id, {
+    width: 5,
+    length: 4,
+    height: 2.7,
+    name: "Camera",
+    origin: { x: 10, y: 0 },
+  });
+  const other = p.rooms.at(-1)!;
+  const wall = p.walls.find((w) => other.wallIds.includes(w.id))!;
+  p = setWallDrywall(p, wall.id, { roomId: other.id, offsetM: -0.3 });
+  const floorId = p.floors[0].id;
+  expect(wallCavityPolygons(p, floorId, other.id)).toHaveLength(1);
+  expect(wallCavityPolygons(p, floorId, [other.id])).toEqual(
+    wallCavityPolygons(p, floorId, other.id),
+  );
+  // Esatto: una cavità per stanza con controparete nell'unione (qui solo
+  // `other`; la prima stanza non ha contropareti).
+  expect(wallCavityPolygons(p, floorId, [p.rooms[0].id, other.id])).toHaveLength(
+    1,
+  );
+});
+
+// R1 regressione Celentano: i tre flessibili Ø145 a soffitto (terminale a
+// filo del muro sud, y=4,3) erano vuoti: curve nulle sui lead corti e
+// bracci assiali fuori poligono. Ora nascono come ripieghi sagomati in
+// collisione segnalata (non puliti), con curva valida. Fixture ridotta
+// committata (stessa macchina/sistema/plenum/terminali/stanze/muri del
+// progetto live): niente skipIf, gira anche in clone pulito.
+const celentanoFile = "tests/fixtures/celentano-ceiling-hoses.hvacproj";
+it(
+  "Celentano: i tre flessibili a soffitto prima vuoti nascono con curva valida",
+  () => {
+    const project = parseProject(
+      JSON.parse(readFileSync(celentanoFile, "utf8")),
+    );
+    expect(project.ducts).toHaveLength(3);
+    const routes = project.ducts!.map((duct) => ductRoute(project, duct));
+    expect(routes.filter((route) => route.length > 2)).toHaveLength(3);
+    project.ducts!.forEach((duct, index) => {
+      const route = routes[index];
+      expect(
+        flexibleDuctCurve(route, duct.diameterMm!, duct.flexibleProductId),
+        duct.id,
+      ).not.toBeNull();
+    });
+  },
+  120_000,
+);
 
 it("insufficient cavity stays empty also at Ø200 (plenum deeper than the cavity)", () => {
   let p = fixture();

@@ -10,8 +10,17 @@ import { saveOpening } from "./geometry/openings";
 import { radiatorProducts } from "./catalogs/radiators";
 import { sizeRadiators } from "./radiators/size";
 import { applyRadiatorSolution } from "./radiators/apply";
-import { guidedProjectFixture } from "../../tests/guided-fixture";
-import { placeDuctedMachine } from "./ducted/placement";
+import {
+  guidedProjectFixture,
+  addGuidedTerminal,
+} from "../../tests/guided-fixture";
+import { placeDuctedMachine, placeSupplyPlenum } from "./ducted/placement";
+import { placeMachineOnPlan } from "./ducted/graphic-installation";
+import {
+  insertPlenum,
+  connectPlenum,
+  syncAttachedPlenums,
+} from "./ducted/attached-plenums";
 
 function roomProject() {
   const project = createProject();
@@ -193,6 +202,81 @@ describe("check navigation", () => {
       kind: "room",
       id: project.rooms[0].id,
     });
+  });
+});
+
+describe("ductConnection causes", () => {
+  /** Macchina, bocchetta e plenum piazzati con un flessibile di percorso valido. */
+  function ductedFixture() {
+    let p = guidedProjectFixture();
+    p.rooms[0].ceilingHeightM = 2.4;
+    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
+      x: 3,
+      y: 3,
+    });
+    p = addGuidedTerminal(p, 2000, "EDLS", "ceiling");
+    p = insertPlenum(p, p.rooms[0].id, { x: 2, y: 2 });
+    p = connectPlenum(p, p.plenums[0].id, p.airTerminals[0].id);
+    return placeSupplyPlenum(p, p.hvacSystems[0].id);
+  }
+
+  const connectionCheck = (project: ReturnType<typeof ductedFixture>) =>
+    validateProject(project).find(
+      (check) =>
+        check.code === "ductConnection" &&
+        check.entityId === project.ducts![0].id,
+    );
+
+  it("plenumId orfano: la causa specifica resta un warning", () => {
+    const p = ductedFixture();
+    expect(connectionCheck(p)).toBeUndefined();
+    p.ducts![0].plenumId = "missing-plenum";
+    const check = connectionCheck(p);
+    expect(check?.status).toBe("warning");
+    expect(check?.message).toMatch(/riferimento orfano/);
+  });
+
+  it("stacco assente dalla geometria piazzata del plenum", () => {
+    const p = ductedFixture();
+    const machinePlenumBody = p.plenums.find(
+      (plenum) => !plenum.attachmentId && !plenum.directTerminalId,
+    )!;
+    p.ducts![0].plenumId = machinePlenumBody.id;
+    p.ducts![0].branchId = "bogus:0";
+    expect(connectionCheck(p)?.message).toMatch(/geometria piazzata/);
+  });
+
+  it("percorso manuale senza plenum macchina: raccordo impossibile", () => {
+    const p = ductedFixture();
+    const machinePlenumBody = p.plenums.find(
+      (plenum) => !plenum.attachmentId && !plenum.directTerminalId,
+    )!;
+    p.plenums = p.plenums.filter((plenum) => plenum.id !== machinePlenumBody.id);
+    // Senza sistema ducted `machinePlenum` non sintetizza la proposta.
+    (p.hvacSystems[0] as unknown as { type: string }).type = "split";
+    p.ducts![0].routing = "manual";
+    expect(connectionCheck(p)?.message).toMatch(
+      /raccordo del percorso manuale/,
+    );
+  });
+
+  it("nessuno stacco macchina verso la bocchetta: stacchi sbilanciati", () => {
+    let p = ductedFixture();
+    const terminalPlenumBody = p.plenums.find(
+      (plenum) => plenum.attachmentId === p.airTerminals[0].id,
+    )!;
+    terminalPlenumBody.portCount = 2;
+    p = syncAttachedPlenums(p);
+    const machinePlenumBody = p.plenums.find(
+      (plenum) => !plenum.attachmentId && !plenum.directTerminalId,
+    )!;
+    machinePlenumBody.portCount = 3;
+    p.ducts = p.ducts!.map((duct) => ({
+      ...duct,
+      plenumId: terminalPlenumBody.id,
+      branchId: `${terminalPlenumBody.id}:1`,
+    }));
+    expect(connectionCheck(p)?.message).toMatch(/stacchi sbilanciati/);
   });
 });
 

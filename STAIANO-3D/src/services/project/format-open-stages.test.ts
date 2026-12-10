@@ -41,6 +41,30 @@ it("apertura a fasi produce lo stesso progetto di parseProject", async () => {
   );
 });
 
+it("l'apertura scarta un percorso manuale stantio che collide", async () => {
+  const project = fixture();
+  const stale = {
+    ...project.ducts![0],
+    routing: "manual" as const,
+    decisionOrigin: "manual" as const,
+    // Waypoint fuori dalla stanza: il tubo attraversa il muro.
+    waypoints: [{ x: -3, y: -3, elevationM: 2.6 }],
+  };
+  const input = parseProjectData({
+    ...project,
+    ducts: project.ducts!.map((duct) =>
+      duct.id === stale.id ? stale : duct,
+    ),
+  });
+  const opened = await openProjectStaged(structuredClone(input));
+  const duct = opened.ducts!.find((item) => item.id === stale.id)!;
+  expect(duct.routing).toBe("orthogonal");
+  expect(duct.waypoints).toEqual([]);
+  // Idempotente: una seconda apertura non cambia altro.
+  const again = await openProjectStaged(structuredClone(opened));
+  expect(again.ducts!.find((item) => item.id === stale.id)).toEqual(duct);
+});
+
 it("le fasi arrivano nell'ordine della catena di apertura", async () => {
   const parsed = parseProjectData(fixture());
   const phases: ProjectOpenPhase[] = [];

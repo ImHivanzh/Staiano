@@ -24,13 +24,14 @@ export function wallCavityPolygon(
 export function wallCavityPolygons(
   project: Project,
   floorId: string,
-  roomId?: string,
+  roomId?: string | string[],
 ) {
+  const roomIds = roomId ? (Array.isArray(roomId) ? roomId : [roomId]) : null;
   return project.walls
     .filter((w) => w.floorId === floorId)
     .flatMap((wall) =>
       drywallSides(wall)
-        .filter((side) => !roomId || side.roomId === roomId)
+        .filter((side) => !roomIds || roomIds.includes(side.roomId))
         .flatMap((side) => {
           const geometry = drywallGeometry(project, wall, side.roomId);
           return geometry ? [geometry.polygon] : [];

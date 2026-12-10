@@ -77,6 +77,10 @@ import {
   footprintCorners,
 } from "./geometry/footprint";
 import { ductRoute } from "./ducted/routes";
+import {
+  attachedPlenumPorts,
+  terminalPlenum,
+} from "./ducted/attached-plenums";
 import { flexibleDuctCurve } from "./ducted/flexible-curve";
 import {
   flexibleDuctMinimumRadiusFactor,
@@ -173,12 +177,28 @@ export function filterProjectChecks(
     })
     .toSorted((a, b) => rank[a.status] - rank[b.status]);
 }
-/** Perché un canale non ha percorso: la sola "rigenerazione" non risolve i casi di geometria o di stacchi. */
+/**
+ * Perché un canale non ha percorso, seguendo i rami di `computeDuctRoute`:
+ * prima le cause strutturali (riferimenti orfani, stacchi mancanti, raccordi
+ * manuali impossibili), poi il mancato passaggio geometrico. La sola
+ * "rigenerazione" non risolve i casi di geometria o di stacchi.
+ */
 function ductMissingRouteReason(
   p: Project,
   duct: NonNullable<Project["ducts"]>[number],
 ) {
   const terminal = p.airTerminals.find((t) => t.id === duct.terminalId);
+  const plenum = p.plenums.find((pl) => pl.id === duct.plenumId);
+  if (!plenum)
+    return "il plenum collegato non esiste nel progetto (riferimento orfano): ricollega il canale con lo strumento Canale (K) o rigenerane la proposta.";
+  if (duct.terminalId && !terminal)
+    return "la bocchetta collegata non esiste nel progetto: ricollega il canale alla bocchetta esistente.";
+  const machine = p.hvacSystems.find((s) => s.id === duct.systemId)
+    ?.indoorUnits[0];
+  if (!machine)
+    return "la macchina collegata non esiste nel progetto: ricollega il canale a una macchina presente.";
+  if (!p.rooms.some((r) => r.id === machine.roomId))
+    return "la stanza della macchina non è risolvibile (stanza eliminata o macchina fuori dalle stanze): sposta la macchina in una stanza valida, poi rigenera i percorsi.";
   const source = terminal && machinePlenum(p, duct.systemId, terminal.use);
   const branch = Number(duct.branchId?.split(":").at(-1) ?? 0);
   if (source?.attachmentId && branch >= (source.portCount ?? 1))
@@ -189,6 +209,56 @@ function ductMissingRouteReason(
     );
     if (wall?.drywall && !wallCavityGeometry(p, terminal))
       return "controparete dichiarata ma non associata alla stanza della bocchetta: associa il cartongesso alla stanza del terminale, così il flessibile può scendere nell'intercapedine.";
+  }
+  const manualLeadsMissing =
+    "il raccordo del percorso manuale non si può costruire: manca il plenum della macchina da cui partire; posizionalo con lo strumento Plenum e rigenera i percorsi.";
+  const machinePlenumMissing =
+    "manca il plenum della macchina davanti alla macchina: posizionalo con lo strumento Plenum, poi rigenera i percorsi.";
+  // Ramo A: il plenum del canale è agganciato alla bocchetta, si parte dalla
+  // macchina (`machineDuctStart`): stacco d'arrivo e partenza sono qui.
+  if (
+    plenum.attachmentId &&
+    p.airTerminals.some((t) => t.id === plenum.attachmentId)
+  ) {
+    if (terminal && !attachedPlenumPorts(p, plenum)[branch])
+      return "lo stacco del plenum della bocchetta non esiste per questo ramo (numero stacchi ridotto): aumenta gli stacchi del plenum della bocchetta o rigenera i percorsi.";
+    if (!source)
+      return duct.routing === "manual" && duct.kind === "flexible"
+        ? manualLeadsMissing
+        : machinePlenumMissing;
+    if (terminal) {
+      const geometry = placedPlenumGeometry(p, source);
+      const starts = geometry
+        ? geometry.ports.filter((port) =>
+            port.branch.terminalIds.includes(terminal.id),
+          ).length
+        : source.attachmentId
+          ? attachedPlenumPorts(p, source).length
+          : 0;
+      if (!starts)
+        return "nessuno stacco del plenum macchina parte verso questa bocchetta (stacchi sbilanciati): rigenera gli stacchi del plenum macchina, poi i percorsi.";
+      if (branch >= starts)
+        return "lo stacco di partenza sul plenum macchina manca per questo ramo (stacchi sbilanciati): allinea numero e assegnazione degli stacchi del plenum macchina.";
+    }
+  } else if (terminal && !terminalPlenum(p, terminal)) {
+    return "la bocchetta non ha un plenum collegato: crealo con lo strumento Plenum e collegalo, poi rigenera i percorsi.";
+  } else if (terminal) {
+    // Ramo B: partenza da uno stacco della geometria piazzata del plenum.
+    const port = placedPlenumGeometry(p, plenum)?.ports.find(
+      (candidate) => candidate.branch.id === duct.branchId,
+    );
+    if (!port)
+      return "lo stacco di questo ramo non è presente nella geometria piazzata del plenum (plenum non piazzato o stacchi rigenerati): piazza il plenum e rigenera gli stacchi, poi i percorsi.";
+    const targetIndex = port.branch.terminalPortIndex ?? 0;
+    const targetBody = terminalPlenum(p, terminal);
+    if (targetBody && !attachedPlenumPorts(p, targetBody)[targetIndex])
+      return "lo stacco del plenum della bocchetta non esiste per questo ramo (numero stacchi ridotto): aumenta gli stacchi del plenum della bocchetta o rigenera i percorsi.";
+    if (
+      duct.kind === "flexible" &&
+      duct.routing === "manual" &&
+      !source
+    )
+      return manualLeadsMissing;
   }
   if (
     terminal &&

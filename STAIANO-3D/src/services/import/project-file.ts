@@ -5,6 +5,7 @@ import {
 } from "@/services/project/format";
 import { ductsNeedingRoute, frozenDuct } from "@/domain/ducted/freeze-routes";
 import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
+import { healManualRoutes } from "@/domain/ducted/heal-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { loadProjectCatalogs } from "@/services/project/catalogs";
 import { decodeProjectBufferWithVersion } from "@/services/project/parse";
@@ -55,7 +56,7 @@ async function readInPlace(buffer: ArrayBuffer): Promise<Project> {
   const { project, migrated } = decodeProjectBufferWithVersion(buffer);
   const opened = migrated
     ? await openProjectStaged(project)
-    : fitPlenumsToCasings(project);
+    : healManualRoutes(fitPlenumsToCasings(project));
   const ids = ductsNeedingRoute(opened);
   const ducts = [...(opened.ducts ?? [])];
   for (const id of ids) {

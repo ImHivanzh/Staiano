@@ -17,7 +17,17 @@ export function flexibleDuctMinimumRadiusFactor(
   diameterMm: number | null | undefined,
 ) {
   const product = flexibleDuctProducts.find((item) => item.id === productId);
-  return product && diameterMm && product.diametersMm.includes(diameterMm)
+  if (!product || !diameterMm) return 1;
+  // Diametro nominale: il tubo scelto in progetto è spesso il nominale
+  // commerciale (200) del diametro reale di catalogo (203 = 8"). Abbina il
+  // diametro di catalogo più vicino entro il 5%; fuori tolleranza, fattore 1.
+  const nearest = product.diametersMm.reduce(
+    (best, d) =>
+      Math.abs(d - diameterMm) < Math.abs(best - diameterMm) ? d : best,
+    product.diametersMm[0],
+  );
+  return nearest !== undefined &&
+    Math.abs(nearest - diameterMm) <= 0.05 * nearest
     ? product.minimumBendRadiusFactor
     : 1;
 }

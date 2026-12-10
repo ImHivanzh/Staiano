@@ -108,22 +108,34 @@ function send(
  * Congela fuori dal thread della pagina i percorsi dei soli canali indicati.
  * `null` in caso di errore: il chiamante non deve rompersi per un calcolo perso.
  */
+/** Calcolo sincrono sullo stesso progetto/ids: è il percorso senza Worker. */
+function calculateInPlace(
+  project: Project,
+  ids: string[],
+  onProgress?: (done: number, total: number) => void,
+): Duct[] | null {
+  try {
+    // Nessuna riparazione: il percorso memorizzato non si riscrive.
+    const ducts = freezeComputedRoutes(project, ids).ducts ?? [];
+    onProgress?.(ids.length, ids.length);
+    return ducts;
+  } catch {
+    return null;
+  }
+}
+
 export async function calculateRoutesOffThread(
   project: Project,
   ids: string[],
   onProgress?: (done: number, total: number) => void,
 ): Promise<Duct[] | null> {
-  if (typeof Worker === "undefined") {
-    try {
-      // Nessuna riparazione: il percorso memorizzato non si riscrive.
-      const ducts = freezeComputedRoutes(project, ids).ducts ?? [];
-      onProgress?.(ids.length, ids.length);
-      return ducts;
-    } catch {
-      return null;
-    }
-  }
-  const run = queue.then(() => send(project, ids, onProgress));
+  if (typeof Worker === "undefined") return calculateInPlace(project, ids, onProgress);
+  const run = queue.then(async () => {
+    const ducts = await send(project, ids, onProgress);
+    // Worker presente ma fallito (errore, timeout idle, clone impossibile):
+    // un solo ripiego sincrono sullo stesso input, mai un secondo giro worker.
+    return ducts ?? calculateInPlace(project, ids, onProgress);
+  });
   queue = run.then(
     () => undefined,
     () => undefined,

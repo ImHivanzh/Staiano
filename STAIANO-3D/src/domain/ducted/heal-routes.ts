@@ -1,5 +1,6 @@
 import type { Duct, Project } from "@/schemas/project";
 import { ductLength, ductPathHits, ductRoute, type RoutePoint } from "./routes";
+import { flexibleDuctCurve } from "./flexible-curve";
 
 const lengthOf = (points: RoutePoint[]) =>
   points
@@ -75,16 +76,30 @@ export function healManualRoutes(project: Project): Project {
       ) !== null;
     const autoRoute = ductRoute(candidate, automatic);
     const autoLength = lengthOf(autoRoute);
+    // Azzera solo se l'automatico esiste, si curva e non collide: un auto
+    // vuoto/incurvabile/in collisione farebbe perdere il manuale per niente.
+    const autoValid =
+      autoRoute.length >= 2 &&
+      flexibleDuctCurve(
+        autoRoute,
+        duct.diameterMm ?? 160,
+        duct.flexibleProductId,
+      ) !== null &&
+      !ductPathHits(candidate, automatic, autoRoute);
     // Un tracciato manuale che non si riesce nemmeno a curvare è sempre da
     // correggere, anche se la lunghezza non basta a superare la soglia.
-    if (!manualCurve) {
+    if (!manualCurve && autoValid) {
       current = candidate;
       continue;
     }
     // Un manuale che collide o che fa una «S» in più dell'automatico non vale
     // la pena di conservarlo quando l'automatico è più corto di almeno 30 cm.
     const shorter = autoLength <= manualLength - 0.3;
-    if (shorter && (hits || reversals(manualRoute) > reversals(autoRoute))) {
+    if (
+      autoValid &&
+      shorter &&
+      (hits || reversals(manualRoute) > reversals(autoRoute))
+    ) {
       current = candidate;
       continue;
     }

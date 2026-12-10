@@ -30,6 +30,7 @@ import {
   uncrossedPairs,
   plenumLocalToPlan,
   plenumFanRouting,
+  setDuctRoute,
 } from "./routes";
 import { projectSchema } from "@/schemas/project";
 import { movePlacedDevice } from "../geometry/move-device";
@@ -65,6 +66,37 @@ it("preferisce il ventaglio solo se il plenum lo chiede", () => {
     false,
   );
   expect(plenumFanRouting({ fanRouting: true, roomId: "sala" })).toBe(true);
+});
+
+it("una route vuota non resta in cache sullo stesso oggetto progetto", () => {
+  const p = fixture();
+  const duct = p.ducts![0];
+  const terminals = p.airTerminals;
+  p.airTerminals = [];
+  expect(ductRoute(p, duct)).toEqual([]);
+  p.airTerminals = terminals;
+  expect(ductRoute(p, duct).length).toBeGreaterThan(1);
+});
+
+it("la cache rivaluta la route dopo mutazione in-place del fanRouting del plenum", () => {
+  const p = fixture();
+  const duct = p.ducts![0];
+  const before = ductRoute(p, duct);
+  expect(before.length).toBeGreaterThan(1);
+  const machinePlenum = p.plenums.find((plenum) => plenum.id === duct.plenumId)!;
+  machinePlenum.fanRouting = true;
+  const after = ductRoute(p, duct);
+  expect(after.length).toBeGreaterThan(1);
+  expect(after).not.toEqual(before);
+});
+
+it("setDuctRoute rifiuta punti tutti dentro il raccordo del plenum", () => {
+  const p = fixture();
+  const duct = p.ducts![0];
+  const start = ductRoute(p, duct)[0];
+  expect(() =>
+    setDuctRoute(p, p.airTerminals[0].id, [{ x: start.x, y: start.y }]),
+  ).toThrow(/Percorso troppo corto/);
 });
 
 it("salva la preferenza del ventaglio con il progetto", () => {

@@ -952,7 +952,25 @@ function flexibleConnectionRoute(
     routeRoomIds,
     fanRouting,
   );
-  if (!fanRouting || !route.length) return route;
+  if (!fanRouting) return route;
+  // Ventaglio vuoto: il percorso normale (lead più corti) può ancora passare.
+  if (!route.length)
+    return flexibleConnectionChoice(
+      project,
+      systemId,
+      terminal,
+      start,
+      end,
+      diameterMm,
+      targetPortIndex,
+      flexibleProductId,
+      prior,
+      excludeDuctId,
+      allowLoops,
+      strictLane,
+      routeRoomIds,
+      false,
+    );
   // Il ventaglio allarga il raccordo: se il ramo finisce addosso a un tubo già
   // tracciato, la corsia propria non esiste e si torna al percorso normale.
   // Toccarsi in due davanti al plenum è peggio di un ramo che converge.
@@ -1174,6 +1192,15 @@ function flexibleRouteTier(
   // Libero da corpi ma a contatto con un altro tubo: meglio di un percorso che attraversa un muro.
   let hoseTouching:
     { points: RoutePoint[]; length: number; cost: number } | undefined;
+  // Ripieghi ammessi solo dalle rilassature R1 (drop oltre il tetto storico,
+  // esenzione collare allargata, braccio perpendicolare, «U»/ritorno finale
+  // in collisione): scelti solo se nessun bucket storico ha ricevuto nulla,
+  // così le geometrie già presenti (e le priori degli altri tubi) non cambiano.
+  let relaxedFallback:
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
+  // Curva senza punti-lead (E2): ultimo ripiego, dopo relaxedFallback.
+  let strippedFallback:
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
   const volumes = [
     ...routingBodies(project, terminal.floorId, voidPartitions),
     ...rigidDuctVolumes(project, terminal.floorId, excludeDuctId),
@@ -1202,9 +1229,22 @@ function flexibleRouteTier(
         return polygons && inside(start) && inside(end) ? polygons : null;
       })()
     : null;
+  // Intercapedini percorribili: terminale, plenum macchina e stanze di
+  // passaggio scelte. Prima solo la stanza del terminale: un tratto in
+  // cavità su un muro intermedio usciva dai poligoni e il candidato moriva.
+  const cavityRoomIds = [
+    ...new Set(
+      [
+        terminal.roomId,
+        machinePlenum(project, systemId, terminal.use)?.roomId,
+        terminalPlenum(project, terminal)?.roomId,
+        ...(routeRoomIds ?? []),
+      ].filter((id): id is string => !!id),
+    ),
+  ];
   const polygons = routePolygons ?? [
     ...floorRoutingPolygons(project, terminal.floorId),
-    ...wallCavityPolygons(project, terminal.floorId, terminal.roomId),
+    ...wallCavityPolygons(project, terminal.floorId, cavityRoomIds),
   ];
   // Stanze che l'operatore non ha scelto: col ventaglio il flessibile non ci
   // entra nemmeno tagliandone l'angolo. Il plenum e la bocchetta sono sempre in
@@ -1259,30 +1299,55 @@ function flexibleRouteTier(
   // Ventaglio: raccordo lungo dal collare e corsie parallele, così i rami si
   // aprono subito invece di convergere davanti agli stacchi vicini.
   const leadMultipliers = twin || fanRouting ? [3, 4] : [1.1, 2, 3, 4];
-  // Cavità a parete: se il gate blocca ogni lead, un ultimo tentativo usa il
-  // lead sul collare clampato alla profondità disponibile. Solo in quel caso
-  // le geometrie che già funzionano restano invariate.
-  let cavityGateBorn = false;
-  let cavityGateBlocked:
-    | { depth: number; radius: number; endDepth: number; axisDepth: number }
-    | undefined;
+  // Cavità a parete: se nessun lead normale produce un candidato in un
+  // bucket (clean/cleanTurn/fallbackHoseFree/hoseTouching/fallback/hairpin),
+  // un ultimo tentativo usa il lead sul collare clampato alla profondità
+  // disponibile. Solo in quel caso le geometrie che già funzionano restano
+  // invariate. Prima il salvataggio scattava solo se nessun lead aveva
+  // superato il gate: un lead "nato" ma morto a valle lasciava il vuoto.
+  type CavityInfo = {
+    depth: number;
+    radius: number;
+    endDepth: number;
+    axisDepth: number;
+    mouthFits: boolean;
+  };
+  let cavityInfo: CavityInfo | undefined;
+  let cavityGateBlocked: CavityInfo | undefined;
+  const hasCavity = !!wallCavityGeometry(project, terminal);
   for (const leadMultiplier of [...leadMultipliers, null]) {
     const rescue = leadMultiplier === null;
-    if (rescue && (cavityGateBorn || !cavityGateBlocked)) break;
+    if (rescue) {
+      const anyBucket =
+        bestRouteClean ||
+        bestRouteTurn ||
+        fallback ||
+        fallbackHoseFree ||
+        hoseTouching ||
+        hairpinFallback ||
+        relaxedFallback ||
+        strippedFallback;
+      if (
+        !hasCavity ||
+        !cavityInfo ||
+        anyBucket ||
+        (!cavityGateBlocked && !cavityInfo.mouthFits)
+      )
+        break;
+    }
     const sourceMultiplier = rescue ? leadMultipliers[0] : leadMultiplier!;
     // Lead d'arrivo clampato: lungo l'asse del collare la profondità del
     // punto di raccordo non deve superare fondo meno raggio (min 0,1 m).
     // Collari verticali/laterali: il lead non sposta la profondità, resta
     // quello del primo tentativo e sotto si clampa il punto in pianta.
+    const rescueInfo = rescue ? (cavityGateBlocked ?? cavityInfo) : undefined;
     const rescueTargetLead =
-      rescue && cavityGateBlocked
-        ? cavityGateBlocked.axisDepth > 1e-6
+      rescue && rescueInfo
+        ? rescueInfo.axisDepth > 1e-6
           ? Math.max(
               0.1,
-              (cavityGateBlocked.depth -
-                cavityGateBlocked.radius -
-                cavityGateBlocked.endDepth) /
-                cavityGateBlocked.axisDepth,
+              (rescueInfo.depth - rescueInfo.radius - rescueInfo.endDepth) /
+                rescueInfo.axisDepth,
             )
           : Math.max(0.1, (1.1 * diameterMm) / 1000)
         : undefined;
@@ -1318,7 +1383,30 @@ function flexibleRouteTier(
       const radius = flexibleDuctOuterRadiusM(diameterMm, flexibleProductId);
       let toDepth =
         (to.x - cavity[0].x) * normal.x + (to.y - cavity[0].y) * normal.y;
-      if (rescue) {
+      const endDepth =
+        (end.x - cavity[0].x) * normal.x + (end.y - cavity[0].y) * normal.y;
+      const axis = collarLead(
+        { x: 0, y: 0, elevationM: 0 },
+        target,
+        targetSide,
+        1,
+      );
+      const info: CavityInfo = {
+        depth,
+        radius,
+        endDepth,
+        axisDepth: axis.x * normal.x + axis.y * normal.y,
+        mouthFits: endDepth + radius <= depth + 1e-6,
+      };
+      cavityInfo = info;
+      // Bocca più fonda del raccordo clampato: spostare `to` lungo la
+      // normale lo metterebbe dietro la bocca creando un'inversione. Oltre
+      // 2 cm di eccedenza si rinuncia allo spostamento normale (lead minimo
+      // lungo l'asse del collare) e il gate è assolto: i candidati del
+      // salvataggio li classifica crossesBody. Sotto i 2 cm il piccolo
+      // arretramento resta assorbito dalla piega (caso plenum spinto Ø200).
+      const behindMouth = rescue && endDepth - (depth - radius) > 0.02;
+      if (rescue && !behindMouth) {
         // Bocca a filo del fondo: il raccordo resta entro il fondo con lo
         // scostamento in pianta della sola eccedenza sul raggio.
         const excess = toDepth + radius - depth;
@@ -1331,27 +1419,20 @@ function flexibleRouteTier(
           toDepth -= excess;
         }
       }
-      if (depth < target.depthMm / 1000 || toDepth + radius > depth + 1e-6) {
-        if (depth >= target.depthMm / 1000 && !rescue) {
-          const axis = collarLead(
-            { x: 0, y: 0, elevationM: 0 },
-            target,
-            targetSide,
-            1,
-          );
-          cavityGateBlocked = {
-            depth,
-            radius,
-            endDepth:
-              (end.x - cavity[0].x) * normal.x +
-              (end.y - cavity[0].y) * normal.y,
-            axisDepth: axis.x * normal.x + axis.y * normal.y,
-          };
-        }
+      // Nel salvataggio la clausola sulla profondità del plenum cade quando
+      // la bocca sta nella cavità (è già garantito da cavityGateBlocked o
+      // da mouthFits in cavityInfo): un plenum più profondo della cavità ma
+      // con bocca che sta merita comunque il tentativo clampato. Bocca che
+      // non sta: il salvataggio non parte (vuoto by-design, es. -0,05).
+      const gateBlocked = rescue
+        ? !behindMouth && toDepth + radius > depth + 1e-6
+        : depth < target.depthMm / 1000 || toDepth + radius > depth + 1e-6;
+      if (gateBlocked) {
+        if (!rescue && (depth >= target.depthMm / 1000 || info.mouthFits))
+          cavityGateBlocked = info;
         continue;
       }
     }
-    cavityGateBorn = true;
     const startIds = [
       source.id,
       ...(project.hvacSystems
@@ -1658,11 +1739,13 @@ function flexibleRouteTier(
       // e restava solo il giro lungo, che è il cappio da evitare. Si toglie il
       // vertice con la tratta più corta finché la curva si costruisce; il
       // percorso resta poi verificato da corpi, tubi e poligoni qui sotto.
-      for (
-        let dropped = 0;
-        !rounded && points.length > 5 && dropped < 12;
-        dropped++
-      ) {
+      // Tetto: tutti i vertici rimovibili (protetti solo i due punti-lead dei
+      // collari), non più dodici fissi: le tracce fitte ne hanno di più. Chi
+      // nasce solo oltre i dodici drop è ammesso ma declassato a ripiego:
+      // non deve spostare i percorsi puliti già esistenti.
+      let dropped = 0;
+      let lengthRelaxed = false;
+      for (; !rounded; dropped++) {
         let at = -1,
           shortest = Infinity;
         for (let i = 1; i < points.length - 1; i++) {
@@ -1690,9 +1773,29 @@ function flexibleRouteTier(
           }
         }
         if (at < 0) break;
+        // Il vecchio loop si fermava a 5 punti: oltre, candidato rilassato.
+        if (points.length <= 5) lengthRelaxed = true;
         points = points.filter((_, i) => i !== at);
         plan = points.map((point) => ({ x: point.x, y: point.y }));
         rounded = build(points);
+      }
+      // Ultimo ripiego curva: i punti-lead dei collari possono essere la
+      // causa (tratta finale corta in discesa). Senza di loro la direzione
+      // al collare si sacrifica, ma la curva esiste: il candidato si
+      // registra solo come ripiego in collisione, mai pulito.
+      const dropsRelaxed = dropped > 12 || lengthRelaxed;
+      let leadStripped = false;
+      if (!rounded && points.length >= 4) {
+        const stripped = points.filter(
+          (_, i) => i !== 1 && i !== points.length - 2,
+        );
+        const built = build(stripped);
+        if (built) {
+          rounded = built;
+          points = stripped;
+          plan = points.map((point) => ({ x: point.x, y: point.y }));
+          leadStripped = true;
+        }
       }
       if (!rounded) return;
       // Il campionamento a 15 cm può saltare uno sconfinamento di pochi
@@ -1744,11 +1847,6 @@ function flexibleRouteTier(
       // Rank clean alternatives using every bend, including collar leads and
       // gradual turns. Loop thresholds and collision fallbacks retain cost.
       const score = cost - planTurnCost + planTurns(points, true) * 0.45;
-      if (hairpin(points, from, to)) {
-        if (!hairpinFallback || cost < hairpinFallback.cost)
-          hairpinFallback = { points, length, cost };
-        return;
-      }
       if (
         clean.length &&
         score >= clean[0].score &&
@@ -1758,7 +1856,11 @@ function flexibleRouteTier(
       const samples = rounded.curve.getSpacedPoints(
         Math.max(24, Math.ceil(length / 0.05)),
       );
-      if (
+      // Tetto forato: non si scarta il candidato, si declassa (roofHit entra
+      // nella classificazione bodyHit sotto). In un vuoto stretto la quota
+      // resta sopra il solaio per costruzione di spanAt: scartare tutto
+      // lasciava il flessibile senza percorso pur esistendo una traccia.
+      const roofHit =
         terminal.mounting === "wall" &&
         samples.some((point) => {
           const here = { x: point.x, y: point.z };
@@ -1777,50 +1879,99 @@ function flexibleRouteTier(
             ) +
               1e-6
           );
-        })
-      )
-        return;
+        });
       // Il collare può stare nel corpo del plenum, oltre il filo del muro:
-      // lì l'ingombro del tubo è coperto dal plenum stesso.
+      // lì l'ingombro del tubo è coperto dal plenum stesso. Stessa soglia
+      // di atCollar/hairpin (raggio + 0,35), non 0,12: i punti appena fuori
+      // dal collare morivano qui pur essendo nel corpo del plenum.
       const nearCollar = (point: { x: number; z: number }) =>
+        Math.hypot(point.x - start.x, point.z - start.y) < hoseRadius + 0.35 ||
+        Math.hypot(point.x - end.x, point.z - end.y) < hoseRadius + 0.35;
+      const nearCollarStrict = (point: { x: number; z: number }) =>
         Math.hypot(point.x - start.x, point.z - start.y) < hoseRadius + 0.12 ||
         Math.hypot(point.x - end.x, point.z - end.y) < hoseRadius + 0.12;
+      // Chi passa solo grazie all'esenzione allargata o al braccio
+      // perpendicolare è ammesso ma declassato a ripiego (planRelaxed):
+      // i percorsi puliti esistenti restano gli stessi.
+      let planRelaxed = false;
       // L'asse è già campionato fitto; l'ingombro laterale si controlla ogni
-      // 15 cm, sufficiente per muri e pilastri e molto più economico.
+      // 15 cm, sufficiente per muri e pilastri e molto più economico. Bracci
+      // assiali storici; se falliscono, il diametro perpendicolare alla
+      // direzione reale del tratto (disco del tubo) può ancora stare dentro.
       if (
-        !samples.every(
-          (point, index) =>
-            point.y >= hoseRadius &&
-            (nearCollar(point) ||
-              index % 3 !== 0 ||
-              (segmentInsideFloor(
-                { x: point.x - hoseRadius, y: point.z },
-                { x: point.x + hoseRadius, y: point.z },
-                polygons,
-              ) &&
-                segmentInsideFloor(
-                  { x: point.x, y: point.z - hoseRadius },
-                  { x: point.x, y: point.z + hoseRadius },
-                  polygons,
-                ))),
-        )
+        !samples.every((point, index) => {
+          if (point.y < hoseRadius) return false;
+          if (index % 3 !== 0 || nearCollarStrict(point)) return true;
+          const axial =
+            segmentInsideFloor(
+              { x: point.x - hoseRadius, y: point.z },
+              { x: point.x + hoseRadius, y: point.z },
+              polygons,
+            ) &&
+            segmentInsideFloor(
+              { x: point.x, y: point.z - hoseRadius },
+              { x: point.x, y: point.z + hoseRadius },
+              polygons,
+            );
+          if (axial) return true;
+          if (nearCollar(point)) {
+            planRelaxed = true;
+            return true;
+          }
+          const prev = samples[Math.max(0, index - 1)],
+            next = samples[Math.min(samples.length - 1, index + 1)];
+          let dx = next.x - prev.x,
+            dz = next.z - prev.z;
+          const len = Math.hypot(dx, dz);
+          if (len < 1e-9) return false;
+          dx /= len;
+          dz /= len;
+          const px = -dz * hoseRadius,
+            pz = dx * hoseRadius;
+          if (
+            segmentInsideFloor(
+              { x: point.x - px, y: point.z - pz },
+              { x: point.x + px, y: point.z + pz },
+              polygons,
+            )
+          ) {
+            planRelaxed = true;
+            return true;
+          }
+          return false;
+        })
       ) {
         return;
       }
       if (
-        !samples
-          .slice(1)
-          .every(
-            (point, i) =>
-              nearCollar(samples[i]) ||
-              nearCollar(point) ||
-              segmentInsideFloor(
-                { x: samples[i].x, y: samples[i].z },
-                { x: point.x, y: point.z },
-                polygons,
-              ),
+        !samples.slice(1).every((point, i) => {
+          if (nearCollarStrict(samples[i]) || nearCollarStrict(point))
+            return true;
+          if (
+            segmentInsideFloor(
+              { x: samples[i].x, y: samples[i].z },
+              { x: point.x, y: point.z },
+              polygons,
+            )
           )
+            return true;
+          if (nearCollar(samples[i]) || nearCollar(point)) {
+            planRelaxed = true;
+            return true;
+          }
+          return false;
+        })
       ) {
+        return;
+      }
+      // Forcina storica: registrata solo dopo i controlli plan, e solo per
+      // candidati costruiti con le regole storiche. Quelli nati dai drop
+      // estesi o senza punti-lead proseguono e finiscono nei bucket
+      // rilassati; una forcina fuori poligono muore qui e non scavalca
+      // relaxedFallback nella scelta finale.
+      if (hairpin(points, from, to) && !dropsRelaxed && !leadStripped) {
+        if (!hairpinFallback || cost < hairpinFallback.cost)
+          hairpinFallback = { points, length, cost };
         return;
       }
       const candidate = { points, length, cost, score };
@@ -1838,14 +1989,28 @@ function flexibleRouteTier(
         hoseRadius,
         prior,
       );
-      // La «U» sul collare è accettabile solo se è l'unico modo per evitare un
-      // corpo (giro attorno a una fascia); un ripiego in collisione no.
-      if (
+      // Classificazione: tetto forato conta come corpo colpito (fallbackHoseFree).
+      // Ammissioni rilassate (drop oltre il tetto storico, esenzione collare
+      // allargata, braccio perpendicolare), «U» sul collare in collisione (E8)
+      // e ultimo tratto che torna indietro in collisione (E9) non si
+      // scartano più, ma vanno nei bucket relaxedFallback/strippedFallback:
+      // scelti solo se nessun bucket storico ha ricevuto nulla, così le
+      // geometrie già presenti non si spostano e un percorso in collisione
+      // segnalata resta presente quando è l'unica traccia.
+      const relaxedHit = dropsRelaxed || planRelaxed;
+      const effectiveBodyHit = bodyHit || roofHit || relaxedHit;
+      const loopHit =
         !allowLoops &&
         (((bodyHit || hoseHit) && loopsAtStart(points, start)) ||
-          (hoseHit && loopsAtEnd(points, end)))
-      )
-        return;
+          (hoseHit && loopsAtEnd(points, end)));
+      const registerRelaxed = () => {
+        if (!relaxedFallback || candidate.cost < relaxedFallback.cost)
+          relaxedFallback = candidate;
+      };
+      const registerStripped = () => {
+        if (!strippedFallback || candidate.cost < strippedFallback.cost)
+          strippedFallback = candidate;
+      };
       const last = plan.at(-1),
         before = plan.at(-2);
       const endTurnsBack =
@@ -1855,23 +2020,30 @@ function flexibleRouteTier(
           (last.y - before.y) * (to.y - last.y) <
           -1e-6;
       if (endTurnsBack) {
-        if (!bodyHit && !hoseHit) cleanTurn.unshift(candidate);
+        if (!effectiveBodyHit && !hoseHit && !leadStripped && !loopHit)
+          cleanTurn.unshift(candidate);
+        else if (leadStripped) registerStripped();
+        else registerRelaxed();
         return;
       }
-      candidates.push(candidate);
-      if (!bodyHit) {
-        if (!hoseHit) {
-          if (!clean.length || score < clean[0].score) clean.unshift(candidate);
-          else clean.push(candidate);
-        } else if (!hoseTouching || candidate.cost < hoseTouching.cost)
-          hoseTouching = candidate;
-      } else if (
-        // Anche senza un percorso pulito il tubo non deve intrecciarsi
-        // con gli altri: meglio un corpo sfiorato che due canali incrociati.
-        !hoseHit &&
-        (!fallbackHoseFree || candidate.cost < fallbackHoseFree.cost)
-      )
-        fallbackHoseFree = candidate;
+      if (leadStripped) registerStripped();
+      else if (loopHit || relaxedHit) registerRelaxed();
+      else {
+        candidates.push(candidate);
+        if (!effectiveBodyHit) {
+          if (!hoseHit) {
+            if (!clean.length || score < clean[0].score) clean.unshift(candidate);
+            else clean.push(candidate);
+          } else if (!hoseTouching || candidate.cost < hoseTouching.cost)
+            hoseTouching = candidate;
+        } else if (
+          // Anche senza un percorso pulito il tubo non deve intrecciarsi
+          // con gli altri: meglio un corpo sfiorato che due canali incrociati.
+          !hoseHit &&
+          (!fallbackHoseFree || candidate.cost < fallbackHoseFree.cost)
+        )
+          fallbackHoseFree = candidate;
+      }
     };
     // Si prova prima il percorso diretto (nessuno spostamento laterale): se è pulito è
     // anche il più corto, e si evitano le altre otto combinazioni di curve.
@@ -2218,7 +2390,12 @@ function flexibleRouteTier(
     };
   // Senza un percorso pulito: prima si evitano gli incroci fra tubi, poi i corpi.
   const chosen =
-    fallbackHoseFree ?? hoseTouching ?? fallback ?? hairpinFallback;
+    fallbackHoseFree ??
+    hoseTouching ??
+    fallback ??
+    hairpinFallback ??
+    relaxedFallback ??
+    strippedFallback;
   return {
     points: chosen?.points ?? [],
     clean: false,
@@ -2505,7 +2682,7 @@ export function plenumLocalToPlan(
  */
 const routeCache = new WeakMap<Project, Map<string, RoutePoint[]>>();
 
-function routeKey(duct: Duct) {
+function routeKey(project: Project, duct: Duct) {
   // La cache è per identità dell'oggetto, ma i campi del canale cambiano sul
   // posto (`syncAttachedPlenums` riscrive diametro e waypoint): la chiave deve
   // coprire tutto ciò che cambia il percorso, waypoint compresi. Array
@@ -2516,6 +2693,28 @@ function routeKey(duct: Duct) {
   for (const point of duct.waypoints)
     for (const value of [point.x, point.y, point.elevationM])
       waypointHash = (waypointHash * 31 + Math.round(value * 1e6)) | 0;
+  // Anche le opzioni di percorso dei plenum entrano nella chiave: lette in
+  // `computeDuctRoute` dal plenum del canale e dal plenum macchina che lo
+  // serve, cambiano sul posto come il diametro. Risolte come lì.
+  const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+  const terminal = project.airTerminals.find(
+    (item) => item.id === duct.terminalId,
+  );
+  const machineBody =
+    plenum?.attachmentId && terminal
+      ? machinePlenum(project, duct.systemId, terminal.use)
+      : null;
+  const plenumKey = (
+    body: typeof plenum | typeof machineBody,
+  ) =>
+    body
+      ? [
+          body.fanRouting ?? null,
+          body.routeRoomIds ?? null,
+          body.preferSameRoom ?? null,
+          body.roomId ?? null,
+        ]
+      : null;
   return JSON.stringify([
     duct.id,
     duct.kind,
@@ -2530,6 +2729,8 @@ function routeKey(duct: Duct) {
     duct.locked,
     duct.waypoints.length,
     waypointHash,
+    plenumKey(plenum),
+    plenumKey(machineBody),
   ]);
 }
 
@@ -2696,9 +2897,14 @@ export function ductRoute(
     return computeDuctRoute(project, duct, suppliedGeometry);
   let perDuct = routeCache.get(project);
   if (!perDuct) routeCache.set(project, (perDuct = new Map()));
-  const key = routeKey(duct);
+  const key = routeKey(project, duct);
   let route = perDuct.get(key);
-  if (!route) perDuct.set(key, (route = computeDuctRoute(project, duct)));
+  if (!route) {
+    route = computeDuctRoute(project, duct);
+    // Vuoto non si mette in cache: un oggetto progetto mutato sul posto (stessa
+    // identità) deve vedere la route appena comparsa alla chiamata successiva.
+    if (route.length) perDuct.set(key, route);
+  }
   // Copia dei punti: chi riceve il percorso può modificarlo senza toccare la memoria.
   return route.map((point) => ({ ...point }));
 }
@@ -2963,7 +3169,7 @@ function routeLooksWrong(route: RoutePoint[]) {
 function cacheRoute(project: Project, duct: Duct, route: RoutePoint[]) {
   let perDuct = routeCache.get(project);
   if (!perDuct) routeCache.set(project, (perDuct = new Map()));
-  perDuct.set(routeKey(duct), route);
+  perDuct.set(routeKey(project, duct), route);
 }
 
 /** Un progetto si rivede una volta sola: la riparazione resta nella cache. */
@@ -3340,6 +3546,28 @@ export function setDuctRoute(
   );
   if (unreachable)
     throw new Error("Percorso non realizzabile: sposta curve o plenum.");
+  if (kind === "flexible") {
+    // Stesso margine di `manualFlexibleRoute`: se ogni punto tracciato finisce
+    // dentro il raccordo di un collare, il salvato sarebbe la sola retta coi
+    // lead, senza alcun punto dell'operatore. Meglio dirlo che salvarla muta.
+    const tooShort = (updated.ducts ?? []).some((duct) => {
+      if (!targets.some((target) => target.id === duct.id)) return false;
+      const route = ductRoute(updated, duct);
+      if (route.length < 2 || !duct.waypoints.length) return false;
+      const margin =
+        Math.max(0.1, (1.1 * (duct.diameterMm ?? 160)) / 1000) * 1.05;
+      const end = route.at(-1)!;
+      return duct.waypoints.every(
+        (point) =>
+          Math.hypot(point.x - route[0].x, point.y - route[0].y, point.elevationM - route[0].elevationM) <= margin ||
+          Math.hypot(point.x - end.x, point.y - end.y, point.elevationM - end.elevationM) <= margin,
+      );
+    });
+    if (tooShort)
+      throw new Error(
+        "Percorso troppo corto: i punti sono dentro il raccordo del plenum, allontanali dai collari e ritraccia il percorso.",
+      );
+  }
   return updated;
 }
 
@@ -3425,7 +3653,9 @@ function proposedWaypoints(
     false,
     routeRooms,
   );
-  if (route.length > 1) return route.slice(1, -1);
+  // Servono waypoint interni da trascinare: una retta a due punti (collari
+  // soltanto) non è un percorso editabile, si ricade sul tracciato-lead.
+  if (route.length > 2) return route.slice(1, -1);
   // Conserva un tracciato modificabile anche quando la proposta geometrica fallisce.
   const leads = flexibleCollarLeads(
     project,

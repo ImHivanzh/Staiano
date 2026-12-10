@@ -142,7 +142,11 @@ it("evita una controcurva prima del raccordo su un percorso libero", () => {
 });
 
 it("scarta un percorso manuale stantio che collide ed è più lungo", () => {
-  const p = fixture();
+  // Fixture con automatico pulito (controsoffitto, come il test sopra):
+  // l'heal azzera solo se l'auto è valida e senza collisioni.
+  const placed = fixture(2.4);
+  placed.airTerminals[0].position = { x: 5, y: 4 };
+  const p = syncAttachedPlenums(placed);
   const duct = p.ducts![0];
   const stale = {
     ...duct,
@@ -160,6 +164,25 @@ it("scarta un percorso manuale stantio che collide ed è più lungo", () => {
   expect(length(ductRoute(healed, healed.ducts![0]))).toBeLessThan(
     length(ductRoute({ ...p, ducts: [stale] }, stale)),
   );
+});
+
+it("non azzera un manuale in cappio se l'automatico è vuoto", () => {
+  const p = fixture();
+  const duct = p.ducts![0];
+  const stale = {
+    ...duct,
+    kind: "flexible" as const,
+    routing: "manual" as const,
+    decisionOrigin: "manual" as const,
+    waypoints: [{ x: -3, y: -3, elevationM: 2.6 }],
+  };
+  // Senza bocchette la route automatica è vuota: il manuale non si perde.
+  const healed = healManualRoutes({ ...p, ducts: [stale], airTerminals: [] });
+  expect(healed.ducts![0].routing).toBe("manual");
+  expect(healed.ducts![0].waypoints).toEqual([
+    { x: -3, y: -3, elevationM: 2.6 },
+  ]);
+  expect(healed.ducts![0].decisionOrigin).toBe("manual");
 });
 
 it("non tocca un percorso manuale senza waypoint", () => {

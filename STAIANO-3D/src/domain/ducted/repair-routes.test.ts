@@ -132,6 +132,58 @@ it("rifà il flessibile che ne attraversa un altro, restando sui collari", () =>
   expect(repairCollidingRoutes(repaired)).toBe(repaired);
 });
 
+it("rifà un flessibile «calculated» che attraversa un corpo", () => {
+  let project = guidedProjectFixture();
+  project.rooms[0].ceilingHeightM = 2.4;
+  project = placeMachineOnPlan(
+    project,
+    project.hvacSystems[0].id,
+    project.rooms[0].id,
+    { x: 3, y: 3 },
+  );
+  project = addGuidedTerminal(project, 2000);
+  project = insertPlenum(project, project.rooms[0].id, { x: 2, y: 2 });
+  project = connectPlenum(project, project.plenums[0].id, project.airTerminals[0].id);
+  project = placeSupplyPlenum(project, project.hvacSystems[0].id);
+  project = freezeComputedRoutes(project);
+  const firstId = project.ducts![0].id;
+  const first = project.ducts![0];
+  expect(first.decisionOrigin).toBe("calculated");
+  // Pilastro alto a metà del tratto più lungo: nessun altro tubo, quindi solo
+  // la collisione con un corpo può innescare la riparazione.
+  const route = ductRoute(project, first);
+  const [a, b] = route
+    .slice(1)
+    .map((point, i) => [route[i], point] as const)
+    .sort(
+      ([p1, p2], [p3, p4]) =>
+        Math.hypot(p4.x - p3.x, p4.y - p3.y) -
+        Math.hypot(p2.x - p1.x, p2.y - p1.y),
+    )[0];
+  const blocked: Project = {
+    ...project,
+    pillars: [
+      {
+        id: "obstacle",
+        floorId: project.floors[0].id,
+        position: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        widthMm: 300,
+        depthMm: 300,
+        heightMm: 4000,
+        rotation: 0,
+        locked: false,
+      },
+    ],
+  };
+  expect(tubeCollisions(blocked)).toHaveLength(0);
+  expect(ductPathHits(blocked, first)).toBe(true);
+
+  const repaired = repairCollidingRoutes(blocked);
+  const duct = repaired.ducts!.find((item) => item.id === firstId)!;
+  expect(ductPathHits(repaired, duct)).toBe(false);
+  expect(duct.waypoints).not.toEqual(first.waypoints);
+});
+
 it("canale bloccato e percorso dell'operatore non si toccano", () => {
   const { project } = crossingFixture();
   const blocked: Project = {

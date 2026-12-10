@@ -9,9 +9,24 @@ export type DuctFix = {
   after: number;
 };
 
+/**
+ * Solo problemi geometrici del canale: spostando un punto si curano curve,
+ * collisioni, collegamento e involucro, non velocità o portata (che restano
+ * nel pannello controlli ma non devono guidare la scelta del candidato).
+ */
+const GEOMETRIC_CODES = new Set([
+  "ductBendRadius",
+  "ductCollision",
+  "ductConnection",
+  "ductEnvelope",
+]);
+
 const problemCount = (project: Project, ductId: string) =>
   validateProject(project).filter(
-    (check) => check.status !== "valid" && check.entityId === ductId,
+    (check) =>
+      check.status !== "valid" &&
+      check.entityId === ductId &&
+      GEOMETRIC_CODES.has(check.code),
   ).length;
 
 /**

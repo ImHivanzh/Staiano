@@ -1,5 +1,10 @@
 import type { Duct, Project } from "@/schemas/project";
-import { ductScenePaths, findDuctCollisions } from "./collisions";
+import {
+  ductScenePaths,
+  findDuctCollisions,
+  type DuctCollision,
+  type DuctScenePath,
+} from "./collisions";
 import { computeDuctRoute, ductPathHits } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { casingAt } from "../geometry/pillars";
@@ -24,6 +29,34 @@ function servesCasing(project: Project, duct: Duct): boolean {
   );
 }
 
+/**
+ * Innesco di riparazione: un altro tubo, un cavedio servito, oppure — solo per
+ * i percorsi «calculated», mai manuali o bloccati (filtrati a monte/a valle) —
+ * un corpo attraversato. Soffitto, pavimento e tetto non contano come corpi:
+ * restano innesco solo nel cavedio, come prima.
+ */
+function triggersRepair(
+  project: Project,
+  path: DuctScenePath,
+  key: string,
+  collision: DuctCollision,
+  byId: Map<string, DuctScenePath>,
+): boolean {
+  if (collision.withIds.some((id) => id !== key && byId.has(id))) return true;
+  if (servesCasing(project, path.duct!)) return true;
+  return (
+    path.duct?.decisionOrigin === "calculated" &&
+    collision.withIds.some(
+      (id) =>
+        id !== key &&
+        !byId.has(id) &&
+        !id.startsWith("ceiling:") &&
+        !id.startsWith("floor:") &&
+        !id.startsWith("roof:"),
+    )
+  );
+}
+
 /** Canali flessibili salvati che toccano un altro percorso o che servono un cavedio. */
 function collidingDuctIds(project: Project): string[] {
   const paths = ductScenePaths(project);
@@ -32,13 +65,7 @@ function collidingDuctIds(project: Project): string[] {
   for (const [key, collision] of findDuctCollisions(project, paths)) {
     const path = byId.get(key)?.duct;
     if (!path || path.kind !== "flexible") continue;
-    // `withIds` contiene gli id dei percorsi: un altro tubo fa scattare la
-    // riparazione. Un corpo o il soffitto contano solo nel cavedio, dove il
-    // percorso congelato può non corrispondere più all'apertura.
-    if (
-      collision.withIds.some((id) => id !== key && byId.has(id)) ||
-      servesCasing(project, path)
-    )
+    if (triggersRepair(project, byId.get(key)!, key, collision, byId))
       ids.push(path.id);
   }
   return ids;
@@ -91,6 +118,7 @@ function repairPass(
 ): Project {
   let current = project;
   const tried = new Set<string>();
+  const repairedIds = new Set<string>();
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let pending = collidingDuctIds(current);
     let changed = false;
@@ -106,7 +134,13 @@ function repairPass(
       if (!next) continue;
       current = next;
       changed = true;
-      // La scena è cambiata: restano da tentare solo i canali ancora in collisione.
+      repairedIds.add(id);
+      // La scena è cambiata: un canale fallito prima può ora riuscire perché
+      // il vicino riparato non gli blocca più la corsia. Si tengono in tried
+      // solo i riparati; i falliti tornano ritentabili se ancora in collisione.
+      for (const triedId of [...tried])
+        if (!repairedIds.has(triedId)) tried.delete(triedId);
+      // Restano da tentare solo i canali ancora in collisione.
       pending = collidingDuctIds(current).filter((each) => !tried.has(each));
     }
     if (!changed) break;
@@ -134,10 +168,7 @@ function repairableCollisions(project: Project) {
       duct.decisionOrigin === "manual"
     )
       continue;
-    if (
-      collision.withIds.some((id) => id !== key && byId.has(id)) ||
-      servesCasing(project, duct)
-    )
+    if (triggersRepair(project, byId.get(key)!, key, collision, byId))
       total += collision.withIds.length;
   }
   return total;

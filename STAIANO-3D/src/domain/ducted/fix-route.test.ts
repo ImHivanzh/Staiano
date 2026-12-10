@@ -61,12 +61,23 @@ function blockedProject() {
   return { project: p, ductId: path.id };
 }
 
+/** Stessa metrica geometrica di fix-route: niente velocità/portata. */
+const GEOMETRIC_CODES = new Set([
+  "ductBendRadius",
+  "ductCollision",
+  "ductConnection",
+  "ductEnvelope",
+]);
+
 const count = (
   project: ReturnType<typeof blockedProject>["project"],
   id: string,
 ) =>
   validateProject(project).filter(
-    (check) => check.status !== "valid" && check.entityId === id,
+    (check) =>
+      check.status !== "valid" &&
+      check.entityId === id &&
+      GEOMETRIC_CODES.has(check.code),
   ).length;
 
 it("fixDuctRoute non peggiora mai e conta i problemi prima e dopo", () => {
@@ -76,6 +87,31 @@ it("fixDuctRoute non peggiora mai e conta i problemi prima e dopo", () => {
   expect(fix.before).toBe(count(project, ductId));
   expect(fix.after).toBeLessThanOrEqual(fix.before);
   expect(count(fix.project, ductId)).toBe(fix.after);
+});
+
+it("la metrica di fixDuctRoute esclude velocità e portata", () => {
+  const { project, ductId } = blockedProject();
+  project.airTerminals[0].requiredAirflowM3h = 2500;
+  project.ducts = project.ducts!.map((duct) =>
+    duct.id === ductId
+      ? { ...duct, diameterMm: 160, flexibleProductId: "ecoclima-etf10" }
+      : duct,
+  );
+  const checks = validateProject(project);
+  expect(
+    checks.some(
+      (check) =>
+        check.code === "ductAirVelocity" &&
+        check.entityId === ductId &&
+        check.status !== "valid",
+    ),
+  ).toBe(true);
+  const total = checks.filter(
+    (check) => check.status !== "valid" && check.entityId === ductId,
+  ).length;
+  const fix = fixDuctRoute(project, ductId);
+  expect(fix.before).toBe(count(project, ductId));
+  expect(fix.before).toBeLessThan(total);
 });
 
 it("fixDuctRoute rifiuta un canale bloccato", () => {

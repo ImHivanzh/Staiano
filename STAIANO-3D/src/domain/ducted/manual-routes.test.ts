@@ -48,8 +48,57 @@ it("cambiare il ventaglio rifà i flessibili congelati", () => {
   expect(routed(project(), project({ fanRouting: true }))).toBe("orthogonal");
 });
 
+it("cambiare forma o stacchi del plenum preserva il percorso dell'operatore", () => {
+  const manualProject = (plenum: Partial<Project["plenums"][number]> = {}) => {
+    const p = project(plenum);
+    p.ducts![0].decisionOrigin = "manual";
+    return p;
+  };
+  expect(
+    routed(manualProject(), manualProject({ shape: "trapezoidal" })),
+  ).toBe("manual");
+  expect(
+    routed(
+      manualProject({ status: "manual", portCount: 2 }),
+      manualProject({ status: "manual", portCount: 3 }),
+    ),
+  ).toBe("manual");
+  expect(
+    routed(
+      manualProject({ status: "manual", portDiameterMm: 160 }),
+      manualProject({ status: "manual", portDiameterMm: 200 }),
+    ),
+  ).toBe("manual");
+});
+
+it("cambiare forma del plenum rilascia il flessibile calcolato", () => {
+  expect(routed(project(), project({ shape: "trapezoidal" }))).toBe(
+    "orthogonal",
+  );
+});
+
+it("spostare il plenum rilascia anche il percorso dell'operatore", () => {
+  const manualProject = (plenum: Partial<Project["plenums"][number]> = {}) => {
+    const p = project(plenum);
+    p.ducts![0].decisionOrigin = "manual";
+    return p;
+  };
+  expect(
+    routed(manualProject(), manualProject({ position: { x: 2, y: 1 } })),
+  ).toBe("orthogonal");
+});
+
 it("senza cambi di percorso il flessibile resta com'è", () => {
   expect(routed(project(), project())).toBe("manual");
+});
+
+it("applicare il plenum preserva il percorso tracciato dall'operatore", () => {
+  const manual = project();
+  manual.ducts![0].decisionOrigin = "manual";
+  const released = releaseFlexibleRoutes(manual, "s").ducts![0];
+  expect(released.routing).toBe("manual");
+  expect(released.waypoints).toEqual([{ x: 2, y: 2, elevationM: 2.6 }]);
+  expect(released.decisionOrigin).toBe("manual");
 });
 
 it("applicare il plenum rifà i flessibili anche se il percorso è valido", () => {

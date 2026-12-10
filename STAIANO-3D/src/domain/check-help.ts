@@ -217,9 +217,11 @@ export const checkHelp: Record<string, CheckHelp> = {
     ],
   },
   ductConnection: {
-    meaning: "Il canale non è collegato a una macchina o a un plenum.",
+    meaning:
+      "Il canale non ha un percorso: plenum o stacchi mancanti, raccordo manuale impossibile o nessun passaggio fra i plenum.",
     fix: [
-      "Rigenera i percorsi proposti o ricollega il canale con lo strumento Canale (K).",
+      "Leggi la causa specifica indicata nel messaggio del controllo (riferimento orfano, stanza della macchina, stacco mancante o sbilanciato, raccordo manuale) e correggi quella.",
+      "Solo se la causa è un collegamento assente: ricollega il canale con lo strumento Canale (K) o rigenera i percorsi proposti.",
     ],
   },
   ductAirVelocity: duct,

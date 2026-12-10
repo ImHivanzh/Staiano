@@ -1,6 +1,7 @@
 import { projectSchema, type Project } from "@/schemas/project";
 import { recomputeProject } from "@/domain/project";
 import { refreshDuctedBindings } from "@/domain/ducted/refresh";
+import { healManualRoutes } from "@/domain/ducted/heal-routes";
 import { healProposedPlenums } from "@/domain/ducted/attached-plenums";
 import { refreshSplitBindings } from "@/domain/air-conditioning/refresh";
 import { refreshVrvBindings } from "@/domain/air-conditioning/vrv-refresh";
@@ -21,6 +22,9 @@ function refreshProject(project: Project): Project {
 }
 /** Riapertura: via i cappi manuali rimasti da una posa precedente, prima di tracciare. */
 function openProject(project: Project): Project {
+  // Niente heal qui: `parseProject`/`decodeProject` sono anche roundtrip
+  // interni (test, salvataggi), dove un manuale salvato deve restare com'è.
+  // Lo scarto dei cappi avviene solo all'apertura reale del file, sotto.
   return refreshProject(project);
 }
 export type ProjectOpenPhase = "muri" | "macchine" | "tubi" | "bocchette";
@@ -37,7 +41,8 @@ export async function openProjectStaged(
   onPhase?.("tubi");
   const vrv = refreshVrvBindings(split);
   onPhase?.("bocchette");
-  return healProposedPlenums(vrv);
+  // Stesso esito di `openProject`: i cappi manuali si scartano qui, una volta.
+  return healManualRoutes(healProposedPlenums(vrv));
 }
 export function parseProject(data: unknown): Project {
   return openProject(parseProjectData(data));
