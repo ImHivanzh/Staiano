@@ -27,6 +27,19 @@ async function load(page: Page, raw: typeof legacy) {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(raw.name);
 }
 
+// Il trigger mostra la voce attiva; aperta la lista, l'opzione è marcata.
+async function expectActiveScenario(page: Page, label: string) {
+  const trigger = page.getByRole("combobox", { name: "Scenario attivo" });
+  await expect(trigger).toContainText(label);
+  await trigger.click();
+  await expect(
+    page
+      .getByRole("listbox", { name: "Scenario attivo" })
+      .getByRole("option", { name: label, exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+}
+
 test("«Aggiungi alternativa» gestisce annullo, nome di default e nome personalizzato", async ({
   page,
 }) => {
@@ -40,37 +53,31 @@ test("«Aggiungi alternativa» gestisce annullo, nome di default e nome personal
   // Annullo del prompt: nessun scenario creato.
   page.once("dialog", (dialog) => dialog.dismiss());
   await add.click();
-  await expect(page.getByLabel("Scenario attivo")).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Scenario attivo" }),
+  ).toHaveCount(0);
   // Prompt accettato senza digitare (default proposto): crea il nome di
   // default e lo attiva. `accept()` senza argomento invia stringa vuota.
   page.once("dialog", (dialog) => dialog.accept(dialog.defaultValue()));
   await add.click();
-  const scenarioSelect = page.getByLabel("Scenario attivo");
-  await expect(scenarioSelect).toContainText("Alternativa 1");
-  await expect(scenarioSelect).not.toHaveValue("");
-  await expect(scenarioSelect.locator("option:checked")).toHaveText(
-    "Alternativa 1",
-  );
+  await expectActiveScenario(page, "Alternativa 1");
+  await expect(
+    page.getByRole("combobox", { name: "Scenario attivo" }),
+  ).not.toContainText("Tutti (completo)");
   // Nome personalizzato: secondo scenario creato e subito attivo.
   page.once("dialog", (dialog) => dialog.accept("Alternativa prova"));
   await add.click();
-  await expect(scenarioSelect.locator("option:checked")).toHaveText(
-    "Alternativa prova",
-  );
+  await expectActiveScenario(page, "Alternativa prova");
   // Nome oltre 100 caratteri: troncato a 100, scenario comunque creato.
   page.once("dialog", (dialog) => dialog.accept("x".repeat(150)));
   await add.click();
-  await expect(scenarioSelect.locator("option:checked")).toHaveText(
-    "x".repeat(100),
-  );
+  await expectActiveScenario(page, "x".repeat(100));
   // Taglio a 100 su una coppia surrogate: resta solo il testo valido.
   page.once("dialog", (dialog) =>
     dialog.accept(`${"y".repeat(99)}😀 resto`),
   );
   await add.click();
-  await expect(scenarioSelect.locator("option:checked")).toHaveText(
-    "y".repeat(99),
-  );
+  await expectActiveScenario(page, "y".repeat(99));
 });
 
 test("il nome di default salta le etichette esistenti (anche in cassa diversa)", async ({

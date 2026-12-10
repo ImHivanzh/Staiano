@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { UpdateControl } from "./UpdateControl";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
+import { SidebarSelect } from "./SidebarSelect";
 import { useExportGate } from "./ExportChecks";
 import { SeasonalEstimates } from "./SeasonalEstimates";
 import { HeaderScenarioAmount } from "./HeaderScenarioAmount";
@@ -1652,44 +1653,39 @@ export function Configurator() {
         {p && (
           <div className="navigazione-piano">
             <div className="gruppo-voci">Piani e ambienti</div>
-            <select
-              aria-label="Piano attivo"
+            <SidebarSelect
+              ariaLabel="Piano attivo"
               value={s.activeFloorId}
-              onChange={(e) => s.setFloor(e.target.value)}
-            >
-              {p.floors.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
+              options={p.floors.map((f) => ({ value: f.id, label: f.name }))}
+              onChange={(value) => s.setFloor(value)}
+            />
             {p.scenarios.length > 0 && (
               <>
-                <select
-                  aria-label="Scenario attivo"
+                <SidebarSelect
+                  ariaLabel="Scenario attivo"
                   value={p.activeScenarioId ?? ""}
-                  onChange={(e) =>
+                  options={[
+                    { value: "", label: "Tutti (completo)" },
+                    ...p.scenarios.map((scenario) => ({
+                      value: scenario.id,
+                      label: `${scenario.label}${scenario.id === p.finalScenarioId ? " (finale)" : ""}${
+                        scenario.approval?.status === "approved"
+                          ? " ✓ approvata"
+                          : scenario.approval?.status === "proposed"
+                            ? " · proposta"
+                            : scenario.approval?.status === "rejected"
+                              ? " · rifiutata"
+                              : ""
+                      }`,
+                    })),
+                  ]}
+                  onChange={(value) =>
                     s.commit((current) => ({
                       ...current,
-                      activeScenarioId: e.target.value || null,
+                      activeScenarioId: value || null,
                     }))
                   }
-                >
-                  <option value="">Tutti (completo)</option>
-                  {p.scenarios.map((scenario) => (
-                    <option key={scenario.id} value={scenario.id}>
-                      {scenario.label}
-                      {scenario.id === p.finalScenarioId ? " (finale)" : ""}
-                      {scenario.approval?.status === "approved"
-                        ? " ✓ approvata"
-                        : scenario.approval?.status === "proposed"
-                          ? " · proposta"
-                          : scenario.approval?.status === "rejected"
-                            ? " · rifiutata"
-                            : ""}
-                    </option>
-                  ))}
-                </select>
+                />
                 {(() => {
                   const active = p.scenarios.find(
                     (scenario) => scenario.id === p.activeScenarioId,

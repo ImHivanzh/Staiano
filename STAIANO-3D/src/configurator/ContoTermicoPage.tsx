@@ -165,8 +165,10 @@ export function ContoTermicoPage({
           </p>
           <p className={styles.importoDettaglio}>
             {formatNumber(annualEligibleEuro)} €/anno ammissibili ·{" "}
-            {estimate.years} anni
-            {estimate.singlePayment && " · rata unica"} · {capText}
+            {estimate.singlePayment
+              ? "rata unica"
+              : `${estimate.years} anni`}{" "}
+            · {capText}
           </p>
         </section>
       ) : (

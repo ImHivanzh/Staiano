@@ -388,8 +388,9 @@ test("desktop workspace has a vertical toolbar and collapsible panels", async ({
   await page
     .getByRole("button", { name: "Pannello ambienti", exact: true })
     .click();
+  // Nome accessibile «Piano attivo: <voce>»: match substring (non exact).
   await expect(
-    page.getByRole("combobox", { name: "Piano attivo", exact: true }),
+    page.getByRole("combobox", { name: "Piano attivo" }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("desktop-workspace.png") });
 });

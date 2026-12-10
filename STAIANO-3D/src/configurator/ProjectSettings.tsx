@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "@phosphor-icons/react";
 import {
   CONTOTERMINO_CLIMATE_ZONES,
@@ -31,7 +31,11 @@ import {
 import { installationLabels } from "@/domain/installations";
 import { LengthInput } from "./LengthInput";
 import { ComuneField } from "./ComuneField";
-import type { ComuneInfo } from "@/domain/comuni";
+import {
+  cercaComuni,
+  loadComuni,
+  type ComuneInfo,
+} from "@/domain/comuni";
 import styles from "./ProjectSettings.module.css";
 
 /** Pianta di un angolo: la faccia interna resta ferma, lo spessore si aggiunge fuori. */
@@ -83,6 +87,9 @@ export function ProjectSettings({
     [ctZone, setCtZone] = useState<ContotermicoSettings["climateZone"]>(
       project.projectSettings.contotermico.climateZone,
     ),
+    [thermalMethod, setThermalMethod] = useState(
+      project.projectSettings.thermalMethod,
+    ),
     [comuneSelezionato, setComuneSelezionato] = useState<ComuneInfo | null>(
       () =>
         project.comune
@@ -93,6 +100,85 @@ export function ProjectSettings({
             }
           : null,
     );
+  // Stato corrente letto dall'effetto asincrono qui sotto (le closure
+  // dell'effetto restano al primo render): se nel frattempo l'utente ha
+  // già cambiato zona o comune, il dataset non deve sovrascrivere nulla.
+  const ctZoneCorrente = useRef(ctZone);
+  const comuneCorrente = useRef(comuneSelezionato);
+  useEffect(() => {
+    ctZoneCorrente.current = ctZone;
+    comuneCorrente.current = comuneSelezionato;
+  });
+  // Comune già salvato: la zona «Dal comune» deve essere quella reale del
+  // dataset, non quella salvata (un legacy divergente resterebbe congelato).
+  // Dataset non caricato o comune assente: stato salvato invariato.
+  useEffect(() => {
+    if (!project.comune) return;
+    let vivo = true;
+    const comuneSalvato = project.comune;
+    const provinciaSalvata = project.provincia;
+    const zonaSalvata = project.projectSettings.contotermico.climateZone;
+    loadComuni()
+      .then((lista) => {
+        if (!vivo) return;
+        const normalizza = (value: string) => value.trim().toLowerCase();
+        const trovato =
+          lista.find(
+            (comune) =>
+              normalizza(comune.nome) === normalizza(comuneSalvato) &&
+              (!provinciaSalvata ||
+                normalizza(comune.provincia) ===
+                  normalizza(provinciaSalvata)),
+          ) ??
+          cercaComuni(
+            lista,
+            provinciaSalvata
+              ? `${comuneSalvato} ${provinciaSalvata}`
+              : comuneSalvato,
+          ).find(
+            (comune) => normalizza(comune.nome) === normalizza(comuneSalvato),
+          );
+        if (
+          !trovato?.zona ||
+          !(CONTOTERMINO_CLIMATE_ZONES as readonly string[]).includes(
+            trovato.zona,
+          )
+        )
+          return;
+        // Solo se zona e comune sono ancora quelli salvati all'apertura:
+        // una scelta manuale nel frattempo (altro comune, comune tolto o
+        // zona cambiata a mano) non va sovrascritta.
+        const comune = comuneCorrente.current;
+        if (
+          ctZoneCorrente.current !== zonaSalvata ||
+          !comune ||
+          comune.nome !== comuneSalvato ||
+          comune.provincia !== (provinciaSalvata ?? "")
+        )
+          return;
+        setCtZone(trovato.zona as ContotermicoSettings["climateZone"]);
+        setComuneSelezionato((precedente) =>
+          precedente
+            ? {
+                ...precedente,
+                nome: trovato.nome,
+                provincia: trovato.provincia || precedente.provincia,
+                zona: trovato.zona,
+              }
+            : precedente,
+        );
+      })
+      .catch(() => {
+        // Dataset non disponibile: resta la zona salvata.
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [
+    project.comune,
+    project.provincia,
+    project.projectSettings.contotermico.climateZone,
+  ]);
   return (
     <main className={`pagina archivio impostazioni-progetto ${styles.root}`}>
       {onBack && (
@@ -118,7 +204,10 @@ export function ProjectSettings({
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             const submitter = (event.nativeEvent as SubmitEvent).submitter;
-            const ctZone = String(data.get("ct_climateZone"));
+            // Select zona disabilitato col comune: il valore non è nel FormData.
+            const submittedZone = String(
+              data.get("ct_climateZone") ?? ctZone,
+            );
             const ctSubject = String(data.get("ct_subjectType"));
             const settings = {
               ...project.projectSettings,
@@ -130,23 +219,30 @@ export function ProjectSettings({
                 data.get("thermalMethod") === "uni12831-beta"
                   ? ("uni12831-beta" as const)
                   : ("conventional" as const),
-              thermalBeta: {
-                uExternalWallWm2k: numberFromForm(data.get("tb_uExternalWallWm2k")),
-                uWindowWm2k: numberFromForm(data.get("tb_uWindowWm2k")),
-                uDoorWm2k: numberFromForm(data.get("tb_uDoorWm2k")),
-                uRoofWm2k: numberFromForm(data.get("tb_uRoofWm2k")),
-                uFloorWm2k: numberFromForm(data.get("tb_uFloorWm2k")),
-                uInternalExcludedWm2k: numberFromForm(
-                  data.get("tb_uInternalExcludedWm2k"),
-                ),
-                indoorTempC: numberFromForm(data.get("tb_indoorTempC")),
-                outdoorDesignTempC: numberFromForm(
-                  data.get("tb_outdoorDesignTempC"),
-                ),
-                airChangesPerHour: numberFromForm(
-                  data.get("tb_airChangesPerHour"),
-                ),
-              },
+              // Parametri beta assenti dal form col metodo convenzionale:
+              // conserva quelli salvati invece di leggerli dal FormData.
+              thermalBeta:
+                data.get("thermalMethod") === "uni12831-beta"
+                  ? {
+                      uExternalWallWm2k: numberFromForm(
+                        data.get("tb_uExternalWallWm2k"),
+                      ),
+                      uWindowWm2k: numberFromForm(data.get("tb_uWindowWm2k")),
+                      uDoorWm2k: numberFromForm(data.get("tb_uDoorWm2k")),
+                      uRoofWm2k: numberFromForm(data.get("tb_uRoofWm2k")),
+                      uFloorWm2k: numberFromForm(data.get("tb_uFloorWm2k")),
+                      uInternalExcludedWm2k: numberFromForm(
+                        data.get("tb_uInternalExcludedWm2k"),
+                      ),
+                      indoorTempC: numberFromForm(data.get("tb_indoorTempC")),
+                      outdoorDesignTempC: numberFromForm(
+                        data.get("tb_outdoorDesignTempC"),
+                      ),
+                      airChangesPerHour: numberFromForm(
+                        data.get("tb_airChangesPerHour"),
+                      ),
+                    }
+                  : project.projectSettings.thermalBeta,
               seasonalAssumptions: {
                 energyPriceEuroPerKwh: numberFromForm(
                   data.get("sa_energyPriceEuroPerKwh"),
@@ -168,9 +264,9 @@ export function ProjectSettings({
               },
               contotermico: {
                 climateZone: CONTOTERMINO_CLIMATE_ZONES.includes(
-                  ctZone as ContotermicoSettings["climateZone"],
+                  submittedZone as ContotermicoSettings["climateZone"],
                 )
-                  ? (ctZone as ContotermicoSettings["climateZone"])
+                  ? (submittedZone as ContotermicoSettings["climateZone"])
                   : project.projectSettings.contotermico.climateZone,
                 subjectType: CONTOTERMINO_SUBJECT_TYPES.includes(
                   ctSubject as ContotermicoSettings["subjectType"],
@@ -306,9 +402,8 @@ export function ProjectSettings({
                 type="radio"
                 name="thermalMethod"
                 value="conventional"
-                defaultChecked={
-                  project.projectSettings.thermalMethod === "conventional"
-                }
+                checked={thermalMethod === "conventional"}
+                onChange={() => setThermalMethod("conventional")}
               />
               <span>Convenzionale (volume × coefficiente)</span>
             </label>
@@ -317,53 +412,56 @@ export function ProjectSettings({
                 type="radio"
                 name="thermalMethod"
                 value="uni12831-beta"
-                defaultChecked={
-                  project.projectSettings.thermalMethod === "uni12831-beta"
-                }
+                checked={thermalMethod === "uni12831-beta"}
+                onChange={() => setThermalMethod("uni12831-beta")}
               />
               <span>
                 UNI 12831 semplificato <strong>(beta)</strong>
               </span>
             </label>
-            <h4>Parametri beta</h4>
-            <div className="griglia-impostazioni">
-              {(
-                [
-                  ["uExternalWallWm2k", "U parete esterna (W/m²K)", 0, 10],
-                  ["uWindowWm2k", "U finestra (W/m²K)", 0, 10],
-                  ["uDoorWm2k", "U porta esterna (W/m²K)", 0, 10],
-                  ["uRoofWm2k", "U tetto (W/m²K)", 0, 10],
-                  ["uFloorWm2k", "U pavimento (W/m²K)", 0, 10],
-                  [
-                    "uInternalExcludedWm2k",
-                    "U divisorio verso escluso (W/m²K)",
-                    0,
-                    10,
-                  ],
-                  ["indoorTempC", "Temperatura interna (°C)", -10, 40],
-                  [
-                    "outdoorDesignTempC",
-                    "Temperatura esterna di progetto (°C)",
-                    -30,
-                    20,
-                  ],
-                  ["airChangesPerHour", "Ricambi aria (1/h)", 0, 10],
-                ] as const
-              ).map(([key, label, min, max]) => (
-                <label className="campo" key={key}>
-                  <span>{label}</span>
-                  <input
-                    name={`tb_${key}`}
-                    type="number"
-                    step="any"
-                    min={min}
-                    max={max}
-                    required
-                    defaultValue={project.projectSettings.thermalBeta[key]}
-                  />
-                </label>
-              ))}
-            </div>
+            {thermalMethod === "uni12831-beta" && (
+              <>
+                <h4>Parametri beta</h4>
+                <div className="griglia-impostazioni">
+                  {(
+                    [
+                      ["uExternalWallWm2k", "U parete esterna (W/m²K)", 0, 10],
+                      ["uWindowWm2k", "U finestra (W/m²K)", 0, 10],
+                      ["uDoorWm2k", "U porta esterna (W/m²K)", 0, 10],
+                      ["uRoofWm2k", "U tetto (W/m²K)", 0, 10],
+                      ["uFloorWm2k", "U pavimento (W/m²K)", 0, 10],
+                      [
+                        "uInternalExcludedWm2k",
+                        "U divisorio verso escluso (W/m²K)",
+                        0,
+                        10,
+                      ],
+                      ["indoorTempC", "Temperatura interna (°C)", -10, 40],
+                      [
+                        "outdoorDesignTempC",
+                        "Temperatura esterna di progetto (°C)",
+                        -30,
+                        20,
+                      ],
+                      ["airChangesPerHour", "Ricambi aria (1/h)", 0, 10],
+                    ] as const
+                  ).map(([key, label, min, max]) => (
+                    <label className="campo" key={key}>
+                      <span>{label}</span>
+                      <input
+                        name={`tb_${key}`}
+                        type="number"
+                        step="any"
+                        min={min}
+                        max={max}
+                        required
+                        defaultValue={project.projectSettings.thermalBeta[key]}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
             <h4>Assunzioni consumi stagionali (stima)</h4>
             <p className="nota">
               Usate nella pagina Controlli per la stima preliminare dei
@@ -412,9 +510,11 @@ export function ProjectSettings({
             <h4>Conto Termico 3.0 (stima)</h4>
             <p className="nota">
               Dichiarazioni per la stima dell’incentivo pompe di calore
-              (DM 7/8/2025, III.A) nella pagina Controlli: il comune imposta
-              la zona climatica, modificabile a mano come override; soggetto
-              e spesa ammissibile seguono. Vuoto sulla spesa = nessun
+              (DM 7/8/2025, III.A) nella pagina Controlli: con un comune
+              selezionato la zona climatica è quella del comune e non è
+              modificabile (per cambiarla, togli il comune); senza comune è
+              modificabile a mano. Soggetto e spesa ammissibile seguono.
+              Vuoto sulla spesa = nessun
               massimale percentuale applicato. La stima non entra in distinta
               né nel dossier.
             </p>
@@ -452,6 +552,12 @@ export function ProjectSettings({
                 <select
                   name="ct_climateZone"
                   value={ctZone}
+                  disabled={comuneSelezionato !== null}
+                  title={
+                    comuneSelezionato
+                      ? `Zona di ${comuneSelezionato.nome}: togli il comune per cambiarla a mano`
+                      : undefined
+                  }
                   onChange={(event) =>
                     setCtZone(
                       event.target.value as ContotermicoSettings["climateZone"],
@@ -464,6 +570,11 @@ export function ProjectSettings({
                     </option>
                   ))}
                 </select>
+                {comuneSelezionato && (
+                  <small className="nota">
+                    Dal comune ({comuneSelezionato.nome}): non modificabile.
+                  </small>
+                )}
               </label>
               <label className="campo">
                 <span>Soggetto</span>
@@ -604,6 +715,17 @@ export function ProjectSettings({
               </div>
             </div>
           </section>
+          {/* Stesso submit del primo pulsante del modulo, sempre a vista in
+              fondo alla scheda: modificare un campo giù non costringe a
+              risalire in cima per applicare. */}
+          <div className="barra-applica-impostazioni">
+            <button
+              className="bottone pieno"
+              aria-label="Applica le impostazioni dalla barra in basso"
+            >
+              Applica impostazioni
+            </button>
+          </div>
         </form>
         <section className="scheda-impostazioni">
           <header>
