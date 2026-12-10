@@ -293,7 +293,10 @@ export function Editor2D({
     [project],
   );
   const editingFlexible = editFlexible && !readOnly && !presentation;
-  const selectedDuct = project?.ducts?.find(
+  // Da viewProject: con scenario attivo un flessibile escluso non deve
+  // restare selezionato (toolbar, avvisi e commit waypoint sul completo
+  // valgono solo per gli elementi visibili).
+  const selectedDuct = viewProject?.ducts?.find(
     (duct) => duct.kind === "flexible" && savedSelection[0]?.id === duct.id,
   );
   const [ductWaypoint, setDuctWaypoint] = useState<{
@@ -3150,6 +3153,7 @@ export function Editor2D({
             ?.filter(
               (duct) =>
                 duct.kind === "flexible" &&
+                (viewProject?.ducts ?? []).some((item) => item.id === duct.id) &&
                 (viewProject?.plenums ?? project.plenums).some(
                   (plenum) =>
                     plenum.id === duct.plenumId &&

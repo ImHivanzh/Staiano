@@ -72,6 +72,7 @@ import {
   placeDuctedDraft,
 } from "@/domain/ducted/graphic-installation";
 import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
+import { scenarioProject } from "@/domain/scenarios";
 import {
   configurationBlock,
   connectedRoomIds,
@@ -411,6 +412,20 @@ export function GraphicalDuctedConfigurator({
         hydronicSystems: [],
         equipmentDrafts: [],
       };
+  // Solo rendering in pianta principale: canali e collegamenti seguono lo
+  // scenario attivo; fuori mainPlan resta il progetto dell'installazione.
+  // Memoizzato come viewProject in Editor2D: niente scenarioProject a ogni
+  // render (es. pointermove). Fuori mainPlan visibleProject deriva da
+  // systems/terminals/drafts, funzioni di project, installation.id e
+  // room.floorId (i roomIds dell'installazione cambiano solo con project).
+  const renderingProject = useMemo(
+    () =>
+      mainPlan
+        ? scenarioProject(project, project.activeScenarioId ?? null)
+        : visibleProject,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mainPlan, project, installation.id, room.floorId],
+  );
   // Canali sul piano, disegnati a doppia linea come in officina. Il percorso
   // dei flessibili costa: si calcola una volta per progetto, non a ogni render.
   const planDuctsCache = useRef<
@@ -425,8 +440,10 @@ export function GraphicalDuctedConfigurator({
       busyImmediate
         ? planDuctsCache.current
         : (() => {
-            const next = (project.ducts ?? []).flatMap((duct) => {
-              const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
+            const next = (renderingProject.ducts ?? []).flatMap((duct) => {
+              const plenum = renderingProject.plenums.find(
+                (pl) => pl.id === duct.plenumId,
+              );
               if (!plenum || plenum.floorId !== room.floorId) return [];
               const route = ductRoute(project, duct);
               const curve =
@@ -459,7 +476,11 @@ export function GraphicalDuctedConfigurator({
             planDuctsCache.current = next;
             return next;
           })(),
-    [project, room.floorId, busyImmediate],
+    // renderingProject deriva da project (copre activeScenarioId) e, fuori
+    // mainPlan, da visibleProject: installation.id ne copre il filtro;
+    // mainPlan sceglie il ramo, room.floorId il piano.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [project, room.floorId, busyImmediate, installation.id, mainPlan],
   );
   const instruction =
     mode === "duct"
@@ -1870,6 +1891,16 @@ export function GraphicalDuctedConfigurator({
                       ))}
                     {pointTerminals
                       .filter((item) => item.systemId)
+                      .filter(
+                        (item) =>
+                          !mainPlan ||
+                          (renderingProject.airTerminals.some(
+                            (terminal) => terminal.id === item.id,
+                          ) &&
+                            renderingProject.hvacSystems.some(
+                              (system) => system.id === item.systemId,
+                            )),
+                      )
                       .map((terminal) => {
                         const machine = systems.find(
                           (item) => item.id === terminal.systemId,
