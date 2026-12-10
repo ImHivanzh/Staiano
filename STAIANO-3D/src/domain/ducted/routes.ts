@@ -1258,7 +1258,34 @@ function flexibleRouteTier(
   // l'uscita corta li fa convergere subito.
   // Ventaglio: raccordo lungo dal collare e corsie parallele, così i rami si
   // aprono subito invece di convergere davanti agli stacchi vicini.
-  for (const leadMultiplier of twin || fanRouting ? [3, 4] : [1.1, 2, 3, 4]) {
+  const leadMultipliers = twin || fanRouting ? [3, 4] : [1.1, 2, 3, 4];
+  // Cavità a parete: se il gate blocca ogni lead, un ultimo tentativo usa il
+  // lead sul collare clampato alla profondità disponibile. Solo in quel caso
+  // le geometrie che già funzionano restano invariate.
+  let cavityGateBorn = false;
+  let cavityGateBlocked:
+    | { depth: number; radius: number; endDepth: number; axisDepth: number }
+    | undefined;
+  for (const leadMultiplier of [...leadMultipliers, null]) {
+    const rescue = leadMultiplier === null;
+    if (rescue && (cavityGateBorn || !cavityGateBlocked)) break;
+    const sourceMultiplier = rescue ? leadMultipliers[0] : leadMultiplier!;
+    // Lead d'arrivo clampato: lungo l'asse del collare la profondità del
+    // punto di raccordo non deve superare fondo meno raggio (min 0,1 m).
+    // Collari verticali/laterali: il lead non sposta la profondità, resta
+    // quello del primo tentativo e sotto si clampa il punto in pianta.
+    const rescueTargetLead =
+      rescue && cavityGateBlocked
+        ? cavityGateBlocked.axisDepth > 1e-6
+          ? Math.max(
+              0.1,
+              (cavityGateBlocked.depth -
+                cavityGateBlocked.radius -
+                cavityGateBlocked.endDepth) /
+                cavityGateBlocked.axisDepth,
+            )
+          : Math.max(0.1, (1.1 * diameterMm) / 1000)
+        : undefined;
     const leads = flexibleCollarLeads(
       project,
       systemId,
@@ -1266,15 +1293,20 @@ function flexibleRouteTier(
       start,
       end,
       diameterMm,
-      leadMultiplier,
+      sourceMultiplier,
       targetPortIndex,
       // Due stacchi sullo stesso plenum d'arrivo sono già distanziati: un
       // raccordo lungo li riporterebbe sulla corsia del ramo gemello.
-      twin ? 1.1 : undefined,
+      rescue
+        ? (rescueTargetLead! * 1000) / diameterMm
+        : twin
+          ? 1.1
+          : undefined,
     );
     if (!leads)
       return { points: [], clean: false, bodyClear: false, cost: Infinity };
-    const { source, target, from, to, lead, sourceSide, targetSide } = leads;
+    const { source, target, from, lead, sourceSide, targetSide } = leads;
+    let to = leads.to;
     const cavityGeometry = wallCavityGeometry(project, terminal);
     const cavity = cavityGeometry?.polygon;
     if (cavity) {
@@ -1284,11 +1316,42 @@ function flexibleRouteTier(
         y: -cavityGeometry!.normal.y,
       };
       const radius = flexibleDuctOuterRadiusM(diameterMm, flexibleProductId);
-      const toDepth =
+      let toDepth =
         (to.x - cavity[0].x) * normal.x + (to.y - cavity[0].y) * normal.y;
-      if (depth < target.depthMm / 1000 || toDepth + radius > depth + 1e-6)
+      if (rescue) {
+        // Bocca a filo del fondo: il raccordo resta entro il fondo con lo
+        // scostamento in pianta della sola eccedenza sul raggio.
+        const excess = toDepth + radius - depth;
+        if (excess > 0) {
+          to = {
+            ...to,
+            x: to.x - normal.x * excess,
+            y: to.y - normal.y * excess,
+          };
+          toDepth -= excess;
+        }
+      }
+      if (depth < target.depthMm / 1000 || toDepth + radius > depth + 1e-6) {
+        if (depth >= target.depthMm / 1000 && !rescue) {
+          const axis = collarLead(
+            { x: 0, y: 0, elevationM: 0 },
+            target,
+            targetSide,
+            1,
+          );
+          cavityGateBlocked = {
+            depth,
+            radius,
+            endDepth:
+              (end.x - cavity[0].x) * normal.x +
+              (end.y - cavity[0].y) * normal.y,
+            axisDepth: axis.x * normal.x + axis.y * normal.y,
+          };
+        }
         continue;
+      }
     }
+    cavityGateBorn = true;
     const startIds = [
       source.id,
       ...(project.hvacSystems

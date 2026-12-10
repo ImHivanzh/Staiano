@@ -84,7 +84,10 @@ import {
 } from "./catalogs/flexible-ducts";
 import { ductAirVelocityMs } from "./ducted/airflow";
 import { formatNumber } from "@/utils/format";
-import { wallCavityPolygons } from "./ducted/wall-cavity";
+import {
+  wallCavityGeometry,
+  wallCavityPolygons,
+} from "./ducted/wall-cavity";
 import { ductScenePaths, findDuctCollisions } from "./ducted/collisions";
 import { validateHydronicSystem } from "./hydronic/validation";
 import { scenarioProject } from "./scenarios";
@@ -180,6 +183,13 @@ function ductMissingRouteReason(
   const branch = Number(duct.branchId?.split(":").at(-1) ?? 0);
   if (source?.attachmentId && branch >= (source.portCount ?? 1))
     return `il plenum della macchina ha ${source.portCount ?? 1} stacchi ma il ramo ${branch + 1} ne richiede uno in più: aumenta il numero stacchi del plenum macchina.`;
+  if (terminal?.mounting === "wall" && terminal.wallId) {
+    const wall = p.walls.find(
+      (w) => w.id === terminal.wallId && w.floorId === terminal.floorId,
+    );
+    if (wall?.drywall && !wallCavityGeometry(p, terminal))
+      return "controparete dichiarata ma non associata alla stanza della bocchetta: associa il cartongesso alla stanza del terminale, così il flessibile può scendere nell'intercapedine.";
+  }
   if (
     terminal &&
     p.plenums.some(

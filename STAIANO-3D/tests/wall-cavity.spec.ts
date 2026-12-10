@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test } from "./browser-test";
 import { openDisclosure, pickPlanPoint } from "./ui-helpers";
 
@@ -23,6 +23,43 @@ function fixture() {
  p=addTerminalPlenum(p,p.airTerminals[0].id);
  // Corpo separato posizionato dietro la controparete, non solidale alla faccia.
  p={...p,plenums:p.plenums.map(pl=>({...pl,position:{x:1,y:1},status:'manual',connectionPosition:'upper'}))};
+ console.log(JSON.stringify(p));
+ `,
+      ],
+      { encoding: "utf8" },
+    ),
+  );
+}
+
+// Controparete profonda 60 cm con il plenum spinto al fondo dell'intercapedine
+// (corpo manuale, centro a fondo meno metà profondità) e flessibili Ø200: il
+// raccordo sul collare cade a 5 mm oltre il fondo, il gate lo scartava sempre.
+function deepCavityFixture() {
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "-e",
+        `
+ import {guidedProjectFixture,addGuidedTerminal} from './tests/guided-fixture.ts';
+ import {placeMachineOnPlan} from './src/domain/ducted/graphic-installation.ts';
+ import {movePlacedDevice} from './src/domain/geometry/move-device.ts';
+ import {addTerminalPlenum,terminalPlenum} from './src/domain/ducted/attached-plenums.ts';
+ import {setWallDrywall} from './src/domain/geometry/drywall.ts';
+ import {wallCavityGeometry} from './src/domain/ducted/wall-cavity.ts';
+ let p=guidedProjectFixture();
+ p=placeMachineOnPlan(p,p.hvacSystems[0].id,p.rooms[0].id,{x:3,y:3});p=addGuidedTerminal(p,2000,'EDLH','wall');
+ p=movePlacedDevice(p,p.airTerminals[0].id,{x:.2,y:3},{enabled:true,grid:false,stepM:.1,toleranceM:.12,orthogonal:false,angle45:false,parallel:false});
+ p=addTerminalPlenum(p,p.airTerminals[0].id);
+ p=setWallDrywall(p,p.airTerminals[0].wallId,{roomId:p.rooms[0].id,offsetM:-0.6});
+ const t=p.airTerminals[0],g=wallCavityGeometry(p,t),target=terminalPlenum(p,t);
+ const n={x:-g.normal.x,y:-g.normal.y},o=g.polygon[0];
+ const cur=(target.position.x-o.x)*n.x+(target.position.y-o.y)*n.y;
+ const shift=g.depthM-target.depthMm/2000-cur;
+ p={...p,ducts:p.ducts.map(d=>({...d,diameterMm:200})),plenums:p.plenums.map(pl=>pl.id===target.id?{...pl,portDiameterMm:200,status:'manual',position:{x:pl.position.x+n.x*shift,y:pl.position.y+n.y*shift}}:pl)};
  console.log(JSON.stringify(p));
  `,
       ],
@@ -140,6 +177,44 @@ for (const offset of [30, -30])
       ),
     ).toHaveLength(2);
   });
+
+test("Cartongesso 60 cm, plenum spinto al fondo: i flessibili Ø200 arrivano al plenum", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const project = deepCavityFixture();
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles({
+    name: "controparete-60.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const canvas = page.getByTestId("viewer-3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-rendered", "true", {
+    timeout: 60000,
+  });
+  await expect(canvas).toHaveAttribute("data-duct-count", "2");
+  await expect(
+    page.getByText("Percorso non realizzabile: sposta curve o plenum"),
+  ).toHaveCount(0);
+  // Zoom prospettico sulla parete ovest, poi orbita verso l'esterno: si
+  // vedono i flessibili scendere nell'intercapedine fino al plenum in fondo.
+  await page.mouse.move(800, 370);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -1600);
+  await page.waitForTimeout(600);
+  await page.mouse.move(350, 430);
+  await page.mouse.down();
+  await page.mouse.move(1050, 430, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  await page.mouse.move(800, 480);
+  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, -1600);
+  await page.waitForTimeout(800);
+  mkdirSync("tmp/preview", { recursive: true });
+  await page.screenshot({ path: "tmp/preview/routing-cav60.png" });
+});
 
 test("salva contropareti indipendenti sui due lati del muro condiviso", async ({
   page,

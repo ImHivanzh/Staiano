@@ -4,11 +4,16 @@ import {
   addGuidedTerminal,
 } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "./graphic-installation";
-import { addTerminalPlenum, attachedPlenumPorts } from "./attached-plenums";
+import {
+  addTerminalPlenum,
+  attachedPlenumPorts,
+  terminalPlenum,
+} from "./attached-plenums";
 import { movePlacedDevice } from "../geometry/move-device";
-import { ductRoute } from "./routes";
+import { ductLength, ductRoute } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
-import { wallCavityPolygon } from "./wall-cavity";
+import { wallCavityGeometry, wallCavityPolygon } from "./wall-cavity";
+import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
 import { decodeProject, encodeProject } from "@/services/project/format";
 import { validateProject } from "../validation";
 import { setWallDrywall } from "../geometry/drywall";
@@ -33,6 +38,43 @@ function fixture() {
   );
   p = addTerminalPlenum(p, p.airTerminals[0].id);
   return p;
+}
+
+/**
+ * Plenum reso manuale e spinto al fondo dell'intercapedine della bocchetta:
+ * il centro del corpo sta a `depth - depthMm/2` dal fronte del pannello.
+ * Non si richiama `syncAttachedPlenums`: la posa libera è quella salvata.
+ */
+function plenumPushedToCavityBack(
+  p: ReturnType<typeof fixture>,
+  diameterMm: number,
+) {
+  const terminal = p.airTerminals[0];
+  const geometry = wallCavityGeometry(p, terminal)!;
+  const target = terminalPlenum(p, terminal)!;
+  const normal = { x: -geometry.normal.x, y: -geometry.normal.y };
+  const origin = geometry.polygon[0];
+  const depthOf = (point: { x: number; y: number }) =>
+    (point.x - origin.x) * normal.x + (point.y - origin.y) * normal.y;
+  const shift =
+    geometry.depthM - target.depthMm / 2000 - depthOf(target.position);
+  return {
+    ...p,
+    ducts: p.ducts!.map((duct) => ({ ...duct, diameterMm })),
+    plenums: p.plenums.map((plenum) =>
+      plenum.id === target.id
+        ? {
+            ...plenum,
+            portDiameterMm: diameterMm,
+            status: "manual" as const,
+            position: {
+              x: plenum.position.x + normal.x * shift,
+              y: plenum.position.y + normal.y * shift,
+            },
+          }
+        : plenum,
+    ),
+  };
 }
 
 it("allows two separate hoses behind the declared wall, with real bend radii and round-trip persistence", () => {
@@ -106,4 +148,109 @@ it("a wall plenum has the trapezoidal drawing footprint: 149 wide face, P deep b
   expect(pl.widthMm).toBe(2000);
   expect(pl.heightMm).toBe(149);
   expect(pl.depthMm).toBe(240);
+});
+
+// Regressione 60 cm: plenum spinto al fondo (centro a 0,48 m), Ø200.
+// Gate: toDepth 0,48 + raggio 0,125 = 0,605 > fondo 0,6 in entrambi i segni
+// dell'offset: nessun lead nasceva e il flessibile spariva. Il salvataggio
+// clampa il raccordo a fondo meno raggio; a Ø160 il gate passava già.
+it.each([-0.6, 0.6])(
+  "deep cavity (%s) with plenum pushed to the back: Ø200 hose reaches its collar",
+  (offsetM) => {
+    let p = fixture();
+    p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+      roomId: p.rooms[0].id,
+      offsetM,
+    });
+    p = plenumPushedToCavityBack(p, 200);
+    const terminal = p.airTerminals[0];
+    const geometry = wallCavityGeometry(p, terminal)!;
+    const normal = { x: -geometry.normal.x, y: -geometry.normal.y };
+    const origin = geometry.polygon[0];
+    const depthOf = (point: { x: number; y: number }) =>
+      (point.x - origin.x) * normal.x + (point.y - origin.y) * normal.y;
+    const ports = attachedPlenumPorts(p, terminalPlenum(p, terminal)!);
+    for (const duct of p.ducts!) {
+      const route = ductRoute(p, duct);
+      expect(route.length).toBeGreaterThan(2);
+      expect(flexibleDuctCurve(route, duct.diameterMm!)).not.toBeNull();
+      const end = route.at(-1)!;
+      expect(
+        ports.some(
+          (port) =>
+            Math.abs(port.x - end.x) < 1e-9 &&
+            Math.abs(port.y - end.y) < 1e-9 &&
+            Math.abs(port.elevationM - end.elevationM) < 1e-9,
+        ),
+      ).toBe(true);
+      // Salvataggio: il punto di raccordo resta entro fondo meno raggio.
+      expect(depthOf(route.at(-2)!)).toBeLessThanOrEqual(
+        geometry.depthM - flexibleDuctOuterRadiusM(200) + 1e-6,
+      );
+    }
+  },
+);
+
+it("deep cavity with plenum pushed to the back: Ø160 keeps the pre-rescue route lengths", () => {
+  const lengths: Record<string, number[]> = {
+    "-0.6": [3.5190386563016585, 4.200850298800196],
+    "0.6": [2.91010458392915, 3.641547305092412],
+  };
+  for (const offsetM of [-0.6, 0.6]) {
+    let p = fixture();
+    p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+      roomId: p.rooms[0].id,
+      offsetM,
+    });
+    p = plenumPushedToCavityBack(p, 160);
+    p.ducts!.forEach((duct, i) => {
+      const route = ductRoute(p, duct);
+      expect(route.length).toBeGreaterThan(2);
+      expect(flexibleDuctCurve(route, duct.diameterMm!)).not.toBeNull();
+      expect(ductLength(route, duct.diameterMm!)).toBeCloseTo(
+        lengths[String(offsetM)][i],
+        6,
+      );
+    });
+  }
+});
+
+it("already-working cavity routes keep the same lengths (rescue only fires when the gate blocks every lead)", () => {
+  const expected = [3.0893378256842663, 4.194178690052684];
+  let p = fixture();
+  p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+    roomId: p.rooms[0].id,
+    offsetM: -0.8,
+  });
+  p.ducts!.forEach((duct, i) =>
+    expect(ductLength(ductRoute(p, duct), duct.diameterMm!)).toBeCloseTo(
+      expected[i],
+      6,
+    ),
+  );
+  let q = fixture();
+  q = setWallDrywall(q, q.airTerminals[0].wallId!, {
+    roomId: q.rooms[0].id,
+    offsetM: -0.3,
+  });
+  q.plenums[0].connectionPositions = ["upper", "upper"];
+  q.ducts!.forEach((duct, i) =>
+    expect(ductLength(ductRoute(q, duct), duct.diameterMm!)).toBeCloseTo(
+      expected[i],
+      6,
+    ),
+  );
+});
+
+it("insufficient cavity stays empty also at Ø200 (plenum deeper than the cavity)", () => {
+  let p = fixture();
+  p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+    roomId: p.rooms[0].id,
+    offsetM: -0.05,
+  });
+  p = {
+    ...p,
+    ducts: p.ducts!.map((duct) => ({ ...duct, diameterMm: 200 })),
+  };
+  expect(p.ducts!.every((d) => ductRoute(p, d).length === 0)).toBe(true);
 });
