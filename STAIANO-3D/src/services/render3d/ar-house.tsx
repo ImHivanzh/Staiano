@@ -28,34 +28,142 @@ function floorOffsets(project: Project) {
   return raw.map((item) => ({ ...item, offsetM: item.offsetM - min }));
 }
 
-/** GLTFExporter disegna le texture su canvas: i DataTexture procedurali (flessibili, pietra, intonaco) vanno copiati su canvas, senza toccare quelle condivise col 3D. */
-function bakeDataTextures(root: THREE.Object3D) {
-  const baked = new Map<THREE.Texture, THREE.CanvasTexture>();
-  const bake = (texture: THREE.Texture) => {
-    const data = (texture.image as { data?: Uint8Array } | null)?.data;
-    if (
-      !(texture instanceof THREE.DataTexture) ||
-      !(data instanceof Uint8Array)
-    )
+type DrawableImage =
+  | HTMLImageElement
+  | HTMLCanvasElement
+  | ImageBitmap
+  | OffscreenCanvas;
+
+function isDrawableImage(image: unknown): image is DrawableImage {
+  return (
+    (typeof HTMLImageElement !== "undefined" &&
+      image instanceof HTMLImageElement) ||
+    (typeof HTMLCanvasElement !== "undefined" &&
+      image instanceof HTMLCanvasElement) ||
+    (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) ||
+    (typeof OffscreenCanvas !== "undefined" &&
+      image instanceof OffscreenCanvas)
+  );
+}
+
+/**
+ * GLTFExporter disegna ogni texture su canvas e deduplica solo per oggetto
+ * immagine: texture diverse con gli stessi pixel (cloni che condividono la
+ * sorgente, carichi ripetuti della stessa URL) finiscono come copie separate
+ * nel GLB. Qui ogni sorgente provata (Source condivisa, stessa immagine,
+ * stessa URL) viene cotta una volta su un canvas condiviso dai cloni
+ * esportati, senza toccare texture/materiali della vista normale.
+ * Superfici fotografiche opache (/materials3d/): max 512 px e JPEG;
+ * tutto il resto: max 1024 px PNG, alpha inclusa.
+ */
+function bakeExportTextures(root: THREE.Object3D) {
+  const canvases = new Map<string, HTMLCanvasElement>();
+  const wrappers = new Map<string, THREE.CanvasTexture>();
+  const identityIds = new WeakMap<object, number>();
+  let nextId = 0;
+  const identity = (value: object) => {
+    let id = identityIds.get(value);
+    if (!id) identityIds.set(value, (id = ++nextId));
+    return id;
+  };
+  const bake = (texture: THREE.Texture, material: THREE.Material) => {
+    const image = texture.image as
+      | ({ width: number; height: number; data?: Uint8Array } & DrawableImage)
+      | null;
+    const data = image?.data;
+    const isDataTexture =
+      texture instanceof THREE.DataTexture && data instanceof Uint8Array;
+    if (!image || (!isDataTexture && !isDrawableImage(image)))
       return texture;
-    let copy = baked.get(texture);
-    if (!copy) {
-      const { width, height } = texture.image;
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      canvas
-        .getContext("2d")!
-        .putImageData(
-          new ImageData(new Uint8ClampedArray(data), width, height),
-          0,
-          0,
+    const src =
+      !isDataTexture && image instanceof HTMLImageElement ? image.src : "";
+    const width = isDataTexture
+      ? image.width
+      : ((image as HTMLImageElement).naturalWidth ?? image.width);
+    const height = isDataTexture
+      ? image.height
+      : ((image as HTMLImageElement).naturalHeight ?? image.height);
+    if (!width || !height) return texture;
+    const surface = src.includes("/materials3d/");
+    const cap = surface ? 512 : 1024;
+    const scale = Math.min(1, cap / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+    // JPEG solo se l'alpha non serve: nessun canale trasparente sul materiale.
+    const jpeg =
+      surface &&
+      !material.transparent &&
+      !((material as { alphaTest?: number }).alphaTest ?? 0);
+    const sourceKey = isDataTexture
+      ? `data:${identity(texture.source ?? image)}`
+      : src
+        ? `url:${src}`
+        : `obj:${identity(image)}`;
+    const canvasKey = `${sourceKey}|${width}x${height}|${targetW}x${targetH}`;
+    let canvas = canvases.get(canvasKey);
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const context = canvas.getContext("2d")!;
+      if (isDataTexture) {
+        const pixels = new ImageData(
+          new Uint8ClampedArray(data),
+          width,
+          height,
         );
+        if (scale < 1) {
+          const sourceCanvas = document.createElement("canvas");
+          sourceCanvas.width = width;
+          sourceCanvas.height = height;
+          sourceCanvas.getContext("2d")!.putImageData(pixels, 0, 0);
+          context.drawImage(sourceCanvas, 0, 0, targetW, targetH);
+        } else {
+          context.putImageData(pixels, 0, 0);
+        }
+      } else {
+        context.drawImage(image, 0, 0, targetW, targetH);
+      }
+      canvases.set(canvasKey, canvas);
+    }
+    // Un wrapper per combinazione di trasformate/sampler: l'exporter scrive
+    // la trasforma per materiale da queste proprieta', ma deduplica
+    // l'immagine per identita' del canvas condiviso.
+    const { repeat, offset, center } = texture;
+    const wrapperKey = [
+      canvasKey,
+      texture.flipY,
+      jpeg ? 1 : 0,
+      repeat.x,
+      repeat.y,
+      offset.x,
+      offset.y,
+      center.x,
+      center.y,
+      texture.rotation,
+      texture.wrapS,
+      texture.wrapT,
+      texture.colorSpace,
+      texture.magFilter,
+      texture.minFilter,
+    ].join("|");
+    let copy = wrappers.get(wrapperKey);
+    if (!copy) {
       copy = new THREE.CanvasTexture(canvas);
+      copy.repeat.copy(repeat);
+      copy.offset.copy(offset);
+      copy.center.copy(center);
+      copy.rotation = texture.rotation;
+      copy.flipY = texture.flipY;
       copy.wrapS = texture.wrapS;
       copy.wrapT = texture.wrapT;
       copy.colorSpace = texture.colorSpace;
-      baked.set(texture, copy);
+      copy.magFilter = texture.magFilter;
+      copy.minFilter = texture.minFilter;
+      copy.generateMipmaps = texture.generateMipmaps;
+      copy.name = texture.name;
+      if (jpeg) copy.userData.mimeType = "image/jpeg";
+      wrappers.set(wrapperKey, copy);
     }
     return copy;
   };
@@ -67,14 +175,28 @@ function bakeDataTextures(root: THREE.Object3D) {
       const slots = Object.entries(material).filter(
         ([, value]) => (value as THREE.Texture | null)?.isTexture,
       ) as [string, THREE.Texture][];
-      if (!slots.some(([, texture]) => bake(texture) !== texture))
+      if (!slots.some(([, texture]) => bake(texture, material) !== texture))
         return material;
       let clone = clones.get(material);
       if (!clone) {
         clone = material.clone();
         for (const [slot, texture] of slots)
-          (clone as unknown as Record<string, THREE.Texture>)[slot] =
-            bake(texture);
+          (clone as unknown as Record<string, THREE.Texture>)[slot] = bake(
+            texture,
+            material,
+          );
+        // Con metallezza a 0 il canale B della metalRough e' ignorato:
+        // puntando metalnessMap alla stessa texture della roughness,
+        // l'exporter riusa quel canvas invece di ricrearne uno per materiale.
+        const standard = material as THREE.MeshStandardMaterial;
+        if (
+          !standard.metalnessMap &&
+          standard.roughnessMap &&
+          standard.metalness === 0
+        )
+          (clone as THREE.MeshStandardMaterial).metalnessMap = (
+            clone as THREE.MeshStandardMaterial
+          ).roughnessMap;
         clones.set(material, clone);
       }
       return clone;
@@ -124,7 +246,7 @@ function Export({
       k * (anchor ? -anchor.z : -(box.min.z + box.max.z) / 2),
     );
     root.updateMatrixWorld(true);
-    bakeDataTextures(root);
+    bakeExportTextures(root);
     new GLTFExporter().parse(
       root,
       (result) =>
@@ -343,31 +465,41 @@ export async function shareHouseAr(project: Project) {
   )
     throw Error("Disegna almeno un muro o una stanza prima di condividere.");
   const house = await houseGlb(structuredClone(project));
-  // Le stanze viaggiano in un header: sotto il limite di 16 KB di Node.
-  const rooms = house.rooms.slice(0, 200);
-  let header = encodeURIComponent(JSON.stringify(rooms));
-  // shortcut: oltre ~12 KB si perdono le stanze in coda, portare la lista nel body se serve.
-  while (rooms.length && header.length > 12_000) {
-    rooms.pop();
-    header = encodeURIComponent(JSON.stringify(rooms));
-  }
   const response = await fetch("/api/ar/house", {
     method: "POST",
     headers: {
       "Content-Type": "application/octet-stream",
       "X-AR-Label": encodeURIComponent(project.name),
-      "X-AR-Rooms": header,
     },
     body: house.glb,
   });
-  const body = await arBody(response);
-  return body as {
+  const body = (await arBody(response)) as {
     urls: string[];
     expiresAt: number;
     vr?: string;
     token?: string;
     rooms?: HouseRoomTarget[];
   };
+  // Stanze complete nel body: niente più troncamento da header (~12 KB).
+  // Se questa POST fallisce il link resta valido: manca solo la guida VR.
+  if (body.token) {
+    try {
+      const roomsResponse = await fetch("/api/ar/house-rooms", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-AR-Token": body.token,
+        },
+        body: JSON.stringify({ rooms: house.rooms.slice(0, 200) }),
+      });
+      const roomsBody = await arBody(roomsResponse);
+      if (Array.isArray(roomsBody.rooms))
+        body.rooms = roomsBody.rooms as HouseRoomTarget[];
+    } catch (error) {
+      console.warn("Stanze guida non salvate:", error);
+    }
+  }
+  return body;
 }
 
 /** GLB della stanza 1:1, già validato: lo usano creazione e cambio stanza. */

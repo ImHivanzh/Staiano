@@ -32,23 +32,18 @@ test("la stanza selezionata si condivide in AR a grandezza reale", async ({
   const linkInput = page.getByLabel("Link AR");
   const before = await linkInput.inputValue();
   const token = link.pathname.split("/").filter(Boolean).pop()!;
-  const vrLink = page.getByRole("link", { name: "Apri in VR (Meta Quest)" });
-  await expect(vrLink).toBeVisible();
-  const vrHref = (await vrLink.getAttribute("href"))!;
-  expect(vrHref).toContain(`/vr/${token}`);
-  // Due QR distinti: AR (telefono/tablet) e VR (da puntare sul visore).
-  const vrQr = page.getByRole("img", { name: "QR code VR" });
-  await expect(vrQr).toBeVisible();
-  const arQrSrc = await page
-    .getByRole("img", { name: "QR code del link AR" })
-    .getAttribute("src");
-  const vrQrSrc = await vrQr.getAttribute("src");
-  expect(vrQrSrc).toBeTruthy();
-  expect(vrQrSrc).not.toBe(arQrSrc);
-  expect((await vrQr.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(120);
-  expect(await page.getByLabel("Link VR").inputValue()).toContain(
-    `/vr/${token}`,
-  );
+  // Origine loopback (127.0.0.1): niente QR/link VR, ma la nota che lo spiega.
+  // Il caso due-QR (HTTPS) resta coperto solo da verifica manuale/spec temporaneo.
+  await expect(
+    page.getByText(/QR per Meta Quest non disponibile/),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: "QR code VR" })).toHaveCount(0);
+  await expect(page.getByLabel("Link VR")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Apri in VR (Meta Quest)" }),
+  ).toHaveCount(0);
+  // Indirizzo VR sull'origine dell'app, per la verifica della pagina VR qui sotto.
+  const vrHref = `${new URL(page.url()).origin}/vr/${token}`;
   // Il telefono resta aperto sullo stesso link mentre il computer cambia stanza.
   const arPage = await page.context().newPage();
   await arPage.goto(base);
@@ -82,8 +77,11 @@ test("la stanza selezionata si condivide in AR a grandezza reale", async ({
   ).toHaveText("Studio");
   await expect(dialog.getByLabel("Link AR")).toHaveValue(before);
   await expect(
+    dialog.getByText(/QR per Meta Quest non disponibile/),
+  ).toBeVisible();
+  await expect(
     dialog.getByRole("link", { name: "Apri in VR (Meta Quest)" }),
-  ).toHaveAttribute("href", vrHref);
+  ).toHaveCount(0);
   const state = (await (await request.get(`${base}/state`)).json()) as {
     version: number;
     label: string;

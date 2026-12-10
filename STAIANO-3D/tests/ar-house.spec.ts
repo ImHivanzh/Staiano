@@ -56,4 +56,18 @@ test("tutta la casa si condivide in AR con un link da 30 minuti", async ({
   const names = json.nodes.map((node) => node.name);
   expect(names).toContain("Piano terra");
   expect(names).toContain("Primo piano");
+  // Stanze guida inviate nel body (POST /api/ar/house-rooms), lette dal visore.
+  // Il link nasce senza stanze: se la POST nel body fallisse, qui sarebbe [].
+  // Questa spec crea a mano una sola stanza, con nome predefinito "Soggiorno".
+  const token = link.pathname.split("/").filter(Boolean).pop()!;
+  const info = (await (
+    await request.get(
+      `${new URL(page.url()).origin}/api/vr/${token}/info`,
+    )
+  ).json()) as { kind: string; rooms: { id: string; name: string }[] };
+  expect(info.kind).toBe("house");
+  expect(Array.isArray(info.rooms)).toBe(true);
+  expect(info.rooms.length).toBeGreaterThan(0);
+  expect(info.rooms.map((room) => room.name)).toEqual(["Soggiorno"]);
+  expect(info.rooms.every((room) => room.id.length > 0)).toBe(true);
 });
