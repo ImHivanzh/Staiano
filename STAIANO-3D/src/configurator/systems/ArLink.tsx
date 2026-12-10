@@ -10,19 +10,39 @@ type Link = {
   urls: string[];
   expiresAt: number;
   qr: string;
-  vr?: string;
+  /** null = endpoint VR presente ma origine inutilizzabile; assente = niente VR. */
+  vr?: string | null;
   vrQr?: string;
   token?: string;
   rooms?: Room[];
+  sizeBytes?: number;
 };
 type Created = {
   urls: string[];
   expiresAt: number;
-  vr?: string;
+  vr?: string | null;
   token?: string;
   rooms?: Room[];
+  sizeBytes?: number;
 };
 type SwitchRoom = (roomId: string, token: string) => Promise<string>;
+
+/** Errori di rete in italiano chiaro, mai il messaggio tecnico del browser. */
+function errorMessage(reason: unknown, fallback: string) {
+  if (reason instanceof TypeError)
+    return "Server non raggiungibile: verifica che Staiano sia in esecuzione e che la rete sia attiva.";
+  return reason instanceof Error && reason.message ? reason.message : fallback;
+}
+
+function formatSize(bytes: number) {
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
+function formatClock(ts: number) {
+  const date = new Date(ts);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
 
 /** Link AR per iPad/telefono: valido 30 minuti, solo rete locale, QR sul PC. */
 export function ArLink({
@@ -65,6 +85,16 @@ export function ArLink({
   const [currentVariant, setCurrentVariant] = useState(0);
   const [variantBusy, setVariantBusy] = useState(false);
   const [variantError, setVariantError] = useState("");
+  const [terminated, setTerminated] = useState(false);
+  const [lastSeenAt, setLastSeenAt] = useState<number | null>(null);
+  const [extendBusy, setExtendBusy] = useState(false);
+  const [revokeBusy, setRevokeBusy] = useState(false);
+  const [linkActionError, setLinkActionError] = useState("");
+  const [copyMsg, setCopyMsg] = useState("");
+  const [guideVersion, setGuideVersion] = useState<number | null>(null);
+  const [guideAckState, setGuideAckState] = useState<
+    "idle" | "pending" | "confirmed" | "unconfirmed"
+  >("idle");
   const activeRoomLink = !!link?.token && now < link.expiresAt;
   // Senza link attivo la stanza mostrata segue la selezione in planimetria;
   // con un link aperto resta quella già esportata.
@@ -84,6 +114,79 @@ export function ArLink({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [link]);
+  // Presenza del dispositivo: aggiornata ogni ~5s mentre il link è attivo.
+  const linkToken = link?.token;
+  useEffect(() => {
+    if (!linkToken || terminated) return;
+    let alive = true;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/ar/${linkToken}/presence`);
+        if (!alive) return;
+        if (response.status === 404) {
+          if (timer) clearInterval(timer);
+          return;
+        }
+        if (!response.ok) return;
+        const body = (await response.json()) as { lastSeenAt?: unknown };
+        if (alive)
+          setLastSeenAt(
+            typeof body.lastSeenAt === "number" ? body.lastSeenAt : null,
+          );
+      } catch {
+        // Rete assente: riprova al giro successivo.
+      }
+    };
+    void poll();
+    timer = setInterval(() => void poll(), 5000);
+    return () => {
+      alive = false;
+      if (timer) clearInterval(timer);
+    };
+  }, [linkToken, terminated]);
+  // Conferma guida dal visore: poll presence ogni ~2s fino a conferma o ~15s.
+  // La presence è pura: a differenza di `info` non sposta `lastSeenAt`, così
+  // questo poll non finge la presenza del visore dopo ogni guida.
+  useEffect(() => {
+    if (!linkToken || guideVersion == null || terminated) return;
+    const version = guideVersion;
+    let alive = true;
+    let confirmedTimer: ReturnType<typeof setTimeout> | undefined;
+    const startedAt = Date.now();
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/ar/${linkToken}/presence`);
+        if (!response.ok) return false;
+        const body = (await response.json()) as { ackedGuideVersion?: unknown };
+        return (
+          typeof body.ackedGuideVersion === "number" &&
+          body.ackedGuideVersion >= version
+        );
+      } catch {
+        return false;
+      }
+    };
+    const timer = setInterval(async () => {
+      if (!alive) return;
+      if (await poll()) {
+        if (!alive) return;
+        clearInterval(timer);
+        setGuideAckState("confirmed");
+        confirmedTimer = setTimeout(() => setGuideAckState("idle"), 4000);
+        return;
+      }
+      if (Date.now() - startedAt >= 15000) {
+        clearInterval(timer);
+        setGuideAckState("unconfirmed");
+      }
+    }, 2000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      if (confirmedTimer) clearTimeout(confirmedTimer);
+    };
+  }, [linkToken, guideVersion, terminated]);
 
   async function create() {
     setBusy(true);
@@ -92,6 +195,13 @@ export function ArLink({
     setGuideError("");
     setSwitchError("");
     setVariantError("");
+    setTerminated(false);
+    setLastSeenAt(null);
+    setLinkActionError("");
+    setCopyMsg("");
+    setCopied(false);
+    setGuideVersion(null);
+    setGuideAckState("idle");
     try {
       let body: Created;
       if (request) body = await request(selectedRoom);
@@ -120,15 +230,14 @@ export function ArLink({
         token: body.token,
         rooms: body.rooms,
         qr,
+        sizeBytes: body.sizeBytes,
       });
       setCurrentRoom(selectedRoom);
       setNow(Date.now());
       setCurrentVariant(0);
     } catch (reason) {
       setLink(null);
-      setError(
-        reason instanceof Error ? reason.message : "Link AR non creato.",
-      );
+      setError(errorMessage(reason, "Link AR non creato."));
     } finally {
       setBusy(false);
     }
@@ -147,13 +256,16 @@ export function ArLink({
       });
       const body = (await response.json().catch(() => ({}))) as {
         message?: string;
+        version?: unknown;
       };
       if (!response.ok) throw new Error(body.message ?? "Comando non inviato.");
       setGuided(roomId);
+      if (typeof body.version === "number") {
+        setGuideVersion(body.version);
+        setGuideAckState("pending");
+      }
     } catch (reason) {
-      setGuideError(
-        reason instanceof Error ? reason.message : "Comando non inviato.",
-      );
+      setGuideError(errorMessage(reason, "Comando non inviato."));
     } finally {
       setGuideBusy(false);
     }
@@ -171,9 +283,7 @@ export function ArLink({
       await switchRoom(roomId, link.token);
       setCurrentRoom(roomId);
     } catch (reason) {
-      setSwitchError(
-        reason instanceof Error ? reason.message : "Stanza non aggiornata.",
-      );
+      setSwitchError(errorMessage(reason, "Stanza non aggiornata."));
     } finally {
       setSwitchBusy(false);
     }
@@ -196,11 +306,68 @@ export function ArLink({
         throw new Error(body.message ?? "Variante non aggiornata.");
       setCurrentVariant(index);
     } catch (reason) {
-      setVariantError(
-        reason instanceof Error ? reason.message : "Variante non aggiornata.",
-      );
+      setVariantError(errorMessage(reason, "Variante non aggiornata."));
     } finally {
       setVariantBusy(false);
+    }
+  }
+  /** Proroga il link aperto di 30 minuti: token e QR restano gli stessi. */
+  async function extendLink() {
+    if (!link?.token) return;
+    setExtendBusy(true);
+    setLinkActionError("");
+    try {
+      const response = await fetch(`/api/ar/${link.token}/extend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (response.status === 401) window.location.assign("/accedi");
+      const body = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        expiresAt?: unknown;
+      };
+      if (!response.ok) throw new Error(body.message ?? "Link non prorogato.");
+      if (typeof body.expiresAt === "number") {
+        const expiresAt = body.expiresAt;
+        setLink((previous) =>
+          previous ? { ...previous, expiresAt } : previous,
+        );
+      }
+    } catch (reason) {
+      setLinkActionError(errorMessage(reason, "Link non prorogato."));
+    } finally {
+      setExtendBusy(false);
+    }
+  }
+  /** Termina il link aperto: countdown e polling si fermano qui, sul telefono
+   *  lo scaduto arriva al poll successivo. */
+  async function revokeLink() {
+    if (!link?.token) return;
+    setRevokeBusy(true);
+    setLinkActionError("");
+    try {
+      const response = await fetch(`/api/ar/${link.token}/revoke`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (response.status === 401) window.location.assign("/accedi");
+      if (!response.ok && response.status !== 404) {
+        const body = (await response.json().catch(() => ({}))) as {
+          message?: string;
+        };
+        throw new Error(body.message ?? "Link non terminato.");
+      }
+      setTerminated(true);
+      setLink(null);
+      setLastSeenAt(null);
+      setGuideVersion(null);
+      setGuideAckState("idle");
+    } catch (reason) {
+      setLinkActionError(errorMessage(reason, "Link non terminato."));
+    } finally {
+      setRevokeBusy(false);
     }
   }
   const seconds = link
@@ -232,6 +399,7 @@ export function ArLink({
               </option>
             ))}
           </select>
+          {switchBusy && <p role="status">Esportazione in corso…</p>}
           {link && seconds > 0 && (
             <p className="nota">Cambia stanza senza rigenerare il QR.</p>
           )}
@@ -252,9 +420,10 @@ export function ArLink({
         {busy ? "Preparazione AR…" : link ? "Rigenera QR (link nuovo)" : title}
       </button>
       {error && <p role="alert">{error}</p>}
+      {terminated && !link && <p role="status">Link terminato</p>}
       {link &&
         (seconds ? (
-          <div role="status">
+          <div>
             <div className={styles.qrPanel}>
               <div className={styles.qrBox}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -265,6 +434,7 @@ export function ArLink({
                   height={240}
                   className={styles.qr}
                 />
+                <p className={styles.qrCaption}>1 · Telefono o tablet</p>
               </div>
               <div className={styles.qrMain}>
                 <input
@@ -276,21 +446,69 @@ export function ArLink({
                 <button
                   type="button"
                   className="bottone tenue"
-                  onClick={() =>
-                    navigator.clipboard
-                      ?.writeText(link.urls[0])
-                      .then(() => setCopied(true))
-                      .catch(() => setCopied(false))
-                  }
+                  onClick={() => {
+                    // Su origine HTTP LAN `navigator.clipboard` è assente:
+                    // esito esplicito di copia manuale, nessuna eccezione.
+                    const clipboard = navigator.clipboard;
+                    if (!clipboard?.writeText) {
+                      setCopied(false);
+                      setCopyMsg(
+                        "Copia manuale: seleziona il link qui sopra",
+                      );
+                      return;
+                    }
+                    void clipboard
+                      .writeText(link.urls[0])
+                      .then(() => {
+                        setCopied(true);
+                        setCopyMsg("Copiato");
+                      })
+                      .catch(() => {
+                        setCopied(false);
+                        setCopyMsg(
+                          "Copia non riuscita: seleziona il link e copialo a mano.",
+                        );
+                      });
+                  }}
                 >
                   {copied ? "Copiato" : "Copia link"}
                 </button>
-                <p className="nota">
+                <span aria-live="polite" className={styles.copyStatus}>
+                  {copyMsg}
+                </span>
+                <p className="nota" aria-live="off">
                   Valido ancora {Math.floor(seconds / 60)}:
                   {String(seconds % 60).padStart(2, "0")} · funziona solo sulla
                   stessa rete Wi-Fi, senza accedere. Inquadra il QR con iPad o
                   telefono.
                 </p>
+                {typeof link.sizeBytes === "number" && (
+                  <p className="nota">Modello: {formatSize(link.sizeBytes)}</p>
+                )}
+                <p className="nota" aria-live="off">
+                  {lastSeenAt
+                    ? `Ultima attività del dispositivo: ${formatClock(lastSeenAt)}`
+                    : "Ultima attività del dispositivo: in attesa del dispositivo…"}
+                </p>
+                <div className={styles.linkActions}>
+                  <button
+                    type="button"
+                    className="bottone tenue"
+                    disabled={extendBusy}
+                    onClick={() => void extendLink()}
+                  >
+                    Estendi +30 min
+                  </button>
+                  <button
+                    type="button"
+                    className="bottone tenue"
+                    disabled={revokeBusy}
+                    onClick={() => void revokeLink()}
+                  >
+                    Termina link
+                  </button>
+                </div>
+                {linkActionError && <p role="alert">{linkActionError}</p>}
               </div>
             </div>
             {!!variants?.length && variants.length > 1 && link.token && (
@@ -323,6 +541,9 @@ export function ArLink({
                     );
                   })}
                 </div>
+                {variantBusy && (
+                  <p role="status">Esportazione in corso…</p>
+                )}
                 {variantError && <p role="alert">{variantError}</p>}
               </div>
             )}
@@ -366,8 +587,8 @@ export function ArLink({
                         className={styles.vrQr}
                       />
                       <figcaption>
-                        Scansiona con l&apos;app telefono per aprire la VR sul
-                        Meta Quest
+                        2 · Meta Quest — inquadrali col telefono per aprire la
+                        pagina VR
                       </figcaption>
                     </figure>
                   )}
@@ -400,9 +621,23 @@ export function ArLink({
                       })}
                     </div>
                     {guideError && <p role="alert">{guideError}</p>}
+                    {guideAckState === "confirmed" && (
+                      <p role="status">Confermato dal visore</p>
+                    )}
+                    {guideAckState === "unconfirmed" && (
+                      <p className="nota">
+                        Inviato — nessuna conferma dal visore
+                      </p>
+                    )}
                   </div>
                 )}
               </section>
+            )}
+            {link.vr === null && (
+              <p className="nota">
+                QR per Meta Quest non disponibile con questo indirizzo: apri
+                Staiano dall&apos;indirizzo HTTPS abituale e ricrea il link.
+              </p>
             )}
           </div>
         ) : (

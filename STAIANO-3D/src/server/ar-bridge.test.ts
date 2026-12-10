@@ -1,10 +1,18 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import {
+  AR_BRIDGE_CLOSE_GRACE_MS,
   ArBridgeError,
+  arNotFoundHtml,
+  arPresence,
+  arResponse,
   createArHouseLink,
   createArLink,
   createArRoomLink,
+  extendArLink,
   isLanAddress,
+  recordGuideAck,
+  revokeArLink,
+  setArHouseRooms,
   setArRoom,
   setArVariant,
   setVrGuide,
@@ -12,6 +20,7 @@ import {
   validateRooms,
   vrGuide,
   vrInfo,
+  vrUrl,
 } from "./ar-bridge";
 
 const model = "/models/stoves/nordica-ketty-50-bianco.glb";
@@ -26,6 +35,31 @@ beforeAll(() => {
 });
 afterAll(() => {
   delete process.env.STAIANO_AR_PORT;
+});
+
+// Deve restare il primo test del file: lo stato del ponte è condiviso tra i
+// test e la grazia scatta solo quando non resta nessun link.
+it("dopo la revoca dell'ultimo link il ponte resta vivo nella grazia e chiude oltre", async () => {
+  const first = await createArLink(items);
+  const url = base(first);
+  expect((await fetch(url)).status).toBe(200);
+  vi.useFakeTimers();
+  try {
+    expect(revokeArLink(first.token)).toBe(true);
+    vi.advanceTimersByTime(AR_BRIDGE_CLOSE_GRACE_MS - 1000);
+    // Entro la grazia il telefono riceve il 404 dello scaduto, non un refused.
+    expect((await fetch(url)).status).toBe(404);
+    // Un nuovo link entro la grazia annulla la chiusura già programmata.
+    const second = await createArLink(items);
+    expect(second.port).toBe(first.port);
+    vi.advanceTimersByTime(AR_BRIDGE_CLOSE_GRACE_MS + 1000);
+    expect((await fetch(base(second))).status).toBe(200);
+    expect(revokeArLink(second.token)).toBe(true);
+    vi.advanceTimersByTime(AR_BRIDGE_CLOSE_GRACE_MS + 1000);
+  } finally {
+    vi.useRealTimers();
+  }
+  await expect(fetch(url)).rejects.toThrow();
 });
 
 it("serve pagina, libreria e modello solo con il token", async () => {
@@ -112,6 +146,7 @@ it("cambia la stanza sul link aperto senza cambiare token", async () => {
     variant: 0,
     label: "Cucina",
     kind: "room",
+    expiresAt: expect.any(Number),
   });
   expect(setArRoom(link.token, "Salotto", glb)).toEqual({
     version: 2,
@@ -123,6 +158,7 @@ it("cambia la stanza sul link aperto senza cambiare token", async () => {
     variant: 0,
     label: "Salotto",
     kind: "room",
+    expiresAt: expect.any(Number),
   });
   expect(setArRoom("manca", "Salotto", glb)).toBeNull();
   expect(() => setArRoom(link.token, "x", Buffer.from("no"))).toThrow(
@@ -177,6 +213,7 @@ it("conserva le stanze e parte senza guida", async () => {
     label: "Casa Test",
     rooms,
     kind: "house",
+    ackedGuideVersion: 0,
   });
   expect(vrGuide(token)).toEqual({ version: 0, roomId: null, label: "" });
 });
@@ -269,4 +306,113 @@ it("limita i byte dei modelli anche durante la sostituzione di una stanza", asyn
     "Nuova stanza",
   );
   await expect(createArHouseLink("Casa", extra, [], 5000)).resolves.toBeDefined();
+});
+
+it("l'URL VR esiste solo su origini HTTPS non loopback", () => {
+  expect(vrUrl("tok", "http://localhost:3015")).toBeNull();
+  expect(vrUrl("tok", "http://127.0.0.1:3015")).toBeNull();
+  expect(vrUrl("tok", "https://127.0.0.1")).toBeNull();
+  expect(vrUrl("tok", "https://[::1]")).toBeNull();
+  expect(vrUrl("tok", "http://hvac.internal.staianopoint.com")).toBeNull();
+  expect(vrUrl("tok", null)).toBeNull();
+  expect(vrUrl("tok", "https://hvac.internal.staianopoint.com")).toBe(
+    "https://hvac.internal.staianopoint.com/vr/tok",
+  );
+});
+
+it("la proroga sposta la scadenza oltre l'originale e il link resta vivo", async () => {
+  const link = await createArRoomLink("Cucina", glb, 60_000);
+  const extended = extendArLink(link.token);
+  expect(extended?.expiresAt).toBeGreaterThan(link.expiresAt);
+  expect(extendArLink("manca")).toBeNull();
+  expect(revokeArLink(link.token)).toBe(true);
+  expect(extendArLink(link.token)).toBeNull();
+});
+
+it("la revoca chiude il link: pagina e letture rispondono non trovato", async () => {
+  const link = await createArHouseLink("Casa", glb, rooms);
+  expect((await fetch(base(link))).status).toBe(200);
+  expect(revokeArLink(link.token)).toBe(true);
+  expect((await fetch(base(link))).status).toBe(404);
+  expect(vrInfo(link.token)).toBeNull();
+  expect(revokeArLink(link.token)).toBe(false);
+});
+
+it("i GLB portano ETag e 304; lo state resta no-store senza ETag", async () => {
+  const link = await createArLink(items);
+  const first = await fetch(`${base(link)}/m/0/0.glb`);
+  const etag = first.headers.get("etag");
+  expect(etag).toBeTruthy();
+  expect(first.headers.get("cache-control")).toContain("must-revalidate");
+  expect((await first.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+  const second = await fetch(`${base(link)}/m/0/0.glb`, {
+    headers: { "if-none-match": etag! },
+  });
+  expect(second.status).toBe(304);
+  expect((await second.arrayBuffer()).byteLength).toBe(0);
+  const state = await fetch(`${base(link)}/state`);
+  expect(state.headers.get("cache-control")).toContain("no-store");
+  expect(state.headers.get("etag")).toBeNull();
+  // GLB in memoria (casa/stanza): stessa cache, hash del buffer.
+  const room = await createArRoomLink("Cucina", glb);
+  const served = await arResponse(room.token, ["m", "0", "0.glb"], null);
+  expect(served?.etag).toBeTruthy();
+  const cached = await arResponse(room.token, ["m", "0", "0.glb"], served!.etag);
+  expect(cached).toMatchObject({ notModified: true, body: "" });
+});
+
+it("la presenza avanza con gli accessi del dispositivo, non con la lettura PC", async () => {
+  const link = await createArRoomLink("Cucina", glb);
+  expect(arPresence(link.token)?.lastSeenAt).toBeNull();
+  expect(arPresence(link.token)?.ackedGuideVersion).toBe(0);
+  expect(arPresence("manca")).toBeNull();
+  await fetch(`${base(link)}/state`);
+  const seen = arPresence(link.token);
+  expect(seen?.lastSeenAt).toBeTypeOf("number");
+  expect(seen?.expiresAt).toBe(link.expiresAt);
+  // La lettura PC (presenza compresa la conferma guida) non la sposta mai:
+  // il poll ack del PC non deve fingere un visore presente.
+  expect(arPresence(link.token)?.lastSeenAt).toBe(seen?.lastSeenAt);
+  expect(arPresence(link.token)?.ackedGuideVersion).toBe(0);
+});
+
+it("la conferma del visore avanza solo con versioni più recenti già emesse", async () => {
+  const { token } = await createArHouseLink("Casa", glb, rooms);
+  // Nessuna guida ancora (version 0): anche la 1 è futura e va rifiutata.
+  expect(recordGuideAck(token, 1)).toBe(false);
+  expect(arPresence(token)?.ackedGuideVersion).toBe(0);
+  setVrGuide(token, "r1");
+  setVrGuide(token, "r2");
+  setVrGuide(token, "r1");
+  expect(recordGuideAck(token, 2)).toBe(2);
+  expect(recordGuideAck(token, 1)).toBe(2);
+  expect(recordGuideAck(token, 3)).toBe(3);
+  expect(vrInfo(token)?.ackedGuideVersion).toBe(3);
+  // Futura oltre la guida corrente (version 3): rifiutata, conferma invariata.
+  expect(recordGuideAck(token, 4)).toBe(false);
+  expect(arPresence(token)?.ackedGuideVersion).toBe(3);
+  expect(recordGuideAck("manca", 1)).toBeNull();
+});
+
+it("le stanze nel body oltre 12 KB sono conservate intere e lette dal visore", async () => {
+  const many = Array.from({ length: 200 }, (_, index) => ({
+    id: `room-${index}`,
+    name: `Stanza numero ${index} molto lunga`,
+    x: index * 1.25,
+    z: -index * 0.5,
+  }));
+  // Oltre la vecchia soglia di troncamento dell'header (~12 KB).
+  expect(JSON.stringify(many).length).toBeGreaterThan(12_000);
+  const clean = validateRooms(many);
+  const { token } = await createArHouseLink("Casa Grande", glb, []);
+  expect(setArHouseRooms(token, many)).toEqual({ rooms: clean, count: 200 });
+  expect(vrInfo(token)?.rooms).toEqual(clean);
+  expect(setArHouseRooms("manca", many)).toBeNull();
+  expect(() => setArHouseRooms(token, [{ id: "x" }])).toThrow(ArBridgeError);
+});
+
+it("la pagina non trovato è brandizzata con l'invito a ricreare il QR", () => {
+  const page = arNotFoundHtml();
+  expect(page).toContain("Link non trovato o scaduto");
+  expect(page).toContain("ricrea il QR dall'app");
 });

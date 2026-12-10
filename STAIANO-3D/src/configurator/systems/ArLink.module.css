@@ -3,19 +3,31 @@
   gap: 12px;
   justify-items: start;
   margin-block: 12px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ar > * {
+  min-width: 0;
+}
+.ar p {
+  overflow-wrap: anywhere;
 }
 .ar :global(.bottone) {
   min-height: 44px;
 }
 .ar input {
+  box-sizing: border-box;
   width: min(100%, 420px);
+  max-width: 100%;
   height: 44px;
   padding: 0 12px;
   font: inherit;
 }
 .ar select {
+  box-sizing: border-box;
   max-width: 100%;
-  min-width: 220px;
+  min-width: min(220px, 100%);
   height: 44px;
   padding: 0 12px;
   font: inherit;
@@ -30,6 +42,8 @@
   align-items: flex-start;
   flex-wrap: wrap;
   margin-top: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .qrBox {
   background: #fff;
@@ -37,11 +51,13 @@
   border-radius: 14px;
   padding: 14px;
   box-shadow: var(--ombra-1);
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .qr {
   display: block;
   width: 240px;
-  height: 240px;
+  height: auto;
   max-width: 100%;
 }
 .qrMain {
@@ -49,10 +65,11 @@
   gap: 10px;
   justify-items: start;
   align-content: start;
-  flex: 1;
-  min-width: min(320px, 100%);
-  max-width: 440px;
+  flex: 1 1 min(320px, 100%);
+  min-width: 0;
+  max-width: 100%;
   padding-top: 6px;
+  box-sizing: border-box;
 }
 .qrMain input {
   width: 100%;
@@ -60,11 +77,33 @@
 .qrMain :global(.nota) {
   margin: 0;
 }
+.qrCaption {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--testo-tenue);
+}
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Solo per lettori di schermo: annuncia l'esito della copia senza mostrare testo. */
+.copyStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .guide {
   display: grid;
   gap: 6px;
   justify-items: start;
   margin-top: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .guide h3,
 .guide h4 {
@@ -79,12 +118,14 @@
 /* Varianti: un solo contenitore raggruppato, voce attiva piena. */
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 0;
   border: 1px solid var(--bordo-forte);
   border-radius: 10px;
   overflow: hidden;
   background: #fff;
   max-width: 100%;
+  box-sizing: border-box;
 }
 .segmented :global(.bottone) {
   border: 0;
@@ -105,6 +146,8 @@
   display: grid;
   gap: 12px;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .vrTitle {
   display: flex;
@@ -130,17 +173,22 @@
   gap: 18px;
   align-items: flex-start;
   flex-wrap: wrap;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .vrMain {
   display: grid;
   gap: 10px;
   justify-items: start;
   align-content: start;
-  flex: 1;
-  min-width: min(300px, 100%);
+  flex: 1 1 min(300px, 100%);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .vrMain input {
   width: 100%;
+  max-width: 100%;
 }
 .vrQrBox {
   margin: 0;
@@ -152,11 +200,32 @@
   gap: 8px;
   justify-items: center;
   text-align: center;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .vrQr {
   display: block;
   width: 160px;
-  height: 160px;
+  height: auto;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  .qrPanel,
+  .vrRow {
+    gap: 12px;
+  }
+  .qrBox {
+    padding: 10px;
+  }
+  .qr {
+    width: min(240px, 100%);
+  }
+  .vrQr {
+    width: min(160px, 100%);
+  }
+  .vr {
+    padding: 14px;
+  }
 }
 .vrQrBox figcaption {
   font-size: 12.5px;

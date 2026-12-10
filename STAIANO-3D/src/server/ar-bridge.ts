@@ -1,6 +1,6 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -16,6 +16,11 @@ export const AR_TTL_MS = 30 * 60 * 1000;
 // Limita la memoria trattenuta dai link condivisi e il numero di timer attivi.
 const MAX_ACTIVE_LINKS = 64;
 const MAX_RETAINED_GLB_BYTES = 256 * 1024 * 1024;
+// Tetto generoso per le proroghe: un link non vive oltre 4 ore dalla creazione.
+const MAX_LINK_MS = 4 * 60 * 60 * 1000;
+/** Grazia prima di chiudere il ponte vuoto: oltre due poll da 3 s del telefono,
+ *  così la revoca si legge come 404 allo scaduto e non come connessione rifiutata. */
+export const AR_BRIDGE_CLOSE_GRACE_MS = 10_000;
 
 export type ArVariant = { label: string; url: string; glb?: Buffer };
 export type ArItem = {
@@ -34,9 +39,16 @@ export class ArBridgeError extends Error {}
 
 type Link = {
   expiresAt: number;
+  createdAt: number;
+  /** Ultimo accesso del dispositivo (telefono/visore); null finché non arriva. */
+  lastSeenAt: number | null;
+  /** Timer di scadenza del link: riprogrammato a ogni proroga. */
+  timer: NodeJS.Timeout | null;
   items: ArItem[];
   rooms: VrRoom[];
   guide: VrGuide;
+  /** Ultima versione di guida confermata dal visore (0 = nessuna ancora). */
+  ackedGuideVersion: number;
   /** Cambio stanza a link aperto: cresce a ogni aggiornamento. */
   version: number;
   /** Variante mostrata sul telefono (indice dell'elemento e della variante). */
@@ -47,12 +59,14 @@ type State = {
   links: Map<string, Link>;
   server: Server | null;
   starting: Promise<number> | null;
+  /** Chiusura del ponte vuoto già programmata (grazia): annullata dai nuovi link. */
+  closeTimer: NodeJS.Timeout | null;
 };
 
 const MODEL_URL = /^\/models\/[a-z0-9][a-z0-9_/-]*\.glb$/i;
 const state: State = ((globalThis as Record<symbol, State>)[
   Symbol.for("staiano.arBridge")
-] ??= { links: new Map(), server: null, starting: null });
+] ??= { links: new Map(), server: null, starting: null, closeTimer: null });
 const publicFile = (path: string) =>
   resolve(/* turbopackIgnore: true */ process.cwd(), "public", path);
 
@@ -196,9 +210,21 @@ export function arUrls(token: string, origin: string | null, port: number) {
   return urls;
 }
 
-/** Pagina VR: stessa origine dell'app; WebXR richiede un contesto sicuro (HTTPS). */
+/**
+ * Pagina VR: stessa origine dell'app; WebXR richiede un contesto sicuro (HTTPS).
+ * Loopback e HTTP danno null: sul Quest «localhost» punterebbe a se stesso e
+ * senza HTTPS la sessione immersiva non parte. Resta valido il dominio HTTPS.
+ */
 export function vrUrl(token: string, origin: string | null) {
-  return origin ? `${origin}/vr/${token}` : null;
+  if (!origin) return null;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || isLoopbackHost(url.hostname)) return null;
+  return `${url.origin}/vr/${token}`;
 }
 
 export function arLinkActive(token: string) {
@@ -211,20 +237,110 @@ const activeLink = (token: string) => {
   return link && link.expiresAt > Date.now() ? link : null;
 };
 
+function cancelBridgeClose() {
+  if (state.closeTimer) {
+    clearTimeout(state.closeTimer);
+    state.closeTimer = null;
+  }
+}
+
+/** Ponte vuoto: chiusura rimandata alla grazia, annullabile da un nuovo link. */
+function scheduleBridgeClose() {
+  if (state.links.size || !state.server || state.closeTimer) return;
+  const timer = setTimeout(() => {
+    state.closeTimer = null;
+    if (state.links.size) return;
+    state.server?.close();
+    state.server?.closeAllConnections();
+    state.server = null;
+  }, AR_BRIDGE_CLOSE_GRACE_MS);
+  timer.unref?.();
+  state.closeTimer = timer;
+}
+
+/** Chiusura di un link: ferma il timer, lo rimuove; se era l'ultimo, il ponte
+ *  chiude dopo la grazia (revoca ed expire passano di qui). */
+function closeLink(token: string, link: Link) {
+  if (link.timer) {
+    clearTimeout(link.timer);
+    link.timer = null;
+  }
+  state.links.delete(token);
+  scheduleBridgeClose();
+}
+
+/** Proroga la scadenza del link (default +30 minuti, tetto creazione+4h). */
+export function extendArLink(token: string, extraMs = AR_TTL_MS) {
+  const link = activeLink(token);
+  if (!link) return null;
+  const now = Date.now();
+  link.expiresAt = Math.min(
+    Math.max(now, link.expiresAt) + extraMs,
+    link.createdAt + MAX_LINK_MS,
+  );
+  if (link.timer) clearTimeout(link.timer);
+  const timer = setTimeout(
+    () => closeLink(token, link),
+    Math.max(0, link.expiresAt - now),
+  );
+  timer.unref?.();
+  link.timer = timer;
+  return { expiresAt: link.expiresAt };
+}
+
+/** Termina subito un link; false se il token non esiste (o è già scaduto). */
+export function revokeArLink(token: string) {
+  const link = state.links.get(token);
+  if (!link) return false;
+  closeLink(token, link);
+  return true;
+}
+
+/** Presenza dispositivo per il computer: lettura pura, non aggiorna lastSeenAt.
+ *  Porta anche l'ultima conferma guida, così il PC la legge senza toccare
+ *  `vrInfo` (che invece è del visore e aggiorna la presenza). */
+export function arPresence(token: string) {
+  const link = activeLink(token);
+  if (!link) return null;
+  return {
+    lastSeenAt: link.lastSeenAt,
+    expiresAt: link.expiresAt,
+    createdAt: link.createdAt,
+    ackedGuideVersion: link.ackedGuideVersion,
+  };
+}
+
+/** Conferma del visore: salva solo versioni più recenti della precedente.
+ *  `false` = versione oltre la guida corrente del link: rifiutata senza
+ *  toccare nulla (altrimenti avvelenerebbe `ackedGuideVersion` per sempre). */
+export function recordGuideAck(token: string, version: number) {
+  const link = activeLink(token);
+  if (!link) return null;
+  if (version > link.guide.version) return false;
+  link.lastSeenAt = Date.now();
+  if (version > link.ackedGuideVersion) link.ackedGuideVersion = version;
+  return link.ackedGuideVersion;
+}
+
 /** Dati del visore: etichetta del link, elenco stanze e tipo di modello. */
 export function vrInfo(token: string) {
   const link = activeLink(token);
   if (!link) return null;
+  link.lastSeenAt = Date.now();
   return {
     label: link.items[0]?.label ?? "Casa",
     rooms: link.rooms,
     kind: link.items[0]?.kind ?? null,
+    ackedGuideVersion: link.ackedGuideVersion,
   };
 }
 
 /** Ultima destinazione richiesta dal computer (version 0 = nessuna ancora). */
 export function vrGuide(token: string): VrGuide | null {
-  return activeLink(token)?.guide ?? null;
+  const link = activeLink(token);
+  if (!link) return null;
+  link.lastSeenAt = Date.now();
+  return link.guide;
 }
 
 /** Cambia stanza sul visore. null = link scaduto; stanza sconosciuta = errore. */
@@ -259,6 +375,15 @@ export function setArRoom(token: string, label: string, glb: Buffer) {
   link.variant = 0;
   link.version += 1;
   return { version: link.version, label: item.label };
+}
+
+/** Stanze complete nel body (niente header troncato): aggiorna la guida senza prorogare il link. */
+export function setArHouseRooms(token: string, rooms: unknown) {
+  const link = activeLink(token);
+  if (!link) return null;
+  const checked = validateRooms(rooms);
+  link.rooms = checked;
+  return { rooms: checked, count: checked.length };
 }
 
 /** Cambia la variante mostrata dal link (colore, modello) senza nuovo QR. */
@@ -296,7 +421,35 @@ function arState(token: string) {
     variant: link.variant,
     label: link.items[0]?.label ?? "",
     kind: link.items[0]?.kind ?? null,
+    expiresAt: link.expiresAt,
   };
+}
+
+/** Pagina «non trovato» brandizzata: stessa card su ponte e rotta dell'app. */
+export function arNotFoundHtml() {
+  return `<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#edf2f6">
+<meta name="color-scheme" content="light">
+<title>Aurum · Link non trovato</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#edf2f6;color:#183249;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
+.carta{width:min(400px,100%);display:grid;gap:10px;padding:28px;background:#fff;border:1px solid #dfe6ed;border-radius:16px;box-shadow:0 1px 3px rgba(19,24,32,.06),0 8px 24px rgba(19,24,32,.07)}
+.occhiello{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#43586b}
+h1{margin:0;font-size:24px;letter-spacing:-.02em}
+p{margin:0;font-size:15px;line-height:1.6;color:#43586b}
+</style>
+</head>
+<body>
+<main class="carta"><span class="occhiello">Staiano · Aurum</span><h1>Link non trovato o scaduto</h1><p>Apri Staiano dal computer e ricrea il QR dall'app, poi inquadralo di nuovo.</p></main>
+</body>
+</html>`;
 }
 
 const html = (token: string, link: Link) => {
@@ -343,9 +496,22 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;he
 .stage{position:relative;display:flex;flex-direction:column;min-height:0;padding:0}
 .stage-frame{position:relative;flex:1;min-height:0;background:#0b111b;overflow:hidden}
 #mv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#0b111b;--poster-color:transparent}
-#hint{position:absolute;top:12px;left:12px;z-index:2;max-width:min(430px,calc(100% - 24px));margin:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.94);color:#2c4257;font-size:12.5px;line-height:1.45;pointer-events:none;box-shadow:0 2px 10px rgba(8,15,26,.25)}
+.stage-top{position:absolute;top:12px;left:12px;z-index:2;display:grid;gap:8px;max-width:min(430px,calc(100% - 24px));pointer-events:none}
+#hint{margin:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.94);color:#2c4257;font-size:12.5px;line-height:1.45;box-shadow:0 2px 10px rgba(8,15,26,.25)}
+#hint[hidden],#ar-note[hidden],#load-error[hidden]{display:none}
+.ar-note{margin:0;padding:10px 12px;border-radius:10px;border-left:3px solid #b7791f;background:rgba(255,251,240,.97);color:#5c4210;font-size:12.5px;line-height:1.5;box-shadow:0 2px 10px rgba(8,15,26,.25)}
+#loadbar{position:absolute;top:0;left:0;right:0;height:4px;z-index:3;background:rgba(255,255,255,.25)}
+#loadbar[hidden]{display:none}
+#loadfill{display:block;height:100%;width:0;background:#365aa8;transition:width .2s ease-out}
+.load-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(360px,calc(100% - 24px));display:grid;gap:12px;justify-items:start;padding:18px;border-radius:14px;background:rgba(255,255,255,.97);color:#183249;box-shadow:0 8px 28px rgba(8,15,26,.35)}
+.load-error p{margin:0;font-size:15px;font-weight:650}
+.load-error button{min-height:44px;padding:10px 20px;border:0;border-radius:8px;background:#365aa8;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.load-error button:hover{background:#294781}
+#offline{justify-self:start;margin:0;padding:6px 12px;border:1px solid #e5c07b;border-radius:99px;background:#fdf3e3;color:#7a4d00;font-size:12.5px;font-weight:600}
+#offline[hidden]{display:none}
 .sheet{display:grid;gap:12px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dfe6ed}
 .group{display:grid;gap:6px}
+.group[hidden]{display:none}
 .group-item:has(#item[hidden]),.group-tools:has(#tools[hidden]){display:none}
 .group-variants:has(#variants>button:only-of-type) .micro{display:none}
 .micro{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#43586b}
@@ -379,7 +545,16 @@ header{padding:0 12px;gap:8px}
 .brand img{width:22px;height:22px}
 #title{font-size:15px}
 .sheet{padding-left:12px;padding-right:12px}
-#hint{top:10px;left:10px}
+.stage-top{top:10px;left:10px}
+}
+@media (max-height:500px){
+header{height:44px}
+.sheet{display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:flex-start;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));scrollbar-width:thin}
+.sheet>*{flex:none}
+.group-item{min-width:180px}
+.credit{display:none}
+#hint{font-size:12px}
+#offline{align-self:center}
 }
 </style>
 </head>
@@ -391,10 +566,16 @@ header{padding:0 12px;gap:8px}
 <main class="stage">
 <div class="stage-frame">
 <model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" min-camera-orbit="auto auto 0.3m" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar"><svg class="ar-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9Z"/><path d="M3 7.5 12 12.5 21 7.5"/><path d="M12 12.5v9"/></svg>Vedi nella stanza (AR)</button></model-viewer>
+<div id="loadbar" role="progressbar" aria-label="Caricamento del modello" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadfill"></span></div>
+<div id="load-error" class="load-error" role="alert" hidden><p>Impossibile caricare il modello</p><button id="retry" type="button">Riprova</button></div>
+<div class="stage-top">
+<p id="hint" aria-live="polite">Modello 3D della casa.</p>
+<p id="ar-note" class="ar-note" hidden>AR non disponibile su questo browser o dispositivo: puoi esplorare il modello 3D qui sopra. Per la realtà aumentata prova Chrome su Android o Safari aggiornato.</p>
 </div>
-<p id="hint">Modello 3D della casa.</p>
+</div>
 </main>
 <footer class="sheet">
+<p id="offline" role="status" hidden>Connessione persa, riprovo…</p>
 <div class="group group-item"><label class="micro" for="item">Modello</label><select id="item" hidden aria-label="Modello"></select></div>
 <div class="group group-variants"><span class="micro">Finitura</span><div id="variants"></div></div>
 <div class="group group-tools"><span class="micro">Strumento</span><div id="tools" hidden><button id="flame" hidden aria-pressed="false">Accendi fiamma</button></div></div>
@@ -404,24 +585,27 @@ header{padding:0 12px;gap:8px}
 <script type="module" src="/ar/${token}/mv.js"></script>
 <script type="module">
 const D=${data},$=id=>document.getElementById(id),mv=$("mv");
-let item=D.item||0,variant=D.variant||0,flame=false,glass=[],tex=null,raf=0,version=D.version;
+let item=D.item||0,variant=D.variant||0,flame=false,glass=[],tex=null,raf=0,version=D.version,camSet=false,camJumped=false,hasTools=false,fails=0,wake=null;
 const select=$("item");
 D.items.forEach((x,i)=>select.add(new Option(x.label,i)));
 select.hidden=D.items.length<2;
 select.onchange=()=>{item=+select.value;variant=0;draw()};
 function draw(){
   $("title").textContent=D.items[item].label;
+  mv.setAttribute("alt",D.items[item].label);
   const box=$("variants");box.replaceChildren();
   D.items[item].variants.forEach((label,i)=>{const b=document.createElement("button");b.textContent=label;b.setAttribute("aria-pressed",i===variant);b.onclick=()=>{variant=i;draw()};box.append(b)});
+  document.querySelector(".group-variants").hidden=D.items[item].variants.length<=1;
   const scalable=D.items[item].scalable,kind=D.items[item].kind;
   mv.setAttribute("ar-scale",scalable?"auto":"fixed");
-  // Stanza 1:1: sguardo dall'alto per leggere pavimento, pareti e macchina.
-  mv.setAttribute("camera-orbit",kind==="room"?"35deg 55deg auto":"0deg 75deg auto");
-  $("hint").textContent=kind==="room"
+  // Inquadratura solo al primo caricamento: i cambi dal computer non azzerano la vista del cliente.
+  if(!camSet){camSet=true;mv.setAttribute("camera-orbit",kind==="room"?"35deg 55deg auto":"0deg 75deg auto")}
+  const base=kind==="room"
     ?"Stanza a grandezza reale: inquadra il pavimento, poi posiziona e ruota il modello per allinearlo a un angolo e alle pareti. Verifica le misure sul posto."
     :scalable?"Plastico della casa: appoggialo su un tavolo e pizzica per ingrandire.":"Appoggia il telefono sul pavimento: il modello compare a grandezza reale.";
+  $("hint").textContent=base+((D.items[item].variants.length>1||hasTools)?" Scegli finitura e strumento prima di entrare in AR: in sessione non sono modificabili.":"");
   const src="/ar/"+D.token+"/m/"+item+"/"+variant+".glb"+(version>1?"?v="+version:"");
-  if(mv.getAttribute("src")!==src)mv.setAttribute("src",src);
+  if(mv.getAttribute("src")!==src){mv.setAttribute("src",src);$("loadbar").hidden=false;$("loadfill").style.width="0%";$("loadbar").setAttribute("aria-valuenow","0")}
 }
 function paint(){
   cancelAnimationFrame(raf);
@@ -432,11 +616,40 @@ function paint(){
 }
 mv.addEventListener("load",async()=>{
   glass=mv.model.materials.filter(m=>/vetro/i.test(m.name));
-  $("tools").hidden=!glass.length;
-  $("flame").hidden=!glass.length;
-  if(typeof mv.jumpCameraToGoal==="function")requestAnimationFrame(()=>mv.jumpCameraToGoal());
+  hasTools=glass.length>0;
+  $("tools").hidden=!hasTools;
+  $("flame").hidden=!hasTools;
+  $("loadbar").hidden=true;$("load-error").hidden=true;
+  if(mv.canActivateAR===false)$("ar-note").hidden=false;
+  draw();
+  if(!camJumped){camJumped=true;if(typeof mv.jumpCameraToGoal==="function")requestAnimationFrame(()=>mv.jumpCameraToGoal())}
   try{tex=tex||await mv.createTexture("/ar/"+D.token+"/flame.png");glass.forEach(m=>m.emissiveTexture.setTexture(tex))}catch{}
   paint();
+});
+mv.addEventListener("progress",e=>{
+  const p=e.detail&&e.detail.totalProgress;
+  if(typeof p!=="number")return;
+  const pct=Math.min(100,Math.max(0,Math.round(p*100)));
+  $("loadbar").hidden=p>=1;$("loadfill").style.width=pct+"%";$("loadbar").setAttribute("aria-valuenow",String(pct));
+});
+mv.addEventListener("error",()=>{$("load-error").hidden=false;$("loadbar").hidden=true});
+mv.addEventListener("ar-status",e=>{
+  const st=e.detail&&e.detail.status;
+  if(st==="session-failed")$("ar-note").hidden=false;
+  if(st==="session-started")$("ar-note").hidden=true;
+});
+$("retry").onclick=()=>location.reload();
+// Schermo sempre acceso mentre il cliente guarda il modello.
+async function wakeLock(){
+  try{
+    if(document.visibilityState!=="visible")return;
+    if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen");
+  }catch{}
+}
+wakeLock();
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")wakeLock();
+  else if(wake){try{const w=wake;wake=null;w.release()}catch{}}
 });
 $("flame").onclick=e=>{flame=!flame;e.target.setAttribute("aria-pressed",flame);e.target.textContent=flame?"Spegni fiamma":"Accendi fiamma";paint()};
 // Sul visore la stessa pagina offre la VR immersiva: scorciatoia alla /vr.
@@ -447,20 +660,25 @@ function expire(){
   clearInterval(timer);clearInterval(watch);
 }
 // Dal computer si può cambiare stanza o variante sullo stesso link: la pagina segue.
-// Casa e prodotti a variante singola restano fermi.
-const live=D.items[0].kind==="room"||D.items.length>1||D.items.some(x=>x.variants.length>1);
-const watch=!live?0:setInterval(async()=>{
+// Poll sempre attivo: aggiorna anche la scadenza dopo un «Estendi +30 min» dal computer.
+const watch=setInterval(async()=>{
   try{
     const r=await fetch("/ar/"+D.token+"/state",{cache:"no-store"});
-    if(!r.ok){if(r.status===404)expire();return}
+    if(r.status===404){expire();return}
+    if(!r.ok)throw new Error("state");
     const s=await r.json();
-    if(!s||s.version===version)return;
+    if(!s)throw new Error("state");
+    fails=0;$("offline").hidden=true;
+    if(typeof s.expiresAt==="number")D.expiresAt=s.expiresAt;
+    if(s.version===version)return;
     version=s.version;
     if(typeof s.item==="number")item=s.item;
     if(typeof s.variant==="number")variant=s.variant;
     if(D.items[item])D.items[item].label=s.label;
     draw();
-  }catch{}
+  }catch{
+    if(++fails>=2)$("offline").hidden=false;
+  }
 },3000);
 const tick=()=>{const s=Math.max(0,Math.round((D.expiresAt-Date.now())/1000));
   if(!s){expire();return}
@@ -488,12 +706,26 @@ const headers = (type: string) => ({
  * Pagina e file del link. Usato sia dal ponte sia dalla rotta /ar dell'app,
  * così telefono e Quest lavorano sulla stessa origine delle API.
  */
+export type ArResponse =
+  | { body: Buffer | string; type: string; etag?: string; notModified?: false }
+  | { body: ""; type: string; etag: string; notModified: true };
+
+const glbCacheControl = "private, max-age=0, must-revalidate";
+
+/** ETag forte dei GLB in memoria: hash breve del buffer registrato. */
+function glbEtag(glb: Buffer) {
+  return `"${createHash("sha256").update(glb).digest("hex").slice(0, 32)}"`;
+}
+
 export async function arResponse(
   token: string,
   parts: string[],
-): Promise<{ body: Buffer | string; type: string } | null> {
+  ifNoneMatch?: string | null,
+): Promise<ArResponse | null> {
   const link = state.links.get(token);
   if (!link || link.expiresAt <= Date.now()) return null;
+  // Accesso del dispositivo (pagina, GLB, state): aggiorna la presenza.
+  link.lastSeenAt = Date.now();
   if (!parts.length)
     return { body: html(token, link), type: "text/html; charset=utf-8" };
   if (parts.length === 1 && parts[0] === "state")
@@ -502,16 +734,42 @@ export async function arResponse(
       type: "application/json; charset=utf-8",
     };
   const file = parts.length === 1 ? FILES[parts[0]] : undefined;
-  let path = file?.[0];
-  let type = file?.[1];
   if (parts[0] === "m" && parts.length === 3) {
     const variant =
       link.items[Number(parts[1])]?.variants[
         Number(parts[2].replace(/\.glb$/, ""))
       ];
-    if (variant?.glb) return { body: variant.glb, type: "model/gltf-binary" };
-    if (variant) [path, type] = [variant.url.slice(1), "model/gltf-binary"];
+    if (variant?.glb) {
+      const etag = glbEtag(variant.glb);
+      if (ifNoneMatch?.trim() === etag)
+        return { body: "", type: "model/gltf-binary", etag, notModified: true };
+      return { body: variant.glb, type: "model/gltf-binary", etag };
+    }
+    if (variant?.url) {
+      // Catalogo da disco: ETag da stat (size+mtime), confronto prima della lettura.
+      try {
+        const info = await stat(publicFile(variant.url.slice(1)));
+        const etag = `"${info.size}-${Math.floor(info.mtimeMs)}"`;
+        if (ifNoneMatch?.trim() === etag)
+          return {
+            body: "",
+            type: "model/gltf-binary",
+            etag,
+            notModified: true,
+          };
+        return {
+          body: await readFile(publicFile(variant.url.slice(1))),
+          type: "model/gltf-binary",
+          etag,
+        };
+      } catch {
+        return null;
+      }
+    }
+    return null;
   }
+  const path = file?.[0];
+  const type = file?.[1];
   if (!path || !type) return null;
   try {
     return { body: await readFile(publicFile(path)), type };
@@ -531,11 +789,40 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     .split("/")
     .filter(Boolean);
   if (parts[0] !== "ar") return fail(404, "Non trovato.");
-  const found = await arResponse(parts[1] ?? "", parts.slice(2)).catch(
-    () => null,
-  );
-  if (!found) return fail(404, "Non trovato.");
-  response.writeHead(200, headers(found.type)).end(found.body);
+  const found = await arResponse(
+    parts[1] ?? "",
+    parts.slice(2),
+    request.headers["if-none-match"] ?? null,
+  ).catch(() => null);
+  if (!found) {
+    response
+      .writeHead(404, headers("text/html; charset=utf-8"))
+      .end(arNotFoundHtml());
+    return;
+  }
+  if (found.notModified) {
+    response
+      .writeHead(304, {
+        ETag: found.etag,
+        "Cache-Control": glbCacheControl,
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      })
+      .end();
+    return;
+  }
+  response
+    .writeHead(
+      200,
+      found.etag
+        ? {
+            ...headers(found.type),
+            "Cache-Control": glbCacheControl,
+            ETag: found.etag,
+          }
+        : headers(found.type),
+    )
+    .end(found.body);
 }
 
 function listen(): Promise<number> {
@@ -623,29 +910,32 @@ async function register(
 ) {
   if (glbBytes(checked) > MAX_RETAINED_GLB_BYTES)
     throw new ArBridgeError("Modello 3D troppo grande per i link AR.");
+  // Un nuovo link annulla la chiusura del ponte rimandata dalla grazia.
+  cancelBridgeClose();
   // La porta del ponte è solo un'alternativa: se è occupata o bloccata, il link
   // resta valido sull'origine dell'app (vedi arUrls).
   const port = await listen().catch(() => 0);
   // La verifica e l'inserimento sono sincroni anche con richieste concorrenti.
   checkCapacity(checked);
   const token = randomBytes(24).toString("base64url");
-  const expiresAt = Date.now() + ttlMs;
-  state.links.set(token, {
+  const createdAt = Date.now();
+  const expiresAt = createdAt + ttlMs;
+  const link: Link = {
     expiresAt,
+    createdAt,
+    lastSeenAt: null,
+    timer: null,
     items: checked,
     rooms,
     guide: { version: 0, roomId: null, label: "" },
+    ackedGuideVersion: 0,
     version: 1,
     item: 0,
     variant: 0,
-  });
-  setTimeout(() => {
-    state.links.delete(token);
-    if (!state.links.size) {
-      state.server?.close();
-      state.server?.closeAllConnections();
-      state.server = null;
-    }
-  }, ttlMs).unref();
-  return { token, expiresAt, port, rooms };
+  };
+  state.links.set(token, link);
+  const timer = setTimeout(() => closeLink(token, link), ttlMs);
+  timer.unref?.();
+  link.timer = timer;
+  return { token, expiresAt, port, rooms, sizeBytes: glbBytes(checked) };
 }

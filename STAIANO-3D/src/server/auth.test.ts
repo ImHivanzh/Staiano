@@ -753,6 +753,17 @@ describe("protected app", () => {
     expect((await proxy(request("/api/vr/token-1/guide"))).status).toBe(200);
     expect((await proxy(request("/api/vr/guide"))).status).toBe(401);
     expect((await proxy(request("/api/vr/guide/"))).status).toBe(401);
+    // La conferma del visore è pubblica col token; il comando resta protetto.
+    expect(
+      (
+        await proxy(
+          request("/api/vr/token-1/guide-ack", { method: "POST" }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await proxy(request("/api/vr/guide", { method: "POST" }))).status,
+    ).toBe(401);
   });
 
   it("serves self-contained login and exposes no protected resources without config", async () => {

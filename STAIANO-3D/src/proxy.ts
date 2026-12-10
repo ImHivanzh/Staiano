@@ -27,13 +27,17 @@ const licensePaths = new Set([
 ]);
 
 /** Link con token: telefono e visore non hanno sessione né licenza locale. */
-const tokenPath = (pathname: string) =>
-  pathname.startsWith("/ar/") ||
-  pathname.startsWith("/vr/") ||
-  // Solo lettura dal visore: il comando dal computer resta autenticato.
+const tokenPath = (pathname: string, method = "GET") => {
+  if (pathname.startsWith("/ar/") || pathname.startsWith("/vr/")) return true;
+  if (!pathname.startsWith("/api/vr/")) return false;
   // Il confronto ignora lo slash finale (`/api/vr/guide/` non deve scavalcare).
-  (pathname.startsWith("/api/vr/") &&
-    pathname.replace(/\/+$/, "") !== "/api/vr/guide");
+  const clean = pathname.replace(/\/+$/, "");
+  // Il comando dal computer (`POST /api/vr/guide`) resta autenticato.
+  if (clean === "/api/vr/guide") return false;
+  // POST pubblico solo per la conferma del visore; le altre API VR sono letture.
+  if (method === "POST") return clean.endsWith("/guide-ack");
+  return true;
+};
 
 /** Chunk e CSS compilati: servono a idratare la pagina VR anche senza cookie. */
 const staticPath = (pathname: string) => pathname.startsWith("/_next/static/");
@@ -56,7 +60,7 @@ async function licenseBlock(
   if (!licenseEnforced()) return null;
   if (
     licensePaths.has(pathname) ||
-    tokenPath(pathname) ||
+    tokenPath(pathname, request.method) ||
     staticPath(pathname) ||
     pathname.startsWith("/licenza") ||
     pathname.startsWith("/api/license")
@@ -94,7 +98,11 @@ export async function proxy(request: NextRequest) {
   if (blocked) return blocked;
   if (demoMode && pathname === "/accedi")
     return NextResponse.redirect(new URL("/", request.url), 303);
-  if (publicPaths.has(pathname) || tokenPath(pathname) || staticPath(pathname))
+  if (
+    publicPaths.has(pathname) ||
+    tokenPath(pathname, request.method) ||
+    staticPath(pathname)
+  )
     return NextResponse.next();
   let config;
   try {

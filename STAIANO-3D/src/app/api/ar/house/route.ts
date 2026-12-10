@@ -69,6 +69,7 @@ export async function POST(request: NextRequest) {
         vr: vrUrl(link.token, origin),
         token: link.token,
         rooms: link.rooms,
+        sizeBytes: link.sizeBytes,
       },
       { headers },
     );
