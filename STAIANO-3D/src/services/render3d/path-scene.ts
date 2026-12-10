@@ -5,9 +5,12 @@ import * as THREE from "three";
  * - `NO_PATH_SHADOW` sugli impianti: restano visibili ma non proiettano ombra.
  * - `PATH_FLOOR` sui pavimenti: in F4 diventano opachi, così l'ombra degli
  *   impianti non si specchia nel legno.
+ * - `NO_PATH_TRACER` sui tubi acqua idronici: in F4/package path non devono
+ *   vedersi affatto (restano visibili in raster), come i flussi.
  */
 export const NO_PATH_SHADOW = "noPathShadow";
 export const PATH_FLOOR = "pathFloor";
+export const NO_PATH_TRACER = "noPathTracer";
 
 type ShadowFlag = THREE.Material & { castShadow?: boolean };
 type FlatFloor = THREE.MeshPhysicalMaterial & {
@@ -91,9 +94,15 @@ export function withPathScene<T>(
       // Istanza catturabile: PBR opaco senza trasmissione (un array di materiali
       // viene appiattito al primo, come per le mesh normali qui sotto). Viene
       // espansa dopo la traversata; le altre istanze restano nascoste.
+      const noTracer = tagged(mesh, NO_PATH_TRACER);
       const expandable =
-        instanced && pbr && opaque && !(physical.transmission > 0);
+        instanced &&
+        pbr &&
+        opaque &&
+        !(physical.transmission > 0) &&
+        !noTracer;
       if (
+        noTracer ||
         (instanced && !expandable) ||
         !pbr ||
         !opaque ||

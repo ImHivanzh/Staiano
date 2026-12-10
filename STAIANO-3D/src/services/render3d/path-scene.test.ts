@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { XRAY_TAG } from "@/configurator/viewer3d/xray";
-import { NO_PATH_SHADOW, PATH_FLOOR, withPathScene } from "./path-scene";
+import {
+  NO_PATH_SHADOW,
+  NO_PATH_TRACER,
+  PATH_FLOOR,
+  withPathScene,
+} from "./path-scene";
 
 function mesh(material: THREE.Material | THREE.Material[]) {
   return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
@@ -153,6 +158,64 @@ describe("scena del path tracer", () => {
     expect(
       (machine.material as { castShadow?: boolean }).castShadow,
     ).toBeUndefined();
+  });
+
+  it("un gruppo marcato NO_PATH_TRACER sparisce in cattura e torna visibile dopo", () => {
+    const scene = new THREE.Scene();
+    const pipes = new THREE.Group();
+    pipes.userData[NO_PATH_TRACER] = true;
+    const supply = mesh(new THREE.MeshStandardMaterial());
+    const ret = mesh(new THREE.MeshStandardMaterial());
+    pipes.add(supply, ret);
+    scene.add(pipes);
+    const heatPump = mesh(new THREE.MeshStandardMaterial());
+    scene.add(heatPump);
+
+    withPathScene(scene, () => {
+      // Tubi acqua PBR opachi: marcati, quindi fuori dal percorso tracciato.
+      expect(supply.visible).toBe(false);
+      expect(ret.visible).toBe(false);
+      // La macchina (fuori dal gruppo tubi) resta visibile.
+      expect(heatPump.visible).toBe(true);
+    });
+
+    expect(supply.visible).toBe(true);
+    expect(ret.visible).toBe(true);
+  });
+
+  it("un'istanza PBR opaca marcata NO_PATH_TRACER non viene espansa e resta nascosta", () => {
+    const scene = new THREE.Scene();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const instanced = new THREE.InstancedMesh(
+      geometry,
+      new THREE.MeshStandardMaterial(),
+      2,
+    );
+    instanced.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 1, 0));
+    instanced.setMatrixAt(1, new THREE.Matrix4().makeTranslation(2, 0, 0));
+    const group = new THREE.Group();
+    group.userData[NO_PATH_TRACER] = true;
+    group.add(instanced);
+    scene.add(group);
+
+    withPathScene(scene, () => {
+      expect(instanced.visible).toBe(false);
+      // Nessun clone: marcata, l'istanza non si espande anche se PBR opaca.
+      expect(group.children).toEqual([instanced]);
+      let expanded = 0;
+      scene.traverse((object) => {
+        if (
+          object instanceof THREE.Mesh &&
+          !(object instanceof THREE.InstancedMesh) &&
+          object.geometry === geometry
+        )
+          expanded++;
+      });
+      expect(expanded).toBe(0);
+    });
+
+    expect(instanced.visible).toBe(true);
+    expect(group.children).toEqual([instanced]);
   });
 
   it("in F4 il pavimento perde riflesso e torna com'era", () => {

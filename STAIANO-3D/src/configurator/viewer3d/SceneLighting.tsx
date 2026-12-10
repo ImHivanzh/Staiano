@@ -5,7 +5,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SceneFrame } from "./scene-layout";
 import type { Room } from "@/schemas/project";
-import { InteriorLights } from "./InteriorLights";
+import { InteriorLights, PHOTO_INTERIOR_INTENSITY } from "./InteriorLights";
 import { SiteContext } from "./SiteContext";
 import { HORIZON_COLOR, SkyDome, SkyGlow } from "./SkyDome";
 import type { GroundKind } from "./site-geometry";
@@ -30,6 +30,7 @@ export function SceneLighting({
   shadowFrozen = false,
   stage = "site",
   interiorLights = true,
+  interiorLightIntensity,
   photoLight = false,
   planting = false,
 }: {
@@ -51,6 +52,12 @@ export function SceneLighting({
   stage?: "site" | "studio";
   /** Luci d'ambiente dei locali: il tasto L le spegne. */
   interiorLights?: boolean;
+  /**
+   * Intensità dei faretti interni. Default: 2.2, oppure
+   * PHOTO_INTERIOR_INTENSITY quando `photoLight` è attivo (F4). Il dossier
+   * path la passa esplicita senza toccare sole/chiave di `photoLight`.
+   */
+  interiorLightIntensity?: number;
   /** F4: sole abbassato per la foto, stesso azimuth del progetto. */
   photoLight?: boolean;
   /** Alberi e cespugli attorno al modello nella vista viva. */
@@ -181,7 +188,14 @@ export function SceneLighting({
         intensity={solar ? 0.3 : 1.0}
       />
       <ambientLight intensity={solar ? 0.05 : 0.12} />
-      <InteriorLights rooms={rooms} enabled={interiorLights} />
+      <InteriorLights
+        rooms={rooms}
+        enabled={interiorLights}
+        intensity={
+          interiorLightIntensity ??
+          (photoLight ? PHOTO_INTERIOR_INTENSITY : undefined)
+        }
+      />
       <primitive object={target} />
       <directionalLight
         ref={sunLightRef}

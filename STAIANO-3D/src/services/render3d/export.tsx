@@ -18,6 +18,7 @@ import { ArchitectureMeshes } from "@/configurator/viewer3d/ArchitectureMeshes";
 import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
 import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
 import { SceneLighting } from "@/configurator/viewer3d/SceneLighting";
+import { PHOTO_INTERIOR_INTENSITY } from "@/configurator/viewer3d/InteriorLights";
 import { SceneEffects } from "@/configurator/viewer3d/SceneEffects";
 import { CameraRig } from "@/configurator/viewer3d/CameraRig";
 import { CeilingReference } from "@/configurator/viewer3d/CeilingReference";
@@ -414,7 +415,10 @@ function PanoramaScene({
           shadowMapSize={4096}
           dome={!pathMode}
           stage={room ? "studio" : "site"}
-          interiorLights={false}
+          interiorLights={pathMode}
+          interiorLightIntensity={
+            pathMode ? PHOTO_INTERIOR_INTENSITY : undefined
+          }
         />
         <ArchitectureMeshes
           walls={walls}

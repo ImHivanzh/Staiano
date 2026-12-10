@@ -10,6 +10,7 @@ import type { Project, Selection } from "@/schemas/project";
 import { heatPumpProductAtVersion } from "@/domain/catalogs/heat-pumps";
 import { heatPumpModelUrl } from "@/domain/catalogs/heat-pump-models";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
+import { NO_PATH_TRACER } from "@/services/render3d/path-scene";
 import { FlowParticles } from "./DuctMeshes";
 
 const PIPE_RADIUS_M = 0.011;
@@ -235,7 +236,7 @@ export function HydronicMeshes({
                   const path = hydronicPipeRoute(project, s, id);
                   if (path.length < 2) return null;
                   return (
-                    <group key={id}>
+                    <group key={id} userData={{ [NO_PATH_TRACER]: true }}>
                       {(
                         [
                           [-0.025, "#db7562", false],
