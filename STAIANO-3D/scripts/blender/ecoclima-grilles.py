@@ -13,7 +13,7 @@ EMV notes (catalog quotes in catalog-data/generated/ecoclima.json, shapes from t
 - EMV-350 "Griglie di transito": face 368x130 mm, catalog depth null: modelled 15 mm, proportional to the other EMV. Flat plate with 4 corner holes and exactly 6 slats (pitch = opening/6, ~16 mm).
 - EAMV-V "Bocchette in plastica a cappa": face 154/186 mm square, collar Ø100/125/150; hypotheses in build_eamvv (H opening = B-44, L frame depth, L1 hood protrusion, L2 overall depth).
 - EDFLB-FL linear return with filter: fixed lengths 800-2000 mm, 3F/4F sections identical to the EDFL twin (A/B/C from catalog); 20 mm slots at 40 mm pitch and 52 mm depth from scripts/blender/edfl-realistic.py, filter mat behind.
-Per-variant real size (here and for every grille family) because EcoclimaTerminalBody scales the GLB non-uniformly to the item face width/height and catalog depth: a single generic file (like the 600x400 EGA6 special) would stretch real blade pitch and thickness; at real size every viewer scale factor is ~1.
+Per-variant real size (here and for every grille family) because EcoclimaTerminalBody scales the GLB non-uniformly to the item face width/height and catalog depth: a single generic file (like the old 600x400 EGA6 realistic special, retired from the viewer) would stretch real blade pitch and thickness; at real size every viewer scale factor is ~1.
 The outer size is the face the app draws (faceWidthMm/faceHeightMm, else widthMm/heightMm or the nominal
 diameter, as in src/domain/air-terminals/geometry.ts terminalFaceDimensions) and the file is named after the
 variant id, which is the productId of the project item.
@@ -43,6 +43,10 @@ SPECS = {
     "EBL3": dict(kind="bars", frame=15, flange=3, ret=2, depth=45, bar=(2, 24), pitch=12, tilt=20, filter=True),
     "EGA": dict(kind="slats", frame=18, flange=3, ret=1.5, pitch=25, chord=28, angle=45, thick=1.5),
     "EGA1-4": dict(kind="slats", frame=18, flange=3, ret=1.5, pitch=25, chord=28, angle=45, thick=1.5, filter=True),
+    # EGA6: same slats as EGA1-4 (photo) but the frame is a PUSH door (fixed outer flange, door
+    # border + slats hinge on runtime axis); one GLB per variant like every other grille, so the
+    # 25 mm pitch stays real at every size (the old single 600x400 realistic file stretched it).
+    "EGA6": dict(kind="slats-push", frame=18, flange=3, ret=1.5, pitch=25, chord=28, angle=45, thick=1.5),
     "EGA50": dict(kind="slats", frame=20, flange=3, ret=2, pitch=50, chord=57, angle=35, thick=2),
     "EGA50-3F": dict(kind="slats", frame=20, flange=3, ret=2, pitch=50, chord=57, angle=35, thick=2, filter=True),
     "EGA50-3S": dict(kind="slats", frame=20, flange=3, ret=2, pitch=50, chord=57, angle=35, thick=2),
@@ -275,6 +279,29 @@ def build_slats(c, sp, X, Z):
     back(c, sp, ix, iz, depth)
 
 
+def build_slats_push(c, sp, X, Z):
+    """EGA6 with PUSH closure (photo): the outer flange stays fixed on the wall (Cornice_fissa,
+    outside the viewer door pattern); the door is its own border plus the inclined slats inside
+    it (Profile_cornice_porta/Profile_lamella, the pattern the viewer hinges). Slats keep the
+    EGA pitch count over the full opening (their ends tuck behind the door border, same rigid
+    door) and the filter cartridge sits right behind the slat backs, fixed like EGQ-PUSH."""
+    a = math.radians(sp["angle"])
+    reach = sp["chord"] * math.sin(a) + sp["thick"] * math.cos(a)
+    back_y = reach / 2 + 1 + sp["thick"] / 2 * math.cos(a) + sp["chord"] / 2 * math.sin(a)
+    cart_y = back_y + 0.9
+    depth = int(round(cart_y + 5.2)) + 2
+    ix, iz = frame_and_walls(c, sp, X, Z, depth, flange_name="Cornice_fissa")
+    b = 8  # door border width, like the EGQ-PUSH door
+    box(c, "Profile_cornice_porta", -ix, ix, 0, sp["flange"], iz - b, iz, PROFILE)
+    box(c, "Profile_cornice_porta", -ix, ix, 0, sp["flange"], -iz, -iz + b, PROFILE)
+    box(c, "Profile_cornice_porta", -ix, -ix + b, 0, sp["flange"], -iz + b, iz - b, PROFILE)
+    box(c, "Profile_cornice_porta", ix - b, ix, 0, sp["flange"], -iz + b, iz - b, PROFILE)
+    for z in positions(2 * iz, sp["pitch"]):
+        prism(c, "Profile_lamella", tilted(reach / 2 + 1, z, sp["thick"] / 2, sp["chord"] / 2, sp["angle"]), -ix, ix, PROFILE)
+    filter_cartridge(c, ix, iz, cart_y)
+    box(c, "Interno", -ix, ix, depth + 1, depth + 2, -iz, iz, DARK)
+
+
 def build_flat(c, sp, X, Z, total_depth, count=None):
     """Flat EMV grille: thin frame and inclined horizontal slats inside the catalog depth.
 
@@ -359,30 +386,30 @@ def build_round(c, sp, X, Z):
     ring(c, "Interno", 0, ri, depth + 1, depth + 2, DARK)
 
 
-def filter_cartridge(c, ix, iz):
-    """Fixed PUSH filter cartridge behind the egg-crate door (photo: mat in an aluminium frame, wire net, white clips at the bottom).
+def filter_cartridge(c, ix, iz, y=21.8):
+    """Fixed PUSH filter cartridge behind the door (photo: mat in an aluminium frame, wire net, white clips at the bottom).
 
-    Sizes from the variant opening (ix/iz are the half sizes inside the 15 mm frame): the frame
+    Sizes from the variant opening (ix/iz are the half sizes inside the frame): the frame
     outer edge is the opening inset by 2 mm on each side, the mat sits inside its 10 mm border.
-    Stack along +y just behind the grid (grid back at y=21 on depth 35): net wires at y 21.8,
-    frame and 4 mm mat at y 22.6..27, so with the door open the cartridge front is ~22 mm
-    behind the face instead of the flat grey plate at the bottom of the return tube.
+    Stack along +y from `y` (net wires), frame and 4 mm mat at y+0.8..y+5.2: with y=21.8 (default,
+    EGQ-PUSH egg-crate back at 21) the cartridge front is ~22 mm behind the face instead of the
+    flat grey plate at the bottom of the return tube; EGA6 passes its slat back + 0.9.
     Object names stay out of the viewer door pattern (Filtro*) and no material starts with
     "Profile", so the cartridge neither rotates with the door nor is tinted by the app.
     """
     cx, cz = ix - 2, iz - 2  # cartridge frame outer half sizes
     mx, mz = cx - 10, cz - 10  # mat half sizes, inside the frame border
-    box(c, "Filtro_telaio", -cx, cx, 22.6, 27, mz, cz, FILTER_FRAME)
-    box(c, "Filtro_telaio", -cx, cx, 22.6, 27, -cz, -mz, FILTER_FRAME)
-    box(c, "Filtro_telaio", -cx, -mx, 22.6, 27, -mz, mz, FILTER_FRAME)
-    box(c, "Filtro_telaio", mx, cx, 22.6, 27, -mz, mz, FILTER_FRAME)
-    box(c, "Filtro", -mx, mx, 23, 27, -mz, mz, FILTER_TEX, uv_tile=25)
+    box(c, "Filtro_telaio", -cx, cx, y + .8, y + 5.2, mz, cz, FILTER_FRAME)
+    box(c, "Filtro_telaio", -cx, cx, y + .8, y + 5.2, -cz, -mz, FILTER_FRAME)
+    box(c, "Filtro_telaio", -cx, -mx, y + .8, y + 5.2, -mz, mz, FILTER_FRAME)
+    box(c, "Filtro_telaio", mx, cx, y + .8, y + 5.2, -mz, mz, FILTER_FRAME)
+    box(c, "Filtro", -mx, mx, y + 1.2, y + 5.2, -mz, mz, FILTER_TEX, uv_tile=25)
     for x in positions(2 * mx, 20):  # protective wire net, 20 mm pitch like the realistic models
-        box(c, "Filtro_rete", x - .3, x + .3, 21.8, 22.4, -mz, mz, FILTER_NET)
+        box(c, "Filtro_rete", x - .3, x + .3, y, y + .6, -mz, mz, FILTER_NET)
     for z in positions(2 * mz, 20):
-        box(c, "Filtro_rete", -mx, mx, 21.8, 22.4, z - .3, z + .3, FILTER_NET)
+        box(c, "Filtro_rete", -mx, mx, y, y + .6, z - .3, z + .3, FILTER_NET)
     for sx in (-1, 1):  # white retaining clips on the bottom frame bar (photo)
-        box(c, "Filtro_fermo", sx * mx * .55 - 8, sx * mx * .55 + 8, 21.4, 23, -cz + 1, -cz + 11, FILTER_CLIP)
+        box(c, "Filtro_fermo", sx * mx * .55 - 8, sx * mx * .55 + 8, y - .4, y + 1.2, -cz + 1, -cz + 11, FILTER_CLIP)
 
 
 def build_mesh(c, sp, X, Z):
@@ -522,6 +549,7 @@ def build_linear(c, sp, X, Z, slots, slot_w):
 
 
 BUILDERS = dict(round=build_round, nozzle=build_nozzle, double=build_double, bars=build_bars, slats=build_slats, mesh=build_mesh, perf=build_perf, floor=build_floor)
+BUILDERS["slats-push"] = build_slats_push
 
 
 def build(fam, v, w, h, keep):

@@ -5,12 +5,17 @@ import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
 
-/** Anta nei modelli realistici (EGA6/EGF-PUSH) e nei GLB per misura (EGQ-PUSH). */
-export const grilleDoorPattern = /^(Cornice_mobile|Pannello_forato|Aletta|Profile_cornice|Profile_maglia)/;
+/** Anta nei modelli realistici (EGF-PUSH) e nei GLB per misura (EGQ-PUSH, EGA6 per-variante: Profile_lamella). */
+export const grilleDoorPattern = /^(Cornice_mobile|Pannello_forato|Aletta|Profile_cornice|Profile_maglia|Profile_lamella)/;
 
-export function grilleHinge(scene: THREE.Object3D, doorPattern = grilleDoorPattern) {
+export function grilleHinge(
+  scene: THREE.Object3D,
+  doorPattern = grilleDoorPattern,
+): THREE.Object3D | null {
   const door = scene.children.filter((child) => doorPattern.test(child.name));
-  if (!door.length) throw new Error("Modello griglia senza anta.");
+  // Anta non apribile: null invece di un throw che finirebbe nel boundary
+  // senza resetKey e lascerebbe la griglia appesa al fallback.
+  if (!door.length) return null;
   scene.updateMatrixWorld(true);
   let hinge = scene.getObjectByName("Asse_botola");
   if (!hinge) {
@@ -42,7 +47,7 @@ export function grilleOpens(item: { family: string; style?: string | null }) {
 }
 
 export function EcoclimaGrille({ model, width, height, open, color }: {
-  model: "ega6" | "ebl" | "egf" | "egf-push";
+  model: "ebl" | "egf" | "egf-push";
   width: number; height: number; open: boolean; color: string;
 }) {
   const gltf = useLoader(GLTFLoader, `/models/hvac/${model}-realistic.glb`);
@@ -50,11 +55,11 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
   const { scene, hinge, finish, filterMaterials } = useMemo(() => {
     const scene = gltf.scene.clone(true);
     let hinge: THREE.Object3D = new THREE.Group();
-    const natural = (model === "ega6" || model === "ebl") && !color;
+    const natural = model === "ebl" && !color;
     const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? "#f4f4f0" : natural ? "#b5bdbf" : "#efefed";
     const finish = new THREE.MeshStandardMaterial({ color: tint, metalness: natural ? .95 : 0, roughness: natural ? .36 : .4, side: THREE.DoubleSide });
-    if (model === "egf-push" || model === "ega6") {
-      hinge = grilleHinge(scene);
+    if (model === "egf-push") {
+      hinge = grilleHinge(scene) ?? hinge;
     }
     const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
     scene.traverse((object) => {

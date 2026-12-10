@@ -610,7 +610,7 @@ const TerminalMesh = memo(function TerminalMesh({
       </>
     );
   }
-  const grille = item.family === "EGA6" ? "ega6" : item.family === "EBL" ? "ebl" : item.family === "EGF" ? "egf" : ["EGF-PUSH", "EGFR-PUSH"].includes(item.family) ? "egf-push" : null;
+  const grille = item.family === "EBL" ? "ebl" : item.family === "EGF" ? "egf" : ["EGF-PUSH", "EGFR-PUSH"].includes(item.family) ? "egf-push" : null;
   if (grille) {
     const fallback = <mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />;
     return <>

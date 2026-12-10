@@ -152,6 +152,73 @@ it("EAMV-V in scena col componente reale e profondita forzata 2x (sz=2): cornice
   expect(sz * (box.max.z + positionZ) * 1000).toBeCloseTo(2 * l1, 0);
 });
 
+it("EGA: la piastra interna resta dietro le lamelle, mai portata al fronte a coprirle", async () => {
+  const path = "public/models/ecoclima/ega/ecoclima-ega-1000x600.glb";
+  const data = readFileSync(path);
+  const loader = new GLTFLoader();
+  loader.register(() => ({
+    name: "NoTextures",
+    loadTexture: () => Promise.resolve(new Texture()),
+  }));
+  hoisted.gltf = await loader.parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    "",
+  );
+  const tree = EcoclimaTerminalBody({
+    url: "/models/ecoclima/ega/ecoclima-ega-1000x600",
+    width: 1,
+    height: 0.6,
+    depth: null,
+    color: "",
+    natural: false,
+  }) as unknown as {
+    props: { children: { props: { object: Object3D } } };
+  };
+  const scene = tree.props.children.props.object;
+  const meshes: Mesh[] = [];
+  scene.traverse((object) => {
+    if (object instanceof Mesh) meshes.push(object);
+  });
+  const frontOf = (list: Mesh[]) =>
+    Math.max(...list.map((m) => new Box3().setFromObject(m).max.z));
+  const lamelle = meshes.filter((m) => m.name.startsWith("Profile_lamella"));
+  const interno = meshes.filter((m) => m.name.startsWith("Interno"));
+  expect(lamelle.length).toBe(22);
+  // Lamelle a -1 mm dal fronte, piastra dietro a -25 mm come nel GLB: le lamelle restano davanti.
+  expect(frontOf(lamelle)).toBeCloseTo(-0.001, 3);
+  expect(frontOf(interno)).toBeCloseTo(-0.025, 3);
+  expect(frontOf(lamelle)).toBeGreaterThan(frontOf(interno) + 0.01);
+});
+
+it("profondita divergente oltre 2x: lo spessore resta alla scala media della faccia", async () => {
+  const path = "public/models/ecoclima/ega/ecoclima-ega-1000x600.glb";
+  const data = readFileSync(path);
+  const loader = new GLTFLoader();
+  loader.register(() => ({
+    name: "NoTextures",
+    loadTexture: () => Promise.resolve(new Texture()),
+  }));
+  hoisted.gltf = await loader.parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    "",
+  );
+  const scaleOf = (depth: number) =>
+    (
+      EcoclimaTerminalBody({
+        url: "/models/ecoclima/ega/ecoclima-ega-1000x600",
+        width: 1,
+        height: 0.6,
+        depth,
+        color: "",
+        natural: false,
+      }) as unknown as { props: { scale: number[] } }
+    ).props.scale;
+  // GLB 1000x600x26: a misura reale sx=sy=1.
+  expect(scaleOf(0.026 * 1.5)[2]).toBeCloseTo(1.5, 3); // entro 2x: depth rispettata
+  expect(scaleOf(0.026 * 6)[2]).toBeCloseTo(1, 3); // 6x: ignorata, media faccia
+  expect(scaleOf(0.026 * 0.2)[2]).toBeCloseTo(1, 3); // sotto 0,5x: ignorata
+});
+
 it("sposta la cartuccia filtro delle griglie al fronte cornice, non quella dei diffusori EDFLB-FL", async () => {
   async function bodyScene(path: string, url: string, width: number, height: number) {
     const data = readFileSync(path);
@@ -267,6 +334,7 @@ const pitched: Record<string, [string, "w" | "h", number, number]> = {
   EBV: ["Profile_aletta_verticale", "w", 18, 20],
   EBIA: ["Profile_aletta_verticale", "w", 20, 40],
   EGA: ["Profile_lamella", "h", 18, 25],
+  EGA6: ["Profile_lamella", "h", 18, 25],
   EGA50: ["Profile_lamella", "h", 20, 50],
   EGZ100: ["Profile_lamella", "h", 20, 100],
   EGQ: ["Profile_maglia_verticale", "w", 20, 13],

@@ -78,17 +78,25 @@ export default function EcoclimaTerminalBody({
       object.receiveShadow = true;
     });
     if (isGrille) {
-      // Cartuccia filtro avanti, subito dietro il fronte cornice (bounds.max.z):
-      // nei GLB griglia è ~22 mm dietro il piano parete e le pareti piene non
-      // hanno foro (EGQ-PUSH: rete a -22,4..-21,8 vs fronte a 0). Spostamento
+      // Cartuccia filtro (EGQ-PUSH) avanti, subito dietro il fronte cornice
+      // (bounds.max.z): nei GLB è ~22 mm dietro il piano parete e le pareti
+      // piene non hanno foro (rete a -22,4..-21,8 vs fronte a 0). Spostamento
       // calcolato sulle quote reali del modello, non fisso.
+      // Solo la cartuccia dei modelli a maglia: con le lamelle inclinate
+      // (EGA, EGA6) la cartuccia/piastra resta dietro le lamelle com'è nel
+      // GLB, altrimenti la piastra piena portata al fronte le coprirebbe.
       copy.updateMatrixWorld(true);
       const front0 = new THREE.Box3().setFromObject(copy).max.z;
       const filterMeshes: THREE.Mesh[] = [];
+      let cartridge = false;
+      let slats = false;
       copy.traverse((object) => {
-        if (object instanceof THREE.Mesh && /^(Filtro|Interno)/.test(object.name)) filterMeshes.push(object);
+        if (!(object instanceof THREE.Mesh)) return;
+        if (/^Filtro_telaio/.test(object.name)) cartridge = true;
+        if (/^Profile_lamella/.test(object.name)) slats = true;
+        if (/^Filtro/.test(object.name)) filterMeshes.push(object);
       });
-      if (filterMeshes.length) {
+      if (cartridge && !slats && filterMeshes.length) {
         const filterFront = Math.max(
           ...filterMeshes.map((mesh) => new THREE.Box3().setFromObject(mesh).max.z),
         );
@@ -137,9 +145,15 @@ export default function EcoclimaTerminalBody({
   });
   const sx = width / size.x,
     sy = height / size.y;
+  // Guardia profondità: una depthMm manuale lontana dalla quota del GLB
+  // stirerebbe lamelle e spessori (sz a 3-8×). Oltre 2× dalla scala media
+  // della faccia si ignora e si usa la media, come senza depth.
+  const rawSz = depth ? depth / size.z : null;
+  const avgS = (sx + sy) / 2;
+  const sz = rawSz !== null && rawSz >= avgS / 2 && rawSz <= avgS * 2 ? rawSz : avgS;
   return (
     <group
-      scale={[sx, sy, depth ? depth / size.z : (sx + sy) / 2]}
+      scale={[sx, sy, sz]}
       dispose={null}
     >
       <primitive object={scene} position={[-center.x, -center.y, -front + frontOffsetMm / 1000]} />

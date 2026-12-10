@@ -45,7 +45,7 @@ export function ecoclimaDiffuserModel(familyCode: string) {
 /** Rectangular grilles and linear slot diffusers (scripts/blender/ecoclima-grilles.py): pitch of blades, bars, slats and holes is real, so each catalog variant has its own file, named after its id. */
 export const ecoclimaGrilleFamilies = [
   "EBA", "EBV", "EBCV", "EBIA", "EBLF", "EBLR", "EBLS", "EBL3",
-  "EGA", "EGA1-4", "EGA50", "EGA50-3F", "EGA50-3S", "EGZ50", "EGZ100", "ETA", "EGS", "EDC1", "EDC2", "EDC3", "EDC4", "EDC5", "EDC6",
+  "EGA", "EGA6", "EGA1-4", "EGA50", "EGA50-3F", "EGA50-3S", "EGZ50", "EGZ100", "ETA", "EGS", "EDC1", "EDC2", "EDC3", "EDC4", "EDC5", "EDC6",
   "EAG", "EAL", "EAG-AL", "EAG-INOX", "EGQ", "EGQR", "EGQIF", "EGQ1-4", "EGQ-PUSH", "EGQR-PUSH", "EGFR", "EGFF", "EAGF", "EGA-ONE", "EGFC",
   "EDMP-P", "EDMP-C", "EDMF-S", "EDLH", "EDLSV", "EBP", "EBP-T",
   "EMV-S", "EMV-J", "EMV-350", "EAMV-V", "EDFLB-FL",
