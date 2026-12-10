@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Project } from "@/schemas/project";
+import { projectSchema, type Project } from "@/schemas/project";
 import { addRectangle, createProject } from "./project";
 import {
   assignInstallationScenario,
@@ -527,4 +527,295 @@ it("deleteScenario azzera anche il finale se lo elimina", () => {
   expect(after.finalScenarioId).toBeNull();
   expect(after.activeScenarioId).toBe("scen-a");
   expect(after.scenarios.map((s) => s.id)).not.toContain("scen-b");
+});
+
+it("uno scenario creato parte vuoto rispetto agli impianti preesistenti", () => {
+  const base = fixture();
+  const created = createScenario(base, "Nuovo");
+  const nuovoId = created.scenarios.at(-1)!.id;
+
+  const viewNuovo = scenarioProject(created, nuovoId);
+  expect(viewNuovo.installations).toEqual([]);
+  expect(viewNuovo.equipmentDrafts).toEqual([]);
+  expect(viewNuovo.hvacSystems.map((s) => s.id)).not.toContain("split-legacy");
+
+  // Completo invariato.
+  expect(scenarioProject(created, null).installations.map((i) => i.id)).toContain(
+    "inst-legacy",
+  );
+  expect(created.equipmentDrafts?.map((d) => d.id)).toContain("draft-legacy");
+
+  // Scenario A invariato: quella assegnata ad A e quella senza scenarioId.
+  const viewA = scenarioProject(created, "scen-a");
+  expect(viewA.installations.map((i) => i.id)).toEqual(
+    expect.arrayContaining(["inst-rad-a", "inst-legacy"]),
+  );
+  expect(viewA.equipmentDrafts?.map((d) => d.id)).toEqual(["draft-legacy"]);
+
+  // L'assegnazione esplicita rende l'impianto visibile nel nuovo scenario.
+  const assigned = assignInstallationScenario(created, "inst-legacy", nuovoId);
+  expect(
+    scenarioProject(assigned, nuovoId).installations.map((i) => i.id),
+  ).toEqual(["inst-legacy"]);
+
+  // L'eliminazione ripulisce le esclusioni di nascita.
+  const afterDelete = deleteScenario(created, nuovoId);
+  expect(
+    afterDelete.installations.every(
+      (i) => !i.scenarioExclusions?.includes(nuovoId),
+    ),
+  ).toBe(true);
+  expect(
+    afterDelete.equipmentDrafts?.every(
+      (d) => !d.scenarioExclusions?.includes(nuovoId),
+    ),
+  ).toBe(true);
+  expect(
+    scenarioProject(afterDelete, "scen-a").installations.map((i) => i.id),
+  ).toContain("inst-legacy");
+});
+
+it("cascata completa del nuovo scenario vuoto, con pool orfani legacy visibile", () => {
+  const base = fixture();
+  const [r1, r2] = base.rooms;
+  const floorId = base.floors[0].id;
+  const fanCoil = (
+    id: string,
+    installationId?: string,
+  ): NonNullable<Project["fanCoils"]>[number] =>
+    cast({
+      id,
+      ...(installationId ? { installationId } : {}),
+      roomId: r1.id,
+      floorId,
+      wallId: null,
+      position: { x: 1, y: 1 },
+      rotation: 0,
+      widthMm: 600,
+      heightMm: 600,
+      depthMm: 200,
+      productId: "fc-1",
+      catalogVersion: "v1",
+      locked: false,
+      mounting: "wall",
+      elevationM: 2,
+      operatingPointIndex: 0,
+    });
+  base.fanCoils = [
+    fanCoil("fc-a", "inst-rad-a"),
+    fanCoil("fc-b", "inst-rad-b"),
+    fanCoil("fc-libero"),
+  ];
+  base.airTerminals = [
+    ...base.airTerminals,
+    cast({ ...base.airTerminals[1], id: "term-inst-legacy", installationId: "inst-legacy" }),
+  ];
+  base.hvacSystems = [
+    ...base.hvacSystems,
+    cast({
+      id: "split-orfa",
+      type: "split",
+      manufacturer: "Daikin",
+      productId: "split-1",
+      roomIds: [r2.id],
+      capacityW: 3000,
+      airflowM3h: null,
+      catalogVersion: "v1",
+      indoorUnits: [],
+      outdoorUnit: null,
+      compatibilityStatus: "verified",
+      linearPlan: null,
+    }),
+  ];
+  base.heatPumpDrafts = [
+    cast({ id: "hp-draft-legacy", floorId, position: { x: 1, y: 1 } }),
+    cast({
+      id: "hp-draft-b",
+      scenarioId: "scen-b",
+      floorId,
+      position: { x: 1, y: 1 },
+    }),
+  ];
+  base.ductedDrafts = [
+    ...base.ductedDrafts!,
+    cast({
+      id: "ddraft-legacy",
+      installationId: "inst-legacy",
+      roomId: r2.id,
+      floorId,
+      position: { x: 1, y: 1 },
+      kind: "terminal",
+      use: "supply",
+    }),
+  ];
+  const created = createScenario(base, "Nuovo");
+  const nuovoId = created.scenarios.at(-1)!.id;
+  const view = scenarioProject(created, nuovoId);
+  expect(view.installations).toEqual([]);
+  // Solo il pool orfano legacy resta visibile: agganciati tutti esclusi.
+  expect(view.hvacSystems.map((s) => s.id)).toEqual(["split-orfa"]);
+  expect(view.radiators.map((d) => d.id)).toEqual(["rad-senza-impianto"]);
+  expect(view.fanCoils?.map((d) => d.id)).toEqual(["fc-libero"]);
+  expect(view.airTerminals.map((t) => t.id)).toEqual(["term-libero"]);
+  expect(view.hydronicSystems?.map((s) => s.id)).toEqual(["hydro-vuoto"]);
+  expect(view.plenums.map((p) => p.id)).toEqual(["pl-null"]);
+  expect(view.ducts).toEqual([]);
+  expect(view.equipmentDrafts).toEqual([]);
+  expect(view.heatPumpDrafts).toEqual([]);
+  expect(view.ductedDrafts).toEqual([]);
+
+  const viewA = scenarioProject(created, "scen-a");
+  expect(viewA.fanCoils?.map((d) => d.id)).toEqual(
+    expect.arrayContaining(["fc-a", "fc-libero"]),
+  );
+  expect(viewA.fanCoils?.map((d) => d.id)).not.toContain("fc-b");
+  expect(viewA.airTerminals.map((t) => t.id)).toEqual(
+    expect.arrayContaining(["term-inst-legacy", "term-libero"]),
+  );
+  expect(viewA.airTerminals.map((t) => t.id)).not.toContain("term-b");
+  expect(viewA.hydronicSystems?.map((s) => s.id)).not.toContain("hydro-b");
+  expect(viewA.heatPumpDrafts?.map((d) => d.id)).toEqual(["hp-draft-legacy"]);
+  expect(viewA.ductedDrafts?.map((d) => d.id)).toEqual(
+    expect.arrayContaining(["ddraft-b", "ddraft-legacy"]),
+  );
+});
+
+it("create/assign/delete non mutano l'originale; assign null libera ovunque; impianto nuovo visibile solo nel suo scenario", () => {
+  const base = fixture();
+  const baseClone = structuredClone(base);
+  const created = createScenario(base, "Nuovo");
+  expect(base).toEqual(baseClone);
+  const nuovoId = created.scenarios.at(-1)!.id;
+
+  const createdClone = structuredClone(created);
+  const freed = assignInstallationScenario(created, "inst-legacy", null);
+  expect(created).toEqual(createdClone);
+  const freedInst = freed.installations.find((i) => i.id === "inst-legacy")!;
+  expect(freedInst).not.toHaveProperty("scenarioId");
+  expect(freedInst).not.toHaveProperty("scenarioExclusions");
+  for (const scenario of freed.scenarios)
+    expect(
+      scenarioProject(freed, scenario.id).installations.map((i) => i.id),
+    ).toContain("inst-legacy");
+
+  const deleted = deleteScenario(created, nuovoId);
+  expect(created).toEqual(createdClone);
+  expect(deleted.scenarios.map((s) => s.id)).not.toContain(nuovoId);
+
+  // withExclusion: deduplica la lista sporca e non sfora mai 20.
+  const dirty: Project = {
+    ...base,
+    installations: base.installations.map((i) =>
+      i.id === "inst-legacy"
+        ? { ...i, scenarioExclusions: ["scen-a", "scen-a", "scen-b"] }
+        : i.id === "inst-rad-a"
+          ? {
+              ...i,
+              scenarioExclusions: Array.from({ length: 20 }, (_, n) => `x-${n}`),
+            }
+          : i,
+    ),
+  };
+  const deduped = createScenario(dirty, "Altro");
+  const altroId = deduped.scenarios.at(-1)!.id;
+  expect(
+    deduped.installations.find((i) => i.id === "inst-legacy")
+      ?.scenarioExclusions,
+  ).toEqual(["scen-a", "scen-b", altroId]);
+  expect(
+    deduped.installations.find((i) => i.id === "inst-rad-a")
+      ?.scenarioExclusions,
+  ).toHaveLength(20);
+  expect(
+    deduped.installations
+      .find((i) => i.id === "inst-rad-a")
+      ?.scenarioExclusions,
+  ).not.toContain(altroId);
+
+  // Impianto creato DOPO lo scenario, con scenario attivo = nuovo.
+  const active = { ...created, activeScenarioId: nuovoId };
+  const withNew = createInstallation(active, "radiator", created.rooms[0].id);
+  const newInst = withNew.installations.at(-1)!;
+  expect(newInst.scenarioId).toBe(nuovoId);
+  expect(newInst).not.toHaveProperty("scenarioExclusions");
+  expect(
+    scenarioProject(withNew, nuovoId).installations.map((i) => i.id),
+  ).toContain(newInst.id);
+  expect(
+    scenarioProject(withNew, "scen-a").installations.map((i) => i.id),
+  ).not.toContain(newInst.id);
+  expect(
+    scenarioProject(withNew, "scen-b").installations.map((i) => i.id),
+  ).not.toContain(newInst.id);
+});
+
+it("il progetto da createScenario supera projectSchema; schema rifiuta duplicati e auto-esclusioni", () => {
+  let project = createProject("Parse scenari");
+  project = addRectangle(project, project.floors[0].id, {
+    width: 4,
+    length: 3,
+    height: 2.7,
+    name: "Sala",
+  });
+  const roomId = project.rooms[0].id;
+  project = {
+    ...project,
+    scenarios: [{ id: "scen-a", label: "Scenario A" }],
+    installations: [
+      { id: "inst-1", name: "Impianto 1", type: "radiator", roomIds: [roomId] },
+    ],
+    equipmentDrafts: [
+      {
+        id: "draft-1",
+        roomId,
+        floorId: project.floors[0].id,
+        position: { x: 1, y: 1 },
+        type: "radiator",
+      },
+    ],
+  };
+  const created = createScenario(project, "Nuovo");
+  const nuovoId = created.scenarios.at(-1)!.id;
+  expect(() => projectSchema.parse(created)).not.toThrow();
+
+  const withExclusions = (
+    patch: (item: Project["installations"][number]) => Project["installations"][number],
+  ): Project => ({
+    ...created,
+    installations: created.installations.map(patch),
+  });
+  expect(() =>
+    projectSchema.parse(
+      withExclusions((i) => ({ ...i, scenarioExclusions: [nuovoId, nuovoId] })),
+    ),
+  ).toThrow();
+  expect(() =>
+    projectSchema.parse(
+      withExclusions((i) => ({
+        ...i,
+        scenarioId: "scen-a",
+        scenarioExclusions: ["scen-a"],
+      })),
+    ),
+  ).toThrow();
+
+  const draftPatch = (draft: NonNullable<Project["equipmentDrafts"]>[number]): Project => ({
+    ...created,
+    equipmentDrafts: created.equipmentDrafts?.map(() => draft),
+  });
+  const baseDraft = created.equipmentDrafts![0];
+  expect(() =>
+    projectSchema.parse(
+      draftPatch({ ...baseDraft, scenarioExclusions: [nuovoId, nuovoId] }),
+    ),
+  ).toThrow();
+  expect(() =>
+    projectSchema.parse(
+      draftPatch({
+        ...baseDraft,
+        scenarioId: "scen-a",
+        scenarioExclusions: ["scen-a"],
+      }),
+    ),
+  ).toThrow();
 });

@@ -36,7 +36,7 @@ export function placeEquipmentDraft(
     ...project,
     equipmentDrafts: draftId
       ? project.equipmentDrafts?.map((item) =>
-          item.id === draftId ? draft : item,
+          item.id === draftId ? { ...item, ...draft } : item,
         )
       : [...(project.equipmentDrafts ?? []), draft],
   };

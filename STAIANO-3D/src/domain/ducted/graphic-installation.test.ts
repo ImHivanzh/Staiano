@@ -939,3 +939,61 @@ it("keeps a placed machine assigned to the room it is moved into", () => {
   });
   expect(() => projectSchema.parse(moved)).not.toThrow();
 });
+
+it("placeDuctedDraft eredita scenarioId/exclusions dall'impianto e lo spostamento li conserva", () => {
+  let project = ensureInstallations(guidedProjectFixture());
+  project = addRectangle(project, project.floors[0].id, {
+    width: 20,
+    length: 18,
+    height: 4,
+    name: "Sala enorme",
+    origin: { x: 20, y: 0 },
+  });
+  const installationId = project.installations.find(
+    (item) => item.type === "ducted",
+  )!.id;
+  const patchInstallation = (
+    patch: (item: Project["installations"][number]) => Project["installations"][number],
+  ): Project => ({
+    ...project,
+    hvacSystems: [],
+    installations: project.installations.map((item) =>
+      item.id === installationId ? patch(item) : item,
+    ),
+  });
+  const excluded = patchInstallation((item) => ({
+    ...item,
+    scenarioExclusions: ["scen-x"],
+  }));
+  const placed = placeDuctedDraft(
+    excluded,
+    installationId,
+    project.rooms[0].id,
+    { x: 4, y: 2 },
+    "machine",
+  );
+  const draft = placed.ductedDrafts!.at(-1)!;
+  expect(draft.scenarioExclusions).toEqual(["scen-x"]);
+  expect(draft.scenarioId).toBeUndefined();
+  expect(draft.scenarioExclusions).not.toBe(
+    excluded.installations.find((item) => item.id === installationId)
+      ?.scenarioExclusions,
+  );
+  const moved = moveDuctedDraft(placed, draft.id, project.rooms[1].centroid);
+  expect(moved.ductedDrafts!.at(-1)?.scenarioExclusions).toEqual(["scen-x"]);
+
+  const assigned = patchInstallation((item) => ({
+    ...item,
+    scenarioId: "scen-y",
+  }));
+  const placedAssigned = placeDuctedDraft(
+    assigned,
+    installationId,
+    project.rooms[0].id,
+    { x: 4, y: 2 },
+    "machine",
+  );
+  expect(placedAssigned.ductedDrafts!.at(-1)).toMatchObject({
+    scenarioId: "scen-y",
+  });
+});

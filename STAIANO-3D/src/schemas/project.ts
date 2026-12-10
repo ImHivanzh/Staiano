@@ -525,6 +525,7 @@ export const projectSchema = z
         z.object({
           id,
           scenarioId: id.optional(),
+          scenarioExclusions: z.array(id).max(20).optional(),
           name: z.string().trim().min(1).max(100),
           type: z.enum(["radiator", "ducted", "split", "vrv", "fanCoil"]),
           radiatorDeltaTK: finite.min(1).max(100).optional(),
@@ -599,6 +600,7 @@ export const projectSchema = z
         z.object({
           id,
           scenarioId: id.optional(),
+          scenarioExclusions: z.array(id).max(20).optional(),
           roomId: id,
           floorId: id,
           position: pointSchema,
@@ -612,6 +614,7 @@ export const projectSchema = z
         z.object({
           id,
           scenarioId: id.optional(),
+          scenarioExclusions: z.array(id).max(20).optional(),
           floorId: id,
           position: pointSchema,
           terminalIds: z.array(id).max(2000).optional(),
@@ -624,6 +627,7 @@ export const projectSchema = z
         z.object({
           id,
           scenarioId: id.optional(),
+          scenarioExclusions: z.array(id).max(20).optional(),
           installationId: id,
           roomId: id,
           floorId: id,
@@ -923,6 +927,29 @@ export const projectSchema = z
           code: "custom",
           message: "Impianto associato a uno scenario inesistente",
         });
+    for (const installation of p.installations) {
+      const exclusions = installation.scenarioExclusions ?? [];
+      for (const excludedId of exclusions)
+        if (!scenarioIds.has(excludedId))
+          ctx.addIssue({
+            code: "custom",
+            message: "Impianto escluso da uno scenario inesistente",
+          });
+      if (new Set(exclusions).size !== exclusions.length)
+        ctx.addIssue({
+          code: "custom",
+          message: "Impianto con scenari esclusi duplicati",
+        });
+      if (
+        installation.scenarioId !== undefined &&
+        exclusions.includes(installation.scenarioId)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Impianto escluso dallo stesso scenario a cui è assegnato",
+        });
+    }
     for (const system of p.hydronicSystems ?? [])
       if (
         system.installationId !== undefined &&
@@ -942,6 +969,34 @@ export const projectSchema = z
           code: "custom",
           message: "Elemento da configurare associato a uno scenario inesistente",
         });
+    for (const draft of [
+      ...(p.equipmentDrafts ?? []),
+      ...(p.heatPumpDrafts ?? []),
+      ...(p.ductedDrafts ?? []),
+    ]) {
+      const exclusions = draft.scenarioExclusions ?? [];
+      for (const excludedId of exclusions)
+        if (!scenarioIds.has(excludedId))
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Elemento da configurare escluso da uno scenario inesistente",
+          });
+      if (new Set(exclusions).size !== exclusions.length)
+        ctx.addIssue({
+          code: "custom",
+          message: "Elemento da configurare con scenari esclusi duplicati",
+        });
+      if (
+        draft.scenarioId !== undefined &&
+        exclusions.includes(draft.scenarioId)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Elemento da configurare escluso dallo stesso scenario a cui è assegnato",
+        });
+    }
     for (const draft of p.ductedDrafts ?? []) {
       const installation = installations.get(draft.installationId);
       if (

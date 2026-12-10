@@ -43,3 +43,35 @@ it.each(["radiator", "fanCoil", "split"] as const)(
     expect(clearProjectSystems(moved).equipmentDrafts).toEqual([]);
   },
 );
+
+it("lo spostamento conserva scenarioId e scenarioExclusions del draft", () => {
+  const empty = createProject();
+  const p = addRectangle(empty, empty.floors[0].id, {
+    width: 8,
+    length: 6,
+    height: 2.7,
+    name: "Stanza",
+  });
+  const pending = placeEquipmentDraft(p, p.rooms[0].id, { x: 3, y: 3 }, "radiator");
+  const draft = pending.equipmentDrafts![0];
+  const withScenario = {
+    ...pending,
+    equipmentDrafts: [
+      { ...draft, scenarioId: "scen-a", scenarioExclusions: ["scen-b"] },
+    ],
+  };
+  const moved = placeEquipmentDraft(
+    withScenario,
+    p.rooms[0].id,
+    { x: 4, y: 3 },
+    "fanCoil",
+    draft.id,
+  );
+  expect(moved.equipmentDrafts![0]).toMatchObject({
+    id: draft.id,
+    position: { x: 4, y: 3 },
+    type: "fanCoil",
+    scenarioId: "scen-a",
+    scenarioExclusions: ["scen-b"],
+  });
+});

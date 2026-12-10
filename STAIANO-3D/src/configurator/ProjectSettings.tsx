@@ -662,7 +662,10 @@ export function ProjectSettings({
               Alternative A/B nello stesso progetto: attivo in sola lettura
               (planimetria, controlli e dossier mostrano solo i suoi
               impianti), i commit lavorano sempre sul progetto completo. Gli
-              impianti senza scenario restano visibili in ogni scenario.
+              impianti senza scenario restano visibili in ogni scenario. Gli
+              impianti già presenti alla creazione di uno scenario partono
+              esclusi dal nuovo scenario: si includono assegnandoglielo dal
+              selettore «Impianto → scenario» qui sotto.
             </p>
             <p className="nota">
               Lo scenario finale è quello preimpostato nel dossier.

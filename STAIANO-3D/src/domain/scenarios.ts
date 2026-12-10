@@ -8,6 +8,15 @@ import type { Project } from "@/schemas/project";
  * lavorano sempre sul progetto completo, così gli apparecchi dell'altro
  * scenario non si perdono mai. Gli impianti senza `scenarioId` sono legacy
  * e restano visibili in ogni scenario.
+ *
+ * POOL LEGACY ORFANI (decisione esplicita, non un buco del filtro): gli
+ * elementi senza un aggancio risolvibile restano visibili in OGNI scenario,
+ * anche in uno scenario appena creato — che quindi non è vuoto rispetto a
+ * loro. Casi: hvacSystem senza installationId risolvibile, radiator/
+ * fanCoil senza installationId, airTerminal libero (senza installationId,
+ * systemId né pendingSystemId), hydronicSystem senza agganci risolvibili,
+ * plenum senza systemId. Non vengono materializzati in impianti fittizi:
+ * restano pool legacy finché un'operazione esplicita li aggancia.
  */
 export function scenarioProject(
   project: Project,
@@ -18,7 +27,10 @@ export function scenarioProject(
   const active = scenarioId;
 
   const installations = project.installations.filter(
-    (item) => item.scenarioId === undefined || item.scenarioId === active,
+    (item) =>
+      item.scenarioId === active ||
+      (item.scenarioId === undefined &&
+        !item.scenarioExclusions?.includes(active)),
   );
   const keptInstallationIds = new Set(installations.map((i) => i.id));
   const allInstallationIds = new Set(project.installations.map((i) => i.id));
@@ -88,8 +100,13 @@ export function scenarioProject(
   );
   const ducts = project.ducts?.filter((d) => keptSystemIds.has(d.systemId));
 
-  const draftVisible = (draftScenarioId: string | undefined) =>
-    draftScenarioId === undefined || draftScenarioId === active;
+  const draftVisible = (draft: {
+    scenarioId?: string;
+    scenarioExclusions?: string[];
+  }) =>
+    draft.scenarioId === active ||
+    (draft.scenarioId === undefined &&
+      !draft.scenarioExclusions?.includes(active));
 
   return {
     ...project,
@@ -101,15 +118,10 @@ export function scenarioProject(
     hydronicSystems,
     plenums,
     ducts,
-    equipmentDrafts: project.equipmentDrafts?.filter((d) =>
-      draftVisible(d.scenarioId),
-    ),
-    heatPumpDrafts: project.heatPumpDrafts?.filter((d) =>
-      draftVisible(d.scenarioId),
-    ),
+    equipmentDrafts: project.equipmentDrafts?.filter((d) => draftVisible(d)),
+    heatPumpDrafts: project.heatPumpDrafts?.filter((d) => draftVisible(d)),
     ductedDrafts: project.ductedDrafts?.filter(
-      (d) =>
-        draftVisible(d.scenarioId) || keptInstallationIds.has(d.installationId),
+      (d) => draftVisible(d) || keptInstallationIds.has(d.installationId),
     ),
     rooms: project.rooms.map((room) => ({
       ...room,
@@ -130,12 +142,26 @@ export function createScenario(project: Project, label: string): Project {
   if (!trimmed) throw new Error("Il nome dello scenario è obbligatorio.");
   if (project.scenarios.length >= 20)
     throw new Error("Al massimo 20 scenari per progetto.");
+  const id = crypto.randomUUID();
+  const withExclusion = <T extends { scenarioExclusions?: string[] }>(
+    item: T,
+  ): T => {
+    const deduped = [...new Set(item.scenarioExclusions ?? [])];
+    // Deduplica sempre; aggiungi il nuovo scenario solo se <20 (max schema),
+    // così dati legacy sporchi non sforano mai il limite.
+    if (deduped.includes(id) || deduped.length >= 20)
+      return deduped.length === item.scenarioExclusions?.length
+        ? item
+        : { ...item, scenarioExclusions: deduped };
+    return { ...item, scenarioExclusions: [...deduped, id] };
+  };
   return {
     ...project,
-    scenarios: [
-      ...project.scenarios,
-      { id: crypto.randomUUID(), label: trimmed },
-    ],
+    scenarios: [...project.scenarios, { id, label: trimmed }],
+    installations: project.installations.map(withExclusion),
+    equipmentDrafts: project.equipmentDrafts?.map(withExclusion),
+    heatPumpDrafts: project.heatPumpDrafts?.map(withExclusion),
+    ductedDrafts: project.ductedDrafts?.map(withExclusion),
   };
 }
 
@@ -190,10 +216,26 @@ export function resolveDossierScenarioId(
 }
 
 export function deleteScenario(project: Project, scenarioId: string): Project {
-  const withoutScenario = <T extends { scenarioId?: string }>(item: T): T => {
-    if (item.scenarioId !== scenarioId) return item;
-    const { scenarioId: _removed, ...rest } = item;
-    return rest as T;
+  const withoutScenario = <
+    T extends { scenarioId?: string; scenarioExclusions?: string[] },
+  >(
+    item: T,
+  ): T => {
+    if (
+      item.scenarioId !== scenarioId &&
+      !item.scenarioExclusions?.includes(scenarioId)
+    )
+      return item;
+    const next = { ...item };
+    if (next.scenarioId === scenarioId) delete next.scenarioId;
+    if (next.scenarioExclusions) {
+      const filtered = next.scenarioExclusions.filter(
+        (id) => id !== scenarioId,
+      );
+      if (filtered.length) next.scenarioExclusions = filtered;
+      else delete next.scenarioExclusions;
+    }
+    return next;
   };
   return {
     ...project,
@@ -224,10 +266,22 @@ export function assignInstallationScenario(
     installations: project.installations.map((item) => {
       if (item.id !== installationId) return item;
       if (scenarioId === null) {
-        const { scenarioId: _removed, ...rest } = item;
+        const {
+          scenarioId: _removed,
+          scenarioExclusions: _excluded,
+          ...rest
+        } = item;
         return rest;
       }
-      return { ...item, scenarioId };
+      const next = { ...item, scenarioId };
+      if (next.scenarioExclusions) {
+        const filtered = next.scenarioExclusions.filter(
+          (id) => id !== scenarioId,
+        );
+        if (filtered.length) next.scenarioExclusions = filtered;
+        else delete next.scenarioExclusions;
+      }
+      return next;
     }),
   };
 }

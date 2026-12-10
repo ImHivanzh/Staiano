@@ -73,6 +73,12 @@ export function placeDuctedDraft(
         position: point,
         kind,
         use,
+        ...(installation.scenarioId
+          ? { scenarioId: installation.scenarioId }
+          : {}),
+        ...(installation.scenarioExclusions
+          ? { scenarioExclusions: [...installation.scenarioExclusions] }
+          : {}),
       },
     ],
   };
