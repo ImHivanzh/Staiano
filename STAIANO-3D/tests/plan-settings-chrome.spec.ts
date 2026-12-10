@@ -44,7 +44,7 @@ test("banco da disegno e impostazioni progetto", async ({ page }) => {
   });
   await page.setViewportSize({ width: 1920, height: 900 });
 
-  // Impostazioni: foglio largo metà pagina, comando indietro in testa.
+  // Impostazioni: foglio a larghezza piena, comando indietro in testa.
   await openDisclosure(page, "File");
   await page
     .getByRole("button", { name: "Impostazioni progetto e piani" })
@@ -59,7 +59,8 @@ test("banco da disegno e impostazioni progetto", async ({ page }) => {
   const sheet = page.locator(".foglio-impostazioni");
   const sheetBox = await sheet.boundingBox();
   const pageWidth = await page.evaluate(() => window.innerWidth);
-  expect(sheetBox!.width).toBeLessThanOrEqual(pageWidth / 2 + 40);
+  expect(sheetBox!.width).toBeGreaterThan(pageWidth * 0.75);
+  expect(sheetBox!.x + sheetBox!.width).toBeGreaterThan(pageWidth - 80);
   await expect(
     page.getByRole("button", { name: "Torna al progetto" }),
   ).toBeVisible();

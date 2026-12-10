@@ -1856,17 +1856,12 @@ input[type="checkbox"] {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-/* Impostazioni progetto: un foglio solo, largo metà pagina, con le sezioni
-   separate da filetti. Prima erano tre schede larghe quanto lo schermo, con
-   riquadri dentro i riquadri. La restrizione va sui figli, non sulla radice:
-   la radice è il contenitore di scroll e la sua scrollbar finirebbe a metà
-   schermo invece che sul bordo destro della finestra. */
-.impostazioni-progetto > h2,
-.impostazioni-progetto > .nota,
-.impostazioni-progetto > .indietro-pagina,
-.impostazioni-progetto > .foglio-impostazioni {
-  max-width: max(680px, 50vw);
-}
+/* Impostazioni progetto: un foglio solo a larghezza piena (bordi allineati
+   alle altre pagine), con le sezioni separate da filetti. Prima erano tre
+   schede larghe quanto lo schermo, con riquadri dentro i riquadri; poi un
+   foglio a metà pagina ancorato a sinistra, senza senso a schermo intero.
+   Nessuna restrizione di larghezza: la radice è il contenitore di scroll e
+   un max-width su di essa farebbe finire la scrollbar a metà schermo. */
 .indietro-pagina {
   margin-bottom: 8px;
 }

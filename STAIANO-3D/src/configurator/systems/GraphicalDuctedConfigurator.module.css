@@ -417,20 +417,26 @@
   .mainPlan > .toolbar {
     grid-column: 1;
     grid-row: 1 / -1;
-    overflow-y: auto;
     flex-direction: column;
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 5px;
-    padding: 8px;
+    gap: 4px;
+    padding: 4px 8px;
     border-bottom: 0;
     border-right: 1px solid var(--bordo);
     background: var(--carta-2);
   }
+  .mainPlan > .toolbar > *,
+  .mainPlan .terminalUse > * {
+    flex-shrink: 1;
+    min-height: 0;
+  }
   .mainPlan .toolSeparator {
-    width: 28px;
-    height: 1px;
-    margin: 4px 0;
+    width: 36px;
+    height: 2px;
+    margin: 2px 0;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--testo-tenue) 40%, var(--carta-2));
   }
   .mainPlan .terminalUse {
     flex-direction: column;

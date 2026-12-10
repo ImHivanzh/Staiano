@@ -16,7 +16,7 @@ export type HeaderAmountState =
   | { kind: "noneEligible"; euro: null };
 
 /**
- * Mappa lo stato della card Controlli nel chip di testata. Con scenari
+ * Mappa lo stato della pagina Conto Termico nel chip di testata. Con scenari
  * presenti ma nessuno attivo niente stima sul progetto intero (F4):
  * placeholder anche se `estimate` venisse passato per errore.
  */
@@ -37,12 +37,12 @@ export function HeaderScenarioAmount({
   project,
   readOnly,
   onSelectScenario,
-  onOpenChecks,
+  onOpenContoTermico,
 }: {
   project: Project;
   readOnly?: boolean;
   onSelectScenario(id: string | null): void;
-  onOpenChecks(): void;
+  onOpenContoTermico(): void;
 }) {
   const estimate = useMemo<ContoTermicoEstimate | null>(() => {
     const cardState = contoTermicoCardState(project);
@@ -54,20 +54,20 @@ export function HeaderScenarioAmount({
   const state = headerAmountState(project, estimate);
   const amountLabel =
     state.kind === "amount"
-      ? `Conto Termico stimato ${formatNumber(state.euro, 0)} €: apri i Controlli`
-      : "Conto Termico stimato: apri i Controlli";
+      ? `Conto Termico stimato ${formatNumber(state.euro, 0)} €: apri la pagina Conto Termico`
+      : "Conto Termico stimato: apri la pagina Conto Termico";
   const buttonText =
     state.kind === "amount"
       ? `${formatNumber(state.euro, 0)} €`
       : "Conto Termico —";
   const buttonTitle =
     state.kind === "amount" && estimate
-      ? `Conto Termico 3.0 stimato: totale ${formatNumber(state.euro)} € su ${estimate.years} anni (vedi Controlli)`
+      ? `Conto Termico 3.0 stimato: totale ${formatNumber(state.euro)} € su ${estimate.years} anni (vedi pagina Conto Termico)`
       : state.kind === "placeholder"
         ? "Attiva uno scenario per vedere la stima Conto Termico"
         : state.kind === "noGenerators"
           ? "Nessun generatore incentivabile presente nel progetto"
-          : "Nessun generatore ammesso al Conto Termico (vedi Controlli)";
+          : "Nessun generatore ammesso al Conto Termico (vedi pagina Conto Termico)";
 
   return (
     <div className="scenario-testata">
@@ -97,7 +97,7 @@ export function HeaderScenarioAmount({
         className="bottone piccolo tenue"
         aria-label={amountLabel}
         title={buttonTitle}
-        onClick={onOpenChecks}
+        onClick={onOpenContoTermico}
       >
         {buttonText}
       </button>

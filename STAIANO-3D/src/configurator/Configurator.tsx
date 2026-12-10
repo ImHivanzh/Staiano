@@ -56,6 +56,7 @@ import {
   PencilRuler,
   Receipt,
   ClockCounterClockwise,
+  Coins,
   Wind,
   Snowflake,
   Users,
@@ -158,6 +159,9 @@ const LicensePanel = dynamic(() =>
 );
 const ProjectSettings = dynamic(() =>
   import("./ProjectSettings").then((module) => module.ProjectSettings),
+);
+const ContoTermicoPage = dynamic(() =>
+  import("./ContoTermicoPage").then((module) => module.ContoTermicoPage),
 );
 const PdfPreview = dynamic(() =>
   import("./PdfPreview").then((module) => module.PdfPreview),
@@ -277,6 +281,7 @@ export function Configurator() {
       | "editor"
       | "projects"
       | "checks"
+      | "conto-termico"
       | "catalogs"
       | "users"
       | "license"
@@ -1596,6 +1601,16 @@ export function Configurator() {
             )}
           </button>
           <button
+            className={`voce-nav ${page === "conto-termico" ? "attiva" : ""}`}
+            aria-current={page === "conto-termico" ? "page" : undefined}
+            aria-label="Conto Termico"
+            title="Conto Termico"
+            onClick={() => setPage("conto-termico")}
+            disabled={!p}
+          >
+            <Coins weight="bold" /> Conto Termico
+          </button>
+          <button
             className={`voce-nav ${page === "catalogs" ? "attiva" : ""}`}
             aria-current={page === "catalogs" ? "page" : undefined}
             aria-label="Cataloghi tecnici"
@@ -1793,7 +1808,9 @@ export function Configurator() {
                   ? "Cataloghi tecnici"
                   : page === "checks"
                     ? "Controlli"
-                    : page === "users"
+                    : page === "conto-termico"
+                      ? "Conto Termico"
+                      : page === "users"
                       ? "Gestione utenti"
                       : page === "license"
                         ? "Licenza"
@@ -1835,7 +1852,7 @@ export function Configurator() {
                     activeScenarioId: id,
                   }))
                 }
-                onOpenChecks={() => setPage("checks")}
+                onOpenContoTermico={() => setPage("conto-termico")}
               />
             )}
             {p && page === "editor" && (
@@ -2365,6 +2382,11 @@ export function Configurator() {
             project={p}
             takenCodes={projects.map((project) => project.code)}
             onBack={() => setPage("editor")}
+          />
+        ) : page === "conto-termico" && p ? (
+          <ContoTermicoPage
+            project={p}
+            onOpenSettings={() => setPage("settings")}
           />
         ) : page === "users" && identity?.role === "admin" ? (
           <AdminUsers username={identity.username} />

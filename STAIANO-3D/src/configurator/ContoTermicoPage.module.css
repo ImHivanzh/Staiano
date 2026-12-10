@@ -1,0 +1,200 @@
+/* Pagina Conto Termico: pannelli piatti con bordi, importi tabulari.
+   Bottoni, tabella, note ed etichette vengono da sistema.css (riuso, non duplicazione). */
+.root {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.contesto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.contestoNome {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--testo);
+}
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.avvisi {
+  display: grid;
+  gap: 8px;
+}
+.alertConto {
+  padding: 10px 13px;
+  border: 1px solid var(--ambra);
+  border-radius: var(--r);
+  background: var(--ambra-tenue);
+  color: var(--testo);
+  font-size: 13px;
+}
+.importo,
+.pannelloVuoto,
+.sezione,
+.cta {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-g);
+  min-width: 0;
+}
+.importo {
+  padding: 20px 22px;
+}
+.importoEtichetta {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--testo-tenue);
+}
+.importoValore {
+  margin: 6px 0 0;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--tinta-scura);
+  font-variant-numeric: tabular-nums;
+}
+.importoDettaglio {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--testo-tenue);
+  font-variant-numeric: tabular-nums;
+}
+.pannelloVuoto {
+  padding: 22px;
+}
+.iconaVuoto {
+  display: inline-flex;
+  color: var(--tinta);
+}
+.iconaVuoto svg {
+  width: 28px;
+  height: 28px;
+}
+.pannelloVuoto h2 {
+  margin: 10px 0 6px;
+  font-size: 17px;
+}
+.pannelloVuoto p {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 13.5px;
+  color: var(--testo-tenue);
+}
+.pannelloVuoto .vuotoAzione {
+  margin-top: 12px;
+}
+.pannelloVuoto .bottone {
+  margin-top: 14px;
+}
+.sezione {
+  padding: 18px 20px 20px;
+}
+.titoloSezione {
+  margin-bottom: 12px;
+}
+.tabellaWrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+.tabellaWrap table {
+  min-width: 560px;
+}
+.scopNota {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-variant-numeric: normal;
+  color: var(--testo-tenue);
+}
+.formula {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.tuile {
+  background: var(--carta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  min-width: 0;
+}
+.tuileLabel {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.tuileValore {
+  display: block;
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--testo);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13.5px;
+}
+.checklist li svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--tinta);
+}
+.cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+}
+.cta p {
+  margin: 0;
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .formula {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .formula {
+    grid-template-columns: 1fr;
+  }
+  .importoValore {
+    font-size: 26px;
+  }
+  .importo,
+  .pannelloVuoto,
+  .sezione,
+  .cta {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
