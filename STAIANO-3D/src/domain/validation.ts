@@ -60,6 +60,7 @@ import {
   machinePlenum,
   machinePlenums,
   missingMachinePlenums,
+  plenumMachineUnit,
 } from "./ducted/placement";
 import {
   beamRecessedIds,
@@ -232,11 +233,12 @@ function ductMissingRouteReason(
       // sistema multi-unità: il provvisorio non indovina la macchina) gli
       // stacchi complete di `calculatePlenum`, indipendenti dal resolver,
       // contano comunque verso la bocchetta: niente falso "nessuno stacco".
+      // Copre anche un `attachmentId` stale non risolvibile (oggi irraggiungibile via `machinePlenum`).
       const starts = geometry
         ? geometry.ports.filter((port) =>
             port.branch.terminalIds.includes(terminal.id),
           ).length
-        : source.attachmentId
+        : source.attachmentId && plenumMachineUnit(p, source)
           ? attachedPlenumPorts(p, source).length
           : source.systemId
             ? (calculatePlenum(p, source.systemId, source.use)

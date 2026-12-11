@@ -288,7 +288,9 @@ describe("ductConnection causes", () => {
       plenumId: terminalPlenumBody.id,
       branchId: `${terminalPlenumBody.id}:1`,
     }));
-    expect(connectionCheck(p)?.message).toMatch(/stacchi sbilanciati/);
+    expect(connectionCheck(p)?.message).toMatch(
+      /nessuno stacco del plenum macchina parte verso/,
+    );
   });
 
   it("macchina multi-unità senza attachmentId: gli stacchi complete escludono il falso 'nessuno stacco'", () => {
@@ -305,7 +307,12 @@ describe("ductConnection causes", () => {
       (plenum) => !plenum.attachmentId && !plenum.directTerminalId,
     )!;
     machinePlenumBody.portCount = 2;
-    expect(connectionCheck(p)?.message ?? "").not.toMatch(
+    // starts>=1 dal complete e branch<starts: cade sul messaggio flessibili,
+    // non sul falso "nessuno stacco" e non sparisce del tutto.
+    const check = connectionCheck(p);
+    expect(check).toBeDefined();
+    expect(check!.message).toMatch(/nessun percorso flessibile possibile/);
+    expect(check!.message).not.toMatch(
       /nessuno stacco del plenum macchina parte verso/,
     );
   });
