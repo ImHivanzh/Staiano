@@ -53,6 +53,11 @@ import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { TRAPEZOIDAL_PLENUM_MM } from "../air-terminals/trapezoidal-plenum";
 import { decodeProject } from "@/services/project/format";
+import { airTerminalFaceWidthMm } from "../air-terminals/geometry";
+import {
+  attachedPlenumInlet,
+  plenumOpeningFaceMm,
+} from "@/configurator/viewer3d/plenum-shell";
 
 /** Sfalsamento del trapezio fra parte alta e collo, in metri. */
 const mouthShiftM = (
@@ -724,6 +729,57 @@ it("attaches every plenum with the grille footprint, trapezoidal or not", () => 
     expect(plenum.widthMm).toBe(grille.widthMm);
     const across = mounting === "ceiling" ? plenum.depthMm : plenum.heightMm;
     expect(across).toBe(family === "EDSC-C" ? grille.heightMm : 149);
+  }
+});
+
+it("il foro del plenum attaccato non supera la faccia della bocchetta", () => {
+  for (const [family, length, mounting] of [
+    ["EDSC-C", 500, "ceiling"],
+    ["EDLS", 2000, "ceiling"],
+    ["EDLH", 1000, "wall"],
+  ] as const) {
+    let p = guidedProjectFixture();
+    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
+      x: 3,
+      y: 3,
+    });
+    p = addGuidedTerminal(p, length, family, mounting);
+    const grille = p.airTerminals[0];
+    const [plenum] = addTerminalPlenum(p, grille.id).plenums;
+    const variant = airTerminalCatalog.families
+      .find((f) => f.familyCode === family)
+      ?.variants.find((v) => v.id === grille.productId);
+    const nominal =
+      variant?.nominalDiameterMm ??
+      grille.commercialOptions?.mountingDuctDiameterMm;
+    const side = mounting === "ceiling" ? "bottom" : "front";
+    const faceMm = plenumOpeningFaceMm({
+      side,
+      faceWidthMm: airTerminalFaceWidthMm(grille),
+      faceHeightMm: grille.heightMm,
+      wallVertical: grille.wallVertical,
+    });
+    const inlet = attachedPlenumInlet({
+      side,
+      plenumWidthMm: plenum.widthMm,
+      plenumCrossMm: mounting === "ceiling" ? plenum.depthMm : plenum.heightMm,
+      faceWidthMm: faceMm.widthMm,
+      faceHeightMm: faceMm.heightMm,
+      circular:
+        grille.shape === "circle" || grille.family.startsWith("EDSC-"),
+      nominalDiameterMm: nominal,
+    });
+    expect(inlet, family).not.toBeNull();
+    if (inlet && "radius" in inlet) {
+      expect(inlet.radius * 2000).toBeLessThanOrEqual(
+        Math.min(faceMm.widthMm, faceMm.heightMm) - 12 + 1e-9,
+      );
+    } else if (inlet) {
+      expect(inlet.width * 1000).toBeLessThanOrEqual(faceMm.widthMm - 12 + 1e-9);
+      expect(inlet.height * 1000).toBeLessThanOrEqual(
+        faceMm.heightMm - 12 + 1e-9,
+      );
+    }
   }
 });
 

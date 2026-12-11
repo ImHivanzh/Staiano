@@ -38,6 +38,62 @@ export function plenumFaceGeometry(width: number, height: number, holes: readonl
   return geometry;
 }
 
+/**
+ * Dimensioni della faccia sugli assi del foro. A parete in verticale la
+ * bocchetta ruota di 90° (`wallVertical`): gli assi si scambiano.
+ */
+export function plenumOpeningFaceMm(input: {
+  side: PlenumConnectionSide;
+  faceWidthMm: number;
+  faceHeightMm: number;
+  wallVertical?: boolean;
+}) {
+  return input.side === "front" && input.wallVertical
+    ? { widthMm: input.faceHeightMm, heightMm: input.faceWidthMm }
+    : { widthMm: input.faceWidthMm, heightMm: input.faceHeightMm };
+}
+
+/**
+ * Foro del plenum attaccato alla bocchetta, clampato sulla faccia: senza
+ * clamp il collo sporge oltre il perimetro quando il corpo è più profondo
+ * della faccia (EDLS 149 mm su faccia da 90 mm).
+ */
+export function attachedPlenumInlet(input: {
+  side: PlenumConnectionSide;
+  plenumWidthMm: number;
+  /** Profondità in pianta (`bottom`) o altezza (`front`) del corpo, mm. */
+  plenumCrossMm: number;
+  /** Dimensioni della faccia lungo gli assi del foro, mm. */
+  faceWidthMm: number;
+  faceHeightMm: number;
+  circular: boolean;
+  nominalDiameterMm?: number | null;
+}): PlenumOpening | null {
+  if (input.circular) {
+    if (!input.nominalDiameterMm) return null;
+    const radius = Math.min(
+      input.nominalDiameterMm / 2000,
+      (input.faceWidthMm - 12) / 2000,
+      (input.faceHeightMm - 12) / 2000,
+    );
+    return radius > 0 ? { side: input.side, radius } : null;
+  }
+  return {
+    side: input.side,
+    width: Math.max(
+      0.001,
+      Math.min(input.plenumWidthMm / 1000 - 0.024, input.faceWidthMm / 1000 - 0.012),
+    ),
+    height: Math.max(
+      0.001,
+      Math.min(
+        input.plenumCrossMm / 1000 - 0.024,
+        input.faceHeightMm / 1000 - 0.012,
+      ),
+    ),
+  };
+}
+
 /** Six inward-thickened sheets; the terminal opening is distinct from the duct ports. */
 export function attachedPlenumFaces(w: number, h: number, d: number, ports: readonly PlenumShellPort[], inlet: PlenumOpening | null) {
   return (["front", "rear", "top", "bottom", "left", "right"] as const).map((side) => {

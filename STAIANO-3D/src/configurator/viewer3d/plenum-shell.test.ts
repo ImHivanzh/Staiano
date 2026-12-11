@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
-import { attachedPlenumFaces, plenumFaceGeometry } from "./plenum-shell";
+import {
+  attachedPlenumFaces,
+  attachedPlenumInlet,
+  plenumFaceGeometry,
+  plenumOpeningFaceMm,
+} from "./plenum-shell";
 
 it("cuts each circular port while retaining the surrounding sheet", () => {
   const geometry = plenumFaceGeometry(0.8, 0.3, [
@@ -108,4 +113,144 @@ it("opens the EDSC bottom outlet independently of its lateral duct inlet", () =>
   }
   faces.forEach((face) => face.geometry.dispose());
   material.dispose();
+});
+
+it("clamps the EDLS ceiling inlet to the 90 mm face (was 125 mm)", () => {
+  const inlet = attachedPlenumInlet({
+    side: "bottom",
+    plenumWidthMm: 2050,
+    plenumCrossMm: 149,
+    faceWidthMm: 2050,
+    faceHeightMm: 90,
+    circular: false,
+  });
+  expect(inlet).toMatchObject({ side: "bottom" });
+  if (!inlet || !("width" in inlet)) throw new Error("rectangular inlet expected");
+  expect(inlet.width).toBeLessThanOrEqual(2.038);
+  expect(inlet.width).toBeCloseTo(2.026);
+  expect(inlet.height).toBeCloseTo(0.078);
+});
+
+it("clamps the wall inlet cross to the terminal face height", () => {
+  const inlet = attachedPlenumInlet({
+    side: "front",
+    plenumWidthMm: 1000,
+    plenumCrossMm: 300,
+    faceWidthMm: 1000,
+    faceHeightMm: 200,
+    circular: false,
+  });
+  if (!inlet || !("width" in inlet)) throw new Error("rectangular inlet expected");
+  expect(inlet.height).toBeCloseTo(0.188);
+});
+
+it("leaves the inlet unchanged when the plenum already fits the face", () => {
+  const inlet = attachedPlenumInlet({
+    side: "bottom",
+    plenumWidthMm: 500,
+    plenumCrossMm: 90,
+    faceWidthMm: 500,
+    faceHeightMm: 90,
+    circular: false,
+  });
+  if (!inlet || !("width" in inlet)) throw new Error("rectangular inlet expected");
+  expect(inlet.height).toBeCloseTo(0.066);
+  expect(inlet.width).toBeCloseTo(0.476);
+});
+
+it("clamps a circular inlet to the short face side and keeps a fitting one", () => {
+  const clamped = attachedPlenumInlet({
+    side: "bottom",
+    plenumWidthMm: 595,
+    plenumCrossMm: 595,
+    faceWidthMm: 595,
+    faceHeightMm: 200,
+    circular: true,
+    nominalDiameterMm: 315,
+  });
+  if (!clamped || !("radius" in clamped)) throw new Error("circular inlet expected");
+  expect(clamped.radius).toBeCloseTo(0.094);
+
+  const fitting = attachedPlenumInlet({
+    side: "bottom",
+    plenumWidthMm: 595,
+    plenumCrossMm: 595,
+    faceWidthMm: 595,
+    faceHeightMm: 595,
+    circular: true,
+    nominalDiameterMm: 160,
+  });
+  if (!fitting || !("radius" in fitting)) throw new Error("circular inlet expected");
+  expect(fitting.radius).toBeCloseTo(0.08);
+});
+
+it("keeps the face axes for a horizontal wall terminal", () => {
+  expect(
+    plenumOpeningFaceMm({
+      side: "front",
+      faceWidthMm: 2050,
+      faceHeightMm: 90,
+      wallVertical: false,
+    }),
+  ).toEqual({ widthMm: 2050, heightMm: 90 });
+  expect(
+    plenumOpeningFaceMm({ side: "front", faceWidthMm: 2050, faceHeightMm: 90 }),
+  ).toEqual({ widthMm: 2050, heightMm: 90 });
+});
+
+it("swaps the face axes for a vertical wall terminal", () => {
+  expect(
+    plenumOpeningFaceMm({
+      side: "front",
+      faceWidthMm: 2050,
+      faceHeightMm: 90,
+      wallVertical: true,
+    }),
+  ).toEqual({ widthMm: 90, heightMm: 2050 });
+});
+
+it("keeps the face axes on the ceiling even with wallVertical set", () => {
+  expect(
+    plenumOpeningFaceMm({
+      side: "bottom",
+      faceWidthMm: 2050,
+      faceHeightMm: 90,
+      wallVertical: true,
+    }),
+  ).toEqual({ widthMm: 2050, heightMm: 90 });
+});
+
+it("clamps a vertical wall EDLS inlet on the short side, height untouched", () => {
+  const faceMm = plenumOpeningFaceMm({
+    side: "front",
+    faceWidthMm: 2050,
+    faceHeightMm: 90,
+    wallVertical: true,
+  });
+  const inlet = attachedPlenumInlet({
+    side: "front",
+    plenumWidthMm: 2050,
+    plenumCrossMm: 240,
+    faceWidthMm: faceMm.widthMm,
+    faceHeightMm: faceMm.heightMm,
+    circular: false,
+  });
+  if (!inlet || !("width" in inlet)) throw new Error("rectangular inlet expected");
+  expect(inlet.width * 1000).toBeLessThanOrEqual(90 - 12);
+  expect(inlet.width).toBeCloseTo(0.078);
+  expect(inlet.height * 1000).toBeLessThanOrEqual(2050 - 12);
+  expect(inlet.height).toBeCloseTo(0.216);
+});
+
+it("returns no circular inlet without a nominal diameter", () => {
+  expect(
+    attachedPlenumInlet({
+      side: "front",
+      plenumWidthMm: 595,
+      plenumCrossMm: 595,
+      faceWidthMm: 595,
+      faceHeightMm: 595,
+      circular: true,
+    }),
+  ).toBeNull();
 });
