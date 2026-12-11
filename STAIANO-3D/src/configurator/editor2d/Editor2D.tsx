@@ -698,29 +698,12 @@ export function Editor2D({
       walls.reduce((sum, wall) => sum + wall.start.y + wall.end.y, 0) /
       (2 * Math.max(1, walls.length)),
   };
-  // Primo plenum macchina per sistema (ordine array): solo lui porta il
-  // testo portate — gli altri (ripresa/mandata) non duplicano lo stesso blocco.
-  const firstMachinePlenumIds = useMemo(() => {
-    const seenSystems = new Set<string>();
-    const first = new Set<string>();
-    for (const p of viewProject?.plenums ?? []) {
-      if (p.floorId !== activeFloorId || !p.attachmentId) continue;
-      const system = project?.hvacSystems.find(
-        (s) =>
-          s.type === "ducted" &&
-          s.indoorUnits.some((u) => u.id === p.attachmentId),
-      );
-      if (!system || seenSystems.has(system.id)) continue;
-      seenSystems.add(system.id);
-      first.add(p.id);
-    }
-    return first;
-  }, [viewProject?.plenums, project?.hvacSystems, activeFloorId]);
+  // Le portate sono della macchina: il testo vive solo sui corpi macchina
+  // (ducted built-in e fan-coil), mai sui plenum. Stagger solo per loro.
   // Stagger anti-overlap dei blocchi portate: da sinistra a destra, chi
   // si sovrappone in x al precedente sale di (altezza blocco + 2px) a cascata.
   const airflowLifts = useMemo(() => {
     const systems = viewProject?.hvacSystems ?? project?.hvacSystems ?? [];
-    const plenums = viewProject?.plenums ?? [];
     const localU = Math.max(view.w / size.width, view.h / size.height);
     const candidate = Math.min(localU * 10, 0.12);
     type Block = {
@@ -790,52 +773,16 @@ export function Editor2D({
         mode: placement.mode,
       });
     };
-    const machinePlenums = plenums.filter(
-      (p) =>
-        p.floorId === activeFloorId &&
-        !!p.attachmentId &&
-        systems.some(
-          (s) =>
-            s.type === "ducted" &&
-            s.indoorUnits.some((u) => u.id === p.attachmentId),
-        ),
-    );
-    machinePlenums
-      .filter((p) => firstMachinePlenumIds.has(p.id))
-      .forEach((p) => {
-        const system = systems.find(
-          (s) =>
-            s.type === "ducted" &&
-            s.indoorUnits.some((u) => u.id === p.attachmentId),
-        );
-        if (system)
-          add(p.id, p.position, p.rotation, p.widthMm, p.depthMm, system.id);
-      });
-    const hasMachinePlenum = (ids: string[]) =>
-      machinePlenums.some(
-        (p) =>
-          typeof p.attachmentId === "string" && ids.includes(p.attachmentId),
-      );
     for (const system of systems.filter(
       (s) => !s.fanCoilId && s.type === "ducted",
     ))
       for (const unit of system.indoorUnits)
-        if (
-          unit.floorId === activeFloorId &&
-          !hasMachinePlenum([unit.id])
-        )
+        if (unit.floorId === activeFloorId)
           add(unit.id, unit.position, unit.rotation, unit.widthMm, unit.depthMm, system.id);
     for (const fanCoil of viewProject?.fanCoils ?? project?.fanCoils ?? []) {
       if (fanCoil.floorId !== activeFloorId || !project) continue;
       const system = fanCoilAirSystem(project, fanCoil.id);
       if (!system) continue;
-      if (
-        hasMachinePlenum([
-          fanCoil.id,
-          ...system.indoorUnits.map((u) => u.id),
-        ])
-      )
-        continue;
       add(
         fanCoil.id,
         fanCoil.position,
@@ -866,20 +813,38 @@ export function Editor2D({
     const lifts = new Map<string, number>();
     // Clamp: mai sopra la planimetria; se non c'è spazio resta l'overlap.
     const planMinY = bounds(walls.flatMap((w) => [w.start, w.end])).minY;
+    // Rettangoli mondo dei plenum del piano: i blocchi "sopra" non li toccano.
+    const plenumRects = (viewProject?.plenums ?? [])
+      .filter((p) => p.floorId === activeFloorId)
+      .map((p) => {
+        const pl = airflowPlacement(
+          p.rotation,
+          p.widthMm,
+          p.depthMm,
+          candidate,
+          19,
+          2,
+          localU,
+        );
+        return {
+          left: p.position.x - pl.W / 2,
+          right: p.position.x + pl.W / 2,
+          top: p.position.y - pl.H / 2,
+          bottom: p.position.y + pl.H / 2,
+        };
+      });
+    const intersects = (
+      a: { left: number; right: number; top: number; bottom: number },
+      b: { left: number; right: number; top: number; bottom: number },
+    ) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     for (const block of blocks) {
       let rect = rectOf(block);
       // Dentro/verticale: il blocco sta nel corpo, niente lift (fuori corpo mai).
       while (
         block.mode === "above" &&
-        placed.some((other) => {
-          const o = rectOf(other);
-          return (
-            rect.left < o.right &&
-            rect.right > o.left &&
-            rect.top < o.bottom &&
-            rect.bottom > o.top
-          );
-        })
+        (placed.some((other) => intersects(rect, rectOf(other))) ||
+          plenumRects.some((pr) => intersects(rect, pr)))
       ) {
         const maxLift = block.y - 2.4 * block.font - planMinY;
         if (maxLift <= block.lift) break;
@@ -898,7 +863,6 @@ export function Editor2D({
     view,
     size,
     selection,
-    firstMachinePlenumIds,
     walls,
   ]);
   const roomLabels = useMemo(() => {
@@ -2026,73 +1990,6 @@ export function Editor2D({
         roomId: "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
         wallId: null,
       });
-    // Plenum macchina (agganciato all'unità interna ducted, non a una
-    // bocchetta): porta lo stesso testo portate compatto della macchina.
-    const machinePlenumSystem =
-      "attachmentId" in o && o.attachmentId
-        ? project?.hvacSystems.find(
-            (s) =>
-              s.type === "ducted" &&
-              s.indoorUnits.some((unit) => unit.id === o.attachmentId),
-          )
-        : undefined;
-    // Testo portate dentro questo plenum → il codice si sposta all'estremità
-    // opposta del bbox (mondo), così codice e portate non si toccano.
-    const plenumCodeFont = labelSize(11, 0.13);
-    const plenumPlacement =
-      machinePlenumSystem && firstMachinePlenumIds.has(o.id)
-        ? airflowPlacement(
-            rotation,
-            o.widthMm,
-            o.depthMm,
-            labelSize(10, 0.12),
-            airflowDetailed(u, selection.some((s) => s.id === o.id)) ? 25 : 19,
-            airflowDetailed(u, selection.some((s) => s.id === o.id)) ? 4 : 2,
-            u,
-          )
-        : undefined;
-    // Ancora del codice: dentro → estremità opposta (o nascosto se il blocco
-    // portate riempie il corpo); sopra → sotto il bbox, fuori dal corpo.
-    const plenumCode = (() => {
-      if (!plenumPlacement) return { x: 0, y: 0, hide: false };
-      const inside = plenumPlacement.mode !== "above";
-      if (plenumPlacement.mode === "vertical") {
-        const blockLen =
-          (airflowDetailed(u, selection.some((s) => s.id === o.id)) ? 25 : 19) *
-          0.6 *
-          plenumPlacement.font;
-        if (blockLen > plenumPlacement.H - 2 * plenumCodeFont)
-          return { x: 0, y: 0, hide: true };
-        const off = plenumPlacement.H / 2 - plenumCodeFont * 1.1;
-        return {
-          x: off * Math.sin(rotation),
-          y: off * Math.cos(rotation),
-          hide: false,
-        };
-      }
-      if (inside) {
-        const codeHalfW =
-          (((codes.get(o.id)?.length ?? 0) * 0.6 * plenumCodeFont) / 2) +
-          plenumCodeFont * 0.4;
-        if (
-          19 * 0.58 * plenumPlacement.font >
-          plenumPlacement.W - 2 * codeHalfW
-        )
-          return { x: 0, y: 0, hide: true };
-        const off = plenumPlacement.W / 2 - codeHalfW;
-        return {
-          x: off * Math.cos(rotation),
-          y: -off * Math.sin(rotation),
-          hide: false,
-        };
-      }
-      const off = plenumPlacement.H / 2 + plenumCodeFont * 1.2;
-      return {
-        x: off * Math.sin(rotation),
-        y: off * Math.cos(rotation),
-        hide: false,
-      };
-    })();
     return (
       <g
         key={o.id}
@@ -2146,36 +2043,17 @@ export function Editor2D({
             />
           );
         })()}
-        {chainLabel && !plenumCode.hide && (
+        {chainLabel && (
           <text
-            fontSize={plenumCodeFont}
+            fontSize={labelSize(11, 0.13)}
             className="quota-pianta"
             textAnchor="middle"
             dominantBaseline="central"
-            x={plenumCode.x}
-            y={plenumCode.y}
-            transform={`rotate(${(-rotation * 180) / Math.PI} ${plenumCode.x} ${plenumCode.y})`}
+            y={0}
+            transform={`rotate(${(-rotation * 180) / Math.PI} 0 0)`}
           >
             {codes.get(o.id)}
           </text>
-        )}
-        {machinePlenumSystem &&
-          project &&
-          firstMachinePlenumIds.has(o.id) && (
-          <MachineAirflowText
-            project={project}
-            systemId={machinePlenumSystem.id}
-            rotation={rotation}
-            fontSize={labelSize(10, 0.12)}
-            boxWidthMm={o.widthMm}
-            boxDepthMm={o.depthMm}
-            metersPerPixel={u}
-            lift={airflowLifts.get(o.id) ?? 0}
-            detailed={airflowDetailed(
-              u,
-              selection.some((s) => s.id === o.id),
-            )}
-          />
         )}
       </g>
     );
@@ -3127,13 +3005,7 @@ export function Editor2D({
                     />
                   </>
                 )}
-                {system.type === "ducted" &&
-                  // Con plenum macchina disegnati il testo sta sui plenum:
-                  // niente duplicati sovrapposti corpo+plenum.
-                  !(viewProject?.plenums ?? []).some(
-                    (p) =>
-                      p.floorId === activeFloorId && p.attachmentId === d.id,
-                  ) && (
+                {system.type === "ducted" && (
                     <MachineAirflowText
                       project={project!}
                       systemId={system.id}
@@ -3232,19 +3104,7 @@ export function Editor2D({
                 </text>
                 {(() => {
                   const airSystem = fanCoilAirSystem(project!, unit.id);
-                  // Plenum macchina presenti: il testo sta sui plenum (vedi sopra).
-                  const hasMachinePlenum =
-                    !!airSystem &&
-                    (viewProject?.plenums ?? []).some(
-                      (p) =>
-                        p.floorId === activeFloorId &&
-                        !!p.attachmentId &&
-                        (p.attachmentId === unit.id ||
-                          airSystem.indoorUnits.some(
-                            (u) => u.id === p.attachmentId,
-                          )),
-                    );
-                  return airSystem && !hasMachinePlenum ? (
+                  return airSystem ? (
                     <MachineAirflowText
                       project={project!}
                       systemId={airSystem.id}
