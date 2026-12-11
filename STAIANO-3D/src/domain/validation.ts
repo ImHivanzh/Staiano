@@ -228,13 +228,22 @@ function ductMissingRouteReason(
         : machinePlenumMissing;
     if (terminal) {
       const geometry = placedPlenumGeometry(p, source);
+      // Senza geometria piazzata (plenum macchina senza `attachmentId` in un
+      // sistema multi-unità: il provvisorio non indovina la macchina) gli
+      // stacchi complete di `calculatePlenum`, indipendenti dal resolver,
+      // contano comunque verso la bocchetta: niente falso "nessuno stacco".
       const starts = geometry
         ? geometry.ports.filter((port) =>
             port.branch.terminalIds.includes(terminal.id),
           ).length
         : source.attachmentId
           ? attachedPlenumPorts(p, source).length
-          : 0;
+          : source.systemId
+            ? (calculatePlenum(p, source.systemId, source.use)
+                .machineGeometry?.ports.filter((port) =>
+                  port.branch.terminalIds.includes(terminal.id),
+                ).length ?? 0)
+            : 0;
       if (!starts)
         return "nessuno stacco del plenum macchina parte verso questa bocchetta (stacchi sbilanciati): rigenera gli stacchi del plenum macchina, poi i percorsi.";
       if (branch >= starts)

@@ -280,12 +280,34 @@ describe("ductConnection causes", () => {
       (plenum) => !plenum.attachmentId && !plenum.directTerminalId,
     )!;
     machinePlenumBody.portCount = 3;
+    // Rami non verificati (Ø null): `calculatePlenum` non ha stacchi complete
+    // verso la bocchetta, quindi il messaggio di sbilanciamento resta.
+    p.airTerminals[0].decisionOrigin = "calculated";
     p.ducts = p.ducts!.map((duct) => ({
       ...duct,
       plenumId: terminalPlenumBody.id,
       branchId: `${terminalPlenumBody.id}:1`,
     }));
     expect(connectionCheck(p)?.message).toMatch(/stacchi sbilanciati/);
+  });
+
+  it("macchina multi-unità senza attachmentId: gli stacchi complete escludono il falso 'nessuno stacco'", () => {
+    let p = ductedFixture();
+    // Due unità: il resolver rifiuta il plenum macchina senza `attachmentId`
+    // e la geometria piazzata è nulla (dichiarati 2, rami calcolati 1).
+    // `calculatePlenum` ha comunque uno stacco verso la bocchetta: niente
+    // falso positivo "nessuno stacco del plenum macchina parte verso".
+    p.hvacSystems[0].indoorUnits.push({
+      ...p.hvacSystems[0].indoorUnits[0],
+      id: "seconda-unita",
+    });
+    const machinePlenumBody = p.plenums.find(
+      (plenum) => !plenum.attachmentId && !plenum.directTerminalId,
+    )!;
+    machinePlenumBody.portCount = 2;
+    expect(connectionCheck(p)?.message ?? "").not.toMatch(
+      /nessuno stacco del plenum macchina parte verso/,
+    );
   });
 });
 
