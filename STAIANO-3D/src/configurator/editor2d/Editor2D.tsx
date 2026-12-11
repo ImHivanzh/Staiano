@@ -104,6 +104,45 @@ function readableLabel(rotation: number, centerY: number) {
 function airflowDetailed(u: number, selected: boolean) {
   return selected || u < 0.005;
 }
+export type AirflowMode = "vertical" | "inside" | "above";
+/**
+ * Posizionamento sul bbox MONDO del corpo (w×d ruotati):
+ * - alto (H > W*1.4): verticale dentro, mai fuori;
+ * - largo/quadrato: orizzontale dentro se il font cappato resta ≥8px,
+ *   altrimenti sopra il corpo;
+ * - sopra: come prima (orizzontale mondo, stagger/ostacoli lo proteggono).
+ */
+export function airflowPlacement(
+  rotation: number,
+  widthMm: number,
+  depthMm: number,
+  candidate: number,
+  longest: number,
+  rows: number,
+  metersPerPixel: number,
+): { mode: AirflowMode; font: number; W: number; H: number } {
+  const w = widthMm / 1000,
+    d = depthMm / 1000,
+    cos = Math.abs(Math.cos(rotation)),
+    sin = Math.abs(Math.sin(rotation)),
+    W = w * cos + d * sin,
+    H = w * sin + d * cos;
+  if (H > W * 1.4)
+    return {
+      mode: "vertical",
+      font: Math.min(candidate, W / (rows * 1.5), H / (longest * 0.6)),
+      W,
+      H,
+    };
+  const capped = Math.min(
+    candidate,
+    W / (longest * 0.58),
+    H / (rows * 1.5),
+  );
+  if (capped >= Math.min(metersPerPixel * 8, 0.12))
+    return { mode: "inside", font: capped, W, H };
+  return { mode: "above", font: candidate, W, H };
+}
 type DuctLine = { valid: boolean; points: Point[] };
 /**
  * OPT-RT-9 (subset): stringa `points` SVG memoizzata per identità dell'array.
@@ -157,6 +196,7 @@ function MachineAirflowText({
   fontSize,
   boxWidthMm,
   boxDepthMm,
+  metersPerPixel,
   lift = 0,
   detailed = false,
 }: {
@@ -166,6 +206,7 @@ function MachineAirflowText({
   fontSize: number;
   boxWidthMm: number;
   boxDepthMm: number;
+  metersPerPixel: number;
   /** Stagger anti-overlap: sollevamento mondo del blocco (m), da airflowLifts. */
   lift?: number;
   /** 4 righe solo da selezionata/zoom forte; a fit 2 righe compatte. */
@@ -199,29 +240,46 @@ function MachineAirflowText({
         `Mandata ${available ? `${formatNumber(supply.required, 0)} m³/h` : "n.d."}`,
         `Ripresa ${available ? `${formatNumber(returned.required, 0)} m³/h` : "n.d."}`,
       ];
-  // Compatte a fit: candidato pieno (10px, max 0,12 m), niente cap bbox.
-  // Dettaglio: la riga più lunga sta nella larghezza mondo del box ruotato.
-  const cos = Math.abs(Math.cos(rotation)),
-    sin = Math.abs(Math.sin(rotation)),
-    worldWidth = (boxWidthMm / 1000) * cos + (boxDepthMm / 1000) * sin,
-    longest = Math.max(...rows.map((row) => row.length), detailed ? 25 : 1),
-    font = detailed
-      ? Math.min(fontSize, worldWidth / (longest * 0.58))
-      : fontSize;
+  const longest = Math.max(...rows.map((row) => row.length), detailed ? 25 : 1);
+  const placement = airflowPlacement(
+    rotation,
+    boxWidthMm,
+    boxDepthMm,
+    fontSize,
+    longest,
+    rows.length,
+    metersPerPixel,
+  );
+  // Sopra il corpo: compatte a candidato pieno; dettaglio cappato dal bbox.
+  const font =
+    placement.mode === "above"
+      ? detailed
+        ? Math.min(fontSize, placement.W / (longest * 0.58))
+        : fontSize
+      : placement.font;
   const degrees = (rotation * 180) / Math.PI;
-  // Ancora sopra il corpo NEL MONDO: punto locale = R(-rot)·(0,-distanza),
-  // così a corpo ruotato 90° il blocco sta sopra (non di lato) nel mondo.
+  // Ancore: "sopra" = punto mondo sopra il centro (locale R(-rot)·(0,-D));
+  // dentro/verticale = centro corpo (0,0), blocco centrato con dy iniziale.
   const anchorDist = font * 1.5 + lift,
-    anchorX = -anchorDist * Math.sin(rotation),
-    anchorY = -anchorDist * Math.cos(rotation);
+    anchorX =
+      placement.mode === "above" ? -anchorDist * Math.sin(rotation) : 0,
+    anchorY =
+      placement.mode === "above" ? -anchorDist * Math.cos(rotation) : 0,
+    // Verticale: lettura dal basso verso l'alto (-90° nel mondo).
+    angle =
+      placement.mode === "vertical" ? -90 - degrees : -degrees,
+    firstDy =
+      placement.mode === "above"
+        ? 0
+        : (-(rows.length - 1) * font * 1.3) / 2;
   return (
     <text
       data-testid="machine-airflow"
       data-system-id={systemId}
+      data-mode={placement.mode}
       x={anchorX}
       y={anchorY}
-      // Contro-rotazione completa: testo sempre orizzontale nel mondo.
-      transform={`rotate(${-degrees} ${anchorX} ${anchorY})`}
+      transform={`rotate(${angle} ${anchorX} ${anchorY})`}
       textAnchor="middle"
       className="quota-pianta"
       fontSize={font}
@@ -231,7 +289,7 @@ function MachineAirflowText({
       style={{ fontVariantNumeric: "tabular-nums" }}
     >
       {rows.map((row, index) => (
-        <tspan key={index} x={anchorX} dy={index ? font * 1.3 : 0}>
+        <tspan key={index} x={anchorX} dy={index ? font * 1.3 : firstDy}>
           {row}
         </tspan>
       ))}
@@ -673,6 +731,7 @@ export function Editor2D({
       h: number;
       font: number;
       lift: number;
+      mode: AirflowMode;
     };
     const blocks: Block[] = [];
     const add = (
@@ -698,21 +757,37 @@ export function Editor2D({
         ];
         chars = Math.max(chars, ...rows.map((row) => row.length));
       }
-      let font = candidate;
-      if (detailed) {
-        const worldWidth =
-          (widthMm / 1000) * Math.abs(Math.cos(rotation)) +
-          (depthMm / 1000) * Math.abs(Math.sin(rotation));
-        font = Math.min(candidate, worldWidth / (chars * 0.58));
-      }
+      const rowCount = detailed ? 4 : 2;
+      const placement = airflowPlacement(
+        rotation,
+        widthMm,
+        depthMm,
+        candidate,
+        chars,
+        rowCount,
+        localU,
+      );
+      // Rect mondo del blocco secondo la stessa regola del componente:
+      // dentro/verticale = centrato nel corpo; sopra = ancorato in alto.
+      const font =
+        placement.mode === "above"
+          ? detailed
+            ? Math.min(candidate, placement.W / (chars * 0.58))
+            : candidate
+          : placement.font;
+      const blockH = (1.3 * (rowCount - 1) + 1.2) * font;
       blocks.push({
         id,
         x: position.x,
         y: position.y,
-        w: chars * 0.58 * font,
-        h: (1.3 * ((detailed ? 4 : 2) - 1) + 1.2) * font,
+        w:
+          placement.mode === "vertical"
+            ? rowCount * 1.5 * font
+            : chars * 0.58 * font,
+        h: placement.mode === "vertical" ? chars * 0.6 * font : blockH,
         font,
         lift: 0,
+        mode: placement.mode,
       });
     };
     const machinePlenums = plenums.filter(
@@ -772,6 +847,13 @@ export function Editor2D({
     }
     blocks.sort((a, b) => a.x - b.x || a.y - b.y);
     const rectOf = (b: Block) => {
+      if (b.mode !== "above")
+        return {
+          left: b.x - b.w / 2,
+          right: b.x + b.w / 2,
+          top: b.y - b.h / 2,
+          bottom: b.y + b.h / 2,
+        };
       const top = b.y - (1.5 * b.font + b.lift) - 0.9 * b.font;
       return {
         left: b.x - b.w / 2,
@@ -786,7 +868,9 @@ export function Editor2D({
     const planMinY = bounds(walls.flatMap((w) => [w.start, w.end])).minY;
     for (const block of blocks) {
       let rect = rectOf(block);
+      // Dentro/verticale: il blocco sta nel corpo, niente lift (fuori corpo mai).
       while (
+        block.mode === "above" &&
         placed.some((other) => {
           const o = rectOf(other);
           return (
@@ -859,8 +943,26 @@ export function Editor2D({
             if (!textBlock) {
               return { x: item.position.x, y: item.position.y, radius };
             }
-            // Centro sull'ancora mondo del testo (sopra il corpo, stagger
-            // incluso: x=centro corpo, y=centro-lift) + raggio del blocco.
+            // Stessa regola del componente: dentro/verticale → ostacolo =
+            // bbox corpo (mezza diagonale mondo); sopra → centro sull'ancora
+            // mondo del testo (stagger incluso) + raggio del blocco.
+            const itemDetailed =
+              selection.some((s) => s.id === item.id) || localU < 0.005;
+            const placement = airflowPlacement(
+              item.rotation,
+              item.widthMm ?? 0,
+              item.depthMm ?? 0,
+              airflowCandidate,
+              itemDetailed ? 25 : 19,
+              itemDetailed ? 4 : 2,
+              localU,
+            );
+            if (placement.mode !== "above")
+              return {
+                x: item.position.x,
+                y: item.position.y,
+                radius: Math.hypot(placement.W, placement.H) / 2,
+              };
             const lift =
               1.5 * airflowCandidate + (airflowLifts.get(item.id) ?? 0);
             return {
@@ -1934,6 +2036,63 @@ export function Editor2D({
               s.indoorUnits.some((unit) => unit.id === o.attachmentId),
           )
         : undefined;
+    // Testo portate dentro questo plenum → il codice si sposta all'estremità
+    // opposta del bbox (mondo), così codice e portate non si toccano.
+    const plenumCodeFont = labelSize(11, 0.13);
+    const plenumPlacement =
+      machinePlenumSystem && firstMachinePlenumIds.has(o.id)
+        ? airflowPlacement(
+            rotation,
+            o.widthMm,
+            o.depthMm,
+            labelSize(10, 0.12),
+            airflowDetailed(u, selection.some((s) => s.id === o.id)) ? 25 : 19,
+            airflowDetailed(u, selection.some((s) => s.id === o.id)) ? 4 : 2,
+            u,
+          )
+        : undefined;
+    // Ancora del codice: dentro → estremità opposta (o nascosto se il blocco
+    // portate riempie il corpo); sopra → sotto il bbox, fuori dal corpo.
+    const plenumCode = (() => {
+      if (!plenumPlacement) return { x: 0, y: 0, hide: false };
+      const inside = plenumPlacement.mode !== "above";
+      if (plenumPlacement.mode === "vertical") {
+        const blockLen =
+          (airflowDetailed(u, selection.some((s) => s.id === o.id)) ? 25 : 19) *
+          0.6 *
+          plenumPlacement.font;
+        if (blockLen > plenumPlacement.H - 2 * plenumCodeFont)
+          return { x: 0, y: 0, hide: true };
+        const off = plenumPlacement.H / 2 - plenumCodeFont * 1.1;
+        return {
+          x: off * Math.sin(rotation),
+          y: off * Math.cos(rotation),
+          hide: false,
+        };
+      }
+      if (inside) {
+        const codeHalfW =
+          (((codes.get(o.id)?.length ?? 0) * 0.6 * plenumCodeFont) / 2) +
+          plenumCodeFont * 0.4;
+        if (
+          19 * 0.58 * plenumPlacement.font >
+          plenumPlacement.W - 2 * codeHalfW
+        )
+          return { x: 0, y: 0, hide: true };
+        const off = plenumPlacement.W / 2 - codeHalfW;
+        return {
+          x: off * Math.cos(rotation),
+          y: -off * Math.sin(rotation),
+          hide: false,
+        };
+      }
+      const off = plenumPlacement.H / 2 + plenumCodeFont * 1.2;
+      return {
+        x: off * Math.sin(rotation),
+        y: off * Math.cos(rotation),
+        hide: false,
+      };
+    })();
     return (
       <g
         key={o.id}
@@ -1987,14 +2146,15 @@ export function Editor2D({
             />
           );
         })()}
-        {chainLabel && (
+        {chainLabel && !plenumCode.hide && (
           <text
-            fontSize={labelSize(11, 0.13)}
+            fontSize={plenumCodeFont}
             className="quota-pianta"
             textAnchor="middle"
             dominantBaseline="central"
-            y={0}
-            transform={`rotate(${(-rotation * 180) / Math.PI} 0 0)`}
+            x={plenumCode.x}
+            y={plenumCode.y}
+            transform={`rotate(${(-rotation * 180) / Math.PI} ${plenumCode.x} ${plenumCode.y})`}
           >
             {codes.get(o.id)}
           </text>
@@ -2009,6 +2169,7 @@ export function Editor2D({
             fontSize={labelSize(10, 0.12)}
             boxWidthMm={o.widthMm}
             boxDepthMm={o.depthMm}
+            metersPerPixel={u}
             lift={airflowLifts.get(o.id) ?? 0}
             detailed={airflowDetailed(
               u,
@@ -2980,6 +3141,7 @@ export function Editor2D({
                       fontSize={airflowSize}
                       boxWidthMm={d.widthMm}
                       boxDepthMm={d.depthMm}
+                      metersPerPixel={u}
                       lift={airflowLifts.get(d.id) ?? 0}
                       detailed={airflowDetailed(
                         u,
@@ -3090,6 +3252,7 @@ export function Editor2D({
                       fontSize={labelSize(10, 0.12)}
                       boxWidthMm={unit.widthMm}
                       boxDepthMm={depth}
+                      metersPerPixel={u}
                       lift={airflowLifts.get(unit.id) ?? 0}
                       detailed={airflowDetailed(
                         u,
