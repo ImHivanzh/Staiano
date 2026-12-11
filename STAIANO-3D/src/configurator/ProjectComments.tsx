@@ -142,15 +142,16 @@ export function ProjectComments({
     <>
       <button
         type="button"
-        className="bottone piccolo tenue"
-        aria-label="Commenti e approvazioni"
+        className="bottone piccolo tenue comando-commenti"
+        aria-label={`Commenti e approvazioni${openCount > 0 ? ` (${openCount} aperti)` : ""}`}
         title="Commenti e approvazioni"
         onClick={() => setOpen(true)}
       >
         <ChatCircleText aria-hidden="true" />
-        <span>
-          Commenti{openCount > 0 ? ` (${openCount})` : ""}
-        </span>
+        <span className="etichetta-comando">Commenti</span>
+        {openCount > 0 && (
+          <span className="conteggio-comandi">{openCount}</span>
+        )}
       </button>
       <FullscreenDialog
         open={open}

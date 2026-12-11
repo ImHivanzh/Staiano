@@ -25,11 +25,14 @@ export function ContextFloors({
   activeFloorId,
   hiddenFloorIds,
   floorFinish,
+  realistic = false,
 }: {
   project: Project;
   activeFloorId: string;
   hiddenFloorIds: ReadonlySet<string>;
   floorFinish: "oak" | "stone";
+  /** Render F4/dossier: stessa tinta RAL 9016 del piano attivo. */
+  realistic?: boolean;
 }) {
   const active = project.floors.find((floor) => floor.id === activeFloorId);
   if (!active) return null;
@@ -46,6 +49,7 @@ export function ContextFloors({
             floor={floor}
             offsetM={floorOffsetM(project.floors, floor, active, storeyM)}
             floorFinish={floorFinish}
+            realistic={realistic}
           />
         ))}
     </>
@@ -57,11 +61,13 @@ function ContextFloor({
   floor,
   offsetM,
   floorFinish,
+  realistic = false,
 }: {
   project: Project;
   floor: Floor;
   offsetM: number;
   floorFinish: "oak" | "stone";
+  realistic?: boolean;
 }) {
   const group = useRef<Group>(null);
   // Il piano di contesto non deve intercettare i clic destinati al piano attivo.
@@ -83,6 +89,7 @@ function ContextFloor({
         selection={[]}
         onSelect={ignoreSelection}
         floorFinish={floorFinish}
+        realistic={realistic}
       />
     </group>
   );

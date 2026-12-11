@@ -38,6 +38,10 @@ import { validateProject, resolveCheckTarget } from "../validation";
 import { decodeProject, encodeProject } from "@/services/project/format";
 import { ductAirVelocityMs } from "./airflow";
 import { portMouthMm } from "./machine-plenum";
+import { ductScenePaths, findDuctCollisions } from "./collisions";
+import { releaseFlexibleRoutes } from "./manual-routes";
+import { frozenDuct, ductsNeedingRoute } from "./freeze-routes";
+import { optimizePlenumPortOrders } from "./auto-ports";
 
 /** Bocchetta e macchina con i rispettivi plenum salvati, macchina posizionata in pianta. */
 function fixture(mounting: "wall" | "ceiling" = "ceiling") {
@@ -809,6 +813,296 @@ it("adds a bend using the plan projection and interpolates the existing elevatio
     y: 3,
     elevationM: 2,
   });
+});
+
+it("Salone-like: due stacchi Ø248 nel cavedio, corsia bassa a ovest e impilata a est", () => {
+  // Gemello del caso S.P.: controsoffitto 2,5 m, solaio 3,5 m, cavedio
+  // 1153×450 sul lato nord, plenum di mandata con l'asse a 2,708 m e due
+  // stacchi Ø248 nel cavedio. Lo stacco ovest (il più vicino alla macchina)
+  // corre in corsia bassa; quello est si impila sopra il suo ingombro
+  // (Δz ≥ 303 mm) e scende oltre il gomito, dentro il foro del cavedio.
+  let p = guidedProjectFixture();
+  p.rooms[0].ceilingHeightM = 2.5;
+  p.rooms[0].heightM = 3.5;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 2, y: 2 });
+  p = addGuidedTerminal(p, 1000, "EDLH", "wall");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const terminalId = p.airTerminals[0].id;
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  // Plenum su misura (come quello salvato nel cavedio): da proposto il sync
+  // lo riallinea alla scheda e gli stacchi tornano a uno.
+  p.plenums = p.plenums.map((plenum) =>
+    plenum.attachmentId === terminalId
+      ? {
+          ...plenum,
+          status: "manual" as const,
+          catalogueBody: false,
+          widthMm: 1000,
+          heightMm: 300,
+          depthMm: 400,
+          portCount: 2,
+          portDiameterMm: 248,
+        }
+      : plenum,
+  );
+  p = syncAttachedPlenums(p);
+  p.ducts = p.ducts!.map((duct) =>
+    duct.terminalId === terminalId ? { ...duct, diameterMm: 248 } : duct,
+  );
+  const machinePlenumId = machinePlenum(
+    p,
+    p.hvacSystems[0].id,
+    p.airTerminals[0].use,
+  )?.id;
+  p.airTerminals = p.airTerminals.map((terminal) =>
+    terminal.id === terminalId
+      ? {
+          ...terminal,
+          position: { x: 5, y: 5.62 },
+          rotation: Math.PI,
+          elevationM: 0.25,
+        }
+      : terminal,
+  );
+  p.plenums = p.plenums.map((plenum) => {
+    if (plenum.attachmentId === terminalId)
+      return {
+        ...plenum,
+        status: "manual" as const,
+        position: { x: 5, y: 5.82 },
+        rotation: Math.PI,
+        elevationM: 0.25,
+        widthMm: 1000,
+        depthMm: 400,
+        heightMm: 300,
+        portCount: 2,
+        portDiameterMm: 248,
+      };
+    if (plenum.id === machinePlenumId)
+      return { ...plenum, status: "manual" as const, elevationM: 2.708 };
+    return plenum;
+  });
+  p.pillars = [
+    {
+      id: "casing",
+      floorId: p.floors[0].id,
+      kind: "drywall",
+      position: { x: 5, y: 5.8 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+      locked: false,
+    },
+    // Come i corpi macchina nel Salone reale: chiudono la diagonale e la
+    // salita diretta sotto lo stacco est, così i due rami condividono il
+    // corridoio nord e il secondo deve impilarsi sopra il primo.
+    {
+      id: "corpo-diagonal",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 3.3, y: 4.85 },
+      rotation: 0,
+      widthMm: 600,
+      depthMm: 600,
+      heightMm: 3500,
+      locked: false,
+    },
+    {
+      id: "corpo-est",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 5.25, y: 4.7 },
+      rotation: 0,
+      widthMm: 500,
+      depthMm: 500,
+      heightMm: 3500,
+      locked: false,
+    },
+  ];
+  const ducts = p.ducts!.filter((duct) => duct.terminalId === terminalId);
+  expect(ducts).toHaveLength(2);
+  const collisions = findDuctCollisions(p, ductScenePaths(p));
+  for (const duct of ducts) expect(collisions.has(duct.id)).toBe(false);
+  // Ovest/est dal punto di arrivo reale della route (come in produzione via
+  // terminalPortIndex), non dal suffisso del branchId; e quote rilette dopo
+  // findDuctCollisions, perché la review può aver riscritto la cache strict.
+  const labelled = ducts
+    .map((duct) => ({ duct, route: ductRoute(p, duct) }))
+    .sort(
+      (a, b) =>
+        (a.route.at(-1)?.x ?? Infinity) - (b.route.at(-1)?.x ?? Infinity),
+    );
+  const [west, east] = labelled;
+  for (const { route } of labelled) expect(route.length).toBeGreaterThan(1);
+  expect(Math.max(...west.route.map((point) => point.elevationM))).toBeLessThanOrEqual(
+    2.75,
+  );
+  expect(Math.max(...east.route.map((point) => point.elevationM))).toBeGreaterThanOrEqual(
+    3.0,
+  );
+});
+
+it("pipeline reale S.P.: Applica plenum + ricalcolo flessibili lascia i due stacchi Ø248 puliti", () => {
+  // Fixture ridotta dal caso reale: macchina a sud-ovest con plenum di
+  // mandata/ripresa (PL19, asse 2,708), plenum di mandata largo in corsia
+  // nord (PL17, tetto 2,80) che la diagonale deve scavalcare, due corpi che
+  // chiudono diagonale e salita diretta, cavedio 1153×450 col plenum a due
+  // stacchi upper Ø248 (PL20). Stessa pipeline della UI: submit del plenum
+  // (release dei calcolati) → sync → ordine stacchi → ricalcolo worker
+  // (frozenDuct su snapshot fresco) → verdetto collisioni.
+  let p = guidedProjectFixture();
+  p.rooms[0].ceilingHeightM = 2.5;
+  p.rooms[0].heightM = 3.5;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 2, y: 2 });
+  p = addGuidedTerminal(p, 1000, "EDLH", "wall");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const terminalId = p.airTerminals[0].id;
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  p.plenums = p.plenums.map((plenum) =>
+    plenum.attachmentId === terminalId
+      ? {
+          ...plenum,
+          status: "manual" as const,
+          catalogueBody: false,
+          widthMm: 1000,
+          heightMm: 300,
+          depthMm: 400,
+          portCount: 2,
+          portDiameterMm: 248,
+        }
+      : plenum,
+  );
+  p = syncAttachedPlenums(p);
+  p.ducts = p.ducts!.map((duct) =>
+    duct.terminalId === terminalId ? { ...duct, diameterMm: 248 } : duct,
+  );
+  const machinePlenumId = machinePlenum(
+    p,
+    p.hvacSystems[0].id,
+    p.airTerminals[0].use,
+  )?.id;
+  const machineBody = p.plenums.find(
+    (plenum) => plenum.id === machinePlenumId,
+  )!;
+  expect(placedPlenumGeometry(p, machineBody)?.ports.length).toBeGreaterThanOrEqual(
+    2,
+  );
+  p.airTerminals = p.airTerminals.map((terminal) =>
+    terminal.id === terminalId
+      ? {
+          ...terminal,
+          position: { x: 5, y: 5.62 },
+          rotation: Math.PI,
+          elevationM: 0.25,
+        }
+      : terminal,
+  );
+  p.plenums = p.plenums.map((plenum) => {
+    if (plenum.attachmentId === terminalId)
+      return {
+        ...plenum,
+        status: "manual" as const,
+        catalogueBody: false,
+        position: { x: 5, y: 5.82 },
+        rotation: Math.PI,
+        elevationM: 0.25,
+        widthMm: 1000,
+        depthMm: 400,
+        heightMm: 300,
+        portCount: 2,
+        portDiameterMm: 248,
+        connectionPosition: "upper" as const,
+        connectionPositions: ["upper", "upper"] as const,
+      };
+    if (plenum.id === machinePlenumId)
+      return { ...plenum, status: "manual" as const, elevationM: 2.708 };
+    return plenum;
+  });
+  p.pillars = [
+    {
+      id: "casing",
+      floorId: p.floors[0].id,
+      kind: "drywall",
+      position: { x: 5, y: 5.8 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+      locked: false,
+    },
+    {
+      id: "corpo-diagonal",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 3.3, y: 4.85 },
+      rotation: 0,
+      widthMm: 600,
+      depthMm: 600,
+      heightMm: 3500,
+      locked: false,
+    },
+    {
+      id: "corpo-est",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 5.25, y: 4.7 },
+      rotation: 0,
+      widthMm: 500,
+      depthMm: 500,
+      heightMm: 3500,
+      locked: false,
+    },
+  ];
+  // PL17-like: corpo largo di mandata in corsia nord, tetto a 2,80 m.
+  p = insertPlenum(p, p.rooms[0].id, { x: 4.3, y: 5 });
+  Object.assign(p.plenums.at(-1)!, {
+    status: "manual" as const,
+    catalogueBody: false,
+    widthMm: 1600,
+    depthMm: 149,
+    heightMm: 240,
+    elevationM: 2.68,
+  });
+  const plenum20 = p.plenums.find(
+    (plenum) => plenum.attachmentId === terminalId,
+  )!;
+  const twins = p.ducts!.filter((duct) => duct.terminalId === terminalId);
+  expect(twins).toHaveLength(2);
+
+  // «Applica plenum»: i calcolati del sistema tornano automatici.
+  p = releaseFlexibleRoutes(p, plenum20.systemId);
+  p = syncAttachedPlenums(p);
+  p = optimizePlenumPortOrders(p);
+  // «Ricalcolo flessibili»: il worker congela ogni canale sullo snapshot.
+  const snapshot = structuredClone(p);
+  const ids = ductsNeedingRoute(snapshot);
+  const routed: typeof snapshot = {
+    ...snapshot,
+    ducts: (snapshot.ducts ?? []).map((duct) =>
+      ids.includes(duct.id) ? frozenDuct(snapshot, duct) : duct,
+    ),
+  };
+  const collisions = findDuctCollisions(routed, ductScenePaths(routed));
+  for (const duct of twins) expect(collisions.has(duct.id)).toBe(false);
+  // Identità corsie dal punto di arrivo: ovest in basso, est impilata sopra.
+  // Un'inversione (est tracciata prima in basso, ovest sopra) deve fallire.
+  const labelled = twins
+    .map((twin) => {
+      const duct = routed.ducts!.find((item) => item.id === twin.id)!;
+      return { duct, route: ductRoute(routed, duct) };
+    })
+    .sort(
+      (a, b) =>
+        (a.route.at(-1)?.x ?? Infinity) - (b.route.at(-1)?.x ?? Infinity),
+    );
+  const [west, east] = labelled;
+  expect(Math.max(...west.route.map((point) => point.elevationM))).toBeLessThanOrEqual(
+    2.75,
+  );
+  expect(Math.max(...east.route.map((point) => point.elevationM))).toBeGreaterThanOrEqual(
+    3.0,
+  );
 });
 
 it("pairs facing collars by position so left never joins right", () => {

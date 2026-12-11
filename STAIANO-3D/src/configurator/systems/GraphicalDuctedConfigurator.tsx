@@ -1376,7 +1376,7 @@ export function GraphicalDuctedConfigurator({
             </button>
             {mode === "move" && (
               <button
-                className={`bottone${moveRooms ? "" : " chiara"}`}
+                className="bottone chiara"
                 aria-label="Muovi anche le stanze"
                 title="Muovi anche le stanze: senza, trascini solo gli apparecchi"
                 aria-pressed={moveRooms}
@@ -1476,6 +1476,7 @@ export function GraphicalDuctedConfigurator({
                 className={`bottone piccolo ${styles.iconButton}`}
                 aria-label="Mandata"
                 title="Mandata · immissione aria"
+                data-use="supply"
                 aria-pressed={use === "supply"}
                 onClick={() => setUse("supply")}
               >
@@ -1486,6 +1487,7 @@ export function GraphicalDuctedConfigurator({
                 className={`bottone piccolo ${styles.iconButton}`}
                 aria-label="Ripresa"
                 title="Ripresa · aspirazione aria"
+                data-use="return"
                 aria-pressed={use === "return"}
                 onClick={() => setUse("return")}
               >

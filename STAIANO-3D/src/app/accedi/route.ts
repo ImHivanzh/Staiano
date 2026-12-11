@@ -95,7 +95,7 @@ button{display:flex;align-items:center;justify-content:center;gap:12px;width:100
 button:hover{background:#294781}
 button:focus-visible{outline:2px solid #365aa8;outline-offset:3px}
 button svg{width:18px;height:18px;flex:none}
-button.secondary{min-height:40px;margin-top:8px;background:transparent;color:#516679}
+button.secondary{min-height:44px;margin-top:8px;background:transparent;color:#516679}
 button.secondary:hover{background:#edf2f6;color:#183249}
 .access-note{font-size:12px;line-height:1.6;color:#516679;margin:28px 0 0}
 ::selection{background:#c0cfea;color:#183249}

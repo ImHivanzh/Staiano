@@ -4,6 +4,11 @@
   gap: 8px;
   margin-bottom: 16px;
 }
+.tabs :global(.bottone[aria-pressed="true"]) {
+  background: var(--tinta);
+  color: var(--su-tinta);
+  border-color: var(--tinta);
+}
 .tableScroll {
   max-width: 100%;
   overflow-x: auto;

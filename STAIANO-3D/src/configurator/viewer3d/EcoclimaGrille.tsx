@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
+import { RAL9016 } from "./use-surface-materials";
 
 /** Anta nei modelli realistici (EGF-PUSH) e nei GLB per misura (EGQ-PUSH, EGA6 per-variante: Profile_lamella). */
 export const grilleDoorPattern = /^(Cornice_mobile|Pannello_forato|Aletta|Profile_cornice|Profile_maglia|Profile_lamella)/;
@@ -56,7 +57,7 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
     const scene = gltf.scene.clone(true);
     let hinge: THREE.Object3D = new THREE.Group();
     const natural = model === "ebl" && !color;
-    const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? "#f4f4f0" : natural ? "#b5bdbf" : "#efefed";
+    const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? RAL9016 : natural ? "#b5bdbf" : "#efefed";
     const finish = new THREE.MeshStandardMaterial({ color: tint, metalness: natural ? .95 : 0, roughness: natural ? .36 : .4, side: THREE.DoubleSide });
     if (model === "egf-push") {
       hinge = grilleHinge(scene) ?? hinge;

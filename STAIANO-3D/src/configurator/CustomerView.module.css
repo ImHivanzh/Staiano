@@ -170,7 +170,7 @@
   flex-shrink: 0;
 }
 .controls button[aria-pressed="true"] {
-  background: linear-gradient(135deg, #4a73c4, var(--tinta));
+  background: linear-gradient(135deg, var(--tinta), var(--tinta));
   color: #fff;
   box-shadow: 0 4px 12px rgb(54 90 168 / 32%);
 }
@@ -371,25 +371,30 @@
   stroke: #fff;
   stroke-width: 0.02px;
 }
-.planDevice[data-kind="unit"],
+.planDevice[data-kind="unit"] {
+  fill: var(--carta);
+  background: var(--carta);
+  stroke: var(--tinta);
+  stroke-width: 0.03px;
+}
 .planLegend [data-kind="unit"]::before {
-  fill: #365aa8;
-  background: #365aa8;
+  background: var(--carta);
+  box-shadow: inset 0 0 0 1.5px var(--tinta);
 }
 .planDevice[data-kind="supply"],
 .planLegend [data-kind="supply"]::before {
-  fill: #2f9bb5;
-  background: #2f9bb5;
+  fill: var(--tinta-scura);
+  background: var(--tinta-scura);
 }
 .planDevice[data-kind="return"],
 .planLegend [data-kind="return"]::before {
-  fill: #3f8f6b;
-  background: #3f8f6b;
+  fill: var(--ambra);
+  background: var(--ambra);
 }
 .planDevice[data-kind="radiator"],
 .planLegend [data-kind="radiator"]::before {
-  fill: #d4614d;
-  background: #d4614d;
+  fill: var(--testo-tenue);
+  background: var(--testo-tenue);
 }
 .planLegend {
   display: flex;

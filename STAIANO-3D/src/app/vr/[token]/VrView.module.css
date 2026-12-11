@@ -244,16 +244,16 @@
   box-shadow: 0 0 0 3px rgba(47, 125, 60, 0.14);
 }
 .dotOff {
-  background: #c3ccd7;
+  background: #93a5bb;
   box-shadow: none;
 }
 .expired {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid #c0cfea;
+  border: 1px solid var(--rosso);
   border-radius: 6px;
-  background: #edf2fc;
-  color: #294781;
+  background: var(--rosso-tenue);
+  color: var(--rosso);
   font-size: 13px;
 }
 .button {
@@ -421,7 +421,7 @@
   color: #365aa8;
 }
 .chip:disabled {
-  opacity: 0.5;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 .chip:focus-visible,

@@ -42,7 +42,7 @@
 }
 .operating .toolbar .iconButton:hover,
 .operating .toolbar .iconSummary:hover,
-.operating .toolbar :global(.menu-progetto > summary:hover) {
+.operating .toolbar :global(.menu-progetto > summary:hover:not([data-active="true"])) {
   background: var(--tinta-tenue);
   border-color: var(--tinta-linea);
   color: var(--tinta-scura);
@@ -139,10 +139,19 @@
   background: var(--tinta);
   color: var(--su-tinta);
 }
+.operating .toolbar [aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--su-tinta);
+}
 .operating .toolbar .terminalUse button[aria-pressed="true"] {
-  background: var(--tinta-tenue);
-  color: var(--tinta-scura);
-  border-color: var(--tinta-linea);
+  background: var(--tinta);
+  color: var(--su-tinta);
+  border-color: var(--tinta);
+}
+.operating .toolbar .terminalUse button[data-use="return"][aria-pressed="true"] {
+  background: var(--ambra-tenue);
+  color: var(--ambra);
+  border-color: var(--ambra);
 }
 .operating .canvas {
   position: relative;

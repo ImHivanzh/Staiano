@@ -4,6 +4,9 @@ import { useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 import { createSurfaceTextures } from "./surface-textures";
 
+/** RAL 9016 traffico bianco: tinta dei muri in render F4/dossier, mai in editor. */
+export const RAL9016 = "#f1f0ea";
+
 export const SURFACE_MAP_PATHS = [
   "/materials3d/oak/basecolor.jpg",
   "/materials3d/oak/normal.jpg",

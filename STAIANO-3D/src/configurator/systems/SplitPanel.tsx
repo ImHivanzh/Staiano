@@ -103,7 +103,7 @@ export function SplitPanel({
       title: s.assignments.map((a) => a.indoor.model).join(" + "),
       detail: `${s.combination.outdoorModel} · ${formatNumber((s.combination.maxCoolingCapacityW ?? s.combination.coolingCapacityW) / 1000)} kW freddo`,
       warning: s.meetsLoad ? undefined : "Potenza insufficiente",
-      recommended: s === familyRecommended,
+      recommended: s.combination.id === familyRecommended?.combination.id,
     }));
   const catalog = existing
     ? splitCatalogAtVersion(existing.catalogVersion)
@@ -192,10 +192,16 @@ export function SplitPanel({
               <button
                 type="button"
                 className="bottone"
-                aria-pressed={
+                aria-disabled={
                   preview?.combination.id === solutions[0].combination.id
                 }
-                onClick={() => setCombinationId(solutions[0].combination.id)}
+                onClick={() => {
+                  if (
+                    preview?.combination.id === solutions[0].combination.id
+                  )
+                    return;
+                  setCombinationId(solutions[0].combination.id);
+                }}
               >
                 Usa taglia consigliata
               </button>

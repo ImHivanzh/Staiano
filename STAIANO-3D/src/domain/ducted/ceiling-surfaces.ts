@@ -1,6 +1,7 @@
 import { Box3, Ray, ShapeUtils, Triangle, Vector2, Vector3 } from "three";
 import type { Point, Project } from "@/schemas/project";
 import { ceilingBandPolygon } from "../geometry/ceilings";
+import { ceilingOpenings } from "../geometry/ceiling-openings";
 import { ceilingShellPositions } from "../geometry/ceiling-shell";
 import { roomNetPolygon } from "../geometry/drywall";
 import {
@@ -128,6 +129,7 @@ export function ceilingSurfaces(
           ceilingBandPolygon(project, room, band),
           band.elevationM,
           band.id,
+          ceilingOpenings(project, room),
         ),
       );
   }

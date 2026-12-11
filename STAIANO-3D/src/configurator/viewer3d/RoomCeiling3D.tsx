@@ -9,17 +9,23 @@ import { ceilingShellPositions } from "@/domain/geometry/ceiling-shell";
 import { SuspendedCeiling } from "./CeilingReference";
 import { XRAY_TAG } from "./xray";
 import { ceilingOpenings } from "@/domain/geometry/ceiling-openings";
+import { roomCeilingHeightM } from "@/domain/air-conditioning/elevation";
+import { RAL9016 } from "./use-surface-materials";
+import type { Point } from "@/schemas/project";
 
 function CeilingShell({
   project,
   room,
   band,
   transparent,
+  openings = [],
 }: {
   project: Project;
   room: Room;
   band?: CeilingBand;
   transparent: boolean;
+  /** Fori della faccia inferiore di fascia: il collo passa nella bocca della bocchetta. */
+  openings?: Point[][];
 }) {
   const geometry = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
@@ -32,13 +38,14 @@ function CeilingShell({
           band ? ceilingBandPolygon(project, room, band) : room.polygon,
           band?.elevationM,
           band?.id,
+          band ? openings : [],
         ),
         3,
       ),
     );
     geometry.computeVertexNormals();
     return geometry;
-  }, [project, room, band]);
+  }, [project, room, band, openings]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh
@@ -72,11 +79,14 @@ export function RoomCeiling3D({
   room,
   transparent = true,
   showCeiling = true,
+  occluder = false,
 }: {
   project: Project;
   room: Room;
   transparent?: boolean;
   showCeiling?: boolean;
+  /** F4: lastra opaca standard dove manca la misura ma c'è impianto a soffitto. */
+  occluder?: boolean;
 }) {
   const net = useMemo(
     () => roomNetPolygon({ walls: project.walls, rooms: project.rooms }, room),
@@ -86,6 +96,19 @@ export function RoomCeiling3D({
     () => ceilingOpenings(project, room),
     [project, room],
   );
+  const hasCeilingPlant =
+    project.airTerminals.some(
+      (t) =>
+        t.roomId === room.id &&
+        t.mounting === "ceiling" &&
+        !t.legacyUnverified,
+    ) ||
+    project.plenums.some(
+      (pl) =>
+        pl.roomId === room.id &&
+        pl.elevationM !== undefined &&
+        pl.elevationM >= roomCeilingHeightM(room) - 0.7,
+    );
   return (
     <group userData={{ [XRAY_TAG]: "ceiling" }}>
       {(room.roof ||
@@ -104,6 +127,21 @@ export function RoomCeiling3D({
               openings={openings}
             />
           )}
+          {occluder &&
+            !transparent &&
+            room.ceilingHeightM === null &&
+            !room.roof &&
+            !room.ceilingBands?.length &&
+            hasCeilingPlant && (
+              <SuspendedCeiling
+                room={room}
+                polygon={net}
+                transparent={false}
+                openings={openings}
+                fallbackHeightM={roomCeilingHeightM(room)}
+                color={RAL9016}
+              />
+            )}
           {room.ceilingBands?.map((band) => (
             <CeilingShell
               key={band.id}
@@ -111,6 +149,7 @@ export function RoomCeiling3D({
               room={room}
               band={band}
               transparent={transparent}
+              openings={openings}
             />
           ))}
         </>

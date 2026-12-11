@@ -292,6 +292,11 @@ export function casingCeilingHint(
     nearest = pointInPolygon(point, footprint) ? distance : -distance;
   }
   if (!Number.isFinite(nearest)) return null;
+  // Punto lontano dal bordo in entrambi i versi: il punto salvato è l'inizio
+  // del segmento che colpisce, non l'incrocio col pannello. Fuori di più del
+  // raggio o dentro oltre il raggio il millimetrico sarebbe inventato.
+  if (nearest < -radiusM - 0.05 || nearest > radiusM + 0.02)
+    return `Il flessibile attraversa il controsoffitto all'ingresso del cavedio sul ${label}: sposta il percorso finché scende dentro il cavedio (o allarga il ${noun} finché il foro copre il punto di discesa).`;
   const need = Math.max(1, Math.round((radiusM + 0.02 - nearest) * 1000));
   return `Il flessibile sfiora il bordo del foro del controsoffitto sul ${label}: allarga il ${noun} di circa ${need} mm verso ${side} (o sposta il plenum di altrettanto).`;
 }
@@ -401,6 +406,12 @@ function computeDuctCollisions(
       },
     ];
   });
+  // Primo punto di impatto per corpo colpito: l'hint sul cavedio va calcolato
+  // sul punto vero (pannello/soffitto), non sul primo corpo iterato a caso.
+  const firstPointByBody = new Map<
+    string,
+    Map<string, DuctCollision["point"]>
+  >();
   const hit = (
     path: DuctScenePath,
     id: string,
@@ -416,6 +427,10 @@ function computeDuctCollisions(
       message: "",
     };
     if (!value.withIds.includes(id)) value.withIds.push(id);
+    let byBody = firstPointByBody.get(path.id);
+    if (!byBody) firstPointByBody.set(path.id, (byBody = new Map()));
+    if (!byBody.has(id))
+      byBody.set(id, { x: point.x, y: point.z, elevationM: point.y });
     labels.set(id, label);
     result.set(path.id, value);
   };
@@ -615,6 +630,18 @@ function computeDuctCollisions(
       room ??
       project.rooms.find((r) => r.id === terminal?.roomId) ??
       project.rooms.find((r) => r.id === plenum?.roomId);
+    // Punto d'impatto col pannello del cavedio (o col suo soffitto): senza,
+    // l'hint millimetrico non ha un punto vero su cui calcolarlo.
+    const casingHitPoint =
+      path && casing && casingRoom
+        ? [
+            casing.id,
+            `ceiling:${casingRoom.id}`,
+            ...value.withIds.filter((id) => id.startsWith("ceiling:")),
+          ]
+            .map((id) => firstPointByBody.get(path.id)?.get(id))
+            .find((candidate) => candidate !== undefined)
+        : undefined;
     // Il deficit in millimetri: con due decimali «2.82 m, serve 2.82 m» sembra
     // un falso positivo e nasconde i pochi millimetri da recuperare.
     const deficit = Math.max(1, Math.round(-clearance * 1000));
@@ -630,6 +657,7 @@ function computeDuctCollisions(
         : path &&
             casing &&
             casingRoom &&
+            casingHitPoint &&
             casingRoom.ceilingHeightM !== null &&
             casingRoom.ceilingHeightM !== undefined
           ? (casingCeilingHint(
@@ -637,7 +665,7 @@ function computeDuctCollisions(
               casing,
               casingRoom,
               path.radiusM,
-              value.point,
+              casingHitPoint,
               deviceCodesFor(project).get(casing.id) ?? "",
             ) ?? "Sposta il percorso.")
           : "Sposta il percorso.";

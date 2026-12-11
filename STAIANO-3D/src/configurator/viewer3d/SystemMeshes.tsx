@@ -35,15 +35,17 @@ import { plenumMaterial } from "@/domain/ducted/plenum-material";
 import { directPlenumTerminal } from "@/domain/ducted/attached-plenums";
 import {
   attachedPlenumFaces,
+  attachedPlenumInlet,
   plenumFaceGeometry,
+  plenumOpeningFaceMm,
   type PlenumOpening,
 } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { XRAY_TAG } from "./xray";
 
-/** Verde dell'isolamento: anche in F4 il plenum isolato resta verde. */
-const INSULATED_GREEN = "#8fbe6d";
+/** Lamiera zincata del render: anche il plenum isolato è zincato, mai verde. */
+const INSULATED_GREEN = "#c6cbcc";
 
 function AttachedPlenumShell({
   plenum,
@@ -86,9 +88,7 @@ function AttachedPlenumShell({
       : "#c6cbcc"
     : selected
       ? "#67c8de"
-      : green
-        ? "#a6c77a"
-        : "#aebbbd";
+      : "#aebbbd";
   const edgeColor = realistic ? "#bfc4c5" : selected ? "#67c8de" : "#b7bdbd";
   return (
     <group>
@@ -104,8 +104,8 @@ function AttachedPlenumShell({
           <meshStandardMaterial
             attach="material-0"
             color={bodyColor}
-            metalness={realistic ? (green ? 0.05 : 0.62) : green ? 0.08 : 0.65}
-            roughness={realistic ? (green ? 0.82 : 0.38) : green ? 0.85 : 0.4}
+            metalness={realistic ? 0.62 : 0.65}
+            roughness={realistic ? 0.38 : 0.4}
           />
           <meshStandardMaterial
             attach="material-1"
@@ -164,9 +164,7 @@ function TrapezoidalPlenumShell({
       : "#c6cbcc"
     : selected
       ? "#67c8de"
-      : green
-        ? "#a6c77a"
-        : "#aebbbd";
+      : "#aebbbd";
   const edgeColor = realistic ? "#bfc4c5" : selected ? "#67c8de" : "#b7bdbd";
   return (
     <group>
@@ -185,10 +183,8 @@ function TrapezoidalPlenumShell({
             <meshStandardMaterial
               attach="material-0"
               color={bodyColor}
-              metalness={
-                realistic ? (green ? 0.05 : 0.62) : green ? 0.08 : 0.65
-              }
-              roughness={realistic ? (green ? 0.82 : 0.38) : green ? 0.85 : 0.4}
+              metalness={realistic ? 0.62 : 0.65}
+              roughness={realistic ? 0.38 : 0.4}
             />
             <meshStandardMaterial
               attach="material-1"
@@ -213,7 +209,7 @@ export function MachinePlenumShell({
   layout: PlenumLayout;
   selected: boolean;
   realistic?: boolean;
-  /** Corpo isolato: in F4 la lamiera lascia il posto al verde dell'isolamento. */
+  /** Corpo isolato: zincato come la lamiera, anche in F4. */
   insulated?: boolean;
   /** Bocchetta applicata direttamente: apertura sul fondo o sulla faccia frontale. */
   direct?: {
@@ -305,8 +301,8 @@ export function MachinePlenumShell({
           ? INSULATED_GREEN
           : "#c6cbcc"
         : "#aebdc0";
-  const metalness = !realistic ? 0.65 : insulated ? 0.05 : 0.62;
-  const roughness = !realistic ? 0.4 : insulated ? 0.82 : 0.38;
+  const metalness = realistic ? 0.62 : 0.65;
+  const roughness = realistic ? 0.38 : 0.4;
   return (
     <group position={[0, 0, layout.transitionDepthM]}>
       <mesh geometry={face} position={[0, 0, depth]} castShadow receiveShadow>
@@ -424,7 +420,7 @@ export function PlenumBody({
   labelRotation?: number;
   /** Render F4/dossier: lamiera fotografica, selezione ignorata. */
   realistic?: boolean;
-  /** Corpo isolato: in F4 la lamiera lascia il posto al verde dell'isolamento. */
+  /** Corpo isolato: zincato come la lamiera, anche in F4. */
   insulated?: boolean;
   /** Bocchetta applicata direttamente: apertura sul corpo. */
   direct?: {
@@ -449,10 +445,16 @@ export function PlenumBody({
         <mesh geometry={transition}>
           <meshStandardMaterial
             color={
-              realistic ? (insulated ? INSULATED_GREEN : "#b9c1c3") : "#aebfc6"
+              selected && !realistic
+                ? "#67c8de"
+                : realistic
+                  ? insulated
+                    ? INSULATED_GREEN
+                    : "#c6cbcc"
+                  : "#aebdc0"
             }
-            metalness={realistic ? (insulated ? 0.05 : 0.62) : 0.6}
-            roughness={realistic ? (insulated ? 0.82 : 0.34) : 0.32}
+            metalness={realistic ? 0.62 : 0.65}
+            roughness={realistic ? 0.38 : 0.4}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -572,16 +574,22 @@ function PlenumMesh({
       const radius = Math.min(nominal / 2000, faceWidth / 2, faceHeight / 2);
       return radius > 0.005 ? { side: directSide, opening: { radius } } : null;
     }
+    // A parete in verticale gli assi della faccia si scambiano (solo front:
+    // il caso bottom usa la profondità del corpo e resta com'è).
+    const faceMm = plenumOpeningFaceMm({
+      side: directSide,
+      faceWidthMm: airTerminalFaceWidthMm(directTerminal),
+      faceHeightMm: directTerminal.heightMm,
+      wallVertical: directTerminal.wallVertical,
+    });
     const width = Math.min(
-      Math.max(0.02, airTerminalFaceWidthMm(directTerminal) / 1000 - 0.012),
+      Math.max(0.02, faceMm.widthMm / 1000 - 0.012),
       faceWidth,
     );
     const height = Math.min(
       Math.max(
         0.02,
-        (directSide === "bottom"
-          ? (directTerminal.depthMm ?? 0)
-          : directTerminal.heightMm) /
+        (directSide === "bottom" ? (directTerminal.depthMm ?? 0) : faceMm.heightMm) /
           1000 -
           0.012,
       ),
@@ -632,21 +640,23 @@ function PlenumMesh({
     const nominal =
       variant?.nominalDiameterMm ??
       terminal?.commercialOptions?.mountingDuctDiameterMm;
+    const faceMm = plenumOpeningFaceMm({
+      side,
+      faceWidthMm: terminal ? airTerminalFaceWidthMm(terminal) : 0,
+      faceHeightMm: terminal?.heightMm ?? 0,
+      wallVertical: terminal?.wallVertical,
+    });
     const inlet: PlenumOpening | null = !terminal
       ? null
-      : circular
-        ? nominal
-          ? { side, radius: nominal / 2000 }
-          : null
-        : {
-            side,
-            width: Math.max(0.001, plenum.widthMm / 1000 - 0.024),
-            height: Math.max(
-              0.001,
-              (side === "bottom" ? plenum.depthMm : plenum.heightMm) / 1000 -
-                0.024,
-            ),
-          };
+      : attachedPlenumInlet({
+          side,
+          plenumWidthMm: plenum.widthMm,
+          plenumCrossMm: side === "bottom" ? plenum.depthMm : plenum.heightMm,
+          faceWidthMm: faceMm.widthMm,
+          faceHeightMm: faceMm.heightMm,
+          circular: !!circular,
+          nominalDiameterMm: nominal,
+        });
     const green = plenumMaterial(plenum) === "insulated";
     // Collo fino alla griglia: il corpo sta sopra il controsoffitto, ma la
     // griglia resta appesa alla quota del soffitto. Senza questo pezzo si vede
@@ -715,12 +725,10 @@ function PlenumMesh({
                     : "#c6cbcc"
                   : selected
                     ? "#67c8de"
-                    : green
-                      ? "#a6c77a"
-                      : "#aebbbd"
+                    : "#aebbbd"
               }
-              metalness={realistic ? (green ? 0.05 : 0.62) : 0.65}
-              roughness={realistic ? (green ? 0.82 : 0.38) : 0.4}
+              metalness={realistic ? 0.62 : 0.65}
+              roughness={realistic ? 0.38 : 0.4}
               side={THREE.DoubleSide}
             />
           </mesh>
@@ -752,7 +760,18 @@ function PlenumMesh({
               plenum.depthMm / 1000,
             ]}
           />
-          <meshStandardMaterial color="#9abac6" wireframe />
+          <meshStandardMaterial
+            color={
+              selected && !realistic
+                ? "#67c8de"
+                : realistic
+                  ? "#c6cbcc"
+                  : "#9abac6"
+            }
+            wireframe={!realistic}
+            metalness={realistic ? 0.62 : 0}
+            roughness={realistic ? 0.38 : 1}
+          />
         </mesh>
       )}
     </group>
@@ -779,7 +798,8 @@ export function SystemMeshes({
   /** Render F4/dossier: materiali fotografici. */
   realistic?: boolean;
 }) {
-  const chosen = (id: string) => selection.some((s) => s.id === id);
+  const chosen = (id: string) =>
+    !realistic && selection.some((s) => s.id === id);
   const isolatedRoom = isolatedRoomId
     ? project.rooms.find((r) => r.id === isolatedRoomId)
     : undefined;
@@ -935,18 +955,20 @@ export function SystemMeshes({
                 >
                   <DuctedMachineBody item={u} selected={chosen(u.id)} />
                   {/* Fronte visibile dall'alto: distingue 0° da 180°. */}
-                  <mesh
-                    position={[
-                      0,
-                      u.heightMm / 2000 + 0.002,
-                      u.depthMm / 2000 - 0.03,
-                    ]}
-                  >
-                    <boxGeometry
-                      args={[(u.widthMm / 1000) * 0.8, 0.004, 0.03]}
-                    />
-                    <meshStandardMaterial color="#00aeef" />
-                  </mesh>
+                  {!realistic && (
+                    <mesh
+                      position={[
+                        0,
+                        u.heightMm / 2000 + 0.002,
+                        u.depthMm / 2000 - 0.03,
+                      ]}
+                    >
+                      <boxGeometry
+                        args={[(u.widthMm / 1000) * 0.8, 0.004, 0.03]}
+                      />
+                      <meshStandardMaterial color="#00aeef" />
+                    </mesh>
+                  )}
                 </group>
               )),
           )}
@@ -969,6 +991,16 @@ export function SystemMeshes({
               : null;
           const position = pose?.position ?? pl.position;
           const rotation = pose?.rotation ?? pl.rotation;
+          // Il clic seleziona il titolare (bocchetta/unità specifica), non il
+          // corpo: l'highlight segue lo stesso id del clic. I plenum salvati
+          // hanno id opachi: attachmentId è il titolare vero.
+          const ownerId =
+            typeof pl.attachmentId === "string"
+              ? pl.attachmentId
+              : pl.attachmentId === undefined && pl.systemId
+                ? project.hvacSystems.find((s) => s.id === pl.systemId)
+                    ?.indoorUnits[0]?.id
+                : undefined;
           return (
             <group
               key={pl.id}
@@ -982,21 +1014,13 @@ export function SystemMeshes({
               rotation={[0, -rotation, 0]}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelect({
-                  kind: "device",
-                  id: pl.id.startsWith("terminal-plenum:")
-                    ? pl.attachmentId!
-                    : pl.id.startsWith("machine-plenum:")
-                      ? project.hvacSystems.find((s) => s.id === pl.systemId)!
-                          .indoorUnits[0].id
-                      : pl.id,
-                });
+                onSelect({ kind: "device", id: ownerId ?? pl.id });
               }}
             >
               <PlenumMesh
                 project={project}
                 plenum={pl}
-                selected={chosen(pl.id)}
+                selected={chosen(pl.id) || chosen(ownerId ?? "")}
                 realistic={realistic}
               />
             </group>

@@ -7,7 +7,12 @@ import {
 } from "pdf-lib";
 import { readFile } from "node:fs/promises";
 import { pdfQaFixture } from "../../../scripts/verification/pdf-fixture";
-import { renderDossierPdf } from "./render";
+import {
+  renderDossierPdf,
+  statusCellTone,
+  statusSegmentTone,
+} from "./render";
+import { createProject, addRectangle } from "@/domain/project";
 import { buildDossier } from "./dossier";
 import { plenumTechnicalDrawing } from "@/domain/ducted/technical-view";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
@@ -381,5 +386,88 @@ describe("Readable complete PDF contract", () => {
     expect(complete.text).not.toContain(
       "Nessun sistema split o canalizzato configurato",
     );
+  });
+  it("classifica gli stati per segmento senza tingere le celle descrittive", () => {
+    // Segmento iniziale descrittivo con esito in coda.
+    expect(statusSegmentTone("Punto documentato")).toBe("ok");
+    expect(
+      statusCellTone("Punto documentato; acustica non disponibile"),
+    ).toBeNull();
+    // Femminile assente dallo status storico.
+    expect(statusSegmentTone("profondità non pubblicata")).toBe("pending");
+    expect(
+      statusCellTone("ingombro reale da verificare; profondità non pubblicata"),
+    ).toBeNull();
+    expect(statusSegmentTone("profondità non pubblicata")).toBe("pending");
+    // Stato a metà cella: tono di segmento, non di cella.
+    expect(statusSegmentTone("da verificare")).toBe("pending");
+    expect(statusCellTone("2000 mm; da verificare; calculated")).toBeNull();
+    // Descrittiva di campi non scelti: nessun tono cella (esito assente).
+    expect(
+      statusCellTone("non scelto; non scelto; non scelta; codice X1"),
+    ).toBeNull();
+    expect(statusCellTone("non scelta")).toBe("pending");
+    // Prefisso numerico velocità/margine: tono intera cella.
+    expect(statusCellTone("2,34 m/s; entro criterio")).toBe("ok");
+    expect(statusCellTone("-1,20 / WARNING")).toBe("warning");
+    expect(statusCellTone("sufficiente")).toBe("ok");
+    // Descrittiva con misure ma non esito numerico: niente tono intero.
+    expect(
+      statusCellTone("quota 2,7 m; 0 gradi; plenum non collegato"),
+    ).toBeNull();
+  });
+  it("compiles a monochrome dossier with images where canvas APIs are absent", async () => {
+    const project = pdfQaFixture();
+    const bytes = await renderDossierPdf(project, {
+      variant: "summary",
+      monochrome: true,
+      renderImages: [
+        {
+          title: "Render di verifica",
+          floorId: project.floors[0].id,
+          mimeType: "image/jpeg",
+          width: 1024,
+          height: 1024,
+          bytes: new Uint8Array(
+            await readFile("public/materials3d/stone/basecolor.jpg"),
+          ),
+        },
+      ],
+    });
+    const document = await PDFDocument.load(bytes);
+    expect(document.getTitle()).toContain("bianco e nero");
+    expect(document.getPageCount()).toBeGreaterThan(0);
+  });
+  it("draws the room label horizontal on a turned sheet for a narrow room", async () => {
+    let project = createProject("Tavola ruotata", 35);
+    project = addRectangle(project, project.floors[0].id, {
+      width: 2,
+      length: 9,
+      height: 2.7,
+      name: "Corridoio stretto",
+    });
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const task = pdfjs.getDocument({
+      data: await renderDossierPdf(project),
+    });
+    const document = await task.promise;
+    try {
+      let nameItem: { transform: number[] } | undefined;
+      for (let page = 1; page <= document.numPages && !nameItem; page++) {
+        const content = await (await document.getPage(page)).getTextContent();
+        for (const item of content.items) {
+          if ("str" in item && item.str === "Corridoio stretto") {
+            nameItem = item as { transform: number[] };
+            break;
+          }
+        }
+      }
+      expect(nameItem).toBeTruthy();
+      // Testo pagina-orizzontale (b≈0): la decisione ruota/non-ruota deve
+      // tenere conto della tavola ruotata 90°.
+      expect(Math.abs(nameItem!.transform[1])).toBeLessThan(0.01);
+    } finally {
+      await task.destroy();
+    }
   });
 });

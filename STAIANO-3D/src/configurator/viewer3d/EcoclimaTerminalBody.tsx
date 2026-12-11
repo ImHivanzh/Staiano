@@ -5,6 +5,7 @@ import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
 import { grilleHinge } from "./EcoclimaGrille";
+import { RAL9016 } from "./use-surface-materials";
 
 /** Blender terminal model: face scaled to width x height, front plane on local z 0, body behind it. */
 export default function EcoclimaTerminalBody({
@@ -38,7 +39,7 @@ export default function EcoclimaTerminalBody({
       : color === "RAL9005"
         ? "#171819"
         : color === "RAL9016"
-          ? "#f4f4f0"
+          ? RAL9016
           : null;
     const finish = tinted ?? (natural ? "#b5bdbf" : "#f4f4f0");
     // Griglie (url da ecoclimaGrilleUrl) vs diffusori (/diffusers/): solo le

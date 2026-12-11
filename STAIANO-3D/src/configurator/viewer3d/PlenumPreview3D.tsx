@@ -235,9 +235,9 @@ function Scene({
   );
   return (
     <>
-      <color attach="background" args={["#f1f5f2"]} />
+      <color attach="background" args={["#edf2f6"]} />
       <ambientLight intensity={0.8} />
-      <hemisphereLight args={["#f4f9ff", "#80907c", 1.3]} />
+      <hemisphereLight args={["#f4f9ff", "#8a97a3", 1.3]} />
       <directionalLight
         position={[extent, extent * 2, extent * 2]}
         intensity={2.5}
@@ -295,9 +295,9 @@ function Scene({
       {layout.transitionDepthM > 0 && (
         <mesh geometry={transition}>
           <meshStandardMaterial
-            color="#b7c6cc"
-            metalness={0.5}
-            roughness={0.42}
+            color="#aebdc0"
+            metalness={0.65}
+            roughness={0.4}
             side={THREE.DoubleSide}
           />
         </mesh>

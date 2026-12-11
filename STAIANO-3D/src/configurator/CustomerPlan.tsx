@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import type { Project } from "@/schemas/project";
 import { roomTonePalette } from "@/domain/room-tone";
+import { roomLabelPointAvoiding } from "@/domain/geometry/room-label";
 import { formatNumber } from "@/utils/format";
 import styles from "./CustomerView.module.css";
 
@@ -152,19 +153,47 @@ export function CustomerPlan({
           />
         ))}
         {plan.rooms.map((room) => {
-          const label = room.centroid;
+          const roomWidth =
+            Math.max(...room.polygon.map((p) => p.x)) -
+            Math.min(...room.polygon.map((p) => p.x));
+          const roomFont = Math.min(
+            font,
+            (roomWidth * 1.6) / Math.max(1, room.name.length),
+          );
+          const areaText = `${formatNumber(room.netAreaM2)} m²`;
+          const label = roomLabelPointAvoiding(
+            room.polygon,
+            plan.devices
+              .filter(({ item }) => item.roomId === room.id)
+              .map(({ item }) => ({
+                x: item.position.x,
+                y: item.position.y,
+                // Mezza diagonale del rect (profondità minima 120mm come in pianta).
+                radius:
+                  Math.hypot(
+                    item.widthMm ?? 0,
+                    Math.max(item.depthMm ?? 0, 120),
+                  ) / 2000,
+              })),
+            Math.max(
+              room.name.length * roomFont,
+              areaText.length * roomFont * 0.78,
+            ) *
+              0.3,
+            roomFont * 1.5,
+          );
           return (
             <g key={room.id} textAnchor="middle" className={styles.planLabel}>
-              <text x={label.x} y={label.y - font * 0.15} fontSize={font}>
+              <text x={label.x} y={label.y - roomFont * 0.15} fontSize={roomFont}>
                 {room.name}
               </text>
               <text
                 x={label.x}
-                y={label.y + font * 0.95}
-                fontSize={font * 0.78}
+                y={label.y + roomFont * 0.95}
+                fontSize={roomFont * 0.78}
                 className={styles.planArea}
               >
-                {formatNumber(room.netAreaM2)} m²
+                {areaText}
               </text>
             </g>
           );

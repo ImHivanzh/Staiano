@@ -82,7 +82,7 @@
   max-height: 110px;
   overflow: auto;
   padding: 8px 10px;
-  border-left: 3px solid #87601b;
+  border-left: 3px solid var(--ambra);
   background: #fbf5e8;
   font-size: 13px;
   line-height: 1.5;
@@ -200,8 +200,8 @@
   font-weight: 700;
 }
 .steps li[data-done] > span:first-child {
-  border-color: #2f7d4f;
-  background: #2f7d4f;
+  border-color: var(--verde);
+  background: var(--verde);
   color: #fff;
 }
 .steps li[aria-current="step"] {
@@ -334,7 +334,7 @@
   max-width: 760px;
   margin-block: 12px;
   padding: 10px 14px;
-  border: 1px solid #b3261e;
+  border: 1px solid var(--rosso);
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -371,14 +371,14 @@
 }
 .aiStatus[data-state="ready"] .dot,
 .aiStatus[data-state="installed"] .dot {
-  background: #2f7d4f;
+  background: var(--verde);
 }
 .aiStatus[data-state="preparing"] .dot,
 .aiStatus[data-state="busy"] .dot {
-  background: #87601b;
+  background: var(--ambra);
 }
 .aiStatus[data-state="error"] .dot {
-  background: #b3261e;
+  background: var(--rosso);
 }
 
 /* Caricamento ed errori restano visibili finché servono. */
@@ -396,7 +396,7 @@
   max-width: 760px;
   margin: 12px 0;
   padding: 10px 14px;
-  border: 1px solid #e3b4b0;
+  border: 1px solid var(--rosso);
   border-left-width: 4px;
   border-radius: 8px;
   background: #fdf1f0;
@@ -464,7 +464,7 @@
   font-size: 12px;
 }
 .stepSection[data-done] > h3 > span {
-  background: #2f7d4f;
+  background: var(--verde);
   color: #fff;
 }
 .stepSection > h3 > small {
@@ -474,7 +474,7 @@
   font-weight: 600;
 }
 .stepSection[data-done] > h3 > small {
-  color: #2f7d4f;
+  color: var(--verde);
 }
 
 /* Azione finale sempre visibile nel piede della finestra. */

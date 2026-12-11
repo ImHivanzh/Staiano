@@ -151,6 +151,147 @@ it("il cavedio del finto pilastro apre il controsoffitto fino alla sua impronta"
   );
 });
 
+it("l'hint sul cavedio usa il punto del pannello, non il primo corpo colpito ~1,3 m prima", () => {
+  // Gemello del caso S.P.: il flessibile Ø248 colpisce prima un ostacolo a
+  // nord-ovest, poi scende in diagonale e morde il pannello sud del cavedio.
+  // value.point è il primo impatto; l'hint «allarga di X» deve venire dal
+  // punto sul pannello (o essere generico), mai dalla distanza dall'ostacolo.
+  let p = fixture();
+  p.rooms[0].ceilingHeightM = 2.5;
+  p.rooms[0].heightM = 3.5;
+  p = insertPlenum(p, p.rooms[0].id, { x: 6, y: 5 });
+  const plenum = p.plenums.at(-1)!;
+  Object.assign(plenum, { elevationM: 0.2, status: "manual" as const });
+  p.pillars = [
+    {
+      id: "obstacle",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 4.3, y: 5.05 },
+      rotation: 0,
+      widthMm: 400,
+      depthMm: 400,
+      heightMm: 3500,
+      locked: false,
+    },
+    {
+      id: "casing",
+      floorId: p.floors[0].id,
+      kind: "drywall",
+      position: { x: 6, y: 5 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+      locked: false,
+    },
+  ];
+  const path = hose(p, "hose", [
+    point(3.2, 5.3, 2.67),
+    point(5.6, 4.72, 2.67),
+    point(5.9, 4.7, 2.35),
+    point(6, 4.95, 1.6),
+    point(6, 5, 0.8),
+    point(6, 5, 0.46),
+  ]);
+  path.diameterMm = 248;
+  path.radiusM = 0.149;
+  path.endIds = [plenum.id];
+  path.entityId = path.id;
+  path.duct = {
+    id: path.id,
+    systemId: "system",
+    plenumId: plenum.id,
+    terminalId: null,
+    branchId: `${plenum.id}:1`,
+    kind: "flexible",
+    shape: "circle",
+    widthMm: null,
+    heightMm: null,
+    diameterMm: 248,
+    routing: "manual",
+    waypoints: [],
+    decisionOrigin: "calculated",
+    locked: false,
+  };
+  const collision = findDuctCollisions(p, [path]).get(path.id)!;
+  expect(collision).toBeDefined();
+  expect(collision.withIds).toContain("obstacle");
+  expect(collision.withIds).toContain("casing");
+  const widen = /allarga il finto pilastro di circa (\d+) mm/.exec(
+    collision.message,
+  );
+  expect(widen !== null && Number(widen[1]) <= 300).toBe(true);
+});
+
+it("attraversamento lontano dall'impronta: hint generico, nessun millimetrico inventato", () => {
+  // Gemello del caso sopra, ma la diagonale scende ~0,4 m a sud-ovest del
+  // cavedio: il punto d'impatto col controsoffitto è lontano dal bordo del
+  // foro, quindi l'avviso non quantifica un allargamento senza senso.
+  let p = fixture();
+  p.rooms[0].ceilingHeightM = 2.5;
+  p.rooms[0].heightM = 3.5;
+  p = insertPlenum(p, p.rooms[0].id, { x: 6, y: 5 });
+  const plenum = p.plenums.at(-1)!;
+  Object.assign(plenum, { elevationM: 0.2, status: "manual" as const });
+  p.pillars = [
+    {
+      id: "obstacle",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 4.3, y: 5.05 },
+      rotation: 0,
+      widthMm: 400,
+      depthMm: 400,
+      heightMm: 3500,
+      locked: false,
+    },
+    {
+      id: "casing",
+      floorId: p.floors[0].id,
+      kind: "drywall",
+      position: { x: 6, y: 5 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+      locked: false,
+    },
+  ];
+  const path = hose(p, "hose", [
+    point(3.2, 5.3, 2.67),
+    point(5.6, 4.72, 2.67),
+    point(4.9, 4.15, 1.9),
+    point(4.9, 4, 0.46),
+  ]);
+  path.diameterMm = 248;
+  path.radiusM = 0.149;
+  path.endIds = [plenum.id];
+  path.entityId = path.id;
+  path.duct = {
+    id: path.id,
+    systemId: "system",
+    plenumId: plenum.id,
+    terminalId: null,
+    branchId: `${plenum.id}:1`,
+    kind: "flexible",
+    shape: "circle",
+    widthMm: null,
+    heightMm: null,
+    diameterMm: 248,
+    routing: "manual",
+    waypoints: [],
+    decisionOrigin: "calculated",
+    locked: false,
+  };
+  const collision = findDuctCollisions(p, [path]).get(path.id)!;
+  expect(collision).toBeDefined();
+  expect(collision.withIds).toContain("obstacle");
+  expect(collision.message).toMatch(/sposta il percorso/i);
+  expect(collision.message).not.toMatch(/allarga[^.]*\d+\s*mm/);
+  expect(collision.message).not.toMatch(/circa \d+ mm verso/);
+});
+
 it("il flessibile attraversa il vuoto del finto pilastro ma non i suoi pannelli", () => {
   const p = fixture();
   p.pillars = [

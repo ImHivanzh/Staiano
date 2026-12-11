@@ -1588,9 +1588,16 @@ function flexibleRouteTier(
       casingLevel == null || casingRoofMax == null
         ? []
         : [
+            // +0,45 e il tetto vuoto solo con gemello o priori: senza, l'asse
+            // deve stare sopra l'ingombro del tubo già in corsia, non solo
+            // sopra il controsoffitto. Il filtro sotto e il clamp di
+            // inVoidAbove tengono il solaio.
             ...new Set([
               casingLevel + 0.17,
-              Math.min(casingLevel + 0.21, casingRoofMax),
+              casingLevel + 0.21,
+              ...(twin || prior.length
+                ? [casingLevel + 0.45, casingRoofMax]
+                : []),
             ]),
           ]
             .filter(
@@ -2765,6 +2772,51 @@ function branchPriority(project: Project, duct: Duct): number {
   return 0;
 }
 
+/**
+ * Distanza in pianta stacco del plenum della bocchetta → macchina.
+ * A parità di terminale (stessa priorità) l'indice dello stacco è arbitrario:
+ * lo stacco più vicino va tracciato per primo nella corsia bassa, l'altro si
+ * impila sopra il suo ingombro invece di scendere addosso al pannello.
+ */
+function stubMachineDistance(project: Project, duct: Duct): number {
+  const terminal = duct.terminalId
+    ? project.airTerminals.find((t) => t.id === duct.terminalId)
+    : undefined;
+  if (!terminal) return 0;
+  const body = terminalPlenum(project, terminal);
+  if (!body) return 0;
+  const index = Number(duct.branchId?.split(":").at(-1) ?? 0);
+  let portIndex = index;
+  if (duct.plenumId !== body.id) {
+    const plenum = project.plenums.find((p) => p.id === duct.plenumId);
+    const port = plenum
+      ? placedPlenumGeometry(project, plenum)?.ports.find(
+          (item) => item.branch.id === duct.branchId,
+        )
+      : undefined;
+    portIndex = port?.branch.terminalPortIndex ?? index;
+  }
+  const end = attachedPlenumPorts(project, body)[portIndex];
+  if (!end) return 0;
+  // Senza unità interne `machinePlenum` non ha un corpo da cui partire:
+  // vale il plenum macchina salvato (stesso impianto e lato, non agganciato
+  // a una bocchetta); senza nessuno dei due la distanza non esiste e i due
+  // stacchi restano pari merito (decide il suffisso del branchId).
+  const machine =
+    project.hvacSystems
+      .find((system) => system.id === duct.systemId)
+      ?.indoorUnits[0]?.position ??
+    project.plenums.find(
+      (plenum) =>
+        plenum.systemId === duct.systemId &&
+        plenum.use === terminal.use &&
+        !plenum.directTerminalId &&
+        !project.airTerminals.some((t) => t.id === plenum.attachmentId),
+    )?.position;
+  if (!machine) return 0;
+  return Math.hypot(end.x - machine.x, end.y - machine.y);
+}
+
 /** Ordine geometrico stabile: non dipende dagli id casuali di un progetto nuovo. */
 function branchKey(project: Project, duct: Duct): number[] {
   const terminal = duct.terminalId
@@ -2773,6 +2825,7 @@ function branchKey(project: Project, duct: Duct): number[] {
   return [
     terminal?.position.x ?? 0,
     terminal?.position.y ?? 0,
+    stubMachineDistance(project, duct),
     Number(duct.branchId?.split(":").at(-1) ?? 0),
     duct.waypoints.length,
   ];
@@ -2796,8 +2849,22 @@ function priorHoses(
   beforeDuctId?: string,
 ): HoseTrace[] {
   const current = project.ducts?.find((duct) => duct.id === beforeDuctId);
-  const currentPriority = current ? branchPriority(project, current) : Infinity;
-  const currentKey = current ? branchKey(project, current) : null;
+  // Priorità e chiave costano (stacchi, geometrie plenum): una volta per
+  // canale in questa chiamata, riusate da filtro e ordinamento.
+  const memo = new Map<string, { priority: number; key: number[] }>();
+  const info = (duct: Duct) => {
+    let value = memo.get(duct.id);
+    if (!value)
+      memo.set(
+        duct.id,
+        (value = {
+          priority: branchPriority(project, duct),
+          key: branchKey(project, duct),
+        }),
+      );
+    return value;
+  };
+  const currentInfo = current ? info(current) : null;
   const ordered = (project.ducts ?? [])
     .filter(
       (other) =>
@@ -2806,16 +2873,15 @@ function priorHoses(
         other.terminalId &&
         project.plenums.find((p) => p.id === other.plenumId)?.floorId ===
           floorId &&
-        (!current ||
-          branchPriority(project, other) > currentPriority ||
-          (branchPriority(project, other) === currentPriority &&
-            currentKey !== null &&
-            compareKeys(branchKey(project, other), currentKey) < 0)),
+        (!currentInfo ||
+          info(other).priority > currentInfo.priority ||
+          (info(other).priority === currentInfo.priority &&
+            compareKeys(info(other).key, currentInfo.key) < 0)),
     )
     .sort(
       (a, b) =>
-        branchPriority(project, b) - branchPriority(project, a) ||
-        compareKeys(branchKey(project, a), branchKey(project, b)),
+        info(b).priority - info(a).priority ||
+        compareKeys(info(a).key, info(b).key),
     );
   const list: HoseTrace[] = [];
   for (const other of ordered) {

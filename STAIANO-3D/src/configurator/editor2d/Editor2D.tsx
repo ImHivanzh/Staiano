@@ -100,9 +100,9 @@ function readableLabel(rotation: number, centerY: number) {
     ? `rotate(180 0 ${centerY})`
     : undefined;
 }
-/** Corpo carattere che tiene le 4 righe di portata dentro il box della macchina. */
-function airflowFontSize(u: number, widthMm: number, depthMm: number) {
-  return Math.min(u * 11, widthMm / 14000, depthMm / 5200);
+/** Dettaglio 4 righe solo da selezionata o zoom forte; a fit 2 righe compatte. */
+function airflowDetailed(u: number, selected: boolean) {
+  return selected || u < 0.005;
 }
 type DuctLine = { valid: boolean; points: Point[] };
 /**
@@ -155,11 +155,21 @@ function MachineAirflowText({
   systemId,
   rotation,
   fontSize,
+  boxWidthMm,
+  boxDepthMm,
+  lift = 0,
+  detailed = false,
 }: {
   project: Project;
   systemId: string;
   rotation: number;
   fontSize: number;
+  boxWidthMm: number;
+  boxDepthMm: number;
+  /** Stagger anti-overlap: sollevamento mondo del blocco (m), da airflowLifts. */
+  lift?: number;
+  /** 4 righe solo da selezionata/zoom forte; a fit 2 righe compatte. */
+  detailed?: boolean;
 }) {
   // Le due letture costano O(bocchette × stanze): una volta per progetto/sistema,
   // non a ogni render dell'etichetta.
@@ -173,35 +183,57 @@ function MachineAirflowText({
   const supply = balance.supply;
   const returned = balance.returned;
   const available = supply.required > 0;
-  const lines = [
-    ["Mandata", supply],
-    ["Ripresa", returned],
-  ] as const;
+  const requiredText = (label: string, value: typeof supply) =>
+    `${label}: ${available ? `${formatNumber(value.required)} m³/h` : "n.d."}`;
+  const coverText = (value: typeof supply) =>
+    `Da coprire: ${available ? `${formatNumber(value.remaining)} m³/h` : "n.d."}`;
+  const rows = detailed
+    ? [
+        requiredText("Mandata", supply),
+        ...(available && supply.remaining === 0 ? [] : [coverText(supply)]),
+        requiredText("Ripresa", returned),
+        ...(available && returned.remaining === 0 ? [] : [coverText(returned)]),
+      ]
+    : // Compatte a fit: interi senza decimali (es. "Ripresa 254 m³/h").
+      [
+        `Mandata ${available ? `${formatNumber(supply.required, 0)} m³/h` : "n.d."}`,
+        `Ripresa ${available ? `${formatNumber(returned.required, 0)} m³/h` : "n.d."}`,
+      ];
+  // Compatte a fit: candidato pieno (10px, max 0,12 m), niente cap bbox.
+  // Dettaglio: la riga più lunga sta nella larghezza mondo del box ruotato.
+  const cos = Math.abs(Math.cos(rotation)),
+    sin = Math.abs(Math.sin(rotation)),
+    worldWidth = (boxWidthMm / 1000) * cos + (boxDepthMm / 1000) * sin,
+    longest = Math.max(...rows.map((row) => row.length), detailed ? 25 : 1),
+    font = detailed
+      ? Math.min(fontSize, worldWidth / (longest * 0.58))
+      : fontSize;
+  const degrees = (rotation * 180) / Math.PI;
+  // Ancora sopra il corpo NEL MONDO: punto locale = R(-rot)·(0,-distanza),
+  // così a corpo ruotato 90° il blocco sta sopra (non di lato) nel mondo.
+  const anchorDist = font * 1.5 + lift,
+    anchorX = -anchorDist * Math.sin(rotation),
+    anchorY = -anchorDist * Math.cos(rotation);
   return (
     <text
       data-testid="machine-airflow"
       data-system-id={systemId}
-      x={0}
-      y={-fontSize * 1.5}
-      transform={readableLabel(rotation, 0)}
+      x={anchorX}
+      y={anchorY}
+      // Contro-rotazione completa: testo sempre orizzontale nel mondo.
+      transform={`rotate(${-degrees} ${anchorX} ${anchorY})`}
       textAnchor="middle"
-      fontSize={fontSize}
+      className="quota-pianta"
+      fontSize={font}
       fontWeight={600}
       fill="var(--testo)"
       pointerEvents="none"
       style={{ fontVariantNumeric: "tabular-nums" }}
     >
-      {lines.map(([label, balance], index) => (
-        <Fragment key={label}>
-          <tspan x={0} dy={index ? fontSize * 1.3 : 0}>
-            {label}:{" "}
-            {available ? `${formatNumber(balance.required)} m³/h` : "n.d."}
-          </tspan>
-          <tspan x={0} dy={fontSize * 1.15}>
-            Da coprire:{" "}
-            {available ? `${formatNumber(balance.remaining)} m³/h` : "n.d."}
-          </tspan>
-        </Fragment>
+      {rows.map((row, index) => (
+        <tspan key={index} x={anchorX} dy={index ? font * 1.3 : 0}>
+          {row}
+        </tspan>
       ))}
     </text>
   );
@@ -404,7 +436,7 @@ export function Editor2D({
       )
     );
   }
-  const initialPlacementFit = useRef(!!placement || !!configuration);
+  const initialPlacementFit = useRef(true);
   const svg = useRef<SVGSVGElement>(null),
     drag = useRef<Drag | null>(null),
     // Rilascio più recente: il timeout del precedente non spegne il nuovo skeleton.
@@ -608,32 +640,275 @@ export function Editor2D({
       walls.reduce((sum, wall) => sum + wall.start.y + wall.end.y, 0) /
       (2 * Math.max(1, walls.length)),
   };
-  const roomLabels = useMemo(() => {
-    const devices = [
-      ...(project?.radiators ?? []),
-      ...(project?.airTerminals ?? []),
-      ...(project?.hvacSystems.flatMap((system) => system.indoorUnits) ?? []),
-    ];
-    return new Map(
-      project?.rooms.map((room) => [
-        room.id,
-        roomLabelPointAvoiding(
-          room.polygon,
-          devices
-            .filter((item) => item.roomId === room.id)
-            .map((item) => ({
-              x: item.position.x,
-              y: item.position.y,
-              radius: Math.max(item.widthMm ?? 0, item.depthMm ?? 0) / 2000,
-            })),
+  // Primo plenum macchina per sistema (ordine array): solo lui porta il
+  // testo portate — gli altri (ripresa/mandata) non duplicano lo stesso blocco.
+  const firstMachinePlenumIds = useMemo(() => {
+    const seenSystems = new Set<string>();
+    const first = new Set<string>();
+    for (const p of viewProject?.plenums ?? []) {
+      if (p.floorId !== activeFloorId || !p.attachmentId) continue;
+      const system = project?.hvacSystems.find(
+        (s) =>
+          s.type === "ducted" &&
+          s.indoorUnits.some((u) => u.id === p.attachmentId),
+      );
+      if (!system || seenSystems.has(system.id)) continue;
+      seenSystems.add(system.id);
+      first.add(p.id);
+    }
+    return first;
+  }, [viewProject?.plenums, project?.hvacSystems, activeFloorId]);
+  // Stagger anti-overlap dei blocchi portate: da sinistra a destra, chi
+  // si sovrappone in x al precedente sale di (altezza blocco + 2px) a cascata.
+  const airflowLifts = useMemo(() => {
+    const systems = viewProject?.hvacSystems ?? project?.hvacSystems ?? [];
+    const plenums = viewProject?.plenums ?? [];
+    const localU = Math.max(view.w / size.width, view.h / size.height);
+    const candidate = Math.min(localU * 10, 0.12);
+    type Block = {
+      id: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      font: number;
+      lift: number;
+    };
+    const blocks: Block[] = [];
+    const add = (
+      id: string,
+      position: Point,
+      rotation: number,
+      widthMm: number,
+      depthMm: number,
+      systemId: string,
+    ) => {
+      const detailed = selection.some((s) => s.id === id) || localU < 0.005;
+      // Stesso longest del componente: max(25, riga reale più lunga).
+      let chars = detailed ? 25 : 19;
+      if (detailed && project) {
+        const supply = terminalAirflowBalance(project, systemId, "supply");
+        const returned = terminalAirflowBalance(project, systemId, "return");
+        const available = supply.required > 0;
+        const rows = [
+          `Mandata: ${available ? `${formatNumber(supply.required)} m³/h` : "n.d."}`,
+          `Da coprire: ${available ? `${formatNumber(supply.remaining)} m³/h` : "n.d."}`,
+          `Ripresa: ${available ? `${formatNumber(returned.required)} m³/h` : "n.d."}`,
+          `Da coprire: ${available ? `${formatNumber(returned.remaining)} m³/h` : "n.d."}`,
+        ];
+        chars = Math.max(chars, ...rows.map((row) => row.length));
+      }
+      let font = candidate;
+      if (detailed) {
+        const worldWidth =
+          (widthMm / 1000) * Math.abs(Math.cos(rotation)) +
+          (depthMm / 1000) * Math.abs(Math.sin(rotation));
+        font = Math.min(candidate, worldWidth / (chars * 0.58));
+      }
+      blocks.push({
+        id,
+        x: position.x,
+        y: position.y,
+        w: chars * 0.58 * font,
+        h: (1.3 * ((detailed ? 4 : 2) - 1) + 1.2) * font,
+        font,
+        lift: 0,
+      });
+    };
+    const machinePlenums = plenums.filter(
+      (p) =>
+        p.floorId === activeFloorId &&
+        !!p.attachmentId &&
+        systems.some(
+          (s) =>
+            s.type === "ducted" &&
+            s.indoorUnits.some((u) => u.id === p.attachmentId),
         ),
-      ]),
+    );
+    machinePlenums
+      .filter((p) => firstMachinePlenumIds.has(p.id))
+      .forEach((p) => {
+        const system = systems.find(
+          (s) =>
+            s.type === "ducted" &&
+            s.indoorUnits.some((u) => u.id === p.attachmentId),
+        );
+        if (system)
+          add(p.id, p.position, p.rotation, p.widthMm, p.depthMm, system.id);
+      });
+    const hasMachinePlenum = (ids: string[]) =>
+      machinePlenums.some(
+        (p) =>
+          typeof p.attachmentId === "string" && ids.includes(p.attachmentId),
+      );
+    for (const system of systems.filter(
+      (s) => !s.fanCoilId && s.type === "ducted",
+    ))
+      for (const unit of system.indoorUnits)
+        if (
+          unit.floorId === activeFloorId &&
+          !hasMachinePlenum([unit.id])
+        )
+          add(unit.id, unit.position, unit.rotation, unit.widthMm, unit.depthMm, system.id);
+    for (const fanCoil of viewProject?.fanCoils ?? project?.fanCoils ?? []) {
+      if (fanCoil.floorId !== activeFloorId || !project) continue;
+      const system = fanCoilAirSystem(project, fanCoil.id);
+      if (!system) continue;
+      if (
+        hasMachinePlenum([
+          fanCoil.id,
+          ...system.indoorUnits.map((u) => u.id),
+        ])
+      )
+        continue;
+      add(
+        fanCoil.id,
+        fanCoil.position,
+        fanCoil.rotation,
+        fanCoil.widthMm,
+        fanCoilPlanDepthMm(fanCoil),
+        system.id,
+      );
+    }
+    blocks.sort((a, b) => a.x - b.x || a.y - b.y);
+    const rectOf = (b: Block) => {
+      const top = b.y - (1.5 * b.font + b.lift) - 0.9 * b.font;
+      return {
+        left: b.x - b.w / 2,
+        right: b.x + b.w / 2,
+        top,
+        bottom: top + b.h,
+      };
+    };
+    const placed: Block[] = [];
+    const lifts = new Map<string, number>();
+    // Clamp: mai sopra la planimetria; se non c'è spazio resta l'overlap.
+    const planMinY = bounds(walls.flatMap((w) => [w.start, w.end])).minY;
+    for (const block of blocks) {
+      let rect = rectOf(block);
+      while (
+        placed.some((other) => {
+          const o = rectOf(other);
+          return (
+            rect.left < o.right &&
+            rect.right > o.left &&
+            rect.top < o.bottom &&
+            rect.bottom > o.top
+          );
+        })
+      ) {
+        const maxLift = block.y - 2.4 * block.font - planMinY;
+        if (maxLift <= block.lift) break;
+        block.lift = Math.min(block.lift + block.h + 2 * localU, maxLift);
+        rect = rectOf(block);
+        if (block.lift >= maxLift) break;
+      }
+      placed.push(block);
+      lifts.set(block.id, block.lift);
+    }
+    return lifts;
+  }, [
+    project,
+    viewProject,
+    activeFloorId,
+    view,
+    size,
+    selection,
+    firstMachinePlenumIds,
+    walls,
+  ]);
+  const roomLabels = useMemo(() => {
+    // Ostacoli: apparecchi della stanza, plenum e corpi macchina canalizzate
+    // inclusi — senza, il nome cadeva sopra PLx e macchine a fit. Per i corpi
+    // con blocco portate (fan-coil, plenum, canalizzate) l'ostacolo è la bbox
+    // macchina espansa in alto dell'altezza del blocco testo (2 righe).
+    // textBlock solo per i corpi che renderizzano davvero il blocco portate
+    // (stesse dedupe di render/stagger): niente ostacoli fantasma.
+    const rendersAirflow = (item: { id: string }) =>
+      airflowLifts.has(item.id);
+    const devices = [
+      ...(project?.radiators ?? []).map((item) => ({ item, textBlock: false })),
+      ...(project?.airTerminals ?? []).map((item) => ({
+        item,
+        textBlock: false,
+      })),
+      ...(project?.fanCoils ?? []).map((item) => ({
+        item,
+        textBlock: rendersAirflow(item),
+      })),
+      ...(project?.plenums ?? []).map((item) => ({
+        item,
+        textBlock: rendersAirflow(item),
+      })),
+      ...(project?.hvacSystems.flatMap((system) => system.indoorUnits) ?? []).map(
+        (item) => ({ item, textBlock: rendersAirflow(item) }),
+      ),
+    ];
+    // Mezze misure reali dell'etichetta (nome a 14px, cap 0,26 m): i default
+    // fissi di roomLabelPointAvoiding la facevano traboccare dal locale.
+    const localU = Math.max(view.w / size.width, view.h / size.height);
+    const nameFont = Math.min(localU * 14, 0.26);
+    const airflowCandidate = Math.min(localU * 10, 0.12);
+    return new Map(
+      project?.rooms.map((room) => {
+        const obstacles = devices
+          .filter(({ item }) => item.roomId === room.id)
+          .map(({ item, textBlock }) => {
+            const radius =
+              Math.max(item.widthMm ?? 0, item.depthMm ?? 0) / 2000;
+            if (!textBlock) {
+              return { x: item.position.x, y: item.position.y, radius };
+            }
+            // Centro sull'ancora mondo del testo (sopra il corpo, stagger
+            // incluso: x=centro corpo, y=centro-lift) + raggio del blocco.
+            const lift =
+              1.5 * airflowCandidate + (airflowLifts.get(item.id) ?? 0);
+            return {
+              x: item.position.x,
+              y: item.position.y - lift,
+              radius: radius + 1.5 * airflowCandidate,
+            };
+          });
+        const nameLength = Math.max(1, room.name?.length ?? 0);
+        const roomWidth =
+          Math.max(...room.polygon.map((p) => p.x)) -
+          Math.min(...room.polygon.map((p) => p.x));
+        let font = Math.min(nameFont, (roomWidth * 1.6) / nameLength);
+        let point = roomLabelPointAvoiding(
+          room.polygon,
+          obstacles,
+          nameLength * font * 0.3,
+          40 * localU,
+        );
+        // Nome ancora sopra un ostacolo: riduci il font finché sta.
+        const hitsObstacle = (f: number) =>
+          obstacles.some(
+            (o) =>
+              Math.abs(o.x - point.x) < nameLength * f * 0.3 + o.radius &&
+              Math.abs(o.y - point.y) < 40 * localU + o.radius,
+          );
+        for (let attempt = 0; attempt < 3 && hitsObstacle(font); attempt++) {
+          font *= 0.75;
+          point = roomLabelPointAvoiding(
+            room.polygon,
+            obstacles,
+            nameLength * font * 0.3,
+            40 * localU,
+          );
+        }
+        return [room.id, { ...point, fontSize: font }] as const;
+      }),
     );
   }, [
     project?.rooms,
     project?.radiators,
     project?.airTerminals,
+    project?.fanCoils,
+    project?.plenums,
     project?.hvacSystems,
+    view,
+    size,
+    airflowLifts,
   ]);
   // Quote dei muri: wallRun è O(muri²) per chiamata, quindi si calcola una
   // volta per progetto e non a ogni render (cioè a ogni movimento del mouse).
@@ -709,6 +984,7 @@ export function Editor2D({
   const labelSize = (pixels: number, maxMetres: number) =>
     Math.min(u * pixels, maxMetres);
   const fitRef = useRef(fit);
+  fitRef.current = fit;
   useEffect(() => {
     const node = svg.current;
     if (!node) return;
@@ -758,16 +1034,41 @@ export function Editor2D({
           floor.background.heightPx * floor.background.metersPerPixel,
       );
     }
-    const ratio = svg.current
-      ? svg.current.clientWidth / Math.max(1, svg.current.clientHeight)
-      : 1.4;
-    const w = Math.max(b.maxX - b.minX + 2, (b.maxY - b.minY + 2) * ratio),
-      h = w / ratio;
+    const clientWidth = svg.current?.clientWidth ?? 0,
+      clientHeight = svg.current?.clientHeight ?? 0;
+    if (!clientWidth || !clientHeight) return;
+    const ratio = clientWidth / clientHeight;
+    const w = Math.min(
+      500,
+      Math.max(1, Math.max(b.maxX - b.minX + 2, (b.maxY - b.minY + 2) * ratio)),
+    );
+    const h = w / ratio;
     setView({
       x: (b.minX + b.maxX - w) / 2,
       y: (b.minY + b.maxY - h) / 2,
       w,
       h,
+    });
+  }
+  // Fit iniziale anche in modalità principale, al mount e a ogni cambio piano.
+  useEffect(() => {
+    if (!svg.current?.clientWidth) return;
+    initialPlacementFit.current = false;
+    fit();
+    // fit legge muri/piano correnti dalla chiusura del render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFloorId]);
+  /** Zoom pulsanti attorno al centro vista, clamp w 1..500 come la rotella. */
+  function zoomByCenter(factor: number) {
+    setView((v) => {
+      const w = Math.min(500, Math.max(1, v.w * factor));
+      const h = (w * v.h) / v.w;
+      return {
+        x: v.x + v.w / 2 - w / 2,
+        y: v.y + v.h / 2 - h / 2,
+        w,
+        h,
+      };
     });
   }
   // Reset unfinished drawing when the tool or floor changes.
@@ -1623,6 +1924,16 @@ export function Editor2D({
         roomId: "roomId" in o && typeof o.roomId === "string" ? o.roomId : "",
         wallId: null,
       });
+    // Plenum macchina (agganciato all'unità interna ducted, non a una
+    // bocchetta): porta lo stesso testo portate compatto della macchina.
+    const machinePlenumSystem =
+      "attachmentId" in o && o.attachmentId
+        ? project?.hvacSystems.find(
+            (s) =>
+              s.type === "ducted" &&
+              s.indoorUnits.some((unit) => unit.id === o.attachmentId),
+          )
+        : undefined;
     return (
       <g
         key={o.id}
@@ -1646,7 +1957,7 @@ export function Editor2D({
             "profile" in o && o.profile?.length ? o.profile : null;
           const fill = plenum ? "#d2f0f4" : casing ? "#d6edf0" : "#929b9b";
           const stroke = selection.some((s) => s.id === o.id)
-            ? "#00aeef"
+            ? "var(--tinta)"
             : casing
               ? "#6f9ca4"
               : "#43656e";
@@ -1679,6 +1990,7 @@ export function Editor2D({
         {chainLabel && (
           <text
             fontSize={labelSize(11, 0.13)}
+            className="quota-pianta"
             textAnchor="middle"
             dominantBaseline="central"
             y={0}
@@ -1686,6 +1998,23 @@ export function Editor2D({
           >
             {codes.get(o.id)}
           </text>
+        )}
+        {machinePlenumSystem &&
+          project &&
+          firstMachinePlenumIds.has(o.id) && (
+          <MachineAirflowText
+            project={project}
+            systemId={machinePlenumSystem.id}
+            rotation={rotation}
+            fontSize={labelSize(10, 0.12)}
+            boxWidthMm={o.widthMm}
+            boxDepthMm={o.depthMm}
+            lift={airflowLifts.get(o.id) ?? 0}
+            detailed={airflowDetailed(
+              u,
+              selection.some((s) => s.id === o.id),
+            )}
+          />
         )}
       </g>
     );
@@ -1994,30 +2323,37 @@ export function Editor2D({
             <text
               x={roomLabels.get(r.id)!.x}
               y={roomLabels.get(r.id)!.y - u * 15}
-              fontSize={labelSize(14, 0.18)}
+              fontSize={roomLabels.get(r.id)!.fontSize}
               textAnchor="middle"
               className="nome-stanza"
             >
               {r.name}
             </text>
-            <text
-              x={roomLabels.get(r.id)!.x}
-              y={roomLabels.get(r.id)!.y + u * 5}
-              fontSize={labelSize(12, 0.16)}
-              textAnchor="middle"
-              className="dato-stanza"
-            >
-              {formatNumber(r.netAreaM2)} m²
-            </text>
-            <text
-              x={roomLabels.get(r.id)!.x}
-              y={roomLabels.get(r.id)!.y + u * 24}
-              fontSize={labelSize(12, 0.16)}
-              textAnchor="middle"
-              className="potenza-stanza"
-            >
-              {formatNumber(r.designLoadW / 1000)} kW
-            </text>
+            {(Math.max(...r.polygon.map((p) => p.x)) -
+              Math.min(...r.polygon.map((p) => p.x))) /
+              u >=
+              180 && (
+              <>
+                <text
+                  x={roomLabels.get(r.id)!.x}
+                  y={roomLabels.get(r.id)!.y + u * 5}
+                  fontSize={labelSize(12, 0.16)}
+                  textAnchor="middle"
+                  className="dato-stanza"
+                >
+                  {formatNumber(r.netAreaM2)} m²
+                </text>
+                <text
+                  x={roomLabels.get(r.id)!.x}
+                  y={roomLabels.get(r.id)!.y + u * 24}
+                  fontSize={labelSize(12, 0.16)}
+                  textAnchor="middle"
+                  className="potenza-stanza"
+                >
+                  {formatNumber(r.designLoadW / 1000)} kW
+                </text>
+              </>
+            )}
           </g>
         ))}
         {project &&
@@ -2312,11 +2648,13 @@ export function Editor2D({
                 className="percorso-pianta"
                 points={polygonPoints(line.points)}
                 fill="none"
-                stroke={!line.valid ? "#bd3434" : "#2589ac"}
+                stroke={!line.valid ? "var(--rosso)" : "#2589ac"}
                 strokeWidth={Math.max(
-                  u * 2,
+                  u * 2.5,
                   (d.diameterMm ?? d.widthMm ?? 50) / 1000,
                 )}
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 opacity={0.4}
                 pointerEvents="none"
               >
@@ -2538,10 +2876,7 @@ export function Editor2D({
               system.type === "split" &&
               splitIndoorAtVersion(d.productId, d.catalogVersion)?.shape ===
                 "round";
-            const airflowSize = Math.min(
-              airflowFontSize(u, d.widthMm, d.depthMm),
-              0.13,
-            );
+            const airflowSize = labelSize(10, 0.12);
             return (
               <g
                 key={d.id}
@@ -2571,13 +2906,15 @@ export function Editor2D({
                     cx={0}
                     cy={0}
                     r={d.widthMm / 2000}
-                    fill="#eef2e7"
-                    stroke={
+                    fill={
                       selection.some((s) => s.id === d.id)
-                        ? "#00aeef"
-                        : "#7a8966"
+                        ? "#b3ddef"
+                        : "var(--tinta-tenue)"
                     }
-                    strokeWidth={u * 1.5}
+                    stroke="var(--tinta)"
+                    strokeWidth={
+                      selection.some((s) => s.id === d.id) ? u * 3 : u * 1.5
+                    }
                   />
                 ) : (
                   <rect
@@ -2586,13 +2923,19 @@ export function Editor2D({
                     width={d.widthMm / 1000}
                     height={d.depthMm / 1000}
                     rx={0.025}
-                    strokeWidth={u * 1.5}
+                    strokeWidth={
+                      selection.some((s) => s.id === d.id) ? u * 3 : u * 1.5
+                    }
                     fill={
                       selection.some((s) => s.id === d.id)
                         ? "#b3ddef"
                         : "#ffffff"
                     }
-                    stroke="#365aa8"
+                    stroke={
+                      selection.some((s) => s.id === d.id)
+                        ? "var(--tinta)"
+                        : "#365aa8"
+                    }
                   />
                 )}
                 {roundCassette ? (
@@ -2601,7 +2944,7 @@ export function Editor2D({
                     cy={0}
                     r={(d.widthMm * 0.36) / 1000}
                     fill="none"
-                    stroke="#7a8966"
+                    stroke="var(--tinta)"
                     strokeWidth={u}
                     pointerEvents="none"
                   />
@@ -2623,14 +2966,27 @@ export function Editor2D({
                     />
                   </>
                 )}
-                {system.type === "ducted" && (
-                  <MachineAirflowText
-                    project={project!}
-                    systemId={system.id}
-                    rotation={d.rotation}
-                    fontSize={airflowSize}
-                  />
-                )}
+                {system.type === "ducted" &&
+                  // Con plenum macchina disegnati il testo sta sui plenum:
+                  // niente duplicati sovrapposti corpo+plenum.
+                  !(viewProject?.plenums ?? []).some(
+                    (p) =>
+                      p.floorId === activeFloorId && p.attachmentId === d.id,
+                  ) && (
+                    <MachineAirflowText
+                      project={project!}
+                      systemId={system.id}
+                      rotation={d.rotation}
+                      fontSize={airflowSize}
+                      boxWidthMm={d.widthMm}
+                      boxDepthMm={d.depthMm}
+                      lift={airflowLifts.get(d.id) ?? 0}
+                      detailed={airflowDetailed(
+                        u,
+                        selection.some((s) => s.id === d.id),
+                      )}
+                    />
+                  )}
                 <text
                   x={0}
                   y={d.depthMm / 2000 + u * 13}
@@ -2686,16 +3042,19 @@ export function Editor2D({
                   y={-depth / 2000}
                   width={unit.widthMm / 1000}
                   height={depth / 1000}
-                  fill="#eef2e7"
-                  stroke={
+                  fill={
                     selection.some((s) => s.id === unit.id)
-                      ? "#00aeef"
-                      : "#7a8966"
+                      ? "#b3ddef"
+                      : "var(--tinta-tenue)"
                   }
-                  strokeWidth={u * 1.5}
+                  stroke="var(--tinta)"
+                  strokeWidth={
+                    selection.some((s) => s.id === unit.id) ? u * 3 : u * 1.5
+                  }
                 />
                 <text
                   textAnchor="middle"
+                  className="quota-pianta"
                   fontSize={labelSize(11, 0.13)}
                   y={depth / 2000 + u * 13}
                   transform={
@@ -2711,14 +3070,30 @@ export function Editor2D({
                 </text>
                 {(() => {
                   const airSystem = fanCoilAirSystem(project!, unit.id);
-                  return airSystem ? (
+                  // Plenum macchina presenti: il testo sta sui plenum (vedi sopra).
+                  const hasMachinePlenum =
+                    !!airSystem &&
+                    (viewProject?.plenums ?? []).some(
+                      (p) =>
+                        p.floorId === activeFloorId &&
+                        !!p.attachmentId &&
+                        (p.attachmentId === unit.id ||
+                          airSystem.indoorUnits.some(
+                            (u) => u.id === p.attachmentId,
+                          )),
+                    );
+                  return airSystem && !hasMachinePlenum ? (
                     <MachineAirflowText
                       project={project!}
                       systemId={airSystem.id}
                       rotation={unit.rotation}
-                      fontSize={Math.min(
-                        airflowFontSize(u, unit.widthMm, depth),
-                        0.13,
+                      fontSize={labelSize(10, 0.12)}
+                      boxWidthMm={unit.widthMm}
+                      boxDepthMm={depth}
+                      lift={airflowLifts.get(unit.id) ?? 0}
+                      detailed={airflowDetailed(
+                        u,
+                        selection.some((s) => s.id === unit.id),
                       )}
                     />
                   ) : null;
@@ -2783,7 +3158,7 @@ export function Editor2D({
                     fill="#f1e9dc"
                     stroke={
                       selection.some((s) => s.id === unit.id)
-                        ? "#00aeef"
+                        ? "var(--tinta)"
                         : "#9b7858"
                     }
                     strokeWidth={u * 1.5}
@@ -2796,6 +3171,7 @@ export function Editor2D({
                   />
                   <text
                     textAnchor="middle"
+                    className="quota-pianta"
                     fontSize={labelSize(11, 0.13)}
                     y={unit.depthMm / 2000 + u * 13}
                     transform={
@@ -2873,7 +3249,7 @@ export function Editor2D({
                     fill="#eef4f2"
                     stroke={
                       selection.some((s) => s.id === unit.id)
-                        ? "#00aeef"
+                        ? "var(--tinta)"
                         : "#4f7f83"
                     }
                     strokeWidth={u * 1.5}
@@ -2889,6 +3265,7 @@ export function Editor2D({
                   />
                   <text
                     textAnchor="middle"
+                    className="quota-pianta"
                     fontSize={labelSize(11, 0.13)}
                     y={unit.depthMm / 2000 + u * 13}
                     transform={
@@ -3114,19 +3491,19 @@ export function Editor2D({
                     : "var(--ambra)"
                 }
                 strokeWidth={
-                  selection.some((s) => s.id === item.id) ? 0.06 : 0.03
+                  selection.some((s) => s.id === item.id) ? 3 * u : 1.5 * u
                 }
-                strokeDasharray="0.06 0.04"
+                strokeDasharray={`${6 * u} ${4 * u}`}
               />
               <text
                 x={item.position.x}
                 y={item.position.y - 0.2}
-                fontSize={0.14}
+                fontSize={labelSize(11, 0.13)}
                 textAnchor="middle"
                 fill="var(--ambra)"
                 paintOrder="stroke"
                 stroke="var(--carta)"
-                strokeWidth={0.035}
+                strokeWidth={2 * u}
               >
                 {item.kind === "radiator"
                   ? "Radiatore"
@@ -3215,7 +3592,7 @@ export function Editor2D({
                           : "#2589ac"
                     }
                     strokeWidth={Math.max(
-                      3 * u,
+                      2.5 * u,
                       (duct.diameterMm ?? 160) / 1000,
                     )}
                     strokeLinecap="round"
@@ -3463,7 +3840,7 @@ export function Editor2D({
         <button
           className="bottone piccolo"
           aria-label="Riduci zoom"
-          onClick={() => setView((v) => ({ ...v, w: v.w * 1.2, h: v.h * 1.2 }))}
+          onClick={() => zoomByCenter(1.2)}
         >
           <Minus />
         </button>
@@ -3477,7 +3854,7 @@ export function Editor2D({
         <button
           className="bottone piccolo"
           aria-label="Aumenta zoom"
-          onClick={() => setView((v) => ({ ...v, w: v.w / 1.2, h: v.h / 1.2 }))}
+          onClick={() => zoomByCenter(1 / 1.2)}
         >
           <Plus />
         </button>
@@ -3496,7 +3873,9 @@ export function Editor2D({
 
 /** Barra di scala: lunghezza tonda in metri che occupa tra 70 e 170 pixel. */
 function ScaleBar({ metersPerPixel }: { metersPerPixel: number }) {
-  const length = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].find(
+  const length = [
+    0.1, 0.2, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 20, 30, 50, 100, 200,
+  ].find(
     (meters) => meters / metersPerPixel >= 70,
   );
   if (!length || length / metersPerPixel > 170) return null;

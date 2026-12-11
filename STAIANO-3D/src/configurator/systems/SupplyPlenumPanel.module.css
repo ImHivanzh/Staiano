@@ -38,6 +38,20 @@
   background: var(--verde-tenue);
   color: var(--verde);
 }
+.status[data-state="unavailable"] {
+  background: var(--rosso-tenue);
+  color: var(--rosso);
+}
+.actions :global(.bottone[aria-pressed="true"]) {
+  background: var(--tinta-tenue);
+  color: var(--tinta-scura);
+  border-color: var(--tinta);
+}
+.actions :global(.bottone[data-use="return"][aria-pressed="true"]) {
+  background: var(--ambra-tenue);
+  color: var(--ambra);
+  border-color: var(--ambra);
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

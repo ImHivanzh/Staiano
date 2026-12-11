@@ -15,6 +15,17 @@ export default function GreeDuctedBody({ width, height, depth, selected, running
   const { scene, center, size } = useMemo(() => {
     const scene = model.scene.clone(true);
     const logos: THREE.Object3D[] = [];
+    const mapped = ["GREE_White metal", "Gree Products_Metal blanco", "Gree Products_Rejilla", "GREE_Black plastic"];
+    // Modelli senza materiali Gree mappati (Innova/Olimpia/Aermec bare): la
+    // selezione tinge cloni per-mesh, mai i materiali condivisi del GLB cachato.
+    let hasMapped = false;
+    if (selected) {
+      scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const material = Array.isArray(object.material) ? object.material[0] : object.material;
+        if (material && mapped.includes(material.name)) hasMapped = true;
+      });
+    }
     scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const material = Array.isArray(object.material) ? object.material[0] : object.material;
@@ -25,7 +36,11 @@ export default function GreeDuctedBody({ width, height, depth, selected, running
       else if (material.name === "Gree Products_Metal blanco") object.material = selected ? selectedMaterial : casing;
       else if (material.name === "Gree Products_Rejilla") object.material = grille;
       else if (material.name === "GREE_Black plastic") object.material = plastic;
-      else if (selected) object.material = selectedMaterial;
+      else if (selected && !hasMapped && material && (material.isMeshStandardMaterial || material.isMeshPhysicalMaterial)) {
+        const tinted = material.clone() as THREE.MeshStandardMaterial;
+        tinted.color.set("#73b5ce");
+        object.material = tinted;
+      }
     });
     for (const logo of logos) logo.removeFromParent();
     const bounds = new THREE.Box3().setFromObject(scene);

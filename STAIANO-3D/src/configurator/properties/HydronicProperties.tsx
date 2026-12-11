@@ -262,8 +262,8 @@ export function HydronicProperties({
         {formatNumber(report.fanCoilCoolingW / 1000)} kW
       </p>
       <ul>
-        {report.warnings.map((w) => (
-          <li className="nota" key={w}>
+        {report.warnings.map((w, index) => (
+          <li className="nota warning" key={`${index}-${w}`}>
             {w}
           </li>
         ))}

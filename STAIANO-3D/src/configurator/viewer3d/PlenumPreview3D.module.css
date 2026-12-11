@@ -1,10 +1,10 @@
 .preview {
-  border: 1px solid #cfddd4;
-  border-radius: 12px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r-g);
   background: #fff;
   overflow: hidden;
   margin: 12px 0;
-  color: #2a423b;
+  color: var(--testo);
 }
 .preview header {
   display: flex;
@@ -12,7 +12,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid #e1e9e0;
+  border-bottom: 1px solid var(--bordo);
 }
 .preview h4 {
   font-size: 15px;
@@ -20,13 +20,13 @@
 }
 .preview header p {
   font-size: 12.5px;
-  color: #6a8176;
+  color: var(--testo-tenue);
   margin: 4px 0 0;
 }
 .preview header button {
-  background: #eef6f3;
-  border: 1px solid #c7d9cf;
-  color: #3b6250;
+  background: var(--tinta-tenue);
+  border: 1px solid var(--bordo);
+  color: var(--tinta-scura);
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
@@ -39,7 +39,7 @@
   transition: background 150ms;
 }
 .preview header button:hover {
-  background: #dcebe3;
+  background: var(--tinta-linea);
 }
 .diagram {
   position: relative;
@@ -62,13 +62,13 @@
   top: 0;
   white-space: nowrap;
   background: #fffe;
-  border: 1px solid #a4c4ca;
+  border: 1px solid var(--bordo);
   border-radius: 5px;
   padding: 3px 6px;
-  color: #285e6c;
+  color: var(--tinta-scura);
   font-size: 12.5px;
   font-weight: 600;
-  box-shadow: 0 1px 4px #466c6315;
+  box-shadow: var(--ombra-1, 0 1px 4px rgb(24 50 73 / 15%));
 }
 .navigation {
   position: absolute;
@@ -77,7 +77,7 @@
   padding: 2px 7px;
   border-radius: 4px;
   background: rgb(255 255 255 / 88%);
-  color: #557468;
+  color: var(--testo-tenue);
   font-size: 12.5px;
   pointer-events: none;
 }
@@ -114,9 +114,9 @@
   line-height: 1.5;
   margin: 12px 16px;
   padding: 9px;
-  background: #edf6f4;
-  border-left: 2px solid #6bafbc;
-  color: #496958;
+  background: var(--tinta-tenue);
+  border-left: 2px solid var(--tinta);
+  color: var(--testo-tenue);
 }
 .machine {
   font-size: 12.5px;
@@ -139,8 +139,8 @@
   border-radius: 50%;
   width: 20px;
   height: 20px;
-  background: #dceff0;
-  color: #3a6c77;
+  background: var(--tinta-tenue);
+  color: var(--tinta-scura);
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -161,7 +161,7 @@
 }
 .unavailable {
   padding: 30px 20px;
-  color: #6b7f76;
+  color: var(--testo-tenue);
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -182,7 +182,7 @@
 .preview:fullscreen {
   padding: 20px;
   overflow: auto;
-  background: #f1f5f2;
+  background: var(--carta-2);
 }
 .preview:fullscreen .diagram {
   height: 58dvh;

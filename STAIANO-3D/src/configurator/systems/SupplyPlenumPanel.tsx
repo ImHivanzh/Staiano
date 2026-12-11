@@ -96,6 +96,7 @@ export function SupplyPlenumPanel({
         <span
           className={styles.status}
           data-ready={result.status === "ready"}
+          data-state={result.status}
           role="status"
         >
           {result.status === "ready"
@@ -111,6 +112,7 @@ export function SupplyPlenumPanel({
         <button
           type="button"
           className="bottone piccolo tenue"
+          data-use="supply"
           aria-pressed={use === "supply"}
           onClick={() => setUse("supply")}
         >
@@ -119,6 +121,7 @@ export function SupplyPlenumPanel({
         <button
           type="button"
           className="bottone piccolo tenue"
+          data-use="return"
           aria-pressed={use === "return"}
           onClick={() => setUse("return")}
         >
@@ -249,7 +252,8 @@ export function SupplyPlenumPanel({
             <button
               type="button"
               className="bottone piccolo tenue"
-              aria-pressed={!!supplyPlenum}
+              data-use="supply"
+              aria-pressed={use === "supply"}
               onClick={() => setUse("supply")}
             >
               Mandata {supplyPlenum ? "· creata" : "· da creare"}
@@ -257,7 +261,8 @@ export function SupplyPlenumPanel({
             <button
               type="button"
               className="bottone piccolo tenue"
-              aria-pressed={!!returnPlenum}
+              data-use="return"
+              aria-pressed={use === "return"}
               onClick={() => setUse("return")}
             >
               Ripresa {returnPlenum ? "· creata" : "· facoltativa"}

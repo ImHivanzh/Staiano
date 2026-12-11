@@ -166,7 +166,7 @@ export function FanCoilProperties({
             </p>
           )}
           {unit.sizePending && (
-            <p role="status" className="nota">
+            <p role="status" className="nota invalid">
               Canalizzato in stato NON VALIDO: collega le bocchette di mandata
               e di ripresa con Collega in pianta, poi riapri Configura per
               scegliere la taglia sul carico degli ambienti serviti.

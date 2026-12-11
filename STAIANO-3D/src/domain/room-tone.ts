@@ -13,9 +13,7 @@ export const roomTones = [
 export type RoomTone = (typeof roomTones)[number];
 
 const patterns: [RoomTone, RegExp][] = [
-  // "sala da pranzo" contiene "pranzo": va letta come soggiorno prima della cucina.
-  ["living", /sala da pranzo|tinello/],
-  ["kitchen", /cucin|cottura|pranzo|kitchen/],
+  // Famiglie specifiche prima: "Bagno-soggiorno" resta bagno, non soggiorno.
   // "antibagno" e "bagno di servizio" restano bagno: la regola precede corridoio/servizi.
   ["bath", /bagn|wc|serviz|lavander|lavandin|doccia|spogliatoio|bath|toilet/],
   // "cabina armadio" non è una camera: la regola corridoio la intercetta prima di "armadio".
@@ -31,7 +29,11 @@ const patterns: [RoomTone, RegExp][] = [
     "service",
     /garage|autorimess|cantina|locale tecnic|centrale termic|sottotetto|soffitta|archivio|deposito|magazzino|tecnico|technical/,
   ],
-  ["living", /soggiorn|salotto|salone|sala|living|lounge|giorno|taverna/],
+  // Living prima di cucina: "Salone-Cucina" è soggiorno; "sala da pranzo"
+  // contiene "pranzo" ma va letta come soggiorno.
+  ["living", /sala da pranzo|tinello|salone|soggiorno/],
+  ["kitchen", /cucin|cottura|pranzo|kitchen/],
+  ["living", /soggiorn|salotto|sala|living|lounge|giorno|taverna/],
 ];
 
 export function roomTone(name: string, usage = ""): RoomTone {

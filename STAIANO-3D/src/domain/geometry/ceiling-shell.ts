@@ -1,7 +1,69 @@
 import { ShapeUtils, Vector2 } from "three";
 import type { Point, Project, Room } from "@/schemas/project";
 import { ceilingBandPolygon, roofHeightAt, roofPlanes } from "./ceilings";
-import { onSegment } from "./primitives";
+import {
+  centroid,
+  distance,
+  onSegment,
+  pointInPolygon,
+  projection,
+  signedArea,
+} from "./primitives";
+
+/** Anello aperto: via l'eventuale punto di chiusura duplicato in coda. */
+export function openRing(points: Point[]): Point[] {
+  return points.length > 1 &&
+    distance(points[0], points[points.length - 1]) < 1e-9
+    ? points.slice(0, -1)
+    : points;
+}
+
+/**
+ * Ritaglia un foro dentro un piano: restringe verso il centroide finché ogni
+ * vertice è dentro con margine ~2mm dai bordi (stesso inset dei cavedii in
+ * ceiling-surfaces). I fori a cavallo del bordo si accorciano invece di
+ * sparire; null solo se il centro è fuori dal piano o l'area utile è ~0.
+ */
+export function clipOpeningToPolygon(
+  hole: Point[],
+  polygon: Point[],
+  insetM = 0.002,
+): Point[] | null {
+  const ring = openRing(polygon);
+  const open = openRing(hole);
+  if (open.length < 3 || ring.length < 3) return null;
+  const center = centroid(open);
+  if (!pointInPolygon(center, ring)) return null;
+  const fits = (pts: Point[]) =>
+    pts.every(
+      (p) =>
+        pointInPolygon(p, ring) &&
+        ring.every(
+          (a, i) =>
+            distance(p, projection(p, a, ring[(i + 1) % ring.length])) >=
+            insetM - 1e-9,
+        ),
+    );
+  const scaled = (s: number) =>
+    open.map((p) => ({
+      x: center.x + (p.x - center.x) * s,
+      y: center.y + (p.y - center.y) * s,
+    }));
+  let scale = 1;
+  if (!fits(open)) {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 24 && hi - lo > 1e-4; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(scaled(mid))) lo = mid;
+      else hi = mid;
+    }
+    scale = lo;
+  }
+  if (scale <= 1e-6) return null;
+  const cut = scaled(scale);
+  return Math.abs(signedArea(cut)) < 1e-6 ? null : cut;
+}
 
 /** The same finite roof and band surfaces feed rendering and physical checks. */
 export function ceilingShellPositions(
@@ -10,6 +72,8 @@ export function ceilingShellPositions(
   polygon: Point[],
   bottom?: number,
   bandId?: string,
+  /** Fori della sola faccia inferiore (fasce): impronte dei terminali a soffitto. */
+  holes: Point[][] = [],
 ) {
   const positions: number[] = [];
   const neighbors = bandId
@@ -33,16 +97,40 @@ export function ceilingShellPositions(
     ch: number,
   ) => positions.push(a.x, ah, a.y, b.x, bh, b.y, c.x, ch, c.y);
   for (const plane of roofPlanes(project, room, polygon)) {
-    const faces = ShapeUtils.triangulateShape(
-      plane.map((p) => new Vector2(p.x, p.y)),
-      [],
-    );
+    // triangulateShape rimuove l'eventuale punto di chiusura: gli indici
+    // devono puntare all'anello aperto, o i vertici si sfalsano di uno.
+    const ring = openRing(plane);
+    const contour = ring.map((p) => new Vector2(p.x, p.y));
+    const faces = ShapeUtils.triangulateShape(contour, []);
     for (const [ia, ib, ic] of faces) {
-      const a = plane[ia],
-        b = plane[ib],
-        c = plane[ic];
+      const a = ring[ia],
+        b = ring[ib],
+        c = ring[ic];
       triangle(a, topAt(a), b, topAt(b), c, topAt(c));
-      if (bottom !== undefined) triangle(c, bottom, b, bottom, a, bottom);
+    }
+    if (bottom !== undefined) {
+      // Faccia inferiore forata: il collo del plenum passa nel foro della
+      // bocchetta invece di bucare il cartongesso della fascia. I fori al
+      // bordo vengono ritagliati nel piano (inset 2mm), non scartati.
+      const planeHoles = holes.flatMap((hole) => {
+        const cut = clipOpeningToPolygon(hole, ring);
+        return cut ? [cut] : [];
+      });
+      const holeVerts = [...ring, ...planeHoles.flat()];
+      const bottomFaces = planeHoles.length
+        ? ShapeUtils.triangulateShape(
+            contour,
+            planeHoles.map((hole) =>
+              hole.map((p) => new Vector2(p.x, p.y)),
+            ),
+          )
+        : faces;
+      for (const [ia, ib, ic] of bottomFaces) {
+        const a = holeVerts[ia],
+          b = holeVerts[ib],
+          c = holeVerts[ic];
+        triangle(c, bottom, b, bottom, a, bottom);
+      }
     }
     for (let i = 0; i < plane.length; i++) {
       const a = plane[i],

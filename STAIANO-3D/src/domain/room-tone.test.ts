@@ -15,11 +15,14 @@ it("riconosce la famiglia dell'ambiente da nome e destinazione", () => {
   expect(roomTone("Corridoio")).toBe("passage");
   expect(roomTone("Locale 7", "Zona notte")).toBe("bedroom");
   expect(roomTone("Locale 7")).toBe("other");
+  expect(roomToneColors[roomTone("Salone-Cucina")].solid).toBe("#d98a3d");
 });
 
 it("riconosce i nomi italiani frequenti", () => {
   const cases: [string, RoomTone][] = [
     ["Soggiorno", "living"],
+    ["Salone-Cucina", "living"],
+    ["Soggiorno-Cucina", "living"],
     ["Sala da pranzo", "living"],
     ["Camera matrimoniale", "bedroom"],
     ["Cameretta", "bedroom"],
@@ -32,8 +35,16 @@ it("riconosce i nomi italiani frequenti", () => {
     ["Garage", "service"],
     ["Cabina armadio", "passage"],
     ["Locale tecnico", "service"],
+    ["Tinello", "living"],
+    ["Bagno di servizio", "bath"],
+    ["WC", "bath"],
+    ["Bagno-soggiorno", "bath"],
+    ["Camera-soggiorno", "bedroom"],
   ];
   for (const [name, tone] of cases) expect(roomTone(name), name).toBe(tone);
+  // Nome vuoto: decide la sola destinazione d'uso.
+  expect(roomTone("", "Zona notte")).toBe("bedroom");
+  expect(roomTone("", "Soggiorno")).toBe("living");
 });
 
 it("distingue le stanze omonime e lascia diverse le famiglie", () => {

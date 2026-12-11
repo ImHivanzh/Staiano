@@ -108,7 +108,7 @@
 .pannelloVuoto .vuotoAzione {
   margin-top: 12px;
 }
-.pannelloVuoto .bottone {
+.pannelloVuoto :global(.bottone) {
   margin-top: 14px;
 }
 .sezione {
@@ -123,6 +123,14 @@
 }
 .tabellaWrap table {
   min-width: 560px;
+}
+@media print {
+  .tabellaWrap {
+    overflow: visible;
+  }
+  .tabellaWrap table {
+    min-width: 0;
+  }
 }
 .scopNota {
   display: block;

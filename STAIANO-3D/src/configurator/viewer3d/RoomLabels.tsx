@@ -66,27 +66,53 @@ export function RoomLabelProjection({
       const label = elements.current.get(room.id);
       if (!label) continue;
       projected.set(room.point.x, 0.03, room.point.y).project(camera);
+      const rawX = ((projected.x + 1) / 2) * size.width,
+        rawY = ((1 - projected.y) / 2) * size.height,
+        // Misure lette prima di scrivere gli stili: un solo calcolo di layout.
+        halfW = (label.offsetWidth || 0) / 2,
+        halfH = (label.offsetHeight || 0) / 2,
+        pinned = label.getAttribute?.("aria-pressed") === "true";
+      // Centro clampato nel canvas (box più largo del canvas: resta il centro
+      // grezzo e la visibilità si giudica sul centro) — mai nascosta al bordo.
+      const clampAxis = (v: number, half: number, dim: number) =>
+        dim > half * 2 ? Math.min(Math.max(v, half), dim - half) : v;
+      const x = clampAxis(rawX, halfW, size.width),
+        y = clampAxis(rawY, halfH, size.height),
+        centerInCanvas =
+          rawX >= 0 && rawX <= size.width && rawY >= 0 && rawY <= size.height,
+        boxFits =
+          x - halfW >= 0 &&
+          x + halfW <= size.width &&
+          y - halfH >= 0 &&
+          y + halfH <= size.height;
       items.push({
         label,
-        x: ((projected.x + 1) / 2) * size.width,
-        y: ((1 - projected.y) / 2) * size.height,
+        x,
+        y,
         z: projected.z,
-        // Misure lette prima di scrivere gli stili: un solo calcolo di layout.
-        halfW: (label.offsetWidth || 0) / 2,
-        halfH: (label.offsetHeight || 0) / 2,
+        halfW,
+        halfH,
+        // Pinned: bypass centro fuori canvas di poco (NDC entro 1,15),
+        // la posizione clampata la tiene in vista al bordo.
         inView:
           projected.z >= -1 &&
           projected.z <= 1 &&
-          Math.abs(projected.x) <= 1 &&
-          Math.abs(projected.y) <= 1,
-        pinned: label.getAttribute?.("aria-pressed") === "true",
+          (centerInCanvas
+            ? boxFits || size.width <= halfW * 2 || size.height <= halfH * 2
+            : pinned &&
+              Math.abs(projected.x) <= 1.15 &&
+              Math.abs(projected.y) <= 1.15),
+        pinned,
       });
     }
     // Più vicine alla camera e selezionata per prime: le altre cedono il posto.
     items.sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.z - b.z);
     for (const item of items) {
       const box = { x: item.x, y: item.y, halfW: item.halfW, halfH: item.halfH };
-      const clear = item.inView && !placed.some((other) => labelsOverlap(box, other));
+      const clear =
+        item.inView &&
+        (item.pinned ||
+          !placed.some((other) => labelsOverlap(box, other)));
       if (clear) placed.push(box);
       item.label.style.transform = `translate(${item.x}px,${item.y}px) translate(-50%,-50%)`;
       item.label.style.visibility = clear ? "visible" : "hidden";

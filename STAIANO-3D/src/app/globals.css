@@ -52,6 +52,9 @@
 .hvac-app button:disabled {
   cursor: not-allowed;
 }
+.hvac-app .bottone[aria-disabled="true"] {
+  opacity: 0.55;
+}
 .hvac-app :is(input, select, textarea) {
   min-width: 0;
   max-width: 100%;
@@ -116,7 +119,7 @@
   margin: 8px 0 0;
   font-size: 9.5px;
   letter-spacing: 0.05em;
-  color: rgb(187 207 223 / 55%);
+  color: var(--nav-testo);
   text-decoration: none;
   cursor: default;
 }
@@ -338,7 +341,7 @@
   gap: 0;
 }
 .stato-salvataggio {
-  color: var(--verde);
+  color: var(--testo-tenue);
   font-size: 12px;
   margin-right: 8px;
   display: inline-flex;
@@ -359,8 +362,12 @@
   border-radius: 50%;
   background: currentColor;
 }
+.stato-salvataggio.salvato {
+  color: var(--verde);
+}
 .stato-salvataggio.errore {
   color: var(--rosso);
+  margin-bottom: 0;
 }
 .voce-nav {
   width: 100%;
@@ -407,6 +414,9 @@
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
+}
+.sidebar-select-trigger:hover {
+  background-color: rgb(255 255 255 / 12%);
 }
 .sidebar-select-trigger:focus-visible {
   outline: 2px solid var(--su-tinta);
@@ -1026,6 +1036,15 @@ input[type="checkbox"] {
 .stanza-pianta[data-tone="passage"] {
   fill: #f1f3f5;
 }
+.stanza-pianta[data-tone="service"] {
+  fill: #f2f3ee;
+}
+.stanza-pianta[data-tone="outdoor"] {
+  fill: #eef6e9;
+}
+.stanza-pianta[data-tone="other"] {
+  fill: #eff3f7;
+}
 .stanza-pianta[data-tone] {
   fill-opacity: 1;
 }
@@ -1593,6 +1612,7 @@ input[type="checkbox"] {
   overflow-y: auto;
 }
 .dialogo {
+  margin: auto;
   width: min(100%, 460px);
   background: #fff;
   border-radius: var(--r-g);
@@ -2230,6 +2250,15 @@ input[type="checkbox"] {
   font-size: 11px;
   margin-top: 3px;
 }
+.controllo.valid > span {
+  color: var(--verde);
+}
+.controllo.warning > span {
+  color: var(--ambra);
+}
+.controllo.invalid > span {
+  color: var(--rosso);
+}
 .riepilogo-controlli {
   display: flex;
   align-items: center;
@@ -2339,29 +2368,29 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 .stato-canale.valid {
-  background: #e3f4e7;
-  color: #1d6a30;
+  background: var(--verde-tenue);
+  color: var(--verde);
 }
 .stato-canale.warning {
-  background: #fff3d6;
-  color: #7a4b00;
+  background: var(--ambra-tenue);
+  color: var(--ambra);
 }
 .stato-canale.invalid {
-  background: #fde8e6;
-  color: #9f1d12;
+  background: var(--rosso-tenue);
+  color: var(--rosso);
 }
 .problema-canale {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 8px 10px;
-  border: 1px solid #ecd9a0;
-  background: #fff9e8;
+  border: 1px solid var(--ambra);
+  background: var(--ambra-tenue);
   border-radius: var(--r-p);
 }
 .problema-canale.invalid {
-  border-color: #f1c4c0;
-  background: #fdf1f0;
+  border-color: var(--rosso);
+  background: var(--rosso-tenue);
 }
 .problema-canale ol {
   margin: 0;
@@ -2802,6 +2831,9 @@ input[type="checkbox"] {
     overflow-y: auto;
   }
 }
+@page {
+  margin: 12mm;
+}
 @media print {
   .barra-lato,
   .testata,
@@ -2811,8 +2843,26 @@ input[type="checkbox"] {
   .indicazione-editor,
   .proprieta,
   .pannello-progetto,
+  .barra-vista,
+  .riepilogo-progetto,
   .sfondo-dialogo {
     display: none !important;
+  }
+  .hvac-app,
+  .contenuto-hvac,
+  .contenuto-hvac > .pagina,
+  .contenuto-hvac > .inizio,
+  .tabella-scroll,
+  .catalogo-scheda {
+    height: auto;
+    overflow: visible;
+  }
+  /* .catalogo-scheda/.tabella-scroll rimettono overflow-x:auto piu' sotto
+     nel file a pari specificita': in stampa il reset deve vincere. */
+  .tabella-scroll,
+  .catalogo-scheda {
+    height: auto !important;
+    overflow-x: visible !important;
   }
   .contenuto-hvac {
     height: auto;
@@ -2911,6 +2961,9 @@ input[type="checkbox"] {
 .schede-catalogo button.attiva {
   color: var(--tinta);
   border-bottom-color: var(--tinta);
+}
+.schede-catalogo button:hover {
+  color: var(--tinta-scura);
 }
 .schede-catalogo button:focus-visible {
   outline: 2px solid var(--tinta);
@@ -3018,7 +3071,11 @@ input[type="checkbox"] {
 }
 .stile-terminale small {
   font-size: 11px;
-  color: var(--verde);
+  color: var(--testo-tenue);
+}
+.stile-terminale:hover:not(.scelto) {
+  border-color: var(--tinta-linea);
+  background: var(--carta-2);
 }
 .stile-terminale.scelto {
   border-color: var(--tinta);
@@ -3083,8 +3140,8 @@ input[type="checkbox"] {
   cursor: grab;
 }
 .terminale-pianta.return {
-  fill: var(--verde-tenue);
-  stroke: var(--verde);
+  fill: var(--ambra-tenue);
+  stroke: var(--ambra);
 }
 .terminale-pianta.scelto {
   stroke: var(--marchio-blu);
@@ -3348,6 +3405,7 @@ input[type="checkbox"] {
     font-size: 15px;
   }
   .testata-hvac .sottotitolo-progetto,
+  .testata-hvac .aggiornamento-versione small,
   .testata-hvac .stato-salvataggio > span + span {
     display: none;
   }
@@ -3369,14 +3427,16 @@ input[type="checkbox"] {
     border-right: 1px solid var(--bordo);
   }
   .hvac-app .comando-icona,
-  .testata-hvac .nuovo-progetto {
+  .testata-hvac .nuovo-progetto,
+  .testata-hvac .comando-condivisione,
+  .testata-hvac .comando-commenti {
     width: 34px;
     min-width: 34px;
     height: 34px;
     padding: 0;
     justify-content: center;
   }
-  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] {
+  .hvac-app .barra-vista .comando-proprieta {
     width: 30px;
     min-width: 30px;
     height: 30px;
@@ -3384,15 +3444,38 @@ input[type="checkbox"] {
     justify-content: center;
   }
   .testata-hvac .nuovo-progetto,
-  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] {
+  .testata-hvac .comando-condivisione,
+  .testata-hvac .comando-commenti,
+  .hvac-app .barra-vista .comando-proprieta {
     font-size: 0;
     gap: 0;
   }
   .hvac-app .comando-icona svg,
   .testata-hvac .nuovo-progetto svg,
-  .hvac-app .barra-vista button[aria-label="Mostra proprietà"] svg {
+  .testata-hvac .comando-condivisione svg,
+  .testata-hvac .comando-commenti svg,
+  .hvac-app .barra-vista .comando-proprieta svg {
     width: 19px;
     height: 19px;
+  }
+  /* Il conteggio dei commenti aperti resta leggibile anche da icon-only:
+     badge assoluto, font-size proprio (non ereditato dallo 0 del bottone). */
+  .testata-hvac .comando-commenti {
+    position: relative;
+  }
+  .testata-hvac .comando-commenti .conteggio-comandi {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--tinta);
+    color: var(--su-tinta);
+    font-size: 9px;
+    line-height: 14px;
+    text-align: center;
   }
   .hvac-app .barra-vista {
     padding: 5px 14px;
@@ -3750,6 +3833,9 @@ input[type="checkbox"] {
   background: transparent;
   color: var(--testo-tenue);
 }
+.menu-file .file-logout .bottone:hover {
+  background: var(--carta-3);
+}
 .menu-file .easyfatt-xml {
   padding: 0;
 }
@@ -3860,7 +3946,7 @@ input[type="checkbox"] {
 .attesa-operazione {
   position: fixed;
   inset: 0;
-  z-index: 45;
+  z-index: 70;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -3969,21 +4055,21 @@ input[type="checkbox"] {
 }
 .pianta.ricalcolo-percorsi .percorso-pianta {
   /* Skeleton: il tubo resta al suo posto ma diventa un segnaposto pulsante. */
-  stroke: #c7d0d4;
+  stroke: #93a5b1;
   stroke-dasharray: 0.1 0.08;
   animation: skeleton-tubi 0.9s linear infinite;
 }
 
 @keyframes skeleton-tubi {
   0% {
-    opacity: 0.3;
+    opacity: 0.5;
     stroke-dashoffset: 0;
   }
   50% {
     opacity: 0.8;
   }
   100% {
-    opacity: 0.3;
+    opacity: 0.5;
     stroke-dashoffset: -0.36;
   }
 }
@@ -3999,7 +4085,7 @@ input[type="checkbox"] {
   :is(rect, circle, path, line, polyline):not([fill="none"]):not(
     [fill="transparent"]
   ) {
-  fill: #e7ecef;
+  fill: #d5dde2;
   animation: skeleton-corpo 0.9s ease-in-out infinite;
 }
 

@@ -4,6 +4,7 @@ import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import type { Point, Room } from "@/schemas/project";
 import { ceilingOpenings } from "@/domain/geometry/ceiling-openings";
+import { clipOpeningToPolygon } from "@/domain/geometry/ceiling-shell";
 import { XRAY_TAG } from "./xray";
 
 /** Toggleable suspended-ceiling layer; visible only where the operator measured one. */
@@ -12,14 +13,19 @@ export function SuspendedCeiling({
   polygon = room.polygon,
   transparent = true,
   openings = [],
+  fallbackHeightM,
+  color = "#eef4f5",
 }: {
   room: Room;
   polygon?: Room["polygon"];
   transparent?: boolean;
   /** Fori delle bocchette a soffitto: senza, il piano taglia le griglie. */
   openings?: Point[][];
+  /** Quota standard quando la stanza non ha controsoffitto misurato (lastra occludente F4). */
+  fallbackHeightM?: number;
+  color?: string;
 }) {
-  const height = room.ceilingHeightM;
+  const height = room.ceilingHeightM ?? fallbackHeightM ?? null;
   const geometry = useMemo(() => {
     if (height === null) return null;
     const shape = new THREE.Shape();
@@ -27,7 +33,13 @@ export function SuspendedCeiling({
       i ? shape.lineTo(p.x, -p.y) : shape.moveTo(p.x, -p.y),
     );
     shape.closePath();
-    for (const points of openings) {
+    // Fori ritagliati sul poligono netto: un foro a cavallo del bordo (lining)
+    // romperebbe ShapeGeometry. Stesso clip delle fasce in ceiling-shell.
+    const clipped = openings.flatMap((hole) => {
+      const cut = clipOpeningToPolygon(hole, polygon);
+      return cut ? [cut] : [];
+    });
+    for (const points of clipped) {
       const hole = new THREE.Path();
       points.forEach((p, i) =>
         i ? hole.lineTo(p.x, -p.y) : hole.moveTo(p.x, -p.y),
@@ -55,7 +67,7 @@ export function SuspendedCeiling({
         raycast={() => undefined}
       >
         <meshStandardMaterial
-          color="#eef4f5"
+          color={color}
           transparent={transparent}
           opacity={transparent ? 0.1 : 1}
           side={THREE.DoubleSide}

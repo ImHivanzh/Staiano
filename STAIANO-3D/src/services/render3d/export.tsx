@@ -18,7 +18,7 @@ import { ArchitectureMeshes } from "@/configurator/viewer3d/ArchitectureMeshes";
 import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
 import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
 import { SceneLighting } from "@/configurator/viewer3d/SceneLighting";
-import { PHOTO_INTERIOR_INTENSITY } from "@/configurator/viewer3d/InteriorLights";
+import { PATH_INTERIOR_INTENSITY } from "@/configurator/viewer3d/InteriorLights";
 import { SceneEffects } from "@/configurator/viewer3d/SceneEffects";
 import { CameraRig } from "@/configurator/viewer3d/CameraRig";
 import { CeilingReference } from "@/configurator/viewer3d/CeilingReference";
@@ -417,7 +417,7 @@ function PanoramaScene({
           stage={room ? "studio" : "site"}
           interiorLights={pathMode}
           interiorLightIntensity={
-            pathMode ? PHOTO_INTERIOR_INTENSITY : undefined
+            pathMode ? PATH_INTERIOR_INTENSITY : undefined
           }
         />
         <ArchitectureMeshes
@@ -429,6 +429,7 @@ function PanoramaScene({
           selection={[]}
           onSelect={noSelection}
           cutWallIds={cutWallIds}
+          realistic
           cutKeepM={wallMachineTops(project, floorId)}
           isolatedRoom={room}
           floorFinish={floorFinish}

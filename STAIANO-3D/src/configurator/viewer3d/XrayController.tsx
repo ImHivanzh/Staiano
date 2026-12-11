@@ -207,21 +207,28 @@ function XrayTicker({
 export function XrayController({
   active,
   reducedMotion = false,
+  instantRestore = false,
   revision = "",
 }: {
   active: boolean;
   reducedMotion?: boolean;
+  /** F4: lo spegnimento ripristina subito, senza dissolvenza nei campioni. */
+  instantRestore?: boolean;
   /** Cambia quando cambia la geometria (piano, sezione): lo snapshot si rifà. */
   revision?: string;
 }) {
   const { scene, gl, invalidate } = useThree();
   const state = useRef<State>({ entries: [], phase: null, revision: "" });
   const reduced = useRef(reducedMotion);
+  const instant = useRef(instantRestore);
   const [animating, setAnimating] = useState(false);
 
   useEffect(() => {
     reduced.current = reducedMotion;
   }, [reducedMotion]);
+  useEffect(() => {
+    instant.current = instantRestore;
+  }, [instantRestore]);
 
   const step = useCallback(
     (deltaMs: number) => {
@@ -293,7 +300,7 @@ export function XrayController({
       setAnimating(false);
       return;
     }
-    if (reduced.current) {
+    if (reduced.current || instant.current) {
       restore(current.entries);
       current.entries = [];
       current.phase = null;

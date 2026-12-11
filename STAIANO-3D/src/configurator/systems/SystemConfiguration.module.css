@@ -158,10 +158,14 @@
   gap: 12px;
   padding: 12px 16px;
   margin-bottom: 20px;
+  border: 1px solid var(--bordo);
   border-radius: 8px;
-  background: var(--verde-tenue);
-  color: var(--verde);
+  background: var(--carta-2);
+  color: var(--testo);
   font-size: 13px;
+}
+.facts[hidden] {
+  display: none;
 }
 .actions {
   display: flex;

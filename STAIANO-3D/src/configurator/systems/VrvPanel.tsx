@@ -139,8 +139,11 @@ export function VrvPanel({
               <button
                 type="button"
                 className="bottone"
-                aria-pressed={preview?.outdoor.id === solutions[0].outdoor.id}
-                onClick={() => setOutdoorId(solutions[0].outdoor.id)}
+                aria-disabled={preview?.outdoor.id === solutions[0].outdoor.id}
+                onClick={() => {
+                  if (preview?.outdoor.id === solutions[0].outdoor.id) return;
+                  setOutdoorId(solutions[0].outdoor.id);
+                }}
               >
                 Usa taglia consigliata
               </button>

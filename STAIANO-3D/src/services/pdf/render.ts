@@ -104,6 +104,67 @@ const safe = (s: string) =>
     .replace(/[\u2010-\u2015]/g, "-")
     .replace(/[^\u0020-\u007e\u00a0-\u00ff\u20ac]/g, "?");
 
+export type StatusToneKind = "ok" | "deficit" | "warning" | "error" | "pending";
+
+const statusPhrases: [StatusToneKind, RegExp][] = [
+  ["deficit", /DEFICIT/],
+  ["warning", /AVVISO|WARNING/],
+  ["error", /ERRORE|NON VALIDABILE/],
+  // Pending prima di ok: "non verificata" finisce con "verificata".
+  [
+    "pending",
+    /NON VERIFICATO|NON VERIFICATA|NON VERIFICABILE|NON VERIFICABILI|DA VERIFICARE|DA COMPLETARE|DA QUOTARE|OLTRE CRITERIO|NON PUBBLICATO|NON PUBBLICATA|NON DOCUMENTATO|NON DOCUMENTATA|N\.D\.|NON SCELTO|NON SCELTA|NON COLLEGATO|PROPOSTO/,
+  ],
+  [
+    "ok",
+    /OK|SUFFICIENTE|VERIFICATA|VERIFICATO|DOCUMENTATO|DOCUMENTATA|CONFORME|ENTRO CRITERIO|PUBBLICATO|PUBBLICATA/,
+  ],
+];
+
+/**
+ * Tono di un singolo segmento (pezzo di cella separato da ";"): la frase di
+ * stato deve chiudere il segmento, con al più 3 parole descrittive davanti
+ * ("Punto documentato", "profondità non pubblicata").
+ */
+export function statusSegmentTone(segment: string): StatusToneKind | null {
+  const seg = segment.trim().replace(/\.$/, "").trim();
+  if (!seg) return null;
+  for (const [kind, phrase] of statusPhrases) {
+    const match = new RegExp(String.raw`(?:^|\s)(${phrase.source})\.?$`, "i").exec(
+      seg,
+    );
+    if (!match) continue;
+    const prefix = seg.slice(0, match.index).trim();
+    if (prefix && prefix.split(/\s+/).length > 3) continue;
+    return kind;
+  }
+  return null;
+}
+
+/**
+ * Tono dell'intera cella: segmento unico di stato, oppure ultimo segmento di
+ * stato con prefisso numerico (velocità/margine). Le celle descrittive
+ * composte non vengono tinte per intero.
+ */
+export function statusCellTone(value: string): StatusToneKind | null {
+  const segments = value
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!segments.length) return null;
+  if (segments.length === 1) return statusSegmentTone(segments[0]);
+  const last = statusSegmentTone(segments[segments.length - 1]);
+  if (!last) return null;
+  const head = segments.slice(0, -1).join("; ").trim();
+  // Solo prefisso numerico puro (velocità/margine in due segmenti): le celle
+  // descrittive con misure dentro ("quota 2,7 m; …; plenum non collegato")
+  // restano senza tono intero.
+  const numericHead =
+    segments.length === 2 &&
+    /^[+\\-−]?[\d.,]+\s*(m\/s|mm|m)$/i.test(head);
+  return numericHead ? last : null;
+}
+
 export async function renderDossierPdf(
   project: Project,
   options: DossierRenderOptions = {},
@@ -120,6 +181,8 @@ export async function renderDossierPdf(
     blue = rgb(0.212, 0.353, 0.659),
     cyan = rgb(0.412, 0.792, 0.98),
     green = rgb(0.184, 0.49, 0.235),
+    // Ripresa ambra (#c29a52): il verde resta solo a statusTone/strip/copertina.
+    returnTone = rgb(0.761, 0.604, 0.322),
     amber = rgb(0.706, 0.325, 0.035),
     red = rgb(0.776, 0.157, 0.157),
     ink = navy,
@@ -251,26 +314,17 @@ export async function renderDossierPdf(
       cursor += f.widthOfTextAtSize(ch, size) + gap;
     }
   };
-  const statusTone = (value: string) => {
-    const v = value.trim();
-    if (
-      /^(OK|sufficiente|verificata|verificato|documentato|entro criterio|conforme)$/i.test(
-        v,
-      )
-    )
-      return { color: green, strong: true };
-    if (/^(DEFICIT)$/i.test(v)) return { color: red, strong: true };
-    if (/^(AVVISO|WARNING)$/i.test(v)) return { color: amber, strong: true };
-    if (/^(ERRORE|NON VALIDABILE)$/i.test(v))
-      return { color: red, strong: true };
-    if (
-      /^(NON VERIFICATO|NON VERIFICATA|DA VERIFICARE|Da verificare|Da completare|Da quotare|oltre criterio|non pubblicato|n\.d\.|non scelto|non scelta|non collegato|proposto)$/.test(
-        v,
-      )
-    )
-      return { color: amber, strong: false };
-    return null;
-  };
+  const toneStyle = (kind: StatusToneKind | null) =>
+    kind === "ok"
+      ? { color: green, strong: true }
+      : kind === "deficit" || kind === "error"
+        ? { color: red, strong: true }
+        : kind === "warning"
+          ? { color: amber, strong: true }
+          : kind === "pending"
+            ? { color: amber, strong: false }
+            : null;
+  const statusTone = (value: string) => toneStyle(statusCellTone(value));
   const continuationTitle = () =>
     `${sectionTitle.replace(/ - seguito$/, "") || "Dossier tecnico"} - seguito`;
   const newPage = (title: string) => {
@@ -458,7 +512,20 @@ export async function renderDossierPdf(
         lines.forEach((ll, i) => {
           const visible = ll.slice(offset, offset + take);
           visible.forEach((text, k) => {
-            const tone = statusTone(text),
+            // Cella numerica/stato singolo: tono intero. Altrimenti solo la
+            // riga col segmento di stato — salvo celle descrittive con ≥3
+            // segmenti di stato (liste di campi non scelti: niente esito).
+            const cell = row[i] ?? text;
+            const descriptive =
+              cell
+                .split(";")
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .filter((s) => statusSegmentTone(s)).length >= 3;
+            const tone = toneStyle(
+              statusCellTone(cell) ??
+                (descriptive ? null : statusSegmentTone(text)),
+            ),
               f = tone?.strong ? bold : font,
               color = tone?.color ?? ink,
               drawX = numeric[i]
@@ -914,7 +981,10 @@ export async function renderDossierPdf(
         ratio = Math.min(
           box.w / (turned ? spanY : spanX),
           box.h / (turned ? spanX : spanY),
-        );
+        ),
+        // Orientamento tavola vs modello: le label si decidono in coordinate
+        // pagina, poi le mezze misure si scambiano in coordinate modello.
+        sheetTurned = turned;
       const px = (v: Point) =>
         turned
           ? {
@@ -996,17 +1066,27 @@ export async function renderDossierPdf(
           start: t(opening.offsetM),
           end: t(Math.min(len, opening.offsetM + opening.widthM)),
           thickness: 1,
-          color: opening.type === "window" ? cyan : green,
+          color: opening.type === "window" ? cyan : muted,
         });
       }
       for (const duct of p.ducts ?? []) {
+        const ductTerminal = duct.terminalId
+          ? p.airTerminals.find((t) => t.id === duct.terminalId)
+          : undefined;
+        const ductPlenum = p.plenums.find((pl) => pl.id === duct.plenumId);
+        // Disegnato se plenum O terminale è su questo piano (il colore sotto
+        // segue la stessa precedenza terminale → plenum.use → mandata).
         if (
-          !p.plenums.some(
-            (pl) => pl.id === duct.plenumId && pl.floorId === floor.id,
-          )
+          ductPlenum?.floorId !== floor.id &&
+          ductTerminal?.floorId !== floor.id
         )
           continue;
         const route = ductRoute(p, duct);
+        const ductColor = (
+          ductTerminal ? ductTerminal.use === "return" : ductPlenum?.use === "return"
+        )
+          ? returnTone
+          : cyan;
         // Percorso con bordo bianco: la linea resta leggibile sopra muri e
         // riempimenti, come nei disegni impiantistici.
         for (let i = 1; i < route.length; i++) {
@@ -1021,7 +1101,7 @@ export async function renderDossierPdf(
           page.drawLine({
             start: px(route[i - 1]),
             end: px(route[i]),
-            color: cyan,
+            color: ductColor,
             thickness: 1.3,
             dashArray: duct.decisionOrigin === "suggested" ? [5, 3] : undefined,
           });
@@ -1034,7 +1114,7 @@ export async function renderDossierPdf(
         ...p.radiators.map((d) => ({ ...d, tint: blue, label: true })),
         ...p.airTerminals.map((d) => ({
           ...d,
-          tint: d.use === "supply" ? cyan : green,
+          tint: d.use === "supply" ? cyan : returnTone,
           label: false,
         })),
         ...p.hvacSystems.flatMap((s) =>
@@ -1048,7 +1128,8 @@ export async function renderDossierPdf(
         ),
         ...p.plenums.map((d) => ({
           ...d,
-          tint: rgb(0.3, 0.65, 0.72),
+          // Simbolo per lato come canali/terminali: ripresa ambra.
+          tint: d.use === "return" ? returnTone : rgb(0.3, 0.65, 0.72),
           outline: true,
           label: false,
         })),
@@ -1059,7 +1140,7 @@ export async function renderDossierPdf(
         })),
         ...(p.hydronicSystems ?? []).map((system) => ({
           ...system.outdoorUnit,
-          tint: rgb(0.45, 0.57, 0.3),
+          tint: muted,
           label: true,
         })),
         ...(p.pillars ?? []).map((d) => ({
@@ -1131,13 +1212,28 @@ export async function renderDossierPdf(
           ].every(([x, y]) => pointInPolygon({ x, y }, r.polygon));
         const halfW = w / 2 / ratio,
           halfH = h / 2 / ratio;
-        const flat = roomLabelPointAvoiding(r.polygon, obstacles, halfW, halfH);
-        const flatFits = insideAt(flat, halfW, halfH);
-        const turned = flatFits
+        // Blocco piatto in pagina → mezze misure in modello (scambiate se la
+        // tavola è ruotata); il blocco ruotato in pagina le inverte di nuovo.
+        const modelHalfX = sheetTurned ? halfH : halfW,
+          modelHalfY = sheetTurned ? halfW : halfH;
+        const flat = roomLabelPointAvoiding(
+          r.polygon,
+          obstacles,
+          modelHalfX,
+          modelHalfY,
+        );
+        const flatFits = insideAt(flat, modelHalfX, modelHalfY);
+        const rotatedPoint = flatFits
           ? flat
-          : roomLabelPointAvoiding(r.polygon, obstacles, halfH, halfW);
-        const rotate = !flatFits && insideAt(turned, halfH, halfW);
-        const point = rotate ? turned : flat;
+          : roomLabelPointAvoiding(
+              r.polygon,
+              obstacles,
+              modelHalfY,
+              modelHalfX,
+            );
+        const rotate =
+          !flatFits && insideAt(rotatedPoint, modelHalfY, modelHalfX);
+        const point = rotate ? rotatedPoint : flat;
         obstacles.push({
           x: point.x,
           y: point.y,
@@ -1341,6 +1437,15 @@ export async function renderDossierPdf(
             color: navy,
             rotate: degrees(90),
           });
+          if (area)
+            page.drawText(area, {
+              x: block.x + block.w / 2 - 6.6,
+              y: block.y + 2,
+              size: 7.8,
+              font,
+              color: muted,
+              rotate: degrees(90),
+            });
           continue;
         }
         const codeW = font.widthOfTextAtSize(code, 7.2);
@@ -1374,15 +1479,16 @@ export async function renderDossierPdf(
       tracked("LEGENDA", 420, 112, 6.2, bold, faint, 1.1);
       const legend: [string, ReturnType<typeof rgb>, "line" | "square"][] = [
         ["Mandata", cyan, "line"],
-        ["Ripresa", green, "line"],
+        ["Ripresa", returnTone, "line"],
         ["Radiatore", blue, "square"],
         ["Macchina", rgb(0.55, 0.32, 0.68), "square"],
-        ["Plenum", rgb(0.3, 0.65, 0.72), "square"],
+        ["Plenum mandata", rgb(0.3, 0.65, 0.72), "square"],
+        ["Plenum ripresa", returnTone, "square"],
         ["Ventilconvettore", rgb(0.79, 0.45, 0.18), "square"],
       ];
       legend.forEach(([label, tint, kind], index) => {
         const lx = 420 + (index % 3) * 118,
-          ly = 96 - Math.floor(index / 3) * 15;
+          ly = 100 - Math.floor(index / 3) * 12;
         if (kind === "line")
           page.drawLine({
             start: { x: lx, y: ly + 3 },
@@ -1397,9 +1503,9 @@ export async function renderDossierPdf(
             width: 7,
             height: 7,
             // Il plenum è un corpo vuoto in pianta: lo stesso simbolo in legenda.
-            color: label === "Plenum" ? white : tint,
-            borderColor: label === "Plenum" ? tint : undefined,
-            borderWidth: label === "Plenum" ? 0.9 : 0,
+            color: label.startsWith("Plenum") ? white : tint,
+            borderColor: label.startsWith("Plenum") ? tint : undefined,
+            borderWidth: label.startsWith("Plenum") ? 0.9 : 0,
           });
         txt(label, lx + 24, ly, 7.8, font, ink);
       });
@@ -2708,15 +2814,17 @@ export async function renderDossierPdf(
           "Sistema / funzione",
           "Richiesti m",
           "Installati m",
-          "Margine m / esito",
+          "Margine m",
+          "Esito",
         ],
         data.linearBalances.map((b) => [
           `${data.codes.get(b.systemId)} ${b.use === "supply" ? "mandata" : "ripresa"} (${b.familyCode})`,
           n(b.requiredM),
           n(b.installedM),
-          `${b.marginM >= 0 ? "+" : ""}${n(b.marginM)} / ${b.status === "deficit" ? "WARNING" : "sufficiente"}`,
+          `${b.marginM >= 0 ? "+" : ""}${n(b.marginM)}`,
+          b.status === "deficit" ? "WARNING" : "sufficiente",
         ]),
-        [0.39, 0.18, 0.18, 0.25],
+        [0.39, 0.18, 0.18, 0.12, 0.13],
       );
       for (const b of data.linearBalances.filter((b) => b.mixedModels))
         caption(
@@ -3527,15 +3635,22 @@ ${m.sku}` : ""}`,
         "Il render non appartiene a un piano o ambiente del progetto.",
       );
     let imageBytes = panorama.bytes;
-    if (options.monochrome) {
-      const bitmap = await createImageBitmap(
-        new Blob([new Uint8Array(imageBytes)], { type: "image/jpeg" }),
-      );
+    // Feature-check prima dell'uso: API assenti (Node/Safari) o filter non
+    // applicabile → fallback all'immagine originale, mai abortire il dossier.
+    if (
+      options.monochrome &&
+      typeof createImageBitmap === "function" &&
+      typeof OffscreenCanvas !== "undefined"
+    ) {
+      let bitmap: ImageBitmap | undefined;
       try {
+        bitmap = await createImageBitmap(
+          new Blob([new Uint8Array(imageBytes)], { type: "image/jpeg" }),
+        );
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const context = canvas.getContext("2d");
-        if (!context)
-          throw new Error("Conversione in bianco e nero non disponibile.");
+        if (!context || typeof context.filter !== "string")
+          throw new Error("Filtro grayscale non applicabile.");
         context.filter = "grayscale(1)";
         context.drawImage(bitmap, 0, 0);
         const blob = await canvas.convertToBlob({
@@ -3543,8 +3658,10 @@ ${m.sku}` : ""}`,
           quality: 0.91,
         });
         imageBytes = new Uint8Array(await blob.arrayBuffer());
+      } catch {
+        // Fallback dichiarato: resta l'immagine a colori originale.
       } finally {
-        bitmap.close();
+        bitmap?.close();
       }
     }
     const image = await doc.embedJpg(imageBytes);

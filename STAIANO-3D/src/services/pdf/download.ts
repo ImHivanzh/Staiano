@@ -26,7 +26,7 @@ export async function generateDossier(
   const response = await fetch("/logo.svg");
   if (!response.ok)
     throw new Error(
-      "Logo Aurum non disponibile: riprovare l'esportazione.",
+      "Logo Staiano HVAC non disponibile: riprovare l'esportazione.",
     );
   const logoSvg = await response.text();
   const renderImages = await (
@@ -99,11 +99,34 @@ export async function downloadPlenums(project: Project): Promise<void> {
   downloadFile(name, new Blob([bytes], { type: "application/pdf" }));
 }
 
-export async function downloadMaterials(project: Project): Promise<void> {
-  const snapshot = structuredClone(project);
+export async function downloadMaterials(
+  project: Project,
+  options: { monochrome?: boolean; scenarioId?: string | null } = {},
+): Promise<void> {
+  const chosen = resolveDossierScenarioId(project, options.scenarioId);
+  const filtered = scenarioProject(structuredClone(project), chosen);
+  const snapshot = { ...filtered, activeScenarioId: chosen };
   const bytes = await (
     await import("./materials")
-  ).renderMaterialsPdf(snapshot);
-  const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-distinta-materiali.pdf`;
+  ).renderMaterialsPdf(snapshot, {
+    monochrome: options.monochrome,
+    scenarioId: chosen,
+  });
+  const scenarioLabel = chosen
+    ? project.scenarios.find((s) => s.id === chosen)?.label
+    : undefined;
+  const scenarioSlug = scenarioLabel
+    ? scenarioLabel
+        .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-")
+        .slice(0, 40)
+    : "";
+  const scenarioSuffix = scenarioSlug
+    ? `-scenario-${scenarioSlug}`
+    : chosen
+      ? `-scenario-${chosen.slice(0, 8)}`
+      : "";
+  const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-distinta-materiali${options.monochrome ? "-bianco-nero" : ""}${scenarioSuffix}.pdf`;
   downloadFile(name, new Blob([bytes], { type: "application/pdf" }));
 }

@@ -1056,7 +1056,16 @@ export function Configurator() {
       setPdfBusy(true);
       try {
         const { downloadMaterials } = await import("@/services/pdf/download");
-        await downloadMaterials(p);
+        const scenarioId =
+          dossierScenarioChoiceEffective === "auto"
+            ? resolveDossierScenarioId(p)
+            : dossierScenarioChoiceEffective === "complete"
+              ? null
+              : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
+        await downloadMaterials(p, {
+          monochrome: dossierMonochrome,
+          scenarioId,
+        });
       } catch (error) {
         s.setError(
           error instanceof Error
@@ -1953,7 +1962,7 @@ export function Configurator() {
               </div>
             )}
             <span
-              className={`stato-salvataggio ${s.saveStatus === "error" ? "errore" : ""}`}
+              className={`stato-salvataggio ${s.saveStatus === "error" ? "errore" : s.saveStatus === "saved" ? "salvato" : ""}`}
               role="status"
             >
               <span data-testid="save-status">
@@ -3296,7 +3305,7 @@ export function Configurator() {
                     )}
                     {s.view !== "3d" && (
                       <button
-                        className={`bottone piccolo ${showInspector ? "chiara" : "tenue"}`}
+                        className={`bottone piccolo comando-proprieta ${showInspector ? "chiara" : "tenue"}`}
                         aria-label="Mostra proprietà"
                         title={
                           inspectorAvailable

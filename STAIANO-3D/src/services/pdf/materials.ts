@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb as pdfRgb } from "pdf-lib";
 import type { Project } from "@/schemas/project";
 import { buildDossier, type MaterialRow } from "./dossier";
 
@@ -20,8 +20,14 @@ const quantity = (
 
 export async function renderMaterialsPdf(
   project: Project,
+  options: { monochrome?: boolean; scenarioId?: string | null } = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const dossier = buildDossier(project);
+  // Stesso wrapper grigio del dossier (render.ts): B/N senza riscrivere i colori.
+  const rgb = (r: number, g: number, b: number) => {
+    const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return options.monochrome ? pdfRgb(gray, gray, gray) : pdfRgb(r, g, b);
+  };
+  const dossier = buildDossier(project, { scenarioId: options.scenarioId });
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -163,7 +169,9 @@ export async function renderMaterialsPdf(
       font,
     });
   }
-  doc.setTitle(`Distinta materiali - ${safe(dossier.project.name)}`);
+  doc.setTitle(
+    `Distinta materiali${options.monochrome ? " - bianco e nero" : ""} - ${safe(dossier.project.name)}`,
+  );
   doc.setAuthor("Staiano Point");
   return doc.save() as Promise<Uint8Array<ArrayBuffer>>;
 }

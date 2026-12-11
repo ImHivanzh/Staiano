@@ -969,6 +969,9 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  box-shadow:
+    0 1px 2px rgb(24 50 73 / 12%),
+    0 8px 22px rgb(24 50 73 / 14%);
   transition:
     background 0.15s,
     border-color 0.15s;
@@ -976,6 +979,14 @@
 .annotation:hover {
   background: var(--carta);
   border-color: var(--tinta-linea);
+}
+.annotation_terminal {
+  border-width: 1.5px;
+}
+.annotation[aria-pressed="true"] {
+  border-width: 2px;
+  background: var(--tinta-tenue);
+  color: var(--tinta-scura);
 }
 .annotation small {
   font-size: 12px;
@@ -988,15 +999,10 @@
   font-weight: 500;
 }
 .annotation_terminal.annotation_supply {
-  border-color: #00aeef;
+  border-color: #0284c7;
 }
 .annotation_terminal.annotation_return {
-  border-color: #7a8966;
-}
-.annotation[aria-pressed="true"] {
-  border-color: var(--tinta);
-  background: var(--tinta-tenue);
-  color: var(--tinta-scura);
+  border-color: #5f7052;
 }
 .annotationDot {
   position: absolute;

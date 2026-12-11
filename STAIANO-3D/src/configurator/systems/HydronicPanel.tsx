@@ -297,8 +297,11 @@ export function HydronicPanel({
               <button
                 type="button"
                 className="bottone"
-                aria-pressed={product.id === recommended.id}
-                onClick={() => setProductId(recommended.id)}
+                aria-disabled={product.id === recommended.id}
+                onClick={() => {
+                  if (product.id === recommended.id) return;
+                  setProductId(recommended.id);
+                }}
               >
                 Usa consigliato
               </button>

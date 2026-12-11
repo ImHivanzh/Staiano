@@ -91,9 +91,21 @@ export function FlexibleDuct({
       left: "0",
       background: "#fff",
       color: "#a12525",
-      padding: "6px",
+      fontSize: collision ? "12.5px" : "12px",
+      lineHeight: "1.35",
+      fontWeight: "600",
+      border: "1px solid #a12525",
+      borderRadius: "6px",
+      boxShadow: "0 4px 14px rgb(0 0 0 / 18%)",
+      padding: "6px 8px",
+      zIndex: "5",
       whiteSpace: collision ? "normal" : "nowrap",
-      maxWidth: collision ? "min(360px, calc(100vw - 32px))" : "none",
+      // maxWidth dal canvas che contiene il banner, non dalla viewport.
+      maxWidth: `min(360px, ${Math.max(
+        0,
+        (gl.domElement.parentElement?.clientWidth ??
+          gl.domElement.clientWidth) - 32,
+      )}px)`,
       pointerEvents: "none",
     });
     gl.domElement.parentElement?.appendChild(element);
@@ -108,7 +120,22 @@ export function FlexibleDuct({
     projected
       .set(warningPoint.x, warningPoint.elevationM + 0.15, warningPoint.y)
       .project(camera);
-    warning.current.style.transform = `translate(${((projected.x + 1) / 2) * size.width}px,${((1 - projected.y) / 2) * size.height}px)`;
+    const px = ((projected.x + 1) / 2) * size.width,
+      py = ((1 - projected.y) / 2) * size.height;
+    // Clamp sui due rami con le misure reali del banner, nel canvas.
+    const bannerW = warning.current.offsetWidth,
+      bannerH = warning.current.offsetHeight,
+      clampX = Math.min(
+        Math.max(0, px - bannerW / 2),
+        Math.max(0, size.width - bannerW),
+      ),
+      clampY = Math.min(
+        Math.max(0, py - bannerH * 1.3),
+        Math.max(0, size.height - bannerH),
+      );
+    warning.current.style.transform = collision
+      ? `translate(${Math.min(Math.max(0, px + 10), Math.max(0, size.width - bannerW))}px,${Math.min(Math.max(0, py + 10), Math.max(0, size.height - bannerH))}px)`
+      : `translate(${clampX}px,${clampY}px)`;
     warning.current.style.visibility =
       Math.abs(projected.z) > 1 ||
       Math.abs(projected.x) > 1 ||
@@ -131,7 +158,7 @@ export function FlexibleDuct({
       <meshStandardMaterial attach="material-1" color={color} metalness={realistic ? .92 : .9} roughness={realistic ? .2 : .3} side={THREE.DoubleSide} />
     </mesh>
     {shape.liner && <mesh geometry={shape.liner} receiveShadow>
-      <meshStandardMaterial attach="material-0" color={realistic ? "#d9d7cf" : "#c9c8b4"} metalness={realistic ? .35 : .25} roughness={realistic ? .55 : .75} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.0003} />
+      <meshStandardMaterial attach="material-0" color={realistic ? "#d9d7cf" : color} metalness={realistic ? .35 : .25} roughness={realistic ? .55 : .75} side={THREE.DoubleSide} bumpMap={shape.texture} bumpScale={.0003} />
       <meshStandardMaterial attach="material-1" color={color} metalness={realistic ? .92 : .9} roughness={realistic ? .2 : .3} side={THREE.DoubleSide} />
     </mesh>}
     {shape.ends.map((end, index) => <mesh key={index} geometry={end}>

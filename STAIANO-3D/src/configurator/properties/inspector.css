@@ -199,6 +199,11 @@
   align-items: center;
   gap: 8px;
 }
+/* Dopo la regola :has e con specificita' maggiore: hidden deve vincere
+   sul display:flex delle spunte. */
+.proprieta .corpo-proprieta .campo[hidden] {
+  display: none;
+}
 .proprieta .campo:has(> input[type="checkbox"]) > input {
   order: -1;
   flex: none;
@@ -605,8 +610,8 @@ dialog[data-size="compact"]
   :is(form, fieldset)
   > .bottone[type="submit"][disabled],
 dialog[data-size="compact"] .corpo-proprieta > .azione-principale[disabled] {
-  background: var(--bordo-forte);
-  color: var(--carta);
+  background: var(--carta-3);
+  color: var(--testo-tenue);
 }
 dialog[data-size="compact"] .corpo-proprieta > .bottone,
 dialog[data-size="compact"] .proprieta > .bottone {
@@ -801,8 +806,8 @@ dialog[data-size="compact"] .corpo-proprieta > .azione-principale {
   color: var(--su-tinta);
 }
 .pannello-progetto .plenum-scheda > .azione-principale[disabled] {
-  background: var(--bordo-forte);
-  color: var(--carta);
+  background: var(--carta-3);
+  color: var(--testo-tenue);
 }
 /* L'eliminazione è l'uscita secondaria: larga ma quieta. */
 .pannello-progetto .plenum-scheda > .bottone.pericolo {

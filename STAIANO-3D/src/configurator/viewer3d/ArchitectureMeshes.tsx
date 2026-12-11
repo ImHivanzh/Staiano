@@ -23,7 +23,7 @@ import {
   wallPenetrations,
   type WallPenetration,
 } from "./wall-penetrations";
-import { useSurfaceMaterials } from "./use-surface-materials";
+import { useSurfaceMaterials, RAL9016 } from "./use-surface-materials";
 import { drywallGeometries } from "@/domain/geometry/drywall";
 import { drywallSides } from "@/domain/geometry/drywall-sides";
 import { doorThresholdGeometry } from "./door-threshold-geometry";
@@ -56,6 +56,8 @@ export type ArchitectureMeshesProps = {
   context?: boolean;
   /** Ante delle porte (livello attivabile): spente, resta il vano vuoto con il solo telaio. */
   doors?: boolean;
+  /** Render F4/dossier: muri in RAL 9016 invece del bianco editor. */
+  realistic?: boolean;
 };
 
 type WallExtension = { startM: number; endM: number; lengthM: number };
@@ -400,6 +402,7 @@ function ArchitecturalWall({
   fixtures = true,
   lining = false,
   doors = false,
+  realistic = false,
 }: {
   wall: Wall;
   walls: readonly Wall[];
@@ -408,6 +411,8 @@ function ArchitecturalWall({
   defaultHeightM: number;
   chosen: boolean;
   cut: boolean;
+  /** Render F4/dossier: intonaco RAL 9016. */
+  realistic?: boolean;
   cutHeightM: number;
   cutKeepM?: ReadonlyMap<string, number>;
   isolatedRoom?: Room;
@@ -546,23 +551,23 @@ function ArchitecturalWall({
     >
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshStandardMaterial
-          key={`m0-${transparent || ghost}`}
+          key={`m0-${transparent || ghost}-${realistic}`}
           attach="material-0"
-          map={textures.plaster}
+          map={realistic ? undefined : textures.plaster}
           bumpMap={textures.plasterBump}
           bumpScale={0.015}
-          color={lining ? "#e8e1d1" : "#f4f1e9"}
+          color={realistic ? RAL9016 : lining ? "#e8e1d1" : "#f4f1e9"}
           roughness={0.91}
           transparent={transparent || ghost}
           opacity={transparent ? 0.18 : ghost ? 0.18 : 1}
           depthWrite={!(transparent || ghost)}
         />
         <meshStandardMaterial
-          key={`m1-${transparent || ghost}`}
+          key={`m1-${transparent || ghost}-${realistic}`}
           attach="material-1"
           bumpMap={textures.plasterBump}
           bumpScale={0.015}
-          color={lining ? "#ded6c6" : cut ? "#cbc3b4" : "#e5e0d4"}
+          color={realistic ? "#e2dfd5" : lining ? "#ded6c6" : cut ? "#cbc3b4" : "#e5e0d4"}
           roughness={0.9}
           transparent={transparent || ghost}
           opacity={transparent ? 0.18 : ghost ? 0.18 : 1}
@@ -570,7 +575,7 @@ function ArchitecturalWall({
         />
       </mesh>
       <mesh geometry={baseboard} receiveShadow>
-        <meshStandardMaterial color="#e5dfd2" roughness={0.61} />
+        <meshStandardMaterial color={realistic ? "#e2ded3" : "#e5dfd2"} roughness={0.61} />
       </mesh>
       {fixtures &&
         apertures.map((opening) => (
@@ -654,6 +659,7 @@ export function ArchitectureMeshes({
   technicalVoids = false,
   context = false,
   doors = false,
+  realistic = false,
 }: ArchitectureMeshesProps) {
   const textures = useSurfaceMaterials();
   const { gl, invalidate } = useThree();
@@ -793,6 +799,7 @@ export function ArchitectureMeshes({
               lining={thin}
               fixtures={fixtures}
               doors={doors}
+              realistic={realistic}
             />
           );
         };

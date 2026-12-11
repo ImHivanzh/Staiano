@@ -48,7 +48,7 @@ import { useSketchStore } from "@/stores/sketch-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
 import { EquipmentIcon } from "../EquipmentIcon";
-import { bounds } from "@/domain/geometry/primitives";
+import { bounds, pointInPolygon } from "@/domain/geometry/primitives";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
@@ -329,6 +329,21 @@ export default function Viewer3D({
     cutaway: boolean;
     ceilingTransparent: boolean;
   } | null>(null);
+  /** Impostazioni da ripristinare uscendo da F4 in interna (stesso pattern della Vista interna). */
+  const photoView = useRef<{ cutaway: boolean; xray: boolean } | null>(null);
+  /** Xray letto in togglePhoto prima di spegnerlo: l'effect F4 lo salva da qui. */
+  const photoXray = useRef<boolean | null>(null);
+  // Smontaggio con F4 attiva: lo store globale non resta con xray spento.
+  useEffect(
+    () => () => {
+      const prev = photoView.current;
+      if (prev) {
+        photoView.current = null;
+        useCustomerView.setState({ xray: prev.xray });
+      }
+    },
+    [],
+  );
   /** Stanza fissata entrando nella Vista interna: un clic non deve teletrasportare. */
   const interiorRoomId = useRef<string | null>(null);
   const currentRoomId = useRef<string | null>(null);
@@ -340,6 +355,8 @@ export default function Viewer3D({
     if (!previous) return;
     interiorView.current = null;
     setCutaway(previous.cutaway);
+    // F4 attiva: il suo ripristino deve ritrovare questo valore, non riscriverlo.
+    if (photoView.current) photoView.current.cutaway = previous.cutaway;
     setCeilingTransparent(previous.ceilingTransparent);
   }, []);
   // Le tre inquadrature sono un comando primario del 3D: stanno in barra, non
@@ -348,7 +365,12 @@ export default function Viewer3D({
     (next: ViewerMode) => {
       if (next === "interior") {
         if (!interior) {
-          interiorView.current = { cutaway, ceilingTransparent };
+          // Con F4 attiva il valore pre-interna è quello salvato da F4, non lo
+          // stato già forzato: all'uscita il ripristino non deve perderlo.
+          interiorView.current = {
+            cutaway: photoView.current?.cutaway ?? cutaway,
+            ceilingTransparent,
+          };
           interiorRoomId.current = currentRoomId.current;
         }
         setInterior(true);
@@ -1219,7 +1241,14 @@ export default function Viewer3D({
     setPhotoSamples(0);
     setPhotoComplete(false);
     setPhotoDenoise({ ready: false, method: "pending" });
-    useCustomerView.setState({ photo: !useCustomerView.getState().photo });
+    const state = useCustomerView.getState();
+    if (!state.photo) {
+      // Xray spento PRIMA di accendere F4: niente dissolvenza di radiografia
+      // catturata nei primi campioni del tracer.
+      photoXray.current = state.xray;
+      if (state.xray) useCustomerView.setState({ xray: false });
+    }
+    useCustomerView.setState({ photo: !state.photo });
   }, []);
   const exitPhoto = useCallback(() => {
     setPhotoSamples(0);
@@ -1227,6 +1256,38 @@ export default function Viewer3D({
     setPhotoDenoise({ ready: false, method: "pending" });
     useCustomerView.setState({ photo: false });
   }, []);
+  useEffect(() => {
+    if (photoMode) {
+      if (photoView.current) return;
+      const pose = poseRef.current?.position;
+      // La stanza della soglia è quella che contiene la camera, non la selezionata.
+      const room =
+        (pose
+          ? rooms.find((r) =>
+              pointInPolygon({ x: pose[0], y: pose[2] }, r.polygon),
+            )
+          : undefined) ??
+        rooms.find(
+          (r) => r.id === (interiorRoomId.current ?? currentRoomId.current),
+        ) ??
+        rooms[0];
+      const y = pose?.[1] ?? cameraY;
+      if (!room || !(y < (room.ceilingHeightM ?? room.heightM))) return;
+      photoView.current = { cutaway, xray: photoXray.current ?? xray };
+      setCutaway(false);
+      if (xray) useCustomerView.setState({ xray: false });
+    } else if (photoView.current) {
+      const prev = photoView.current;
+      photoView.current = null;
+      photoXray.current = null;
+      // In Vista interna il ripristino cutaway è di interiorView: qui resta
+      // forzato spento, e interiorView ha già il valore giusto (ingresso F4/interna).
+      if (!interiorView.current) setCutaway(prev.cutaway);
+      useCustomerView.setState({ xray: prev.xray });
+    }
+    // Solo il fronte di photoMode conta: i valori salvati sono quelli del render di ingresso.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photoMode]);
   /** PNG del canvas dentro la cornice del marchio; senza cornice resta il raw. */
   const savePhoto = useCallback((dataUrl: string) => {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -1336,6 +1397,14 @@ export default function Viewer3D({
         o.type === "window" &&
         o.sillHeightM === null,
     ).length ?? 0;
+  // Soglia di trasparenza del soffitto per stanza: sotto la propria lastra è opaco.
+  const roomCeilingTransparent = (room: (typeof rooms)[number]) =>
+    readOnly || photoMode
+      ? cameraY >= (room.ceilingHeightM ?? room.heightM) - 0.2
+      : ceilingTransparent && !presentation;
+  const ceilingTransparentBucket = rooms
+    .map((room) => (roomCeilingTransparent(room) ? "t" : "o"))
+    .join("");
   return (
     <div
       ref={container}
@@ -2247,7 +2316,8 @@ export default function Viewer3D({
                   // senza chiudere la vista dentro gli ambienti.
                   cutHeightM={photoMode ? 1.5 : 0.74}
                   floorFinish={floorFinish}
-                  technicalVoids={channelView || editFlexible}
+                  realistic={photoMode}
+                  technicalVoids={!photoMode && (channelView || editFlexible)}
                   isolatedRoom={isolated ? selectedRoom : undefined}
                 />
                 {p && !isolatedRoomId && p.floors.length > 1 && (
@@ -2256,6 +2326,7 @@ export default function Viewer3D({
                     activeFloorId={activeFloorId}
                     hiddenFloorIds={hiddenFloorIds}
                     floorFinish={floorFinish}
+                    realistic={photoMode}
                   />
                 )}
                 {sceneProject && (
@@ -2269,6 +2340,7 @@ export default function Viewer3D({
                     systemRunning={systemOn}
                     openGrilleIds={openGrilleIds}
                     onGrilleToggle={toggleGrille}
+                    ghostBeams={photoMode}
                     realistic={photoMode}
                   />
                 )}
@@ -2343,17 +2415,8 @@ export default function Viewer3D({
                       key={room.id}
                       project={sceneProject ?? p}
                       room={room}
-                      transparent={
-                        readOnly || photoMode
-                          ? cameraY >=
-                            Math.min(
-                              ...rooms.map(
-                                (item) => item.ceilingHeightM ?? item.heightM,
-                              ),
-                            ) -
-                              0.2
-                          : ceilingTransparent && !presentation
-                      }
+                      transparent={roomCeilingTransparent(room)}
+                      occluder={photoMode}
                       showCeiling={suspendedCeiling && !printMode}
                     />
                   ))}
@@ -2367,13 +2430,22 @@ export default function Viewer3D({
                 {ceilingGuide &&
                   !(readOnly && social) &&
                   rooms
-                    .filter((room) =>
-                      p?.airTerminals.some(
-                        (t) =>
-                          t.roomId === room.id &&
-                          t.mounting === "ceiling" &&
-                          !t.legacyUnverified,
-                      ),
+                    .filter(
+                      (room) =>
+                        // Sotto la lastra occludente F4 il piano di riferimento
+                        // sarebbe complanare: niente z-fighting.
+                        !(
+                          photoMode &&
+                          !roomCeilingTransparent(room) &&
+                          room.ceilingHeightM === null &&
+                          !room.ceilingBands?.length
+                        ) &&
+                        p?.airTerminals.some(
+                          (t) =>
+                            t.roomId === room.id &&
+                            t.mounting === "ceiling" &&
+                            !t.legacyUnverified,
+                        ),
                     )
                     .map((room) => (
                       <CeilingReference key={room.id} room={room} />
@@ -2461,7 +2533,7 @@ export default function Viewer3D({
                   <Suspense fallback={null}>
                     <PhotoMode
                       active={photoMode}
-                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}`}
+                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}`}
                       frame={frame}
                       target={PHOTO_SAMPLES}
                       floorSamples={PHOTO_SAMPLES}
@@ -2480,6 +2552,7 @@ export default function Viewer3D({
                 <XrayController
                   active={xray}
                   reducedMotion={reducedMotion}
+                  instantRestore={photoMode}
                   revision={activeFloorId}
                 />
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />

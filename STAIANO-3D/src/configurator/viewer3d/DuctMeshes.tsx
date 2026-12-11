@@ -172,7 +172,7 @@ function DuctSegment({
         metalness={realistic ? 0.55 : 0.45}
         roughness={realistic ? 0.42 : 0.3}
         side={THREE.DoubleSide}
-        depthWrite={!realistic}
+        depthWrite={realistic}
       />
     </mesh>
   );
@@ -326,7 +326,7 @@ export function DuctMeshes({
           : ductColor(project, duct, {
               collisions: editable && collisions.has(duct.id),
               selected: selectedId === duct.id,
-              flexible: false,
+              flexible: duct.kind === "flexible",
               loading,
             });
         return (

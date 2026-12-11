@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
+import { RAL9016 } from "./use-surface-materials";
 
 export default function EcoclimaLinearBody({ family, count, width, height, depth, color, whiteModel, supply, slotWidthMm }: {
   family: "edls" | "edfl"; count: number; width: number; height: number; depth: number;
@@ -16,7 +17,7 @@ export default function EcoclimaLinearBody({ family, count, width, height, depth
     const copy = model.scene.clone(true);
     const white = whiteModel || color === "RAL9016" || color.toLowerCase() === "#ffffff";
     const natural = !white && !color && family === "edfl";
-    const finish = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" || (family === "edls" && !color) ? "#171819" : white ? "#f4f4f0" : "#aeb7b9";
+    const finish = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" || (family === "edls" && !color) ? "#171819" : white ? RAL9016 : "#aeb7b9";
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const material = Array.isArray(object.material) ? object.material[0] : object.material;
