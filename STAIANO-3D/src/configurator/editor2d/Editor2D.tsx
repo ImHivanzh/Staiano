@@ -104,13 +104,11 @@ function readableLabel(rotation: number, centerY: number) {
 function airflowDetailed(u: number, selected: boolean) {
   return selected || u < 0.005;
 }
-export type AirflowMode = "vertical" | "inside" | "above";
+export type AirflowMode = "vertical" | "inside";
 /**
- * Posizionamento sul bbox MONDO del corpo (w×d ruotati):
- * - alto (H > W*1.4): verticale dentro, mai fuori;
- * - largo/quadrato: orizzontale dentro se il font cappato resta ≥8px,
- *   altrimenti sopra il corpo;
- * - sopra: come prima (orizzontale mondo, stagger/ostacoli lo proteggono).
+ * Posizionamento sul bbox MONDO del corpo (w×d ruotati): mai fuori dal bbox.
+ * - alto (H > W*1.4): verticale dentro (lettura dal basso);
+ * - largo/quadrato: orizzontale dentro, font cappato al bbox anche <8px.
  */
 export function airflowPlacement(
   rotation: number,
@@ -119,29 +117,53 @@ export function airflowPlacement(
   candidate: number,
   longest: number,
   rows: number,
-  metersPerPixel: number,
+  _metersPerPixel: number,
 ): { mode: AirflowMode; font: number; W: number; H: number } {
   const w = widthMm / 1000,
     d = depthMm / 1000,
     cos = Math.abs(Math.cos(rotation)),
     sin = Math.abs(Math.sin(rotation)),
     W = w * cos + d * sin,
-    H = w * sin + d * cos;
-  if (H > W * 1.4)
-    return {
-      mode: "vertical",
-      font: Math.min(candidate, W / (rows * 1.5), H / (longest * 0.6)),
-      W,
-      H,
-    };
-  const capped = Math.min(
-    candidate,
-    W / (longest * 0.58),
-    H / (rows * 1.5),
-  );
-  if (capped >= Math.min(metersPerPixel * 8, 0.12))
-    return { mode: "inside", font: capped, W, H };
-  return { mode: "above", font: candidate, W, H };
+    H = w * sin + d * cos,
+    horiz = Math.min(candidate, W / (longest * 0.58), H / (rows * 1.5)),
+    vert = Math.min(candidate, W / (rows * 1.5), H / (longest * 0.6));
+  // Orientamento col font cappato maggiore; a parità decide l'aspect.
+  if (vert > horiz || (vert === horiz && H > W * 1.4))
+    return { mode: "vertical", font: vert, W, H };
+  return { mode: "inside", font: horiz, W, H };
+}
+
+/**
+ * Gradini di accorciamento righe finché il font cappato (migliore tra le due
+ * orientazioni dentro il bbox) non raggiunge il target ~7px a schermo.
+ * `rowsByForm`: forme dalla piena alla minima, ognuna [mandata, ripresa].
+ */
+export function airflowLayout(
+  rotation: number,
+  widthMm: number,
+  depthMm: number,
+  candidate: number,
+  rowsByForm: readonly (readonly [string, string])[],
+  metersPerPixel: number,
+): { mode: AirflowMode; font: number; W: number; H: number; form: number } {
+  const target = Math.min(metersPerPixel * 7, 0.12);
+  let best: ReturnType<typeof airflowPlacement> & { form: number } | undefined;
+  for (let form = 0; form < rowsByForm.length; form++) {
+    const rows = rowsByForm[form];
+    const longest = Math.max(...rows.map((r) => r.length), 1);
+    const placement = airflowPlacement(
+      rotation,
+      widthMm,
+      depthMm,
+      candidate,
+      longest,
+      rows.length,
+      metersPerPixel,
+    );
+    best = { ...placement, form };
+    if (placement.font >= target) break;
+  }
+  return best!;
 }
 type DuctLine = { valid: boolean; points: Point[] };
 /**
@@ -207,7 +229,7 @@ function MachineAirflowText({
   boxWidthMm: number;
   boxDepthMm: number;
   metersPerPixel: number;
-  /** Stagger anti-overlap: sollevamento mondo del blocco (m), da airflowLifts. */
+  /** Shift anti-overlap lungo l'asse lungo mondo, dentro il bbox (m), da airflowLifts. */
   lift?: number;
   /** Solo font/placement: da selezionata/zoom forte dettaglio; contenuto sempre residuale. */
   detailed?: boolean;
@@ -225,53 +247,65 @@ function MachineAirflowText({
   const returned = balance.returned;
   // Solo residuo da coprire, sempre visibile anche a 0 (coperta); n.d. per
   // lato senza required (lo shape non ha un available per-lato: required>0).
-  const residualText = (label: string, value: typeof supply) =>
-    `${label} da coprire: ${
-      value.required > 0
-        ? `${detailed ? formatNumber(value.remaining) : formatNumber(value.remaining, 0)} m³/h`
-        : "n.d."
-    }`;
-  const rows = [
-    residualText("Mandata", supply),
-    residualText("Ripresa", returned),
+  // Gradini: piena → senza unità → abbreviata → minima, finché il font
+  // cappato dentro il bbox non raggiunge ~7px (vedi airflowLayout).
+  const sideForms = (label: string, value: typeof supply) => {
+    const formatted = detailed
+      ? formatNumber(value.remaining)
+      : formatNumber(value.remaining, 0);
+    const amount = value.required > 0 ? formatted : "n.d.";
+    return [
+      value.required > 0 ? `${label} da coprire: ${amount} m³/h` : `${label} da coprire: n.d.`,
+      `${label} da coprire: ${amount}`,
+    ];
+  };
+  const abbrev = (value: typeof supply, label: string) =>
+    value.required > 0
+      ? `${label} da coprire: ${detailed ? formatNumber(value.remaining) : formatNumber(value.remaining, 0)}`
+      : `${label} da coprire: n.d.`;
+  const rowsByForm: [string, string][] = [
+    [sideForms("Mandata", supply)[0], sideForms("Ripresa", returned)[0]],
+    [sideForms("Mandata", supply)[1], sideForms("Ripresa", returned)[1]],
+    [abbrev(supply, "Mand."), abbrev(returned, "Ripr.")],
+    [
+      supply.required > 0
+        ? `M. da coprire: ${detailed ? formatNumber(supply.remaining) : formatNumber(supply.remaining, 0)}`
+        : "M. da coprire: n.d.",
+      returned.required > 0
+        ? `R. da coprire: ${detailed ? formatNumber(returned.remaining) : formatNumber(returned.remaining, 0)}`
+        : "R. da coprire: n.d.",
+    ],
   ];
-  const longest = Math.max(...rows.map((row) => row.length), detailed ? 25 : 1);
-  const placement = airflowPlacement(
+  const placement = airflowLayout(
     rotation,
     boxWidthMm,
     boxDepthMm,
     fontSize,
-    longest,
-    rows.length,
+    rowsByForm,
     metersPerPixel,
   );
-  // Sopra il corpo: compatte a candidato pieno; dettaglio cappato dal bbox.
-  const font =
-    placement.mode === "above"
-      ? detailed
-        ? Math.min(fontSize, placement.W / (longest * 0.58))
-        : fontSize
-      : placement.font;
+  const rows = rowsByForm[placement.form];
+  const font = placement.font;
   const degrees = (rotation * 180) / Math.PI;
-  // Ancore: "sopra" = punto mondo sopra il centro (locale R(-rot)·(0,-D));
-  // dentro/verticale = centro corpo (0,0), blocco centrato con dy iniziale.
-  const anchorDist = font * 1.5 + lift,
-    anchorX =
-      placement.mode === "above" ? -anchorDist * Math.sin(rotation) : 0,
+  // Centro corpo + shift (da stagger) lungo l'asse lungo mondo, convertito
+  // in locale: verticale → mondo (0,lift); inside → mondo (lift,0).
+  const anchorX =
+      placement.mode === "vertical"
+        ? lift * Math.sin(rotation)
+        : lift * Math.cos(rotation),
     anchorY =
-      placement.mode === "above" ? -anchorDist * Math.cos(rotation) : 0,
+      placement.mode === "vertical"
+        ? lift * Math.cos(rotation)
+        : -lift * Math.sin(rotation),
     // Verticale: lettura dal basso verso l'alto (-90° nel mondo).
-    angle =
-      placement.mode === "vertical" ? -90 - degrees : -degrees,
-    firstDy =
-      placement.mode === "above"
-        ? 0
-        : (-(rows.length - 1) * font * 1.3) / 2;
+    angle = placement.mode === "vertical" ? -90 - degrees : -degrees,
+    firstDy = (-(rows.length - 1) * font * 1.3) / 2;
   return (
     <text
       data-testid="machine-airflow"
       data-system-id={systemId}
       data-mode={placement.mode}
+      data-form={placement.form}
       x={anchorX}
       y={anchorY}
       transform={`rotate(${angle} ${anchorX} ${anchorY})`}
@@ -710,6 +744,8 @@ export function Editor2D({
       font: number;
       lift: number;
       mode: AirflowMode;
+      bodyW: number;
+      bodyH: number;
     };
     const blocks: Block[] = [];
     const add = (
@@ -721,39 +757,60 @@ export function Editor2D({
       systemId: string,
     ) => {
       const detailed = selection.some((s) => s.id === id) || localU < 0.005;
-      // Speculare al componente: sole righe residuali, longest reale
-      // (floor 25 solo in detailed, come nel componente).
-      let chars = detailed ? 25 : 19;
+      // Speculare al componente: sole righe residuali, stessa scelta di
+      // forma/orientamento (airflowLayout) per rect coerenti col render.
+      const rowCount = 2;
+      let placement: ReturnType<typeof airflowLayout>;
+      let chars = detailed ? 32 : 29;
       if (project) {
         const supply = terminalAirflowBalance(project, systemId, "supply");
         const returned = terminalAirflowBalance(project, systemId, "return");
-        const residual = (label: string, value: typeof supply) =>
-          `${label} da coprire: ${
-            value.required > 0
-              ? `${detailed ? formatNumber(value.remaining) : formatNumber(value.remaining, 0)} m³/h`
-              : "n.d."
-          }`;
-        const rows = [residual("Mandata", supply), residual("Ripresa", returned)];
-        chars = Math.max(chars, ...rows.map((row) => row.length));
+        const amount = (value: typeof supply) =>
+          value.required > 0
+            ? detailed
+              ? formatNumber(value.remaining)
+              : formatNumber(value.remaining, 0)
+            : "n.d.";
+        const rowsByForm: [string, string][] = [
+          [
+            `Mandata da coprire: ${amount(supply)}${supply.required > 0 ? " m³/h" : ""}`,
+            `Ripresa da coprire: ${amount(returned)}${returned.required > 0 ? " m³/h" : ""}`,
+          ],
+          [
+            `Mandata da coprire: ${amount(supply)}`,
+            `Ripresa da coprire: ${amount(returned)}`,
+          ],
+          [`Mand. da coprire: ${amount(supply)}`, `Ripr. da coprire: ${amount(returned)}`],
+          [`M. da coprire: ${amount(supply)}`, `R. da coprire: ${amount(returned)}`],
+        ];
+        placement = airflowLayout(
+          rotation,
+          widthMm,
+          depthMm,
+          candidate,
+          rowsByForm,
+          localU,
+        );
+        chars = Math.max(
+          ...rowsByForm[placement.form].map((row) => row.length),
+          1,
+        );
+      } else {
+        placement = {
+          ...airflowPlacement(
+            rotation,
+            widthMm,
+            depthMm,
+            candidate,
+            chars,
+            rowCount,
+            localU,
+          ),
+          form: 0,
+        };
       }
-      const rowCount = 2;
-      const placement = airflowPlacement(
-        rotation,
-        widthMm,
-        depthMm,
-        candidate,
-        chars,
-        rowCount,
-        localU,
-      );
-      // Rect mondo del blocco secondo la stessa regola del componente:
-      // dentro/verticale = centrato nel corpo; sopra = ancorato in alto.
-      const font =
-        placement.mode === "above"
-          ? detailed
-            ? Math.min(candidate, placement.W / (chars * 0.58))
-            : candidate
-          : placement.font;
+      // Rect mondo del blocco: sempre centrato nel corpo (shift a parte).
+      const font = placement.font;
       const blockH = (1.3 * (rowCount - 1) + 1.2) * font;
       blocks.push({
         id,
@@ -767,6 +824,8 @@ export function Editor2D({
         font,
         lift: 0,
         mode: placement.mode,
+        bodyW: placement.W,
+        bodyH: placement.H,
       });
     };
     for (const system of systems.filter(
@@ -789,64 +848,57 @@ export function Editor2D({
       );
     }
     blocks.sort((a, b) => a.x - b.x || a.y - b.y);
-    const rectOf = (b: Block) => {
-      if (b.mode !== "above")
-        return {
-          left: b.x - b.w / 2,
-          right: b.x + b.w / 2,
-          top: b.y - b.h / 2,
-          bottom: b.y + b.h / 2,
-        };
-      const top = b.y - (1.5 * b.font + b.lift) - 0.9 * b.font;
-      return {
-        left: b.x - b.w / 2,
-        right: b.x + b.w / 2,
-        top,
-        bottom: top + b.h,
-      };
-    };
-    const placed: Block[] = [];
-    const lifts = new Map<string, number>();
-    // Clamp: mai sopra la planimetria; se non c'è spazio resta l'overlap.
-    const planMinY = bounds(walls.flatMap((w) => [w.start, w.end])).minY;
-    // Rettangoli mondo dei plenum del piano: i blocchi "sopra" non li toccano.
-    const plenumRects = (viewProject?.plenums ?? [])
-      .filter((p) => p.floorId === activeFloorId)
-      .map((p) => {
-        const pl = airflowPlacement(
-          p.rotation,
-          p.widthMm,
-          p.depthMm,
-          candidate,
-          19,
-          2,
-          localU,
-        );
-        return {
-          left: p.position.x - pl.W / 2,
-          right: p.position.x + pl.W / 2,
-          top: p.position.y - pl.H / 2,
-          bottom: p.position.y + pl.H / 2,
-        };
-      });
+    const rectOf = (b: Block) => ({
+      left: b.x - b.w / 2 + (b.mode === "vertical" ? 0 : b.lift),
+      right: b.x + b.w / 2 + (b.mode === "vertical" ? 0 : b.lift),
+      top: b.y - b.h / 2 + (b.mode === "vertical" ? b.lift : 0),
+      bottom: b.y + b.h / 2 + (b.mode === "vertical" ? b.lift : 0),
+    });
     const intersects = (
       a: { left: number; right: number; top: number; bottom: number },
       b: { left: number; right: number; top: number; bottom: number },
     ) =>
       a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const placed: Block[] = [];
+    const lifts = new Map<string, number>();
     for (const block of blocks) {
-      let rect = rectOf(block);
-      // Dentro/verticale: il blocco sta nel corpo, niente lift (fuori corpo mai).
-      while (
-        block.mode === "above" &&
-        (placed.some((other) => intersects(rect, rectOf(other))) ||
-          plenumRects.some((pr) => intersects(rect, pr)))
-      ) {
-        const maxLift = block.y - 2.4 * block.font - planMinY;
-        if (maxLift <= block.lift) break;
-        block.lift = Math.min(block.lift + block.h + 2 * localU, maxLift);
-        rect = rectOf(block);
-        if (block.lift >= maxLift) break;
+      // Shift solo lungo l'asse lungo, clampato dentro il bbox del corpo:
+      // se non c'è spazio resta l'overlap residuo (mai fuori dal corpo).
+      const maxShift = Math.max(
+        0,
+        (block.mode === "vertical"
+          ? block.bodyH - block.h
+          : block.bodyW - block.w) / 2,
+      );
+      const overlapCount = (shift: number) => {
+        const saved = block.lift;
+        block.lift = shift;
+        const rect = rectOf(block);
+        const count = placed.filter((other) =>
+          intersects(rect, rectOf(other)),
+        ).length;
+        block.lift = saved;
+        return count;
+      };
+      for (let attempt = 0; attempt < 12 && overlapCount(block.lift) > 0; attempt++) {
+        const step =
+          (block.mode === "vertical" ? block.h : block.w) + 2 * localU;
+        let moved = false;
+        for (const dir of [1, -1] as const) {
+          const next = Math.max(
+            -maxShift,
+            Math.min(maxShift, block.lift + dir * step),
+          );
+          if (
+            next !== block.lift &&
+            overlapCount(next) < overlapCount(block.lift)
+          ) {
+            block.lift = next;
+            moved = true;
+            break;
+          }
+        }
+        if (!moved) break;
       }
       placed.push(block);
       lifts.set(block.id, block.lift);
@@ -859,8 +911,43 @@ export function Editor2D({
     view,
     size,
     selection,
-    walls,
   ]);
+  // Proprietari del testo portate: corpi ducted built-in e fan-coil con
+  // sistema aeraulico. Resi in overlay dopo i plenum (visibili, mai sotto).
+  const airflowCarriers = useMemo(() => {
+    const carriers: {
+      id: string;
+      systemId: string;
+      item: { id: string; roomId: string; wallId: string | null; position: Point; rotation: number };
+      widthMm: number;
+      depthMm: number;
+    }[] = [];
+    for (const system of (viewProject?.hvacSystems ?? project?.hvacSystems ?? []).filter(
+      (s) => !s.fanCoilId && s.type === "ducted",
+    ))
+      for (const unit of system.indoorUnits)
+        if (unit.floorId === activeFloorId)
+          carriers.push({
+            id: unit.id,
+            systemId: system.id,
+            item: unit,
+            widthMm: unit.widthMm,
+            depthMm: unit.depthMm,
+          });
+    for (const fanCoil of viewProject?.fanCoils ?? project?.fanCoils ?? []) {
+      if (fanCoil.floorId !== activeFloorId || !project) continue;
+      const system = fanCoilAirSystem(project, fanCoil.id);
+      if (!system) continue;
+      carriers.push({
+        id: fanCoil.id,
+        systemId: system.id,
+        item: fanCoil,
+        widthMm: fanCoil.widthMm,
+        depthMm: fanCoilPlanDepthMm(fanCoil),
+      });
+    }
+    return carriers;
+  }, [project, viewProject, activeFloorId]);
   const roomLabels = useMemo(() => {
     // Ostacoli: apparecchi della stanza, plenum e corpi macchina canalizzate
     // inclusi — senza, il nome cadeva sopra PLx e macchine a fit. Per i corpi
@@ -903,44 +990,23 @@ export function Editor2D({
             if (!textBlock) {
               return { x: item.position.x, y: item.position.y, radius };
             }
-            // Stessa regola del componente: dentro/verticale → ostacolo =
-            // bbox corpo (mezza diagonale mondo); sopra → centro sull'ancora
-            // mondo del testo (stagger incluso) + raggio del blocco.
-            const itemDetailed =
-              selection.some((s) => s.id === item.id) || localU < 0.005;
+            // Testo sempre dentro il corpo: ostacolo = bbox corpo mondo
+            // (mezza diagonale), shift interno incluso nel perimetro.
             const placement = airflowPlacement(
               item.rotation,
               item.widthMm ?? 0,
               item.depthMm ?? 0,
               airflowCandidate,
-              itemDetailed ? 32 : 29,
+              selection.some((s) => s.id === item.id) || localU < 0.005
+                ? 32
+                : 29,
               2,
               localU,
             );
-            if (placement.mode !== "above")
-              return {
-                x: item.position.x,
-                y: item.position.y,
-                radius: Math.hypot(placement.W, placement.H) / 2,
-              };
-            const lift =
-              1.5 * airflowCandidate + (airflowLifts.get(item.id) ?? 0);
-            // Raggio sul rect effettivo del blocco (righe residuali lunghe):
-            // centro blocco = ancora + metà altezza - ascesa prima riga.
-            const blockH = 2.5 * airflowCandidate,
-              textHalfW =
-                ((itemDetailed ? 32 : 29) * 0.58 * airflowCandidate) / 2;
             return {
               x: item.position.x,
-              y:
-                item.position.y -
-                lift +
-                blockH / 2 -
-                0.9 * airflowCandidate,
-              radius: Math.max(
-                radius,
-                Math.hypot(textHalfW, blockH / 2),
-              ),
+              y: item.position.y,
+              radius: Math.hypot(placement.W, placement.H) / 2,
             };
           });
         const nameLength = Math.max(1, room.name?.length ?? 0);
@@ -2923,7 +2989,6 @@ export function Editor2D({
               system.type === "split" &&
               splitIndoorAtVersion(d.productId, d.catalogVersion)?.shape ===
                 "round";
-            const airflowSize = labelSize(10, 0.12);
             return (
               <g
                 key={d.id}
@@ -3013,22 +3078,6 @@ export function Editor2D({
                     />
                   </>
                 )}
-                {system.type === "ducted" && (
-                    <MachineAirflowText
-                      project={project!}
-                      systemId={system.id}
-                      rotation={d.rotation}
-                      fontSize={airflowSize}
-                      boxWidthMm={d.widthMm}
-                      boxDepthMm={d.depthMm}
-                      metersPerPixel={u}
-                      lift={airflowLifts.get(d.id) ?? 0}
-                      detailed={airflowDetailed(
-                        u,
-                        selection.some((s) => s.id === d.id),
-                      )}
-                    />
-                  )}
                 <text
                   x={0}
                   y={d.depthMm / 2000 + u * 13}
@@ -3110,25 +3159,6 @@ export function Editor2D({
                 >
                   {codes.get(unit.id)}
                 </text>
-                {(() => {
-                  const airSystem = fanCoilAirSystem(project!, unit.id);
-                  return airSystem ? (
-                    <MachineAirflowText
-                      project={project!}
-                      systemId={airSystem.id}
-                      rotation={unit.rotation}
-                      fontSize={labelSize(10, 0.12)}
-                      boxWidthMm={unit.widthMm}
-                      boxDepthMm={depth}
-                      metersPerPixel={u}
-                      lift={airflowLifts.get(unit.id) ?? 0}
-                      detailed={airflowDetailed(
-                        u,
-                        selection.some((s) => s.id === unit.id),
-                      )}
-                    />
-                  ) : null;
-                })()}
               </g>
             );
           })}
@@ -3321,6 +3351,34 @@ export function Editor2D({
               !attachedPlenumIds.has(plenum.id),
           )
           .map(plenumOutline)}
+        {/* Portate macchina in overlay: dopo plenums e corpi, mai sotto le rect. */}
+        {project &&
+          airflowCarriers.map((carrier) => {
+            const pos = previewDevice(carrier.item);
+            return (
+              <g
+                key={carrier.id}
+                data-testid="machine-airflow-overlay"
+                pointerEvents="none"
+                transform={`translate(${pos.x} ${pos.y}) rotate(${(carrier.item.rotation * 180) / Math.PI})`}
+              >
+                <MachineAirflowText
+                  project={project}
+                  systemId={carrier.systemId}
+                  rotation={carrier.item.rotation}
+                  fontSize={labelSize(10, 0.12)}
+                  boxWidthMm={carrier.widthMm}
+                  boxDepthMm={carrier.depthMm}
+                  metersPerPixel={u}
+                  lift={airflowLifts.get(carrier.id) ?? 0}
+                  detailed={airflowDetailed(
+                    u,
+                    selection.some((s) => s.id === carrier.id),
+                  )}
+                />
+              </g>
+            );
+          })}
         {curvePreview.length > 0 && (
           <polyline
             data-testid="curve-preview"
