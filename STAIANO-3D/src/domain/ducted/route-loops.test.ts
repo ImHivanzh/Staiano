@@ -166,6 +166,29 @@ it("scarta un percorso manuale stantio che collide ed è più lungo", () => {
   );
 });
 
+it("non scarta un percorso manuale bloccato anche se collide", () => {
+  // Stesso cappio del test sopra (hits=true, auto pulito disponibile), ma
+  // locked: il blocco e' la scelta esplicita dell'operatore, l'heal lo lascia.
+  const placed = fixture(2.4);
+  placed.airTerminals[0].position = { x: 5, y: 4 };
+  const p = syncAttachedPlenums(placed);
+  const stale = {
+    ...p.ducts![0],
+    kind: "flexible" as const,
+    routing: "manual" as const,
+    decisionOrigin: "manual" as const,
+    locked: true,
+    waypoints: [{ x: -3, y: -3, elevationM: 2.6 }],
+  };
+  const healed = healManualRoutes({ ...p, ducts: [stale] });
+  expect(healed.ducts![0].routing).toBe("manual");
+  expect(healed.ducts![0].waypoints).toEqual([
+    { x: -3, y: -3, elevationM: 2.6 },
+  ]);
+  expect(healed.ducts![0].decisionOrigin).toBe("manual");
+  expect(healed.ducts![0].locked).toBe(true);
+});
+
 it("non azzera un manuale in cappio se l'automatico è vuoto", () => {
   const p = fixture();
   const duct = p.ducts![0];

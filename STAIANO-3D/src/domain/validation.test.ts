@@ -262,6 +262,15 @@ describe("ductConnection causes", () => {
 
   it("nessuno stacco macchina verso la bocchetta: stacchi sbilanciati", () => {
     let p = ductedFixture();
+    // Il plenum macchina del fixture non ha `attachmentId`: con una sola
+    // unità interna il resolver lo risolve e la geometria piazzata conta
+    // davvero gli stacchi verso la bocchetta. Con due unità il resolver
+    // rifiuta (non indovina la prima), il sync non riconta e la geometria
+    // è nulla: nessuno stacco verificato, validation segnala lo sbilancio.
+    p.hvacSystems[0].indoorUnits.push({
+      ...p.hvacSystems[0].indoorUnits[0],
+      id: "seconda-unita",
+    });
     const terminalPlenumBody = p.plenums.find(
       (plenum) => plenum.attachmentId === p.airTerminals[0].id,
     )!;

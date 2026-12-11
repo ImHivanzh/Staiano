@@ -712,7 +712,7 @@ it("N1: group-drag room+plenum esplicito, una sola applicazione del delta", () =
   expect(pl1.position.y).toBeCloseTo(plenumBefore.position.y - 0.5, 6);
 });
 
-it("guardia: N1 group-drag [plenum macchina, unità] ordine inverso a base+delta (passa anche senza fix: baseline=visualizzata senza cassa)", () => {
+it("group-drag [plenum macchina legacy, unità] ordine inverso: centro ancorato alla faccia macchina sulla profondità della geometria", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
   p = placeSupplyPlenum(p, p.hvacSystems[0].id);
@@ -745,7 +745,13 @@ it("guardia: N1 group-drag [plenum macchina, unità] ordine inverso a base+delta
     (pl) => pl.id === machinePlenum.id,
   )!;
   expect(plenumAfter.position.x).toBeCloseTo(plenumBefore.position.x + 0.4, 6);
-  expect(plenumAfter.position.y).toBeCloseTo(plenumBefore.position.y - 0.3, 6);
+  // A mano: unità finale (3.4, 2.7) rotazione 0, profondità 700 -> faccia
+  // macchina a y=3.05. Il resize del corpo in sync àncora la faccia di
+  // aspirazione a filo: centro = 3.05 + metà profondità della geometria
+  // provvisoria (box 300 + transizione 40 + collare 60 = 400) = 3.25.
+  // La vecchia attesa before+delta (3.23) valeva con la profondità salvata
+  // 360, quando per il legacy senza attachmentId la geometria era nulla.
+  expect(plenumAfter.position.y).toBeCloseTo(2.7 + (700 + 400) / 2000, 6);
 });
 
 it("N1 puro: [plenum, terminale] inverso in cassa, attesi a mano senza store", () => {

@@ -53,11 +53,13 @@ it("riporta l'avanzamento e riusa il worker persistente alla risposta", async ()
   expect(FakeWorker.created).toBe(1);
 });
 
-it("un worker che tace restituisce null e viene terminato allo scadere", async () => {
+it("un worker che tace viene terminato allo scadere e il calcolo ripiega sincrono", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("Worker", FakeWorker);
   const ducts = calculateRoutesOffThread(createProject("Percorsi"), ["a"]);
   await vi.advanceTimersByTimeAsync(120000);
-  await expect(ducts).resolves.toBeNull();
+  // Timeout idle -> worker terminato, un solo ripiego sincrono sullo stesso
+  // input (calculated-routes.ts): id inesistente -> nessun canale congelato.
+  await expect(ducts).resolves.toEqual([]);
   expect(FakeWorker.last!.terminated).toBe(true);
 });

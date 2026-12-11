@@ -21,6 +21,7 @@ import {
   machinePlenum,
   machinePlenums,
   placedPlenumGeometry,
+  plenumMachineUnit,
 } from "./placement";
 import { calculatePlenum } from "./plenum";
 import { defaultPlenumMaterial } from "./plenum-material";
@@ -855,6 +856,17 @@ export function syncAttachedPlenums(
       .map((plenum) => plenum.directTerminalId)
       .filter((id): id is string => !!id),
   );
+  // Corpo macchina per i ricalcoli sotto: agganciato a un'unità interna, o
+  // senza `attachmentId` ma con unità univocamente determinabile (una sola
+  // interna nel sistema, vedi `plenumMachineUnit`). Un `attachmentId` da
+  // bocchetta resta fuori, come prima.
+  const machineBody = (plenum: Plenum) =>
+    !plenum.directTerminalId &&
+    !!plenum.systemId &&
+    (plenum.attachmentId
+      ? !project.airTerminals.some((t) => t.id === plenum.attachmentId) &&
+        !!plenumMachineUnit(project, plenum)
+      : !!plenumMachineUnit(project, plenum));
   // Il plenum della bocchetta si salva col corpo di catalogo: calculatePlenum legge
   // stacchi e diametro dal corpo salvato, senza questo passaggio il plenum macchina
   // resta con gli stacchi della misura vecchia.
@@ -876,14 +888,7 @@ export function syncAttachedPlenums(
   // corpo (status "manual") il numero di stacchi resta suo.
   for (let i = 0; i < plenums.length; i++) {
     const body = plenums[i];
-    if (
-      body.directTerminalId ||
-      !body.attachmentId ||
-      body.locked ||
-      !body.systemId ||
-      project.airTerminals.some((t) => t.id === body.attachmentId)
-    )
-      continue;
+    if (body.locked || !machineBody(body)) continue;
     const branches = plenums
       .filter(
         (pl) =>
@@ -911,14 +916,7 @@ export function syncAttachedPlenums(
     let changed = false;
     for (let i = 0; i < plenums.length; i++) {
       const plenum = plenums[i];
-      if (
-        plenum.directTerminalId ||
-        plenum.locked ||
-        !plenum.attachmentId ||
-        !plenum.systemId ||
-        project.airTerminals.some((t) => t.id === plenum.attachmentId)
-      )
-        continue;
+      if (plenum.locked || !machineBody(plenum)) continue;
       const geometry = placedPlenumGeometry(posed, plenum);
       if (
         !geometry?.bodyWidthMm ||

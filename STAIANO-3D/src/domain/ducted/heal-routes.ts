@@ -1,6 +1,5 @@
 import type { Duct, Project } from "@/schemas/project";
 import { ductLength, ductPathHits, ductRoute, type RoutePoint } from "./routes";
-import { flexibleDuctCurve } from "./flexible-curve";
 
 const lengthOf = (points: RoutePoint[]) =>
   points
@@ -40,12 +39,14 @@ function reversals(points: RoutePoint[]) {
  * stacchi correnti è pulito, azzerare i waypoint costa meno di lasciarlo.
  *
  * Non tocca i manuali puliti, e nemmeno quelli più corti dell'automatico: la
- * scelta dell'operatore resta quando è ancora valida.
+ * scelta dell'operatore resta quando è ancora valida. I manuali bloccati
+ * (`locked`, come in `thaw-routes`) non si toccano mai.
  */
 export function healManualRoutes(project: Project): Project {
   const stale = (project.ducts ?? []).filter(
     (duct) =>
       duct.kind === "flexible" &&
+      !duct.locked &&
       duct.routing === "manual" &&
       duct.waypoints.length > 0,
   );
@@ -76,16 +77,19 @@ export function healManualRoutes(project: Project): Project {
       ) !== null;
     const autoRoute = ductRoute(candidate, automatic);
     const autoLength = lengthOf(autoRoute);
-    // Azzera solo se l'automatico esiste, si curva e non collide: un auto
-    // vuoto/incurvabile/in collisione farebbe perdere il manuale per niente.
-    const autoValid =
+    // Azzera solo se l'automatico esiste e non colpisce corpi: un auto
+    // vuoto/incurvabile/in collisione con corpi farebbe perdere il manuale
+    // per niente. `ductPathHits` con priori vuoti controlla solo curva e
+    // corpi (niente incroci fra tubi): se il manuale collide già (`hits`,
+    // collisione o curva impossibile), un auto che incrocia soltanto un tubo
+    // già tracciato è comunque meglio del cappio manuale; senza `hits`
+    // l'auto deve essere pulito del tutto, incroci compresi.
+    const autoBodyClear =
       autoRoute.length >= 2 &&
-      flexibleDuctCurve(
-        autoRoute,
-        duct.diameterMm ?? 160,
-        duct.flexibleProductId,
-      ) !== null &&
-      !ductPathHits(candidate, automatic, autoRoute);
+      !ductPathHits(candidate, automatic, autoRoute, []);
+    const autoValid =
+      autoBodyClear &&
+      (hits || !ductPathHits(candidate, automatic, autoRoute));
     // Un tracciato manuale che non si riesce nemmeno a curvare è sempre da
     // correggere, anche se la lunghezza non basta a superare la soglia.
     if (!manualCurve && autoValid) {

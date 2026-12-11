@@ -203,6 +203,22 @@ export function moveSystemObject(
 }
 
 /**
+ * Unità interna di un plenum macchina: match diretto su `attachmentId`. Con
+ * `attachmentId` assente o vuoto (plenum storico o creato dal click sulla
+ * macchina, senza `connectPlenum`) l'unità è determinabile solo se il sistema
+ * ne ha una sola: con più unità interne non si indovina la prima.
+ */
+export function plenumMachineUnit(project: Project, plenum: Plenum) {
+  const system = project.hvacSystems.find(
+    (s) => s.id === plenum.systemId && s.type === "ducted",
+  );
+  if (!system) return undefined;
+  if (plenum.attachmentId)
+    return system.indoorUnits.find((unit) => unit.id === plenum.attachmentId);
+  return system.indoorUnits.length === 1 ? system.indoorUnits[0] : undefined;
+}
+
+/**
  * Geometria di massima quando il calcolo completo non è disponibile (scala o
  * portate ancora da verificare): il corpo si allarga comunque per ospitare gli
  * stacchi dichiarati, invece di schiacciarli sulla sola bocca della macchina.
@@ -215,15 +231,12 @@ function provisionalMachineGeometry(
   /** Corpo salvato intoccabile: la scatola resta quella, senza transizione. */
   preserveSavedBody = false,
 ): MachinePlenumGeometry | null {
-  if (!plenum.systemId || !plenum.attachmentId) return null;
+  if (!plenum.systemId) return null;
   const system = project.hvacSystems.find(
     (s) => s.id === plenum.systemId && s.type === "ducted",
   );
-  if (
-    !system ||
-    !system.indoorUnits.some((unit) => unit.id === plenum.attachmentId)
-  )
-    return null;
+  const machineUnit = system ? plenumMachineUnit(project, plenum) : undefined;
+  if (!system || !machineUnit) return null;
   const count = Math.max(1, plenum.portCount ?? 1);
   const diameterMm = plenum.portDiameterMm ?? 160;
   // Un numero di stacchi per indice: i rami veri del calcolo portano gli id dei
@@ -296,9 +309,7 @@ function provisionalMachineGeometry(
     // L'attacco provvisorio è la faccia della macchina, non il corpo salvato:
     // con le quote del corpo la transizione sparisce (transition=0) e la
     // scatola si appoggia alla faccia sporgendo oltre i bordi.
-    const machineUnit = system.indoorUnits.find(
-      (unit) => unit.id === plenum.attachmentId,
-    );
+    // (`machineUnit` è risolta in testa: match diretto o unica interna.)
     // L'attacco non supera mai la faccia della macchina: un corpo salvato più
     // grande resta corpo, ma l'inlet si ferma alla faccia e nasce la transizione.
     const faceWidthMm = Math.min(
@@ -362,7 +373,9 @@ function representableSides(plenum: Plenum) {
 export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   if (
     !plenum.systemId ||
-    (plenum.attachmentId != null &&
+    // `attachmentId` vuoto conta come assente ovunque (resolver incluso):
+    // solo una stringa non vuota deve corrispondere a un'unità del sistema.
+    (plenum.attachmentId &&
       !project.hvacSystems.some(
         (s) =>
           s.id === plenum.systemId &&
@@ -375,13 +388,21 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   // Faccia che il corpo macchina non sa modellare: valgono corpo salvato e
   // stacchi dichiarati, come prima di questa geometria.
   if (!representableSides(plenum)) return null;
-  const sides = savedPortSides(
-    plenum,
-    complete?.ports.length || plenum.portCount || 1,
-  );
   // Il calcolo copre gli stacchi salvati? Con meno rami di quelli dichiarati
   // (terminali non ancora configurati) si quota sui portCount del plenum.
   const declared = Math.max(1, plenum.portCount ?? 1);
+  // La lunghezza copre ogni indice di ramo: `machinePlenumGeometry` legge la
+  // faccia da `sides[branchIndex]`, e i rami invalidi tengono il loro indice
+  // anche se non producono un porto in `complete.ports`.
+  const sides = savedPortSides(
+    plenum,
+    Math.max(
+      complete?.ports.length ?? 0,
+      result.branches.length,
+      declared,
+      plenum.connectionPositions?.length ?? 0,
+    ),
+  );
   const completeCovers =
     !!complete &&
     (complete.ports.length

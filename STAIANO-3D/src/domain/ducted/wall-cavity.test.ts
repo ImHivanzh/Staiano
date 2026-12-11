@@ -202,9 +202,13 @@ it.each([-0.6, 0.6])(
 );
 
 it("deep cavity with plenum pushed to the back: Ø160 keeps the pre-rescue route lengths", () => {
+  // Valori rimisurati dopo 48f32380 (gate rescue per bucket in routes.ts):
+  // solo il secondo ramo si accorcia (-17,7 mm a -0.6, -22,3 mm a 0.6),
+  // route valida (curva ok, arrivo sul porto del plenum, raccordo entro
+  // fondo meno raggio come nel caso Ø200 sopra).
   const lengths: Record<string, number[]> = {
-    "-0.6": [3.5190386563016585, 4.200850298800196],
-    "0.6": [2.91010458392915, 3.641547305092412],
+    "-0.6": [3.5190386563016585, 4.183101040957301],
+    "0.6": [2.91010458392915, 3.619237646046494],
   };
   for (const offsetM of [-0.6, 0.6]) {
     let p = fixture();

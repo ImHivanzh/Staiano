@@ -133,5 +133,6 @@ it.skipIf(!existsSync(file))(
     expect(checked).toBeGreaterThan(0);
     expect(failures).toEqual([]);
   },
-  120_000,
+  // Isolato misura ~84 s; sotto carico parallelo della suite sfora i 120 s.
+  300_000,
 );

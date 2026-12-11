@@ -31,8 +31,10 @@ it("ships valid GLBs with dielectric paint and glazing across every product vari
       if (/vernici|maiolica|^ABS|^Profile bianco/i.test(name))
         expect(pbr.metallicFactor, `${path}: ${name}`).toBe(0);
       if (name === "Profile metallo") {
-        expect(pbr.metallicFactor, path).toBe(.95);
-        expect(pbr.roughnessFactor, path).toBe(.36);
+        // I GLB ega6 serializzano i float32 grezzi (0.949999988079071 =
+        // Math.fround(0.95)): stesso valore voluto, altra rappresentazione.
+        expect(pbr.metallicFactor, path).toBeCloseTo(.95, 5);
+        expect(pbr.roughnessFactor, path).toBeCloseTo(.36, 5);
       }
     }
   }

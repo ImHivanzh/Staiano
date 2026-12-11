@@ -30,7 +30,8 @@ it.skipIf(!existsSync(file))(
     expect(route.every((point) => point.x > 10.2)).toBe(true);
     expect(ductPathHits(project, duct)).toBe(false);
   },
-  120_000,
+  // Isolato misura ~60 s; sotto carico parallelo della suite sfora i 120 s.
+  300_000,
 );
 
 it.skipIf(!existsSync(file))(
@@ -45,5 +46,7 @@ it.skipIf(!existsSync(file))(
     expect(stale.routing).toBe("orthogonal");
     expect(stale.waypoints).toHaveLength(0);
   },
-  120_000,
+  // L'heal sul progetto reale misura ~125 s (router + collisioni): 120 s
+  // non bastano in modo stabile.
+  300_000,
 );

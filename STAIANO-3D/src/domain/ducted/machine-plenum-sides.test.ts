@@ -89,6 +89,45 @@ it("uno stacco a sinistra e uno a destra sullo stesso plenum macchina", () => {
   expect(ports[0].centerMm[2]).toBeLessThan(plenum.depthMm);
 });
 
+it("un ramo invalido prima del valido: il valido tiene la faccia salvata del suo indice", () => {
+  const { p, machineId } = fixture();
+  // Il fixture ha rami [invalido (Ø null), valido Ø198]: il valido e' il n.2
+  // e deve leggere sides[1], non la faccia frontale di default.
+  const next = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? {
+            ...pl,
+            portCount: 1,
+            connectionPosition: "left" as const,
+            connectionPositions: undefined,
+          }
+        : pl,
+    ),
+  };
+  const plenum = next.plenums.find((pl) => pl.id === machineId)!;
+  const ports = placedPlenumGeometry(next, plenum)!.ports;
+  expect(ports).toHaveLength(1);
+  expect(ports[0].face).toBe("left");
+});
+
+it("attachmentId vuoto come assente: sync scrive portCount e la geometria e' la stessa", () => {
+  const { p, machineId } = fixture();
+  const empty = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? { ...pl, attachmentId: "", portCount: undefined }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(empty);
+  const plenum = synced.plenums.find((pl) => pl.id === machineId)!;
+  expect(plenum.portCount).toBe(2);
+  expect(placedPlenumGeometry(synced, plenum)!.ports).toHaveLength(2);
+});
+
 /** Stacchi sintetici per provare la sola geometria. */
 function branches(count: number, diameterMm: number): PlenumBranch[] {
   return Array.from({ length: count }, (_, index) => ({

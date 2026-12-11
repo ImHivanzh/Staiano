@@ -106,7 +106,8 @@ function send(
 
 /**
  * Congela fuori dal thread della pagina i percorsi dei soli canali indicati.
- * `null` in caso di errore: il chiamante non deve rompersi per un calcolo perso.
+ * Worker fallito: un ripiego sincrono sullo stesso input; `null` solo se
+ * fallisce anche quello: il chiamante non deve rompersi per un calcolo perso.
  */
 /** Calcolo sincrono sullo stesso progetto/ids: è il percorso senza Worker. */
 function calculateInPlace(
