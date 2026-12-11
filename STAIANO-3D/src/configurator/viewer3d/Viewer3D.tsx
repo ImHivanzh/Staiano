@@ -1405,6 +1405,21 @@ export default function Viewer3D({
   const ceilingTransparentBucket = rooms
     .map((room) => (roomCeilingTransparent(room) ? "t" : "o"))
     .join("");
+  // Sotto il soffitto l'interno accumula rumore da rimbalzi: a 100 campioni
+  // OIDN spalma le fessure sottili (diffusori) pur di pulire. Più campioni
+  // solo in interna, il render esterno resta a 100.
+  const photoPose = poseRef.current?.position;
+  const photoRoom = photoPose
+    ? rooms.find((r) =>
+        pointInPolygon({ x: photoPose[0], y: photoPose[2] }, r.polygon),
+      )
+    : undefined;
+  const photoTarget =
+    photoRoom &&
+    (photoPose?.[1] ?? cameraY) <
+      (photoRoom.ceilingHeightM ?? photoRoom.heightM)
+      ? 256
+      : PHOTO_SAMPLES;
   return (
     <div
       ref={container}
@@ -2535,8 +2550,8 @@ export default function Viewer3D({
                       active={photoMode}
                       sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}`}
                       frame={frame}
-                      target={PHOTO_SAMPLES}
-                      floorSamples={PHOTO_SAMPLES}
+                      target={photoTarget}
+                      floorSamples={photoTarget}
                       budgetMs={15000}
                       onSamples={(samples, complete) => {
                         setPhotoSamples(samples);
@@ -2573,8 +2588,8 @@ export default function Viewer3D({
                   <small>luce radente</small>
                   <progress
                     aria-label="Campioni accumulati"
-                    value={Math.min(Math.floor(photoSamples), PHOTO_SAMPLES)}
-                    max={PHOTO_SAMPLES}
+                    value={Math.min(Math.floor(photoSamples), photoTarget)}
+                    max={photoTarget}
                   />
                   <span>
                     {photoError

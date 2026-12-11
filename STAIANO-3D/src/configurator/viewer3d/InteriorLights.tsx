@@ -41,7 +41,7 @@ export function InteriorLights({
           position={[light.x, light.ceilingM - 0.9, light.z]}
         >
           <pointLight
-            color="#ffe9c9"
+            color="#fff2e0"
             intensity={intensity}
             decay={2}
             distance={7}

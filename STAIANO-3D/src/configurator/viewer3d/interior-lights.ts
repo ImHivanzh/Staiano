@@ -26,6 +26,18 @@ function perimeterPoints(room: Room, count: number): Point[] {
     .sort((first, second) => second.length - first.length)
     .slice(0, Math.max(1, count));
   if (!edges.length) return [room.centroid];
+  // Arretramento dal muro: a 0,35m il faretto brucia la parete vicina
+  // (hotspot nel path tracer). Negli ambienti stretti resta al minimo.
+  const xs = polygon.map((p) => p.x);
+  const ys = polygon.map((p) => p.y);
+  const inset = Math.min(
+    0.9,
+    Math.max(
+      0.35,
+      Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) *
+        0.25,
+    ),
+  );
   return edges.map(({ a, b, length }) => {
     const dx = (b.x - a.x) / length;
     const dy = (b.y - a.y) / length;
@@ -33,8 +45,8 @@ function perimeterPoints(room: Room, count: number): Point[] {
     const nx = counterClockwise ? -dy : dy;
     const ny = counterClockwise ? dx : -dx;
     return {
-      x: (a.x + b.x) / 2 + nx * 0.35,
-      y: (a.y + b.y) / 2 + ny * 0.35,
+      x: (a.x + b.x) / 2 + nx * inset,
+      y: (a.y + b.y) / 2 + ny * inset,
     };
   });
 }
