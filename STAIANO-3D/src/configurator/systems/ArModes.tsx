@@ -17,6 +17,8 @@ export function ArModes({
     (room) => room.wallIds.length && room.polygon.length >= 3,
   );
   const [mode, setMode] = useState<"house" | "room">("house");
+  // Default completo (impianti inclusi); spento = solo architettura + aiuti.
+  const [architectureOnly, setArchitectureOnly] = useState(false);
   // Derivata a ogni render: il componente resta montato e la stanza scelta in
   // planimetria cambia mentre il dialogo è chiuso.
   const roomId = rooms.some((room) => room.id === selectedRoomId)
@@ -62,6 +64,12 @@ export function ArModes({
         </p>
         <ArLink
           title="Crea QR per il plastico"
+          refreshModel={async (token) =>
+            (await import("@/services/render3d/ar-house")).updateHouseAr(
+              project,
+              token,
+            )
+          }
           request={async () =>
             (await import("@/services/render3d/ar-house")).shareHouseAr(project)
           }
@@ -83,6 +91,14 @@ export function ArModes({
             modello. Verifica le misure sul posto.
           </li>
         </ol>
+        <label>
+          <input
+            type="checkbox"
+            checked={architectureOnly}
+            onChange={(event) => setArchitectureOnly(event.currentTarget.checked)}
+          />{" "}
+          Solo architettura (senza impianti né canali)
+        </label>
         <ArLink
           title="Crea QR per la stanza 1:1"
           disabled={!rooms.length}
@@ -91,10 +107,21 @@ export function ArModes({
           }
           initialRoom={roomId}
           rooms={rooms.map(({ id, name }) => ({ id, name }))}
+          refreshModel={async (token, chosenRoom) =>
+            (await import("@/services/render3d/ar-house")).updateRoomAr(
+              project,
+              chosenRoom || roomId,
+              token,
+              architectureOnly,
+            )
+          }
           switchRoom={async (id, token) =>
-            (await import("@/services/render3d/ar-house"))
-              .updateRoomAr(project, id, token)
-              .then((result) => result.label)
+            (await import("@/services/render3d/ar-house")).updateRoomAr(
+              project,
+              id,
+              token,
+              architectureOnly,
+            )
           }
           request={async (selectedRoom) => {
             if (!rooms.some((room) => room.id === selectedRoom))
@@ -102,6 +129,7 @@ export function ArModes({
             return (await import("@/services/render3d/ar-house")).shareRoomAr(
               project,
               selectedRoom,
+              architectureOnly,
             );
           }}
         />

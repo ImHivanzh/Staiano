@@ -66,6 +66,7 @@ export async function POST(request: NextRequest) {
       {
         urls,
         expiresAt: link.expiresAt,
+        createdAt: link.createdAt,
         token: link.token,
         // null (non assente) quando l'origine non può servire la VR: l'app lo spiega.
         vr: vrUrl(link.token, origin),

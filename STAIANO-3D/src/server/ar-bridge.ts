@@ -54,6 +54,9 @@ type Link = {
   /** Variante mostrata sul telefono (indice dell'elemento e della variante). */
   item: number;
   variant: number;
+  /** Span verticale reale del modello (m, prima della normalizzazione a 1 m):
+   *  serve alla VR per la scala vera. Null = euristica per piani. */
+  heightSpanM: number | null;
 };
 type State = {
   links: Map<string, Link>;
@@ -99,6 +102,89 @@ function checkCapacity(items: ArItem[], replacing?: Link) {
     throw new ArBridgeError(
       "Troppi link AR attivi: attendi la scadenza di un link e riprova.",
     );
+}
+
+/** Soglie anti-scala sbagliata sui GLB registrati, in metri. */
+export const AR_MAX_DIMENSION_M = 500;
+export const AR_MIN_DIMENSION_M = 0.001;
+/** Accessor POSITION esaminati al massimo (oltre, il resto è ignorato). */
+const MAX_POSITION_ACCESSORS = 10_000;
+
+/**
+ * Dimensione massima del modello dal chunk JSON del GLB: span max-min degli
+ * accessor POSITION dichiarati dai mesh (GLTFExporter li scrive sempre).
+ * Approssimazione dichiarata: sono coordinate locali di ciascun accessor, non
+ * il bbox mondo — per un GLB in millimetri lo span resta ~1000× e il controllo
+ * scatta comunque; senza accessor POSITION si ripiega su tutti gli accessor
+ * con min/max. Null = GLB non valutabile (header/chunk JSON assenti o rotti):
+ * la registrazione non rifiuta in quel caso, rifiuta solo le taglie assurde.
+ */
+export function glbMaxDimension(glb: Buffer): number | null {
+  try {
+    if (glb.length < 20 || glb.toString("latin1", 0, 4) !== "glTF") return null;
+    const jsonLen = glb.readUInt32LE(12);
+    if (jsonLen <= 0 || 20 + jsonLen > glb.length) return null;
+    if (glb.toString("latin1", 16, 20) !== "JSON") return null;
+    const json = JSON.parse(
+      glb.toString("utf8", 20, 20 + jsonLen),
+    ) as {
+      accessors?: { min?: number[]; max?: number[] }[];
+      meshes?: { primitives?: { attributes?: { POSITION?: number } }[] }[];
+    };
+    if (!Array.isArray(json.accessors)) return null;
+    const positions = new Set<number>();
+    for (const mesh of json.meshes ?? [])
+      for (const primitive of mesh?.primitives ?? []) {
+        const index = primitive?.attributes?.POSITION;
+        if (typeof index === "number") positions.add(index);
+      }
+    const targets = positions.size
+      ? [...positions]
+      : json.accessors.map((_, index) => index);
+    let max = 0;
+    let found = false;
+    for (const index of targets.slice(0, MAX_POSITION_ACCESSORS)) {
+      const accessor = json.accessors[index];
+      const min = accessor?.min;
+      const maxBound = accessor?.max;
+      if (!Array.isArray(min) || !Array.isArray(maxBound)) continue;
+      const dims = Math.min(min.length, maxBound.length, 3);
+      for (let axis = 0; axis < dims; axis++) {
+        const lo = min[axis];
+        const hi = maxBound[axis];
+        if (!Number.isFinite(lo) || !Number.isFinite(hi)) continue;
+        found = true;
+        max = Math.max(max, hi - lo);
+      }
+    }
+    return found ? max : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Rifiuta GLB con taglia assurda: oltre 500 m è quasi certo un export in mm. */
+export function checkGlbBounds(glb: Buffer) {
+  const dimension = glbMaxDimension(glb);
+  if (dimension === null) return;
+  if (dimension > AR_MAX_DIMENSION_M || dimension < AR_MIN_DIMENSION_M)
+    throw new ArBridgeError(
+      `Modello 3D con dimensioni non valide (max ${dimension.toFixed(3)} m): probabile scala sbagliata, riesporta il modello.`,
+    );
+}
+
+/**
+ * Span verticale reale atteso dal client (header X-AR-Height-M): numero in
+ * (0, 200] metri, altrimenti null (la VR ripiega sull'euristica per piani).
+ */
+export function validateHeightSpan(value: unknown): number | null {
+  const parsed = typeof value === "string" ? Number(value) : value;
+  return typeof parsed === "number" &&
+    Number.isFinite(parsed) &&
+    parsed > 0 &&
+    parsed <= 200
+    ? parsed
+    : null;
 }
 
 export function validateItems(value: unknown): ArItem[] {
@@ -332,6 +418,8 @@ export function vrInfo(token: string) {
     rooms: link.rooms,
     kind: link.items[0]?.kind ?? null,
     ackedGuideVersion: link.ackedGuideVersion,
+    /** Span verticale reale (m) per la scala VR; null = euristica 2,7 m/piano. */
+    heightSpanM: link.heightSpanM,
   };
 }
 
@@ -366,15 +454,56 @@ export function setArRoom(token: string, label: string, glb: Buffer) {
     throw new ArBridgeError("Il link aperto non è una stanza.");
   if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
     throw new ArBridgeError("Modello 3D non valido.");
+  checkGlbBounds(glb);
   checkCapacity(
     [{ label, variants: [{ label: "Stanza", url: "", glb }] }],
     link,
   );
+  const generatedAt = Date.now();
   item.label = label.slice(0, 120);
   item.variants = [{ label: "Stanza", url: "", glb }];
   link.variant = 0;
   link.version += 1;
-  return { version: link.version, label: item.label };
+  return {
+    version: link.version,
+    label: item.label,
+    generatedAt,
+    sizeBytes: glb.length,
+  };
+}
+
+/** Rigenera il plastico sul link casa già aperto: stesso token, stesso QR,
+ *  version++ così il telefono ricarica da solo al poll. */
+export function setArHouseModel(
+  token: string,
+  label: string,
+  glb: Buffer,
+  heightSpanM?: number | null,
+) {
+  const link = activeLink(token);
+  if (!link) return null;
+  const item = link.items[0];
+  if (!item || item.kind !== "house")
+    throw new ArBridgeError("Il link aperto non è il plastico della casa.");
+  if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
+    throw new ArBridgeError("Modello 3D non valido.");
+  checkGlbBounds(glb);
+  checkCapacity(
+    [{ label, variants: [{ label: "Casa", url: "", glb }] }],
+    link,
+  );
+  item.label = label.slice(0, 120);
+  item.variants = [{ label: "Casa", url: "", glb }];
+  // Header assente/invalido (null) conserva lo span già registrato.
+  if (heightSpanM != null) link.heightSpanM = heightSpanM;
+  link.variant = 0;
+  link.version += 1;
+  return {
+    version: link.version,
+    label: item.label,
+    generatedAt: Date.now(),
+    sizeBytes: glb.length,
+  };
 }
 
 /** Stanze complete nel body (niente header troncato): aggiorna la guida senza prorogare il link. */
@@ -565,12 +694,12 @@ header{height:44px}
 </header>
 <main class="stage">
 <div class="stage-frame">
-<model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" min-camera-orbit="auto auto 0.3m" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar"><svg class="ar-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9Z"/><path d="M3 7.5 12 12.5 21 7.5"/><path d="M12 12.5v9"/></svg>Vedi nella stanza (AR)</button></model-viewer>
+<model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor" interaction-prompt="auto" ar-usdz-max-texture-size="1024" camera-controls touch-action="pan-y" min-camera-orbit="auto auto 0.3m" shadow-intensity="1" environment-image="neutral" alt="Modello 3D"><button slot="ar-button" class="ar"><svg class="ar-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9Z"/><path d="M3 7.5 12 12.5 21 7.5"/><path d="M12 12.5v9"/></svg>Vedi nella stanza (AR)</button></model-viewer>
 <div id="loadbar" role="progressbar" aria-label="Caricamento del modello" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadfill"></span></div>
 <div id="load-error" class="load-error" role="alert" hidden><p>Impossibile caricare il modello</p><button id="retry" type="button">Riprova</button></div>
 <div class="stage-top">
 <p id="hint" aria-live="polite">Modello 3D della casa.</p>
-<p id="ar-note" class="ar-note" hidden>AR non disponibile su questo browser o dispositivo: puoi esplorare il modello 3D qui sopra. Per la realtà aumentata prova Chrome su Android o Safari aggiornato.</p>
+<p id="ar-note" class="ar-note" hidden>AR non disponibile su questo browser o dispositivo: puoi esplorare il modello 3D qui sopra. Prova Chrome su Android.</p>
 </div>
 </div>
 </main>
@@ -585,7 +714,8 @@ header{height:44px}
 <script type="module" src="/ar/${token}/mv.js"></script>
 <script type="module">
 const D=${data},$=id=>document.getElementById(id),mv=$("mv");
-let item=D.item||0,variant=D.variant||0,flame=false,glass=[],tex=null,raf=0,version=D.version,camSet=false,camJumped=false,hasTools=false,fails=0,wake=null;
+let item=D.item||0,variant=D.variant||0,flame=false,glass=[],tex=null,raf=0,version=D.version,camSet=false,camJumped=false,hasTools=false,fails=0,wake=null,loaded=false,loadTimer=null;
+function armWatchdog(){clearTimeout(loadTimer);loadTimer=setTimeout(()=>{if(!loaded){$("load-error").hidden=false;$("loadbar").hidden=true}},30000)}
 const select=$("item");
 D.items.forEach((x,i)=>select.add(new Option(x.label,i)));
 select.hidden=D.items.length<2;
@@ -605,7 +735,9 @@ function draw(){
     :scalable?"Plastico della casa: appoggialo su un tavolo e pizzica per ingrandire.":"Appoggia il telefono sul pavimento: il modello compare a grandezza reale.";
   $("hint").textContent=base+((D.items[item].variants.length>1||hasTools)?" Scegli finitura e strumento prima di entrare in AR: in sessione non sono modificabili.":"");
   const src="/ar/"+D.token+"/m/"+item+"/"+variant+".glb"+(version>1?"?v="+version:"");
-  if(mv.getAttribute("src")!==src){mv.setAttribute("src",src);$("loadbar").hidden=false;$("loadfill").style.width="0%";$("loadbar").setAttribute("aria-valuenow","0")}
+  // A ogni cambio src (anche da refresh/poll) il watchdog riparte: un
+  // ricarico bloccato mostra la card di errore invece dello spinner infinito.
+  if(mv.getAttribute("src")!==src){mv.setAttribute("src",src);loaded=false;armWatchdog();$("loadbar").hidden=false;$("loadfill").style.width="0%";$("loadbar").setAttribute("aria-valuenow","0")}
 }
 function paint(){
   cancelAnimationFrame(raf);
@@ -614,13 +746,31 @@ function paint(){
   glass.forEach(m=>m.setEmissiveFactor([k,k*.85,k*.6]));
   raf=requestAnimationFrame(paint);
 }
+// Watchdog iniziale dalla apertura pagina; draw() lo riarmo a ogni cambio src.
+armWatchdog();
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function showArNote(){
+  const el=$("ar-note");
+  // iOS: la build vendorizzata converte il GLB in USDZ a runtime per
+  // Quick Look, quindi niente promesse né negazioni: solo «usa il pulsante
+  // AR in Safari» (provato sul campo: su iPhone funziona senza ios-src).
+  el.textContent=isIOS&&!window.isSecureContext
+    ?"Su iPhone/iPad apri il link in Safari con connessione sicura (HTTPS): dall'indirizzo HTTP della rete locale Quick Look potrebbe non partire."
+    :!window.isSecureContext
+      ?"L'AR richiede connessione sicura (HTTPS) oppure l'app Scene Viewer (Android): apri il link dall'indirizzo HTTPS abituale."
+      :isIOS
+        ?"Su iPhone/iPad usa il pulsante AR in Safari."
+        :"AR non disponibile su questo browser o dispositivo: puoi esplorare il modello 3D qui sopra. Prova Chrome su Android.";
+  el.hidden=false;
+}
 mv.addEventListener("load",async()=>{
+  loaded=true;clearTimeout(loadTimer);
   glass=mv.model.materials.filter(m=>/vetro/i.test(m.name));
   hasTools=glass.length>0;
   $("tools").hidden=!hasTools;
   $("flame").hidden=!hasTools;
   $("loadbar").hidden=true;$("load-error").hidden=true;
-  if(mv.canActivateAR===false)$("ar-note").hidden=false;
+  if(mv.canActivateAR===false)showArNote();
   draw();
   if(!camJumped){camJumped=true;if(typeof mv.jumpCameraToGoal==="function")requestAnimationFrame(()=>mv.jumpCameraToGoal())}
   try{tex=tex||await mv.createTexture("/ar/"+D.token+"/flame.png");glass.forEach(m=>m.emissiveTexture.setTexture(tex))}catch{}
@@ -632,10 +782,10 @@ mv.addEventListener("progress",e=>{
   const pct=Math.min(100,Math.max(0,Math.round(p*100)));
   $("loadbar").hidden=p>=1;$("loadfill").style.width=pct+"%";$("loadbar").setAttribute("aria-valuenow",String(pct));
 });
-mv.addEventListener("error",()=>{$("load-error").hidden=false;$("loadbar").hidden=true});
+mv.addEventListener("error",()=>{clearTimeout(loadTimer);$("load-error").hidden=false;$("loadbar").hidden=true});
 mv.addEventListener("ar-status",e=>{
   const st=e.detail&&e.detail.status;
-  if(st==="session-failed")$("ar-note").hidden=false;
+  if(st==="session-failed")showArNote();
   if(st==="session-started")$("ar-note").hidden=true;
 });
 $("retry").onclick=()=>location.reload();
@@ -657,7 +807,7 @@ try{if(window.isSecureContext&&navigator.xr)navigator.xr.isSessionSupported("imm
 // Link perso (scaduto o server riavviato): la pagina lo dice e smette di chiedere.
 function expire(){
   document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Auris · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";
-  clearInterval(timer);clearInterval(watch);
+  clearTimeout(loadTimer);clearInterval(timer);clearInterval(watch);
 }
 // Dal computer si può cambiare stanza o variante sullo stesso link: la pagina segue.
 // Poll sempre attivo: aggiorna anche la scadenza dopo un «Estendi +30 min» dal computer.
@@ -860,8 +1010,17 @@ export async function createArHouseLink(
   glb: Buffer,
   rooms: unknown = [],
   ttlMs = AR_TTL_MS,
+  heightSpanM?: number | null,
 ) {
-  return registerGlb(label, glb, "house", true, validateRooms(rooms), ttlMs);
+  return registerGlb(
+    label,
+    glb,
+    "house",
+    true,
+    validateRooms(rooms),
+    ttlMs,
+    heightSpanM ?? null,
+  );
 }
 
 /** Stanza esportata 1:1: si appoggia al pavimento alla sua misura vera. */
@@ -870,7 +1029,7 @@ export async function createArRoomLink(
   glb: Buffer,
   ttlMs = AR_TTL_MS,
 ) {
-  return registerGlb(label, glb, "room", false, [], ttlMs);
+  return registerGlb(label, glb, "room", false, [], ttlMs, null);
 }
 
 async function registerGlb(
@@ -880,9 +1039,11 @@ async function registerGlb(
   scalable: boolean,
   rooms: VrRoom[],
   ttlMs: number,
+  heightSpanM: number | null,
 ) {
   if (glb.length < 12 || glb.toString("latin1", 0, 4) !== "glTF")
     throw new ArBridgeError("Modello 3D non valido.");
+  checkGlbBounds(glb);
   return register(
     [
       {
@@ -896,6 +1057,7 @@ async function registerGlb(
     ],
     ttlMs,
     rooms,
+    heightSpanM,
   );
 }
 
@@ -907,6 +1069,7 @@ async function register(
   checked: ArItem[],
   ttlMs: number,
   rooms: VrRoom[] = [],
+  heightSpanM: number | null = null,
 ) {
   if (glbBytes(checked) > MAX_RETAINED_GLB_BYTES)
     throw new ArBridgeError("Modello 3D troppo grande per i link AR.");
@@ -932,10 +1095,18 @@ async function register(
     version: 1,
     item: 0,
     variant: 0,
+    heightSpanM,
   };
   state.links.set(token, link);
   const timer = setTimeout(() => closeLink(token, link), ttlMs);
   timer.unref?.();
   link.timer = timer;
-  return { token, expiresAt, port, rooms, sizeBytes: glbBytes(checked) };
+  return {
+    token,
+    expiresAt,
+    createdAt,
+    port,
+    rooms,
+    sizeBytes: glbBytes(checked),
+  };
 }

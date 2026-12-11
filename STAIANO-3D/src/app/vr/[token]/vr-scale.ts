@@ -71,6 +71,21 @@ export function realScale(floors: number, heightM: number): number {
   return clamp((storeys * STOREY_M) / Math.max(heightM, 0.02), 3, 80);
 }
 
+/**
+ * Scala reale dallo span verticale vero del modello (metri prima della
+ * normalizzazione a 1 m, registrato dal bridge): fattore = span / altezza
+ * normalizzata del GLB caricato, stesso clamp di `realScale`.
+ * Null quando lo span manca o non è valido: il chiamante ripiega sui piani.
+ */
+export function realScaleFromSpan(
+  spanM: number | null | undefined,
+  heightM: number,
+): number | null {
+  if (spanM == null || !Number.isFinite(spanM) || spanM <= 0 || spanM > 200)
+    return null;
+  return clamp(spanM / Math.max(heightM, 0.02), 3, 80);
+}
+
 export function ratioLabel(scale: number): string {
   return `1:${Math.round(scale)}`;
 }

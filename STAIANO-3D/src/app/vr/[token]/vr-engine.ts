@@ -7,6 +7,7 @@ import {
   clamp,
   ratioLabel,
   realScale,
+  realScaleFromSpan,
   recenter,
   roomWorldTarget,
   snapTurn,
@@ -380,6 +381,13 @@ function buildScene(
 
   let modelRadius = 0.5;
   let floorScale = 12;
+  /** Span verticale reale (m) dalle info del link; null = euristica per piani. */
+  let realHeightM: number | null = null;
+  /** Altezza normalizzata e piani dell'ultimo modello caricato (ricalcolo
+   *  della scala se le info arrivano dopo il modello). */
+  let modelHeightNorm = 0;
+  let modelFloors = 1;
+  let modelFromSpan = false;
   /** Ingombro della stanza rispetto al suo centro: il teletrasporto resta dentro. */
   const roomBounds = {
     minX: -1,
@@ -666,8 +674,27 @@ function buildScene(
       });
       if (response.status === 404) return expireLink();
       if (!response.ok) return;
-      const body = (await response.json()) as { rooms?: unknown };
+      const body = (await response.json()) as {
+        rooms?: unknown;
+        heightSpanM?: unknown;
+      };
       guideRooms = parseRooms(body.rooms);
+      if (typeof body.heightSpanM === "number" && body.heightSpanM > 0) {
+        realHeightM = body.heightSpanM;
+        // Info arrivate dopo il modello: ricalcola la scala vera e riposiziona.
+        if (loadedModel && !room && !modelFromSpan && modelHeightNorm > 0) {
+          const fromSpan = realScaleFromSpan(
+            realHeightM,
+            Math.max(0.05, modelHeightNorm),
+          );
+          if (fromSpan != null) {
+            floorScale = fromSpan;
+            modelFromSpan = true;
+            applyMode();
+            notify();
+          }
+        }
+      }
       rebuildRoomLabels();
       infoLoaded = true;
       hud.rooms = guideRooms.map((room) => ({ id: room.id, name: room.name }));
@@ -1566,6 +1593,9 @@ function buildScene(
   // ---- Modello ------------------------------------------------------------
 
   let loadedModel: THREE.Object3D | null = null;
+  /** Generazione del caricamento GLB: un loadModel più nuovo invalida i
+   *  turnaround di quelli vecchi (scena tardiva da disporre, non da mostrare). */
+  let loadGeneration = 0;
 
   const loadModel = () => {
     if (loadedModel) {
@@ -1580,9 +1610,34 @@ function buildScene(
     hud.progress = 0;
     hud.error = "";
     notify();
+    // Timeout 30 s sull'INATTIVITÀ (semantica: misurato dall'ultimo evento,
+    // non dall'avvio — ogni onProgress lo riarmo): GLTFLoader in three 0.183
+    // non espone setAbortController, quindi niente annullo del download.
+    // Allo scadere: stato error con Riprova visibile; se il load originale
+    // si risolve dopo ed è ancora la generazione corrente, la scena è
+    // accettata come success (errore pulito dal corpo sotto); se invece è
+    // attiva una generazione più nuova, la scena tardiva è disposta.
+    const gen = ++loadGeneration;
+    let finished = false;
+    let loadTimer: ReturnType<typeof setTimeout> | undefined;
+    const armDeadline = () => {
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(() => {
+        if (gen !== loadGeneration || finished) return;
+        hud.status = "error";
+        notify();
+      }, 30_000);
+    };
+    armDeadline();
     new GLTFLoader().load(
       `/ar/${token}/m/0/0.glb`,
       (gltf) => {
+        if (gen !== loadGeneration) {
+          disposeObject(gltf.scene);
+          return;
+        }
+        finished = true;
+        clearTimeout(loadTimer);
         const box = new THREE.Box3().setFromObject(gltf.scene);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
@@ -1605,7 +1660,17 @@ function buildScene(
         );
 
         const floors = gltf.scene.getObjectByName("Casa")?.children.length || 1;
-        floorScale = room ? 1 : realScale(floors, Math.max(0.05, size.y * k));
+        modelFloors = floors;
+        modelHeightNorm = size.y * k;
+        // Scala vera dallo span registrato sul link; senza metadati (link
+        // vecchi, catalogo) resta l'euristica 2,7 m/piano di realScale.
+        const fromSpan = room
+          ? null
+          : realScaleFromSpan(realHeightM, Math.max(0.05, modelHeightNorm));
+        modelFromSpan = fromSpan != null;
+        floorScale = room
+          ? 1
+          : (fromSpan ?? realScale(floors, Math.max(0.05, modelHeightNorm)));
         modelRadius = 0.5 * Math.max(size.x, size.z) * (room ? 1 : k);
         roomBounds.minX = box.min.x;
         roomBounds.maxX = box.max.x;
@@ -1654,15 +1719,20 @@ function buildScene(
         notify();
       },
       (event) => {
-        if (!event.total) return;
+        if (gen !== loadGeneration || finished || !event.total) return;
         hud.progress = clamp(
           Math.round((event.loaded / event.total) * 100),
           0,
           99,
         );
+        // Download in corso ≠ stallato: la deadline riparte dall'ultimo byte.
+        armDeadline();
         notify();
       },
       () => {
+        if (gen !== loadGeneration || finished) return;
+        finished = true;
+        clearTimeout(loadTimer);
         hud.status = "error";
         notify();
       },

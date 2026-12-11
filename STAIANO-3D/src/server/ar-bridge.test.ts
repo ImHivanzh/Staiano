@@ -9,13 +9,16 @@ import {
   createArLink,
   createArRoomLink,
   extendArLink,
+  glbMaxDimension,
   isLanAddress,
   recordGuideAck,
   revokeArLink,
+  setArHouseModel,
   setArHouseRooms,
   setArRoom,
   setArVariant,
   setVrGuide,
+  validateHeightSpan,
   validateItems,
   validateRooms,
   vrGuide,
@@ -151,6 +154,8 @@ it("cambia la stanza sul link aperto senza cambiare token", async () => {
   expect(setArRoom(link.token, "Salotto", glb)).toEqual({
     version: 2,
     label: "Salotto",
+    generatedAt: expect.any(Number),
+    sizeBytes: glb.length,
   });
   expect(await state()).toEqual({
     version: 2,
@@ -214,6 +219,7 @@ it("conserva le stanze e parte senza guida", async () => {
     rooms,
     kind: "house",
     ackedGuideVersion: 0,
+    heightSpanM: null,
   });
   expect(vrGuide(token)).toEqual({ version: 0, roomId: null, label: "" });
 });
@@ -409,6 +415,165 @@ it("le stanze nel body oltre 12 KB sono conservate intere e lette dal visore", a
   expect(vrInfo(token)?.rooms).toEqual(clean);
   expect(setArHouseRooms("manca", many)).toBeNull();
   expect(() => setArHouseRooms(token, [{ id: "x" }])).toThrow(ArBridgeError);
+});
+
+/** GLB sintetico minimo: header + chunk JSON con un accessor POSITION noto. */
+function syntheticGlb(dimX: number) {
+  const json = Buffer.from(
+    JSON.stringify({
+      asset: { version: "2.0" },
+      accessors: [{ min: [0, 0, 0], max: [dimX, dimX / 2, dimX / 4] }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    }),
+  );
+  const padded = Buffer.concat([
+    json,
+    Buffer.alloc((4 - (json.length % 4)) % 4, 0x20),
+  ]);
+  const glb = Buffer.alloc(20 + padded.length);
+  glb.write("glTF", 0, "latin1");
+  glb.writeUInt32LE(2, 4);
+  glb.writeUInt32LE(glb.length, 8);
+  glb.writeUInt32LE(padded.length, 12);
+  glb.write("JSON", 16, "latin1");
+  padded.copy(glb, 20);
+  return glb;
+}
+
+it("glbMaxDimension legge lo span POSITION e gestisce i GLB rotti", () => {
+  expect(glbMaxDimension(syntheticGlb(12))).toBe(12);
+  expect(glbMaxDimension(Buffer.from("non un glb"))).toBeNull();
+  expect(glbMaxDimension(Buffer.from("glTF"))).toBeNull();
+  const truncated = syntheticGlb(5).subarray(0, 24);
+  expect(glbMaxDimension(Buffer.from(truncated))).toBeNull();
+});
+
+it("la registrazione rifiuta le taglie assurde (mm o microscopiche)", async () => {
+  await expect(createArHouseLink("Casa mm", syntheticGlb(600))).rejects.toThrow(
+    /dimensioni non valide/,
+  );
+  await expect(createArRoomLink("Puntino", syntheticGlb(0.0005))).rejects.toThrow(
+    /dimensioni non valide/,
+  );
+  // Casa normalizzata (≤1 m) e capannone reale restano validi.
+  await expect(
+    createArHouseLink("Casa", syntheticGlb(1)),
+  ).resolves.toBeDefined();
+  await expect(
+    createArRoomLink("Capannone", syntheticGlb(45)),
+  ).resolves.toBeDefined();
+});
+
+it("lo span verticale reale viaggia nelle info VR, validato 0..200 m", async () => {
+  expect(validateHeightSpan("5.6")).toBe(5.6);
+  expect(validateHeightSpan("0")).toBeNull();
+  expect(validateHeightSpan("201")).toBeNull();
+  expect(validateHeightSpan("abc")).toBeNull();
+  expect(validateHeightSpan(null)).toBeNull();
+  const { token } = await createArHouseLink(
+    "Casa Alta",
+    syntheticGlb(1),
+    [],
+    undefined,
+    5.6,
+  );
+  expect(vrInfo(token)?.heightSpanM).toBe(5.6);
+});
+
+it("la pagina resta compatibile iOS e ha gli aiuti quick-win", async () => {
+  const link = await createArRoomLink("Cucina", syntheticGlb(4));
+  const page = await (await fetch(base(link))).text();
+  // Non-regressione iOS (verificato sul campo: «su iPhone va»): la build
+  // vendorizzata converte il GLB in USDZ a runtime per Quick Look, quindi
+  // ar-modes intatto e nessun ios-src necessario.
+  expect(page).toContain('ar-modes="webxr scene-viewer quick-look"');
+  expect(page).not.toContain("ios-src=");
+  expect(page).toContain('ar-placement="floor"');
+  expect(page).toContain('interaction-prompt="auto"');
+  // Cap della conversione USDZ client-side (default vendorizzato: illimitato).
+  expect(page).toContain('ar-usdz-max-texture-size="1024"');
+  // Testo iOS generico, senza promettere né negare Quick Look.
+  expect(page).toContain("Su iPhone/iPad usa il pulsante AR in Safari.");
+  expect(page).not.toContain("Safari aggiornato");
+  expect(page).not.toContain("non include la versione iOS");
+  expect(page).toContain("connessione sicura (HTTPS)");
+  // iOS su HTTP (link LAN): ramo dedicato PRIMA del ramo non-sicuro generico,
+  // così su iPhone non si cita Scene Viewer (Android).
+  const iosInsecure = page.indexOf(
+    "Su iPhone/iPad apri il link in Safari con connessione sicura (HTTPS)",
+  );
+  const sceneViewer = page.indexOf("app Scene Viewer (Android)");
+  expect(iosInsecure).toBeGreaterThan(-1);
+  expect(sceneViewer).toBeGreaterThan(iosInsecure);
+  // Watchdog riarmato a ogni cambio src in draw(): un ricarico bloccato da
+  // refresh/poll mostra la card di errore invece dello spinner infinito.
+  expect(page).toContain("loaded=false;armWatchdog()");
+  expect(page).toContain("30000");
+});
+
+it("il plastico si rigenera sullo stesso QR con version++", async () => {
+  const link = await createArHouseLink("Casa Vecchia", syntheticGlb(1));
+  const updated = setArHouseModel(link.token, "Casa Nuova", syntheticGlb(1), 5.4);
+  expect(updated).toMatchObject({ version: 2, label: "Casa Nuova" });
+  expect(typeof updated?.generatedAt).toBe("number");
+  expect(vrInfo(link.token)).toMatchObject({
+    label: "Casa Nuova",
+    heightSpanM: 5.4,
+  });
+  const state = await (await fetch(`${base(link)}/state`)).json();
+  expect(state.version).toBe(2);
+  expect(setArHouseModel("manca", "X", syntheticGlb(1))).toBeNull();
+  const room = await createArRoomLink("Stanza", syntheticGlb(3));
+  expect(() => setArHouseModel(room.token, "X", syntheticGlb(1))).toThrow(
+    ArBridgeError,
+  );
+});
+
+it("il refresh senza header span conserva quello registrato; con header valido lo aggiorna", async () => {
+  const { token } = await createArHouseLink(
+    "Casa Alta",
+    syntheticGlb(1),
+    [],
+    undefined,
+    5.6,
+  );
+  expect(vrInfo(token)?.heightSpanM).toBe(5.6);
+  // Nessun header (undefined) e header invalido/null: span invariato.
+  expect(setArHouseModel(token, "Casa Alta", syntheticGlb(1))).toMatchObject({
+    sizeBytes: syntheticGlb(1).length,
+  });
+  expect(vrInfo(token)?.heightSpanM).toBe(5.6);
+  setArHouseModel(token, "Casa Alta", syntheticGlb(1), null);
+  expect(vrInfo(token)?.heightSpanM).toBe(5.6);
+  // Header valido diverso: span aggiornato.
+  setArHouseModel(token, "Casa Alta", syntheticGlb(1), 6.1);
+  expect(vrInfo(token)?.heightSpanM).toBe(6.1);
+});
+
+it("i refresh fuori soglia sono rifiutati e il modello registrato resta intatto", async () => {
+  const houseGlb = syntheticGlb(1);
+  const house = await createArHouseLink("Casa", houseGlb);
+  expect(() =>
+    setArHouseModel(house.token, "Casa mm", syntheticGlb(600)),
+  ).toThrow(ArBridgeError);
+  const houseState = await (await fetch(`${base(house)}/state`)).json();
+  expect(houseState.version).toBe(1);
+  const servedHouse = Buffer.from(
+    await (await fetch(`${base(house)}/m/0/0.glb`)).arrayBuffer(),
+  );
+  expect(servedHouse.equals(houseGlb)).toBe(true);
+
+  const roomGlb = syntheticGlb(4);
+  const room = await createArRoomLink("Stanza", roomGlb);
+  expect(() => setArRoom(room.token, "Puntino", syntheticGlb(0.0005))).toThrow(
+    ArBridgeError,
+  );
+  const roomState = await (await fetch(`${base(room)}/state`)).json();
+  expect(roomState.version).toBe(1);
+  const servedRoom = Buffer.from(
+    await (await fetch(`${base(room)}/m/0/0.glb`)).arrayBuffer(),
+  );
+  expect(servedRoom.equals(roomGlb)).toBe(true);
 });
 
 it("la pagina non trovato è brandizzata con l'invito a ricreare il QR", () => {

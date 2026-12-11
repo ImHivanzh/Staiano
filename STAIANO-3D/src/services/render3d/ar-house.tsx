@@ -11,9 +11,15 @@ import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
 import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
 import { RenderBoundary } from "./export";
 import { houseRoomTargets, type HouseRoomTarget } from "./ar-rooms";
+import { plateFont } from "./ar-plate-font";
 
 const noSelection = () => {};
-type HouseExport = { glb: ArrayBuffer; rooms: HouseRoomTarget[] };
+type HouseExport = {
+  glb: ArrayBuffer;
+  rooms: HouseRoomTarget[];
+  /** Span verticale reale dei piani prima della normalizzazione (m). */
+  heightSpanM: number;
+};
 
 /** Piani con quota relativa al più basso, che sta a terra. */
 function floorOffsets(project: Project) {
@@ -247,11 +253,15 @@ function Export({
     );
     root.updateMatrixWorld(true);
     bakeExportTextures(root);
+    const heightSpanM = size.y;
+    // Solo GLB: su iOS la build vendorizzata di model-viewer converte il GLB
+    // in USDZ a runtime per Quick Look (openIOSARQuickLook + USDZExporter
+    // interno, verificato nel .min.js) — provato sul campo: «su iPhone va».
     new GLTFExporter().parse(
       root,
       (result) =>
         result instanceof ArrayBuffer
-          ? resolve({ glb: result, rooms })
+          ? resolve({ glb: result, rooms, heightSpanM })
           : reject(Error("Esportazione GLB non riuscita.")),
       (error) =>
         reject(
@@ -300,6 +310,7 @@ function HouseScene({
                 selection={[]}
                 onSelect={noSelection}
                 onReady={onReady}
+                doors
               />
               <DeviceMeshes
                 project={project}
@@ -312,6 +323,7 @@ function HouseScene({
                 project={project}
                 activeFloorId={floor.id}
                 animated={false}
+                simplified
               />
             </group>
           ))}
@@ -329,17 +341,142 @@ function HouseScene({
   );
 }
 
+/**
+ * Aiuti di allineamento per la stanza 1:1, solo mesh esportabili (niente
+ * Line/Text three): telaio sul perimetro, marker ai quattro estremi del bbox,
+ * croce al centroide e targhetta col nome a terra. Colori sobri già in app:
+ * blu brand `#365aa8` per contorno/centro, ambra `#d97706` per gli angoli.
+ */
+function RoomArHelpers({ room }: { room: Project["rooms"][number] }) {
+  const polygon = room.polygon;
+  const xs = polygon.map((point) => point.x);
+  const zs = polygon.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minZ = Math.min(...zs);
+  const maxZ = Math.max(...zs);
+  const cx = room.centroid.x;
+  const cz = room.centroid.y;
+  const name = room.name || "Stanza";
+  const plateW = Math.min(1.8, Math.max(0.7, name.length * 0.11));
+  const edges = polygon.map((point, index) => {
+    const next = polygon[(index + 1) % polygon.length];
+    const dx = next.x - point.x;
+    const dz = next.y - point.y;
+    return {
+      mid: [(point.x + next.x) / 2, (point.y + next.y) / 2] as const,
+      len: Math.hypot(dx, dz),
+      rotY: -Math.atan2(dz, dx),
+    };
+  });
+  const plate = (() => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 256;
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      const fit = plateFont(name, (text, px) => {
+        context.font = `600 ${px}px Inter, system-ui, sans-serif`;
+        return context.measureText(text).width;
+      });
+      context.font = `600 ${fit.px}px Inter, system-ui, sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      // L'export GLB ruota/specchia la texture del piano a terra: contro-
+      // ruota qui così il nome si legge giusto da sopra (verificato sul
+      // GLB estratto e sul render dall'alto).
+      context.translate(canvas.width, canvas.height);
+      context.scale(-1, -1);
+      context.lineWidth = 16;
+      context.strokeStyle = "rgba(255,255,255,0.9)";
+      context.strokeText(fit.label, 512, 128);
+      context.fillStyle = "#183249";
+      context.fillText(fit.label, 512, 128);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      return texture;
+    } catch {
+      return null; // nome illeggibile mai: senza targhetta l'export prosegue
+    }
+  })();
+  return (
+    <group name="Aiuti AR stanza">
+      {edges.map((edge, index) => (
+        <mesh
+          key={index}
+          position={[edge.mid[0], 0.016, edge.mid[1]]}
+          rotation={[0, edge.rotY, 0]}
+        >
+          <boxGeometry args={[edge.len + 0.04, 0.01, 0.04]} />
+          <meshStandardMaterial
+            name="ar-aiuto-contorno"
+            color="#365aa8"
+            roughness={0.6}
+          />
+        </mesh>
+      ))}
+      {[
+        [minX, minZ],
+        [minX, maxZ],
+        [maxX, minZ],
+        [maxX, maxZ],
+      ].map(([x, z], index) => (
+        <mesh key={index} position={[x, 0.11, z]}>
+          <octahedronGeometry args={[0.055]} />
+          <meshStandardMaterial
+            name="ar-aiuto-angolo"
+            color="#d97706"
+            roughness={0.5}
+          />
+        </mesh>
+      ))}
+      <mesh position={[cx, 0.016, cz]}>
+        <boxGeometry args={[0.6, 0.01, 0.04]} />
+        <meshStandardMaterial
+          name="ar-aiuto-centro"
+          color="#365aa8"
+          roughness={0.6}
+        />
+      </mesh>
+      <mesh position={[cx, 0.016, cz]}>
+        <boxGeometry args={[0.04, 0.01, 0.6]} />
+        <meshStandardMaterial
+          name="ar-aiuto-centro"
+          color="#365aa8"
+          roughness={0.6}
+        />
+      </mesh>
+      {plate && (
+        <mesh position={[cx, 0.024, cz]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[plateW, plateW / 4]} />
+          <meshStandardMaterial
+            name="ar-aiuto-nome"
+            map={plate}
+            transparent
+            roughness={0.9}
+          />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
 /** Un solo ambiente, alla sua misura vera: si appoggia al pavimento e si gira intorno. */
 function RoomScene({
   project,
   room,
   resolve,
   reject,
+  architectureOnly = false,
 }: {
   project: Project;
   room: Project["rooms"][number];
   resolve: (result: HouseExport) => void;
   reject: (error: Error) => void;
+  /** Solo architettura + aiuti: niente dispositivi né canali nel modello. */
+  architectureOnly?: boolean;
 }) {
   const group = useRef<THREE.Group>(null);
   const floor = project.floors.find((item) => item.id === room.floorId);
@@ -369,21 +506,28 @@ function RoomScene({
             isolatedRoom={room}
             floorThicknessM={0.008}
             onReady={onReady}
+            doors
           />
-          <DeviceMeshes
-            project={project}
-            activeFloorId={floor.id}
-            selection={[]}
-            isolatedRoomId={room.id}
-            onSelect={noSelection}
-            showHydronicPipes
-          />
-          <DuctMeshes
-            project={project}
-            activeFloorId={floor.id}
-            roomId={room.id}
-            animated={false}
-          />
+          <RoomArHelpers room={room} />
+          {!architectureOnly && (
+            <DeviceMeshes
+              project={project}
+              activeFloorId={floor.id}
+              selection={[]}
+              isolatedRoomId={room.id}
+              onSelect={noSelection}
+              showHydronicPipes
+            />
+          )}
+          {!architectureOnly && (
+            <DuctMeshes
+              project={project}
+              activeFloorId={floor.id}
+              roomId={room.id}
+              animated={false}
+              simplified
+            />
+          )}
         </group>
         <Export
           project={project}
@@ -457,6 +601,29 @@ async function arBody(response: Response) {
   return body;
 }
 
+/** Stanze complete nel body: niente troncamento da header (~12 KB). */
+async function sendHouseRooms(token: string, rooms: HouseRoomTarget[]) {
+  const roomsResponse = await fetch("/api/ar/house-rooms", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-AR-Token": token,
+    },
+    body: JSON.stringify({ rooms: rooms.slice(0, 200) }),
+  });
+  const roomsBody = await arBody(roomsResponse);
+  return Array.isArray(roomsBody.rooms)
+    ? (roomsBody.rooms as HouseRoomTarget[])
+    : undefined;
+}
+
+const houseHeaders = (project: Project, house: HouseExport) => ({
+  "Content-Type": "application/octet-stream",
+  "X-AR-Label": encodeURIComponent(project.name),
+  // Span verticale reale: la VR ricava la scala vera invece dei piani.
+  "X-AR-Height-M": String(house.heightSpanM),
+});
+
 /** Esporta tutti i piani in GLB e crea il link AR da 30 minuti. */
 export async function shareHouseAr(project: Project) {
   if (
@@ -467,34 +634,22 @@ export async function shareHouseAr(project: Project) {
   const house = await houseGlb(structuredClone(project));
   const response = await fetch("/api/ar/house", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/octet-stream",
-      "X-AR-Label": encodeURIComponent(project.name),
-    },
+    headers: houseHeaders(project, house),
     body: house.glb,
   });
   const body = (await arBody(response)) as {
     urls: string[];
     expiresAt: number;
+    createdAt?: number;
     vr?: string;
     token?: string;
     rooms?: HouseRoomTarget[];
   };
-  // Stanze complete nel body: niente più troncamento da header (~12 KB).
   // Se questa POST fallisce il link resta valido: manca solo la guida VR.
   if (body.token) {
     try {
-      const roomsResponse = await fetch("/api/ar/house-rooms", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-AR-Token": body.token,
-        },
-        body: JSON.stringify({ rooms: house.rooms.slice(0, 200) }),
-      });
-      const roomsBody = await arBody(roomsResponse);
-      if (Array.isArray(roomsBody.rooms))
-        body.rooms = roomsBody.rooms as HouseRoomTarget[];
+      body.rooms =
+        (await sendHouseRooms(body.token, house.rooms)) ?? body.rooms;
     } catch (error) {
       console.warn("Stanze guida non salvate:", error);
     }
@@ -502,8 +657,37 @@ export async function shareHouseAr(project: Project) {
   return body;
 }
 
+/** Rigenera il plastico sul QR già aperto: stesso token, telefono ricarica
+ *  da solo al poll quando la versione cresce. */
+export async function updateHouseAr(project: Project, token: string) {
+  if (
+    !project.floors.length ||
+    (!project.walls.length && !project.rooms.length)
+  )
+    throw Error("Disegna almeno un muro o una stanza prima di condividere.");
+  const house = await houseGlb(structuredClone(project));
+  const response = await fetch("/api/ar/house", {
+    method: "POST",
+    headers: { ...houseHeaders(project, house), "X-AR-Token": token },
+    body: house.glb,
+  });
+  const body = await arBody(response);
+  if (typeof body.version !== "number")
+    throw Error("Modello non aggiornato: ricrea il link.");
+  try {
+    await sendHouseRooms(token, house.rooms);
+  } catch (error) {
+    console.warn("Stanze guida non salvate:", error);
+  }
+  return body as { version: number; label: string; generatedAt?: number };
+}
+
 /** GLB della stanza 1:1, già validato: lo usano creazione e cambio stanza. */
-async function roomModel(project: Project, roomId: string) {
+async function roomModel(
+  project: Project,
+  roomId: string,
+  architectureOnly = false,
+) {
   const room = project.rooms.find((item) => item.id === roomId);
   if (!room) throw Error("Seleziona una stanza da mostrare in AR.");
   if (!project.floors.some((floor) => floor.id === room.floorId))
@@ -521,6 +705,7 @@ async function roomModel(project: Project, roomId: string) {
         room={copyRoom}
         resolve={resolve}
         reject={reject}
+        architectureOnly={architectureOnly}
       />
     ),
     "Preparazione AR troppo lenta. Riprova.",
@@ -529,8 +714,12 @@ async function roomModel(project: Project, roomId: string) {
 }
 
 /** Esporta una stanza a grandezza reale (1:1) e crea il suo link AR dedicato. */
-export async function shareRoomAr(project: Project, roomId: string) {
-  const { glb, label } = await roomModel(project, roomId);
+export async function shareRoomAr(
+  project: Project,
+  roomId: string,
+  architectureOnly = false,
+) {
+  const { glb, label } = await roomModel(project, roomId, architectureOnly);
   const response = await fetch("/api/ar/room", {
     method: "POST",
     headers: {
@@ -543,6 +732,7 @@ export async function shareRoomAr(project: Project, roomId: string) {
   return body as {
     urls: string[];
     expiresAt: number;
+    createdAt?: number;
     token?: string;
     vr?: string;
   };
@@ -553,8 +743,9 @@ export async function updateRoomAr(
   project: Project,
   roomId: string,
   token: string,
+  architectureOnly = false,
 ) {
-  const { glb, label } = await roomModel(project, roomId);
+  const { glb, label } = await roomModel(project, roomId, architectureOnly);
   const response = await fetch("/api/ar/room", {
     method: "POST",
     headers: {
@@ -567,5 +758,5 @@ export async function updateRoomAr(
   const body = await arBody(response);
   if (typeof body.version !== "number")
     throw Error("Stanza non aggiornata: ricrea il link.");
-  return body as { version: number; label: string };
+  return body as { version: number; label: string; generatedAt?: number };
 }

@@ -5,6 +5,7 @@ import {
   clamp,
   ratioLabel,
   realScale,
+  realScaleFromSpan,
   recenter,
   roomWorldTarget,
   snapTurn,
@@ -108,6 +109,24 @@ describe("scala reale", () => {
     expect(realScale(1, 0)).toBe(80);
     expect(realScale(1, 3)).toBe(3);
     expect(realScale(Number.NaN, 0.3)).toBeCloseTo(9);
+  });
+
+  it("scala vera dallo span reale: 5,4 m in 0,45 m di plastico vale 1:12", () => {
+    expect(realScaleFromSpan(5.4, 0.45)).toBeCloseTo(12);
+    // Span fuori euristica dei piani: un piano alto 3,3 m, non 2,7.
+    expect(realScaleFromSpan(3.3, 0.225)).toBeCloseTo(14.6667);
+    expect(realScaleFromSpan(3.3, 0.225)).not.toBeCloseTo(realScale(1, 0.225));
+  });
+
+  it("span assente o non valido: null e ripiego sull'euristica", () => {
+    expect(realScaleFromSpan(null, 0.45)).toBeNull();
+    expect(realScaleFromSpan(undefined, 0.45)).toBeNull();
+    expect(realScaleFromSpan(0, 0.45)).toBeNull();
+    expect(realScaleFromSpan(250, 0.45)).toBeNull();
+    expect(realScaleFromSpan(Number.NaN, 0.45)).toBeNull();
+    // Stesso clamp dell'euristica.
+    expect(realScaleFromSpan(100, 0.1)).toBe(80);
+    expect(realScaleFromSpan(1, 3)).toBe(3);
   });
 
   it("etichetta il rapporto per la HUD", () => {

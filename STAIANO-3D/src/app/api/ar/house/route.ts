@@ -10,6 +10,8 @@ import {
   ArBridgeError,
   arUrls,
   createArHouseLink,
+  setArHouseModel,
+  validateHeightSpan,
   validateRooms,
   vrUrl,
 } from "@/server/ar-bridge";
@@ -37,6 +39,7 @@ export async function POST(request: NextRequest) {
     );
   try {
     const glb = await readBoundedBody(request, MAX_BYTES);
+    const open = request.headers.get("x-ar-token");
     let label = "Casa";
     try {
       label =
@@ -55,7 +58,25 @@ export async function POST(request: NextRequest) {
         throw new ArBridgeError("Elenco stanze non valido.");
       }
     }
-    const link = await createArHouseLink(label, glb, validateRooms(rooms));
+    // Span verticale reale (m) per la scala VR; non valido = si ignora.
+    const heightSpanM = validateHeightSpan(request.headers.get("x-ar-height-m"));
+    // Link già aperto sul telefono: rigenera il plastico sullo stesso QR.
+    if (open) {
+      const updated = setArHouseModel(open, label, glb, heightSpanM);
+      if (!updated)
+        return NextResponse.json(
+          { message: "Link scaduto: creane uno nuovo." },
+          { status: 404, headers },
+        );
+      return NextResponse.json({ ...updated, token: open }, { headers });
+    }
+    const link = await createArHouseLink(
+      label,
+      glb,
+      validateRooms(rooms),
+      undefined,
+      heightSpanM,
+    );
     const origin = requestOrigin(request);
     const urls = arUrls(link.token, origin, link.port);
     if (!urls.length)
@@ -66,6 +87,7 @@ export async function POST(request: NextRequest) {
       {
         urls,
         expiresAt: link.expiresAt,
+        createdAt: link.createdAt,
         vr: vrUrl(link.token, origin),
         token: link.token,
         rooms: link.rooms,

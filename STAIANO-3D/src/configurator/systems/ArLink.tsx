@@ -9,6 +9,8 @@ type Room = { id: string; name: string; x: number; z: number };
 type Link = {
   urls: string[];
   expiresAt: number;
+  /** Ora di registrazione/aggiornamento del modello, per il banner snapshot. */
+  generatedAt?: number;
   qr: string;
   /** null = endpoint VR presente ma origine inutilizzabile; assente = niente VR. */
   vr?: string | null;
@@ -20,12 +22,18 @@ type Link = {
 type Created = {
   urls: string[];
   expiresAt: number;
+  createdAt?: number;
   vr?: string | null;
   token?: string;
   rooms?: Room[];
   sizeBytes?: number;
 };
-type SwitchRoom = (roomId: string, token: string) => Promise<string>;
+type SwitchRoom = (
+  roomId: string,
+  token: string,
+) => Promise<
+  string | { label: string; sizeBytes?: number; generatedAt?: number }
+>;
 
 /** Errori di rete in italiano chiaro, mai il messaggio tecnico del browser. */
 function errorMessage(reason: unknown, fallback: string) {
@@ -55,6 +63,7 @@ export function ArLink({
   rooms,
   initialRoom = "",
   switchRoom,
+  refreshModel,
 }: {
   label?: string;
   variants?: { label: string; url: string }[];
@@ -70,6 +79,11 @@ export function ArLink({
   initialRoom?: string;
   /** Esporta la stanza e la manda al link aperto; restituisce l'etichetta. */
   switchRoom?: SwitchRoom;
+  /** Rigenera il modello sul link aperto (stesso QR): casa o stessa stanza. */
+  refreshModel?: (
+    token: string,
+    roomId: string,
+  ) => Promise<{ generatedAt?: number } | unknown>;
 }) {
   const [link, setLink] = useState<Link | null>(null);
   const [error, setError] = useState("");
@@ -88,6 +102,8 @@ export function ArLink({
   const [terminated, setTerminated] = useState(false);
   const [lastSeenAt, setLastSeenAt] = useState<number | null>(null);
   const [extendBusy, setExtendBusy] = useState(false);
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [linkActionError, setLinkActionError] = useState("");
   const [copyMsg, setCopyMsg] = useState("");
@@ -194,6 +210,7 @@ export function ArLink({
     setGuided("");
     setGuideError("");
     setSwitchError("");
+    setRefreshError("");
     setVariantError("");
     setTerminated(false);
     setLastSeenAt(null);
@@ -225,6 +242,7 @@ export function ArLink({
       setLink({
         urls: body.urls,
         expiresAt: body.expiresAt,
+        generatedAt: body.createdAt ?? Date.now(),
         vr: body.vr,
         vrQr,
         token: body.token,
@@ -270,9 +288,10 @@ export function ArLink({
       setGuideBusy(false);
     }
   }
-  /** Cambia la stanza sul link aperto: il QR del telefono resta lo stesso. */
+  /** Cambia la stanza sul link aperto: il QR del telefono resta lo stesso.
+   *  Con un link attivo rigenera anche la stanza già mostrata (stesso QR):
+   *  il telefono ricarica il modello aggiornato al poll successivo. */
   async function showRoom(roomId: string) {
-    if (roomId === currentRoom) return;
     if (!link?.token || Date.now() >= link.expiresAt || !switchRoom) {
       setCurrentRoom(roomId);
       return;
@@ -280,12 +299,58 @@ export function ArLink({
     setSwitchBusy(true);
     setSwitchError("");
     try {
-      await switchRoom(roomId, link.token);
+      const outcome = await switchRoom(roomId, link.token);
       setCurrentRoom(roomId);
+      const meta =
+        outcome && typeof outcome === "object" ? outcome : undefined;
+      setLink((previous) =>
+        previous
+          ? {
+              ...previous,
+              generatedAt: meta?.generatedAt ?? Date.now(),
+              ...(typeof meta?.sizeBytes === "number"
+                ? { sizeBytes: meta.sizeBytes }
+                : {}),
+            }
+          : previous,
+      );
     } catch (reason) {
       setSwitchError(errorMessage(reason, "Stanza non aggiornata."));
     } finally {
       setSwitchBusy(false);
+    }
+  }
+  /** Rigenera il modello corrente sul link aperto, senza nuovo QR. */
+  async function refreshNow() {
+    if (!link?.token || !refreshModel) return;
+    setRefreshBusy(true);
+    setRefreshError("");
+    try {
+      const outcome = await refreshModel(
+        link.token,
+        currentRoom || selectedRoom,
+      );
+      const meta =
+        outcome && typeof outcome === "object"
+          ? (outcome as { generatedAt?: unknown; sizeBytes?: unknown })
+          : undefined;
+      const generatedAt =
+        typeof meta?.generatedAt === "number" ? meta.generatedAt : Date.now();
+      setLink((previous) =>
+        previous
+          ? {
+              ...previous,
+              generatedAt,
+              ...(typeof meta?.sizeBytes === "number"
+                ? { sizeBytes: meta.sizeBytes }
+                : {}),
+            }
+          : previous,
+      );
+    } catch (reason) {
+      setRefreshError(errorMessage(reason, "Modello non aggiornato."));
+    } finally {
+      setRefreshBusy(false);
     }
   }
   /** Cambia la variante mostrata sul telefono: il QR resta lo stesso. */
@@ -485,12 +550,30 @@ export function ArLink({
                 {typeof link.sizeBytes === "number" && (
                   <p className="nota">Modello: {formatSize(link.sizeBytes)}</p>
                 )}
+                {typeof link.generatedAt === "number" && (
+                  <p className="nota">
+                    Modello generato alle{" "}
+                    {formatClock(link.generatedAt).slice(0, 5)}
+                  </p>
+                )}
                 <p className="nota" aria-live="off">
                   {lastSeenAt
                     ? `Ultima attività del dispositivo: ${formatClock(lastSeenAt)}`
                     : "Ultima attività del dispositivo: in attesa del dispositivo…"}
                 </p>
                 <div className={styles.linkActions}>
+                  {refreshModel && (
+                    <button
+                      type="button"
+                      className="bottone tenue"
+                      disabled={refreshBusy || busy}
+                      onClick={() => void refreshNow()}
+                    >
+                      {refreshBusy
+                        ? "Aggiornamento in corso…"
+                        : "Aggiorna modello"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="bottone tenue"
@@ -508,6 +591,7 @@ export function ArLink({
                     Termina link
                   </button>
                 </div>
+                {refreshError && <p role="alert">{refreshError}</p>}
                 {linkActionError && <p role="alert">{linkActionError}</p>}
               </div>
             </div>
