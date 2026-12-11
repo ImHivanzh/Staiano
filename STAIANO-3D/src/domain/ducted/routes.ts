@@ -764,7 +764,12 @@ function laneShifted(route: Point[], offset: number): Point[] | null {
   return result;
 }
 
-/** Corsia parallela per un tratto rettilineo, senza vertici interni da spostare. */
+/**
+ * Corsia parallela per un tratto rettilineo, senza vertici interni da spostare.
+ * Gli estremi restano sui collari (shift solo a metà): spostare anche gli
+ * estremi lasciava l'approccio finale disallineato al collare, col ricciolo
+ * di rientro alla discesa.
+ */
 function straightLane(route: Point[], offset: number): Point[] | null {
   if (route.length !== 2) return null;
   const [from, to] = route,
@@ -773,8 +778,12 @@ function straightLane(route: Point[], offset: number): Point[] | null {
   const nx = -(to.y - from.y) / length,
     ny = (to.x - from.x) / length;
   return [
-    { x: from.x + nx * offset, y: from.y + ny * offset },
-    { x: to.x + nx * offset, y: to.y + ny * offset },
+    from,
+    {
+      x: (from.x + to.x) / 2 + nx * offset,
+      y: (from.y + to.y) / 2 + ny * offset,
+    },
+    to,
   ];
 }
 
@@ -1726,20 +1735,25 @@ function flexibleRouteTier(
       const bumps: Bump[] = [];
       const addBump = (center: number, half: number, top: number) => {
         if (top <= bumpBase + 0.002) return;
-        bumps.push({
-          lo: center - half,
-          hi: center + half,
-          rise: Math.max(0.85, (top - bumpBase) / Math.tan((25 * Math.PI) / 180)),
-          top,
-        });
+        const rise = Math.max(
+          0.85,
+          (top - bumpBase) / Math.tan((25 * Math.PI) / 180),
+        );
+        // Salita che comincerebbe prima del collare: troncata dal raccordo
+        // diventa uno spike ripido (ricciolo a inizio percorso), non un bump.
+        // Si scarta il bump: quella corsia resta sporca e vincono gli altri
+        // candidati (corsia spostata con salita piena o profilo alto dolce).
+        if (center - half - rise < 0) return;
+        bumps.push({ lo: center - half, hi: center + half, rise, top });
       };
       const segLen = (i: number) =>
         Math.hypot(
           shaped[i].x - shaped[i - 1].x,
           shaped[i].y - shaped[i - 1].y,
         );
-      // Incroci coi tubi già tracciati (prior): la quota richiesta è sopra
-      // l'asse dell'altro tubo, ingombro suo e nostro compresi.
+      // Incroci coi tubi già tracciati (prior): bump trapezoidale sul punto
+      // più vicino (incrocio vero o avvicinamento entro l'ingombro); la quota
+      // richiesta è sopra l'asse dell'altro tubo, ingombri compresi.
       for (const hose of prior) {
         const pts = hose.points;
         for (let j = 1; j < pts.length; j++) {
@@ -1859,11 +1873,6 @@ function flexibleRouteTier(
           );
         else if (Number.isFinite(nearS)) addBump(nearS, nearHalf, top);
       }
-      if (!bumps.length)
-        return shaped.map((point) => ({
-          ...point,
-          elevationM: inVoidAbove(bumpBase, point),
-        }));
       return shaped.map((point, i) => {
         if (Math.hypot(point.x - from.x, point.y - from.y) <= 0.02)
           return { ...point, elevationM: from.elevationM };
@@ -2513,7 +2522,7 @@ function flexibleRouteTier(
               profile === "bump"
                 ? heightPenalty(shapedTyped, bumpBase) * 0.8
                 : profile.startsWith("climb:") && casingLevel != null
-                  ? heightPenalty(shapedTyped, casingLevel) * 0.8
+                  ? heightPenalty(shapedTyped, casingLevel) * 1.6
                   : 0;
             tryPoints(points, shaped, extraCost);
           }

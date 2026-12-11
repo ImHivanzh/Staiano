@@ -815,7 +815,7 @@ it("adds a bend using the plan projection and interpolates the existing elevatio
   });
 });
 
-it("Salone-like: due stacchi Ø248 nel cavedio, corsia bassa a ovest e impilata a est", () => {
+it("Salone-like: due stacchi Ø248 nel cavedio in corsia bassa, impilamento solo dove serve", () => {
   // Gemello del caso S.P.: controsoffitto 2,5 m, solaio 3,5 m, cavedio
   // 1153×450 sul lato nord, plenum di mandata con l'asse a 2,708 m e due
   // stacchi Ø248 nel cavedio. Lo stacco ovest (il più vicino alla macchina)
@@ -938,8 +938,11 @@ it("Salone-like: due stacchi Ø248 nel cavedio, corsia bassa a ovest e impilata 
   expect(Math.max(...west.route.map((point) => point.elevationM))).toBeLessThanOrEqual(
     2.75,
   );
-  expect(Math.max(...east.route.map((point) => point.elevationM))).toBeGreaterThanOrEqual(
-    3.0,
+  // In questa geometria anche il ramo est resta basso (quota macchina
+  // 2,708): l'impilamento a 3,0+ serviva solo a scavalcare la corsia
+  // dell'altro tubo, e qui le corsie in pianta si separano senza salita.
+  expect(Math.max(...east.route.map((point) => point.elevationM))).toBeLessThanOrEqual(
+    2.85,
   );
 });
 
@@ -1125,6 +1128,43 @@ it("pipeline reale S.P.: Applica plenum + ricalcolo flessibili lascia i due stac
     3.2,
   );
   expect(east.route.some((point) => point.elevationM >= 3.3)).toBe(false);
+  // Niente anelli/riccioli: variazione totale di heading sulla curva vera
+  // sotto soglia, e nessuna svolta concentrata in 0,6 m di arco.
+  const turnMetric = (route: typeof west.route) => {
+    const rounded = flexibleDuctCurve(route, 248);
+    if (!rounded) return { total: Infinity, window: Infinity };
+    const samples = rounded.curve.getSpacedPoints(400);
+    const dirs: Vector3[] = [];
+    for (let i = 1; i < samples.length; i++) {
+      const d = samples[i].clone().sub(samples[i - 1]);
+      if (d.lengthSq() > 1e-12) dirs.push(d.normalize());
+    }
+    const angles: number[] = [];
+    let total = 0;
+    for (let i = 1; i < dirs.length; i++) {
+      const a =
+        (Math.acos(Math.max(-1, Math.min(1, dirs[i - 1].dot(dirs[i])))) * 180) /
+        Math.PI;
+      angles.push(a);
+      total += a;
+    }
+    const win = Math.max(
+      1,
+      Math.round(0.6 / (rounded.curve.getLength() / 400)),
+    );
+    let window = 0;
+    for (let i = 0; i + win <= angles.length; i++) {
+      let s = 0;
+      for (let j = i; j < i + win; j++) s += angles[j];
+      window = Math.max(window, s);
+    }
+    return { total, window };
+  };
+  for (const branch of [west, east]) {
+    const turn = turnMetric(branch.route);
+    expect(turn.total).toBeLessThan(450);
+    expect(turn.window).toBeLessThan(150);
+  }
 });
 
 it("pairs facing collars by position so left never joins right", () => {
