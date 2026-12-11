@@ -12,6 +12,7 @@ import { contoTermicoCardState } from "./SeasonalEstimates";
 export type HeaderAmountState =
   | { kind: "amount"; euro: number }
   | { kind: "placeholder"; euro: null }
+  | { kind: "noComune"; euro: null }
   | { kind: "noGenerators"; euro: null }
   | { kind: "noneEligible"; euro: null };
 
@@ -21,11 +22,12 @@ export type HeaderAmountState =
  * placeholder anche se `estimate` venisse passato per errore.
  */
 export function headerAmountState(
-  project: Pick<Project, "scenarios" | "activeScenarioId">,
+  project: Pick<Project, "scenarios" | "activeScenarioId" | "comune">,
   estimate: Pick<ContoTermicoEstimate, "generators" | "totalEuro"> | null,
 ): HeaderAmountState {
   if (contoTermicoCardState(project).kind === "placeholder")
     return { kind: "placeholder", euro: null };
+  if (!project.comune?.trim()) return { kind: "noComune", euro: null };
   if (!estimate || estimate.generators.length === 0)
     return { kind: "noGenerators", euro: null };
   if (estimate.totalEuro > 0)
@@ -35,21 +37,26 @@ export function headerAmountState(
 
 export function HeaderScenarioAmount({
   project,
+  estimate: estimateProp,
   readOnly,
   onSelectScenario,
   onOpenContoTermico,
 }: {
   project: Project;
+  /** Stima calcolata dal chiamante; senza prop, calcolo memoizzato interno. */
+  estimate?: ContoTermicoEstimate | null;
   readOnly?: boolean;
   onSelectScenario(id: string | null): void;
   onOpenContoTermico(): void;
 }) {
-  const estimate = useMemo<ContoTermicoEstimate | null>(() => {
+  const fallbackEstimate = useMemo<ContoTermicoEstimate | null>(() => {
+    if (estimateProp !== undefined || !project.comune?.trim()) return null;
     const cardState = contoTermicoCardState(project);
     return cardState.kind === "estimate"
       ? estimateContoTermico(scenarioProject(project, cardState.scenarioId))
       : null;
-  }, [project]);
+  }, [project, estimateProp]);
+  const estimate = estimateProp !== undefined ? estimateProp : fallbackEstimate;
 
   const state = headerAmountState(project, estimate);
   const amountLabel =
@@ -65,9 +72,11 @@ export function HeaderScenarioAmount({
       ? `Conto Termico 3.0 stimato: totale ${formatNumber(state.euro)} € su ${estimate.years} anni (vedi pagina Conto Termico)`
       : state.kind === "placeholder"
         ? "Attiva uno scenario per vedere la stima Conto Termico"
-        : state.kind === "noGenerators"
-          ? "Nessun generatore incentivabile presente nel progetto"
-          : "Nessun generatore ammesso al Conto Termico (vedi pagina Conto Termico)";
+        : state.kind === "noComune"
+          ? "Imposta il comune nelle Impostazioni progetto per vedere l'importo del Conto Termico"
+          : state.kind === "noGenerators"
+            ? "Nessun generatore incentivabile presente nel progetto"
+            : "Nessun generatore ammesso al Conto Termico (vedi pagina Conto Termico)";
 
   return (
     <div className="scenario-testata">

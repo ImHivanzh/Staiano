@@ -161,6 +161,14 @@
   background: rgb(255 255 255 / 12%);
   color: #dbe7f1;
 }
+/* Importo Conto Termico nella voce di navigazione: testo compatto a destra. */
+.hvac-app .barra-lato .importo-voce {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #7ad4ff;
+  white-space: nowrap;
+}
 /* Etichette di gruppo: piccole, maiuscole, con più aria sopra che sotto. */
 .hvac-app .gruppo-voci {
   padding: 18px 10px 6px;
@@ -3501,7 +3509,8 @@ input[type="checkbox"] {
   .navigazione-compatta .gruppo-voci,
   .navigazione-compatta .navigazione-piano,
   .navigazione-compatta .piede-lato,
-  .navigazione-compatta .voce-nav .conta {
+  .navigazione-compatta .voce-nav .conta,
+  .navigazione-compatta .voce-nav .importo-voce {
     display: none;
   }
   .hvac-app.navigazione-compatta .voce-nav {

@@ -1,4 +1,5 @@
 "use client";
+import { useMemo } from "react";
 import {
   CalendarCheck,
   Certificate,
@@ -7,6 +8,7 @@ import {
   Coins,
   FileText,
   GearSix,
+  MapPin,
   Stack,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -20,6 +22,7 @@ import {
   CONTOTERMINO_INTENSITY,
   QUF_HOURS_PER_CLIMATE_ZONE,
   estimateContoTermico,
+  type ContoTermicoEstimate,
   type ContoTermicoMachineEstimate,
 } from "@/domain/contotermico/estimate";
 import { formatNumber } from "@/utils/format";
@@ -60,9 +63,12 @@ const SUBJECT_LABELS: Record<ContotermicoSettings["subjectType"], string> = {
  */
 export function ContoTermicoPage({
   project,
+  estimate: estimateProp,
   onOpenSettings,
 }: {
   project: Project;
+  /** Stima calcolata dal chiamante; senza prop, calcolo memoizzato interno. */
+  estimate?: ContoTermicoEstimate | null;
   onOpenSettings(): void;
 }) {
   const settings: ContotermicoSettings = {
@@ -72,11 +78,15 @@ export function ContoTermicoPage({
   const activeScenario = project.scenarios.find(
     (scenario) => scenario.id === project.activeScenarioId,
   );
-  const cardState = contoTermicoCardState(project);
-  const estimate =
-    cardState.kind === "estimate"
+  const fallbackEstimate = useMemo<ContoTermicoEstimate | null>(() => {
+    if (estimateProp !== undefined || !project.comune?.trim()) return null;
+    const cardState = contoTermicoCardState(project);
+    return cardState.kind === "estimate"
       ? estimateContoTermico(scenarioProject(project, cardState.scenarioId))
       : null;
+  }, [project, estimateProp]);
+  const estimate =
+    estimateProp !== undefined ? estimateProp : fallbackEstimate;
   const state = headerAmountState(project, estimate);
   const annualEligibleEuro = estimate
     ? estimate.generators
@@ -106,6 +116,11 @@ export function ContoTermicoPage({
       Icon: Stack,
       title: "Nessuno scenario attivo",
       text: "Attiva uno scenario per vedere la stima Conto Termico (evita di sommare alternative).",
+    },
+    noComune: {
+      Icon: MapPin,
+      title: "Comune non impostato",
+      text: "Imposta il comune nelle Impostazioni progetto per vedere l'importo del Conto Termico stimato per la zona climatica del comune.",
     },
     noGenerators: {
       Icon: CircleDashed,

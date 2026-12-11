@@ -31,11 +31,13 @@ it("scenari presenti ma nessuno attivo → placeholder (anche con stima passata)
 it("nessun generatore → noGenerators", () => {
   expect(
     headerAmountState(
-      { scenarios: [], activeScenarioId: null },
+      { scenarios: [], activeScenarioId: null, comune: "Roma" },
       estimate(0, 0),
     ),
   ).toEqual({ kind: "noGenerators", euro: null });
-  expect(headerAmountState(createProject(), null)).toEqual({
+  expect(
+    headerAmountState(createProject("Nuovo progetto", 1, [], { comune: "Roma" }), null),
+  ).toEqual({
     kind: "noGenerators",
     euro: null,
   });
@@ -44,7 +46,7 @@ it("nessun generatore → noGenerators", () => {
 it("generatori presenti ma nessuno eligible (totalEuro 0) → noneEligible", () => {
   expect(
     headerAmountState(
-      { scenarios: [], activeScenarioId: null },
+      { scenarios: [], activeScenarioId: null, comune: "Roma" },
       estimate(0, 2),
     ),
   ).toEqual({ kind: "noneEligible", euro: null });
@@ -53,7 +55,7 @@ it("generatori presenti ma nessuno eligible (totalEuro 0) → noneEligible", () 
 it("stima disponibile → amount con totale", () => {
   expect(
     headerAmountState(
-      { scenarios: [], activeScenarioId: null },
+      { scenarios: [], activeScenarioId: null, comune: "Roma" },
       estimate(12345, 1),
     ),
   ).toEqual({ kind: "amount", euro: 12345 });
@@ -62,8 +64,40 @@ it("stima disponibile → amount con totale", () => {
       {
         scenarios: [scenario("a"), scenario("b")],
         activeScenarioId: "b",
+        comune: "Roma",
       },
       estimate(6789, 3),
     ),
   ).toEqual({ kind: "amount", euro: 6789 });
+});
+
+it("comune non impostato → noComune (niente importo anche con stima positiva)", () => {
+  expect(
+    headerAmountState(
+      { scenarios: [], activeScenarioId: null },
+      estimate(12345, 1),
+    ),
+  ).toEqual({ kind: "noComune", euro: null });
+  expect(
+    headerAmountState(
+      { scenarios: [], activeScenarioId: null, comune: "   " },
+      estimate(12345, 1),
+    ),
+  ).toEqual({ kind: "noComune", euro: null });
+  expect(
+    headerAmountState(
+      { scenarios: [], activeScenarioId: null, comune: "Roma" },
+      estimate(0, 2),
+    ),
+  ).toEqual({ kind: "noneEligible", euro: null });
+  // noComune precede noGenerators: senza comune nè stima nè generatori.
+  expect(
+    headerAmountState({ scenarios: [], activeScenarioId: null }, null),
+  ).toEqual({ kind: "noComune", euro: null });
+  expect(
+    headerAmountState(
+      { scenarios: [], activeScenarioId: null },
+      estimate(0, 0),
+    ),
+  ).toEqual({ kind: "noComune", euro: null });
 });

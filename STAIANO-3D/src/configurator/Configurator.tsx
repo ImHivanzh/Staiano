@@ -5,8 +5,12 @@ import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
 import { SidebarSelect } from "./SidebarSelect";
 import { useExportGate } from "./ExportChecks";
-import { SeasonalEstimates } from "./SeasonalEstimates";
-import { HeaderScenarioAmount } from "./HeaderScenarioAmount";
+import { SeasonalEstimates, contoTermicoCardState } from "./SeasonalEstimates";
+import {
+  HeaderScenarioAmount,
+  headerAmountState,
+} from "./HeaderScenarioAmount";
+import { estimateContoTermico } from "@/domain/contotermico/estimate";
 import { terminalPlenum } from "@/domain/ducted/attached-plenums";
 import { CustomerViewButton } from "./CustomerViewButton";
 import dynamic from "next/dynamic";
@@ -1187,6 +1191,20 @@ export function Configurator() {
     () => (checkedProject ? projectProgress(checkedProject, checks) : null),
     [checkedProject, checks],
   );
+  // Stima Conto Termico unica per chip, sidebar e pagina (solo con comune):
+  // i componenti la ricevono via prop, con fallback memoizzato proprio.
+  const contoTermicoEstimate = useMemo(() => {
+    if (!p?.comune?.trim()) return null;
+    const cardState = contoTermicoCardState(p);
+    return cardState.kind === "estimate"
+      ? estimateContoTermico(scenarioProject(p, cardState.scenarioId))
+      : null;
+  }, [p]);
+  const contoTermicoState = p
+    ? headerAmountState(p, contoTermicoEstimate)
+    : null;
+  const contoTermicoAmount =
+    contoTermicoState?.kind === "amount" ? contoTermicoState.euro : null;
   // Canali rimasti senza percorso memorizzato (file vecchi): un solo calcolo,
   // fuori dal thread della pagina. Il risultato diventa il dato e da lì non si
   // ricalcola più: la riparazione delle collisioni non gira a ogni revisione.
@@ -1630,12 +1648,21 @@ export function Configurator() {
           <button
             className={`voce-nav ${page === "conto-termico" ? "attiva" : ""}`}
             aria-current={page === "conto-termico" ? "page" : undefined}
-            aria-label="Conto Termico"
+            aria-label={
+              contoTermicoAmount !== null
+                ? `Conto Termico stimato ${formatNumber(contoTermicoAmount, 0)} €: apri la pagina Conto Termico`
+                : "Conto Termico"
+            }
             title="Conto Termico"
             onClick={() => setPage("conto-termico")}
             disabled={!p}
           >
-            <Coins weight="bold" /> Conto Termico
+            <Coins weight="bold" /> Conto Termico{" "}
+            {contoTermicoAmount !== null && (
+              <span className="importo-voce">
+                {formatNumber(contoTermicoAmount, 0)} €
+              </span>
+            )}
           </button>
           <button
             className={`voce-nav ${page === "catalogs" ? "attiva" : ""}`}
@@ -1908,6 +1935,7 @@ export function Configurator() {
             {p && (
               <HeaderScenarioAmount
                 project={p}
+                estimate={contoTermicoEstimate}
                 readOnly={s.readOnly}
                 onSelectScenario={(id) =>
                   s.commit((current) => ({
@@ -2449,6 +2477,7 @@ export function Configurator() {
         ) : page === "conto-termico" && p ? (
           <ContoTermicoPage
             project={p}
+            estimate={contoTermicoEstimate}
             onOpenSettings={() => setPage("settings")}
           />
         ) : page === "users" && identity?.role === "admin" ? (
