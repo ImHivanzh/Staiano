@@ -15,13 +15,28 @@ import {
   addGuidedTerminal,
 } from "../../tests/guided-fixture";
 import {
+  addTerminalPlenum,
+  attachDirectTerminal,
   connectPlenum,
   insertPlenum,
+  syncAttachedPlenums,
 } from "@/domain/ducted/attached-plenums";
+import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
+import { addPillar } from "@/domain/geometry/pillars";
 import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
-import { placeSupplyPlenum } from "@/domain/ducted/placement";
+import {
+  addMachinePlenum,
+  placeSupplyPlenum,
+} from "@/domain/ducted/placement";
 import { createDuctFromEndpoints } from "@/domain/ducted/routes";
-import { movePlacedDevice } from "@/domain/geometry/move-device";
+import {
+  attachTerminalsToStructures,
+  movePlacedDevice,
+} from "@/domain/geometry/move-device";
+import {
+  duplicateSelection,
+  translateSelection,
+} from "@/domain/geometry/selection";
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { addRectangle } from "@/domain/project";
@@ -432,4 +447,613 @@ it("RT-7: un commit senza variazioni non lancia l'ottimizzazione degli stacchi",
   useProjectStore.getState().commit((current) => current);
   expect(useProjectStore.getState().error).toBeNull();
   expect(optimize).not.toHaveBeenCalled();
+});
+
+function casingTerminalFixture() {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000, "EDLS", "wall");
+  const terminalId = p.airTerminals.at(-1)!.id;
+  const center = { ...p.rooms[0].centroid };
+  p = {
+    ...p,
+    airTerminals: p.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, position: center } : t,
+    ),
+  };
+  p = addTerminalPlenum(p, terminalId);
+  const plenumId = p.plenums.at(-1)!.id;
+  p = addPillar(p, p.floors[0].id, {
+    kind: "drywall",
+    position: { x: center.x, y: center.y + 0.05 },
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 450,
+    heightMm: 2700,
+  });
+  return { p, terminalId, plenumId, center, casingId: p.pillars!.at(-1)!.id };
+}
+
+it("R5/F1: loadStored con terminale in cassa, commit non correlato non azzera le route congelate", () => {
+  const { p, terminalId, plenumId } = casingTerminalFixture();
+  const terminal = p.airTerminals.find((t) => t.id === terminalId)!;
+  const plenum = p.plenums.find((pl) => pl.id === plenumId)!;
+  // Plenum sganciato di 200 mm oltre la posa di catalogo lungo il suo asse.
+  const axis = {
+    x: plenum.position.x - terminal.position.x,
+    y: plenum.position.y - terminal.position.y,
+  };
+  const axisLen = Math.hypot(axis.x, axis.y);
+  // Specchio del test a riga 308 sulla route manuale del plenum bocchetta:
+  // origine "manual" (tracciata dall'operatore), che la fit/F5 in baseline
+  // non riaprono mai; pre-F1 la baseline senza snap la contava come mossa
+  // operatore e clearManual la azzerava.
+  const detached = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            position: {
+              x: pl.position.x + (axis.x / axisLen) * 0.2,
+              y: pl.position.y + (axis.y / axisLen) * 0.2,
+            },
+          }
+        : pl,
+    ),
+    ducts: (p.ducts ?? []).map((d) =>
+      d.plenumId === plenumId
+        ? {
+            ...d,
+            routing: "manual" as const,
+            decisionOrigin: "manual" as const,
+            waypoints: [{ x: 2.5, y: 2.5, elevationM: 2.4 }],
+          }
+        : d,
+    ),
+  };
+  const planStatusBefore = detached.hvacSystems[0].linearPlan?.status;
+  useProjectStore.getState().loadStored(detached);
+  useProjectStore.getState().commit((project) => ({
+    ...project,
+    name: "Rinominato",
+  }));
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  const after = state.project!;
+  // Route congelata preservata: snap+heal stanno nella baseline normalizzata.
+  const duct = after.ducts!.find((d) => d.plenumId === plenumId)!;
+  expect(duct.routing).toBe("manual");
+  expect(duct.waypoints).toEqual([{ x: 2.5, y: 2.5, elevationM: 2.4 }]);
+  if (planStatusBefore !== undefined)
+    expect(after.hvacSystems[0].linearPlan?.status).toBe(planStatusBefore);
+  // Plenum riallineato alla distanza di catalogo dalla bocchetta agganciata.
+  const t1 = after.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = after.plenums.find((pl) => pl.id === plenumId)!;
+  const catalogueGap = ((t1.depthMm ?? 0) + pl1.depthMm) / 2000;
+  expect(
+    Math.hypot(pl1.position.x - t1.position.x, pl1.position.y - t1.position.y),
+  ).toBeCloseTo(catalogueGap, 6);
+});
+
+it("F1: rimuovere la cassa mantiene terminale e plenum alla posa baseline agganciata", () => {
+  const { p, terminalId, plenumId, center, casingId } = casingTerminalFixture();
+  useProjectStore.getState().loadStored(p);
+  useProjectStore.getState().commit((project) => ({
+    ...project,
+    pillars: (project.pillars ?? []).filter((c) => c.id !== casingId),
+  }));
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  const after = state.project!;
+  const t1 = after.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = after.plenums.find((pl) => pl.id === plenumId)!;
+  // La baseline aveva agganciato la bocchetta alla faccia sud della cassa:
+  // tolta la cassa, terminale e plenum restano coerenti a quella posa.
+  expect(t1.position.y).toBeLessThan(center.y - 0.1);
+  const catalogueGap = ((t1.depthMm ?? 0) + pl1.depthMm) / 2000;
+  expect(
+    Math.hypot(pl1.position.x - t1.position.x, pl1.position.y - t1.position.y),
+  ).toBeCloseTo(catalogueGap, 6);
+});
+
+function ceilingTerminalFixture() {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000, "EDLS", "ceiling");
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = {
+    ...p,
+    airTerminals: p.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, position: { x: 3, y: 3 } } : t,
+    ),
+  };
+  p = addTerminalPlenum(p, terminalId);
+  return { p, terminalId, plenumId: p.plenums.at(-1)!.id };
+}
+
+it("N1: group-drag [terminale, plenum] a soffitto, delta piccolo senza clamp", () => {
+  const { p, terminalId, plenumId } = ceilingTerminalFixture();
+  useProjectStore.getState().loadStored(p);
+  const displayed = useProjectStore.getState().project!;
+  useProjectStore
+    .getState()
+    .commit((current) =>
+      translateSelection(
+        current,
+        [
+          { kind: "device", id: terminalId },
+          { kind: "device", id: plenumId },
+        ],
+        { x: 0.4, y: -0.3 },
+        displayed,
+      ),
+    );
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  // A mano: visualizzate (3,3) + delta = (3.4, 2.7); plenum centrato sopra.
+  expect(
+    state.project!.airTerminals.find((t) => t.id === terminalId)!.position,
+  ).toEqual({ x: 3.4, y: 2.7 });
+  expect(
+    state.project!.plenums.find((pl) => pl.id === plenumId)!.position,
+  ).toEqual({ x: 3.4, y: 2.7 });
+});
+
+it("guardia: N1 group-drag [plenum, terminale] ordine inverso, stessi attesi a mano (passa anche senza fix: baseline=visualizzata a soffitto senza cassa)", () => {
+  const { p, terminalId, plenumId } = ceilingTerminalFixture();
+  useProjectStore.getState().loadStored(p);
+  const displayed = useProjectStore.getState().project!;
+  useProjectStore
+    .getState()
+    .commit((current) =>
+      translateSelection(
+        current,
+        [
+          { kind: "device", id: plenumId },
+          { kind: "device", id: terminalId },
+        ],
+        { x: 0.4, y: -0.3 },
+        displayed,
+      ),
+    );
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  expect(
+    state.project!.airTerminals.find((t) => t.id === terminalId)!.position,
+  ).toEqual({ x: 3.4, y: 2.7 });
+  expect(
+    state.project!.plenums.find((pl) => pl.id === plenumId)!.position,
+  ).toEqual({ x: 3.4, y: 2.7 });
+});
+
+it("N1: group-drag [plenum] solo, titolare in cascata a base+delta", () => {
+  const { p, terminalId, plenumId } = ceilingTerminalFixture();
+  useProjectStore.getState().loadStored(p);
+  const displayed = useProjectStore.getState().project!;
+  useProjectStore
+    .getState()
+    .commit((current) =>
+      translateSelection(
+        current,
+        [{ kind: "device", id: plenumId }],
+        { x: 0.4, y: -0.3 },
+        displayed,
+      ),
+    );
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  expect(
+    state.project!.airTerminals.find((t) => t.id === terminalId)!.position,
+  ).toEqual({ x: 3.4, y: 2.7 });
+  expect(
+    state.project!.plenums.find((pl) => pl.id === plenumId)!.position,
+  ).toEqual({ x: 3.4, y: 2.7 });
+});
+
+it("N1: group-drag [terminale, plenum] in cassa verso parete ovest, atteso a mano", () => {
+  const { p, terminalId, plenumId, center } = casingTerminalFixture();
+  useProjectStore.getState().loadStored(p);
+  const displayed = useProjectStore.getState().project!;
+  useProjectStore
+    .getState()
+    .commit((current) =>
+      translateSelection(
+        current,
+        [
+          { kind: "device", id: terminalId },
+          { kind: "device", id: plenumId },
+        ],
+        { x: -3.2, y: 0 },
+        displayed,
+      ),
+    );
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  const t1 = state.project!.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = state.project!.plenums.find((pl) => pl.id === plenumId)!;
+  // A mano: parete ovest, faccia interna x=0.15 + mezza profondità terminale
+  // (60/2 mm) + gioco 0.02 = 0.20; quota lungo parete = visualizzata (delta y=0).
+  expect(t1.position.x).toBeCloseTo(0.2, 6);
+  expect(t1.position.y).toBeCloseTo(center.y, 6);
+  const catalogueGap = ((t1.depthMm ?? 0) + pl1.depthMm) / 2000;
+  expect(
+    Math.hypot(pl1.position.x - t1.position.x, pl1.position.y - t1.position.y),
+  ).toBeCloseTo(catalogueGap, 6);
+});
+
+it("N1: group-drag room+plenum esplicito, una sola applicazione del delta", () => {
+  const { p, terminalId, plenumId, center } = casingTerminalFixture();
+  useProjectStore.getState().loadStored(p);
+  const displayed = useProjectStore.getState().project!;
+  const plenumBefore = displayed.plenums.find((pl) => pl.id === plenumId)!;
+  useProjectStore
+    .getState()
+    .commit((current) =>
+      translateSelection(
+        current,
+        [
+          { kind: "room", id: displayed.rooms[0].id },
+          { kind: "device", id: plenumId },
+        ],
+        { x: 0.5, y: -0.5 },
+        displayed,
+      ),
+    );
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  // A mano dal ramo-room (add diretto, nessun clamp a parete):
+  // terminale visualizzato + delta; plenum idem, una sola volta.
+  const t1 = state.project!.airTerminals.find((t) => t.id === terminalId)!;
+  expect(t1.position.x).toBeCloseTo(center.x + 0.5, 6);
+  expect(t1.position.y).toBeCloseTo(center.y - 0.5, 6);
+  const pl1 = state.project!.plenums.find((pl) => pl.id === plenumId)!;
+  expect(pl1.position.x).toBeCloseTo(plenumBefore.position.x + 0.5, 6);
+  expect(pl1.position.y).toBeCloseTo(plenumBefore.position.y - 0.5, 6);
+});
+
+it("guardia: N1 group-drag [plenum macchina, unità] ordine inverso a base+delta (passa anche senza fix: baseline=visualizzata senza cassa)", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const unitId = p.hvacSystems[0].indoorUnits[0].id;
+  // Plenum macchina legacy: attachmentId assente, legame per systemId+use.
+  const machinePlenum = p.plenums.find((pl) => pl.systemId)!;
+  const unitBefore = p.hvacSystems[0].indoorUnits[0];
+  const plenumBefore = machinePlenum;
+  useProjectStore.getState().loadStored(p);
+  const displayed = useProjectStore.getState().project!;
+  useProjectStore
+    .getState()
+    .commit((current) =>
+      translateSelection(
+        current,
+        [
+          { kind: "device", id: machinePlenum.id },
+          { kind: "device", id: unitId },
+        ],
+        { x: 0.4, y: -0.3 },
+        displayed,
+      ),
+    );
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  const unitAfter = state.project!.hvacSystems[0].indoorUnits[0];
+  expect(unitAfter.position.x).toBeCloseTo(unitBefore.position.x + 0.4, 6);
+  expect(unitAfter.position.y).toBeCloseTo(unitBefore.position.y - 0.3, 6);
+  const plenumAfter = state.project!.plenums.find(
+    (pl) => pl.id === machinePlenum.id,
+  )!;
+  expect(plenumAfter.position.x).toBeCloseTo(plenumBefore.position.x + 0.4, 6);
+  expect(plenumAfter.position.y).toBeCloseTo(plenumBefore.position.y - 0.3, 6);
+});
+
+it("N1 puro: [plenum, terminale] inverso in cassa, attesi a mano senza store", () => {
+  const { p, terminalId, plenumId, center } = casingTerminalFixture();
+  const baselineLike = syncAttachedPlenums(
+    syncCeilingTerminals(attachTerminalsToStructures(structuredClone(p))),
+    p,
+  );
+  const plenumBefore = p.plenums.find((pl) => pl.id === plenumId)!;
+  const moved = translateSelection(
+    baselineLike,
+    [
+      { kind: "device", id: plenumId },
+      { kind: "device", id: terminalId },
+    ],
+    { x: -3.2, y: 0 },
+    p,
+  );
+  const t1 = moved.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = moved.plenums.find((pl) => pl.id === plenumId)!;
+  // Parete ovest a mano: x=0.20, quota visualizzata; plenum F1 =
+  // titolareFinale + offset base ruotato di -pi/2 (0,-0.15)->(-0.15,0).
+  expect(t1.position.x).toBeCloseTo(0.2, 6);
+  expect(t1.position.y).toBeCloseTo(center.y, 6);
+  expect(pl1.position.x).toBeCloseTo(0.05, 6);
+  expect(pl1.position.y).toBeCloseTo(center.y, 6);
+});
+
+it("N1 puro: [plenum] solo in cassa, titolare in cascata a base+delta", () => {
+  const { p, terminalId, plenumId, center } = casingTerminalFixture();
+  const baselineLike = syncAttachedPlenums(
+    syncCeilingTerminals(attachTerminalsToStructures(structuredClone(p))),
+    p,
+  );
+  const plenumBefore = p.plenums.find((pl) => pl.id === plenumId)!;
+  const moved = translateSelection(
+    baselineLike,
+    [{ kind: "device", id: plenumId }],
+    { x: -3.2, y: 0 },
+    p,
+  );
+  const t1 = moved.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = moved.plenums.find((pl) => pl.id === plenumId)!;
+  // Come l'inverso: F1, plenum dall'offset ruotato del titolare clampato.
+  expect(t1.position.x).toBeCloseTo(0.2, 6);
+  expect(t1.position.y).toBeCloseTo(center.y, 6);
+  expect(pl1.position.x).toBeCloseTo(0.05, 6);
+  expect(pl1.position.y).toBeCloseTo(center.y, 6);
+});
+
+it("P2 duplicate: copia dalla posa visualizzata in cassa, non dalla faccia snappata", () => {
+  const { p, terminalId, center } = casingTerminalFixture();
+  // Dominio puro con project già normalizzato come la baseline del commit
+  // (attach+sincronizzazioni): il commit store urterebbe invece la
+  // coerenza schema del plenum condiviso, limite pre-esistente del
+  // duplicato device-only con plenum, fuori da P2.
+  const baselineLike = syncAttachedPlenums(
+    syncCeilingTerminals(attachTerminalsToStructures(structuredClone(p))),
+    p,
+  );
+  const duplicated = duplicateSelection(
+    baselineLike,
+    [{ kind: "device", id: terminalId }],
+    { x: -3.2, y: 0 },
+    p,
+  );
+  const copy = duplicated.airTerminals.find((t) => t.id !== terminalId)!;
+  // A mano come il caso parete ovest di N1: x=0.20, quota = visualizzata.
+  expect(copy.position.x).toBeCloseTo(0.2, 6);
+  expect(copy.position.y).toBeCloseTo(center.y, 6);
+});
+
+it("P1a puro: [terminale, plenum] in cassa, plenum dall'offset ruotato del titolare clampato", () => {
+  const { p, terminalId, plenumId, center } = casingTerminalFixture();
+  const baselineLike = syncAttachedPlenums(
+    syncCeilingTerminals(attachTerminalsToStructures(structuredClone(p))),
+    p,
+  );
+  const moved = translateSelection(
+    baselineLike,
+    [
+      { kind: "device", id: terminalId },
+      { kind: "device", id: plenumId },
+    ],
+    { x: -3.2, y: 0 },
+    p,
+  );
+  const t1 = moved.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = moved.plenums.find((pl) => pl.id === plenumId)!;
+  // A mano: terminale clampato a parete ovest (0.20, center.y), rotazione
+  // -pi/2 (span verso sud); offset base (0,-0.15) ruotato di -pi/2 = (-0.15,0).
+  expect(t1.position.x).toBeCloseTo(0.2, 6);
+  expect(t1.position.y).toBeCloseTo(center.y, 6);
+  expect(pl1.position.x).toBeCloseTo(0.05, 6);
+  expect(pl1.position.y).toBeCloseTo(center.y, 6);
+});
+
+function directTerminalFixture(lengthMm = 1000) {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, lengthMm, "EDLS", "ceiling");
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = {
+    ...p,
+    airTerminals: p.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, position: { x: 3, y: 3 } } : t,
+    ),
+  };
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const machinePlenum = p.plenums.find((pl) => pl.systemId)!;
+  p = attachDirectTerminal(p, machinePlenum.id, terminalId);
+  return {
+    p,
+    terminalId,
+    unitId: p.hvacSystems[0].indoorUnits[0].id,
+    plenumId: machinePlenum.id,
+  };
+}
+
+it("P1b puro: directTerminalId derivato dalla cascata, ordine [unità, plenum]", () => {
+  const { p, terminalId, unitId, plenumId } = directTerminalFixture();
+  const baseUnit = p.hvacSystems[0].indoorUnits[0];
+  const basePlenum = p.plenums.find((pl) => pl.id === plenumId)!;
+  const baseDirect = p.airTerminals.find((t) => t.id === terminalId)!;
+  // Baseline simulata: unità spostata di 0.3 (il project passato a fn).
+  const shifted = structuredClone(p);
+  shifted.hvacSystems[0].indoorUnits[0].position = {
+    x: baseUnit.position.x + 0.3,
+    y: baseUnit.position.y,
+  };
+  const moved = translateSelection(
+    shifted,
+    [
+      { kind: "device", id: unitId },
+      { kind: "device", id: plenumId },
+    ],
+    { x: 0.4, y: -0.3 },
+    p,
+  );
+  const unitAfter = moved.hvacSystems[0].indoorUnits[0];
+  const plenumAfter = moved.plenums.find((pl) => pl.id === plenumId)!;
+  const directAfter = moved.airTerminals.find((t) => t.id === terminalId)!;
+  // A mano: tutti base+delta (rotazioni invariate in questo gesto).
+  expect(unitAfter.position.x).toBeCloseTo(baseUnit.position.x + 0.4, 6);
+  expect(unitAfter.position.y).toBeCloseTo(baseUnit.position.y - 0.3, 6);
+  expect(plenumAfter.position.x).toBeCloseTo(basePlenum.position.x + 0.4, 6);
+  expect(plenumAfter.position.y).toBeCloseTo(basePlenum.position.y - 0.3, 6);
+  expect(directAfter.position.x).toBeCloseTo(baseDirect.position.x + 0.4, 6);
+  expect(directAfter.position.y).toBeCloseTo(baseDirect.position.y - 0.3, 6);
+});
+
+it("P1b puro: directTerminalId locked selezionato per primo, il salto evita il ramo generico", () => {
+  // A livello store il checkLockedObjects resta la guardia in commit; qui
+  // si prova solo che il salto evita il ramo generico in dominio puro:
+  // il trattamento generico lancerebbe su locked, la derivazione no.
+  const fixture = directTerminalFixture(2000);
+  const { terminalId, unitId, plenumId } = fixture;
+  const p = {
+    ...fixture.p,
+    airTerminals: fixture.p.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, locked: true } : t,
+    ),
+  };
+  const baseUnit = p.hvacSystems[0].indoorUnits[0];
+  const baseDirect = p.airTerminals.find((t) => t.id === terminalId)!;
+  const basePlenum = p.plenums.find((pl) => pl.id === plenumId)!;
+  const shifted = structuredClone(p);
+  shifted.hvacSystems[0].indoorUnits[0].position = {
+    x: baseUnit.position.x + 0.3,
+    y: baseUnit.position.y,
+  };
+  const moved = translateSelection(
+    shifted,
+    [
+      { kind: "device", id: terminalId },
+      { kind: "device", id: plenumId },
+      { kind: "device", id: unitId },
+    ],
+    { x: 4.2, y: 0 },
+    p,
+  );
+  const directAfter = moved.airTerminals.find((t) => t.id === terminalId)!;
+  expect(directAfter.position.x).toBeCloseTo(baseDirect.position.x + 4.2, 6);
+  expect(directAfter.position.y).toBeCloseTo(baseDirect.position.y, 6);
+  const plenumAfter = moved.plenums.find((pl) => pl.id === plenumId)!;
+  expect(plenumAfter.position.x).toBeCloseTo(basePlenum.position.x + 4.2, 6);
+  expect(plenumAfter.position.y).toBeCloseTo(basePlenum.position.y, 6);
+});
+
+it("P1c puro: plenum agganciato all'unità, roomId/wallId riallineati dalla base", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addRectangle(p, p.floors[0].id, {
+    width: 4,
+    length: 4,
+    height: 2.7,
+    name: "Camera",
+    origin: { x: 10, y: 0 },
+  });
+  const unitId = p.hvacSystems[0].indoorUnits[0].id;
+  const baseUnit = p.hvacSystems[0].indoorUnits[0];
+  p = addMachinePlenum(p, unitId);
+  const machinePlenum = p.plenums.find((pl) => pl.systemId)!;
+  p = connectPlenum(p, machinePlenum.id, unitId);
+  const plenum = p.plenums.find((pl) => pl.attachmentId === unitId)!;
+  const basePlenum = plenum;
+  // Baseline simulata: unità in altra stanza e spostata di 0.3.
+  const shifted = structuredClone(p);
+  const otherRoom = shifted.rooms.find((r) => r.id !== baseUnit.roomId)!;
+  shifted.hvacSystems[0].indoorUnits[0] = {
+    ...shifted.hvacSystems[0].indoorUnits[0],
+    roomId: otherRoom.id,
+    position: { x: baseUnit.position.x + 0.3, y: baseUnit.position.y },
+  };
+  const moved = translateSelection(
+    shifted,
+    [
+      { kind: "device", id: plenum.id },
+      { kind: "device", id: unitId },
+    ],
+    { x: 0.4, y: -0.3 },
+    p,
+  );
+  const unitAfter = moved.hvacSystems[0].indoorUnits[0];
+  expect(unitAfter.roomId).toBe(baseUnit.roomId);
+  expect(unitAfter.wallId ?? null).toBe(baseUnit.wallId ?? null);
+  expect(unitAfter.position.x).toBeCloseTo(baseUnit.position.x + 0.4, 6);
+  expect(unitAfter.position.y).toBeCloseTo(baseUnit.position.y - 0.3, 6);
+  const plenumAfter = moved.plenums.find((pl) => pl.id === plenum.id)!;
+  expect(plenumAfter.position.x).toBeCloseTo(basePlenum.position.x + 0.4, 6);
+  expect(plenumAfter.position.y).toBeCloseTo(basePlenum.position.y - 0.3, 6);
+});
+
+it("F2 puro: room+plenum mosso dal ramo-room deriva il diretto", () => {
+  const fixture = directTerminalFixture();
+  const { terminalId, plenumId } = fixture;
+  // Diretto in un'altra stanza NON selezionata: moveRoomDevice non può
+  // muoverlo, solo la derivazione dal plenum mosso dal ramo-room lo sposta.
+  let p = addRectangle(fixture.p, fixture.p.floors[0].id, {
+    width: 4,
+    length: 4,
+    height: 2.7,
+    name: "Altra",
+    origin: { x: 10, y: 0 },
+  });
+  const otherRoom = p.rooms.at(-1)!;
+  p = {
+    ...p,
+    airTerminals: p.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, roomId: otherRoom.id } : t,
+    ),
+  };
+  const baseDirect = p.airTerminals.find((t) => t.id === terminalId)!;
+  const basePlenum = p.plenums.find((pl) => pl.id === plenumId)!;
+  // Project simulato con diretto spostato rispetto alla base visualizzata:
+  // il ramo-room da solo lascerebbe il diretto alla posa del project.
+  const shifted = structuredClone(p);
+  shifted.airTerminals = shifted.airTerminals.map((t) =>
+    t.id === terminalId
+      ? { ...t, position: { x: t.position.x + 0.3, y: t.position.y } }
+      : t,
+  );
+  const moved = translateSelection(
+    shifted,
+    [
+      { kind: "room", id: p.rooms[0].id },
+      { kind: "device", id: plenumId },
+    ],
+    { x: 0.4, y: -0.3 },
+    p,
+  );
+  const plenumAfter = moved.plenums.find((pl) => pl.id === plenumId)!;
+  const directAfter = moved.airTerminals.find((t) => t.id === terminalId)!;
+  expect(plenumAfter.position.x).toBeCloseTo(basePlenum.position.x + 0.4, 6);
+  expect(plenumAfter.position.y).toBeCloseTo(basePlenum.position.y - 0.3, 6);
+  expect(directAfter.position.x).toBeCloseTo(baseDirect.position.x + 0.4, 6);
+  expect(directAfter.position.y).toBeCloseTo(baseDirect.position.y - 0.3, 6);
+});
+
+it("F2 puro: plenum senza attachmentId con diretto, derivazione dopo il move generico", () => {
+  const { p, terminalId, plenumId } = directTerminalFixture();
+  const baseDirect = p.airTerminals.find((t) => t.id === terminalId)!;
+  const basePlenum = p.plenums.find((pl) => pl.id === plenumId)!;
+  // Legacy: directTerminalId presente ma attachmentId assente nel project,
+  // e diretto shiftato di 0.3 rispetto alla base (baseline simulata) così
+  // il generico darebbe shiftato+delta e la derivazione base+delta.
+  const legacy = structuredClone(p);
+  legacy.plenums = legacy.plenums.map((pl) =>
+    pl.id === plenumId ? { ...pl, attachmentId: undefined } : pl,
+  );
+  legacy.airTerminals = legacy.airTerminals.map((t) =>
+    t.id === terminalId
+      ? { ...t, position: { x: t.position.x + 0.3, y: t.position.y } }
+      : t,
+  );
+  const moved = translateSelection(
+    legacy,
+    [
+      { kind: "device", id: terminalId },
+      { kind: "device", id: plenumId },
+    ],
+    { x: 0.4, y: -0.3 },
+    p,
+  );
+  const plenumAfter = moved.plenums.find((pl) => pl.id === plenumId)!;
+  const directAfter = moved.airTerminals.find((t) => t.id === terminalId)!;
+  expect(plenumAfter.position.x).toBeCloseTo(basePlenum.position.x + 0.4, 6);
+  expect(plenumAfter.position.y).toBeCloseTo(basePlenum.position.y - 0.3, 6);
+  expect(directAfter.position.x).toBeCloseTo(baseDirect.position.x + 0.4, 6);
+  expect(directAfter.position.y).toBeCloseTo(baseDirect.position.y - 0.3, 6);
 });

@@ -258,8 +258,21 @@ export const useProjectStore = create<State>((set, get) => ({
       // leggerebbe come spostamenti dell'operatore e azzererebbe i percorsi di
       // tutte le macchine canalizzate. Il confronto va fatto fra due pose
       // normalizzate, così conta solo lo spostamento vero.
+      // Anche la baseline passa dallo snap alle strutture: un terminale
+      // salvato dentro l'impronta di una cassa viene agganciato qui, così al
+      // primo comando (anche non correlato) lo snap non conta come mossa
+      // dell'operatore. Se lo snap baseline lancia su dati stantii, fallback
+      // alla baseline senza attach (semantica storica): il comando resta
+      // possibile e lo snap avviene nel ramo changed qui sotto.
+      const baselineClone = structuredClone(state.project);
+      let baselineInput = baselineClone;
+      try {
+        baselineInput = attachTerminalsToStructures(baselineClone);
+      } catch {
+        baselineInput = baselineClone;
+      }
       const baseline = syncAttachedPlenums(
-        syncCeilingTerminals(structuredClone(state.project)),
+        syncCeilingTerminals(baselineInput),
         state.project,
       );
       // OPT-RT-7: l'ottimizzazione degli stacchi serve solo se il comando
@@ -292,8 +305,11 @@ export const useProjectStore = create<State>((set, get) => ({
         rawChanged.hvacSystems.length !== fnInputLengths.hvacSystems ||
         (rawChanged.pillars?.length ?? 0) !== fnInputLengths.pillars ||
         rawChanged.rooms.length !== fnInputLengths.rooms;
+      // Lo snap alle strutture prima della sync: il follow del plenum deve
+      // vedere lo spostamento della bocchetta rispetto alla baseline, non
+      // trovarla già spostata con distacco zero.
       const changed = syncAttachedPlenums(
-        syncCeilingTerminals(rawChanged),
+        syncCeilingTerminals(attachTerminalsToStructures(rawChanged)),
         baseline,
       );
       // OR dei due segnali RT-7: se il primo non ha visto sostituzioni, un
@@ -312,7 +328,7 @@ export const useProjectStore = create<State>((set, get) => ({
           ([before, after]) => JSON.stringify(before) !== JSON.stringify(after),
         );
       // Incroci fra flessibili: prova a spostare gli stacchi prima di salvare.
-      let optimized = attachTerminalsToStructures(changed);
+      let optimized = changed;
       if (touchesDuctedGeometry || syncTouchedDuctedGeometry)
         try {
           optimized = optimizePlenumPortOrders(optimized);

@@ -438,6 +438,58 @@ function attachmentOwner(
     : undefined;
 }
 
+/**
+ * Riallineamento assiale. Invariante: la faccia del plenum agganciato a una
+ * bocchetta sta a filo del dorso della bocchetta stessa; un offset assiale
+ * oltre la posa di catalogo è uno stato sganciato da correggere, non un
+ * distacco scelto. Decisione fissata: anche un offset legacy intenzionale
+ * oltre catalogo viene riallineato in silenzio (la perdita è dichiarata qui
+ * e nel test dedicato). Solo chi è più lontano del catalogo si muove, e mai
+ * oltre la posa di catalogo: distacchi più vicini, offset laterale, quota,
+ * rotazione e misure salvate restano.
+ */
+function realignAxiallyDetachedPlenums(project: Project): Project {
+  const realigned = new Set<string>();
+  const plenums = project.plenums.map((plenum) => {
+    if (!plenum.attachmentId || plenum.directTerminalId || plenum.locked)
+      return plenum;
+    const terminal = project.airTerminals.find(
+      (t) => t.id === plenum.attachmentId,
+    );
+    if (!terminal || terminal.mounting !== "wall") return plenum;
+    if (usesTrapezoidalPlenumBody(plenum, terminal)) return plenum;
+    const catalogue = attachedPlenumPose(project, plenum);
+    if (!catalogue) return plenum;
+    const dx = catalogue.position.x - terminal.position.x;
+    const dy = catalogue.position.y - terminal.position.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-6) return plenum;
+    const axis = { x: dx / length, y: dy / length };
+    const axialCatalogue = dx * axis.x + dy * axis.y;
+    const axialCurrent =
+      (plenum.position.x - terminal.position.x) * axis.x +
+      (plenum.position.y - terminal.position.y) * axis.y;
+    if (axialCurrent <= axialCatalogue + 0.01) return plenum;
+    const shift = axialCurrent - axialCatalogue;
+    realigned.add(plenum.id);
+    return {
+      ...plenum,
+      position: {
+        x: plenum.position.x - axis.x * shift,
+        y: plenum.position.y - axis.y * shift,
+      },
+    };
+  });
+  if (!realigned.size) return project;
+  // Stacchi spostati: i flessibili congelati calcolati valgono per la posa
+  // vecchia e tornano da calcolare, come già fa la fit nel cavedio.
+  return {
+    ...project,
+    plenums,
+    ducts: reopenRoutesOfMovedPlenums(project, realigned),
+  };
+}
+
 /** Posa del plenum che segue il titolare conservando il distacco salvato. */
 export function followAttachmentPose(
   plenum: Pick<Plenum, "position" | "rotation">,
@@ -1114,18 +1166,21 @@ export function syncAttachedPlenums(
       terminal.elevationM = elevationM;
     }
   }
-  // Plenum allungato nel cavedio: i percorsi congelati valevano per la posa
-  // vecchia (stacchi più avanti), quindi tornano da calcolare.
-  return fitPlenumsToCasings({
-    ...project,
-    plenums,
-    ducts,
-    airTerminals: terminals.map((t) =>
-      t.plenumId && !plenums.some((p) => p.id === t.plenumId)
-        ? { ...t, plenumId: null }
-        : t,
-    ),
-  });
+  // Prima il riallineamento assiale (fronte a filo della bocchetta), poi la
+  // fit nel cavedio: allunga il corpo preservando quel fronte, invece di
+  // preservare il fronte distaccato e vederselo tirare avanti dopo.
+  return fitPlenumsToCasings(
+    realignAxiallyDetachedPlenums({
+      ...project,
+      plenums,
+      ducts,
+      airTerminals: terminals.map((t) =>
+        t.plenumId && !plenums.some((p) => p.id === t.plenumId)
+          ? { ...t, plenumId: null }
+          : t,
+      ),
+    }),
+  );
 }
 
 export type PlenumConnectionSide =
@@ -1581,6 +1636,31 @@ export function plenumFitsCasing(project: Project, plenum: Plenum): Plenum {
 }
 
 /**
+ * Riapre i flessibili congelati calcolati dei plenum spostati: i waypoint a
+ * mano calcolati valevano per gli stacchi della posa vecchia. Stessa
+ * semantica per fit nel cavedio e riallineamento assiale.
+ */
+function reopenRoutesOfMovedPlenums(
+  project: Project,
+  movedPlenumIds: ReadonlySet<string>,
+): Project["ducts"] {
+  if (!movedPlenumIds.size) return project.ducts;
+  return (project.ducts ?? []).map((duct) =>
+    movedPlenumIds.has(duct.plenumId) &&
+    duct.kind === "flexible" &&
+    duct.routing === "manual" &&
+    duct.decisionOrigin === "calculated"
+      ? {
+          ...duct,
+          routing: "orthogonal" as const,
+          decisionOrigin: "suggested" as const,
+          waypoints: [],
+        }
+      : duct,
+  );
+}
+
+/**
  * Applica il cavedio a tutti i plenum e riapre i percorsi congelati che
  * valevano per la posa vecchia (stacchi più avanti). Esportata per la riapertura
  * dei file di schema corrente, che non ricomputa il progetto intero.
@@ -1598,21 +1678,7 @@ export function fitPlenumsToCasings(project: Project): Project {
   return {
     ...project,
     plenums: fitted,
-    ducts: refitted.size
-      ? (project.ducts ?? []).map((duct) =>
-          refitted.has(duct.plenumId) &&
-          duct.kind === "flexible" &&
-          duct.routing === "manual" &&
-          duct.decisionOrigin === "calculated"
-            ? {
-                ...duct,
-                routing: "orthogonal" as const,
-                decisionOrigin: "suggested" as const,
-                waypoints: [],
-              }
-            : duct,
-        )
-      : project.ducts,
+    ducts: reopenRoutesOfMovedPlenums(project, refitted),
   };
 }
 

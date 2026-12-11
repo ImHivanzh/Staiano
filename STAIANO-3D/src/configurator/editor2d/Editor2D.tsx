@@ -83,6 +83,7 @@ import { splitIndoorAtVersion } from "@/domain/catalogs/splits";
 
 type View = { x: number; y: number; w: number; h: number };
 type Drag = {
+  baseProject?: Project | null;
   type: "pan" | "wall" | "device" | "group" | "duct-waypoint";
   pointerId: number;
   anchor: Point;
@@ -1629,12 +1630,35 @@ export function Editor2D({
           ),
         );
     }
-    if (
-      d?.type === "group" &&
-      d.selection &&
-      distance(d.delta, { x: 0, y: 0 }) > 0.001
-    )
-      commit((project) => translateSelection(project, d.selection!, d.delta));
+    if (d?.type === "group" && d.selection && distance(d.delta, { x: 0, y: 0 }) > 0.001) {
+      // Base stantia solo se la GEOMETRIA è cambiata durante il gesto
+      // (commit interleave): sostituzioni solo-ducts (route calcolate in
+      // arrivo) non abortano il drag. Abort = nessun commit, reset sotto.
+      const captured = d.baseProject;
+      const currentProject = useProjectStore.getState().project;
+      const geometryChanged =
+        !!captured &&
+        !!currentProject &&
+        (currentProject.plenums !== captured.plenums ||
+          currentProject.airTerminals !== captured.airTerminals ||
+          currentProject.pillars !== captured.pillars ||
+          currentProject.rooms !== captured.rooms ||
+          currentProject.walls !== captured.walls ||
+          currentProject.hvacSystems !== captured.hvacSystems ||
+          currentProject.fanCoils !== captured.fanCoils ||
+          currentProject.radiators !== captured.radiators ||
+          currentProject.ductedDrafts !== captured.ductedDrafts ||
+          currentProject.heatPumpDrafts !== captured.heatPumpDrafts ||
+          currentProject.equipmentDrafts !== captured.equipmentDrafts ||
+          currentProject.hydronicSystems !== captured.hydronicSystems);
+      // Le posizioni di partenza sono quelle visualizzate a pointerdown
+      // (`baseProject` catturato nel drag), non la baseline già
+      // normalizzata: come il drag singolo, target assoluti dal mostrato.
+      if (!geometryChanged)
+        commit((current) =>
+          translateSelection(current, d.selection!, d.delta, captured ?? project ?? undefined),
+        );
+    }
     if (d?.type === "device" && d.deviceId && project) {
       const item = [
         ...(project.ductedDrafts ?? []),
@@ -1796,6 +1820,7 @@ export function Editor2D({
       svg.current?.setPointerCapture(e.pointerId);
       drag.current = {
         type: "group",
+        baseProject: project ?? null,
         selection: selected,
         deviceId: id,
         pointerId: e.pointerId,
@@ -1829,6 +1854,7 @@ export function Editor2D({
     svg.current?.setPointerCapture(e.pointerId);
     drag.current = {
       type: group ? "group" : "device",
+      baseProject: project ?? null,
       selection: group ? prior : undefined,
       deviceId: id,
       pointerId: e.pointerId,
@@ -2402,6 +2428,7 @@ export function Editor2D({
                   svg.current?.setPointerCapture(e.pointerId);
                   drag.current = {
                     type: "group",
+                    baseProject: project ?? null,
                     pointerId: e.pointerId,
                     anchor: world(e.clientX, e.clientY),
                     view,
@@ -2558,6 +2585,7 @@ export function Editor2D({
                   svg.current?.setPointerCapture(e.pointerId);
                   drag.current = {
                     type: "group",
+                    baseProject: project ?? null,
                     selection: selected,
                     wallId: w.id,
                     pointerId: e.pointerId,
@@ -2582,6 +2610,7 @@ export function Editor2D({
                   svg.current?.setPointerCapture(e.pointerId);
                   drag.current = {
                     type: group ? "group" : "wall",
+                    baseProject: project ?? null,
                     selection: group ? prior : undefined,
                     wallId: w.id,
                     pointerId: e.pointerId,

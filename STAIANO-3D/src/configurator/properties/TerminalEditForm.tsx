@@ -259,7 +259,9 @@ export function TerminalEditForm({
       <button
         className="bottone piccolo tenue"
         onClick={() =>
-          commit((p) => duplicateSelection(p, [{ kind: "device", id }]))
+          commit((p) =>
+            duplicateSelection(p, [{ kind: "device", id }], undefined, project),
+          )
         }
       >
         Duplica bocchetta

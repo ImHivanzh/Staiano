@@ -23,6 +23,11 @@ import { projectSchema } from "@/schemas/project";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
+import {
+  attachTerminalsToStructures,
+  movePlacedDevice,
+} from "@/domain/geometry/move-device";
+import { addPillar } from "@/domain/geometry/pillars";
 
 function fixture() {
   let p = guidedProjectFixture();
@@ -267,4 +272,350 @@ it("plenum a parete manuale custom preserva le quote al cambio bocchetta", () =>
     p.plenums.find((pl) => pl.id === plenumId)!.heightMm,
   );
   expect(after.depthMm).toBe(500);
+});
+
+function wallManualBaseline() {
+  const { p, plenumId, terminalId } = wallEga6Fixture(false);
+  const baseline = syncAttachedPlenums(structuredClone(p), p);
+  const terminal = baseline.airTerminals.find((t) => t.id === terminalId)!;
+  const plenum = baseline.plenums.find((pl) => pl.id === plenumId)!;
+  return { baseline, plenumId, terminalId, terminal, plenum };
+}
+
+it("attach prima della sync: lo snap alla cassa trascina il plenum a parete manuale", () => {
+  const { baseline, plenumId, terminalId, terminal, plenum } =
+    wallManualBaseline();
+  // Orientamento come R4/PL20 in S.P.: bocchetta ruotata di pi greco, plenum
+  // dietro di lei a 200 mm (più vicino dei 250 mm di catalogo con depth 500).
+  const oriented = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, rotation: Math.PI } : t,
+    ),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            rotation: Math.PI,
+            position: {
+              x: terminal.position.x,
+              y: terminal.position.y + 0.2,
+            },
+          }
+        : pl,
+    ),
+  };
+  const base = syncAttachedPlenums(structuredClone(oriented), oriented);
+  const t0 = base.airTerminals.find((t) => t.id === terminalId)!;
+  const pl0 = base.plenums.find((pl) => pl.id === plenumId)!;
+  expect(Math.hypot(pl0.position.x - t0.position.x, pl0.position.y - t0.position.y)).toBeCloseTo(0.2, 6);
+  const rawChanged = addPillar(base, t0.floorId, {
+    kind: "drywall",
+    // Centro spostato a nord: la faccia sud è la più vicina e il plenum che
+    // segue finisce fuori dall'impronta (niente fit nel cavedio a spostarlo).
+    position: { x: t0.position.x, y: t0.position.y + 0.3 },
+    rotation: 0,
+    widthMm: 1153,
+    depthMm: 950,
+    heightMm: 2500,
+  });
+  // Composizione degli step del commit: attach, poi sync col baseline.
+  const synced = syncAttachedPlenums(
+    syncCeilingTerminals(attachTerminalsToStructures(rawChanged)),
+    base,
+  );
+  const t1 = synced.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = synced.plenums.find((pl) => pl.id === plenumId)!;
+  expect(t1.position.y).toBeLessThan(t0.position.y - 0.15);
+  expect(pl1.position.x - pl0.position.x).toBeCloseTo(t1.position.x - t0.position.x, 6);
+  expect(pl1.position.y - pl0.position.y).toBeCloseTo(t1.position.y - t0.position.y, 6);
+  expect(Math.hypot(pl1.position.x - t1.position.x, pl1.position.y - t1.position.y)).toBeCloseTo(0.2, 6);
+  expect(pl1.depthMm).toBe(500);
+  // Nessun doppio spostamento al giro successivo.
+  const again = syncAttachedPlenums(synced, synced);
+  expect(again.plenums.find((pl) => pl.id === plenumId)!.position).toEqual(pl1.position);
+});
+
+it("heal assiale: il plenum a parete già sganciato torna alla distanza di catalogo", () => {
+  const { baseline, plenumId, terminalId, terminal } = wallManualBaseline();
+  const detached = {
+    ...structuredClone(baseline),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            // 450 mm assiali (catalogo: 250 con depth 500) + 100 mm laterali.
+            position: { x: terminal.position.x + 0.1, y: terminal.position.y - 0.45 },
+          }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(detached, detached);
+  const after = synced.plenums.find((pl) => pl.id === plenumId)!;
+  const t = synced.airTerminals.find((item) => item.id === terminalId)!;
+  expect(t.position.y - after.position.y).toBeCloseTo(0.25, 6);
+  expect(after.position.x - t.position.x).toBeCloseTo(0.1, 6);
+  expect(after.depthMm).toBe(500);
+  expect(after.widthMm).toBe(1000);
+  expect(after.heightMm).toBe(300);
+});
+
+it("heal assiale: chi è più vicino del catalogo non si muove", () => {
+  const { baseline, plenumId, plenum } = wallManualBaseline();
+  const synced = syncAttachedPlenums(structuredClone(baseline), baseline);
+  const after = synced.plenums.find((pl) => pl.id === plenumId)!;
+  expect(after.position).toEqual(plenum.position);
+  expect(after.depthMm).toBe(500);
+});
+
+it("commit: il resize della cassa aggancia la bocchetta e il plenum la segue", () => {
+  const { baseline, plenumId, terminalId, terminal } = wallManualBaseline();
+  const oriented = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, rotation: Math.PI } : t,
+    ),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            rotation: Math.PI,
+            position: { x: terminal.position.x, y: terminal.position.y + 0.2 },
+          }
+        : pl,
+    ),
+  };
+  const withCasing = addPillar(
+    syncAttachedPlenums(structuredClone(oriented), oriented),
+    terminal.floorId,
+    {
+      kind: "drywall",
+      position: { x: terminal.position.x, y: terminal.position.y + 0.3 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+    },
+  );
+  const casingId = withCasing.pillars!.at(-1)!.id;
+  useProjectStore.setState({ readOnly: false, busy: null, past: [], future: [] });
+  useProjectStore.getState().loadStored(withCasing);
+  // Il commit confronta col baseline normalizzato (fit nel cavedio incluso):
+  // gli spostamenti si misurano da lì, non dal dato caricato così com'è.
+  const normalized = syncAttachedPlenums(
+    syncCeilingTerminals(structuredClone(withCasing)),
+    withCasing,
+  );
+  const t0 = normalized.airTerminals.find((t) => t.id === terminalId)!;
+  const pl0 = normalized.plenums.find((pl) => pl.id === plenumId)!;
+  const dist0 = Math.hypot(
+    pl0.position.x - t0.position.x,
+    pl0.position.y - t0.position.y,
+  );
+  useProjectStore.getState().commit((p) => ({
+    ...p,
+    pillars: (p.pillars ?? []).map((c) =>
+      c.id === casingId ? { ...c, depthMm: 950 } : c,
+    ),
+  }));
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  const t1 = state.project!.airTerminals.find((t) => t.id === terminalId)!;
+  const pl1 = state.project!.plenums.find((pl) => pl.id === plenumId)!;
+  expect(t1.position.y).toBeLessThan(t0.position.y - 0.15);
+  expect(pl1.position.x - pl0.position.x).toBeCloseTo(t1.position.x - t0.position.x, 6);
+  expect(pl1.position.y - pl0.position.y).toBeCloseTo(t1.position.y - t0.position.y, 6);
+  expect(Math.hypot(pl1.position.x - t1.position.x, pl1.position.y - t1.position.y)).toBeCloseTo(dist0, 6);
+  expect(pl1.depthMm).toBe(pl0.depthMm);
+  // Un secondo commit a parità di misura non sposta ancora il plenum.
+  useProjectStore.getState().commit((p) => ({
+    ...p,
+    pillars: (p.pillars ?? []).map((c) =>
+      c.id === casingId ? { ...c, depthMm: 950 } : c,
+    ),
+  }));
+  const pl2 = useProjectStore.getState().project!.plenums.find((pl) => pl.id === plenumId)!;
+  expect(pl2.position).toEqual(pl1.position);
+});
+
+it("F4 invariante: offset oltre catalogo riallineato, anche con rotazione pi greco", () => {
+  const { baseline, plenumId, terminalId, terminal } = wallManualBaseline();
+  // +100 mm oltre catalogo (assiale 350 vs 250): riparte a catalogo.
+  const beyond = {
+    ...structuredClone(baseline),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? { ...pl, position: { x: terminal.position.x, y: terminal.position.y - 0.35 } }
+        : pl,
+    ),
+  };
+  const healed = syncAttachedPlenums(beyond, beyond);
+  expect(
+    terminal.position.y -
+      healed.plenums.find((pl) => pl.id === plenumId)!.position.y,
+  ).toBeCloseTo(0.25, 6);
+  // Rotazione pi greco: il catalogo sta a nord della bocchetta.
+  const oriented = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, rotation: Math.PI } : t,
+    ),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            rotation: Math.PI,
+            position: { x: terminal.position.x, y: terminal.position.y + 0.45 },
+          }
+        : pl,
+    ),
+  };
+  const healedTurned = syncAttachedPlenums(oriented, oriented);
+  expect(
+    healedTurned.plenums.find((pl) => pl.id === plenumId)!.position.y -
+      terminal.position.y,
+  ).toBeCloseTo(0.25, 6);
+});
+
+it("F5: il riallineamento riapre i flessibili congelati calcolati, non quelli manuali", () => {
+  const { baseline, plenumId, terminal } = wallManualBaseline();
+  const frozen = (decisionOrigin: "calculated" | "manual") => ({
+    ...structuredClone(baseline),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? { ...pl, position: { x: terminal.position.x, y: terminal.position.y - 0.45 } }
+        : pl,
+    ),
+    ducts: (baseline.ducts ?? []).map((d) =>
+      d.plenumId === plenumId
+        ? {
+            ...d,
+            routing: "manual" as const,
+            decisionOrigin,
+            waypoints: [{ x: 1, y: 2, elevationM: 2.5 }],
+          }
+        : d,
+    ),
+  });
+  const calcState = frozen("calculated");
+  const calcDuct = syncAttachedPlenums(calcState, calcState).ducts!.find(
+    (d) => d.plenumId === plenumId,
+  )!;
+  expect(calcDuct.routing).toBe("orthogonal");
+  expect(calcDuct.decisionOrigin).toBe("suggested");
+  expect(calcDuct.waypoints).toEqual([]);
+  const manualState = frozen("manual");
+  const manualDuct = syncAttachedPlenums(manualState, manualState).ducts!.find(
+    (d) => d.plenumId === plenumId,
+  )!;
+  expect(manualDuct.routing).toBe("manual");
+  expect(manualDuct.waypoints).toEqual([{ x: 1, y: 2, elevationM: 2.5 }]);
+});
+
+it("F3: distaccato in cassa, heal prima e fit dopo: fronte a filo e clearance", () => {
+  const { baseline, plenumId, terminalId } = wallManualBaseline();
+  const base = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, position: { x: 4, y: 3 } } : t,
+    ),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? { ...pl, position: { x: 4, y: 3 - 0.45 } }
+        : pl,
+    ),
+  };
+  // Cassa centrata sulla posa guarita (4, 2.75): fronte vicino al pannello
+  // interno, la fit deve allungare il corpo tenendo il fronte a filo (y=3).
+  const withCasing = addPillar(base, base.airTerminals[0].floorId, {
+    kind: "drywall",
+    position: { x: 4, y: 2.75 - 0.425 },
+    rotation: 0,
+    widthMm: 1153,
+    depthMm: 950,
+    heightMm: 2500,
+  });
+  const synced = syncAttachedPlenums(withCasing, withCasing);
+  const pl = synced.plenums.find((item) => item.id === plenumId)!;
+  expect(pl.position.y + pl.depthMm / 2000).toBeCloseTo(3, 6);
+  expect(pl.depthMm).toBeGreaterThan(500);
+  expect(pl.position.x).toBeCloseTo(4, 6);
+});
+
+it("F2: plenum bloccato, il resize della cassa non aggancia la bocchetta e il commit riesce", () => {
+  const { baseline, plenumId, terminalId, terminal } = wallManualBaseline();
+  const oriented = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, rotation: Math.PI } : t,
+    ),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            rotation: Math.PI,
+            position: { x: terminal.position.x, y: terminal.position.y + 0.2 },
+          }
+        : pl,
+    ),
+  };
+  const cased = addPillar(
+    syncAttachedPlenums(structuredClone(oriented), oriented),
+    terminal.floorId,
+    {
+      kind: "drywall",
+      position: { x: terminal.position.x, y: terminal.position.y + 0.3 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+    },
+  );
+  const withLockedPlenum = {
+    ...cased,
+    plenums: cased.plenums.map((pl) =>
+      pl.id === plenumId ? { ...pl, locked: true } : pl,
+    ),
+  };
+  const casingId = withLockedPlenum.pillars!.at(-1)!.id;
+  const tBefore = withLockedPlenum.airTerminals.find((t) => t.id === terminalId)!;
+  const plBefore = withLockedPlenum.plenums.find((pl) => pl.id === plenumId)!;
+  useProjectStore.setState({ readOnly: false, busy: null, past: [], future: [] });
+  useProjectStore.getState().loadStored(withLockedPlenum);
+  useProjectStore.getState().commit((p) => ({
+    ...p,
+    pillars: (p.pillars ?? []).map((c) =>
+      c.id === casingId ? { ...c, depthMm: 950 } : c,
+    ),
+  }));
+  const state = useProjectStore.getState();
+  expect(state.error).toBeNull();
+  expect(
+    state.project!.airTerminals.find((t) => t.id === terminalId)!.position,
+  ).toEqual(tBefore.position);
+  expect(
+    state.project!.plenums.find((pl) => pl.id === plenumId)!.position,
+  ).toEqual(plBefore.position);
+});
+
+it("residuo F2: drag della bocchetta con plenum bloccato agganciato viene rifiutato", () => {
+  const { baseline, plenumId, terminalId, terminal } = wallManualBaseline();
+  const withLockedPlenum = {
+    ...structuredClone(baseline),
+    plenums: baseline.plenums.map((pl) =>
+      pl.id === plenumId ? { ...pl, locked: true } : pl,
+    ),
+  };
+  useProjectStore.setState({ readOnly: false, busy: null, past: [], future: [] });
+  useProjectStore.getState().loadStored(withLockedPlenum);
+  const loaded = useProjectStore.getState().project;
+  useProjectStore.getState().commit((current) =>
+    movePlacedDevice(current, terminalId, {
+      x: terminal.position.x + 0.3,
+      y: terminal.position.y,
+    }),
+  );
+  const state = useProjectStore.getState();
+  expect(state.error).toContain("bloccato");
+  expect(state.project).toBe(loaded);
 });

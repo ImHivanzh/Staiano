@@ -58,15 +58,40 @@ export function expandPillarSelection(
   return [...prior, ...group.filter((item) => !selected.has(item.id))];
 }
 
-/** Move shared junctions once; wall-attached devices follow wall frames. */
+/**
+ * Move shared junctions once; wall-attached devices follow wall frames.
+ * `baseProject` è il project visualizzato prima del commit (default:
+ * `project` stesso): le posizioni di partenza del gesto si leggono da lì,
+ * così una baseline già normalizzata (snap/heal nel commit) non sposta il
+ * punto di partenza percepito dall'operatore.
+ */
 export function translateSelection(
   project: Project,
   selection: Selection[],
   delta: Point,
+  baseProject?: Project,
 ): Project {
   validDelta(delta);
+  const base = baseProject ?? project;
+  const basePositions = new Map(
+    [
+      ...base.radiators,
+      ...(base.fanCoils ?? []),
+      ...base.airTerminals,
+      ...(base.plenums ?? []),
+      ...(base.pillars ?? []),
+      ...(base.hydronicSystems ?? []).map((s) => s.outdoorUnit),
+      ...base.hvacSystems.flatMap((system) => system.indoorUnits),
+      ...(base.hvacSystems.flatMap((s) => (s.outdoorUnit ? [s.outdoorUnit] : []))),
+      ...(base.ductedDrafts ?? []),
+      ...(base.heatPumpDrafts ?? []),
+      ...(base.equipmentDrafts ?? []),
+    ].map((device) => [device.id, device.position] as const),
+  );
+  const fromBase = (device: { id: string; position: Point }): Point =>
+    basePositions.get(device.id) ?? device.position;
   const { roomIds, wallIds, deviceIds } = selectedGeometry(project, selection);
-  const selectedWalls = project.walls.filter((wall) => wallIds.has(wall.id));
+  const selectedWalls = base.walls.filter((wall) => wallIds.has(wall.id));
   const vertices = selectedWalls.flatMap((wall) => [
     { floorId: wall.floorId, point: wall.start },
     { floorId: wall.floorId, point: wall.end },
@@ -77,18 +102,34 @@ export function translateSelection(
     )
       ? add(point, delta)
       : point;
-  let next = followWallTransforms(
-    project,
-    project.walls.map((wall) => ({
+  // Pose da parete calcolate dal project visualizzato (walls+posizioni/
+  // rotazioni base), poi applicate al project del commit: con base diversa
+  // la baseline non deve dettare il punto di partenza.
+  const followed = followWallTransforms(
+    base,
+    base.walls.map((wall) => ({
       ...wall,
       start: transform(wall.start, wall.floorId),
       end: transform(wall.end, wall.floorId),
     })),
   );
+  let next: Project = {
+    ...project,
+    walls: followed.walls,
+    radiators: followed.radiators,
+    fanCoils: followed.fanCoils,
+    airTerminals: followed.airTerminals,
+    hvacSystems: project.hvacSystems.map((system) => ({
+      ...system,
+      indoorUnits:
+        followed.hvacSystems.find((other) => other.id === system.id)
+          ?.indoorUnits ?? system.indoorUnits,
+    })),
+  };
   const movedWallIds = new Set(
     next.walls
       .filter((wall) => {
-        const before = project.walls.find((other) => other.id === wall.id)!;
+        const before = base.walls.find((other) => other.id === wall.id)!;
         return (
           !samePoint(before.start, wall.start) ||
           !samePoint(before.end, wall.end)
@@ -113,65 +154,255 @@ export function translateSelection(
     }
     if (roomIds.has(device.roomId)) {
       movedDevices.add(device.id);
-      return { ...device, position: add(device.position, delta) };
+      return { ...device, position: add(fromBase(device), delta) };
     }
     return device;
   };
   next = {
     ...next,
-    rooms: next.rooms.map((room) =>
-      roomIds.has(room.id)
-        ? {
-            ...room,
-            polygon: room.polygon.map((point) => add(point, delta)),
-            centroid: add(room.centroid, delta),
-          }
-        : room,
-    ),
+    rooms: next.rooms.map((room) => {
+      if (!roomIds.has(room.id)) return room;
+      const beforeRoom = base.rooms.find((other) => other.id === room.id) ?? room;
+      return {
+        ...room,
+        polygon: beforeRoom.polygon.map((point) => add(point, delta)),
+        centroid: add(beforeRoom.centroid, delta),
+      };
+    }),
     radiators: next.radiators.map(moveRoomDevice),
     fanCoils: next.fanCoils?.map(moveRoomDevice),
     airTerminals: next.airTerminals.map(moveRoomDevice),
     ductedDrafts: next.ductedDrafts?.map((draft) =>
       roomIds.has(draft.roomId) || deviceIds.has(draft.id)
-        ? { ...draft, position: add(draft.position, delta) }
+        ? { ...draft, position: add(fromBase(draft), delta) }
         : draft,
     ),
     heatPumpDrafts: next.heatPumpDrafts?.map((draft) =>
       deviceIds.has(draft.id)
-        ? { ...draft, position: add(draft.position, delta) }
+        ? { ...draft, position: add(fromBase(draft), delta) }
         : draft,
     ),
     equipmentDrafts: next.equipmentDrafts?.map((draft) =>
       roomIds.has(draft.roomId) || deviceIds.has(draft.id)
-        ? { ...draft, position: add(draft.position, delta) }
+        ? { ...draft, position: add(fromBase(draft), delta) }
         : draft,
     ),
-    plenums: next.plenums.map((pl) =>
-      pl.roomId && roomIds.has(pl.roomId)
-        ? { ...pl, position: add(pl.position, delta) }
-        : pl,
-    ),
+    plenums: next.plenums.map((pl) => {
+      if (!(pl.roomId && roomIds.has(pl.roomId))) return pl;
+      movedDevices.add(pl.id);
+      return { ...pl, position: add(fromBase(pl), delta) };
+    }),
     hvacSystems: next.hvacSystems.map((system) => ({
       ...system,
       indoorUnits: system.indoorUnits.map(moveRoomDevice),
     })),
   };
   next = recomputeProject(next);
+  // Terminale diretto derivato dal suo plenum (qualunque ramo l'abbia
+  // mosso): offset base ruotato del delta rotazione del plenum.
+  const deriveDirectTerminal = (p: Project, plenumId: string): Project => {
+    const plenumFinal = p.plenums.find((pl) => pl.id === plenumId);
+    const directId = plenumFinal?.directTerminalId;
+    if (!plenumFinal || !directId) return p;
+    const basePlenum = base.plenums.find((pl) => pl.id === plenumId);
+    const baseDirect = base.airTerminals.find((t) => t.id === directId);
+    if (!basePlenum || !baseDirect) return p;
+    if (!p.airTerminals.some((t) => t.id === directId)) return p;
+    const angle = plenumFinal.rotation - basePlenum.rotation;
+    const off = {
+      x: baseDirect.position.x - basePlenum.position.x,
+      y: baseDirect.position.y - basePlenum.position.y,
+    };
+    const rotated = {
+      x: off.x * Math.cos(angle) - off.y * Math.sin(angle),
+      y: off.x * Math.sin(angle) + off.y * Math.cos(angle),
+    };
+    movedDevices.add(directId);
+    return {
+      ...p,
+      airTerminals: p.airTerminals.map((t) =>
+        t.id === directId
+          ? {
+              ...t,
+              position: {
+                x: plenumFinal.position.x + rotated.x,
+                y: plenumFinal.position.y + rotated.y,
+              },
+              rotation: baseDirect.rotation + angle,
+            }
+          : t,
+      ),
+    };
+  };
+  // Plenum già mossi dal ramo-room: derivazione immediata del diretto.
+  for (const pl of next.plenums)
+    if (movedDevices.has(pl.id)) next = deriveDirectTerminal(next, pl.id);
   for (const id of deviceIds) {
     if (movedDevices.has(id)) continue;
     const before = [
-      ...project.radiators,
-      ...(project.fanCoils ?? []),
-      ...project.airTerminals,
-      ...project.plenums,
-      ...(project.pillars ?? []),
-      ...(project.hydronicSystems ?? []).map((s) => s.outdoorUnit),
-      ...project.hvacSystems.flatMap((system) =>
+      ...base.radiators,
+      ...(base.fanCoils ?? []),
+      ...base.airTerminals,
+      ...base.plenums,
+      ...(base.pillars ?? []),
+      ...(base.hydronicSystems ?? []).map((s) => s.outdoorUnit),
+      ...base.hvacSystems.flatMap((system) =>
         system.outdoorUnit ? [system.outdoorUnit] : [],
       ),
-      ...project.hvacSystems.flatMap((system) => system.indoorUnits),
+      ...base.hvacSystems.flatMap((system) => system.indoorUnits),
     ].find((device) => device.id === id);
-    if (before) next = movePlacedDevice(next, id, add(before.position, delta));
+    if (!before) continue;
+    const plenum = next.plenums.find((pl) => pl.id === id);
+    // Terminale diretto di un plenum in selezione: niente move generico
+    // (clamp/validazioni proprie) SOLO se la derivazione avverrà davvero:
+    // plenum presente nella base (altrimenti nessuno dei rami lo deriva).
+    const directPlenum = next.plenums.find((pl) => pl.directTerminalId === id);
+    if (
+      directPlenum &&
+      deviceIds.has(directPlenum.id) &&
+      base.plenums.some((pl) => pl.id === directPlenum.id)
+    )
+      continue;
+    if (plenum?.attachmentId) {
+      // Cascata del plenum agganciato (stesso lookup di movePlacedDevice):
+      // l'offset si calcola tra posa corrente del plenum e posa corrente
+      // del titolare in `next`, entrambe da riallineare alla base
+      // visualizzata — tranne il titolare già mosso in questa operazione,
+      // che non si tocca e non si ri-trascina.
+      const ownerId = plenum.attachmentId;
+      const baseOwnerTerminal = base.airTerminals.find((t) => t.id === ownerId);
+      const baseOwnerUnit = base.hvacSystems
+        .flatMap((s) => s.indoorUnits)
+        .find((u) => u.id === ownerId);
+      const baseOwner = baseOwnerTerminal ?? baseOwnerUnit;
+      const setPlenumPose = (
+        p: Project,
+        position: Point,
+        rotation?: number,
+      ): Project => ({
+        ...p,
+        plenums: p.plenums.map((pl) =>
+          pl.id === id
+            ? { ...pl, position, ...(rotation !== undefined ? { rotation } : {}) }
+            : pl,
+        ),
+      });
+      if (movedDevices.has(ownerId)) {
+        // Titolare già alla posa finale (clamp/rotazione inclusi): il
+        // plenum eredita il suo offset base ruotato, non base+delta secco.
+        const ownerFinal =
+          next.airTerminals.find((t) => t.id === ownerId) ??
+          next.hvacSystems.flatMap((s) => s.indoorUnits).find((u) => u.id === ownerId);
+        if (ownerFinal && baseOwner) {
+          const angle = ownerFinal.rotation - baseOwner.rotation;
+          const off = {
+            x: before.position.x - baseOwner.position.x,
+            y: before.position.y - baseOwner.position.y,
+          };
+          next = setPlenumPose(
+            next,
+            {
+              x:
+                ownerFinal.position.x +
+                (off.x * Math.cos(angle) - off.y * Math.sin(angle)),
+              y:
+                ownerFinal.position.y +
+                (off.x * Math.sin(angle) + off.y * Math.cos(angle)),
+            },
+            before.rotation + angle,
+          );
+        } else next = setPlenumPose(next, add(before.position, delta));
+        next = deriveDirectTerminal(next, id);
+        movedDevices.add(id);
+        continue;
+      }
+      const baseTerminal = base.airTerminals.find((t) => t.id === ownerId);
+      if (baseTerminal)
+        next = {
+          ...next,
+          airTerminals: next.airTerminals.map((t) =>
+            t.id === ownerId
+              ? {
+                  ...t,
+                  position: baseTerminal.position,
+                  rotation: baseTerminal.rotation,
+                  elevationM: baseTerminal.elevationM,
+                  wallId: baseTerminal.wallId,
+                  roomId: baseTerminal.roomId,
+                }
+              : t,
+          ),
+        };
+      else {
+        const baseUnit = base.hvacSystems
+          .flatMap((s) => s.indoorUnits)
+          .find((u) => u.id === ownerId);
+        if (baseUnit)
+          next = {
+            ...next,
+            hvacSystems: next.hvacSystems.map((system) => ({
+              ...system,
+              indoorUnits: system.indoorUnits.map((u) =>
+                u.id === ownerId
+                  ? {
+                      ...u,
+                      position: baseUnit.position,
+                      rotation: baseUnit.rotation,
+                      roomId: baseUnit.roomId,
+                      ...("wallId" in baseUnit ? { wallId: baseUnit.wallId } : {}),
+                    }
+                  : u,
+              ),
+            })),
+          };
+      }
+      next = setPlenumPose(next, before.position, before.rotation);
+      next = movePlacedDevice(next, id, add(before.position, delta));
+      movedDevices.add(ownerId);
+      const ownerFinalAfter =
+        next.airTerminals.find((t) => t.id === ownerId) ??
+        next.hvacSystems.flatMap((s) => s.indoorUnits).find((u) => u.id === ownerId);
+      const rotationDelta =
+        ownerFinalAfter && baseOwner
+          ? ownerFinalAfter.rotation - baseOwner.rotation
+          : 0;
+      // Stessa formula del ramo titolare-già-mosso: il plenum segue il
+      // titolare clampato/ruotato dalla cascata, non resta a base+delta.
+      if (ownerFinalAfter && baseOwner) {
+        const off = {
+          x: before.position.x - baseOwner.position.x,
+          y: before.position.y - baseOwner.position.y,
+        };
+        next = setPlenumPose(
+          next,
+          {
+            x:
+              ownerFinalAfter.position.x +
+              (off.x * Math.cos(rotationDelta) -
+                off.y * Math.sin(rotationDelta)),
+            y:
+              ownerFinalAfter.position.y +
+              (off.x * Math.sin(rotationDelta) +
+                off.y * Math.cos(rotationDelta)),
+          },
+          before.rotation + rotationDelta,
+        );
+      } else
+        next = setPlenumPose(
+          next,
+          add(before.position, delta),
+          before.rotation + rotationDelta,
+        );
+      next = deriveDirectTerminal(next, id);
+      movedDevices.add(id);
+      continue;
+    }
+    next = movePlacedDevice(next, id, add(before.position, delta));
+    movedDevices.add(id);
+    // Plenum senza attachmentId mosso dal generico: il diretto si deriva
+    // comunque dalla sua posa finale (stesso helper della cascata).
+    if (next.plenums.some((pl) => pl.id === id))
+      next = deriveDirectTerminal(next, id);
   }
   return recomputeProject(next);
 }
@@ -290,7 +521,19 @@ export function duplicateSelection(
   project: Project,
   selection: Selection[],
   delta?: Point,
+  // Project visualizzato prima del commit (default: `project` stesso):
+  // la copia nasce dall'entità base per posizione/rotazione/wallId/roomId/
+  // attachment, gli altri campi dal project corrente.
+  baseProject?: Project,
 ): Project {
+  const base = baseProject ?? project;
+  const baseDevice = (id: string) =>
+    [
+      ...base.radiators,
+      ...(base.fanCoils ?? []),
+      ...base.airTerminals,
+      ...base.hvacSystems.flatMap((system) => system.indoorUnits),
+    ].find((device) => device.id === id);
   const { roomIds, wallIds, deviceIds } = selectedGeometry(project, selection);
   if (
     project.plenums.some((pl) => deviceIds.has(pl.id)) ||
@@ -302,10 +545,14 @@ export function duplicateSelection(
     throw new Error(
       "Macchina e plenum appartengono a un sistema dedicato. Duplicare la stanza/sistema per crearne un secondo indipendente.",
     );
-  const rooms = project.rooms.filter((room) => roomIds.has(room.id));
-  if (rooms.some((room) => room.geometryStatus === "unresolved"))
+  const rooms = base.rooms.filter((room) => roomIds.has(room.id));
+  if (
+    project.rooms
+      .filter((room) => roomIds.has(room.id))
+      .some((room) => room.geometryStatus === "unresolved")
+  )
     throw new Error("Chiudere il contorno prima di copiare la stanza.");
-  const selectedWalls = project.walls.filter((wall) => wallIds.has(wall.id));
+  const selectedWalls = base.walls.filter((wall) => wallIds.has(wall.id));
   const targetFloors = new Set([
     ...rooms.map((room) => room.floorId),
     ...selectedWalls.map((wall) => wall.floorId),
@@ -393,18 +640,23 @@ export function duplicateSelection(
       roomId: string;
       wallId: string | null;
       position: Point;
+      rotation: number;
     },
   >(
     device: T,
-  ): T => ({
-    ...device,
-    id: deviceMap.get(device.id)!,
-    roomId: roomMap.get(device.roomId) ?? device.roomId,
-    wallId: device.wallId
-      ? (wallMap.get(device.wallId) ?? device.wallId)
-      : null,
-    position: add(device.position, offset),
-  });
+  ): T => {
+    const src = baseDevice(device.id) as T | undefined;
+    const srcRoomId = src?.roomId ?? device.roomId;
+    const srcWallId = src?.wallId ?? device.wallId;
+    return {
+      ...device,
+      id: deviceMap.get(device.id)!,
+      roomId: roomMap.get(srcRoomId) ?? srcRoomId,
+      wallId: srcWallId ? (wallMap.get(srcWallId) ?? srcWallId) : null,
+      position: add(src?.position ?? device.position, offset),
+      rotation: src?.rotation ?? device.rotation,
+    };
+  };
   const selectedDevice = <T extends { id: string; roomId: string }>(
     device: T,
   ) => deviceMap.has(device.id);
@@ -475,17 +727,21 @@ export function duplicateSelection(
     .filter(
       (pl) => systemMap.has(pl.systemId ?? "") && roomMap.has(pl.roomId ?? ""),
     )
-    .map((pl) => ({
-      ...pl,
-      id: newId(),
-      systemId: systemMap.get(pl.systemId ?? "")!,
-      attachmentId: pl.attachmentId
-        ? deviceMap.get(pl.attachmentId)
-        : pl.attachmentId,
-      roomId: roomMap.get(pl.roomId!)!,
-      position: add(pl.position, offset),
-      locked: false,
-    }));
+    .map((pl) => {
+      const srcPlenum = base.plenums.find((other) => other.id === pl.id);
+      const srcAttachmentId = srcPlenum?.attachmentId ?? pl.attachmentId;
+      return {
+        ...pl,
+        id: newId(),
+        systemId: systemMap.get(pl.systemId ?? "")!,
+        attachmentId: srcAttachmentId
+          ? deviceMap.get(srcAttachmentId)
+          : srcAttachmentId,
+        roomId: roomMap.get(pl.roomId!)!,
+        position: add(srcPlenum?.position ?? pl.position, offset),
+        locked: false,
+      };
+    });
   const plenumMap = new Map(
     project.plenums
       .filter(
@@ -623,7 +879,7 @@ export function duplicateSelection(
     next = movePlacedDevice(
       next,
       deviceMap.get(device.id)!,
-      add(device.position, offset),
+      add(baseDevice(device.id)?.position ?? device.position, offset),
     );
   return recomputeProject(next);
 }

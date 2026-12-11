@@ -24,6 +24,17 @@ it("EDLS a parete in verticale usa la lunghezza come ingombro", () => {
   expect(
     synced.elevationM! + wallTerminalExtentMm(synced) / 2000,
   ).toBeLessThanOrEqual((room.ceilingHeightM ?? room.heightM) + 1e-9);
+  // Centro rimasto basso dopo il cambio orientamento: il bordo inferiore
+  // non scende sotto il pavimento.
+  const lowCentre = syncCeilingTerminals({
+    ...p,
+    airTerminals: p.airTerminals.map((t) =>
+      t.id === terminal.id ? { ...t, elevationM: 0.25 } : t,
+    ),
+  }).airTerminals[0];
+  expect(
+    lowCentre.elevationM! - wallTerminalExtentMm(lowCentre) / 2000,
+  ).toBeGreaterThanOrEqual(0);
   expect(wallTerminalElevationM(room, vertical.widthMm, "low")).toBeCloseTo(
     0.1 + vertical.widthMm / 2000,
   );

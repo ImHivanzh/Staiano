@@ -5,7 +5,7 @@ import {
 } from "../../../tests/guided-fixture";
 import { addRectangle } from "../project";
 import { addPillar } from "./pillars";
-import { snapTerminalPose } from "./terminal-snap";
+import { MissingTerminalRoomError, snapTerminalPose } from "./terminal-snap";
 import { attachTerminalsToStructures, movePlacedDevice } from "./move-device";
 import {
   addTerminalPlenum,
@@ -116,4 +116,118 @@ it("una bocchetta dentro il finto pilastro si aggancia alla faccia della cassa",
   );
   // Già sul filo esterno: il secondo giro non sposta nulla.
   expect(attachTerminalsToStructures(attached)).toBe(attached);
+});
+
+it("F2: una bocchetta bloccata dentro la cassa non viene agganciata", () => {
+  let project = addGuidedTerminal(guidedProjectFixture(), 500, "EDLS", "wall");
+  const room = project.rooms[0];
+  const center = { x: room.centroid.x, y: room.centroid.y };
+  project = addPillar(project, project.floors[0].id, {
+    kind: "drywall",
+    position: center,
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+  });
+  const withLockedTerminal = {
+    ...project,
+    airTerminals: project.airTerminals.map((terminal, index) =>
+      index === project.airTerminals.length - 1
+        ? { ...terminal, position: center, locked: true }
+        : terminal,
+    ),
+  };
+  const attached = attachTerminalsToStructures(withLockedTerminal);
+  expect(attached.airTerminals.at(-1)!.position).toEqual(center);
+});
+
+it("N2: un terminale stantio che lancia nello snap non blocca gli altri", () => {
+  let project = addGuidedTerminal(guidedProjectFixture(), 500, "EDLS", "wall");
+  project = addGuidedTerminal(project, 500, "EDLS", "wall");
+  const room = project.rooms[0];
+  const center = { ...room.centroid };
+  project = addPillar(project, project.floors[0].id, {
+    kind: "drywall",
+    position: center,
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+  });
+  project = addPillar(project, project.floors[0].id, {
+    kind: "drywall",
+    position: { x: 20, y: 20 },
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+  });
+  const [first, second] = project.airTerminals.slice(-2);
+  const prepared = {
+    ...project,
+    airTerminals: project.airTerminals.map((t) =>
+      t.id === first.id
+        ? { ...t, position: { x: 20, y: 20 }, roomId: "stale-room" }
+        : t.id === second.id
+          ? { ...t, position: center }
+          : t,
+    ),
+  };
+  const attached = attachTerminalsToStructures(prepared);
+  // Quello stantio resta dov'era; l'altro è agganciato alla faccia sud.
+  expect(
+    attached.airTerminals.find((t) => t.id === first.id)!.position,
+  ).toEqual({ x: 20, y: 20 });
+  expect(
+    attached.airTerminals.find((t) => t.id === second.id)!.position.y,
+  ).toBeLessThan(center.y - 0.2);
+  // Lo snap diretto solleva l'errore di dominio dedicato.
+  expect(() =>
+    snapTerminalPose(prepared, first.id, { x: 20, y: 20 }, snap),
+  ).toThrow(MissingTerminalRoomError);
+});
+
+it("P6: lanciante dopo un successo, il primo snap resta e l'input non è mutato", () => {
+  let project = addGuidedTerminal(guidedProjectFixture(), 500, "EDLS", "wall");
+  project = addGuidedTerminal(project, 500, "EDLS", "wall");
+  const room = project.rooms[0];
+  const center = { ...room.centroid };
+  project = addPillar(project, project.floors[0].id, {
+    kind: "drywall",
+    position: center,
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+  });
+  project = addPillar(project, project.floors[0].id, {
+    kind: "drywall",
+    position: { x: 20, y: 20 },
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 2700,
+  });
+  const [first, second] = project.airTerminals.slice(-2);
+  // Ordine invertito: il primo in lista aggancia, il secondo (stantio) lancia.
+  const prepared = {
+    ...project,
+    airTerminals: project.airTerminals.map((t) =>
+      t.id === second.id
+        ? { ...t, position: { x: 20, y: 20 }, roomId: "stale-room" }
+        : t.id === first.id
+          ? { ...t, position: center }
+          : t,
+    ),
+  };
+  const before = JSON.stringify(prepared);
+  const attached = attachTerminalsToStructures(prepared);
+  expect(
+    attached.airTerminals.find((t) => t.id === first.id)!.position.y,
+  ).toBeLessThan(center.y - 0.2);
+  expect(
+    attached.airTerminals.find((t) => t.id === second.id)!.position,
+  ).toEqual({ x: 20, y: 20 });
+  expect(JSON.stringify(prepared)).toBe(before);
 });

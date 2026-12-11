@@ -259,20 +259,22 @@ export function syncCeilingTerminals(project: Project): Project {
       if (!room || t.elevationM === null) return t;
       if (t.mounting === "ceiling")
         return { ...t, elevationM: ceilingHeightAt(project, room, t.position) };
-      return t.mounting === "wall"
-        ? {
-            ...t,
-            elevationM: Math.min(
-              t.elevationM,
-              wallTerminalMaxElevationM(
-                project,
-                room,
-                t.position,
-                wallTerminalExtentMm(t),
-              ),
-            ),
-          }
-        : t;
+      if (t.mounting !== "wall") return t;
+      const extent = wallTerminalExtentMm(t);
+      const capped = Math.min(
+        t.elevationM,
+        wallTerminalMaxElevationM(project, room, t.position, extent),
+      );
+      return {
+        ...t,
+        // Il pavimento vince sul soffitto: con una stanza più bassa della
+        // griglia il centro resta a extent/2 e il top supera il soffitto
+        // (lo segnalano le collisioni), mai sotto il pavimento.
+        // Su un terminale bloccato il sollevamento dal pavimento non si
+        // applica (il lock ferma gli spostamenti, come in attach/fit); il
+        // clamp dal soffitto qui sopra resta quello pre-esistente.
+        elevationM: t.locked ? capped : Math.max(extent / 2000, capped),
+      };
     }),
   };
 }

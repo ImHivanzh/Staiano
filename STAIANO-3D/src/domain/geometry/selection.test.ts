@@ -125,6 +125,28 @@ describe("selection geometry and data preservation", () => {
     }
   });
 
+  it("P3/N1: followWallTransforms parte dalla posa base, non da quella del project", () => {
+    const base = fixture();
+    const radiator = base.radiators[0];
+    // Project con posa diversa simulata (baseline): radiatore spostato di
+    // 0,3 m lungo la normale rispetto alla base visualizzata.
+    const project = structuredClone(base);
+    project.radiators = project.radiators.map((r) =>
+      r.id === radiator.id ? { ...r, position: { x: r.position.x + 0.3, y: r.position.y } } : r,
+    );
+    const next = translateSelection(
+      project,
+      [{ kind: "room", id: base.rooms[0].id }],
+      { x: 2, y: 1 },
+      base,
+    );
+    const after = next.radiators.find((r) => r.id === radiator.id)!;
+    // Parete traslata rigidamente: posa = base + delta, senza lo scostamento
+    // simulato della baseline.
+    expect(after.position.x).toBeCloseTo(radiator.position.x + 2, 6);
+    expect(after.position.y).toBeCloseTo(radiator.position.y + 1, 6);
+  });
+
   it("preserves devices when a contour opens, removes them only on explicit room deletion", () => {
     const p = fixture();
     const opened = removeSelection(p, [{ kind: "wall", id: p.walls[0].id }]);

@@ -10,7 +10,7 @@ import {
 } from "./placement";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
-import { snapTerminalPose } from "./terminal-snap";
+import { MissingTerminalRoomError, snapTerminalPose } from "./terminal-snap";
 import { isCasing, pillarFootprint } from "./pillars";
 import {
   ceilingFrontPose,
@@ -614,7 +614,13 @@ export function attachTerminalsToStructures(project: Project): Project {
     if (
       terminal.mounting !== "wall" ||
       terminal.ceilingBandId ||
-      terminal.locked
+      terminal.locked ||
+      // Plenum agganciato bloccato: lo snap muoverebbe il terminale e il
+      // follow trascinerebbe il corpo bloccato, facendo rifiutare l'intero
+      // commit per una modifica mai fatta sul plenum.
+      project.plenums.some(
+        (plenum) => plenum.attachmentId === terminal.id && plenum.locked,
+      )
     )
       continue;
     const casing = (project.pillars ?? []).find(
@@ -624,13 +630,22 @@ export function attachTerminalsToStructures(project: Project): Project {
         pointInPolygon(terminal.position, pillarFootprint(pillar)),
     );
     if (!casing) continue;
-    next = movePlacedDevice(
-      next,
-      terminal.id,
-      terminal.position,
-      ATTACH_SNAP,
-      casing.id,
-    );
+    try {
+      next = movePlacedDevice(
+        next,
+        terminal.id,
+        terminal.position,
+        ATTACH_SNAP,
+        casing.id,
+      );
+    } catch (error) {
+      // Solo il dato stantio noto (stanza del terminale sparita) salta il
+      // singolo terminale; ogni altro errore rilancia. movePlacedDevice è
+      // immutabile per-item (costruisce il nuovo project solo al return),
+      // quindi nessun mutamento parziale sullo stato accumulato.
+      if (error instanceof MissingTerminalRoomError) continue;
+      throw error;
+    }
   }
   return next;
 }

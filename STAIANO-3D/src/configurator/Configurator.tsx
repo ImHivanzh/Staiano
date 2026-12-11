@@ -722,7 +722,10 @@ export function Configurator() {
   }, []);
   function copySelection() {
     const store = useProjectStore.getState();
-    store.commit((project) => duplicateSelection(project, store.selection));
+    const displayed = store.project;
+    store.commit((project) =>
+      duplicateSelection(project, store.selection, undefined, displayed ?? undefined),
+    );
   }
   /** Mostra i controlli prima di scrivere il file; senza segnalazioni esporta subito. */
   async function beforeExport(

@@ -108,6 +108,16 @@ function floorSnapSpans(
   return entry;
 }
 
+/** La stanza del terminale non esiste (dato stantio): errore di dominio riconoscibile. */
+export class MissingTerminalRoomError extends Error {
+  readonly terminalId: string;
+  constructor(terminalId: string) {
+    super("Stanza della bocchetta non trovata.");
+    this.name = "MissingTerminalRoomError";
+    this.terminalId = terminalId;
+  }
+}
+
 export function snapTerminalPose(
   project: Project,
   id: string,
@@ -122,7 +132,8 @@ export function snapTerminalPose(
   const room =
     project.rooms.find(
       (r) => r.floorId === item.floorId && pointInPolygon(target, r.polygon),
-    ) ?? project.rooms.find((r) => r.id === item.roomId)!;
+    ) ?? project.rooms.find((r) => r.id === item.roomId);
+  if (!room) throw new MissingTerminalRoomError(id);
   const free = {
     roomId: room.id,
     position: target,
