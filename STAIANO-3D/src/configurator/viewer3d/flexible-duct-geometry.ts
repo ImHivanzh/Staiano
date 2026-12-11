@@ -59,9 +59,9 @@ export function flexibleDuctGeometry(
   // 25 mm di passo e 16 lati bastano a un Ø160: 6 mm/24 lati erano 9 volte
   // più pesanti e facevano laggare orbita e trascinamento dei flessibili.
   const segments = simplified
-    ? Math.min(512, Math.max(8, Math.ceil(length / .08)))
+    ? Math.min(512, Math.max(8, Math.ceil(length / .04)))
     : Math.min(2048, Math.max(16, Math.ceil(length / .025)));
-  const radial = simplified ? 8 : 16;
+  const radial = simplified ? 12 : 16;
   const foil = new THREE.TubeGeometry(foilCurve, segments, outerRadius, radial, false);
   const positions = foil.getAttribute("position"), normals = foil.getAttribute("normal");
   if (!simplified)

@@ -235,6 +235,36 @@ export function DuctMeshes({
     path.duct ? [{ duct: path.duct, points: path.points }] : [],
   );
   const systems = project.hvacSystems.filter((s) => s.type === "ducted");
+  // Nomi gruppo per l'export SketchUp: un gruppo per tubo, contatore per uso
+  // condiviso tra connessioni (flessibili in attesa) e canali salvati.
+  const groupNames = useMemo(() => {
+    const names = new Map<string, string>();
+    const counters = new Map<string, number>();
+    const next = (key: string) => {
+      const n = (counters.get(key) ?? 0) + 1;
+      counters.set(key, n);
+      return n;
+    };
+    const useToken = (item: Parameters<typeof ductUse>[1]) =>
+      ductUse(project, item) === "return" ? "ripresa" : "mandata";
+    for (const c of connections) {
+      const use = useToken({ terminalId: c.terminalId });
+      names.set(
+        `conn:${c.id}`,
+        `Flessibile_${use}_${c.diameterMm}_${next(`Flessibile_${use}`)}`,
+      );
+    }
+    for (const { duct } of ducts) {
+      const use = useToken(duct);
+      names.set(
+        `duct:${duct.id}`,
+        duct.kind === "flexible"
+          ? `Flessibile_${use}_${duct.diameterMm ?? 160}_${next(`Flessibile_${use}`)}`
+          : `Canal_${use}_${next(`Canal_${use}`)}`,
+      );
+    }
+    return names;
+  }, [connections, ducts, project]);
   useEffect(() => {
     gl.domElement.setAttribute(
       "data-air-connections",
@@ -257,6 +287,8 @@ export function DuctMeshes({
         ({ id, terminalId, portIndex, diameterMm, points, fallbackPoint }) => (
           <group
             key={id}
+            name={groupNames.get(`conn:${id}`)}
+            userData={{ sketchupGroup: true }}
             onClick={(event) => {
               if (!editable) return;
               event.stopPropagation();
@@ -332,6 +364,8 @@ export function DuctMeshes({
         return (
           <group
             key={duct.id}
+            name={groupNames.get(`duct:${duct.id}`)}
+            userData={{ sketchupGroup: true }}
             onClick={(e) => {
               if (!editable) return;
               e.stopPropagation();

@@ -10,6 +10,8 @@ export const sketchupModelSchema = z
         z.object({
           name: z.string().max(200),
           groupId: z.uuid().optional(),
+          materialName: z.string().max(120).optional(),
+          tag: z.string().max(80).optional(),
           vertices: z
             .array(z.number().finite().min(-1e6).max(1e6))
             .min(9)

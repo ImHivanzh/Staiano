@@ -821,6 +821,50 @@ export function SystemMeshes({
       gl.domElement.removeAttribute("data-plenum-count");
     };
   }, [gl, plenumCount]);
+  // Nomi gruppo SketchUp leggibili e univoci, contatori nell'ordine di render.
+  const serialNames = (() => {
+    const counters = new Map<string, number>();
+    const serial = (prefix: string) => {
+      const n = (counters.get(prefix) ?? 0) + 1;
+      counters.set(prefix, n);
+      return n;
+    };
+    const next = (prefix: string) => `${prefix}_${serial(prefix)}`;
+    const token = (value: string) =>
+      value.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "") || "X";
+    const pillars = new Map<string, string>();
+    const pillarList = (project.pillars ?? []).filter(
+      (c) => c.floorId === activeFloorId && pillarVisible(c),
+    );
+    for (const c of pillarList.filter(isPanelled))
+      pillars.set(
+        c.id,
+        next(isHollowBeam(c) ? "Trave" : "FintoPilastro"),
+      );
+    for (const c of pillarList.filter((c) => !isPanelled(c)))
+      pillars.set(c.id, next(c.kind === "beam" ? "Trave" : "Pilastro"));
+    const units = new Map<string, string>();
+    for (const s of project.hvacSystems.filter(
+      (s) => s.type === "ducted" && !s.fanCoilId,
+    ))
+      for (const u of s.indoorUnits.filter(
+        (u) =>
+          u.floorId === activeFloorId &&
+          (!isolatedRoomId || u.roomId === isolatedRoomId),
+      ))
+        units.set(u.id, `Unita_canalizzata_${token(u.productId)}_${serial("Unita_canalizzata")}`);
+    const plenumsById = new Map<string, string>();
+    for (const pl of plenums.filter(
+      (pl) =>
+        pl.floorId === activeFloorId &&
+        (!isolatedRoomId || pl.roomId === isolatedRoomId),
+    ))
+      plenumsById.set(
+        pl.id,
+        `Plenum_${serial("Plenum")}_${pl.use === "return" ? "ripresa" : "mandata"}`,
+      );
+    return { pillars, units, plenumsById };
+  })();
   return (
     <group userData={{ [XRAY_TAG]: "system" }}>
       {(project.pillars ?? [])
@@ -835,11 +879,10 @@ export function SystemMeshes({
             ? beamCasingPanels(c, low, high)
             : casingPanels(c, project.walls);
           // Elemento cavo a pannelli: l'interno resta libero.
-          const name = hollow ? "Falsa trave" : "Finto pilastro";
           return (
             <group
               key={c.id}
-              name={`${name} ${c.id}`}
+              name={serialNames.pillars.get(c.id)}
               userData={{ sketchupGroup: true }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
@@ -900,7 +943,7 @@ export function SystemMeshes({
           return (
             <mesh
               key={c.id}
-              name={`${c.kind === "beam" ? "Trave" : "Pilastro"} ${c.id}`}
+              name={serialNames.pillars.get(c.id)}
               userData={{ sketchupGroup: true }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
@@ -940,7 +983,7 @@ export function SystemMeshes({
               .map((u) => (
                 <group
                   key={u.id}
-                  name={`Unità canalizzata ${u.productId}`}
+                  name={serialNames.units.get(u.id)}
                   userData={{ sketchupGroup: true }}
                   position={[
                     u.position.x,
@@ -1004,7 +1047,7 @@ export function SystemMeshes({
           return (
             <group
               key={pl.id}
-              name={`Plenum ${pl.id}`}
+              name={serialNames.plenumsById.get(pl.id)}
               userData={{ sketchupGroup: true }}
               position={[
                 position.x,

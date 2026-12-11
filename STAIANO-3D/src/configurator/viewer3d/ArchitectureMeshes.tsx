@@ -30,6 +30,10 @@ import { doorThresholdGeometry } from "./door-threshold-geometry";
 import { XRAY_TAG } from "./xray";
 import { PATH_FLOOR } from "@/services/render3d/path-scene";
 
+/** Token per i nomi gruppo SketchUp: niente spazi né punteggiatura. */
+const nameToken = (value: string) =>
+  value.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "") || "X";
+
 export type ArchitectureMeshesProps = {
   walls: readonly Wall[];
   rooms: readonly Room[];
@@ -115,6 +119,7 @@ function RoomFloor({
   textures,
   floorFinish,
   thicknessM,
+  serial,
 }: {
   room: Room;
   chosen: boolean;
@@ -122,6 +127,8 @@ function RoomFloor({
   textures: ReturnType<typeof useSurfaceMaterials>;
   floorFinish?: "oak" | "stone";
   thicknessM: number;
+  /** Ordinale stanza (1-based nella lista rooms del componente): disambigua omonime. */
+  serial: number;
 }) {
   const tiled = floorFinish === "stone";
   const geometry = useMemo(() => {
@@ -158,7 +165,10 @@ function RoomFloor({
       />
     );
   return (
-    <group>
+    <group
+      name={`Pavimento_${nameToken(room.name)}_${serial}`}
+      userData={{ sketchupGroup: true }}
+    >
       <mesh
         geometry={geometry}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -202,6 +212,7 @@ function DoorThreshold({
   defaultHeightM,
   textures,
   floorFinish,
+  serial,
 }: {
   wall: Wall;
   opening: ArchitecturalOpening;
@@ -209,6 +220,7 @@ function DoorThreshold({
   defaultHeightM: number;
   textures: ReturnType<typeof useSurfaceMaterials>;
   floorFinish?: "oak" | "stone";
+  serial: number;
 }) {
   const tiled = floorFinish === "stone",
     period = tiled ? 1.5 : 1.7;
@@ -229,6 +241,8 @@ function DoorThreshold({
   if (!aperture || !geometry) return null;
   return (
     <group
+      name={`Soglia_porta_${serial}`}
+      userData={{ sketchupGroup: true }}
       position={[wall.start.x, 0, wall.start.y]}
       rotation={[
         0,
@@ -720,7 +734,7 @@ export function ArchitectureMeshes({
   );
   return (
     <group>
-      {rooms.map((room) => (
+      {rooms.map((room, roomIndex) => (
         <RoomFloor
           key={room.id}
           room={room}
@@ -729,9 +743,10 @@ export function ArchitectureMeshes({
           textures={textures}
           floorFinish={floorFinish}
           thicknessM={floorThicknessM}
+          serial={roomIndex + 1}
         />
       ))}
-      {openings.flatMap((opening) => {
+      {openings.flatMap((opening, openingIndex) => {
         if (opening.type !== "door") return [];
         const wall = wallByKey.get(`${opening.floorId}:${opening.wallId}`);
         return wall
@@ -744,14 +759,19 @@ export function ArchitectureMeshes({
                 defaultHeightM={defaultHeightM}
                 textures={textures}
                 floorFinish={floorFinish}
+                serial={openingIndex + 1}
               />,
             ]
           : [];
       })}
       {walls.map((wall, wallIndex) => {
         const hollows = hollowsByWall.get(wall.id) ?? [];
+        // Stanza agganciata al muro (prima in elenco); senza, solo seriale globale.
+        const wallRoom = rooms.find((r) => r.wallIds.includes(wall.id));
         const sketchupGroup = {
-          name: `Muro ${wallIndex + 1}`,
+          name: wallRoom
+            ? `Muro_${nameToken(wallRoom.name)}_${wallIndex + 1}`
+            : `Muro_${wallIndex + 1}`,
           userData: { sketchupGroup: true, [XRAY_TAG]: "wall" },
         };
         const wallLength = distance(wall.start, wall.end);

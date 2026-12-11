@@ -112,6 +112,7 @@ function HeatPumpIdentification({
         <mesh
           position={[width * 0.33, height * 0.3, depth / 2 + 0.0015]}
           renderOrder={1}
+          userData={{ skipExport: true }}
         >
           <planeGeometry args={[logoWidth, logoHeight]} />
           <meshBasicMaterial
@@ -129,6 +130,7 @@ function HeatPumpIdentification({
           position={[side * (width / 2 + 0.0012), height * 0.1, 0]}
           rotation={[0, (side * Math.PI) / 2, 0]}
           renderOrder={1}
+          userData={{ skipExport: true }}
         >
           <planeGeometry args={[plateWidth, plateHeight]} />
           <meshBasicMaterial
@@ -162,7 +164,7 @@ export function HydronicMeshes({
     <group>
       {(project.hydronicSystems ?? [])
         .filter((s) => !floorId || s.outdoorUnit.floorId === floorId)
-        .map((s) => {
+        .map((s, systemIndex) => {
           const u = s.outdoorUnit,
             m = heatPumpProductAtVersion(s.productId, s.catalogVersion),
             w = u.widthMm / 1000,
@@ -193,7 +195,7 @@ export function HydronicMeshes({
           return (
             <group key={s.id}>
               <group
-                name={`Pompa di calore ${m?.model ?? u.id}`}
+                name={`PompaDiCalore_${m?.model ? `${m.model.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}_` : ""}${systemIndex + 1}`}
                 userData={{ sketchupGroup: true }}
                 position={[u.position.x, u.elevationM, u.position.y]}
                 rotation={[0, -u.rotation, 0]}
@@ -232,11 +234,18 @@ export function HydronicMeshes({
                 )}
               </group>
               {showPipes &&
-                s.fanCoilIds.map((id) => {
+                s.fanCoilIds.map((id, runIndex) => {
                   const path = hydronicPipeRoute(project, s, id);
                   if (path.length < 2) return null;
                   return (
-                    <group key={id} userData={{ [NO_PATH_TRACER]: true }}>
+                    <group
+                      key={id}
+                      name={`Tubo_idraulica_${systemIndex + 1}_${runIndex + 1}`}
+                      userData={{
+                        [NO_PATH_TRACER]: true,
+                        sketchupGroup: true,
+                      }}
+                    >
                       {(
                         [
                           [-0.025, "#db7562", false],

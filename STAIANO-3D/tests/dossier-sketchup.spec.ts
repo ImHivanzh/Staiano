@@ -121,36 +121,62 @@ test("operator downloads a native SKP with the imported plan, architecture and d
   });
   await expect(page.locator(".nome-stanza")).toHaveCount(4);
   await openDisclosure(page, "File");
+  // Il body del POST viaggia come Blob in streaming: Playwright non lo
+  // espone via postDataJSON, lo cattura un wrapper fetch in pagina.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __skpPayload?: string;
+      fetch: typeof fetch;
+    };
+    const orig = w.fetch.bind(window);
+    w.fetch = async (...args: Parameters<typeof fetch>) => {
+      try {
+        const [u, init] = args;
+        const url =
+          typeof u === "string" ? u : u instanceof Request ? u.url : "";
+        if (
+          url.includes("/api/export/sketchup") &&
+          init?.method === "POST" &&
+          init.body instanceof Blob
+        )
+          w.__skpPayload = await init.body.text();
+      } catch {
+        /* il test fallirà sotto sull'asserzione payload */
+      }
+      return orig(...args);
+    };
+  });
   const downloaded = page.waitForEvent("download", { timeout: 120000 });
-  const request = page.waitForRequest(
-    (request) =>
-      request.url().endsWith("/api/export/sketchup") &&
-      request.method() === "POST",
-  );
   await page
     .getByRole("button", { name: "Scarica modello SKP", exact: true })
     .click();
   await proceedPastExportChecks(page);
   const download = await downloaded;
-  const payload = (await request).postDataJSON();
+  const payload = JSON.parse(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __skpPayload?: string }).__skpPayload ?? "{}",
+    ),
+  );
   const applianceMeshes = payload.meshes.filter(
     (mesh: { groupId?: string }) => mesh.groupId,
   );
   const terminalGroups = new Map<string, string>();
   for (const mesh of applianceMeshes) {
-    if (mesh.name.startsWith("Bocchetta "))
+    if (mesh.name.startsWith("Bocchetta_"))
       terminalGroups.set(mesh.groupId, mesh.name);
   }
   expect(terminalGroups.size).toBe(project.airTerminals.length);
+  // Dopo il consolidamento per colore un gruppo può avere una sola mesh.
   for (const groupId of terminalGroups.keys())
     expect(
       applianceMeshes.filter(
         (mesh: { groupId?: string }) => mesh.groupId === groupId,
       ).length,
-    ).toBeGreaterThan(1);
+    ).toBeGreaterThanOrEqual(1);
   const wallMeshes = payload.meshes.filter(
     (mesh: { groupId?: string; name: string }) =>
-      mesh.groupId && /^Muro \d+$/.test(mesh.name),
+      mesh.groupId && /^Muro_/.test(mesh.name),
   );
   const wallGroupIds = new Set(
     wallMeshes.map((mesh: { groupId?: string }) => mesh.groupId),
@@ -168,13 +194,13 @@ test("operator downloads a native SKP with the imported plan, architecture and d
   const fanCoilGroups = new Set(
     applianceMeshes
       .filter((mesh: { name: string }) =>
-        mesh.name.startsWith("Ventilconvettore "),
+        mesh.name.startsWith("Ventilconvettore_"),
       )
       .map((mesh: { groupId: string }) => mesh.groupId),
   );
   expect(fanCoilGroups.size).toBe(project.fanCoils?.length ?? 0);
   const ceilings = payload.meshes.filter((mesh: { name: string }) =>
-    mesh.name.startsWith("Controsoffitto "),
+    mesh.name.startsWith("Controsoffitto_"),
   );
   expect(ceilings.length).toBeGreaterThan(0);
   expect(

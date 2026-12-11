@@ -15,6 +15,7 @@ export function SuspendedCeiling({
   openings = [],
   fallbackHeightM,
   color = "#eef4f5",
+  serial,
 }: {
   room: Room;
   polygon?: Room["polygon"];
@@ -24,6 +25,8 @@ export function SuspendedCeiling({
   /** Quota standard quando la stanza non ha controsoffitto misurato (lastra occludente F4). */
   fallbackHeightM?: number;
   color?: string;
+  /** Ordinale stanza 1-based (lista rooms del chiamante): disambigua i nomi gruppo SketchUp. */
+  serial?: number;
 }) {
   const height = room.ceilingHeightM ?? fallbackHeightM ?? null;
   const geometry = useMemo(() => {
@@ -57,8 +60,8 @@ export function SuspendedCeiling({
   points.push(points[0]);
   return (
     <group
-      name={`Controsoffitto ${room.name}`}
-      userData={{ [XRAY_TAG]: "ceiling" }}
+      name={`Controsoffitto_${room.name.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}${serial ? `_${serial}` : ""}`}
+      userData={{ sketchupGroup: true, [XRAY_TAG]: "ceiling" }}
     >
       <mesh
         geometry={geometry}

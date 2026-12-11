@@ -646,10 +646,10 @@ export function FanCoilMeshes({
               fanCoilProductAtVersion(unit.productId, unit.catalogVersion),
             ),
         )
-        .map((unit) => (
+        .map((unit, unitIndex) => (
           <group
             key={unit.id}
-            name={`Ventilconvettore ${unit.productId}`}
+            name={`Ventilconvettore_${unit.productId.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}${(() => { const room = project.rooms.find((r) => r.id === unit.roomId); return room ? `_${room.name.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}` : ""; })()}_${unitIndex + 1}`}
             userData={{ sketchupGroup: true }}
             position={[
               unit.position.x,

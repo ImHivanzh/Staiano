@@ -73,7 +73,7 @@ it("rejects invalid dimensions and has a non-flat, tileable foil map", () => {
   texture.dispose();
 });
 
-it("la mesh resta leggera: 5 m di Ø160 sotto i 5.000 vertici, export sotto 1.000", () => {
+it("la mesh resta leggera: 5 m di Ø160 sotto i 5.000 vertici, export sotto 2.000 (12 lati, passo 40 mm)", () => {
   const curve = new THREE.LineCurve3(
     new THREE.Vector3(0, 0, 0),
     new THREE.Vector3(5, 0, 0),
@@ -81,13 +81,28 @@ it("la mesh resta leggera: 5 m di Ø160 sotto i 5.000 vertici, export sotto 1.00
   const view = flexibleDuctGeometry(curve, 160, 0);
   expect(view.foil.getAttribute("position").count).toBeLessThan(5000);
   const exported = flexibleDuctGeometry(curve, 160, 25, true);
-  expect(exported.foil.getAttribute("position").count).toBeLessThan(1000);
+  expect(exported.radial).toBe(12);
+  expect(exported.foil.getAttribute("position").count).toBeLessThan(2000);
   expect(exported.liner).toBeNull();
   for (const shape of [view, exported]) {
     shape.foil.dispose();
     shape.liner?.dispose();
     shape.ends.forEach((end) => end.dispose());
   }
+});
+
+it("export oltre 20,5 m: tetto 512 segmenti, passo effettivo sopra i 40 mm", () => {
+  const curve = new THREE.LineCurve3(
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(21, 0, 0),
+  );
+  const shape = flexibleDuctGeometry(curve, 160, 25, true);
+  expect(shape.foil.parameters.tubularSegments).toBe(512);
+  expect(
+    shape.length / shape.foil.parameters.tubularSegments,
+  ).toBeGreaterThan(0.04);
+  shape.foil.dispose();
+  shape.ends.forEach((end) => end.dispose());
 });
 
 it("infila il tubo sul collare alle due estremità senza spostare i punti interni", () => {

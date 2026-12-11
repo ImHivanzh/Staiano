@@ -40,8 +40,10 @@ try
             var group = new Ref(); SU.Check(SU.SUGroupCreate(ref group));
             SU.Check(SU.SUEntitiesAddGroup(root, group));
             SU.Check(SU.SUGroupSetName(group, meshes[0].Name));
+            if (!string.IsNullOrWhiteSpace(meshes[0].Tag))
+                SU.Check(SU.SUDrawingElementSetLayer(SU.SUGroupToDrawingElement(group), LayerFactory.Get(model, meshes[0].Tag!)));
             SU.Check(SU.SUGroupGetEntities(group, out var entities));
-            if (meshes.Length > 1 && meshes[0].Name.StartsWith("Muro ", StringComparison.Ordinal))
+            if (meshes.Length > 1 && SU.IsWall(meshes[0].Name))
             {
                 var geometry = new Ref(); SU.Check(SU.SUGeometryInputCreate(ref geometry));
                 try
@@ -51,7 +53,7 @@ try
                     nuint offset = 0;
                     foreach (var mesh in meshes)
                     {
-                        totalFaces += SU.AddFaces(geometry, mesh, offset, MaterialFactory.Create(model, mesh.Color));
+                        totalFaces += SU.AddFaces(geometry, mesh, offset, MaterialFactory.Create(model, mesh));
                         offset += (nuint)(mesh.Points.Length / 3);
                     }
                     SU.Check(SU.SUEntitiesFill(entities, geometry, true));
@@ -79,10 +81,10 @@ try
                     SU.Check(SU.SUEntitiesFill(targetEntities, geometry, true));
                 }
                 finally { SU.SUGeometryInputRelease(ref geometry); }
-                var material = MaterialFactory.Create(model, mesh.Color);
+                var material = MaterialFactory.Create(model, mesh);
                 SU.Check(SU.SUDrawingElementSetMaterial(SU.SUGroupToDrawingElement(targetGroup), material));
             }
-            if (meshes[0].Name.StartsWith("Muro ", StringComparison.Ordinal))
+            if (SU.IsWall(meshes[0].Name))
             {
                 SU.Check(SU.SUEntitiesGetNumGroups(entities, out var children));
                 walls++;
@@ -131,7 +133,7 @@ catch (Exception error) { Console.Error.WriteLine("Esportazione SketchUp non riu
 
 record ModelData(string Name, MeshData[] Meshes, BackgroundData? Background);
 /// <summary>Faces: ogni faccia è un elenco di anelli (il primo è il contorno, gli altri fori) di indici in Points (metri, xyz).</summary>
-record MeshData(string Name, double[] Points, int[][][] Faces, int[] Color, string? GroupId = null);
+record MeshData(string Name, double[] Points, int[][][] Faces, int[] Color, string? GroupId = null, string? MaterialName = null, string? Tag = null);
 record BackgroundData(string File, double WidthM, double HeightM, double X, double Y);
 static class ApiPathPolicy
 {
@@ -184,19 +186,48 @@ static class ModelValidator
 [StructLayout(LayoutKind.Sequential)] struct Transform { [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values; }
 static class MaterialFactory
 {
-    public static Ref Create(Ref model, int[] rgba)
+    // Un solo SUMaterial per (nome, colore, opacità): niente materiali anonimi duplicati.
+    static readonly Dictionary<string, Ref> Cache = [];
+    public static Ref Create(Ref model, MeshData mesh)
     {
+        var rgba = mesh.Color;
+        var hex = $"#{rgba[0]:x2}{rgba[1]:x2}{rgba[2]:x2}";
+        var name = !string.IsNullOrWhiteSpace(mesh.MaterialName)
+            ? mesh.MaterialName
+            : $"{DerivedPrefix(mesh.Name)}-{hex}";
+        var key = $"{name}|{rgba[0]},{rgba[1]},{rgba[2]},{rgba[3]}";
+        if (Cache.TryGetValue(key, out var cached)) return cached;
         var material = new Ref(); SU.Check(SU.SUMaterialCreate(ref material));
+        SU.Check(SU.SUMaterialSetName(material, name));
         var color = new Color((byte)rgba[0], (byte)rgba[1], (byte)rgba[2], 255);
         SU.Check(SU.SUMaterialSetColor(material, ref color));
         SU.Check(SU.SUMaterialSetOpacity(material, rgba[3] / 255.0));
         SU.Check(SU.SUModelAddMaterials(model, 1, [material]));
+        Cache[key] = material;
         return material;
+    }
+    static string DerivedPrefix(string groupName) =>
+        groupName.Split([' ', '_', '-', '/'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Mesh";
+}
+static class LayerFactory
+{
+    static readonly Dictionary<string, Ref> Cache = [];
+    public static Ref Get(Ref model, string tag)
+    {
+        if (Cache.TryGetValue(tag, out var cached)) return cached;
+        var layer = new Ref(); SU.Check(SU.SULayerCreate(ref layer));
+        SU.Check(SU.SULayerSetName(layer, tag));
+        SU.Check(SU.SUModelAddLayers(model, 1, [layer]));
+        Cache[tag] = layer;
+        return layer;
     }
 }
 static class SU
 {
     public static void Check(int result) { if (result != 0) throw new Exception("SketchUp API: " + result); }
+    /// <summary>Muri: prefisso storico "Muro N" e semantico "Muro_&lt;Stanza&gt;_n" (gruppo unico con facce intonaco/taglio).</summary>
+    public static bool IsWall(string name) =>
+        name.StartsWith("Muro_", StringComparison.Ordinal) || name.StartsWith("Muro ", StringComparison.Ordinal);
     public static Point[] ToPoints(double[] meters) => Enumerable.Range(0, meters.Length / 3).Select(i => new Point(meters[i * 3] / 0.0254, meters[i * 3 + 1] / 0.0254, meters[i * 3 + 2] / 0.0254)).ToArray();
     static Ref Loop(int[] indices, nuint offset)
     {
@@ -275,6 +306,11 @@ static class SU
     [DllImport("SketchUpAPI")] public static extern int SULoopInputCreate(ref Ref loop);
     [DllImport("SketchUpAPI")] public static extern int SULoopInputRelease(ref Ref loop);
     [DllImport("SketchUpAPI")] public static extern int SULoopInputAddVertexIndex(Ref loop, nuint index);
+    [DllImport("SketchUpAPI")] public static extern int SULayerCreate(ref Ref layer);
+    [DllImport("SketchUpAPI")] public static extern int SULayerSetName(Ref layer, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport("SketchUpAPI")] public static extern int SUModelAddLayers(Ref model, nuint count, [In] Ref[] layers);
+    [DllImport("SketchUpAPI")] public static extern int SUDrawingElementSetLayer(Ref element, Ref layer);
+    [DllImport("SketchUpAPI")] public static extern int SUMaterialSetName(Ref material, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport("SketchUpAPI")] public static extern int SUMaterialCreate(ref Ref material);
     [DllImport("SketchUpAPI")] public static extern int SUMaterialSetColor(Ref material, ref Color color);
     [DllImport("SketchUpAPI")] public static extern int SUMaterialSetOpacity(Ref material, double opacity);

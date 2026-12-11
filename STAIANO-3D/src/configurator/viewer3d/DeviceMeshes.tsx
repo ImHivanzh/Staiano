@@ -313,6 +313,7 @@ function BrandMark({
       material={material}
       position={position}
       scale={[width, (width * 96) / 512, 1]}
+      userData={{ skipExport: true }}
     ></mesh>
   );
 }
@@ -758,6 +759,42 @@ export function DeviceMeshes({
     event.stopPropagation();
     onSelect({ kind: "device", id });
   };
+  // Nomi gruppo SketchUp univoci nell'ordine di render (stanza se disponibile).
+  const token = (value: string) =>
+    value.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "") || "X";
+  const roomToken = (roomId: string) => {
+    const room = roomsById.get(roomId);
+    return room ? `_${token(room.name)}` : "";
+  };
+  const radiatorNames = new Map<string, string>();
+  project.radiators.filter(visible).forEach((item, i) =>
+    radiatorNames.set(
+      item.id,
+      `Radiatore_${token(item.family)}${roomToken(item.roomId)}_${i + 1}`,
+    ),
+  );
+  const splitNames = new Map<string, string>();
+  let splitSerial = 0;
+  for (const system of project.hvacSystems.filter(
+    (s) => s.type === "split" || s.type === "vrv",
+  ))
+    for (const item of system.indoorUnits.filter(visible)) {
+      if (!roomsById.get(item.roomId)) continue;
+      splitNames.set(
+        item.id,
+        `Unita_interna_${token(item.productId)}${roomToken(item.roomId)}_${++splitSerial}`,
+      );
+    }
+  const terminalNames = new Map<string, string>();
+  project.airTerminals
+    .filter(visible)
+    .filter((item) => !needsTerminalReconfiguration(item))
+    .forEach((item, i) =>
+      terminalNames.set(
+        item.id,
+        `Bocchetta_${token(item.family)}${roomToken(item.roomId)}_${i + 1}`,
+      ),
+    );
   return (
     <group
       dispose={null}
@@ -802,7 +839,7 @@ export function DeviceMeshes({
       {project.radiators.filter(visible).map((item) => (
         <group
           key={item.id}
-          name={`Radiatore ${item.family}`}
+          name={radiatorNames.get(item.id)}
           userData={{ sketchupGroup: true }}
           position={[
             item.position.x,
@@ -823,7 +860,7 @@ export function DeviceMeshes({
             return room ? (
               <group
                 key={item.id}
-                name={`Unità interna ${item.productId}`}
+                name={splitNames.get(item.id)}
                 userData={{ sketchupGroup: true }}
                 position={[
                   item.position.x,
@@ -921,7 +958,7 @@ export function DeviceMeshes({
         .map((item) => (
           <group
             key={item.id}
-            name={`Bocchetta ${item.family}`}
+            name={terminalNames.get(item.id)}
             userData={{ sketchupGroup: true }}
             position={[
               item.position.x,

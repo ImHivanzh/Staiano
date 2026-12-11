@@ -29,7 +29,7 @@ export function AirOutdoorMeshes({
             system.outdoorUnit &&
             (!floorId || system.outdoorUnit.floorId === floorId),
         )
-        .map((system) => {
+        .map((system, systemIndex) => {
           const unit = system.outdoorUnit!;
           const selected = selection.some((item) => item.id === unit.id);
           const w = unit.widthMm / 1000,
@@ -38,7 +38,7 @@ export function AirOutdoorMeshes({
           return (
             <group key={system.id}>
               <group
-                name={`Unità esterna ${system.productId}`}
+                name={`Unita_esterna_${system.productId.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}_${systemIndex + 1}`}
                 userData={{ sketchupGroup: true }}
                 position={[unit.position.x, unit.elevationM, unit.position.y]}
                 rotation={[0, -unit.rotation, 0]}

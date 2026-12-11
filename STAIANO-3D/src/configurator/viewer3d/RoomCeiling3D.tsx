@@ -13,20 +13,34 @@ import { roomCeilingHeightM } from "@/domain/air-conditioning/elevation";
 import { RAL9016 } from "./use-surface-materials";
 import type { Point } from "@/schemas/project";
 
+const nameToken = (value: string) =>
+  value.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "");
+
 function CeilingShell({
   project,
   room,
   band,
+  bandIndex = 0,
   transparent,
   openings = [],
 }: {
   project: Project;
   room: Room;
   band?: CeilingBand;
+  /** Indice 0-based della fascia nella stanza: seriale del nome gruppo. */
+  bandIndex?: number;
   transparent: boolean;
   /** Fori della faccia inferiore di fascia: il collo passa nella bocca della bocchetta. */
   openings?: Point[][];
 }) {
+  // Nome gruppo SketchUp: prefisso Fascia/Tetto/Soffitto (tag Soffitti),
+  // token di banda utente sanificati, stanza con ordinale 1-based stabile.
+  const roomOrdinal = project.rooms.findIndex((r) => r.id === room.id) + 1;
+  const stanza = `${nameToken(room.name)}${roomOrdinal > 0 ? `_${roomOrdinal}` : ""}`;
+  const bandToken = band ? nameToken(band.name ?? "") : "";
+  const shellName = band
+    ? `Fascia_${bandToken ? `${bandToken}_` : ""}${stanza}_${bandIndex + 1}`
+    : `${room.roof ? "Tetto" : "Soffitto"}_${stanza}`;
   const geometry = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
@@ -50,10 +64,8 @@ function CeilingShell({
   return (
     <mesh
       geometry={geometry}
-      name={
-        band?.name ??
-        `${room.roof ? "Tetto a due falde" : "Soffitto"} ${room.name}`
-      }
+      name={shellName}
+      userData={{ sketchupGroup: true }}
       raycast={() => undefined}
       receiveShadow
     >
@@ -109,6 +121,7 @@ export function RoomCeiling3D({
         pl.elevationM !== undefined &&
         pl.elevationM >= roomCeilingHeightM(room) - 0.7,
     );
+  const roomOrdinal = project.rooms.findIndex((r) => r.id === room.id) + 1;
   return (
     <group userData={{ [XRAY_TAG]: "ceiling" }}>
       {(room.roof ||
@@ -125,6 +138,7 @@ export function RoomCeiling3D({
               polygon={net}
               transparent={transparent}
               openings={openings}
+              serial={roomOrdinal > 0 ? roomOrdinal : undefined}
             />
           )}
           {occluder &&
@@ -140,14 +154,16 @@ export function RoomCeiling3D({
                 openings={openings}
                 fallbackHeightM={roomCeilingHeightM(room)}
                 color={RAL9016}
+                serial={roomOrdinal > 0 ? roomOrdinal : undefined}
               />
             )}
-          {room.ceilingBands?.map((band) => (
+          {room.ceilingBands?.map((band, bandIndex) => (
             <CeilingShell
               key={band.id}
               project={project}
               room={room}
               band={band}
+              bandIndex={bandIndex}
               transparent={transparent}
               openings={openings}
             />

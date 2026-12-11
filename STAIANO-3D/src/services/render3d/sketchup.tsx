@@ -14,6 +14,11 @@ import { ArchitectureMeshes } from "@/configurator/viewer3d/ArchitectureMeshes";
 import { DeviceMeshes } from "@/configurator/viewer3d/DeviceMeshes";
 import { DuctMeshes } from "@/configurator/viewer3d/DuctMeshes";
 import { sketchupMeshes } from "./sketchup-geometry";
+import {
+  createSketchupLoadTracker,
+  sketchupCaptureReady,
+  type SketchupLoadTracker,
+} from "./sketchup-gate";
 import { RenderBoundary } from "./export";
 import { downloadFile } from "@/services/project/format";
 
@@ -21,19 +26,22 @@ const noSelection = () => {};
 function Capture({
   group,
   ready,
+  tracker,
   resolve,
   reject,
 }: {
   group: React.RefObject<THREE.Group | null>;
   ready: boolean;
+  /** Tracker installato prima del render della scena (vedi modelGeometry). */
+  tracker: SketchupLoadTracker;
   resolve: (meshes: SketchupModel["meshes"]) => void;
   reject: (error: Error) => void;
 }) {
-  const frames = useRef(0),
-    finished = useRef(false);
+  const finished = useRef(false);
   useFrame(() => {
-    if (!ready || !group.current || finished.current || ++frames.current < 6)
-      return;
+    if (!ready || !group.current || finished.current) return;
+    tracker.frames++;
+    if (!sketchupCaptureReady(tracker.snapshot(Date.now()))) return;
     finished.current = true;
     try {
       resolve(sketchupMeshes(group.current));
@@ -50,11 +58,13 @@ function Capture({
 function ModelScene({
   project,
   floorId,
+  tracker,
   resolve,
   reject,
 }: {
   project: Project;
   floorId: string;
+  tracker: SketchupLoadTracker;
   resolve: (meshes: SketchupModel["meshes"]) => void;
   reject: (error: Error) => void;
 }) {
@@ -77,6 +87,8 @@ function ModelScene({
               openings={project.openings}
               project={project}
               defaultHeightM={project.projectSettings.defaultHeightM}
+              floorFinish={project.floorFinish ?? "oak"}
+              realistic
               selection={[]}
               onSelect={noSelection}
               onReady={onReady}
@@ -96,6 +108,7 @@ function ModelScene({
             <DeviceMeshes
               project={project}
               activeFloorId={floorId}
+              realistic
               selection={[]}
               onSelect={noSelection}
               showHydronicPipes
@@ -106,6 +119,7 @@ function ModelScene({
               project={project}
               activeFloorId={floorId}
               animated={false}
+              realistic
               simplified
             />
           </group>
@@ -113,6 +127,7 @@ function ModelScene({
         <Capture
           group={group}
           ready={ready}
+          tracker={tracker}
           resolve={resolve}
           reject={reject}
         />
@@ -134,6 +149,11 @@ async function modelGeometry(project: Project, floorId: string) {
   container.dataset.staianoSkpExport = "true";
   document.body.appendChild(container);
   const root = createRoot(container);
+  // Tracker agganciato PRIMA del render: i loader GLB partono in render
+  // (Suspense dei boundary locali), prima di qualunque effect. Dentro la
+  // sezione serializzata dal mutex di downloadSketchup.
+  const tracker = createSketchupLoadTracker();
+  tracker.install(THREE.DefaultLoadingManager);
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise<SketchupModel["meshes"]>((resolve, reject) => {
@@ -151,6 +171,7 @@ async function modelGeometry(project: Project, floorId: string) {
           <ModelScene
             project={project}
             floorId={floorId}
+            tracker={tracker}
             resolve={resolve}
             reject={reject}
           />
@@ -159,8 +180,20 @@ async function modelGeometry(project: Project, floorId: string) {
     });
   } finally {
     if (timeout) clearTimeout(timeout);
-    root.unmount();
-    container.remove();
+    // Cleanup a garanzie indipendenti: un errore in un passo non salta gli
+    // altri né sostituisce un reject già avvenuto; l'uninstall avviene
+    // comunque (niente wrapper morti sul manager globale).
+    try {
+      root.unmount();
+    } catch {
+      /* best-effort */
+    }
+    try {
+      container.remove();
+    } catch {
+      /* best-effort */
+    }
+    tracker.uninstall(THREE.DefaultLoadingManager);
   }
 }
 async function pngBackground(
@@ -189,7 +222,7 @@ async function pngBackground(
   };
 }
 
-export async function downloadSketchup(project: Project, floorId: string) {
+async function downloadSketchupNow(project: Project, floorId: string) {
   const snapshot = structuredClone(project),
     floor = snapshot.floors.find((f) => f.id === floorId);
   if (!floor) throw Error("Piano non disponibile.");
@@ -240,4 +273,22 @@ export async function downloadSketchup(project: Project, floorId: string) {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * Export serializzati: due catture sovrapposte condividerebbero il
+ * DefaultLoadingManager globale (callback e quiete). Un download aspetta
+ * la fine del precedente prima di agganciare callback e scena.
+ */
+let exportQueue: Promise<unknown> = Promise.resolve();
+export function downloadSketchup(project: Project, floorId: string) {
+  const run = exportQueue.then(
+    () => downloadSketchupNow(project, floorId),
+    () => downloadSketchupNow(project, floorId),
+  );
+  exportQueue = run.then(
+    () => {},
+    () => {},
+  );
+  return run;
 }
