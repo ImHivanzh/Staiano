@@ -22,8 +22,13 @@ function rawDrywall(
   project: Pick<DrywallProject, "rooms">,
   wall: Wall,
   roomId?: string,
+  forcedOffsetM?: number,
 ) {
-  const settings = roomId ? drywallSideForRoom(wall, roomId) : wall.drywall;
+  const side = roomId ? drywallSideForRoom(wall, roomId) : wall.drywall;
+  const settings =
+    forcedOffsetM !== undefined && roomId
+      ? { roomId, offsetM: forcedOffsetM }
+      : side;
   const room = project.rooms.find(
     (r) => r.id === settings?.roomId && r.wallIds.includes(wall.id),
   );
@@ -67,7 +72,12 @@ export function drywallGeometry(
   if (!result) return null;
   for (const other of project.walls) {
     if (other.id === wall.id) continue;
-    const adjacent = rawDrywall(project, other, result.roomId);
+    const hasSide = drywallSideForRoom(other, result.roomId) !== undefined;
+    // Senza controparete adiacente la faccia interna (offset 0) aggancia
+    // comunque l'estremo: a <90 gradi resta dentro il diedro, a 90 e' identico.
+    const adjacent = hasSide
+      ? rawDrywall(project, other, result.roomId)
+      : rawDrywall(project, other, result.roomId, 0);
     if (!adjacent || adjacent.roomId !== result.roomId) continue;
     for (const end of ["start", "end"] as const) {
       if (
@@ -76,6 +86,8 @@ export function drywallGeometry(
         )
       )
         continue;
+      const joinedAtEnd =
+        end === "start" ? result.joinedStart : result.joinedEnd;
       for (const face of ["front", "back"] as const) {
         const hit = lineIntersection(
           result[face].start,
@@ -83,10 +95,23 @@ export function drywallGeometry(
           adjacent[face].start,
           adjacent[face].end,
         );
-        if (hit) result[face][end] = hit;
+        // Sintetica: solo fronte con offset positivo, solo sulla faccia
+        // adiacente (oltre il segmento deve restare fuori per la validazione)
+        // e mai su un estremo gia' unito da una vera mitre, che deve vincere.
+        if (
+          hit &&
+          (hasSide ||
+            (!joinedAtEnd &&
+              face === "front" &&
+              result.offsetM > 0 &&
+              onSegment(hit, adjacent.reference.start, adjacent.reference.end)))
+        )
+          result[face][end] = hit;
       }
-      if (end === "start") result.joinedStart = true;
-      else result.joinedEnd = true;
+      if (hasSide) {
+        if (end === "start") result.joinedStart = true;
+        else result.joinedEnd = true;
+      }
     }
   }
   return {

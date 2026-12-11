@@ -5,10 +5,15 @@ import {
 } from "../../../tests/guided-fixture";
 import { setWallDrywall, drywallGeometry, roomNetPolygon } from "./drywall";
 import { roomWallSpan } from "./placement";
-import { area, distance } from "./primitives";
+import { area, distance, onSegment } from "./primitives";
 import { duplicateSelection } from "./selection";
 import { recomputeProject } from "../project";
-import { projectSchema, CURRENT_SCHEMA_VERSION } from "@/schemas/project";
+import {
+  projectSchema,
+  CURRENT_SCHEMA_VERSION,
+  type Project,
+  type Room,
+} from "@/schemas/project";
 import { parseProject } from "@/services/project/format";
 import { addRectangle, addWall, createProject } from "../project";
 import { drywallSideForRoom, drywallSides } from "./drywall-sides";
@@ -270,4 +275,178 @@ it("il controsoffitto esclude l'intercapedine della controparete (vuoto a L)", (
     Math.abs(area(room.polygon)) -
       0.3 * roomWallSpan(room, wall)!.lengthM,
   );
+});
+
+function closedPolygonProject(
+  name: string,
+  vertices: { x: number; y: number }[],
+): Project {
+  let project = createProject(name, 35);
+  const floorId = project.floors[0].id;
+  vertices.forEach(
+    (vertex, i) =>
+      (project = addWall(
+        project,
+        floorId,
+        vertex,
+        vertices[(i + 1) % vertices.length],
+      )),
+  );
+  expect(project.rooms).toHaveLength(1);
+  return project;
+}
+
+function extremePolygonVertex(room: Room, mode: "min" | "max") {
+  return room.polygon
+    .map((point, i, polygon) => {
+      const prev = polygon[(i + polygon.length - 1) % polygon.length],
+        next = polygon[(i + 1) % polygon.length],
+        a = { x: prev.x - point.x, y: prev.y - point.y },
+        b = { x: next.x - point.x, y: next.y - point.y };
+      const angleDeg =
+        (Math.acos(
+          (a.x * b.x + a.y * b.y) /
+            (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y)),
+        ) *
+          180) /
+        Math.PI;
+      return { point, angleDeg };
+    })
+    .toSorted((a, b) =>
+      mode === "min" ? a.angleDeg - b.angleDeg : b.angleDeg - a.angleDeg,
+    )[0];
+}
+
+function wallsTouchingVertex(
+  project: Project,
+  room: Room,
+  point: { x: number; y: number },
+) {
+  return room.wallIds
+    .map((id) => project.walls.find((w) => w.id === id)!)
+    .map((wall) => ({ wall, span: roomWallSpan(room, wall)! }))
+    .filter(({ span }) =>
+      [span.start, span.end].some((p) => distance(p, point) < 1e-4),
+    )
+    .toSorted((a, b) => b.span.lengthM - a.span.lengthM);
+}
+
+it("aggancia la controparete alla parete adiacente senza cartongesso in un angolo acuto", () => {
+  // Trapezoidale: l'angolo in basso a destra e' ~80,5 gradi, gli altri >= 90.
+  // Altezza 1,8 m perche' lo schema limita offsetM a 2: un rientro da 2 m
+  // supera davvero la stanza, 0,3 no.
+  const p = closedPolygonProject("Angolo acuto", [
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 3.7, y: 1.8 },
+    { x: 0, y: 1.8 },
+  ]);
+  const room = p.rooms[0];
+  const acute = extremePolygonVertex(room, "min");
+  expect(acute.angleDeg).toBeLessThan(90);
+  expect(acute.angleDeg).toBeCloseTo(80.5, 0);
+  const touching = wallsTouchingVertex(p, room, acute.point);
+  expect(touching).toHaveLength(2);
+  const [main, adjacent] = touching;
+  expect(() =>
+    setWallDrywall(p, main.wall.id, { roomId: room.id, offsetM: 2 }),
+  ).toThrow(/supera lo spazio della stanza/);
+  const withLining = setWallDrywall(p, main.wall.id, {
+    roomId: room.id,
+    offsetM: 0.3,
+  });
+  const geometry = drywallGeometry(
+    withLining,
+    withLining.walls.find((w) => w.id === main.wall.id)!,
+    room.id,
+  )!;
+  expect(geometry.depthM).toBeCloseTo(0.3);
+  expect(geometry.joinedStart).toBe(false);
+  expect(geometry.joinedEnd).toBe(false);
+  const acuteEnd = [geometry.front.start, geometry.front.end].toSorted(
+    (a, b) => distance(a, acute.point) - distance(b, acute.point),
+  )[0];
+  expect(onSegment(acuteEnd, adjacent.span.start, adjacent.span.end)).toBe(
+    true,
+  );
+});
+
+it("aggancia la controparete alla parete adiacente senza cartongesso in un angolo ottuso", () => {
+  const p = closedPolygonProject("Angolo ottuso", [
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 4.4, y: 1.8 },
+    { x: 0, y: 1.8 },
+  ]);
+  const room = p.rooms[0];
+  const obtuse = extremePolygonVertex(room, "max");
+  expect(obtuse.angleDeg).toBeGreaterThan(90);
+  expect(obtuse.angleDeg).toBeCloseTo(102.5, 0);
+  const touching = wallsTouchingVertex(p, room, obtuse.point);
+  expect(touching).toHaveLength(2);
+  const [main, adjacent] = touching;
+  const withLining = setWallDrywall(p, main.wall.id, {
+    roomId: room.id,
+    offsetM: 0.3,
+  });
+  const linedRoom = withLining.rooms.find((r) => r.id === room.id)!;
+  const geometry = drywallGeometry(
+    withLining,
+    withLining.walls.find((w) => w.id === main.wall.id)!,
+    room.id,
+  )!;
+  expect(geometry.depthM).toBeCloseTo(0.3);
+  expect(geometry.joinedStart).toBe(false);
+  expect(geometry.joinedEnd).toBe(false);
+  const obtuseEnd = [geometry.front.start, geometry.front.end].toSorted(
+    (a, b) => distance(a, obtuse.point) - distance(b, obtuse.point),
+  )[0];
+  expect(onSegment(obtuseEnd, adjacent.span.start, adjacent.span.end)).toBe(
+    true,
+  );
+  expect(area(roomNetPolygon(withLining, linedRoom))).toBeCloseTo(
+    area(linedRoom.polygon) - area(geometry.polygon),
+  );
+  expect(linedRoom.netAreaM2).toBeCloseTo(
+    area(linedRoom.polygon) - area(geometry.polygon),
+  );
+});
+
+it("lascia scoperto l'estremo su un'adiacente corta all'angolo acuto", () => {
+  const p = closedPolygonProject("Adiacente corta", [
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 3.97, y: 0.12 },
+    { x: 3.7, y: 1.8 },
+    { x: 0, y: 1.8 },
+  ]);
+  const room = p.rooms[0];
+  const acute = extremePolygonVertex(room, "min");
+  expect(acute.angleDeg).toBeLessThan(90);
+  expect(acute.angleDeg).toBeCloseTo(76, 0);
+  const touching = wallsTouchingVertex(p, room, acute.point);
+  expect(touching).toHaveLength(2);
+  const [main, adjacent] = touching;
+  const alongAdjacent = 0.3 / Math.sin((acute.angleDeg * Math.PI) / 180);
+  expect(adjacent.span.lengthM).toBeLessThan(alongAdjacent);
+  // Limite noto multi-bordo: l'hit cade oltre l'adiacente corta, la guardia
+  // onSegment lo rifiuta e la validazione respinge il rientro.
+  expect(() =>
+    setWallDrywall(p, main.wall.id, { roomId: room.id, offsetM: 0.3 }),
+  ).toThrow(/supera lo spazio della stanza/);
+  const wall = p.walls.find((w) => w.id === main.wall.id)!;
+  wall.drywall = { roomId: room.id, offsetM: 0.3 };
+  const geometry = drywallGeometry(p, wall)!;
+  expect(geometry.depthM).toBeCloseTo(0.3);
+  expect(geometry.joinedStart).toBe(false);
+  expect(geometry.joinedEnd).toBe(false);
+  const acuteEnd = [geometry.front.start, geometry.front.end].toSorted(
+    (a, b) => distance(a, acute.point) - distance(b, acute.point),
+  )[0];
+  expect(
+    distance(acuteEnd, {
+      x: acute.point.x + geometry.normal.x * 0.3,
+      y: acute.point.y + geometry.normal.y * 0.3,
+    }),
+  ).toBeLessThan(1e-9);
 });
