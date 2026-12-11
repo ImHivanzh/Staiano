@@ -10,7 +10,11 @@ import {
   sizeAirTerminal,
   acousticUpperBound,
 } from "@/domain/air-terminals/size";
-import { terminalAirflowBalance } from "@/domain/air-terminals/airflow-balance";
+import {
+  terminalAirflowBalance,
+  terminalSizingFlow,
+} from "@/domain/air-terminals/airflow-balance";
+import { ductedMaximumAirflow } from "@/domain/ducted/machine";
 import { OperatorTerminalControls } from "./OperatorTerminalControls";
 import { formatNumber } from "@/utils/format";
 import styles from "./RoomAirTerminals.module.css";
@@ -121,18 +125,41 @@ export function RoomAirTerminals({
         sizingSystem.id,
       )
     : null;
-  // La ripresa si dimensiona sul totale macchina, non sulla quota del singolo
-  // ambiente: è lo stesso criterio del bilancio "Restano … per la macchina".
+  const targetSystemId = systemId ?? sizingSystem?.id;
+  const targetSystem = targetSystemId
+    ? (project.hvacSystems.find((system) => system.id === targetSystemId) ??
+      sizingSystem)
+    : undefined;
+  const baseAirflowM3h =
+    use === "supply"
+      ? (sizingAllocation?.airflowM3h ?? allocation?.airflowM3h ?? null)
+      : targetSystem
+        ? ductedMaximumAirflow(targetSystem)
+        : null;
+  // La ripresa si dimensiona sul residuo macchina diviso tra i punti di ripresa
+  // ancora da piazzare, inclusi quelli delle altre stanze della macchina.
+  const sizingCtx =
+    targetSystem && baseAirflowM3h != null
+      ? terminalSizingFlow({
+          project,
+          systemId: targetSystem.id,
+          use,
+          roomId: room.id,
+          totalAirflowM3h: baseAirflowM3h,
+          currentTerminalId: existingTerminalId,
+        })
+      : null;
   const returnBalance =
     systemId && use === "return"
       ? terminalAirflowBalance(project, systemId, "return")
       : null;
-  const requiredForSizing =
-    use === "return"
-      ? (returnBalance?.remaining ?? 0) > 0
-        ? returnBalance!.remaining
-        : null
-      : (sizingAllocation?.airflowM3h ?? null);
+  const requiredForSizing = sizingCtx
+    ? sizingCtx.remainingAirflowM3h > 0
+      ? sizingCtx.remainingAirflowM3h
+      : null
+    : use === "return"
+      ? null
+      : (sizingAllocation?.airflowM3h ?? allocation?.airflowM3h ?? null);
   const balance = systemId
     ? use === "return" && returnBalance
       ? returnBalance
@@ -143,19 +170,31 @@ export function RoomAirTerminals({
       ? returnBalance
       : terminalAirflowBalance(project, systemId, use)
     : balance;
-  const points = use === "supply" ? room.supplyPoints : room.returnPoints;
+  const declaredPoints =
+    use === "supply" ? room.supplyPoints : room.returnPoints;
+  const points = sizingCtx ? sizingCtx.totalPoints : declaredPoints;
+  // sizeAirTerminal lancia oltre 100 punti: il dimensionamento return è
+  // machine-wide e può superarli, quindi il divisore va clampato qui.
+  const sizingPoints = Math.min(
+    100,
+    sizingCtx ? sizingCtx.sizingPoints : declaredPoints,
+  );
+  // Il clamp a 100 vale solo per sizeAirTerminal; i metri lineari sotto
+  // dividono per i punti reali (machine-wide possono superare 100).
+  const metersDivisor = sizingCtx ? sizingCtx.sizingPoints : declaredPoints;
   const options = airTerminalCatalog.families
     .filter((family) => family.use.includes(use))
     .map((family) => ({
       family,
       compatible:
-        sizeAirTerminal(requiredForSizing, points, family, use).length > 0,
+        sizeAirTerminal(requiredForSizing, sizingPoints, family, use).length >
+        0,
     }));
   const family = options.find(
     (item) => item.family.familyCode === familyCode,
   )?.family;
   const allSolutions = family
-    ? sizeAirTerminal(requiredForSizing, points, family, use)
+    ? sizeAirTerminal(requiredForSizing, sizingPoints, family, use)
     : [];
   const slots = [
     ...new Set(
@@ -246,7 +285,9 @@ export function RoomAirTerminals({
           servirebbero{" "}
           <strong>
             {formatNumber(
-              requiredForSizing / solution.operatingPoint.airflowPerMeterM3h,
+              (requiredForSizing / metersDivisor) *
+                points /
+                solution.operatingPoint.airflowPerMeterM3h,
               3,
             )}{" "}
             m
@@ -254,7 +295,7 @@ export function RoomAirTerminals({
           .
           <small>
             {points > 1
-              ? `${formatNumber(requiredForSizing / solution.operatingPoint.airflowPerMeterM3h / points, 3)} m per punto · `
+              ? `${formatNumber(requiredForSizing / metersDivisor / solution.operatingPoint.airflowPerMeterM3h, 3)} m per punto · `
               : ""}
             Lunghezza teorica, senza sfrido e prima dei moduli commerciali.
           </small>
@@ -348,7 +389,7 @@ export function RoomAirTerminals({
             setNoise(null);
             const selectedSolutions = sizeAirTerminal(
               requiredForSizing,
-              points,
+              sizingPoints,
               selected,
               use,
             );
@@ -451,7 +492,7 @@ export function RoomAirTerminals({
                         <dt>Carico / punto</dt>
                         <dd>
                           {formatNumber(
-                            room.designLoadW / 1000 / Math.max(1, points),
+                            room.designLoadW / 1000 / Math.max(1, declaredPoints),
                             2,
                           )}{" "}
                           <small>kW</small>
@@ -478,15 +519,17 @@ export function RoomAirTerminals({
                     <p className={styles.recommendedNote}>
                       Stanza {formatNumber(room.netAreaM2)} m² ·{" "}
                       {formatNumber(room.volumeM3, 1)} m³ · fabbisogno{" "}
-                      {formatNumber(room.designLoadW / 1000, 2)} kW su {points}{" "}
-                      {points === 1 ? "punto" : "punti"}. Il carico per punto è
+                      {formatNumber(room.designLoadW / 1000, 2)} kW su{" "}
+                      {declaredPoints}{" "}
+                      {declaredPoints === 1 ? "punto" : "punti"}. Il carico per punto è
                       il fabbisogno della stanza diviso per i punti: segue il
                       volume, non un valore fisso.
                     </p>
                     {use === "return" && systemId && (
                       <p className={styles.recommendedNote}>
-                        Questa misura copre la ripresa della macchina. Ripresa
-                        macchina: {formatNumber(total.installed, 0)} /{" "}
+                        Questa misura è per uno dei punti di ripresa della
+                        macchina. Ripresa macchina:{" "}
+                        {formatNumber(total.installed, 0)} /{" "}
                         {formatNumber(total.required, 0)} m³/h installati
                         {total.remaining > 0
                           ? `, restano ${formatNumber(total.remaining, 0)} m³/h.`
@@ -497,6 +540,13 @@ export function RoomAirTerminals({
                 ) : use === "return" && systemId && total.remaining === 0 ? (
                   <p className="nota" role="status">
                     Ripresa della macchina coperta.
+                  </p>
+                ) : use === "supply" &&
+                  systemId &&
+                  sizingCtx?.remainingAirflowM3h === 0 ? (
+                  <p className="nota" role="status">
+                    Mandata di questo ambiente già coperta dalle altre
+                    bocchette.
                   </p>
                 ) : (
                   <p

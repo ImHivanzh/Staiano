@@ -13,6 +13,7 @@ import { ductedRoomAllocation } from "@/domain/ducted/apply";
 import { applyAirTerminalSolution } from "./apply";
 import { wallTerminalElevationM, type WallLevel } from "./wall-level";
 import { acousticUpperBound } from "./size";
+import { terminalSizingFlow } from "./airflow-balance";
 import { newId } from "@/domain/project";
 import { resolveTerminalAccessorySpecification } from "./commercial-bom";
 import { layoutLinearRun, linearRunMembers } from "./linear-run";
@@ -171,6 +172,23 @@ export function addOperatorTerminal(
     ? (input.lengthMm / 1000) * (op.airflowPerMeterM3h ?? 0)
     : op.airflowM3h;
   if (available <= 0) throw new Error("Portata per metro non disponibile.");
+  let requiredAirflowPerPointM3h = 0;
+  if (input.systemId && allocation) {
+    const ctx = terminalSizingFlow({
+      project,
+      systemId: input.systemId,
+      use: input.use,
+      roomId: input.roomId,
+      totalAirflowM3h:
+        input.use === "supply"
+          ? allocation.airflowM3h
+          : (allocation.system.airflowM3h ?? allocation.airflowM3h),
+    });
+    requiredAirflowPerPointM3h =
+      ctx.remainingAirflowM3h > 0
+        ? ctx.remainingAirflowM3h / ctx.sizingPoints
+        : 0;
+  }
   // Reuse the placement search in append mode, preserving every operator piece.
   const existing = project.airTerminals;
   const placed = applyAirTerminalSolution(
@@ -184,11 +202,7 @@ export function addOperatorTerminal(
       operatingPoint: op,
       numberOfPoints: 1,
       quantityPerPoint: 1,
-      requiredAirflowPerPointM3h: !input.systemId
-        ? 0
-        : input.use === "return"
-          ? (allocation!.system.airflowM3h ?? allocation!.airflowM3h)
-          : allocation!.airflowM3h,
+      requiredAirflowPerPointM3h,
       theoreticalLengthM: null,
       commercialLengthM: family.isLinearPerMeter ? input.lengthMm / 1000 : null,
       availableAirflowPerPointM3h: available,
