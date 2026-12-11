@@ -498,6 +498,63 @@ export function syncAttachedPlenums(
   previous?: Project,
   removedSides?: ReadonlySet<string>,
 ): Project {
+  // Corpo manuale che seguiva la scheda precedente: se larghezza/altezza
+  // salvate coincidono con terminalPlenumBody(spec) del terminale in
+  // `previous` (varianti legacy/mounting incluse), il cambio di bocchetta
+  // aggiorna la faccia alla scheda corrente. La profondità resta quella
+  // salvata (scelta dell'operatore, es. PL20 500 contro i 200 di tabella);
+  // quote di faccia custom (divergenti dalla spec precedente) restano sue.
+  // Senza `previous` niente invenzioni.
+  const followedSpecBody = (plenum: Plenum) => {
+    if (!previous || plenum.status === "proposed") return null;
+    const terminal = project.airTerminals.find(
+      (t) => t.id === plenum.attachmentId,
+    );
+    if (
+      !terminal ||
+      terminal.mounting === "ceiling" ||
+      usesTrapezoidalPlenumBody(plenum, terminal)
+    )
+      return null;
+    const spec =
+      resolveTerminalAccessorySpecification(terminal)?.plenum ??
+      defaultTerminalPlenumSpecification(terminal);
+    if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return null;
+    const prevTerminal = previous.airTerminals.find(
+      (t) => t.id === terminal.id,
+    );
+    if (!prevTerminal) return null;
+    const prevSpec =
+      resolveTerminalAccessorySpecification(prevTerminal)?.plenum ??
+      defaultTerminalPlenumSpecification(prevTerminal);
+    if (!prevSpec?.lengthMm || !prevSpec.widthMm || !prevSpec.heightMm)
+      return null;
+    const prevSizes = {
+      lengthMm: prevSpec.lengthMm,
+      widthMm: prevSpec.widthMm,
+      heightMm: prevSpec.heightMm,
+    };
+    const followed = [false, true].some((legacy) =>
+      [
+        prevTerminal,
+        { ...prevTerminal, mounting: "ceiling" as const },
+        { ...prevTerminal, mounting: "wall" as const },
+      ].some((candidate) => {
+        const body = terminalPlenumBody(candidate, prevSizes, legacy);
+        return (
+          plenum.widthMm === body.widthMm &&
+          plenum.heightMm === body.heightMm
+        );
+      }),
+    );
+    if (!followed) return null;
+    const body = terminalPlenumBody(terminal, {
+      lengthMm: spec.lengthMm,
+      widthMm: spec.widthMm,
+      heightMm: spec.heightMm,
+    });
+    return { widthMm: body.widthMm, heightMm: body.heightMm };
+  };
   const plenums = project.plenums
     .flatMap((plenum): Plenum[] => {
       const saved = previous?.plenums.find((p) => p.id === plenum.id);
@@ -581,6 +638,7 @@ export function syncAttachedPlenums(
           Math.abs(plenum.rotation - expected.rotation) < 1e-3 &&
           Math.abs(plenum.position.x - expected.position.x) < 0.02 &&
           Math.abs(plenum.position.y - expected.position.y) < 0.02;
+        const specFollowed = followedSpecBody(plenum);
         return [
           {
             ...plenum,
@@ -588,6 +646,12 @@ export function syncAttachedPlenums(
             roomId: owner.roomId,
             floorId: owner.floorId,
             ...(already ? {} : followed),
+            ...(specFollowed
+              ? {
+                  widthMm: specFollowed.widthMm,
+                  heightMm: specFollowed.heightMm,
+                }
+              : {}),
             // Una quota modificata esplicitamente nel comando prevale sul seguito.
             ...(saved.elevationM != null &&
             plenum.elevationM === saved.elevationM &&
@@ -621,6 +685,7 @@ export function syncAttachedPlenums(
         const owner =
           terminal ??
           system?.indoorUnits.find((u) => u.id === plenum.attachmentId);
+        const specFollowed = followedSpecBody(plenum);
         return owner
           ? [
               {
@@ -628,6 +693,12 @@ export function syncAttachedPlenums(
                 systemId: terminal ? terminal.systemId : (system?.id ?? null),
                 floorId: owner.floorId,
                 roomId: owner.roomId,
+                ...(specFollowed
+                  ? {
+                      widthMm: specFollowed.widthMm,
+                      heightMm: specFollowed.heightMm,
+                    }
+                  : {}),
               },
             ]
           : [];

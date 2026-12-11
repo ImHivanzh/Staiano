@@ -292,25 +292,40 @@ function provisionalMachineGeometry(
   // Con il raccordo macchina quotato vale quello; altrimenti la bocca è il corpo
   // già salvato, così la scatola si quota comunque sugli stacchi.
   let geometry = preserveSavedBody ? null : build();
-  if (!geometry?.bodyWidthMm)
+  if (!geometry?.bodyWidthMm) {
+    // L'attacco provvisorio è la faccia della macchina, non il corpo salvato:
+    // con le quote del corpo la transizione sparisce (transition=0) e la
+    // scatola si appoggia alla faccia sporgendo oltre i bordi.
+    const machineUnit = system.indoorUnits.find(
+      (unit) => unit.id === plenum.attachmentId,
+    );
+    // L'attacco non supera mai la faccia della macchina: un corpo salvato più
+    // grande resta corpo, ma l'inlet si ferma alla faccia e nasce la transizione.
+    const faceWidthMm = Math.min(
+      plenum.widthMm,
+      system.genericMachine?.widthMm ?? machineUnit?.widthMm ?? plenum.widthMm,
+    );
+    const faceHeightMm = Math.min(
+      plenum.heightMm,
+      system.genericMachine?.heightMm ??
+        machineUnit?.heightMm ??
+        plenum.heightMm,
+    );
     geometry = build({
       manufacturer: system.genericMachine?.manufacturer ?? "Plenum su misura",
       model: system.genericMachine?.model ?? plenum.model ?? "Plenum su misura",
       maxAirflowM3h: system.genericMachine?.maxAirflowM3h ?? 1,
-      widthMm: preserveSavedBody
-        ? plenum.widthMm
-        : (system.genericMachine?.widthMm ?? plenum.widthMm),
-      heightMm: preserveSavedBody
-        ? plenum.heightMm
-        : (system.genericMachine?.heightMm ?? plenum.heightMm),
+      widthMm: preserveSavedBody ? plenum.widthMm : faceWidthMm,
+      heightMm: preserveSavedBody ? plenum.heightMm : faceHeightMm,
       depthMm: system.genericMachine?.depthMm ?? plenum.depthMm,
       dischargeConnection: {
-        connectionWidthMm: plenum.widthMm,
-        connectionHeightMm: plenum.heightMm,
+        connectionWidthMm: preserveSavedBody ? plenum.widthMm : faceWidthMm,
+        connectionHeightMm: preserveSavedBody ? plenum.heightMm : faceHeightMm,
         dimensionBasis: "ductOpening",
       },
       returnConnection: system.returnConnection,
     });
+  }
   return geometry?.inlet && geometry.bodyWidthMm ? geometry : null;
 }
 
@@ -437,8 +452,32 @@ export function machinePlenum(
     !geometry?.bodyWidthMm ||
     !geometry.bodyHeightMm ||
     !geometry.totalDepthMm
-  )
-    return saved ?? null;
+  ) {
+    if (!saved || saved.status !== "proposed") return saved ?? null;
+    // Geometria completa assente (macchina bare senza raccordo di catalogo):
+    // posa e profondità dalla stessa geometria provvisoria della shell 3D,
+    // altrimenti transizione e corpo divergono e il plenum si sfilà.
+    const placed = placedPlenumGeometry(project, saved);
+    if (!placed?.totalDepthMm) return saved;
+    const forward =
+      use === "supply"
+        ? { x: -Math.sin(machine.rotation), y: Math.cos(machine.rotation) }
+        : { x: Math.sin(machine.rotation), y: -Math.cos(machine.rotation) };
+    const gap = (machine.depthMm + placed.totalDepthMm) / 2000;
+    return {
+      ...saved,
+      position: {
+        x: machine.position.x + forward.x * gap,
+        y: machine.position.y + forward.y * gap,
+      },
+      rotation:
+        use === "supply" ? machine.rotation : machine.rotation + Math.PI,
+      widthMm: placed.bodyWidthMm ?? saved.widthMm,
+      heightMm: placed.bodyHeightMm ?? saved.heightMm,
+      depthMm: placed.totalDepthMm,
+      elevationM: ductedMachineElevationM(project, system, machine),
+    };
+  }
   // La mandata esce davanti alla macchina; la ripresa sta dietro, con la
   // transizione rivolta verso l'attacco della macchina.
   const forward =

@@ -20,6 +20,9 @@ import {
 } from "../air-terminals/commercial-bom";
 import { useProjectStore } from "@/stores/project-store";
 import { projectSchema } from "@/schemas/project";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
+import { addOperatorTerminal } from "@/domain/air-terminals/operator";
+import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 
 function fixture() {
   let p = guidedProjectFixture();
@@ -186,4 +189,82 @@ it("keeps a galvanized separate body and its connection", () => {
   };
   expect(terminalPlenum(p, p.airTerminals[0])?.material).toBe("galvanized");
   expect(p.airTerminals[0].plenumId).toBe(p.plenums[0].id);
+});
+
+function wallEga6Fixture(customFace: boolean) {
+  let p = guidedProjectFixture();
+  const room = p.rooms[0];
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EGA6")!
+    .variants.find((v) => v.widthMm === 1000 && v.heightMm === 300)!;
+  const operatingPointIndex = variant.operatingPoints.findIndex(
+    (op) => op.quality === "valid" && (!op.use || op.use === "return"),
+  );
+  p = addOperatorTerminal(p, {
+    familyCode: "EGA6",
+    variantId: variant.id,
+    operatingPointIndex,
+    roomId: room.id,
+    systemId: p.hvacSystems[0].id,
+    use: "return",
+    mounting: "wall",
+    lengthMm: 1000,
+    position: { x: room.centroid.x, y: room.centroid.y },
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = addTerminalPlenum(p, terminalId);
+  const plenumId = p.plenums.at(-1)!.id;
+  // Manuale con profondità custom (500, come PL20 in S.P.): la faccia resta
+  // quella di scheda, salvo il caso custom esplicito.
+  p = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === plenumId
+        ? {
+            ...pl,
+            status: "manual" as const,
+            catalogueBody: false,
+            depthMm: 500,
+            ...(customFace ? { widthMm: pl.widthMm + 100 } : {}),
+          }
+        : pl,
+    ),
+  };
+  return { p, plenumId, terminalId };
+}
+
+it("plenum a parete manuale che segue la scheda aggiorna la faccia al cambio bocchetta", () => {
+  const { p, plenumId, terminalId } = wallEga6Fixture(false);
+  const baseline = syncAttachedPlenums(structuredClone(p), p);
+  const changed = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, widthMm: 300, heightMm: 1000 } : t,
+    ),
+  };
+  const synced = syncAttachedPlenums(syncCeilingTerminals(changed), baseline);
+  const after = synced.plenums.find((pl) => pl.id === plenumId)!;
+  expect(after.widthMm).toBe(300);
+  expect(after.heightMm).toBe(1000);
+  // La profondità scelta dall'operatore resta sua.
+  expect(after.depthMm).toBe(500);
+});
+
+it("plenum a parete manuale custom preserva le quote al cambio bocchetta", () => {
+  const { p, plenumId, terminalId } = wallEga6Fixture(true);
+  const customWidth = p.plenums.find((pl) => pl.id === plenumId)!.widthMm;
+  const baseline = syncAttachedPlenums(structuredClone(p), p);
+  const changed = {
+    ...structuredClone(baseline),
+    airTerminals: baseline.airTerminals.map((t) =>
+      t.id === terminalId ? { ...t, widthMm: 300, heightMm: 1000 } : t,
+    ),
+  };
+  const synced = syncAttachedPlenums(syncCeilingTerminals(changed), baseline);
+  const after = synced.plenums.find((pl) => pl.id === plenumId)!;
+  expect(after.widthMm).toBe(customWidth);
+  expect(after.heightMm).toBe(
+    p.plenums.find((pl) => pl.id === plenumId)!.heightMm,
+  );
+  expect(after.depthMm).toBe(500);
 });

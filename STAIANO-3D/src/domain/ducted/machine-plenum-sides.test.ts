@@ -11,7 +11,11 @@ import {
 } from "./attached-plenums";
 import { placeMachineOnPlan } from "./graphic-installation";
 import { machinePlenumGeometry } from "./machine-plenum";
-import { placedPlenumGeometry, placeSupplyPlenum } from "./placement";
+import {
+  machinePlenum,
+  placedPlenumGeometry,
+  placeSupplyPlenum,
+} from "./placement";
 import type { PlenumBranch } from "./plenum";
 
 /** Macchina con plenum di mandata e due bocchette: due stacchi reali. */
@@ -353,4 +357,50 @@ it("un solo stacco senza raccordo macchina dichiarato ha ancora il corpo, non il
   expect(geometry).not.toBeNull();
   expect(geometry!.bodyWidthMm).toBe(saved.widthMm);
   expect(geometry!.ports).toHaveLength(1);
+});
+
+it("ripresa bare: l'attacco è la faccia macchina, non il corpo salvato oversize", () => {
+  let p = guidedProjectFixture();
+  const system = p.hvacSystems[0];
+  const room = p.rooms.find((r) => r.id === system.roomIds[0])!;
+  p = placeMachineOnPlan(p, system.id, room.id, room.centroid);
+  const unitId = p.hvacSystems[0].indoorUnits[0].id;
+  p = addPlenumOnMachine(p, unitId);
+  p = addPlenumOnMachine(p, unitId);
+  const returnId = p.plenums.find((pl) => pl.use === "return")!.id;
+  p = connectPlenum(p, returnId, unitId);
+  // Macchina bare senza raccordo dichiarato (caso FCZ): niente dischargeConnection.
+  delete p.hvacSystems[0].genericMachine!.dischargeConnection;
+  const unit = p.hvacSystems[0].indoorUnits[0];
+  // Corpo salvato più alto della macchina (come nel progetto S.P.: 300 vs 216).
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === returnId
+        ? {
+            ...pl,
+            status: "proposed" as const,
+            heightMm: unit.heightMm + 84,
+            depthMm: 360,
+            portCount: 2,
+            portDiameterMm: 248,
+          }
+        : pl,
+    ),
+  };
+  const saved = edited.plenums.find((pl) => pl.id === returnId)!;
+  const geometry = placedPlenumGeometry(edited, saved)!;
+  // L'inlet resta la faccia della macchina: la scatola più alta nasce con una
+  // transizione, non buttata contro la faccia.
+  expect(geometry.inlet!.connectionHeightMm).toBe(unit.heightMm);
+  expect(geometry.transitionDepthMm).toBeGreaterThan(0);
+  // Posa coerente con la shell: stessa profondità totale, contatto sulla faccia.
+  const rendered = machinePlenum(edited, system.id, "return")!;
+  expect(rendered.depthMm).toBe(geometry.totalDepthMm);
+  expect(rendered.heightMm).toBe(geometry.bodyHeightMm);
+  const fwd = { x: Math.sin(unit.rotation), y: -Math.cos(unit.rotation) };
+  const along =
+    (rendered.position.x - unit.position.x) * fwd.x +
+    (rendered.position.y - unit.position.y) * fwd.y;
+  expect(along * 1000).toBeCloseTo((unit.depthMm + rendered.depthMm) / 2, 6);
 });
