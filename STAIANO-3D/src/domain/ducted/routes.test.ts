@@ -1103,6 +1103,28 @@ it("pipeline reale S.P.: Applica plenum + ricalcolo flessibili lascia i due stac
   expect(Math.max(...east.route.map((point) => point.elevationM))).toBeGreaterThanOrEqual(
     3.0,
   );
+  // Profilo basso+bump: la maggior parte dell'arco resta alla corsia a terra
+  // (controsoffitto 2,5 + R 0,149 + margine), la salita è localizzata; il
+  // ramo impilato non deve restare al tetto del vuoto (casingRoofMax ≈3,34).
+  const arcLowPct = (route: typeof west.route, marginM: number) => {
+    const rounded = flexibleDuctCurve(route, 248);
+    if (!rounded) return 0;
+    const samples = rounded.curve.getSpacedPoints(200);
+    return (
+      (100 * samples.filter((s) => s.y <= 2.654 + marginM).length) /
+      samples.length
+    );
+  };
+  // Ovest corre sull'asse macchina (2,708 = rest + 54 mm): soglia rest+60.
+  expect(arcLowPct(west.route, 0.06)).toBeGreaterThanOrEqual(55);
+  // Est in questa fixture resta alto più a lungo: il corpo-diagonale a tutta
+  // altezza (3,5 m) chiude il bump sopra di esso, vince il climb — ma senza
+  // mai salire al tetto del vuoto.
+  expect(arcLowPct(east.route, 0.05)).toBeGreaterThanOrEqual(30);
+  expect(Math.max(...east.route.map((point) => point.elevationM))).toBeLessThanOrEqual(
+    3.2,
+  );
+  expect(east.route.some((point) => point.elevationM >= 3.3)).toBe(false);
 });
 
 it("pairs facing collars by position so left never joins right", () => {

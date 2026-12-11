@@ -1620,9 +1620,14 @@ function flexibleRouteTier(
     // In salita il tubo corre basso e sale poco prima del collare: la rampa
     // lineare lo terrebbe alto per tutta la tratta.
     const ascends = to.elevationM > from.elevationM + 0.12;
+    // Corsia a terra con salita locale: solo dove un incrocio in pianta può
+    // chiedere quota (gemello, priori o cavedio); altrove coinciderebbe col
+    // profilo basso esistente e costerebbe solo tempo di calcolo.
+    const bumpBase = casingLevel ?? restLevel ?? from.elevationM;
     const profiles: string[] = descends
       ? [
           ...restProfiles,
+          ...(casingLevel != null || twin || prior.length ? ["bump"] : []),
           ...casingProfiles,
           ...(wallDrop ? [`rest:${from.elevationM}`] : ["late"]),
           "linear",
@@ -1632,6 +1637,280 @@ function flexibleRouteTier(
         : ascends
           ? ["rise", "linear"]
           : ["late", "linear"];
+    // Incrocio in pianta fra i segmenti ab e cd (x, pianoY): t su ab, u su cd.
+    const planCross = (
+      a: Point,
+      b: Point,
+      c: Point,
+      d: Point,
+    ): { t: number; u: number } | null => {
+      const rx = b.x - a.x,
+        ry = b.y - a.y,
+        sx = d.x - c.x,
+        sy = d.y - c.y,
+        det = rx * sy - ry * sx;
+      if (Math.abs(det) < 1e-12) return null;
+      const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / det,
+        u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / det;
+      return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { t, u } : null;
+    };
+    // Coppia di punti più vicini fra ab e cd in pianta (t su ab, u su cd):
+    // gli incroci mancati di poco (spigolo sfiorato entro l'ingombro) contano
+    // come incrocio, la corsia deve salire anche lì.
+    const planClosest = (
+      a: Point,
+      b: Point,
+      c: Point,
+      d: Point,
+    ): { t: number; u: number; dist: number } => {
+      const hit = planCross(a, b, c, d);
+      if (hit) return { ...hit, dist: 0 };
+      const proj = (p: Point, q1: Point, q2: Point) => {
+        const vx = q2.x - q1.x,
+          vy = q2.y - q1.y,
+          ll = vx * vx + vy * vy;
+        return ll > 1e-12
+          ? Math.max(
+              0,
+              Math.min(1, ((p.x - q1.x) * vx + (p.y - q1.y) * vy) / ll),
+            )
+          : 0;
+      };
+      const at = (p: Point, q1: Point, q2: Point, t: number) => ({
+        x: q1.x + (q2.x - q1.x) * t,
+        y: q1.y + (q2.y - q1.y) * t,
+        d: Math.hypot(p.x - (q1.x + (q2.x - q1.x) * t), p.y - (q1.y + (q2.y - q1.y) * t)),
+      });
+      const candidates = [
+        (() => {
+          const t = proj(c, a, b);
+          return { t, u: 0, dist: at(c, a, b, t).d };
+        })(),
+        (() => {
+          const t = proj(d, a, b);
+          return { t, u: 1, dist: at(d, a, b, t).d };
+        })(),
+        (() => {
+          const u = proj(a, c, d);
+          return { t: 0, u, dist: at(a, c, d, u).d };
+        })(),
+        (() => {
+          const u = proj(b, c, d);
+          return { t: 1, u, dist: at(b, c, d, u).d };
+        })(),
+      ];
+      return candidates.reduce((best, item) =>
+        item.dist < best.dist ? item : best,
+      );
+    };
+    /**
+     * Corsia bassa con bump locali: quota di riposo ovunque, salita solo in
+     * corrispondenza degli incroci planimetrici con tubi priori o corpi
+     * attraversati. La finestra sale con pendenza ≤25° (24° ≈ π/7,5) e
+     * plateau dimensionato sull'ingombro incrociato, così i raccordi del
+     * flessibile (raggio obiettivo 2D) stanno dentro le tratte: se la
+     * finestra non ci sta (incrocio troppo vicino a un collare) il candidato
+     * muore in curva/collisione e vincono i profili alti esistenti.
+     */
+    const bumpedRoute = (shaped: Point[]): RoutePoint[] => {
+      const cum = [0];
+      for (let i = 1; i < shaped.length; i++)
+        cum.push(
+          cum[i - 1] +
+            Math.hypot(
+              shaped[i].x - shaped[i - 1].x,
+              shaped[i].y - shaped[i - 1].y,
+            ),
+        );
+      type Bump = { lo: number; hi: number; rise: number; top: number };
+      const bumps: Bump[] = [];
+      const addBump = (center: number, half: number, top: number) => {
+        if (top <= bumpBase + 0.002) return;
+        bumps.push({
+          lo: center - half,
+          hi: center + half,
+          rise: Math.max(0.85, (top - bumpBase) / Math.tan((25 * Math.PI) / 180)),
+          top,
+        });
+      };
+      const segLen = (i: number) =>
+        Math.hypot(
+          shaped[i].x - shaped[i - 1].x,
+          shaped[i].y - shaped[i - 1].y,
+        );
+      // Incroci coi tubi già tracciati (prior): la quota richiesta è sopra
+      // l'asse dell'altro tubo, ingombro suo e nostro compresi.
+      for (const hose of prior) {
+        const pts = hose.points;
+        for (let j = 1; j < pts.length; j++) {
+          const c = { x: pts[j - 1].x, y: pts[j - 1].z },
+            d = { x: pts[j].x, y: pts[j].z },
+            priorPlanLen = Math.hypot(d.x - c.x, d.y - c.y);
+          for (let i = 1; i < shaped.length; i++) {
+            const a = shaped[i - 1],
+              b = shaped[i];
+            if (priorPlanLen < 1e-6) {
+              // Tratto verticale dell'altro tubo: in pianta è un punto; se la
+              // corsia ci passa sopra entro l'ingombro, la quota va sopra la
+              // cima del tratto (il raccordo curva lo lavora già in discesa:
+              // la verifica in curva resta giudice).
+              const vx = b.x - a.x,
+                vy = b.y - a.y,
+                ll = vx * vx + vy * vy;
+              if (ll < 1e-12) continue;
+              const t = Math.max(
+                0,
+                Math.min(
+                  1,
+                  ((c.x - a.x) * vx + (c.y - a.y) * vy) / ll,
+                ),
+              );
+              if (
+                Math.hypot(a.x + vx * t - c.x, a.y + vy * t - c.y) >
+                hoseRadius + hose.radius + 0.02
+              )
+                continue;
+              addBump(
+                cum[i - 1] + t * segLen(i),
+                hoseRadius + hose.radius + 0.06,
+                Math.max(pts[j - 1].y, pts[j].y) +
+                  hoseRadius +
+                  hose.radius +
+                  0.03,
+              );
+              continue;
+            }
+            const hit = planClosest(a, b, c, d);
+            if (hit.dist > hoseRadius + hose.radius + 0.02) continue;
+            const cross = Math.abs(
+              ((b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x)) /
+                (segLen(i) * priorPlanLen || 1),
+            );
+            addBump(
+              cum[i - 1] + hit.t * segLen(i),
+              (hoseRadius + hose.radius + 0.04) / Math.max(cross, 0.25),
+              pts[j - 1].y +
+                (pts[j].y - pts[j - 1].y) * hit.u +
+                hoseRadius +
+                hose.radius +
+                0.03,
+            );
+          }
+        }
+      }
+      // Attraversamenti dei corpi (plenum, pilastri pieni): in pianta la
+      // corsia entra nell'impronta; la quota richiesta è sopra il tetto.
+      for (const body of volumes) {
+        if (
+          "triangles" in body ||
+          startIds.includes(body.deviceId) ||
+          endIds.includes(body.deviceId)
+        )
+          continue;
+        const poly = body.cornersXY;
+        if (poly.length < 3) continue;
+        const top = body.maxZ + hoseRadius + 0.03;
+        if (top <= bumpBase + 0.002) continue;
+        let sIn = Infinity,
+          sOut = -Infinity,
+          nearS = Infinity,
+          nearHalf = 0,
+          nearDist = Infinity;
+        for (let i = 1; i < shaped.length; i++) {
+          const a = shaped[i - 1],
+            b = shaped[i],
+            ts = [0, 1];
+          for (let e = 0; e < poly.length; e++) {
+            const hit = planCross(a, b, poly[e], poly[(e + 1) % poly.length]);
+            if (hit) ts.push(hit.t);
+            // Sfioramento entro l'ingombro (spigolo mancato di pochi mm):
+            // senza entrata nel poligono serve comunque il bump sul punto
+            // più vicino al corpo.
+            const c0 = poly[e],
+              d0 = poly[(e + 1) % poly.length],
+              near = planClosest(a, b, c0, d0);
+            if (near.dist < hoseRadius + 0.02 && near.dist < nearDist) {
+              nearDist = near.dist;
+              const edgeLen = Math.hypot(d0.x - c0.x, d0.y - c0.y);
+              const sin = Math.abs(
+                ((b.x - a.x) * (d0.y - c0.y) - (b.y - a.y) * (d0.x - c0.x)) /
+                  (segLen(i) * edgeLen || 1),
+              );
+              nearS = cum[i - 1] + near.t * segLen(i);
+              nearHalf = (hoseRadius + 0.06) / Math.max(sin, 0.25);
+            }
+          }
+          ts.sort((x, y) => x - y);
+          for (let k = 0; k + 1 < ts.length; k++) {
+            const mid = {
+              x: a.x + (b.x - a.x) * ((ts[k] + ts[k + 1]) / 2),
+              y: a.y + (b.y - a.y) * ((ts[k] + ts[k + 1]) / 2),
+            };
+            if (!pointInPolygon(mid, poly)) continue;
+            sIn = Math.min(sIn, cum[i - 1] + ts[k] * segLen(i));
+            sOut = Math.max(sOut, cum[i - 1] + ts[k + 1] * segLen(i));
+          }
+        }
+        if (Number.isFinite(sIn))
+          addBump(
+            (sIn + sOut) / 2,
+            (sOut - sIn) / 2 + hoseRadius + 0.06,
+            top,
+          );
+        else if (Number.isFinite(nearS)) addBump(nearS, nearHalf, top);
+      }
+      if (!bumps.length)
+        return shaped.map((point) => ({
+          ...point,
+          elevationM: inVoidAbove(bumpBase, point),
+        }));
+      return shaped.map((point, i) => {
+        if (Math.hypot(point.x - from.x, point.y - from.y) <= 0.02)
+          return { ...point, elevationM: from.elevationM };
+        const base = inVoidAbove(bumpBase, point),
+          s = cum[i];
+        let z = base;
+        const totalLen = cum.at(-1) ?? 0;
+        for (const bump of bumps) {
+          let f =
+            s < bump.lo - bump.rise || s > bump.hi + bump.rise
+              ? 0
+              : s < bump.lo
+                ? (s - (bump.lo - bump.rise)) / bump.rise
+                : s > bump.hi
+                  ? (bump.hi + bump.rise - s) / bump.rise
+                  : 1;
+          // Bump vicino alla discesa nel cavedio: ridiscendere a rest prima
+          // del collare fa tagliare al raccordo lo spigolo del foro (la
+          // curva arriva in piano solo se il plateau la porta al punto di
+          // discesa). Sotto 1 m dalla fine il plateau prosegue fino in fondo.
+          if (
+            s > bump.hi &&
+            casingLevel != null &&
+            totalLen - (bump.hi + bump.rise) < 1.0
+          )
+            f = 1;
+          if (f <= 0) continue;
+          const top = inVoidAbove(bump.top, point);
+          z = Math.max(z, base + (top - base) * f);
+        }
+        return { ...point, elevationM: z };
+      });
+    };
+    // Quanto il profilo sta sopra la corsia bassa, lungo l'arco: penalità di
+    // scoring per i profili alti (climb) e per il bump, così a parità di
+    // pulizia vince chi resta basso più a lungo.
+    const heightPenalty = (pts: RoutePoint[], base: number) => {
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1],
+          b = pts[i];
+        total +=
+          Math.hypot(b.x - a.x, b.y - a.y, b.elevationM - a.elevationM) *
+          Math.max(0, (a.elevationM + b.elevationM) / 2 - base - 0.02);
+      }
+      return total;
+    };
     const lateDescent = (route: Point[]): RoutePoint[] => {
       const high = Math.max(from.elevationM, to.elevationM);
       const count = route.length;
@@ -2162,69 +2441,81 @@ function flexibleRouteTier(
           const shapedBase = densifyPlan(route);
           const shapedVariants: Point[][] = [shapedBase];
           for (const shaped of shapedVariants) {
+            const shapedTyped =
+              profile === "late"
+                ? lateDescent(shaped)
+                : profile === "bump"
+                  ? bumpedRoute(shaped)
+                  : profile === "rise"
+                    ? lateAscent(shaped)
+                    : profile === "flat"
+                      ? to.elevationM >= from.elevationM
+                        ? lateAscent(shaped)
+                        : lateDescent(shaped)
+                      : profile.startsWith("climb:")
+                        ? // Salita dolce dal vuoto, completata prima del collare: la
+                          // curva che scende nel cavedio deve arrivare in piano.
+                          // Il raccordo d'uscita resta orizzontale: il tubo deve
+                          // lasciare il collare dritto (e il percorso congelato
+                          // deve poter essere ricostruito tale e quale).
+                          shaped.map((point, i) => {
+                            const level = Number(profile.slice(6));
+                            if (
+                              Math.hypot(point.x - from.x, point.y - from.y) <=
+                              0.02
+                            )
+                              return { ...point, elevationM: from.elevationM };
+                            const ramp = Math.min(
+                              1,
+                              i / Math.max(1, (shaped.length - 1) * 0.6),
+                            );
+                            return {
+                              ...point,
+                              elevationM: inVoidAbove(
+                                from.elevationM +
+                                  (level - from.elevationM) * ramp,
+                                point,
+                              ),
+                            };
+                          })
+                        : profile.startsWith("rest:")
+                          ? shaped.map((point) => ({
+                              ...point,
+                              elevationM: inVoidAbove(
+                                Math.max(
+                                  Number(profile.slice(5)),
+                                  from.elevationM,
+                                ),
+                                point,
+                              ),
+                            }))
+                          : shaped.map((point, i) => ({
+                              ...point,
+                              elevationM: inVoid(
+                                from.elevationM +
+                                  ((to.elevationM - from.elevationM) * i) /
+                                    Math.max(1, shaped.length - 1),
+                                point,
+                              ),
+                            }));
             const points = withoutRepeats([
               start,
               leadInVoid(from, sourceSide),
               ...straightOut(leadInVoid(from, sourceSide), start, sourceOffset),
-              ...(profile === "late"
-                ? lateDescent(shaped)
-                : profile === "rise"
-                  ? lateAscent(shaped)
-                  : profile === "flat"
-                    ? to.elevationM >= from.elevationM
-                      ? lateAscent(shaped)
-                      : lateDescent(shaped)
-                    : profile.startsWith("climb:")
-                      ? // Salita dolce dal vuoto, completata prima del collare: la
-                        // curva che scende nel cavedio deve arrivare in piano.
-                        // Il raccordo d'uscita resta orizzontale: il tubo deve
-                        // lasciare il collare dritto (e il percorso congelato
-                        // deve poter essere ricostruito tale e quale).
-                        shaped.map((point, i) => {
-                          const level = Number(profile.slice(6));
-                          if (
-                            Math.hypot(point.x - from.x, point.y - from.y) <=
-                            0.02
-                          )
-                            return { ...point, elevationM: from.elevationM };
-                          const ramp = Math.min(
-                            1,
-                            i / Math.max(1, (shaped.length - 1) * 0.6),
-                          );
-                          return {
-                            ...point,
-                            elevationM: inVoidAbove(
-                              from.elevationM +
-                                (level - from.elevationM) * ramp,
-                              point,
-                            ),
-                          };
-                        })
-                      : profile.startsWith("rest:")
-                        ? shaped.map((point) => ({
-                            ...point,
-                            elevationM: inVoidAbove(
-                              Math.max(
-                                Number(profile.slice(5)),
-                                from.elevationM,
-                              ),
-                              point,
-                            ),
-                          }))
-                        : shaped.map((point, i) => ({
-                            ...point,
-                            elevationM: inVoid(
-                              from.elevationM +
-                                ((to.elevationM - from.elevationM) * i) /
-                                  Math.max(1, shaped.length - 1),
-                              point,
-                            ),
-                          }))),
+              ...shapedTyped,
               ...straightOut(leadInVoid(to, targetSide), end, targetOffset),
               leadInVoid(to, targetSide),
               end,
             ]);
-            tryPoints(points, shaped);
+            // Penalità quota solo per i profili che salgono dal vuoto (bump e
+            // climb): gli altri profili storici non cambiano punteggio.
+            const extraCost =
+              profile === "bump"
+                ? heightPenalty(shapedTyped, bumpBase) * 0.8
+                : profile.startsWith("climb:") && casingLevel != null
+                  ? heightPenalty(shapedTyped, casingLevel) * 0.8
+                  : 0;
+            tryPoints(points, shaped, extraCost);
           }
         }
       }
