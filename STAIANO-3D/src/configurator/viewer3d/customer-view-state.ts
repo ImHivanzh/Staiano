@@ -9,6 +9,27 @@ export const sunSettingsSchema = z.object({
   northDeg: z.number().min(0).max(360),
 });
 
+/** Fase F4 condivisa PC↔TV: anteprima (look, niente tracer) o render completo. */
+export type PhotoStage = "preview" | "render";
+
+/**
+ * Il tracer è montato? Legacy coerente: `stage` assente (payload senza
+ * fase) vale "render" ovunque — è anche il default dello schema, quindi
+ * un payload vecchio con photo=true allinea tutti al comportamento
+ * storico (render subito), PC e TV. `readOnly` resta in firma per i
+ * chiamanti ma non influenza più la derivazione.
+ */
+export function photoMounted(
+  photo: boolean,
+  stage: PhotoStage | undefined,
+  // Legacy coerente: readOnly non influenza più la derivazione (firma invariata).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  readOnly: boolean,
+): boolean {
+  if (!photo) return false;
+  return (stage ?? "render") === "render";
+}
+
 /** Stato della proiezione sulla TV: lo stesso valore vale per il PC e per la Vista Cliente. */
 export const customerViewSchema = z.object({
   systemOn: z.boolean(),
@@ -21,6 +42,12 @@ export const customerViewSchema = z.object({
   light: sunSettingsSchema.nullable().default(null),
   /** F4: path tracing progressivo sull'inquadratura corrente. */
   photo: z.boolean().default(false),
+  /**
+   * Fase F4 propagata (Esc dal render = preview anche sulla TV).
+   * Default "render": un payload vecchio con photo=true resta il
+   * comportamento odierno (tracer subito).
+   */
+  photoStage: z.enum(["preview", "render"]).default("render"),
 });
 export type CustomerViewValues = z.infer<typeof customerViewSchema>;
 /** `social` (orbita automatica in 9:16) e `recording` (registrazione del video) valgono solo sulla TV: non passano al PC. */
@@ -41,13 +68,14 @@ export const useCustomerView = create<CustomerViewState>(() => ({
   xray: false,
   light: null,
   photo: false,
+  photoStage: "render",
   social: false,
   recording: false,
   captions: true,
   progress: 0,
 }));
 export const customerViewValues = (): CustomerViewValues => {
-  const { systemOn, comfort, tour, explain, xray, light, photo } =
+  const { systemOn, comfort, tour, explain, xray, light, photo, photoStage } =
     useCustomerView.getState();
-  return { systemOn, comfort, tour, explain, xray, light, photo };
+  return { systemOn, comfort, tour, explain, xray, light, photo, photoStage };
 };

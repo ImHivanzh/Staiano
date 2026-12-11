@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   customerViewSchema,
   customerViewValues,
+  photoMounted,
   useCustomerView,
 } from "./customer-view-state";
 
@@ -21,7 +22,21 @@ describe("customerViewSchema", () => {
       xray: false,
       light: null,
       photo: false,
+      // Payload legacy senza fase F4: default render (comportamento odierno).
+      photoStage: "render",
     });
+  });
+
+  it("preserva una fase F4 esplicita preview dal payload", () => {
+    const parsed = customerViewSchema.parse({
+      systemOn: false,
+      comfort: "cool",
+      tour: false,
+      explain: false,
+      photo: true,
+      photoStage: "preview",
+    });
+    expect(parsed.photoStage).toBe("preview");
   });
 
   it("accetta radiografia e sole validi", () => {
@@ -74,24 +89,42 @@ describe("customerViewSchema", () => {
 });
 
 describe("customerViewValues", () => {
-  it("trasmette radiografia, sole e render F4", () => {
+  it("trasmette radiografia, sole e render F4 con la sua fase", () => {
     useCustomerView.setState({
       systemOn: true,
       xray: true,
       photo: true,
+      photoStage: "preview",
       light: { hour: 9, dayOfYear: 355, latitude: 41.9, northDeg: 45 },
     });
     expect(customerViewValues()).toMatchObject({
       systemOn: true,
       xray: true,
       photo: true,
+      photoStage: "preview",
       light: { hour: 9, dayOfYear: 355 },
     });
     useCustomerView.setState({
       systemOn: false,
       xray: false,
       photo: false,
+      photoStage: "render",
       light: null,
     });
+  });
+});
+
+describe("photoMounted", () => {
+  it("monta il tracer solo in fase render (o legacy sulla TV)", () => {
+    expect(photoMounted(true, "render", false)).toBe(true);
+    expect(photoMounted(true, "render", true)).toBe(true);
+    // Esc propagato: preview sincronizzata sulla TV spegne il tracer.
+    expect(photoMounted(true, "preview", true)).toBe(false);
+    expect(photoMounted(true, "preview", false)).toBe(false);
+    // Payload legacy senza stage: render ovunque (legacy coerente).
+    expect(photoMounted(true, undefined, true)).toBe(true);
+    expect(photoMounted(true, undefined, false)).toBe(true);
+    expect(photoMounted(false, "render", true)).toBe(false);
+    expect(photoMounted(false, undefined, true)).toBe(false);
   });
 });

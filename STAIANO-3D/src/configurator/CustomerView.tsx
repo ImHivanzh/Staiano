@@ -28,6 +28,7 @@ import {
 } from "./viewer3d/customer-camera";
 import {
   customerViewSchema,
+  customerViewValues,
   useCustomerView,
   type CustomerViewState,
 } from "./viewer3d/customer-view-state";
@@ -52,12 +53,9 @@ export function CustomerView() {
   // Cambio dalla TV: vale subito qui e viene comunicato al PC.
   const change = (next: Partial<CustomerViewState>) => {
     useCustomerView.setState(next);
-    const { systemOn, comfort, tour, explain, xray, light, photo } =
-      useCustomerView.getState();
-    link.current?.postMessage({
-      type: "view",
-      view: { systemOn, comfort, tour, explain, xray, light, photo },
-    });
+    // Payload completo dallo store (photoStage incluso): un toggle TV non
+    // deve mai far saltare la fase F4 del PC al default "render" del parse.
+    link.current?.postMessage({ type: "view", view: customerViewValues() });
   };
   // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
   const setLight = (patch: Partial<SunSettings>) =>

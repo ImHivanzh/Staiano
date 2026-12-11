@@ -39,7 +39,10 @@ export function navigationHint(mode: ViewerMode, coarsePointer: boolean) {
 export function navigationRows(mode: ViewerMode, coarsePointer: boolean) {
   const common = [
     { keys: "L", action: "accendi/spegni le luci interne" },
-    { keys: "F4", action: "genera immagine con path tracing" },
+    {
+      keys: "F4",
+      action: "anteprima del render — secondo F4: render completo",
+    },
   ];
   if (coarsePointer)
     return mode === "interior"

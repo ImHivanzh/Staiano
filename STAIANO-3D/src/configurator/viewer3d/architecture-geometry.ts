@@ -1,5 +1,6 @@
 import type { Project, Room, Wall } from "@/schemas/project";
 import { distance } from "@/domain/geometry/primitives";
+import { distanceToSegment } from "@/domain/sketch/geometry";
 
 export type ArchitecturalOpening = Project["openings"][number] & {
   sillHeightM?: number | null;
@@ -114,6 +115,55 @@ export function liningHeight(
   const full = architecturalWallHeight(wall, rooms, defaultHeightM);
   const ceiling = rooms.find((r) => r.id === roomId)?.ceilingHeightM;
   return ceiling && ceiling < full ? ceiling : full;
+}
+
+/**
+ * La camera è dentro il pieno di un muro? Punto in coordinate pianta
+ * (x, y = asse Z del mondo), quota camera in metri. I vani misurati
+ * (porta dal pavimento, finestra dal davanzale noto) escludono il loro
+ * span: stare nella soglia non è stare nel muro.
+ */
+export function cameraInsideWall(
+  point: { x: number; y: number },
+  cameraY: number,
+  walls: readonly Wall[],
+  rooms: readonly Room[],
+  defaultHeightM: number,
+  openings: readonly ArchitecturalOpening[] = [],
+): boolean {
+  for (const wall of walls) {
+    if (!(cameraY < architecturalWallHeight(wall, rooms, defaultHeightM)))
+      continue;
+    // Margine anti-jitter: appoggiarsi al filo interno del muro non è
+    // starci dentro; serve essere strettamente oltre il filo meno 1 cm.
+    if (
+      distanceToSegment(point, wall.start, wall.end) >=
+      wall.thickness / 2 - 0.01
+    )
+      continue;
+    const length = distance(wall.start, wall.end);
+    if (length < 1e-8) return true;
+    const along =
+      ((point.x - wall.start.x) * (wall.end.x - wall.start.x) +
+        (point.y - wall.start.y) * (wall.end.y - wall.start.y)) /
+      length;
+    const inOpening = openings.some((opening) => {
+      if (opening.wallId !== wall.id || opening.floorId !== wall.floorId)
+        return false;
+      const bottom =
+        opening.type === "door" ? 0 : (opening.sillHeightM ?? null);
+      if (bottom === null) return false;
+      // Intervallo semi-aperto: lo stipite finale non è vano.
+      return (
+        along >= opening.offsetM &&
+        along < opening.offsetM + opening.widthM &&
+        cameraY >= bottom &&
+        cameraY < bottom + opening.heightM
+      );
+    });
+    if (!inOpening) return true;
+  }
+  return false;
 }
 
 /** Limit an isolated room to its own span of a longer shared wall. */

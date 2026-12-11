@@ -55,6 +55,7 @@ import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { formatNumber } from "@/utils/format";
 import { deviceCodes } from "@/services/export/device-codes";
 import { ArchitectureMeshes } from "./ArchitectureMeshes";
+import { cameraInsideWall } from "./architecture-geometry";
 import { ContextFloors } from "./ContextFloors";
 import { DeviceMeshes } from "./DeviceMeshes";
 import { grilleOpens } from "./EcoclimaGrille";
@@ -111,7 +112,11 @@ import { roomMeasuredSides } from "@/domain/geometry/dimensions";
 import { systemLinearBalances } from "@/domain/air-terminals/linear-meters";
 import { ComfortFlows } from "./ComfortFlows";
 import type { ComfortMode } from "./comfort-fields";
-import { useCustomerView } from "./customer-view-state";
+import {
+  photoMounted as resolvePhotoMounted,
+  useCustomerView,
+  type PhotoStage,
+} from "./customer-view-state";
 import { ViewShift } from "./ViewShift";
 import {
   SOCIAL_MAX_SHOTS,
@@ -206,6 +211,41 @@ function CameraHeight({ onHeight }: { onHeight: (y: number) => void }) {
     if (Math.abs(camera.position.y - last.current) < 0.05) return;
     last.current = camera.position.y;
     onHeight(camera.position.y);
+  });
+  return null;
+}
+
+/**
+ * Avviso «camera in una parete» per l'anteprima F4: lo stato cambia solo
+ * al fronte del booleano, mai a ogni fotogramma.
+ */
+function WallProbe({
+  walls,
+  rooms,
+  openings,
+  defaultHeightM,
+  onInside,
+}: {
+  walls: Project["walls"];
+  rooms: Project["rooms"];
+  openings: Project["openings"];
+  defaultHeightM: number;
+  onInside: (inside: boolean) => void;
+}) {
+  const camera = useThree((state) => state.camera);
+  const last = useRef<boolean | null>(null);
+  useFrame(() => {
+    const inside = cameraInsideWall(
+      { x: camera.position.x, y: camera.position.z },
+      camera.position.y,
+      walls,
+      rooms,
+      defaultHeightM,
+      openings,
+    );
+    if (inside === last.current) return;
+    last.current = inside;
+    onInside(inside);
   });
   return null;
 }
@@ -313,6 +353,7 @@ export default function Viewer3D({
   const [channelPanel, setChannelPanel] = useState(false);
   // F4: path tracing progressivo sull'inquadratura corrente (stile D5).
   const photoMode = useCustomerView((state) => state.photo);
+  const syncedPhotoStage = useCustomerView((state) => state.photoStage);
   const [photoSamples, setPhotoSamples] = useState(0);
   const [photoComplete, setPhotoComplete] = useState(false);
   const [photoDenoise, setPhotoDenoise] = useState<{
@@ -320,6 +361,15 @@ export default function Viewer3D({
     method: "pending" | "oidn" | "bilateral";
   }>({ ready: false, method: "pending" });
   const [photoError, setPhotoError] = useState("");
+  // F4 in due tempi: il 1° accende il look foto in anteprima (camera libera,
+  // niente tracer), il 2° monta il path tracer. Lo stage vive locale sul PC
+  // e viaggia nello store condiviso (`photoStage`): la TV segue la fase
+  // sincronizzata, così Esc dal render spegne il tracer anche lì.
+  const [photoStage, setPhotoStage] = useState<PhotoStage>("preview");
+  const photoStageRef = useRef<PhotoStage>("preview");
+  // Stage effettivo: sulla TV conta solo quello sincronizzato dal PC.
+  const effectivePhotoStage = readOnly ? syncedPhotoStage : photoStage;
+  const [cameraInWall, setCameraInWall] = useState(false);
   /** Chiesto dal pulsante «Salva immagine», eseguito nel frame del tracer. */
   const photoCapture = useRef<(() => void) | null>(null);
   const poseRef = useRef<PhotoPose | null>(null);
@@ -331,16 +381,25 @@ export default function Viewer3D({
   } | null>(null);
   /** Impostazioni da ripristinare uscendo da F4 in interna (stesso pattern della Vista interna). */
   const photoView = useRef<{ cutaway: boolean; xray: boolean } | null>(null);
-  /** Xray letto in togglePhoto prima di spegnerlo: l'effect F4 lo salva da qui. */
+  /** Xray letto in advancePhoto prima di spegnerlo: l'effect F4 lo salva da qui. */
   const photoXray = useRef<boolean | null>(null);
-  // Smontaggio con F4 attiva: lo store globale non resta con xray spento.
+  // Smontaggio con F4 attiva: lo store globale non resta con xray spento
+  // né con `photo` acceso (al rimontaggio stage e look ripartono da zero).
+  // Lo store è esterno al componente: scriverlo in cleanup è sicuro.
   useEffect(
     () => () => {
       const prev = photoView.current;
-      if (prev) {
-        photoView.current = null;
-        useCustomerView.setState({ xray: prev.xray });
-      }
+      photoView.current = null;
+      const savedXray = prev?.xray ?? photoXray.current;
+      photoXray.current = null;
+      if (prev) setCutaway(prev.cutaway);
+      const state = useCustomerView.getState();
+      const patch: Partial<typeof state> = {};
+      if (savedXray !== null && state.xray !== savedXray)
+        patch.xray = savedXray;
+      if (state.photo) patch.photo = false;
+      if (state.photoStage !== "preview") patch.photoStage = "preview";
+      if (Object.keys(patch).length) useCustomerView.setState(patch);
     },
     [],
   );
@@ -1236,26 +1295,88 @@ export default function Viewer3D({
       setRenderProgress("");
     }
   }
-  /** F4: accende/spegne il path tracing progressivo sulla vista corrente. */
-  const togglePhoto = useCallback(() => {
+  /** Il canvas smontato dal tracer si porterebbe dietro l'ultimo dataset.denoise. */
+  const clearDenoiseDataset = useCallback(() => {
+    container.current
+      ?.querySelector("canvas")
+      ?.removeAttribute("data-denoise");
+  }, []);
+  const resetPhotoProgress = useCallback(() => {
     setPhotoSamples(0);
     setPhotoComplete(false);
     setPhotoDenoise({ ready: false, method: "pending" });
+    setPhotoError("");
+  }, []);
+  /** Propaga la fase F4 alla TV solo su cambio reale (niente eco a vuoto). */
+  const syncPhotoStage = useCallback((stage: PhotoStage) => {
+    if (useCustomerView.getState().photoStage !== stage)
+      useCustomerView.setState({ photoStage: stage });
+  }, []);
+  const exitPhoto = useCallback(() => {
+    resetPhotoProgress();
+    photoStageRef.current = "preview";
+    setPhotoStage("preview");
+    setCameraInWall(false);
+    clearDenoiseDataset();
+    const state = useCustomerView.getState();
+    if (state.photo || state.photoStage !== "preview")
+      useCustomerView.setState({ photo: false, photoStage: "preview" });
+  }, [clearDenoiseDataset, resetPhotoProgress]);
+  /** Render → anteprima: smonta il tracer, look e camera restano. */
+  const backToPreview = useCallback(() => {
+    resetPhotoProgress();
+    photoStageRef.current = "preview";
+    setPhotoStage("preview");
+    setCameraInWall(false);
+    clearDenoiseDataset();
+    syncPhotoStage("preview");
+  }, [clearDenoiseDataset, resetPhotoProgress, syncPhotoStage]);
+  /**
+   * F4 in due tempi: off → anteprima (look foto, camera libera) → render
+   * (monta il tracer sull'inquadratura) → off. Il fronte di `photo` resta
+   * uno solo (ingresso in anteprima): il salvataggio del ripristino avviene
+   * lì, il secondo F4 non lo ripete.
+   */
+  const advancePhoto = useCallback(() => {
     const state = useCustomerView.getState();
     if (!state.photo) {
+      resetPhotoProgress();
+      photoStageRef.current = "preview";
+      setPhotoStage("preview");
+      setCameraInWall(false);
+      clearDenoiseDataset();
       // Xray spento PRIMA di accendere F4: niente dissolvenza di radiografia
       // catturata nei primi campioni del tracer.
       photoXray.current = state.xray;
       if (state.xray) useCustomerView.setState({ xray: false });
+      useCustomerView.setState({ photo: true, photoStage: "preview" });
+      return;
     }
-    useCustomerView.setState({ photo: !state.photo });
-  }, []);
-  const exitPhoto = useCallback(() => {
-    setPhotoSamples(0);
-    setPhotoComplete(false);
-    setPhotoDenoise({ ready: false, method: "pending" });
-    useCustomerView.setState({ photo: false });
-  }, []);
+    if (photoStageRef.current === "preview") {
+      resetPhotoProgress();
+      photoStageRef.current = "render";
+      setPhotoStage("render");
+      syncPhotoStage("render");
+      return;
+    }
+    exitPhoto();
+  }, [clearDenoiseDataset, exitPhoto, resetPhotoProgress, syncPhotoStage]);
+  /** Esc: dal render torna all'anteprima, dall'anteprima esce del tutto. */
+  const escapePhoto = useCallback(() => {
+    if (!useCustomerView.getState().photo) return;
+    if (photoStageRef.current === "render") backToPreview();
+    else exitPhoto();
+  }, [backToPreview, exitPhoto]);
+  // Cambi remoti di fase (TV/altra finestra): il PC allinea lo stage locale.
+  // Solo con photo attiva e solo su differenza reale: nessun ciclo, perché
+  // le callback scrivono lo store solo in transizione e questo non lo scrive.
+  useEffect(() => {
+    if (readOnly) return;
+    if (!useCustomerView.getState().photo) return;
+    if (syncedPhotoStage === photoStageRef.current) return;
+    photoStageRef.current = syncedPhotoStage;
+    setPhotoStage(syncedPhotoStage);
+  }, [syncedPhotoStage, readOnly]);
   useEffect(() => {
     if (photoMode) {
       if (photoView.current) return;
@@ -1276,14 +1397,18 @@ export default function Viewer3D({
       photoView.current = { cutaway, xray: photoXray.current ?? xray };
       setCutaway(false);
       if (xray) useCustomerView.setState({ xray: false });
-    } else if (photoView.current) {
+    } else {
+      // Uscita: cutaway solo se salvato (camera sotto soffitto all'ingresso);
+      // l'xray spento in advancePhoto va ripristinato comunque, anche quando
+      // il check soffitto sopra è uscito prima di salvare photoView.
       const prev = photoView.current;
       photoView.current = null;
+      const savedXray = prev?.xray ?? photoXray.current;
       photoXray.current = null;
       // In Vista interna il ripristino cutaway è di interiorView: qui resta
       // forzato spento, e interiorView ha già il valore giusto (ingresso F4/interna).
-      if (!interiorView.current) setCutaway(prev.cutaway);
-      useCustomerView.setState({ xray: prev.xray });
+      if (prev && !interiorView.current) setCutaway(prev.cutaway);
+      if (savedXray !== null) useCustomerView.setState({ xray: savedXray });
     }
     // Solo il fronte di photoMode conta: i valori salvati sono quelli del render di ingresso.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1305,27 +1430,39 @@ export default function Viewer3D({
       () => download(dataUrl),
     );
   }, []);
-  const photoRef = useRef(togglePhoto);
-  photoRef.current = togglePhoto;
+  // advancePhoto/escapePhoto sono stabili (useCallback su soli ref e setter):
+  // l'effect tastiera li chiama in chiusura senza ref di comodo.
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
-        event.key !== "F4" ||
+        (event.key !== "F4" && event.key !== "Escape") ||
         event.ctrlKey ||
         event.altKey ||
         event.metaKey ||
         target?.isContentEditable ||
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "") ||
+        document.querySelector("dialog[open]")
       )
         return;
+      // Esc fuori da F4 resta degli altri: nessun preventDefault a vuoto.
+      if (event.key === "Escape" && !useCustomerView.getState().photo)
+        return;
+      // Tasto tenuto premuto: una sola transizione per pressione (come
+      // KeyL), ma il default sui repeat va comunque soppresso — dopo le
+      // guardie, così in un input non intercettiamo nulla.
+      if (event.repeat) {
+        event.preventDefault();
+        return;
+      }
       event.preventDefault();
-      photoRef.current();
+      if (event.key === "Escape") escapePhoto();
+      else advancePhoto();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readOnly]);
+  }, [readOnly, advancePhoto, escapePhoto]);
   // 1/2/3 cambiano inquadratura anche senza aprire il menu. Con un dialogo
   // aperto i tasti restano suoi.
   useEffect(() => {
@@ -1360,12 +1497,34 @@ export default function Viewer3D({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [readOnly, chooseViewMode]);
-  // Qualsiasi gesto sulla scena chiude il render e riporta il 3D vivo.
+  // Col tracer montato qualsiasi gesto sulla scena chiude la foto e
+  // riporta il 3D vivo. In anteprima i gesti sono liberi: servono a
+  // inquadrare. La condizione segue lo stage effettivo: sulla TV è quello
+  // sincronizzato dal PC (Esc a preview spegne anche la regola gesti lì).
   useEffect(() => {
-    if (!photoMode) return;
+    if (!resolvePhotoMounted(photoMode, effectivePhotoStage, readOnly))
+      return;
     const leave = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key === "F4") return;
-      // I pulsanti del HUD non sono gesti sulla scena: il salvataggio non chiude il render.
+      if (
+        event instanceof KeyboardEvent &&
+        (event.isComposing ||
+          event.key === "F4" ||
+          event.key === "Escape" ||
+          // Modificatori puri, Tab e tasti di composizione/IME non sono
+          // gesti sulla scena (Dead = accenti morti).
+          event.key === "Shift" ||
+          event.key === "Control" ||
+          event.key === "Alt" ||
+          event.key === "Meta" ||
+          event.key === "Tab" ||
+          event.key === "CapsLock" ||
+          event.key === "Dead" ||
+          event.key === "Process")
+      )
+        return;
+      // HUD, summary Vista 3D e pulsante F4 in toolbar non sono gesti:
+      // senza scudo, il loro pointerdown uscirebbe dal render e il click
+      // rientrerebbe in preview.
       if (
         event.target instanceof Element &&
         event.target.closest('[data-photo="on"]')
@@ -1380,7 +1539,7 @@ export default function Viewer3D({
       for (const type of ["pointerdown", "wheel", "keydown"])
         window.removeEventListener(type, leave);
     };
-  }, [photoMode, exitPhoto]);
+  }, [photoMode, effectivePhotoStage, readOnly, exitPhoto]);
   const floorName = p?.floors.find((f) => f.id === activeFloorId)?.name ?? "";
   const sketchOn = useSketchStore((s) => s.active);
   const sketchTool = useSketchStore((s) => s.session.tool);
@@ -1420,6 +1579,16 @@ export default function Viewer3D({
       (photoRoom.ceilingHeightM ?? photoRoom.heightM)
       ? 256
       : PHOTO_SAMPLES;
+  // Anteprima F4 sul PC: look foto senza tracer, camera libera. Il tracer si
+  // monta solo in fase render; sulla TV la fase è quella sincronizzata dal
+  // PC (payload legacy senza fase = render, comportamento storico).
+  const photoPreview =
+    photoMode && effectivePhotoStage === "preview" && !readOnly;
+  const photoMounted = resolvePhotoMounted(
+    photoMode,
+    effectivePhotoStage,
+    readOnly,
+  );
   return (
     <div
       ref={container}
@@ -1533,7 +1702,9 @@ export default function Viewer3D({
                 </button>
               )}
               <details className={styles.settings} name="viewer-menus">
-                <summary>
+                {/* Scudo come il pulsante F4: aprire il menu da render non
+                    deve uscire dalla foto (il click dopo rientrerebbe). */}
+                <summary data-photo="on">
                   <Cube size={18} aria-hidden="true" />
                   Vista 3D
                 </summary>
@@ -1669,12 +1840,23 @@ export default function Viewer3D({
                       {renderBusy ? "Generazione render…" : "Salva render"}
                     </button>
                     <button
-                      onClick={togglePhoto}
+                      onClick={advancePhoto}
+                      data-photo="on"
                       aria-pressed={photoMode}
-                      title="Path tracing progressivo di questa inquadratura (F4). Muovendo la vista si torna al 3D."
+                      title={
+                        !photoMode
+                          ? "Anteprima del render di questa inquadratura (F4): muovi la vista, poi di nuovo F4 per il render completo."
+                          : photoPreview
+                            ? "Render completo di questa inquadratura (F4). Esc esce dall'anteprima."
+                            : "Chiudi il render (F4). Esc torna all'anteprima."
+                      }
                     >
                       <Scan size={16} aria-hidden="true" />
-                      {photoMode ? "Chiudi render" : "Render F4"}
+                      {!photoMode
+                        ? "Anteprima F4"
+                        : photoPreview
+                          ? "Render completo"
+                          : "Chiudi render"}
                     </button>
                     {renderBusy && (
                       <small className={styles.renderStatus} role="status">
@@ -2544,10 +2726,10 @@ export default function Viewer3D({
                     />
                   </Suspense>
                 )}
-                {photoMode && (
+                {photoMounted && (
                   <Suspense fallback={null}>
                     <PhotoMode
-                      active={photoMode}
+                      active={photoMounted}
                       sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}`}
                       frame={frame}
                       target={photoTarget}
@@ -2572,6 +2754,17 @@ export default function Viewer3D({
                 />
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />
                 <PoseProbe onPose={(next) => (poseRef.current = next)} />
+                {photoPreview && (
+                  <WallProbe
+                    walls={walls}
+                    rooms={rooms}
+                    openings={p?.openings ?? []}
+                    defaultHeightM={
+                      p?.projectSettings.defaultHeightM ?? 2.7
+                    }
+                    onInside={setCameraInWall}
+                  />
+                )}
                 <CompassProbe needle={compassNeedle} />
                 <CameraHeight onHeight={setCameraY} />
                 {readOnly && social && (
@@ -2583,49 +2776,85 @@ export default function Viewer3D({
             </WebGLError>
             {photoMode && (
               <div className={styles.photoHud} role="status" data-photo="on">
-                <div className={styles.photoHudRow}>
-                  <strong>Path tracing</strong>
-                  <small>luce radente</small>
-                  <progress
-                    aria-label="Campioni accumulati"
-                    value={Math.min(Math.floor(photoSamples), photoTarget)}
-                    max={photoTarget}
-                  />
-                  <span>
-                    {photoError
-                      ? "non disponibile"
-                      : photoComplete
-                        ? photoDenoise.ready
-                          ? photoDenoise.method === "oidn"
-                            ? "denoise OIDN"
-                            : "denoise bilaterale"
-                          : "denoise…"
-                        : photoSamples > 0
-                          ? `${Math.floor(photoSamples)} campioni`
-                          : "compilazione shader…"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => photoCapture.current?.()}
-                    disabled={photoSamples <= 0 || !photoDenoise.ready}
-                    title={
-                      photoComplete && !photoDenoise.ready
-                        ? "Attendi la fine del denoise"
-                        : undefined
-                    }
-                  >
-                    Salva immagine
-                  </button>
-                  <button type="button" onClick={exitPhoto}>
-                    Torna al 3D
-                  </button>
-                </div>
-                <small>
-                  {photoError ||
-                    (photoComplete && !photoDenoise.ready
-                      ? "Denoise in corso: il salvataggio si sblocca alla fine."
-                      : "Muovi la vista per uscire · F4 per chiudere")}
-                </small>
+                {effectivePhotoStage === "preview" ? (
+                  <>
+                    <div className={styles.photoHudRow}>
+                      <strong>Anteprima render</strong>
+                      <button type="button" onClick={advancePhoto}>
+                        Render completo (F4)
+                      </button>
+                      <button
+                        type="button"
+                        disabled
+                        title="Disponibile nel render completo"
+                      >
+                        Salva immagine
+                      </button>
+                      <button type="button" onClick={exitPhoto}>
+                        Torna al 3D
+                      </button>
+                    </div>
+                    <small>
+                      Muovi la vista per inquadrare · F4: render completo ·
+                      Esc: esci
+                    </small>
+                    {cameraInWall && (
+                      <small>
+                        Attenzione: la camera sembra dentro una parete —
+                        sposta la vista prima del render.
+                      </small>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className={styles.photoHudRow}>
+                      <strong>Path tracing</strong>
+                      <small>luce radente</small>
+                      <progress
+                        aria-label="Campioni accumulati"
+                        value={Math.min(
+                          Math.floor(photoSamples),
+                          photoTarget,
+                        )}
+                        max={photoTarget}
+                      />
+                      <span>
+                        {photoError
+                          ? "non disponibile"
+                          : photoComplete
+                            ? photoDenoise.ready
+                              ? photoDenoise.method === "oidn"
+                                ? "denoise OIDN"
+                                : "denoise bilaterale"
+                              : "denoise…"
+                            : photoSamples > 0
+                              ? `${Math.floor(photoSamples)} campioni`
+                              : "compilazione shader…"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => photoCapture.current?.()}
+                        disabled={photoSamples <= 0 || !photoDenoise.ready}
+                        title={
+                          photoComplete && !photoDenoise.ready
+                            ? "Attendi la fine del denoise"
+                            : undefined
+                        }
+                      >
+                        Salva immagine
+                      </button>
+                      <button type="button" onClick={exitPhoto}>
+                        Torna al 3D
+                      </button>
+                    </div>
+                    <small>
+                      {photoError ||
+                        (photoComplete && !photoDenoise.ready
+                          ? "Denoise in corso: il salvataggio si sblocca alla fine."
+                          : "Muovi la vista per uscire · F4 per chiudere · Esc: torna all'anteprima")}
+                    </small>
+                  </>
+                )}
               </div>
             )}
             {sketchActive && !presentation && <SketchToolbar />}
