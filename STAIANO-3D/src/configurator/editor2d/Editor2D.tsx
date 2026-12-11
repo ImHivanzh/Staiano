@@ -100,7 +100,7 @@ function readableLabel(rotation: number, centerY: number) {
     ? `rotate(180 0 ${centerY})`
     : undefined;
 }
-/** Dettaglio 4 righe solo da selezionata o zoom forte; a fit 2 righe compatte. */
+/** Dettaglio (font/placement) solo da selezionata o zoom forte; contenuto sempre residuale, 2 righe. */
 function airflowDetailed(u: number, selected: boolean) {
   return selected || u < 0.005;
 }
@@ -188,7 +188,7 @@ function ductPolylines(project: Project): Map<string, DuctLine> {
     }),
   );
 }
-/** Portata della macchina canalizzata e residuo da coprire, separati per mandata e ripresa. */
+/** Residuo da coprire della macchina canalizzata, per mandata e ripresa (mai la nominale). */
 function MachineAirflowText({
   project,
   systemId,
@@ -209,7 +209,7 @@ function MachineAirflowText({
   metersPerPixel: number;
   /** Stagger anti-overlap: sollevamento mondo del blocco (m), da airflowLifts. */
   lift?: number;
-  /** 4 righe solo da selezionata/zoom forte; a fit 2 righe compatte. */
+  /** Solo font/placement: da selezionata/zoom forte dettaglio; contenuto sempre residuale. */
   detailed?: boolean;
 }) {
   // Le due letture costano O(bocchette × stanze): una volta per progetto/sistema,
@@ -223,23 +223,18 @@ function MachineAirflowText({
   );
   const supply = balance.supply;
   const returned = balance.returned;
-  const available = supply.required > 0;
-  const requiredText = (label: string, value: typeof supply) =>
-    `${label}: ${available ? `${formatNumber(value.required)} m³/h` : "n.d."}`;
-  const coverText = (value: typeof supply) =>
-    `Da coprire: ${available ? `${formatNumber(value.remaining)} m³/h` : "n.d."}`;
-  const rows = detailed
-    ? [
-        requiredText("Mandata", supply),
-        ...(available && supply.remaining === 0 ? [] : [coverText(supply)]),
-        requiredText("Ripresa", returned),
-        ...(available && returned.remaining === 0 ? [] : [coverText(returned)]),
-      ]
-    : // Compatte a fit: interi senza decimali (es. "Ripresa 254 m³/h").
-      [
-        `Mandata ${available ? `${formatNumber(supply.required, 0)} m³/h` : "n.d."}`,
-        `Ripresa ${available ? `${formatNumber(returned.required, 0)} m³/h` : "n.d."}`,
-      ];
+  // Solo residuo da coprire, sempre visibile anche a 0 (coperta); n.d. per
+  // lato senza required (lo shape non ha un available per-lato: required>0).
+  const residualText = (label: string, value: typeof supply) =>
+    `${label} da coprire: ${
+      value.required > 0
+        ? `${detailed ? formatNumber(value.remaining) : formatNumber(value.remaining, 0)} m³/h`
+        : "n.d."
+    }`;
+  const rows = [
+    residualText("Mandata", supply),
+    residualText("Ripresa", returned),
+  ];
   const longest = Math.max(...rows.map((row) => row.length), detailed ? 25 : 1);
   const placement = airflowPlacement(
     rotation,
@@ -726,21 +721,22 @@ export function Editor2D({
       systemId: string,
     ) => {
       const detailed = selection.some((s) => s.id === id) || localU < 0.005;
-      // Stesso longest del componente: max(25, riga reale più lunga).
+      // Speculare al componente: sole righe residuali, longest reale
+      // (floor 25 solo in detailed, come nel componente).
       let chars = detailed ? 25 : 19;
-      if (detailed && project) {
+      if (project) {
         const supply = terminalAirflowBalance(project, systemId, "supply");
         const returned = terminalAirflowBalance(project, systemId, "return");
-        const available = supply.required > 0;
-        const rows = [
-          `Mandata: ${available ? `${formatNumber(supply.required)} m³/h` : "n.d."}`,
-          `Da coprire: ${available ? `${formatNumber(supply.remaining)} m³/h` : "n.d."}`,
-          `Ripresa: ${available ? `${formatNumber(returned.required)} m³/h` : "n.d."}`,
-          `Da coprire: ${available ? `${formatNumber(returned.remaining)} m³/h` : "n.d."}`,
-        ];
+        const residual = (label: string, value: typeof supply) =>
+          `${label} da coprire: ${
+            value.required > 0
+              ? `${detailed ? formatNumber(value.remaining) : formatNumber(value.remaining, 0)} m³/h`
+              : "n.d."
+          }`;
+        const rows = [residual("Mandata", supply), residual("Ripresa", returned)];
         chars = Math.max(chars, ...rows.map((row) => row.length));
       }
-      const rowCount = detailed ? 4 : 2;
+      const rowCount = 2;
       const placement = airflowPlacement(
         rotation,
         widthMm,
@@ -917,8 +913,8 @@ export function Editor2D({
               item.widthMm ?? 0,
               item.depthMm ?? 0,
               airflowCandidate,
-              itemDetailed ? 25 : 19,
-              itemDetailed ? 4 : 2,
+              itemDetailed ? 32 : 29,
+              2,
               localU,
             );
             if (placement.mode !== "above")
@@ -929,10 +925,22 @@ export function Editor2D({
               };
             const lift =
               1.5 * airflowCandidate + (airflowLifts.get(item.id) ?? 0);
+            // Raggio sul rect effettivo del blocco (righe residuali lunghe):
+            // centro blocco = ancora + metà altezza - ascesa prima riga.
+            const blockH = 2.5 * airflowCandidate,
+              textHalfW =
+                ((itemDetailed ? 32 : 29) * 0.58 * airflowCandidate) / 2;
             return {
               x: item.position.x,
-              y: item.position.y - lift,
-              radius: radius + 1.5 * airflowCandidate,
+              y:
+                item.position.y -
+                lift +
+                blockH / 2 -
+                0.9 * airflowCandidate,
+              radius: Math.max(
+                radius,
+                Math.hypot(textHalfW, blockH / 2),
+              ),
             };
           });
         const nameLength = Math.max(1, room.name?.length ?? 0);
