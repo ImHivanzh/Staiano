@@ -330,7 +330,7 @@ export async function renderDossierPdf(
   const newPage = (title: string) => {
     page = doc.addPage([width, height]);
     sectionTitle = title;
-    tracked("AURUM", margin, height - 37, 6.8, bold, blue, 1.1);
+    tracked("AURIS", margin, height - 37, 6.8, bold, blue, 1.1);
     tracked(
       variantLabel.toUpperCase(),
       width - margin - trackedWidth(variantLabel.toUpperCase(), 6.8, bold, 1.1),
@@ -939,7 +939,7 @@ export async function renderDossierPdf(
         height: 22,
         color: band,
       });
-      tracked("AURUM", 56, 841.89 - 15, 6.6, bold, bandText, 1.1);
+      tracked("AURIS", 56, 841.89 - 15, 6.6, bold, bandText, 1.1);
       const a3Right = isSummary
         ? "DOSSIER SINTETICO · A3"
         : "DOSSIER TECNICO · A3";
@@ -1850,7 +1850,7 @@ export async function renderDossierPdf(
     ).forEach((line, index) => txt(line, 72, 80 - index * 12, 8, font, ink));
     page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
     tracked(
-      "GENERATO DAL CONFIGURATORE AURUM",
+      "GENERATO DAL CONFIGURATORE AURIS",
       56,
       12,
       6.4,
@@ -1874,7 +1874,7 @@ export async function renderDossierPdf(
       height: 26,
       color: band,
     });
-    tracked("AURUM", 56, height - 17, 6.8, bold, bandText, 1.5);
+    tracked("AURIS", 56, height - 17, 6.8, bold, bandText, 1.5);
     const right = "PLENUM MANDATA E RIPRESA";
     tracked(
       right,
@@ -1985,7 +1985,7 @@ export async function renderDossierPdf(
     );
     page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
     tracked(
-      "GENERATO DAL CONFIGURATORE AURUM",
+      "GENERATO DAL CONFIGURATORE AURIS",
       56,
       12,
       6.4,
@@ -3675,7 +3675,7 @@ ${m.sku}` : ""}`,
       height: 22,
       color: band,
     });
-    tracked("AURUM", 42, landscapeHeight - 15, 6.6, bold, bandText, 1.1);
+    tracked("AURIS", 42, landscapeHeight - 15, 6.6, bold, bandText, 1.1);
     const viewRight = "VISUALIZZAZIONE";
     tracked(
       viewRight,

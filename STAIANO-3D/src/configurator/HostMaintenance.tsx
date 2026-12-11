@@ -11,7 +11,7 @@ const ACTIONS = [
   {
     action: "reboot",
     label: "Riavvia il computer",
-    confirm: "Riavviare l’intero computer del server? Aurum e tutti i programmi si chiudono.",
+    confirm: "Riavviare l’intero computer del server? Auris e tutti i programmi si chiudono.",
   },
 ] as const;
 
@@ -42,7 +42,7 @@ export function HostMaintenance() {
     <section aria-label="Manutenzione del server">
       <h3>Manutenzione del server</h3>
       <p className="nota">
-        Esegue il comando sul computer che ospita Aurum. Parte entro 5
+        Esegue il comando sul computer che ospita Auris. Parte entro 5
         minuti, con il prossimo controllo aggiornamenti.
       </p>
       {error && <NotificationToast message={error} />}

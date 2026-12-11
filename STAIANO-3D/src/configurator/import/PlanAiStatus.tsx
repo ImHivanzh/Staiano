@@ -101,7 +101,7 @@ function PlanAiStatusOn({
       setStatus({
         state: "error",
         message:
-          "Verifica non riuscita. Controlla che Aurum sia avviato sul PC server e riprova.",
+          "Verifica non riuscita. Controlla che Auris sia avviato sul PC server e riprova.",
       });
     } finally {
       setLoading(false);
@@ -131,7 +131,7 @@ function PlanAiStatusOn({
       setStatus({
         state: "error",
         message:
-          "Installazione non avviata. Controlla che Aurum sia avviato sul PC server e riprova.",
+          "Installazione non avviata. Controlla che Auris sia avviato sul PC server e riprova.",
       });
     } finally {
       setLoading(false);
@@ -236,7 +236,7 @@ function PlanAiStatusOn({
             </p>
             <ol className={styles.notice}>
               <li>
-                Sul PC che esegue Aurum installa Python 3.12. Su
+                Sul PC che esegue Auris installa Python 3.12. Su
                 iPad il riconoscitore avanzato usa quel PC.
               </li>
               <li>

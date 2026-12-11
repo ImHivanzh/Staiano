@@ -756,7 +756,7 @@ async function requireCurrentVersion(dataRoot, config) {
   const release = await authorization(dataRoot, config, 0, true);
   if (!release || release.commit !== config.commit)
     throw new Error(
-      "Aggiornamento obbligatorio: questa versione non è l'ultima pubblicata. Eseguire l'aggiornamento della postazione prima di avviare Staiano HVAC.",
+      "Aggiornamento obbligatorio: questa versione non è l'ultima pubblicata. Eseguire l'aggiornamento della postazione prima di avviare Auris.",
     );
 }
 
@@ -807,7 +807,7 @@ function runHostAction(action) {
   else
     execFileSync(
       "shutdown.exe",
-      ["/r", "/t", "30", "/c", "Riavvio richiesto dal pannello Staiano HVAC"],
+      ["/r", "/t", "30", "/c", "Riavvio richiesto dal pannello Auris"],
       { windowsHide: true, timeout: 30000 },
     );
 }

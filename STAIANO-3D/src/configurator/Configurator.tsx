@@ -1580,14 +1580,14 @@ export function Configurator() {
           <span className="bollo">
             <Image
               src="/logo.svg"
-              alt="Aurum"
+              alt="Auris"
               width={44}
               height={36}
               unoptimized
             />
           </span>
           <span className="testo-marchio">
-            <strong className="nome-marchio">Aurum</strong>
+            <strong className="nome-marchio">Auris</strong>
             <small>Configuratore tecnico</small>
           </span>
         </div>
@@ -1841,7 +1841,7 @@ export function Configurator() {
           </div>
         )}
         <div className="piede-lato">
-          <span className="locale-indicatore">{userName || "Aurum"}</span>
+          <span className="locale-indicatore">{userName || "Auris"}</span>
           <small>Archivio sul dispositivo</small>
           <span className="credito-sviluppatore">
             realizzato da ivanbuonocore.dev
@@ -2413,7 +2413,7 @@ export function Configurator() {
                 <p role="status">{bootError}</p>
                 <p>
                   I progetti restano salvati sul dispositivo. Riprova; se non
-                  basta, chiudi le altre schede di Aurum o riavvia il browser.
+                  basta, chiudi le altre schede di Auris o riavvia il browser.
                 </p>
                 <div
                   className="azioni"

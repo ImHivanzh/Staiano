@@ -435,7 +435,7 @@ export function arNotFoundHtml() {
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#edf2f6">
 <meta name="color-scheme" content="light">
-<title>Aurum · Link non trovato</title>
+<title>Auris · Link non trovato</title>
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box}
@@ -447,7 +447,7 @@ p{margin:0;font-size:15px;line-height:1.6;color:#43586b}
 </style>
 </head>
 <body>
-<main class="carta"><span class="occhiello">Staiano · Aurum</span><h1>Link non trovato o scaduto</h1><p>Apri Staiano dal computer e ricrea il QR dall'app, poi inquadralo di nuovo.</p></main>
+<main class="carta"><span class="occhiello">Staiano · Auris</span><h1>Link non trovato o scaduto</h1><p>Apri Staiano dal computer e ricrea il QR dall'app, poi inquadralo di nuovo.</p></main>
 </body>
 </html>`;
 }
@@ -475,7 +475,7 @@ const html = (token: string, link: Link) => {
 <meta name="theme-color" content="#edf2f6">
 <link rel="icon" type="image/svg+xml" href="/ar/${token}/logo.svg">
 <meta name="color-scheme" content="light">
-<title>Aurum · Realtà aumentata</title>
+<title>Auris · Realtà aumentata</title>
 <style>
 @font-face{font-family:Inter;src:url("/ar/${token}/inter.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{color-scheme:light}
@@ -560,7 +560,7 @@ header{height:44px}
 </head>
 <body>
 <header>
-<div class="brand"><img src="/ar/${token}/logo.svg" width="26" height="26" alt=""><span class="brand-name">Aurum<small>Realtà aumentata</small></span></div>
+<div class="brand"><img src="/ar/${token}/logo.svg" width="26" height="26" alt=""><span class="brand-name">Auris<small>Realtà aumentata</small></span></div>
 <div class="head"><h1 id="title"></h1><span class="count"><svg class="clock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><p id="left"></p></span></div>
 </header>
 <main class="stage">
@@ -656,7 +656,7 @@ $("flame").onclick=e=>{flame=!flame;e.target.setAttribute("aria-pressed",flame);
 try{if(window.isSecureContext&&navigator.xr)navigator.xr.isSessionSupported("immersive-vr").then(ok=>{if(ok)$("vr-open").hidden=false}).catch(()=>{})}catch{}
 // Link perso (scaduto o server riavviato): la pagina lo dice e smette di chiedere.
 function expire(){
-  document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Aurum · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";
+  document.body.innerHTML="<main class='scaduto'><section class='scaduto-carta'><span class='occhiello'>Auris · Realtà aumentata</span><h1>Link scaduto</h1><p>Genera un nuovo link dal computer.</p></section></main>";
   clearInterval(timer);clearInterval(watch);
 }
 // Dal computer si può cambiare stanza o variante sullo stesso link: la pagina segue.

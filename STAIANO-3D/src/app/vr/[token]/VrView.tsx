@@ -91,7 +91,7 @@ export function VrView({
             width={26}
             height={26}
           />
-          <span className={styles.brandName}>Aurum</span>
+          <span className={styles.brandName}>Auris</span>
           <span className={styles.brandPage}>Realtà virtuale</span>
         </div>
         <div className={styles.headerMeta}>

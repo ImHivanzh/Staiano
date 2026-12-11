@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     return new Response(bytes, {
       headers: {
         "Content-Type": "application/octet-stream",
-        "Content-Disposition": "attachment; filename=Aurum.skp",
+        "Content-Disposition": "attachment; filename=Auris.skp",
         "Cache-Control": "no-store",
       },
     });

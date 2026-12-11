@@ -69,7 +69,7 @@ function ModelScene({
       fallback={<span>WebGL non disponibile.</span>}
     >
       <Suspense fallback={null}>
-        <group ref={group} name="Aurum">
+        <group ref={group} name="Auris">
           <group name="Planimetria e muri">
             <ArchitectureMeshes
               walls={project.walls.filter((w) => w.floorId === floorId)}
@@ -236,7 +236,7 @@ export async function downloadSketchup(project: Project, floorId: string) {
     const name = `${snapshot.name}-${floor.name}`
       .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
       .slice(0, 130);
-    downloadFile(`${name || "Aurum"}.skp`, await response.blob());
+    downloadFile(`${name || "Auris"}.skp`, await response.blob());
   } finally {
     clearTimeout(timeout);
   }

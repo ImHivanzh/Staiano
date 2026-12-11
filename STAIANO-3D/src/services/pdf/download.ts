@@ -26,7 +26,7 @@ export async function generateDossier(
   const response = await fetch("/logo.svg");
   if (!response.ok)
     throw new Error(
-      "Logo Staiano HVAC non disponibile: riprovare l'esportazione.",
+      "Logo Auris non disponibile: riprovare l'esportazione.",
     );
   const logoSvg = await response.text();
   const renderImages = await (
