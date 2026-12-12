@@ -1,8 +1,8 @@
 {
   "total": 4095,
   "tiers": {
-    "glb": 2499,
-    "profilo": 1596,
+    "glb": 2506,
+    "profilo": 1589,
     "generico": 0
   },
   "families": [
@@ -1058,8 +1058,8 @@
       "manufacturer": "Global",
       "family": "OSCAR TONDO",
       "n": 7,
-      "glb": 0,
-      "profilo": 7,
+      "glb": 7,
+      "profilo": 0,
       "generico": 0
     },
     {
