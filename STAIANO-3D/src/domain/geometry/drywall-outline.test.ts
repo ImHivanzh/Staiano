@@ -88,6 +88,32 @@ describe("contorno del finto pilastro", () => {
     ).toBe(true);
   });
 
+  it("si chiude contro due muri adiacenti passando dall'angolo condiviso", () => {
+    const p = base();
+    const [bottom, right] = p.walls;
+    expect(distance(bottom.end, right.start)).toBeLessThan(1e-9);
+    // Vertice condiviso sul filo interno della stanza (insettato da walls[0].end).
+    const corner = p.rooms[0].polygon.reduce((best, point) =>
+      distance(point, bottom.end) < distance(best, bottom.end) ? point : best,
+    );
+    const a = { x: bottom.end.x - 2, y: bottom.end.y };
+    const c = { x: right.start.x, y: right.start.y + 1.5 };
+    const outline = drywallWallClosure(p, p.floors[0].id, [
+      a,
+      { x: a.x, y: c.y },
+      c,
+    ]);
+    expect(outline).not.toBeNull();
+    expect(outline).toHaveLength(4);
+    expect(outline!.some((point) => distance(point, corner) < 1e-6)).toBe(true);
+    // Rettangolo dei due muri, non il triangolo con diagonale verso l'angolo.
+    expect(area(outline!)).toBeCloseTo(
+      distance({ x: a.x, y: corner.y }, corner) *
+        distance(corner, { x: corner.x, y: c.y }),
+      6,
+    );
+  });
+
   it("accetta anche i clic sul filo interno del muro, non solo sulla mezzeria", () => {
     const p = base();
     const face = Math.min(...p.rooms[0].polygon.map((point) => point.y));

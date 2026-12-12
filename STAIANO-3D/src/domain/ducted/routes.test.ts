@@ -42,6 +42,7 @@ import { ductScenePaths, findDuctCollisions } from "./collisions";
 import { releaseFlexibleRoutes } from "./manual-routes";
 import { frozenDuct, ductsNeedingRoute } from "./freeze-routes";
 import { optimizePlenumPortOrders } from "./auto-ports";
+import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
 
 /** Bocchetta e macchina con i rispettivi plenum salvati, macchina posizionata in pianta. */
 function fixture(mounting: "wall" | "ceiling" = "ceiling") {
@@ -1165,6 +1166,188 @@ it("pipeline reale S.P.: Applica plenum + ricalcolo flessibili lascia i due stac
     expect(turn.total).toBeLessThan(450);
     expect(turn.window).toBeLessThan(150);
   }
+});
+
+it("collari a pari quota nel cavedio stretto: il secondo ramo Ø248 si impila sopra il primo", () => {
+  // Stessa geometria del caso S.P. qui sopra (cavedio nord, corpo di
+  // mandata largo in corsia, due corpi che chiudono diagonale e salita
+  // diretta), ma la bocchetta è alta sul muro (quota 2,30 m, il sync
+  // riposa il plenum sulla faccia): i collari sono a |Δz| < 0,12 m, quindi
+  // il ramo non è in discesa e il profilo di salita locale (bump) deve
+  // essere offerto anche a pari quota, così il ramo est si impila sopra
+  // l'ingombro dell'ovest invece di restare affiancato in collisione.
+  let p = guidedProjectFixture();
+  p.rooms[0].ceilingHeightM = 2.5;
+  p.rooms[0].heightM = 3.5;
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 2, y: 2 });
+  p = addGuidedTerminal(p, 1000, "EDLH", "wall");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  const terminalId = p.airTerminals[0].id;
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  p.plenums = p.plenums.map((plenum) =>
+    plenum.attachmentId === terminalId
+      ? {
+          ...plenum,
+          status: "manual" as const,
+          catalogueBody: false,
+          widthMm: 1000,
+          heightMm: 300,
+          depthMm: 400,
+          portCount: 2,
+          portDiameterMm: 248,
+        }
+      : plenum,
+  );
+  p = syncAttachedPlenums(p);
+  p.ducts = p.ducts!.map((duct) =>
+    duct.terminalId === terminalId ? { ...duct, diameterMm: 248 } : duct,
+  );
+  const machinePlenumId = machinePlenum(
+    p,
+    p.hvacSystems[0].id,
+    p.airTerminals[0].use,
+  )?.id;
+  p.airTerminals = p.airTerminals.map((terminal) =>
+    terminal.id === terminalId
+      ? {
+          ...terminal,
+          position: { x: 5, y: 5.62 },
+          rotation: Math.PI,
+          // Alta sul muro (2,30 m): il plenum riposato sulla faccia ha i
+          // collari a pari quota con la macchina (2,708 m), |Δz| < 0,12 m.
+          elevationM: 2.3,
+        }
+      : terminal,
+  );
+  p.plenums = p.plenums.map((plenum) => {
+    if (plenum.attachmentId === terminalId)
+      return {
+        ...plenum,
+        status: "manual" as const,
+        catalogueBody: false,
+        position: { x: 5, y: 5.82 },
+        rotation: Math.PI,
+        elevationM: 2.3,
+        widthMm: 1000,
+        depthMm: 400,
+        heightMm: 300,
+        portCount: 2,
+        portDiameterMm: 248,
+        connectionPosition: "upper" as const,
+        connectionPositions: ["upper", "upper"] as const,
+      };
+    if (plenum.id === machinePlenumId)
+      return { ...plenum, status: "manual" as const, elevationM: 2.708 };
+    return plenum;
+  });
+  p.pillars = [
+    {
+      id: "casing",
+      floorId: p.floors[0].id,
+      kind: "drywall",
+      position: { x: 5, y: 5.8 },
+      rotation: 0,
+      widthMm: 1153,
+      depthMm: 450,
+      heightMm: 2500,
+      locked: false,
+    },
+    {
+      id: "corpo-diagonal",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 3.3, y: 4.85 },
+      rotation: 0,
+      widthMm: 600,
+      depthMm: 600,
+      heightMm: 3500,
+      locked: false,
+    },
+    {
+      id: "corpo-est",
+      floorId: p.floors[0].id,
+      kind: "pillar",
+      position: { x: 5.25, y: 4.7 },
+      rotation: 0,
+      widthMm: 500,
+      depthMm: 500,
+      heightMm: 3500,
+      locked: false,
+    },
+  ];
+  // PL17-like: corpo largo di mandata in corsia nord, tetto a 2,80 m.
+  p = insertPlenum(p, p.rooms[0].id, { x: 4.3, y: 5 });
+  Object.assign(p.plenums.at(-1)!, {
+    status: "manual" as const,
+    catalogueBody: false,
+    widthMm: 1600,
+    depthMm: 149,
+    heightMm: 240,
+    elevationM: 2.68,
+  });
+  const twins = p.ducts!.filter((duct) => duct.terminalId === terminalId);
+  expect(twins).toHaveLength(2);
+  // Stessa pipeline della UI del caso S.P.: release dei calcolati → sync →
+  // ordine stacchi → ricalcolo con i flessibili congelati sullo snapshot.
+  p = releaseFlexibleRoutes(
+    p,
+    p.plenums.find((pl) => pl.attachmentId === terminalId)!.systemId,
+  );
+  p = syncAttachedPlenums(p);
+  p = optimizePlenumPortOrders(p);
+  const snapshot = structuredClone(p);
+  const ids = ductsNeedingRoute(snapshot);
+  const routed: typeof snapshot = {
+    ...snapshot,
+    ducts: (snapshot.ducts ?? []).map((duct) =>
+      ids.includes(duct.id) ? frozenDuct(snapshot, duct) : duct,
+    ),
+  };
+  const collisions = findDuctCollisions(routed, ductScenePaths(routed));
+  const labelled = twins
+    .map((twin) => {
+      const duct = routed.ducts!.find((item) => item.id === twin.id)!;
+      return { duct, route: ductRoute(routed, duct) };
+    })
+    .sort(
+      (a, b) =>
+        (a.route.at(-1)?.x ?? Infinity) - (b.route.at(-1)?.x ?? Infinity),
+    );
+  const [west, east] = labelled;
+  const westMax = Math.max(...west.route.map((point) => point.elevationM));
+  const eastMax = Math.max(...east.route.map((point) => point.elevationM));
+  // Ovest resta nella corsia bassa; est impilato sopra il corpo e il ramo
+  // ovest (quota ≥3,0 m) ma senza salire al tetto del vuoto.
+  expect(westMax).toBeLessThanOrEqual(2.85);
+  expect(eastMax).toBeGreaterThanOrEqual(3.0);
+  expect(eastMax).toBeLessThanOrEqual(3.2);
+  const clearance = flexibleDuctOuterRadiusM(248) * 2 + 0.03;
+  // Nel tratto in cui i due rami corrono affiancati in pianta (distanza
+  // planimetrica dal ramo ovest sotto mezzo metro, il passo delle corsie
+  // nel cavedio) la separazione verticale deve tenere l'ingombro pieno
+  // dei due Ø248: è il tratto in cui, a pari quota senza salita locale,
+  // i due tubi resterebbero in collisione.
+  const westCurve = flexibleDuctCurve(west.route, 248);
+  const eastCurve = flexibleDuctCurve(east.route, 248);
+  expect(westCurve).not.toBeNull();
+  expect(eastCurve).not.toBeNull();
+  const westSamples = westCurve!.curve.getSpacedPoints(300);
+  const eastSamples = eastCurve!.curve.getSpacedPoints(300);
+  let stacked = 0;
+  for (const s of eastSamples) {
+    let nd = Infinity,
+      dz = 0;
+    for (const w of westSamples) {
+      const d = Math.hypot(s.x - w.x, s.z - w.z);
+      if (d < nd) {
+        nd = d;
+        dz = Math.abs(s.y - w.y);
+      }
+    }
+    if (nd < 0.5 && dz >= clearance - 0.02) stacked++;
+  }
+  expect(stacked).toBeGreaterThan(0);
+  for (const duct of twins) expect(collisions.has(duct.id)).toBe(false);
 });
 
 it("pairs facing collars by position so left never joins right", () => {

@@ -1,5 +1,5 @@
 import type { Point, Project, Room } from "@/schemas/project";
-import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
+import { airTerminalFaceWidthMm, airTerminalVariant, isSlotOnlyCeilingTerminal, linearTerminalSlots } from "@/domain/air-terminals/geometry";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 
@@ -22,9 +22,8 @@ export function ceilingOpenings(project: Project, room: Room): Point[][] {
       needsTerminalReconfiguration(terminal)
     )
       continue;
-    const width = airTerminalFaceWidthMm(terminal) / 1000 - FRAME_COVER_M * 2;
-    const height = terminal.heightMm / 1000 - FRAME_COVER_M * 2;
-    if (!(width > 0.01) || !(height > 0.01)) continue;
+    const faceWidth = airTerminalFaceWidthMm(terminal) / 1000;
+    const faceHeight = terminal.heightMm / 1000;
     const center = { x: terminal.position.x, y: terminal.position.y };
     // Assi della faccia: larghezza lungo la parete, altezza verso la stanza.
     const along = {
@@ -35,6 +34,33 @@ export function ceilingOpenings(project: Project, room: Room): Point[][] {
       x: -Math.sin(terminal.rotation),
       y: Math.cos(terminal.rotation),
     };
+    // Lineare a filo controsoffitto: un foro per feritoia, senza il rettangolo
+    // del telaio (che in vista resta nascosto dal cartongesso).
+    if (isSlotOnlyCeilingTerminal(room, terminal)) {
+      const variant = airTerminalVariant(terminal);
+      if (!variant?.slotCount) continue;
+      for (const slot of linearTerminalSlots(variant, faceWidth, faceHeight, 0)) {
+        const [cx, cy] = slot.position;
+        const [sx, sy] = slot.scale;
+        const polygon: Point[] = (
+          [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ] as const
+        ).map(([u, v]) => ({
+          x: center.x + along.x * (cx + (u * sx) / 2) + across.x * (cy + (v * sy) / 2),
+          y: center.y + along.y * (cx + (u * sx) / 2) + across.y * (cy + (v * sy) / 2),
+        }));
+        if (polygon.every((point) => pointInPolygon(point, room.polygon)))
+          openings.push(polygon);
+      }
+      continue;
+    }
+    const width = faceWidth - FRAME_COVER_M * 2;
+    const height = faceHeight - FRAME_COVER_M * 2;
+    if (!(width > 0.01) || !(height > 0.01)) continue;
     const polygon: Point[] = [];
     if (terminal.shape === "circle") {
       const radius = Math.min(width, height) / 2;

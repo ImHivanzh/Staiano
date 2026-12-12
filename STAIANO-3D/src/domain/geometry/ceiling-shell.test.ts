@@ -148,6 +148,27 @@ it("tiene gli indici con poligoni chiusi (punto di chiusura duplicato)", () => {
   );
 });
 
+it("stanza piatta senza misure: piano unico a heightM", () => {
+  let project = createProject("Nuovo progetto", 35);
+  project = addRectangle(project, project.floors[0].id, {
+    width: 8,
+    length: 12,
+    height: 3,
+    name: "Sala",
+  });
+  const room = project.rooms[0];
+  room.ceilingHeightM = null;
+  room.roof = undefined;
+  room.ceilingBands = undefined;
+  const positions = ceilingShellPositions(project, room, room.polygon);
+  expect(positions.length).toBeGreaterThan(0);
+  // Ogni vertice sta alla quota soffitto strutturale: niente falde, niente
+  // controsoffitto misurato, è la chiusura piatta di default del viewer.
+  for (let i = 1; i < positions.length; i += 3)
+    expect(positions[i]).toBeCloseTo(room.heightM, 9);
+  expect(faceArea(positions, room.heightM)).toBeGreaterThan(1);
+});
+
 it("faccia inferiore con normale opposta a quella superiore", () => {
   const { project, room, band, polygon } = bandFixture();
   const positions = ceilingShellPositions(

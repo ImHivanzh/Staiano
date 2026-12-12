@@ -2,12 +2,11 @@ import type { Project, Wall } from "@/schemas/project";
 import { distance, projection } from "@/domain/geometry/primitives";
 import { roomWallSpan } from "@/domain/geometry/placement";
 import { drywallSideForRoom } from "@/domain/geometry/drywall-sides";
-import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
+import { airTerminalFaceWidthMm, isSlotOnlyCeilingTerminal, linearTerminalSlots } from "@/domain/air-terminals/geometry";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { ductScenePaths } from "@/domain/ducted/collisions";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
-import { linearTerminalSlots } from "./device-detail";
 
 /** Foro quadrato in coordinate locali del muro: `left/right` da `wall.start`, `bottom/top` in quota. */
 export type WallPenetration = {
@@ -43,6 +42,22 @@ export function isRecessedWallTerminal(
   if (!span) return false;
   const fromFace = distance(terminal.position, projection(terminal.position, span.start, span.end));
   return Math.abs(fromFace - (depth / 2 - 0.002)) <= 0.005;
+}
+
+/**
+ * Terminale di cui si vede solo il nero delle feritoie: incassato a parete
+ * (`isRecessedWallTerminal`) oppure lineare a soffitto sotto controsoffitto
+ * modellato (`isSlotOnlyCeilingTerminal`). Il chiamante verifica anche
+ * `variant.slotCount`, come già faceva il ramo a parete.
+ */
+export function isSlotOnlyTerminal(
+  project: Project,
+  terminal: Project["airTerminals"][number],
+): boolean {
+  if (isRecessedWallTerminal(project, terminal)) return true;
+  if (needsTerminalReconfiguration(terminal)) return false;
+  const room = project.rooms.find((item) => item.id === terminal.roomId);
+  return !!room && isSlotOnlyCeilingTerminal(room, terminal);
 }
 
 /** Aperture della sola lastra frontale: lasciano visibile la cavità delle bocchette incassate. */

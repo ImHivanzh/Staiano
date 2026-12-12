@@ -22,6 +22,7 @@ import {
   checkLockedObjects,
   recordOperatorChanges,
 } from "@/domain/project-commands";
+import { normalizeScenarioCategories } from "@/domain/scenarios";
 
 export type Tool =
   "select" | "wall" | "beam" | "wall-curve" | "measure" | "pan" | "calibrate";
@@ -223,8 +224,12 @@ export const useProjectStore = create<State>((set, get) => ({
     });
   },
   loadStored(p) {
+    // Choke point di apertura dallo store: copre anche i percorsi che
+    // aggirano `parseProject` (record correnti veloci, progetti condivisi).
+    // Idempotente e senza scenari è un no-op sullo stesso oggetto.
+    const project = normalizeScenarioCategories(p);
     set({
-      project: p,
+      project,
       activeFloorId: p.floors[0].id,
       selection: [],
       planPlacementTool: "select",

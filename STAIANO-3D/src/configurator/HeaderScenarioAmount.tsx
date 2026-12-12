@@ -46,7 +46,7 @@ export function HeaderScenarioAmount({
   /** Stima calcolata dal chiamante; senza prop, calcolo memoizzato interno. */
   estimate?: ContoTermicoEstimate | null;
   readOnly?: boolean;
-  onSelectScenario(id: string | null): void;
+  onSelectScenario(id: string): void;
   onOpenContoTermico(): void;
 }) {
   const fallbackEstimate = useMemo<ContoTermicoEstimate | null>(() => {
@@ -87,12 +87,23 @@ export function HeaderScenarioAmount({
             project.activeScenarioId &&
             project.scenarios.some((s) => s.id === project.activeScenarioId)
               ? project.activeScenarioId
-              : ""
+              : project.scenarios.some(
+                    (s) => s.id === project.finalScenarioId,
+                  )
+                ? (project.finalScenarioId as string)
+                : project.scenarios[0].id
           }
           disabled={readOnly}
-          onChange={(e) => onSelectScenario(e.target.value || null)}
+          onChange={(e) =>
+            onSelectScenario(
+              e.target.value ||
+                project.scenarios.find(
+                  (s) => s.id === project.finalScenarioId,
+                )?.id ||
+                project.scenarios[0].id,
+            )
+          }
         >
-          <option value="">Tutti (completo)</option>
           {project.scenarios.map((scenario) => (
             <option key={scenario.id} value={scenario.id}>
               {scenario.label}

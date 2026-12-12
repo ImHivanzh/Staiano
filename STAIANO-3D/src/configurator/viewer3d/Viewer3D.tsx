@@ -56,7 +56,20 @@ import { formatNumber } from "@/utils/format";
 import { deviceCodes } from "@/services/export/device-codes";
 import { ArchitectureMeshes } from "./ArchitectureMeshes";
 import { cameraInsideWall } from "./architecture-geometry";
-import { ContextFloors } from "./ContextFloors";
+import { ContextFloors, floorOffsetM } from "./ContextFloors";
+import {
+  SectionController,
+  SectionPlaneGuides,
+  SECTION_TARGET_TAG,
+} from "./SectionController";
+import {
+  buildSectionPlanes,
+  projectSectionBounds,
+  SECTION_SIDES,
+  sectionSpan,
+  ZERO_SECTION_OFFSETS,
+  type SectionOffsets,
+} from "./section-planes";
 import { DeviceMeshes } from "./DeviceMeshes";
 import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
@@ -304,6 +317,11 @@ export default function Viewer3D({
   const [printMode, setPrintMode] = useState(false);
   const [isolated, setIsolated] = useState(false);
   const [cutaway, setCutaway] = useState(true);
+  // Piani di sezione stile SketchUp: stato effimero del viewer, mai nel progetto.
+  const [sectionPlanes, setSectionPlanes] = useState<{
+    on: boolean;
+    offsets: SectionOffsets;
+  }>({ on: false, offsets: ZERO_SECTION_OFFSETS });
   // Luci d'ambiente dei locali: tasto L, senza spegnere il sole della scena.
   const [interiorLights, setInteriorLights] = useState(true);
   const [labels, setLabels] = useState(true);
@@ -1091,6 +1109,35 @@ export default function Viewer3D({
         : [],
     );
   }, [walls, rooms, isolatedRoomId, p, activeFloorId]);
+  // Bounds dei piani di sezione: tutte le stanze di tutti i piani, con gli
+  // offset mondo dei piani di contesto (stessa regola di ContextFloors).
+  const sectionFloorOffsets = useMemo(() => {
+    if (!p?.floors.length) return {};
+    const activeFloor =
+      p.floors.find((floor) => floor.id === activeFloorId) ?? p.floors[0];
+    return Object.fromEntries(
+      p.floors.map((floor) => [
+        floor.id,
+        floorOffsetM(
+          p.floors,
+          floor,
+          activeFloor,
+          p.projectSettings.defaultHeightM,
+        ),
+      ]),
+    );
+  }, [p, activeFloorId]);
+  const sectionBounds = useMemo(
+    () => (p ? projectSectionBounds(p, sectionFloorOffsets) : null),
+    [p, sectionFloorOffsets],
+  );
+  const builtSectionPlanes = useMemo(
+    () =>
+      sectionBounds
+        ? buildSectionPlanes(sectionBounds, sectionPlanes.offsets)
+        : null,
+    [sectionBounds, sectionPlanes.offsets],
+  );
   const codes = useMemo(
     () => (p ? deviceCodes(p) : new Map<string, string>()),
     [p],
@@ -1888,6 +1935,50 @@ export default function Viewer3D({
                     <label className={styles.checkRow}>
                       <input
                         type="checkbox"
+                        data-testid="section-planes-toggle"
+                        checked={sectionPlanes.on}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          setSectionPlanes((prev) => ({ ...prev, on }));
+                          // Il piano taglia i muri da sé: niente doppio taglio.
+                          if (on) setCutWallIds(new Set());
+                        }}
+                      />
+                      Piani di sezione
+                    </label>
+                    {sectionPlanes.on &&
+                      sectionBounds &&
+                      SECTION_SIDES.map(({ side, label }) => (
+                        <label
+                          key={side}
+                          className={`${styles.rangeRow} ${styles.sectionRange}`}
+                        >
+                          <span>{label}</span>
+                          <input
+                            type="range"
+                            aria-label={label}
+                            min={0}
+                            max={sectionSpan(sectionBounds, side)}
+                            step={0.05}
+                            value={sectionPlanes.offsets[side]}
+                            onChange={(e) =>
+                              setSectionPlanes((prev) => ({
+                                ...prev,
+                                offsets: {
+                                  ...prev.offsets,
+                                  [side]: Number(e.target.value),
+                                },
+                              }))
+                            }
+                          />
+                          <output>
+                            {formatNumber(sectionPlanes.offsets[side])} m
+                          </output>
+                        </label>
+                      ))}
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
                         checked={isolated}
                         disabled={!selectedRoom}
                         onChange={(e) => {
@@ -2437,6 +2528,7 @@ export default function Viewer3D({
                 gl={{
                   antialias: true,
                   alpha: true,
+                  localClippingEnabled: true,
                   toneMapping: THREE.ACESFilmicToneMapping,
                   toneMappingExposure: 1.05,
                 }}
@@ -2484,6 +2576,7 @@ export default function Viewer3D({
                   photoLight={photoMode}
                   interiorLights={interiorLights}
                 />
+                <group userData={{ [SECTION_TARGET_TAG]: true }}>
                 <ArchitectureMeshes
                   walls={walls}
                   rooms={rooms}
@@ -2501,7 +2594,7 @@ export default function Viewer3D({
                     if (!transforming.current && !editFlexible) select(target);
                   }}
                   cutWallIds={
-                    cutaway
+                    cutaway && !sectionPlanes.on
                       ? new Set(
                           [...cutWallIds].filter(
                             (id) => !focused || id !== chosenDevice?.wallId,
@@ -2517,7 +2610,9 @@ export default function Viewer3D({
                   technicalVoids={!photoMode && (channelView || editFlexible)}
                   isolatedRoom={isolated ? selectedRoom : undefined}
                 />
+                </group>
                 {p && !isolatedRoomId && p.floors.length > 1 && (
+                  <group userData={{ [SECTION_TARGET_TAG]: true }}>
                   <ContextFloors
                     project={p}
                     activeFloorId={activeFloorId}
@@ -2525,8 +2620,10 @@ export default function Viewer3D({
                     floorFinish={floorFinish}
                     realistic={photoMode}
                   />
+                  </group>
                 )}
                 {sceneProject && (
+                  <group userData={{ [SECTION_TARGET_TAG]: true }}>
                   <DeviceMeshes
                     project={sceneProject}
                     activeFloorId={activeFloorId}
@@ -2540,9 +2637,11 @@ export default function Viewer3D({
                     ghostBeams={photoMode}
                     realistic={photoMode}
                   />
+                  </group>
                 )}
                 {sceneProject &&
                   (channelView || editFlexible || !!selectedDuct || xray) && (
+                    <group userData={{ [SECTION_TARGET_TAG]: true }}>
                     <DuctMeshes
                       project={sceneProject}
                       activeFloorId={activeFloorId}
@@ -2552,6 +2651,7 @@ export default function Viewer3D({
                       onAddWaypoint={addDuctBend}
                       realistic={photoMode}
                     />
+                    </group>
                   )}
                 {p &&
                   (channelView || editFlexible || !!selectedDuct) &&
@@ -2606,8 +2706,9 @@ export default function Viewer3D({
                     }
                   />
                 )}
-                {p &&
-                  rooms.map((room) => (
+                {p && (
+                  <group userData={{ [SECTION_TARGET_TAG]: true }}>
+                  {rooms.map((room) => (
                     <RoomCeiling3D
                       key={room.id}
                       project={sceneProject ?? p}
@@ -2617,6 +2718,8 @@ export default function Viewer3D({
                       showCeiling={suspendedCeiling && !printMode}
                     />
                   ))}
+                  </group>
+                )}
                 {readOnly &&
                   social &&
                   rooms
@@ -2636,6 +2739,15 @@ export default function Viewer3D({
                           !roomCeilingTransparent(room) &&
                           room.ceilingHeightM === null &&
                           !room.ceilingBands?.length
+                        ) &&
+                        // Il guscio piatto di default sta a heightM sullo
+                        // stesso perimetro: la tratteggiata della guida
+                        // sarebbe una doppia linea complanare.
+                        !(
+                          suspendedCeiling &&
+                          !printMode &&
+                          !room.roof &&
+                          room.ceilingHeightM === null
                         ) &&
                         p?.airTerminals.some(
                           (t) =>
@@ -2752,6 +2864,19 @@ export default function Viewer3D({
                   instantRestore={photoMode}
                   revision={activeFloorId}
                 />
+                <SectionController
+                  active={sectionPlanes.on && !photoMode}
+                  planes={
+                    sectionPlanes.on && !photoMode ? builtSectionPlanes : null
+                  }
+                  revision={`${activeFloorId}|${channelView}|${editFlexible}|${!!selectedDuct}|${photoMode}|${isolatedRoomId ?? ""}|${suspendedCeiling}|${p?.updatedAt ?? ""}|${p?.radiators.length ?? 0}|${p?.airTerminals.length ?? 0}|${p?.installations?.length ?? 0}|piani-nascosti:${[...hiddenFloorIds].sort().join(",")}|porte:${doorsVisible ? "1" : "0"}|xray:${xray ? "1" : "0"}|soffitti:${ceilingTransparentBucket}`}
+                />
+                {sectionPlanes.on && !photoMode && sectionBounds && (
+                  <SectionPlaneGuides
+                    bounds={sectionBounds}
+                    offsets={sectionPlanes.offsets}
+                  />
+                )}
                 <ViewShift pixels={readOnly && explain ? 240 : 0} />
                 <PoseProbe onPose={(next) => (poseRef.current = next)} />
                 {photoPreview && (

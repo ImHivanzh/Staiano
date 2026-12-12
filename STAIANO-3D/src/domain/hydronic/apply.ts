@@ -1,4 +1,5 @@
 import type { Point, Project } from "@/schemas/project";
+import { inheritableScenarioId } from "@/domain/scenarios";
 import { pointInPolygon } from "../geometry/primitives";
 
 export function placeHeatPumpDraft(
@@ -26,7 +27,15 @@ export function placeHeatPumpDraft(
     );
   if (draftId && !project.heatPumpDrafts?.some((draft) => draft.id === draftId))
     throw new Error("Pompa da configurare non trovata.");
-  const draft = { id: draftId ?? crypto.randomUUID(), floorId, position };
+  // Come equipment-draft: nuovo draft eredita lo scenario attivo;
+  // in spostamento (draftId) resta quello esistente via spread sotto.
+  const scenarioId = draftId ? undefined : inheritableScenarioId(project);
+  const draft = {
+    id: draftId ?? crypto.randomUUID(),
+    ...(scenarioId ? { scenarioId } : {}),
+    floorId,
+    position,
+  };
   return {
     ...project,
     heatPumpDrafts: draftId

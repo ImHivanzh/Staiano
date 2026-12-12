@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cordivari_living_specs import LIVING
+from cordivari_metal_finishes import register_metal_finishes
 
 CODE = r"[A-Z]{2}\d{2}"
 RUN = re.compile(r"\s*((?:[\d,]+\s*)+)")
@@ -331,10 +332,11 @@ def import_living(products, base, pages, numbers):
 
 
 def register_living_finishes(path):
-    """Le famiglie verniciate usano la tabella colori di Rosy/Tamara; Giada (inox) resta senza scelta colore."""
+    """Le famiglie verniciate usano la tabella colori di Rosy/Tamara; Giada (inox) riceve solo la finitura metallica."""
     import json
     catalog = json.loads(path.read_text(encoding="utf8"))
     family = next(f for f in catalog["families"] if f["id"] == "cordivari-rosy")
     names = {s["family"] for s in LIVING if "Giada" not in s["family"]}
     family["aliases"] += sorted(n for n in names if n not in family["aliases"])
+    register_metal_finishes(catalog)
     path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + chr(10), encoding="utf8")

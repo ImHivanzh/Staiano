@@ -46,7 +46,7 @@ export interface SeasonalInstallationEstimate {
   installationId: string;
   name: string;
   type: Project["installations"][number]["type"];
-  scenarioId?: string;
+  scenarioId?: string | null;
   roomIds: string[];
   designLoadW: number;
   thermalHeatingKwh: number;

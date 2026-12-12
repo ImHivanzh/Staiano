@@ -8,10 +8,12 @@ riferimento e il viewer ne allunga solo la parte centrale (src/domain/catalogs/t
 Famiglie e profili dalle schede tecniche Cordivari 2025/2026:
   Alice 18/22/25   collettori orizzontali tondi Ø30, lame tonde Ø18/22/25, una o due file.
   Karin VX         collettori Ø30, lame rettangolari 15x20, una o due file.
-  Keira            collettori Ø38, lame rettangolari 10x50, una o due file.
+  Keira            collettori Ø38, lame rettangolari 10x50; Tandem: lama unica 10x85
+                   centrata (le due 10x50 sfalsate si sovrapponevano di 15 mm).
   Doriana          collettori semiovali 30x40, lame tonde Ø25.
   Giada 18 inox    stessi profili di Alice 18 (Ø30 + Ø18): riusa il GLB di Alice 18.
-  Tamara           collettori Ø30, lame ellittiche 50x25 (Tamara verticale/orizzontale).
+  Tamara           senza collettori tondi, lame ellittiche 50x25 e barre tonde posteriori
+                   di estremita' (profondita' totale 30).
   Rosy 70           collettori Ø30, lame rettangolari 70x11, una o due file.
   Rosy Max         collettori Ø38, doppia fila di lame 50x10 (collettore a 20 mm dall'estremo).
 
@@ -59,16 +61,24 @@ ELEMENTS = [
     dict(file="cordivari-keira-element", pitch=30, depth=55, fixed=40, axis=19,
          blades=[dict(shape="rect", y=-2.5, width=10, thickness=50)],
          collector=dict(shape="round", y=8.5, radius=19)),
+    # Tandem: UNA lama rettangolare 10x85 centrata (le due 10x50 sfalsate si
+    # sovrapponevano di 15 mm con facce laterali coplanari: z-fighting e
+    # ingombro esterno identico). Stessa bbox 29,6x1800x85, un solo collettore.
     dict(file="cordivari-keira-tandem-element", pitch=30, depth=85, fixed=40, axis=19,
-         blades=[dict(shape="rect", y=-17.5, width=10, thickness=50),
-                 dict(shape="rect", x=15, y=17.5, width=10, thickness=50)],
+         blades=[dict(shape="rect", y=0, width=10, thickness=85)],
          collector=dict(shape="round", y=0, radius=19)),
     dict(file="cordivari-doriana-element", pitch=36, depth=40, fixed=48, axis=25,
          blades=[dict(shape="round", y=-7.5, diameter=25)],
          collector=dict(shape="oval", y=0, depth_size=40, height=30)),
+    # Tamara: foto ufficiale con barre tonde posteriori alle due estremita'
+    # (visibili sopra i tubi e negli interstizi in basso), nessun collettore
+    # tondo davanti. Tubo ovale 50x25 sfalsato avanti di 2,5 mm, barre Ø10 a
+    # y=+10 (dietro, Ø10 stimato da foto: nessuna quota in scheda): profondita'
+    # totale 30 come in catalogo, centrata.
     dict(file="cordivari-tamara-element", pitch=60, depth=30, fixed=34, axis=17,
-         blades=[dict(shape="oval", y=0, width=50, depth_size=25)],
-         collector=dict(shape="round", y=0, radius=15)),
+         blades=[dict(shape="oval", y=-2.5, width=50, depth_size=25)],
+         endBars=dict(y=10, radius=5),
+         collector=None),
     dict(file="cordivari-rosy70-element", pitch=76, depth=55, fixed=46, axis=29,
          blades=[dict(shape="rect", y=-22, width=70, thickness=11)],
          collector=dict(shape="round", y=12.5, radius=15)),
@@ -198,31 +208,36 @@ def element(spec, mat):
         else:
             parts.extend(blade_oval("Lama", y, blade["width"] * MM, blade["depth_size"] * MM,
                                     -half, half))
-    for blade in spec["blades"]:  # ponte di saldatura lama-collettore alle due testate
-        y = blade["y"] * MM
-        if blade["shape"] == "round":
-            rear = y + blade["diameter"] * MM / 2
-        elif blade["shape"] == "rect":
-            rear = y + blade["thickness"] * MM / 2
-        else:
-            rear = y + blade["depth_size"] * MM / 2
-        c = spec["collector"]
-        front = (c["y"] * MM) - (
-            (c["depth_size"] if c["shape"] == "oval" else c["radius"] * 2) * MM / 2)
-        if front > rear + 0.4 * MM:
-            for z in (-(half - axis), half - axis):
-                x = blade.get("x", 0) * MM
-                parts.append(box("Ponte", x - 12 * MM, x + 12 * MM, rear, front,
-                                 z - 8 * MM, z + 8 * MM))
+    bars = spec.get("endBars")
+    if bars:  # barre tonde di estremita' a filo delle testate (Tamara)
+        for z in (-(half - bars["radius"] * MM), half - bars["radius"] * MM):
+            parts.append(collector_round("Barra", bars["y"] * MM, z,
+                                         bars["radius"] * MM, pitch - 0.4 * MM))
     c = spec["collector"]
-    for z in (-(half - axis), half - axis):
-        if c["shape"] == "round":
-            parts.append(collector_round("Collettore", c["y"] * MM, z,
-                                         c["radius"] * MM, pitch - 0.4 * MM))
-        else:
-            parts.append(collector_oval("Collettore", c["y"] * MM, z,
-                                        c["depth_size"] * MM, c["height"] * MM,
-                                        pitch - 0.4 * MM))
+    if c is not None:
+        for blade in spec["blades"]:  # ponte di saldatura lama-collettore alle due testate
+            y = blade["y"] * MM
+            if blade["shape"] == "round":
+                rear = y + blade["diameter"] * MM / 2
+            elif blade["shape"] == "rect":
+                rear = y + blade["thickness"] * MM / 2
+            else:
+                rear = y + blade["depth_size"] * MM / 2
+            front = (c["y"] * MM) - (
+                (c["depth_size"] if c["shape"] == "oval" else c["radius"] * 2) * MM / 2)
+            if front > rear + 0.4 * MM:
+                for z in (-(half - axis), half - axis):
+                    x = blade.get("x", 0) * MM
+                    parts.append(box("Ponte", x - 12 * MM, x + 12 * MM, rear, front,
+                                     z - 8 * MM, z + 8 * MM))
+        for z in (-(half - axis), half - axis):
+            if c["shape"] == "round":
+                parts.append(collector_round("Collettore", c["y"] * MM, z,
+                                             c["radius"] * MM, pitch - 0.4 * MM))
+            else:
+                parts.append(collector_oval("Collettore", c["y"] * MM, z,
+                                            c["depth_size"] * MM, c["height"] * MM,
+                                            pitch - 0.4 * MM))
     name = "Elemento " + spec["file"].replace("cordivari-", "").replace("-element", "")
     return join(parts, name, mat)
 

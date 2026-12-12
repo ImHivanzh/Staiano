@@ -1160,6 +1160,10 @@ label.rangeRow {
   font-size: 12px;
   color: var(--testo-tenue);
 }
+/* Etichette dei piani di sezione più lunghe di «Ora»/«Nord». */
+label.sectionRange {
+  grid-template-columns: 104px 1fr 44px;
+}
 .rangeRow input[type="range"] {
   width: 100%;
   margin: 0;

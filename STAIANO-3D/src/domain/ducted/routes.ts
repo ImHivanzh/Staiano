@@ -1642,7 +1642,17 @@ function flexibleRouteTier(
           "linear",
         ]
       : levelRun
-        ? ["flat", "late", "linear"]
+        ? [
+            "flat",
+            // A pari quota il bump serve come in discesa: in un cavedio a
+            // corsia unica in pianta il secondo ramo Ø248 deve salire sopra
+            // l'ingombro del primo invece di restare affiancato in collisione.
+            // Il bump è penalizzato in quota (heightPenalty), quindi in
+            // pianta libera continua a vincere il profilo basso.
+            ...(casingLevel != null || twin || prior.length ? ["bump"] : []),
+            "late",
+            "linear",
+          ]
         : ascends
           ? ["rise", "linear"]
           : ["late", "linear"];

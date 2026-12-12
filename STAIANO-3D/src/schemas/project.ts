@@ -496,7 +496,7 @@ export const projectSchema = z
       )
       .max(20)
       .default([]),
-    /** Scenario attivo in sola lettura; null = progetto completo. */
+    /** Scenario attivo in sola lettura; null solo senza scenari (compatibilità file legacy). */
     activeScenarioId: id.nullable().default(null),
     /** Scenario marcato finale: preimpostato in dossier; null = nessuno. */
     finalScenarioId: id.nullable().default(null),
@@ -524,7 +524,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
-          scenarioId: id.optional(),
+          scenarioId: id.nullable().optional(),
           scenarioExclusions: z.array(id).max(20).optional(),
           name: z.string().trim().min(1).max(100),
           type: z.enum(["radiator", "ducted", "split", "vrv", "fanCoil"]),
@@ -599,7 +599,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
-          scenarioId: id.optional(),
+          scenarioId: id.nullable().optional(),
           scenarioExclusions: z.array(id).max(20).optional(),
           roomId: id,
           floorId: id,
@@ -613,7 +613,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
-          scenarioId: id.optional(),
+          scenarioId: id.nullable().optional(),
           scenarioExclusions: z.array(id).max(20).optional(),
           floorId: id,
           position: pointSchema,
@@ -626,7 +626,7 @@ export const projectSchema = z
       .array(
         z.object({
           id,
-          scenarioId: id.optional(),
+          scenarioId: id.nullable().optional(),
           scenarioExclusions: z.array(id).max(20).optional(),
           installationId: id,
           roomId: id,
@@ -920,7 +920,7 @@ export const projectSchema = z
     }
     for (const installation of p.installations)
       if (
-        installation.scenarioId !== undefined &&
+        installation.scenarioId != null &&
         !scenarioIds.has(installation.scenarioId)
       )
         ctx.addIssue({
@@ -941,7 +941,7 @@ export const projectSchema = z
           message: "Impianto con scenari esclusi duplicati",
         });
       if (
-        installation.scenarioId !== undefined &&
+        installation.scenarioId != null &&
         exclusions.includes(installation.scenarioId)
       )
         ctx.addIssue({
@@ -964,7 +964,7 @@ export const projectSchema = z
       ...(p.heatPumpDrafts ?? []),
       ...(p.ductedDrafts ?? []),
     ])
-      if (draft.scenarioId !== undefined && !scenarioIds.has(draft.scenarioId))
+      if (draft.scenarioId != null && !scenarioIds.has(draft.scenarioId))
         ctx.addIssue({
           code: "custom",
           message: "Elemento da configurare associato a uno scenario inesistente",
@@ -988,7 +988,7 @@ export const projectSchema = z
           message: "Elemento da configurare con scenari esclusi duplicati",
         });
       if (
-        draft.scenarioId !== undefined &&
+        draft.scenarioId != null &&
         exclusions.includes(draft.scenarioId)
       )
         ctx.addIssue({

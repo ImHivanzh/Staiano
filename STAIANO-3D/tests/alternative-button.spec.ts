@@ -2,9 +2,14 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browser-test";
 
-const legacy = JSON.parse(
-  readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
-).empty;
+// Lettura lazy (non a livello modulo): Playwright raccoglie i file
+// PRIMA del globalSetup, quindi una readFileSync top-level crasha la
+// collection in CI pulita. Il fixture è generato dal globalSetup
+// (tests/global-setup.ts) prima dell'esecuzione dei test.
+function guidedLegacy() {
+  return JSON.parse(readFileSync(".cache/guided-ui-fixtures.json", "utf8"))
+    .empty;
+}
 
 async function createRoom(page: Page) {
   await page.goto("/");
@@ -17,7 +22,10 @@ async function createRoom(page: Page) {
     .click();
 }
 
-async function load(page: Page, raw: typeof legacy) {
+async function load(
+  page: Page,
+  raw: ReturnType<typeof guidedLegacy>,
+) {
   await page.goto("/");
   await page.getByTestId("project-file").setInputFiles({
     name: "plan.hvacproj",
@@ -56,14 +64,36 @@ test("«Aggiungi alternativa» gestisce annullo, nome di default e nome personal
   await expect(
     page.getByRole("combobox", { name: "Scenario attivo" }),
   ).toHaveCount(0);
-  // Prompt accettato senza digitare (default proposto): crea il nome di
-  // default e lo attiva. `accept()` senza argomento invia stringa vuota.
+  // Prompt accettato senza digitare (default proposto): con 0 scenari la
+  // prima creazione promuove l'esistente ad «Alternativa 1», quindi il nome
+  // di default del nuovo scenario è «Alternativa 2», subito attiva.
+  // `accept()` senza argomento invia stringa vuota.
   page.once("dialog", (dialog) => dialog.accept(dialog.defaultValue()));
   await add.click();
-  await expectActiveScenario(page, "Alternativa 1");
+  await expectActiveScenario(page, "Alternativa 2");
   await expect(
     page.getByRole("combobox", { name: "Scenario attivo" }),
   ).not.toContainText("Tutti (completo)");
+  // Entrambe le alternative sono selezionabili; nessuna vista completa,
+  // né nella select sidebar né in quella di testata (Conto Termico).
+  const trigger = page.getByRole("combobox", { name: "Scenario attivo" });
+  await trigger.click();
+  await expect(
+    page
+      .getByRole("listbox", { name: "Scenario attivo" })
+      .getByRole("option", { name: "Alternativa 1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("listbox", { name: "Scenario attivo" })
+      .getByRole("option", { name: "Tutti (completo)", exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const headerSelect = page.getByRole("combobox", {
+    name: "Scenario Conto Termico",
+  });
+  await expect(headerSelect).toContainText("Alternativa 1");
+  await expect(headerSelect).not.toContainText("Tutti (completo)");
   // Nome personalizzato: secondo scenario creato e subito attivo.
   page.once("dialog", (dialog) => dialog.accept("Alternativa prova"));
   await add.click();
@@ -81,7 +111,7 @@ test("«Aggiungi alternativa» gestisce annullo, nome di default e nome personal
 test("il nome di default salta le etichette esistenti (anche in cassa diversa)", async ({
   page,
 }) => {
-  const raw = structuredClone(legacy);
+  const raw = structuredClone(guidedLegacy());
   raw.scenarios = [
     { id: "scen-1", label: "alternativa 1" },
     { id: "scen-3", label: "Alternativa 3" },
@@ -111,10 +141,11 @@ test("con scenario attivo i flessibili esclusi spariscono dalla pianta 2D", asyn
   // esclusioni, quindi resta nel pool di scenarioProject in ogni
   // scenario). Plenum macchina, plenum bocchetta (attachmentId),
   // terminale e duct clonati con id propri e agganci coerenti col
-  // fixture originale. Lo scenario è nella forma salvata su file
-  // (esclusione già stampata sull'installazione originale): uno
-  // scenario creato da UI stamperebbe l'esclusione anche
-  // sull'installazione appena materializzata dell'orfano.
+  // fixture originale. Due scenari salvati su file: «Alternativa 1»
+  // contiene l'installazione originale, «Alternativa esclusa» no. Al
+  // caricamento l'attivo null è normalizzato alla prima alternativa;
+  // l'installazione dell'orfano, materializzata all'apertura, eredita
+  // l'attivo (Alternativa 1) come gli altri impianti legacy al load.
   const raw = JSON.parse(
     readFileSync("tests/fixtures/edsc-plenum.hvacproj", "utf8"),
   );
@@ -175,11 +206,16 @@ test("con scenario attivo i flessibili esclusi spariscono dalla pianta 2D", asyn
     branchId: `${orphanPlenumId}:0`,
   });
   const scenarioId = "77777777-7777-4777-8777-777777777777";
-  raw.scenarios = [{ id: scenarioId, label: "Alternativa esclusa" }];
+  const alt1Id = "88888888-8888-4888-8888-888888888888";
+  raw.scenarios = [
+    { id: alt1Id, label: "Alternativa 1" },
+    { id: scenarioId, label: "Alternativa esclusa" },
+  ];
   raw.activeScenarioId = null;
   const origInstallation = raw.installations.find(
     (item: { id: string }) => item.id === origSystem.installationId,
   )!;
+  origInstallation.scenarioId = alt1Id;
   origInstallation.scenarioExclusions = [scenarioId];
   await page.goto("/");
   await page.getByTestId("project-file").setInputFiles({
@@ -206,14 +242,18 @@ test("con scenario attivo i flessibili esclusi spariscono dalla pianta 2D", asyn
       .click();
     await expect(flexibleControls).toHaveCount(0);
   };
-  // Tutti (completo): originale e orfano in pianta e nello strato flessibili.
+  // Alternativa 1 (attiva al load dopo la normalizzazione): originale e
+  // orfano in pianta e nello strato flessibili.
+  await expect(
+    page.getByRole("combobox", { name: "Scenario attivo" }),
+  ).toContainText("Alternativa 1");
   await expect(plan.getByTestId("duct-2d")).toHaveCount(2);
   await expect(plan.getByTestId("air-connection")).toHaveCount(2);
   await openFlexible();
   await expect(editable(origDuct.id)).toHaveCount(1);
   await expect(editable(orphanDuctId)).toHaveCount(1);
   await closeFlexible();
-  // Selezione esplicita del flessibile originale in «Tutti»: si riapre la
+  // Selezione esplicita del flessibile originale in «Alternativa 1»: si riapre la
   // modifica e lo si seleziona dal suo editable, senza chiuderla prima
   // dello scenario (closeFlexible azzererebbe la selezione). Invio da
   // tastiera, non clic: il percorso dell'orfano clonato è identico e la sua
@@ -229,8 +269,9 @@ test("con scenario attivo i flessibili esclusi spariscono dalla pianta 2D", asyn
       exact: true,
     }),
   ).toBeEnabled();
-  // Scenario salvato attivo: l'installazione pre-esistente ne è esclusa e
-  // il suo flessibile sparisce; l'orfano legacy resta (pool in ogni scenario).
+  // «Alternativa esclusa»: l'installazione originale ne è esclusa e il suo
+  // flessibile sparisce; anche l'orfano sparisce, perché la sua
+  // installazione materializzata al load eredita l'attivo «Alternativa 1».
   await page.getByRole("combobox", { name: "Scenario attivo" }).click();
   await page
     .getByRole("listbox", { name: "Scenario attivo" })
@@ -257,19 +298,19 @@ test("con scenario attivo i flessibili esclusi spariscono dalla pianta 2D", asyn
       exact: true,
     }),
   ).toBeDisabled();
-  // A modifica chiusa tornano visibili anche le duct-2d flessibili: solo
-  // l'orfano legacy resta, per costruzione del fixture.
+  // A modifica chiusa le duct-2d flessibili restano nascoste per entrambi:
+  // in «Alternativa esclusa» non è visibile nessun flessibile del fixture.
   await closeFlexible();
-  await expect(plan.getByTestId("duct-2d")).toHaveCount(1);
-  await expect(plan.getByTestId("air-connection")).toHaveCount(1);
+  await expect(plan.getByTestId("duct-2d")).toHaveCount(0);
+  await expect(plan.getByTestId("air-connection")).toHaveCount(0);
   await openFlexible();
   await expect(editable(origDuct.id)).toHaveCount(0);
-  await expect(editable(orphanDuctId)).toHaveCount(1);
+  await expect(editable(orphanDuctId)).toHaveCount(0);
   await closeFlexible();
   await page.getByRole("combobox", { name: "Scenario attivo" }).click();
   await page
     .getByRole("listbox", { name: "Scenario attivo" })
-    .getByRole("option", { name: "Tutti (completo)", exact: true })
+    .getByRole("option", { name: "Alternativa 1", exact: true })
     .click();
   await expect(plan.getByTestId("duct-2d")).toHaveCount(2);
   await expect(plan.getByTestId("air-connection")).toHaveCount(2);
@@ -282,13 +323,17 @@ test("con scenario attivo i flessibili esclusi spariscono dalla pianta 2D", asyn
 test("«Aggiungi alternativa» è disabilitato con 20 scenari", async ({
   page,
 }) => {
-  const raw = structuredClone(legacy);
+  const raw = structuredClone(guidedLegacy());
   raw.scenarios = Array.from({ length: 20 }, (_, i) => ({
     id: `scen-${i}`,
     label: `Alternativa ${i + 1}`,
   }));
   raw.activeScenarioId = null;
   await load(page, raw);
+  // Il load normalizza l'attivo null alla prima alternativa.
+  await expect(
+    page.getByRole("combobox", { name: "Scenario attivo" }),
+  ).toContainText("Alternativa 1");
   await expect(
     page.getByRole("button", { name: "Aggiungi alternativa", exact: true }),
   ).toBeDisabled();

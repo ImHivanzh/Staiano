@@ -781,13 +781,16 @@ export function ProjectSettings({
           <header>
             <h3>Scenari</h3>
             <p className="nota">
-              Alternative A/B nello stesso progetto: attivo in sola lettura
-              (planimetria, controlli e dossier mostrano solo i suoi
-              impianti), i commit lavorano sempre sul progetto completo. Gli
-              impianti senza scenario restano visibili in ogni scenario. Gli
-              impianti già presenti alla creazione di uno scenario partono
-              esclusi dal nuovo scenario: si includono assegnandoglielo dal
-              selettore «Impianto → scenario» qui sotto.
+              Alternative nello stesso progetto: quella attiva si vede in sola
+              lettura (planimetria, controlli e dossier mostrano solo i suoi
+              impianti), i commit lavorano sempre sul progetto completo. Con
+              scenari presenti ce n'è sempre uno attivo: alla creazione del
+              primo scenario gli impianti già presenti sono assegnati ad
+              «Alternativa 1» e il nuovo scenario parte vuoto rispetto a loro;
+              al caricamento gli impianti ancora senza scenario sono assegnati
+              alla prima alternativa. Gli impianti preesistenti esclusi da
+              un'alternativa si includono assegnandogliela dal selettore
+              «Impianto → scenario» qui sotto.
             </p>
             <p className="nota">
               Lo scenario finale è quello preimpostato nel dossier.
@@ -828,18 +831,16 @@ export function ProjectSettings({
                       type="button"
                       className="bottone piccolo"
                       aria-pressed={project.activeScenarioId === scenario.id}
+                      disabled={project.activeScenarioId === scenario.id}
                       onClick={() =>
                         commit((p) => ({
                           ...p,
-                          activeScenarioId:
-                            p.activeScenarioId === scenario.id
-                              ? null
-                              : scenario.id,
+                          activeScenarioId: scenario.id,
                         }))
                       }
                     >
                       {project.activeScenarioId === scenario.id
-                        ? "Disattiva"
+                        ? "Attivo"
                         : "Attiva"}
                     </button>
                     {project.finalScenarioId === scenario.id ? (

@@ -35,7 +35,12 @@ type BomProject = Pick<Project, "airTerminals" | "hvacSystems"> &
 export function terminalPlenumBody<T extends number | null>(
   terminal: Pick<
     Project["airTerminals"][number],
-    "mounting" | "family" | "catalogVersion" | "widthMm" | "heightMm"
+    | "mounting"
+    | "family"
+    | "catalogVersion"
+    | "widthMm"
+    | "heightMm"
+    | "wallVertical"
   >,
   spec: { lengthMm: T; widthMm: T; heightMm: T },
   legacy = false,
@@ -44,16 +49,28 @@ export function terminalPlenumBody<T extends number | null>(
     legacy || spec.lengthMm === null
       ? spec.lengthMm
       : (airTerminalFaceWidthMm(terminal) as T);
+  const trapezoidal = usesTrapezoidalDrawing(terminal.family, spec);
   const widthMm = legacy
     ? spec.widthMm
-    : usesTrapezoidalDrawing(terminal.family, spec)
+    : trapezoidal
       ? (TRAPEZOIDAL_PLENUM_MM.wideMm as T)
       : spec.widthMm === null
         ? spec.widthMm
         : (terminal.heightMm as T);
+  // Parete in verticale (`wallVertical`): la bocchetta è ruotata di 90°, la
+  // faccia del corpo segue la faccia ruotata (larghezza ↔ altezza). Solo i
+  // plenum rettangolari: il trapezio EDLS/EDLH resta com'è (la sua shell
+  // assume la lunghezza lungo widthMm; ruotarlo richiede lavoro sulla mesh).
+  const wallVertical =
+    !legacy &&
+    !trapezoidal &&
+    terminal.mounting !== "ceiling" &&
+    !!terminal.wallVertical;
   return terminal.mounting === "ceiling"
     ? { widthMm: lengthMm, heightMm: spec.heightMm, depthMm: widthMm }
-    : { widthMm: lengthMm, heightMm: widthMm, depthMm: spec.heightMm };
+    : wallVertical
+      ? { widthMm: widthMm, heightMm: lengthMm, depthMm: spec.heightMm }
+      : { widthMm: lengthMm, heightMm: widthMm, depthMm: spec.heightMm };
 }
 /**
  * Un plenum salvato resta l'accessorio di catalogo finché coincide con la

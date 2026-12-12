@@ -800,7 +800,12 @@ export function GraphicalDuctedConfigurator({
       const draft = id
         ? drafts.find((item) => item.id === id && item.kind === "terminal")
         : undefined;
-      if (!id || (!category && !draft)) {
+      const equipmentDraft = id
+        ? project.equipmentDrafts?.find(
+            (item) => item.id === id && item.type === "radiator",
+          )
+        : undefined;
+      if (!id || (!category && !draft && !equipmentDraft)) {
         setNotice(
           "Clicca una bocchetta, un radiatore o un ventilconvettore, non una macchina.",
         );
@@ -2158,11 +2163,13 @@ export function GraphicalDuctedConfigurator({
                     : SplitPanel;
             return (
               <Panel
+                key={equipmentTarget.deviceId ?? equipmentTarget.draftId}
                 project={equipmentProject}
                 room={equipmentRoom}
                 installationId={equipmentTarget.installation.id}
                 saveButtonRef={saveEquipmentButton}
                 existingDeviceId={equipmentTarget.deviceId}
+                existingDraftId={equipmentTarget.draftId}
                 onPlace={(change) => {
                   let placedId: string | undefined;
                   commit((current) => {

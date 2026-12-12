@@ -5,8 +5,9 @@ dal catalogo Zehnder: passo 46 mm, profondità 62/100/136/173/210 mm per 2–6 c
 colonne ovali affiancate e collettori orizzontali continui in alto e in basso.
 
 L'elemento è largo un passo, alto 600 mm di riferimento e profondo come il catalogo:
-il viewer lo ripete ogni 46 mm e allunga solo la parte centrale delle colonne, mentre
-le testate (30 mm in alto e in basso) restano rigide. Interasse attacchi = altezza − 58.
+il viewer lo ripete ogni 46 mm, scala le testate (30 mm nel riferimento) a 58/66 mm e
+allunga solo la parte centrale delle colonne. Interasse attacchi = altezza − 58
+(2 colonne) oppure altezza − 66 (3–6 colonne).
 
 Run: blender -b --factory-startup --python scripts/blender/zehnder-charleston.py
 """
@@ -77,6 +78,8 @@ def build(columns, depth):
     for o in coll.objects:
         o.select_set(True)
     bpy.context.view_layer.objects.active = next(iter(coll.objects))
+    # Un solo oggetto: il viewer istanzia l'intero elemento, non una parte.
+    bpy.ops.object.join()
     bpy.ops.export_scene.gltf(
         filepath=str(ROOT / "public/models/hvac" / f"zehnder-charleston-{columns}-realistic.glb"),
         export_format="GLB",

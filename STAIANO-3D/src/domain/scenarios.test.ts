@@ -5,11 +5,13 @@ import {
   assignInstallationScenario,
   createScenario,
   deleteScenario,
+  normalizeScenarioCategories,
   renameScenario,
   resolveDossierScenarioId,
   scenarioProject,
   setFinalScenario,
 } from "./scenarios";
+import { parseProject } from "@/services/project/parse";
 import { createInstallation, ensureInstallations } from "./installations";
 import { useProjectStore } from "@/stores/project-store";
 
@@ -426,18 +428,21 @@ it("crea, rinomina, assegna e cancella scenari senza toccare gli impianti", () =
     project.installations.find((i) => i.id === "inst-legacy")?.scenarioId,
   ).toBe("scen-a");
   project = assignInstallationScenario(project, "inst-legacy", null);
+  // «Nessuno» esplicito: null presente, distinto dal legacy assente.
   expect(
-    project.installations.find((i) => i.id === "inst-legacy"),
-  ).not.toHaveProperty("scenarioId");
+    project.installations.find((i) => i.id === "inst-legacy")?.scenarioId,
+  ).toBeNull();
 
   project = { ...project, activeScenarioId: "scen-a" };
   const afterDelete = deleteScenario(project, "scen-a");
   expect(afterDelete.scenarios.map((s) => s.id)).not.toContain("scen-a");
-  expect(afterDelete.activeScenarioId).toBeNull();
+  // Attivo eliminato: fallback al primo residuo, mai null con scenari>0.
+  expect(afterDelete.activeScenarioId).toBe("scen-b");
   expect(
-    afterDelete.installations.find((i) => i.id === "inst-rad-a"),
-  ).not.toHaveProperty("scenarioId");
-  // Gli impianti restano nel progetto completo, diventano legacy.
+    afterDelete.installations.find((i) => i.id === "inst-rad-a")?.scenarioId,
+  ).toBeNull();
+  // Gli impianti restano nel progetto completo, con null esplicito
+  // («sempre visibile»): la normalizzazione non li migra.
   expect(afterDelete.installations.map((i) => i.id)).toContain("inst-rad-a");
   expect(afterDelete.installations).toHaveLength(project.installations.length);
 });
@@ -491,29 +496,43 @@ it("marca e toglie lo scenario finale, in modo idempotente", () => {
   expect(() => setFinalScenario(base, "non-esiste")).toThrow(/Scenario/);
 });
 
-it("resolveDossierScenarioId: override > finale > attivo > completo", () => {
+it("resolveDossierScenarioId: override > attivo > finale > primo, mai completo con scenari", () => {
   const base = fixture();
   const withFinalAndActive: Project = {
     ...base,
     activeScenarioId: "scen-a",
     finalScenarioId: "scen-b",
   };
-  expect(resolveDossierScenarioId(withFinalAndActive)).toBe("scen-b");
+  // Nuova precedenza: l'attivo vince sul finale di default.
+  expect(resolveDossierScenarioId(withFinalAndActive)).toBe("scen-a");
   expect(resolveDossierScenarioId(withFinalAndActive, undefined)).toBe(
-    "scen-b",
-  );
-  expect(resolveDossierScenarioId(withFinalAndActive, "scen-a")).toBe(
     "scen-a",
   );
-  expect(resolveDossierScenarioId(withFinalAndActive, null)).toBeNull();
+  expect(resolveDossierScenarioId(withFinalAndActive, "scen-b")).toBe(
+    "scen-b",
+  );
+  // Override null non è più «completo»: ricade sul default (attivo).
+  expect(resolveDossierScenarioId(withFinalAndActive, null)).toBe("scen-a");
   expect(() =>
     resolveDossierScenarioId(withFinalAndActive, "non-esiste"),
   ).toThrow(/Scenario/);
   expect(
     resolveDossierScenarioId({ ...base, activeScenarioId: "scen-a" }),
   ).toBe("scen-a");
-  expect(resolveDossierScenarioId(base)).toBeNull();
-  expect(resolveDossierScenarioId(base, undefined)).toBeNull();
+  // Nessun attivo: finale risolvibile, altrimenti il primo scenario.
+  expect(resolveDossierScenarioId(base)).toBe("scen-a");
+  expect(
+    resolveDossierScenarioId({ ...base, finalScenarioId: "scen-b" }),
+  ).toBe("scen-b");
+  expect(
+    resolveDossierScenarioId({
+      ...base,
+      activeScenarioId: "inesistente",
+      finalScenarioId: "scen-b",
+    }),
+  ).toBe("scen-b");
+  // Senza scenari il dossier resta sul progetto intero.
+  expect(resolveDossierScenarioId({ ...base, scenarios: [] })).toBeNull();
 });
 
 it("deleteScenario azzera anche il finale se lo elimina", () => {
@@ -533,6 +552,8 @@ it("uno scenario creato parte vuoto rispetto agli impianti preesistenti", () => 
   const base = fixture();
   const created = createScenario(base, "Nuovo");
   const nuovoId = created.scenarios.at(-1)!.id;
+  // Il dominio attiva subito lo scenario creato (copre anche ProjectSettings).
+  expect(created.activeScenarioId).toBe(nuovoId);
 
   const viewNuovo = scenarioProject(created, nuovoId);
   expect(viewNuovo.installations).toEqual([]);
@@ -691,7 +712,7 @@ it("create/assign/delete non mutano l'originale; assign null libera ovunque; imp
   const freed = assignInstallationScenario(created, "inst-legacy", null);
   expect(created).toEqual(createdClone);
   const freedInst = freed.installations.find((i) => i.id === "inst-legacy")!;
-  expect(freedInst).not.toHaveProperty("scenarioId");
+  expect(freedInst.scenarioId).toBeNull();
   expect(freedInst).not.toHaveProperty("scenarioExclusions");
   for (const scenario of freed.scenarios)
     expect(
@@ -820,6 +841,193 @@ it("il progetto da createScenario supera projectSchema; schema rifiuta duplicati
   ).toThrow();
 });
 
+it("prima creazione (0→1): il legacy è promosso ad Alternativa 1, il nuovo parte vuoto e attivo; la seconda non tocca la prima", () => {
+  let project = createProject("Promozione");
+  project = addRectangle(project, project.floors[0].id, {
+    width: 4,
+    length: 3,
+    height: 2.7,
+    name: "Sala",
+  });
+  const roomId = project.rooms[0].id;
+  const floorId = project.floors[0].id;
+  project = {
+    ...project,
+    scenarios: [],
+    activeScenarioId: null,
+    installations: [
+      {
+        id: "inst-legacy",
+        name: "Legacy",
+        type: "split",
+        roomIds: [roomId],
+        scenarioExclusions: ["scen-inesistente"],
+      },
+    ],
+    equipmentDrafts: [
+      {
+        id: "draft-legacy",
+        roomId,
+        floorId,
+        position: { x: 1, y: 1 },
+        type: "split",
+      },
+    ],
+    heatPumpDrafts: [
+      cast({ id: "hp-legacy", floorId, position: { x: 1, y: 1 } }),
+    ],
+    ductedDrafts: [
+      {
+        id: "dd-legacy",
+        installationId: "inst-legacy",
+        roomId,
+        floorId,
+        position: { x: 1, y: 1 },
+        kind: "terminal",
+        use: "supply",
+      },
+    ],
+  };
+  const created = createScenario(project, "Alternativa 2");
+  const [first, second] = created.scenarios;
+  expect(created.scenarios.map((s) => s.label)).toEqual([
+    "Alternativa 1",
+    "Alternativa 2",
+  ]);
+  expect(created.activeScenarioId).toBe(second.id);
+  const inst = created.installations[0];
+  expect(inst.scenarioId).toBe(first.id);
+  expect(inst.scenarioExclusions).not.toContain(first.id);
+  expect(created.equipmentDrafts?.[0].scenarioId).toBe(first.id);
+  expect(created.heatPumpDrafts?.[0].scenarioId).toBe(first.id);
+  expect(created.ductedDrafts?.[0].scenarioId).toBe(first.id);
+
+  const viewSecond = scenarioProject(created, second.id);
+  expect(viewSecond.installations).toEqual([]);
+  expect(viewSecond.equipmentDrafts).toEqual([]);
+  expect(viewSecond.heatPumpDrafts).toEqual([]);
+  expect(viewSecond.ductedDrafts).toEqual([]);
+  const viewFirst = scenarioProject(created, first.id);
+  expect(viewFirst.installations.map((i) => i.id)).toEqual(["inst-legacy"]);
+  expect(viewFirst.equipmentDrafts?.map((d) => d.id)).toEqual([
+    "draft-legacy",
+  ]);
+
+  // Seconda creazione (attiva Alternativa 3): le assegnazioni alla prima
+  // alternativa restano intatte.
+  const third = createScenario(created, "Alternativa 3");
+  expect(third.scenarios).toHaveLength(3);
+  expect(third.activeScenarioId).toBe(third.scenarios.at(-1)!.id);
+  expect(third.installations[0].scenarioId).toBe(first.id);
+  expect(third.equipmentDrafts?.[0].scenarioId).toBe(first.id);
+  expect(
+    scenarioProject(third, first.id).installations.map((i) => i.id),
+  ).toEqual(["inst-legacy"]);
+});
+
+it("normalizeScenarioCategories al load: attivo mai null, legacy alla prima alternativa, idempotente", () => {
+  const base = fixture();
+  const saved: Project = {
+    ...base,
+    activeScenarioId: null,
+    finalScenarioId: null,
+    installations: base.installations.map((i) =>
+      i.id === "inst-legacy"
+        ? { ...i, scenarioExclusions: ["scen-a", "scen-b"] }
+        : i,
+    ),
+  };
+  const normalized = normalizeScenarioCategories(saved);
+  expect(normalized.activeScenarioId).toBe("scen-a");
+  const legacy = normalized.installations.find(
+    (i) => i.id === "inst-legacy",
+  )!;
+  expect(legacy.scenarioId).toBe("scen-a");
+  // Esclusione verso la prima alternativa rimossa, le altre restano.
+  expect(legacy.scenarioExclusions).toEqual(["scen-b"]);
+  // Assegnazioni esplicite invariate.
+  expect(
+    normalized.installations.find((i) => i.id === "inst-rad-b")?.scenarioId,
+  ).toBe("scen-b");
+  expect(
+    normalized.equipmentDrafts?.find((d) => d.id === "draft-legacy")
+      ?.scenarioId,
+  ).toBe("scen-a");
+  // Doppia applicazione: no-op sul valore.
+  expect(normalizeScenarioCategories(normalized)).toEqual(normalized);
+  // Attivo ignoto: finale risolvibile vince sul primo; attivo valido resta.
+  expect(
+    normalizeScenarioCategories({
+      ...saved,
+      activeScenarioId: "inesistente",
+      finalScenarioId: "scen-b",
+    }).activeScenarioId,
+  ).toBe("scen-b");
+  expect(
+    normalizeScenarioCategories({ ...saved, activeScenarioId: "scen-b" })
+      .activeScenarioId,
+  ).toBe("scen-b");
+  // Senza scenari: stesso oggetto, nessun cambiamento.
+  const empty: Project = { ...saved, scenarios: [], activeScenarioId: null };
+  expect(normalizeScenarioCategories(empty)).toBe(empty);
+});
+
+it("parseProject normalizza gli scenari al caricamento del file", () => {
+  let project = createProject("Load scenari");
+  project = addRectangle(project, project.floors[0].id, {
+    width: 4,
+    length: 3,
+    height: 2.7,
+    name: "Sala",
+  });
+  const roomId = project.rooms[0].id;
+  project = {
+    ...project,
+    scenarios: [
+      { id: "scen-a", label: "Alternativa 1" },
+      { id: "scen-b", label: "Alternativa 2" },
+    ],
+    activeScenarioId: null,
+    installations: [
+      {
+        id: "inst-1",
+        name: "Impianto 1",
+        type: "radiator",
+        roomIds: [roomId],
+        scenarioExclusions: ["scen-a"],
+      },
+    ],
+    equipmentDrafts: [
+      {
+        id: "draft-1",
+        roomId,
+        floorId: project.floors[0].id,
+        position: { x: 1, y: 1 },
+        type: "radiator",
+      },
+    ],
+  };
+  const parsed = parseProject(JSON.parse(JSON.stringify(project)));
+  expect(parsed.activeScenarioId).toBe("scen-a");
+  expect(parsed.installations[0].scenarioId).toBe("scen-a");
+  expect(parsed.installations[0]).not.toHaveProperty("scenarioExclusions");
+  expect(parsed.equipmentDrafts?.[0].scenarioId).toBe("scen-a");
+  // Roundtrip del normalizzato: idempotente.
+  expect(parseProject(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
+});
+
+it("deleteScenario dell'attivo ricade sul primo residuo, mai null con scenari>0", () => {
+  const base = fixture();
+  const deletedA = deleteScenario(
+    { ...base, activeScenarioId: "scen-a", finalScenarioId: null },
+    "scen-a",
+  );
+  expect(deletedA.activeScenarioId).toBe("scen-b");
+  const only = deleteScenario(deletedA, "scen-b");
+  expect(only.scenarios).toEqual([]);
+  expect(only.activeScenarioId).toBeNull();
+});
+
 it("percorso UI reale: hvac orfano materializzato da ensureInstallations nasce escluso dal nuovo scenario", () => {
   const base = fixture();
   const [, r2] = base.rooms;
@@ -872,4 +1080,115 @@ it("percorso UI reale: hvac orfano materializzato da ensureInstallations nasce e
   expect(scenarioProject(created, null).hvacSystems.map((s) => s.id)).toContain(
     "split-orfa-ui",
   );
+});
+
+it("null esplicito «Nessuno» resta condiviso: normalize, promozione e delete non lo migrano", () => {
+  const base = fixture();
+  const [r1, r2] = base.rooms;
+  const withNone: Project = {
+    ...base,
+    installations: [
+      ...base.installations,
+      {
+        id: "inst-nessuno",
+        scenarioId: null,
+        name: "Sempre visibile",
+        type: "split",
+        roomIds: [r2.id],
+      },
+    ],
+    equipmentDrafts: [
+      ...base.equipmentDrafts!,
+      cast({
+        id: "draft-nessuno",
+        scenarioId: null,
+        roomId: r1.id,
+        floorId: base.floors[0].id,
+        position: { x: 1, y: 1 },
+        type: "split",
+      }),
+    ],
+  };
+  // Normalize al load: il legacy assente va ad Alternativa 1, il null no.
+  const normalized = normalizeScenarioCategories(withNone);
+  expect(
+    normalized.installations.find((i) => i.id === "inst-nessuno")
+      ?.scenarioId,
+  ).toBeNull();
+  expect(
+    normalized.installations.find((i) => i.id === "inst-legacy")?.scenarioId,
+  ).toBe("scen-a");
+  expect(
+    normalized.equipmentDrafts?.find((d) => d.id === "draft-nessuno")
+      ?.scenarioId,
+  ).toBeNull();
+  // Visibile in entrambe le alternative (senza esclusioni).
+  for (const id of ["scen-a", "scen-b"]) {
+    expect(
+      scenarioProject(normalized, id).installations.map((i) => i.id),
+    ).toContain("inst-nessuno");
+    expect(
+      scenarioProject(normalized, id).equipmentDrafts?.map((d) => d.id),
+    ).toContain("draft-nessuno");
+  }
+  // Delete dello scenario A: i suoi elementi diventano null esplicito e
+  // una successiva normalize NON li sposta su B (senza fix: Alt1/B).
+  const afterDelete = normalizeScenarioCategories(
+    deleteScenario({ ...normalized, activeScenarioId: "scen-a" }, "scen-a"),
+  );
+  expect(afterDelete.scenarios.map((s) => s.id)).toEqual(["scen-b"]);
+  expect(
+    afterDelete.installations.find((i) => i.id === "inst-rad-a")?.scenarioId,
+  ).toBeNull();
+  expect(
+    afterDelete.installations.find((i) => i.id === "inst-nessuno")
+      ?.scenarioId,
+  ).toBeNull();
+  expect(
+    scenarioProject(afterDelete, "scen-b").installations.map((i) => i.id),
+  ).toContain("inst-rad-a");
+
+  // Promozione 0→1: il null resta null, il legacy assente va ad Alt1;
+  // lo schema ammette il null esplicito.
+  let zero = createProject("Promozione null");
+  zero = addRectangle(zero, zero.floors[0].id, {
+    width: 4,
+    length: 3,
+    height: 2.7,
+    name: "Sala",
+  });
+  const zeroRoom = zero.rooms[0].id;
+  const promoted = createScenario(
+    {
+      ...zero,
+      scenarios: [],
+      activeScenarioId: null,
+      installations: [
+        {
+          id: "inst-none-zero",
+          scenarioId: null,
+          name: "Nessuno",
+          type: "split",
+          roomIds: [zeroRoom],
+        },
+        {
+          id: "inst-legacy-zero",
+          name: "Legacy",
+          type: "radiator",
+          roomIds: [zeroRoom],
+        },
+      ],
+    },
+    "Alternativa 2",
+  );
+  const [first] = promoted.scenarios;
+  expect(
+    promoted.installations.find((i) => i.id === "inst-none-zero")
+      ?.scenarioId,
+  ).toBeNull();
+  expect(
+    promoted.installations.find((i) => i.id === "inst-legacy-zero")
+      ?.scenarioId,
+  ).toBe(first.id);
+  expect(() => projectSchema.parse(promoted)).not.toThrow();
 });

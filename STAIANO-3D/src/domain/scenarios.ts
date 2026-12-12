@@ -1,13 +1,18 @@
 import type { Project } from "@/schemas/project";
 
 /**
- * Scenari A/B dentro lo stesso progetto.
+ * Alternative dentro lo stesso progetto (nessuna vista «completa» se esistono
+ * scenari: l'attivo è sempre uno di essi).
  *
  * Il filtro è SOLO in lettura: `scenarioProject` restituisce una copia
  * shallow filtrata e non muta mai l'originale. Store, commit e ricalcoli
- * lavorano sempre sul progetto completo, così gli apparecchi dell'altro
- * scenario non si perdono mai. Gli impianti senza `scenarioId` sono legacy
- * e restano visibili in ogni scenario.
+ * lavorano sempre sul progetto completo, così gli apparecchi dell'altra
+ * alternativa non si perdono mai. Gli impianti con `scenarioId` assente
+ * (undefined) sono legacy: alla prima creazione sono promossi ad
+ * «Alternativa 1» e al caricamento (`normalizeScenarioCategories`) sono
+ * assegnati alla prima alternativa; finché non avviene, restano visibili
+ * in ogni scenario. `scenarioId: null` è la scelta esplicita «Nessuno
+ * (sempre visibile)»: condiviso in ogni scenario, mai migrato.
  *
  * POOL LEGACY ORFANI (decisione esplicita, non un buco del filtro): gli
  * elementi senza un aggancio risolvibile restano visibili in OGNI scenario,
@@ -29,7 +34,7 @@ export function scenarioProject(
   const installations = project.installations.filter(
     (item) =>
       item.scenarioId === active ||
-      (item.scenarioId === undefined &&
+      ((item.scenarioId === undefined || item.scenarioId === null) &&
         !item.scenarioExclusions?.includes(active)),
   );
   const keptInstallationIds = new Set(installations.map((i) => i.id));
@@ -101,11 +106,11 @@ export function scenarioProject(
   const ducts = project.ducts?.filter((d) => keptSystemIds.has(d.systemId));
 
   const draftVisible = (draft: {
-    scenarioId?: string;
+    scenarioId?: string | null;
     scenarioExclusions?: string[];
   }) =>
     draft.scenarioId === active ||
-    (draft.scenarioId === undefined &&
+    ((draft.scenarioId === undefined || draft.scenarioId === null) &&
       !draft.scenarioExclusions?.includes(active));
 
   return {
@@ -137,6 +142,28 @@ export function scenarioProject(
   };
 }
 
+type ScenarioScoped = {
+  scenarioId?: string | null;
+  scenarioExclusions?: string[];
+};
+
+/** Assegna un elemento ancora legacy (nessuno `scenarioId`) allo scenario dato. */
+function assignLegacyToScenario<T extends ScenarioScoped>(
+  item: T,
+  scenarioId: string,
+): T {
+  if (item.scenarioId !== undefined) return item;
+  const next = { ...item, scenarioId };
+  if (next.scenarioExclusions) {
+    const filtered = next.scenarioExclusions.filter(
+      (id) => id !== scenarioId,
+    );
+    if (filtered.length) next.scenarioExclusions = filtered;
+    else delete next.scenarioExclusions;
+  }
+  return next;
+}
+
 export function createScenario(project: Project, label: string): Project {
   const trimmed = label.trim();
   if (!trimmed) throw new Error("Il nome dello scenario è obbligatorio.");
@@ -155,13 +182,74 @@ export function createScenario(project: Project, label: string): Project {
         : { ...item, scenarioExclusions: deduped };
     return { ...item, scenarioExclusions: [...deduped, id] };
   };
+  // Transizione 0→1: gli impianti/draft legacy diventano «Alternativa 1»,
+  // così il nuovo scenario nasce vuoto e le alternative sono sempre ≥2.
+  // Chi ha già uno `scenarioId` esplicito resta invariato.
+  let base = project;
+  let scenarios = project.scenarios;
+  if (project.scenarios.length === 0) {
+    const firstId = crypto.randomUUID();
+    scenarios = [{ id: firstId, label: "Alternativa 1" }];
+    base = {
+      ...project,
+      installations: project.installations.map((item) =>
+        assignLegacyToScenario(item, firstId),
+      ),
+      equipmentDrafts: project.equipmentDrafts?.map((item) =>
+        assignLegacyToScenario(item, firstId),
+      ),
+      heatPumpDrafts: project.heatPumpDrafts?.map((item) =>
+        assignLegacyToScenario(item, firstId),
+      ),
+      ductedDrafts: project.ductedDrafts?.map((item) =>
+        assignLegacyToScenario(item, firstId),
+      ),
+    };
+  }
+  return {
+    ...base,
+    scenarios: [...scenarios, { id, label: trimmed }],
+    activeScenarioId: id,
+    installations: base.installations.map(withExclusion),
+    equipmentDrafts: base.equipmentDrafts?.map(withExclusion),
+    heatPumpDrafts: base.heatPumpDrafts?.map(withExclusion),
+    ductedDrafts: base.ductedDrafts?.map(withExclusion),
+  };
+}
+
+/**
+ * Migrazione al caricamento (idempotente): con scenari presenti l'attivo non
+ * è mai null/ignoto (finale risolvibile, altrimenti il primo) e gli impianti/
+ * draft con `scenarioId` assente (legacy, non il null esplicito «Nessuno»)
+ * sono assegnati alla prima alternativa, ripulendo l'esclusione verso di
+ * essa. Senza scenari il progetto è invariato.
+ */
+export function normalizeScenarioCategories(project: Project): Project {
+  if (project.scenarios.length === 0) return project;
+  const firstId = project.scenarios[0].id;
+  const resolvable = (scenarioId: string | null | undefined) =>
+    !!scenarioId &&
+    project.scenarios.some((scenario) => scenario.id === scenarioId);
+  const activeScenarioId = resolvable(project.activeScenarioId)
+    ? project.activeScenarioId
+    : resolvable(project.finalScenarioId)
+      ? project.finalScenarioId
+      : firstId;
   return {
     ...project,
-    scenarios: [...project.scenarios, { id, label: trimmed }],
-    installations: project.installations.map(withExclusion),
-    equipmentDrafts: project.equipmentDrafts?.map(withExclusion),
-    heatPumpDrafts: project.heatPumpDrafts?.map(withExclusion),
-    ductedDrafts: project.ductedDrafts?.map(withExclusion),
+    activeScenarioId,
+    installations: project.installations.map((item) =>
+      assignLegacyToScenario(item, firstId),
+    ),
+    equipmentDrafts: project.equipmentDrafts?.map((item) =>
+      assignLegacyToScenario(item, firstId),
+    ),
+    heatPumpDrafts: project.heatPumpDrafts?.map((item) =>
+      assignLegacyToScenario(item, firstId),
+    ),
+    ductedDrafts: project.ductedDrafts?.map((item) =>
+      assignLegacyToScenario(item, firstId),
+    ),
   };
 }
 
@@ -192,32 +280,37 @@ export function setFinalScenario(
   return { ...project, finalScenarioId: scenarioId };
 }
 
-/** Unico punto di precedenza per il dossier: override > finale > attivo > completo. */
+/**
+ * Unico punto di precedenza per il dossier: override > attivo > finale >
+ * primo. Senza scenari resta null (progetto intero); con scenari il dossier
+ * è sempre su una singola alternativa — un override null non ripristina più
+ * la vista completa.
+ */
 export function resolveDossierScenarioId(
   project: Project,
   override?: string | null,
 ): string | null {
-  if (override !== undefined) {
-    if (override === null) return null;
+  if (override) {
     if (!project.scenarios.some((s) => s.id === override))
       throw new Error("Scenario inesistente.");
     return override;
   }
-  const finalId =
-    project.finalScenarioId &&
-    project.scenarios.some((s) => s.id === project.finalScenarioId)
-      ? project.finalScenarioId
+  if (project.scenarios.length === 0) return null;
+  const resolvable = (scenarioId: string | null | undefined) =>
+    !!scenarioId &&
+    project.scenarios.some((s) => s.id === scenarioId)
+      ? scenarioId
       : null;
-  if (finalId) return finalId;
-  return project.activeScenarioId &&
-    project.scenarios.some((s) => s.id === project.activeScenarioId)
-    ? project.activeScenarioId
-    : null;
+  return (
+    resolvable(project.activeScenarioId) ??
+    resolvable(project.finalScenarioId) ??
+    project.scenarios[0].id
+  );
 }
 
 export function deleteScenario(project: Project, scenarioId: string): Project {
   const withoutScenario = <
-    T extends { scenarioId?: string; scenarioExclusions?: string[] },
+    T extends { scenarioId?: string | null; scenarioExclusions?: string[] },
   >(
     item: T,
   ): T => {
@@ -227,7 +320,9 @@ export function deleteScenario(project: Project, scenarioId: string): Project {
     )
       return item;
     const next = { ...item };
-    if (next.scenarioId === scenarioId) delete next.scenarioId;
+    // Null esplicito (non campo assente): resta «sempre visibile» e la
+    // normalizzazione non lo migra alla prima alternativa residua.
+    if (next.scenarioId === scenarioId) next.scenarioId = null;
     if (next.scenarioExclusions) {
       const filtered = next.scenarioExclusions.filter(
         (id) => id !== scenarioId,
@@ -237,13 +332,23 @@ export function deleteScenario(project: Project, scenarioId: string): Project {
     }
     return next;
   };
+  const remaining = project.scenarios.filter((s) => s.id !== scenarioId);
+  const remainingIds = new Set(remaining.map((s) => s.id));
+  const finalScenarioId =
+    project.finalScenarioId && remainingIds.has(project.finalScenarioId)
+      ? project.finalScenarioId
+      : null;
   return {
     ...project,
-    scenarios: project.scenarios.filter((s) => s.id !== scenarioId),
-    activeScenarioId:
-      project.activeScenarioId === scenarioId ? null : project.activeScenarioId,
-    finalScenarioId:
-      project.finalScenarioId === scenarioId ? null : project.finalScenarioId,
+    scenarios: remaining,
+    // Mai null con scenari residui: finale risolvibile, altrimenti il primo.
+    activeScenarioId: remaining.length
+      ? project.activeScenarioId &&
+        remainingIds.has(project.activeScenarioId)
+        ? project.activeScenarioId
+        : (finalScenarioId ?? remaining[0].id)
+      : null,
+    finalScenarioId,
     installations: project.installations.map(withoutScenario),
     equipmentDrafts: project.equipmentDrafts?.map(withoutScenario),
     heatPumpDrafts: project.heatPumpDrafts?.map(withoutScenario),
@@ -271,7 +376,9 @@ export function assignInstallationScenario(
           scenarioExclusions: _excluded,
           ...rest
         } = item;
-        return rest;
+        // Null esplicito «sempre visibile», distinto dal legacy assente
+        // che la normalizzazione migra ad Alternativa 1.
+        return { ...rest, scenarioId: null };
       }
       const next = { ...item, scenarioId };
       if (next.scenarioExclusions) {

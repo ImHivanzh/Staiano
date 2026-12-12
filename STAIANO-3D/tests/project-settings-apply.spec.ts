@@ -4,9 +4,11 @@ import { expect, test } from "./browser-test";
 import { openDisclosure } from "./ui-helpers";
 import type { Project } from "../src/schemas/project";
 
-const legacy = JSON.parse(
-  readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
-).empty;
+// Lazy: il globalSetup genera il fixture dopo la collection (v. alternative-button).
+function guidedLegacy() {
+  return JSON.parse(readFileSync(".cache/guided-ui-fixtures.json", "utf8"))
+    .empty;
+}
 
 // Caricamento fixture come in tests/ducted-plan-flow.spec.ts (load su "empty").
 async function load(page: Page) {
@@ -14,10 +16,10 @@ async function load(page: Page) {
   await page.getByTestId("project-file").setInputFiles({
     name: "plan.hvacproj",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(legacy)),
+    buffer: Buffer.from(JSON.stringify(guidedLegacy())),
   });
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    legacy.name,
+    guidedLegacy().name,
   );
 }
 

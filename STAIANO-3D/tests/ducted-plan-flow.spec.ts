@@ -8,9 +8,11 @@ import {
 } from "./ui-helpers";
 import { projectSchema } from "../src/schemas/project";
 
-const legacy = JSON.parse(
-  readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
-).empty;
+// Lazy: il globalSetup genera il fixture dopo la collection (v. alternative-button).
+function guidedLegacy() {
+  return JSON.parse(readFileSync(".cache/guided-ui-fixtures.json", "utf8"))
+    .empty;
+}
 async function point(scope: Locator, x: number, y: number, hover = false) {
   const svg = scope.getByTestId("editor-2d");
   const screen = await svg.evaluate(
@@ -26,7 +28,7 @@ async function point(scope: Locator, x: number, y: number, hover = false) {
   if (hover) await svg.hover({ position: screen });
   else await svg.click({ position: screen });
 }
-async function load(page: Page, raw = legacy) {
+async function load(page: Page, raw = guidedLegacy()) {
   await page.goto("/");
   await page.getByTestId("project-file").setInputFiles({
     name: "plan.hvacproj",
@@ -72,7 +74,7 @@ test("previous project exposes the ducted tools on the main plan", async ({
   await page.keyboard.press("Escape");
   await plan.getByRole("button", { name: /^Macchina UI/ }).click();
   await expect(page.getByLabel("Portata massima macchina manuale")).toHaveValue(
-    String(legacy.hvacSystems[0].genericMachine.maxAirflowM3h),
+    String(guidedLegacy().hvacSystems[0].genericMachine.maxAirflowM3h),
   );
 });
 
@@ -311,7 +313,7 @@ for (const width of [1920, 1024]) {
 test("main plan preserves room selection and measurement and inserts incomplete vents directly", async ({
   page,
 }) => {
-  const raw = structuredClone(legacy);
+  const raw = structuredClone(guidedLegacy());
   raw.hvacSystems = [];
   raw.airTerminals = [];
   raw.plenums = [];
@@ -398,7 +400,7 @@ test("desktop workspace has a vertical toolbar and collapsible panels", async ({
 test("all equipment uses one plan and cancelling creates no empty installation", async ({
   page,
 }, info) => {
-  const raw = structuredClone(legacy);
+  const raw = structuredClone(guidedLegacy());
   raw.hvacSystems = [];
   raw.airTerminals = [];
   raw.plenums = [];
@@ -440,7 +442,7 @@ test("all equipment uses one plan and cancelling creates no empty installation",
 test("new fan coils each create an independent installation on the same plan", async ({
   page,
 }) => {
-  const raw = structuredClone(legacy);
+  const raw = structuredClone(guidedLegacy());
   raw.hvacSystems = [];
   raw.airTerminals = [];
   raw.plenums = [];

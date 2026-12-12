@@ -72,8 +72,10 @@ function boundaryVertices(
   let edge = from.edge;
   do {
     edge = (edge + 1) % polygon.length;
-    if (edge === to.edge) break;
+    // Il vertice di arrivo (inizio del lato di `to`) è l'angolo fra i due
+    // lati: senza, la chiusura taglia in diagonale invece di passarci.
     out.push(polygon[edge]);
+    if (edge === to.edge) break;
   } while (edge !== from.edge && out.length <= polygon.length);
   return out;
 }

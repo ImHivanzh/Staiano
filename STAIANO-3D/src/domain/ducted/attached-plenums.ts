@@ -1308,6 +1308,16 @@ export function plenumConnectionSide(
   // (altezza = P, faccia lunga = "laterale"). A parete il corpo è girato e lo
   // stacco passa sulla faccia alta, verso il vuoto sopra il controsoffitto.
   const wall = terminal && terminal.mounting !== "ceiling" && !chosen;
+  // Parete in verticale su plenum rettangolare: il corpo segue la bocchetta
+  // ruotata, la faccia lunga di catalogo (laterale/superiore) diventa una
+  // faccia laterale del corpo e gli stacchi si distribuiscono in quota.
+  // Il trapezio EDLS/EDLH resta sul comportamento storico (shell a parte).
+  const verticalWall =
+    !!wall &&
+    !!terminal.wallVertical &&
+    !(spec
+      ? usesTrapezoidalDrawing(terminal.family, spec)
+      : isTrapezoidalPlenumFamily(terminal.family));
   // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
   const room = project.rooms.find((r) => r.id === plenum.roomId);
   // Vale solo per la posizione di catalogo: una scelta dell'operatore resta.
@@ -1329,9 +1339,11 @@ export function plenumConnectionSide(
     // dietro) guarda in alto, verso il vuoto sopra il controsoffitto. Anche il
     // trapezio esce da lì: il corpo pieno dietro non ha un collare praticabile.
     side = normalizedSide(
-      (wall && position === "lateral" ? "upper" : position) as Parameters<
-        typeof normalizedSide
-      >[0],
+      (verticalWall && (position === "lateral" || position === "upper")
+        ? "right"
+        : wall && position === "lateral"
+          ? "upper"
+          : position) as Parameters<typeof normalizedSide>[0],
       terminal ? "rear" : "right",
     );
   // Faccia lunga opposta: stessa linea d'asse, altro lato del corpo. Il
@@ -1353,11 +1365,18 @@ export function plenumPortLocal(
   ordinal: number,
   total: number,
   lead = ATTACHED_PLENUM_COLLAR_LENGTH_M,
+  // Bocchetta a parete in verticale (flag reale della bocchetta risolta):
+  // solo con true gli stacchi laterali si impilano in quota (z). Senza flag
+  // — nessuna bocchetta risolvibile — resta l'euristica dimensionale storica.
+  wallVertical?: boolean,
 ) {
   const fraction = total > 1 ? (ordinal + 0.5) / total - 0.5 : 0;
   const halfWidth = plenum.widthMm / 2000;
   const halfDepth = plenum.depthMm / 2000;
   const halfHeight = plenum.heightMm / 2000;
+  const vertical =
+    wallVertical ??
+    (plenum.heightMm > plenum.widthMm && plenum.heightMm > plenum.depthMm);
   return side === "top"
     ? { x: fraction * (plenum.widthMm / 1000), y: 0, z: halfHeight + lead }
     : side === "bottom"
@@ -1367,17 +1386,27 @@ export function plenumPortLocal(
           z: -halfHeight - lead,
         }
       : side === "left"
-        ? {
-            x: -halfWidth - lead,
-            y: fraction * (plenum.depthMm / 1000),
-            z: 0,
-          }
-        : side === "right"
-          ? {
-              x: halfWidth + lead,
+        ? vertical
+          ? // Corpo verticale (bocchetta a parete in verticale, altezza asse
+            // lungo): sulla faccia laterale gli stacchi si impilano in quota.
+            { x: -halfWidth - lead, y: 0, z: fraction * (plenum.heightMm / 1000) }
+          : {
+              x: -halfWidth - lead,
               y: fraction * (plenum.depthMm / 1000),
               z: 0,
             }
+        : side === "right"
+          ? vertical
+            ? {
+                x: halfWidth + lead,
+                y: 0,
+                z: fraction * (plenum.heightMm / 1000),
+              }
+            : {
+                x: halfWidth + lead,
+                y: fraction * (plenum.depthMm / 1000),
+                z: 0,
+              }
           : side === "front"
             ? {
                 x: fraction * (plenum.widthMm / 1000),
@@ -1401,7 +1430,13 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
     (t) => t.id === plenum.attachmentId,
   );
   if (!terminal) return plenum;
-  const spec = resolveTerminalAccessorySpecification(terminal)?.plenum;
+  // Con più pleni di catalogo per la stessa misura (superiore/laterale) la
+  // risoluzione esatta è nulla: si ricade sulla scheda di partenza usata
+  // alla creazione, così il corpo segue anche i cambi di posa (es. la
+  // bocchetta ruotata in verticale a parete).
+  const spec =
+    resolveTerminalAccessorySpecification(terminal)?.plenum ??
+    defaultTerminalPlenumSpecification(terminal);
   if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return plenum;
   const sizes = {
     lengthMm: spec.lengthMm,
@@ -1497,6 +1532,13 @@ export function trapezoidalPlenumBodyFor(
 
 export function attachedPlenumPorts(project: Project, plenum: Plenum) {
   plenum = withCatalogueBody(project, plenum);
+  // Flag reale della bocchetta attaccata: un plenum manuale alto/stretto su
+  // bocchetta orizzontale a soffitto distribuisce lungo y, non in quota.
+  // Senza bocchetta risolvibile il flag resta undefined (euristica storica).
+  const terminal = project.airTerminals.find(
+    (item) => item.id === plenum.attachmentId,
+  );
+  const wallVertical = terminal ? !!terminal.wallVertical : undefined;
   const count = plenum.portCount ?? 1;
   const diameter = plenum.portDiameterMm ?? 160;
   const sides = Array.from({ length: count }, (_, i) =>
@@ -1508,7 +1550,14 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
   return sides.map((side) => {
     const ordinal = seen[side] ?? 0;
     seen[side] = ordinal + 1;
-    const local = plenumPortLocal(plenum, side, ordinal, totals[side]);
+    const local = plenumPortLocal(
+      plenum,
+      side,
+      ordinal,
+      totals[side],
+      ATTACHED_PLENUM_COLLAR_LENGTH_M,
+      wallVertical,
+    );
     return {
       x:
         plenum.position.x +

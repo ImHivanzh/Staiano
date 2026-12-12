@@ -64,7 +64,9 @@
         "Gloria 22 Plus",
         "Katia VXn Plus",
         "Lucy 18 Plus",
-        "Lucy 25 Plus"
+        "Lucy 25 Plus",
+        "Belen",
+        "Roberta"
       ],
       "defaultFinishIds": {
         "body": "cordivari-r01",
@@ -350,6 +352,91 @@
         "pipeCover": "global-10"
       },
       "note": ""
+    },
+    {
+      "id": "cordivari-chrome-towels",
+      "manufacturer": "Cordivari",
+      "aliases": [
+        "Lisa 22 cromato",
+        "Lisa 25 cromato",
+        "Gloria 22 cromato"
+      ],
+      "defaultFinishIds": {
+        "body": "cordivari-body-chrome",
+        "valve": "cordivari-valve-polished",
+        "lockshield": "cordivari-valve-polished",
+        "pipeCover": "cordivari-pipe-polished"
+      },
+      "note": ""
+    },
+    {
+      "id": "cordivari-inox-polished",
+      "manufacturer": "Cordivari",
+      "aliases": [
+        "Alessandra inox lucido",
+        "Elen 18 inox lucido",
+        "Elen 18 Wide inox lucido",
+        "Elen 22 inox lucido",
+        "Laura inox lucido",
+        "Leila inox lucido",
+        "Sandy inox lucido",
+        "Giada 18 inox lucido orizzontale",
+        "Giada 18 inox lucido verticale"
+      ],
+      "defaultFinishIds": {
+        "body": "cordivari-body-inox-polished",
+        "valve": "cordivari-valve-polished",
+        "lockshield": "cordivari-valve-polished",
+        "pipeCover": "cordivari-pipe-polished"
+      },
+      "note": ""
+    },
+    {
+      "id": "cordivari-inox-satin",
+      "manufacturer": "Cordivari",
+      "aliases": [
+        "Alessandra inox satinato",
+        "Elen 18 inox satinato",
+        "Elen 22 inox satinato",
+        "Laura inox satinato",
+        "Giada 18 inox satinato orizzontale",
+        "Giada 18 inox satinato verticale"
+      ],
+      "defaultFinishIds": {
+        "body": "cordivari-body-inox-satin",
+        "valve": "cordivari-valve-satin",
+        "lockshield": "cordivari-valve-satin",
+        "pipeCover": "cordivari-pipe-satin"
+      },
+      "note": ""
+    },
+    {
+      "id": "cordivari-brass",
+      "manufacturer": "Cordivari",
+      "aliases": [
+        "Laura ottone"
+      ],
+      "defaultFinishIds": {
+        "body": "cordivari-body-brass",
+        "valve": "cordivari-valve-brass",
+        "lockshield": "cordivari-valve-brass",
+        "pipeCover": "cordivari-pipe-bronze"
+      },
+      "note": ""
+    },
+    {
+      "id": "cordivari-antique-copper",
+      "manufacturer": "Cordivari",
+      "aliases": [
+        "Laura rame antico"
+      ],
+      "defaultFinishIds": {
+        "body": "cordivari-body-antique-copper",
+        "valve": "cordivari-valve-antique-copper",
+        "lockshield": "cordivari-valve-antique-copper",
+        "pipeCover": "cordivari-pipe-antique-copper"
+      },
+      "note": ""
     }
   ],
   "finishes": [
@@ -468,6 +555,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -476,6 +564,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -484,6 +573,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -514,6 +604,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -522,6 +613,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -530,6 +622,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -559,6 +652,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -567,6 +661,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -575,6 +670,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -604,6 +700,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -612,6 +709,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -620,6 +718,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -650,6 +749,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -658,6 +758,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -666,6 +767,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -695,6 +797,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -703,6 +806,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -711,6 +815,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -741,6 +846,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -749,6 +855,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -757,6 +864,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -787,6 +895,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -795,6 +904,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -803,6 +913,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -832,6 +943,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -840,6 +952,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -848,6 +961,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -877,6 +991,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -885,6 +1000,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -893,6 +1009,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -922,6 +1039,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -930,6 +1048,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -938,6 +1057,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -968,6 +1088,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -976,6 +1097,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -984,6 +1106,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1013,6 +1136,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1021,6 +1145,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1029,6 +1154,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1059,6 +1185,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1067,6 +1194,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1075,6 +1203,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1105,6 +1234,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1113,6 +1243,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1121,6 +1252,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1151,6 +1283,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1159,6 +1292,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1167,6 +1301,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1196,6 +1331,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1204,6 +1340,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1212,6 +1349,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1241,6 +1379,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1249,6 +1388,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1257,6 +1397,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1286,6 +1427,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1294,6 +1436,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1302,6 +1445,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1331,6 +1475,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1339,6 +1484,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1347,6 +1493,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1377,6 +1524,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1385,6 +1533,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1393,6 +1542,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1422,6 +1572,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1430,6 +1581,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1438,6 +1590,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1467,6 +1620,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1475,6 +1629,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1483,6 +1638,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1512,6 +1668,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1520,6 +1677,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1528,6 +1686,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1557,6 +1716,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1565,6 +1725,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1573,6 +1734,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1602,6 +1764,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1610,6 +1773,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1618,6 +1782,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1648,6 +1813,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1656,6 +1822,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1664,6 +1831,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1693,6 +1861,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1701,6 +1870,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1709,6 +1879,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1738,6 +1909,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1746,6 +1918,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1754,6 +1927,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1783,6 +1957,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1791,6 +1966,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1799,6 +1975,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1828,6 +2005,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1836,6 +2014,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1844,6 +2023,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1873,6 +2053,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1881,6 +2062,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1889,6 +2071,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1918,6 +2101,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1926,6 +2110,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1934,6 +2119,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1963,6 +2149,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1971,6 +2158,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -1979,6 +2167,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2008,6 +2197,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2016,6 +2206,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2024,6 +2215,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2053,6 +2245,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2061,6 +2254,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2069,6 +2263,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2098,6 +2293,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2106,6 +2302,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2114,6 +2311,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2143,6 +2341,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2151,6 +2350,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2159,6 +2359,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2188,6 +2389,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2196,6 +2398,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2204,6 +2407,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2233,6 +2437,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2241,6 +2446,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2249,6 +2455,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2278,6 +2485,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2286,6 +2494,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2294,6 +2503,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2323,6 +2533,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2331,6 +2542,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2339,6 +2551,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2368,6 +2581,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2376,6 +2590,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2384,6 +2599,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2413,6 +2629,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2421,6 +2638,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2429,6 +2647,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2458,6 +2677,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2466,6 +2686,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2474,6 +2695,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2503,6 +2725,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2511,6 +2734,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2519,6 +2743,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2548,6 +2773,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2556,6 +2782,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2564,6 +2791,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2593,6 +2821,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2601,6 +2830,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2609,6 +2839,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2638,6 +2869,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2646,6 +2878,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2654,6 +2887,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2683,6 +2917,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2691,6 +2926,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2699,6 +2935,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2728,6 +2965,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2736,6 +2974,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2744,6 +2983,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2773,6 +3013,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2781,6 +3022,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2789,6 +3031,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2818,6 +3061,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2826,6 +3070,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2834,6 +3079,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2863,6 +3109,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2871,6 +3118,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2879,6 +3127,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2908,6 +3157,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2916,6 +3166,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2924,6 +3175,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2953,6 +3205,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2961,6 +3214,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2969,6 +3223,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -2998,6 +3253,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3006,6 +3262,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3014,6 +3271,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3043,6 +3301,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3051,6 +3310,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3059,6 +3319,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3088,6 +3349,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3096,6 +3358,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3104,6 +3367,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3133,6 +3397,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3141,6 +3406,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3149,6 +3415,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3178,6 +3445,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3186,6 +3454,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3194,6 +3463,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3223,6 +3493,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3231,6 +3502,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3239,6 +3511,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3268,6 +3541,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3276,6 +3550,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3284,6 +3559,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3313,6 +3589,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3321,6 +3598,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3329,6 +3607,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3358,6 +3637,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3366,6 +3646,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3374,6 +3655,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3403,6 +3685,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3411,6 +3694,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3419,6 +3703,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3448,6 +3733,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3456,6 +3742,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3464,6 +3751,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3493,6 +3781,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3501,6 +3790,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3509,6 +3799,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3538,6 +3829,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3546,6 +3838,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3554,6 +3847,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3583,6 +3877,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3591,6 +3886,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3599,6 +3895,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3628,6 +3925,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3636,6 +3934,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3644,6 +3943,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3673,6 +3973,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3681,6 +3982,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3689,6 +3991,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3718,6 +4021,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3726,6 +4030,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3734,6 +4039,7 @@
           "cordivari-ardesia",
           "cordivari-claudia",
           "cordivari-tamara",
+          "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
           "cordivari-rosy"
@@ -3814,7 +4120,9 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-chrome-towels",
+          "cordivari-inox-polished"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3842,7 +4150,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-inox-satin"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3870,7 +4179,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-brass"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3898,7 +4208,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-antique-copper"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3927,7 +4238,9 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-chrome-towels",
+          "cordivari-inox-polished"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -3936,7 +4249,9 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-chrome-towels",
+          "cordivari-inox-polished"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -3965,7 +4280,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-inox-satin"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -3974,7 +4290,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-inox-satin"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -4003,7 +4320,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-brass"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -4012,7 +4330,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-brass"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -4041,7 +4360,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-antique-copper"
         ],
         "lockshield": [
           "cordivari-ardesia",
@@ -4050,7 +4370,8 @@
           "cordivari-lisa22",
           "cordivari-tamara-tandem",
           "cordivari-arianna-tandem",
-          "cordivari-rosy"
+          "cordivari-rosy",
+          "cordivari-antique-copper"
         ]
       },
       "sourceId": "cordivari-accessory-finishes",
@@ -7455,6 +7776,116 @@
       "previewNote": "Campione indicativo per anteprima 3D; nessuna equivalenza colorimetrica certificata RAL. Texture e metallizzazione non sono riprodotte dal colore uniforme.",
       "availabilityNote": "Finitura accessori Global A400–A406/A446; non documentata per corpo VIP/Oscar.",
       "sourceUrl": "https://www.globalradiatori.it/download/listino/ListinoIT_giugno26.pdf"
+    },
+    {
+      "id": "cordivari-body-chrome",
+      "manufacturer": "Cordivari",
+      "code": "chrome",
+      "label": "Cromato",
+      "colorHex": "#d9dee2",
+      "kind": "metal",
+      "supportedRoles": [
+        "body"
+      ],
+      "availability": {
+        "body": [
+          "cordivari-chrome-towels"
+        ]
+      },
+      "sourceId": "cordivari-colours",
+      "sourcePage": null,
+      "previewMethod": "representative-display",
+      "previewNote": "Campione indicativo per anteprima 3D; nessuna equivalenza colorimetrica certificata RAL. Texture e metallizzazione non sono riprodotte dal colore uniforme.",
+      "availabilityNote": "Finitura metallica di fabbrica della famiglia (scheda prodotto); nessuna gamma verniciata.",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf"
+    },
+    {
+      "id": "cordivari-body-inox-polished",
+      "manufacturer": "Cordivari",
+      "code": "inox-polished",
+      "label": "Inox lucido",
+      "colorHex": "#ccd0d3",
+      "kind": "metal",
+      "supportedRoles": [
+        "body"
+      ],
+      "availability": {
+        "body": [
+          "cordivari-inox-polished"
+        ]
+      },
+      "sourceId": "cordivari-colours",
+      "sourcePage": null,
+      "previewMethod": "representative-display",
+      "previewNote": "Campione indicativo per anteprima 3D; nessuna equivalenza colorimetrica certificata RAL. Texture e metallizzazione non sono riprodotte dal colore uniforme.",
+      "availabilityNote": "Finitura metallica di fabbrica della famiglia (scheda prodotto); nessuna gamma verniciata.",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf"
+    },
+    {
+      "id": "cordivari-body-inox-satin",
+      "manufacturer": "Cordivari",
+      "code": "inox-satin",
+      "label": "Inox satinato",
+      "colorHex": "#b4b8ba",
+      "kind": "metal",
+      "supportedRoles": [
+        "body"
+      ],
+      "availability": {
+        "body": [
+          "cordivari-inox-satin"
+        ]
+      },
+      "sourceId": "cordivari-colours",
+      "sourcePage": null,
+      "previewMethod": "representative-display",
+      "previewNote": "Campione indicativo per anteprima 3D; nessuna equivalenza colorimetrica certificata RAL. Texture e metallizzazione non sono riprodotte dal colore uniforme.",
+      "availabilityNote": "Finitura metallica di fabbrica della famiglia (scheda prodotto); nessuna gamma verniciata.",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf"
+    },
+    {
+      "id": "cordivari-body-brass",
+      "manufacturer": "Cordivari",
+      "code": "brass",
+      "label": "Ottone",
+      "colorHex": "#b08d4f",
+      "kind": "metal",
+      "supportedRoles": [
+        "body"
+      ],
+      "availability": {
+        "body": [
+          "cordivari-brass"
+        ]
+      },
+      "sourceId": "cordivari-colours",
+      "sourcePage": null,
+      "previewMethod": "representative-display",
+      "previewNote": "Campione indicativo per anteprima 3D; nessuna equivalenza colorimetrica certificata RAL. Texture e metallizzazione non sono riprodotte dal colore uniforme.",
+      "availabilityNote": "Finitura metallica di fabbrica della famiglia (scheda prodotto); nessuna gamma verniciata.",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf"
+    },
+    {
+      "id": "cordivari-body-antique-copper",
+      "manufacturer": "Cordivari",
+      "code": "antique-copper",
+      "label": "Rame antico",
+      "colorHex": "#8a5a3c",
+      "kind": "metal",
+      "supportedRoles": [
+        "body"
+      ],
+      "availability": {
+        "body": [
+          "cordivari-antique-copper"
+        ]
+      },
+      "sourceId": "cordivari-colours",
+      "sourcePage": null,
+      "previewMethod": "representative-display",
+      "previewNote": "Campione indicativo per anteprima 3D; nessuna equivalenza colorimetrica certificata RAL. Texture e metallizzazione non sono riprodotte dal colore uniforme.",
+      "availabilityNote": "Finitura metallica di fabbrica della famiglia (scheda prodotto); nessuna gamma verniciata.",
+      "sourceUrl": "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf"
     }
   ],
   "sources": [

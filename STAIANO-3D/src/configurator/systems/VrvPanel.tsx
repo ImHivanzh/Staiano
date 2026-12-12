@@ -25,6 +25,7 @@ export function VrvPanel({
   onPlace?: (change: (project: Project) => Project) => void;
   saveButtonRef?: Ref<HTMLButtonElement>;
   existingDeviceId?: string;
+  existingDraftId?: string;
 }) {
   const existing = project.hvacSystems.find(
       (system) =>

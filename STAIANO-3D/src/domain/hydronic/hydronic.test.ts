@@ -65,6 +65,21 @@ describe("impianto idronico documentato", () => {
     expect(removeSelection(moved, selection).heatPumpDrafts).toEqual([]);
     expect(clearProjectSystems(moved).heatPumpDrafts).toEqual([]);
   });
+  it("nuovo draft PdC eredita lo scenario attivo; senza scenari il campo resta assente", () => {
+    const p = fixture();
+    const plain = placeHeatPumpDraft(p, p.floors[0].id, { x: 4, y: -1 });
+    expect(plain.heatPumpDrafts![0]).not.toHaveProperty("scenarioId");
+    const active = {
+      ...p,
+      scenarios: [
+        { id: "scen-a", label: "Alternativa 1" },
+        { id: "scen-b", label: "Alternativa 2" },
+      ],
+      activeScenarioId: "scen-b",
+    };
+    const pending = placeHeatPumpDraft(active, p.floors[0].id, { x: 4, y: -1 });
+    expect(pending.heatPumpDrafts![0].scenarioId).toBe("scen-b");
+  });
   it("has official capacities at explicit conditions and reproducible sources", () => {
     expect(heatPumpCatalog.products).toHaveLength(157);
     const daikin = heatPumpProductAtVersion(

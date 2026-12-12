@@ -3,7 +3,7 @@ import { addRectangle, createProject } from "@/domain/project";
 import type { Duct, Project, Wall } from "@/schemas/project";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { wallPanels } from "./architecture-geometry";
-import { isRecessedWallTerminal, recessedTerminalOpenings, shiftPenetrations, wallPenetrations } from "./wall-penetrations";
+import { isRecessedWallTerminal, isSlotOnlyTerminal, recessedTerminalOpenings, shiftPenetrations, wallPenetrations } from "./wall-penetrations";
 
 it("apre solo la lastra della stanza che ospita la bocchetta incassata", () => {
   const { project: base, wall: original } = setup();
@@ -68,6 +68,45 @@ it("foro a misura di feritoia per la lineare EDLS incassata a parete", () => {
   expect(vertical[0].right).toBeCloseTo(2.01);
   expect(vertical[0].bottom).toBeCloseTo(2.2 - 0.492);
   expect(vertical[0].top).toBeCloseTo(2.2 + 0.492);
+});
+
+it("slot-only: lineare a soffitto solo con controsoffitto modellato; applique a parete esclusa", () => {
+  const { project: base, wall } = setup();
+  const roomId = base.rooms[0].id;
+  const ceiling = {
+    roomId, floorId: base.floors[0].id, mounting: "ceiling", shape: "rectangle",
+    position: { x: 2, y: 1.5 }, elevationM: 2.4, depthMm: 60,
+    widthMm: 2000, heightMm: 90, family: "EDLS", catalogVersion: airTerminalCatalog.version,
+    productId: "ecoclima-edls-1f-30", legacyUnverified: false,
+  } as Project["airTerminals"][number];
+  const withCeilingRoom = { ...base.rooms[0], ceilingHeightM: 2.4 };
+  const noCeilingRoom = { ...base.rooms[0], ceilingHeightM: null };
+
+  // Soffitto + controsoffitto → solo feritoie a filo.
+  expect(isSlotOnlyTerminal({ ...base, rooms: [withCeilingRoom], airTerminals: [ceiling] }, ceiling)).toBe(true);
+  // Soffitto senza controsoffitto modellato → telaio visibile.
+  expect(isSlotOnlyTerminal({ ...base, rooms: [noCeilingRoom], airTerminals: [ceiling] }, ceiling)).toBe(false);
+  // Quota stantia (≠ piano del controsoffitto) o assente: feritoie che
+  // fluttuano/scompaiono rispetto ai fori → si ricade sul telaio.
+  const staleElevation = { ...ceiling, elevationM: 2.2 };
+  expect(isSlotOnlyTerminal({ ...base, rooms: [withCeilingRoom], airTerminals: [staleElevation] }, staleElevation)).toBe(false);
+  const noElevation = { ...ceiling, elevationM: null };
+  expect(isSlotOnlyTerminal({ ...base, rooms: [withCeilingRoom], airTerminals: [noElevation] }, noElevation)).toBe(false);
+  // Sulla fascia (ceilingBandId): fuori scope, regola della fascia.
+  expect(isSlotOnlyTerminal({ ...base, rooms: [withCeilingRoom], airTerminals: [{ ...ceiling, ceilingBandId: "band-1" }] }, { ...ceiling, ceilingBandId: "band-1" })).toBe(false);
+  // Parete applique (cartongesso più sottile della profondità): invariata, telaio visibile.
+  const wallRoom = { ...base.rooms[0], polygon: [{ x: 0, y: 0.05 }, { x: 4, y: 0.05 }, { x: 4, y: 3 }, { x: 0, y: 3 }] };
+  const appliqueWall = { ...wall, drywall: { roomId, offsetM: 0.05 } };
+  const wallTerminal = {
+    wallId: wall.id, roomId, mounting: "wall", shape: "rectangle",
+    position: { x: 2, y: 0.122 }, elevationM: 2.2, depthMm: 60,
+    widthMm: 1000, heightMm: 80, family: "EDLS", catalogVersion: airTerminalCatalog.version,
+    productId: "ecoclima-edls-1f-20", legacyUnverified: false,
+  } as Project["airTerminals"][number];
+  expect(isSlotOnlyTerminal({ ...base, rooms: [wallRoom], walls: [appliqueWall], airTerminals: [wallTerminal] }, wallTerminal)).toBe(false);
+  // Parete incassata resta slot-only (ramo esistente).
+  const recessedWall = { ...wall, drywall: { roomId, offsetM: 0.1 } };
+  expect(isSlotOnlyTerminal({ ...base, rooms: [wallRoom], walls: [recessedWall], airTerminals: [wallTerminal] }, wallTerminal)).toBe(true);
 });
 
 function setup() {

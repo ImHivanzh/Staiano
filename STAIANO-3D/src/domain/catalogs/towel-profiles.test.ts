@@ -61,6 +61,22 @@ describe("profili scaldasalviette Cordivari", () => {
     expect(TOWEL_PROFILES["Gloria 22 Wide"]).toMatchObject({
       bar: { shape: "box", heightMm: 50, depthMm: 10 },
     });
+    // Federica: layout misurato dagli OBJ ufficiali Cordivari (SX, gruppi di tubi).
+    expect(TOWEL_PROFILES.Federica).toMatchObject({
+      collector: { shape: "round", widthMm: 38, depthMm: 38 },
+      bar: { shape: "round", heightMm: 38, depthMm: 38 },
+      collectorPair: { interaxisMm: 50, firstCenterMm: 19, side: "left" },
+      tubeGroups: {
+        groupSize: 4,
+        intraPitchMm: 56,
+        groupModuleMm: 336,
+        firstCenterMm: 19,
+        frontOffsetMm: 38,
+      },
+    });
+    // Fabiana resta sul profilo simmetrico finché non arrivano misure dedicate.
+    expect(TOWEL_PROFILES.Fabiana.collectorPair).toBeUndefined();
+    expect(TOWEL_PROFILES.Fabiana.tubeGroups).toBeUndefined();
   });
 
   it("disegna barre, collettori e lo specchio di Rosy Mirror", () => {

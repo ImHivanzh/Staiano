@@ -9,9 +9,11 @@ import {
   proceedPastExportChecks,
 } from "./ui-helpers";
 
-const fixture = JSON.parse(
-  readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
-).empty as Project;
+// Lazy: il globalSetup genera il fixture dopo la collection (v. alternative-button).
+function guidedFixture(): Project {
+  return JSON.parse(readFileSync(".cache/guided-ui-fixtures.json", "utf8"))
+    .empty as Project;
+}
 
 test("raster analysis creates real walls and a room, saves its original and opens persistent guidance", async ({
   page,
@@ -23,20 +25,20 @@ test("raster analysis creates real walls and a room, saves its original and open
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
-        ...fixture,
+        ...guidedFixture(),
         walls: [],
         rooms: [],
         airTerminals: [],
         plenums: [],
         hvacSystems: [],
-        floors: fixture.floors.map((f) => ({
+        floors: guidedFixture().floors.map((f) => ({
           ...f,
         })),
       }),
     ),
   });
   await expect(
-    page.getByRole("heading", { name: fixture.name, exact: true }),
+    page.getByRole("heading", { name: guidedFixture().name, exact: true }),
   ).toBeVisible();
   await expect(page.getByTestId("wall")).toHaveCount(0);
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
@@ -113,7 +115,7 @@ test("Innova M7 and Gree outdoor heat pump are real editable objects with summar
   await page.getByTestId("project-file").setInputFiles({
     name: "systems.hvacproj",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(fixture)),
+    buffer: Buffer.from(JSON.stringify(guidedFixture())),
   });
   await page.getByRole("button", { name: "3D", exact: true }).click();
   const viewer = page.getByTestId("viewer-3d");

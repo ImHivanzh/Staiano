@@ -8,6 +8,7 @@ import {
   cataloguePlenumFitIssue,
   commercialChoicesForTerminal,
   resolveTerminalAccessorySpecification,
+  terminalPlenumBody,
   terminalSupplyConnections,
   terminalPlenumSpecification,
 } from "./commercial-bom";
@@ -577,6 +578,125 @@ it("non propone il plenum EPLS come se fosse la bocchetta EDLSV", () => {
     expect(models).not.toContain("EPLS");
     expect(models.length).toBeGreaterThan(0);
   }
+});
+
+it("plenum EPZ/EPI: la scheda EGA dà P, numero e diametro stacchi per fronte", () => {
+  // Tabella Ecoclima EGA (tmp/preview/ecoclima-epz-epi-dati.md, righe 8-25):
+  // fronte L1xH1 = griglia; colonne: sup P/n°/Ø, lat P/n°/Ø. Tutte le 18 taglie
+  // hanno spec in catalogo (verificato: nessuna riga mancante).
+  const rows = (
+    [
+      // L, H, sup P, sup n°, sup Ø, lat P, lat n°, lat Ø
+      [200, 200, 200, 1, 198, 300, 1, 198],
+      [300, 200, 200, 1, 198, 300, 1, 198],
+      [400, 200, 200, 1, 198, 300, 1, 198],
+      [500, 200, 200, 1, 198, 300, 1, 198],
+      [600, 200, 200, 2, 198, 300, 2, 198],
+      [800, 200, 200, 2, 198, 300, 2, 198],
+      [1000, 200, 200, 2, 198, 300, 2, 198],
+      [300, 300, 200, 1, 248, 350, 1, 248],
+      [400, 300, 200, 1, 248, 350, 1, 248],
+      [500, 300, 200, 1, 248, 350, 1, 248],
+      [600, 300, 200, 2, 198, 350, 2, 248],
+      [800, 300, 200, 2, 248, 350, 2, 248],
+      [1000, 300, 200, 2, 248, 350, 2, 248],
+      [400, 400, 200, 1, 298, 350, 1, 298],
+      [500, 400, 200, 1, 298, 350, 1, 298],
+      [600, 400, 200, 2, 198, 350, 2, 248],
+      [800, 400, 200, 2, 298, 350, 2, 298],
+      [1000, 400, 200, 2, 298, 400, 2, 298],
+    ] as const
+  ).flatMap(
+    ([
+      lengthMm,
+      heightMm,
+      upperDepthMm,
+      upperPorts,
+      upperDiameterMm,
+      lateralDepthMm,
+      lateralPorts,
+      lateralDiameterMm,
+    ]) =>
+      [
+        [lengthMm, heightMm, "upper", upperDepthMm, upperPorts, upperDiameterMm],
+        [
+          lengthMm,
+          heightMm,
+          "lateral",
+          lateralDepthMm,
+          lateralPorts,
+          lateralDiameterMm,
+        ],
+      ] as const,
+  );
+  for (const [lengthMm, heightMm, position, depthMm, ports, diameterMm] of rows) {
+    const plenum = ecoclimaPriceCatalog.accessorySpecifications.find(
+      (item) =>
+        item.familyCode === "EGA" &&
+        item.dimensions.widthMm === lengthMm &&
+        item.dimensions.heightMm === heightMm &&
+        item.plenum?.connectionPosition === position,
+    )?.plenum;
+    expect(plenum, `${lengthMm}x${heightMm} ${position}`).toBeTruthy();
+    expect(plenum).toMatchObject({
+      lengthMm,
+      widthMm: heightMm,
+      heightMm: depthMm,
+      portCount: ports,
+      portDiameterMm: diameterMm,
+    });
+    // Corpo a parete: faccia = fronte griglia, profondità = P di scheda.
+    // A soffitto: pianta = fronte, altezza = P, profondità = altezza fronte.
+    const base = installedFamily(
+      "EGA6",
+      (variant) =>
+        variant.widthMm === lengthMm && variant.heightMm === heightMm,
+    );
+    const sizes = {
+      lengthMm: plenum!.lengthMm!,
+      widthMm: plenum!.widthMm!,
+      heightMm: plenum!.heightMm!,
+    };
+    expect(
+      terminalPlenumBody(
+        { ...base, mounting: "wall", widthMm: lengthMm, heightMm },
+        sizes,
+      ),
+    ).toEqual({ widthMm: lengthMm, heightMm, depthMm });
+    expect(
+      terminalPlenumBody(
+        { ...base, mounting: "ceiling", widthMm: lengthMm, heightMm },
+        sizes,
+      ),
+    ).toEqual({ widthMm: lengthMm, heightMm: depthMm, depthMm: heightMm });
+  }
+});
+
+it("a parete in verticale il corpo rettangolare segue la faccia ruotata", () => {
+  const base = installedFamily(
+    "EGA6",
+    (variant) => variant.widthMm === 1000 && variant.heightMm === 300,
+  );
+  const wall = { ...base, mounting: "wall" as const, widthMm: 1000, heightMm: 300 };
+  const sizes = { lengthMm: 1000, widthMm: 300, heightMm: 350 };
+  // Orizzontale: faccia 1000x300, profondità P laterale 350.
+  expect(terminalPlenumBody(wall, sizes)).toEqual({
+    widthMm: 1000,
+    heightMm: 300,
+    depthMm: 350,
+  });
+  // Verticale (`wallVertical`): la bocchetta ruota di 90°, il corpo la segue
+  // (faccia 300x1000) invece di restare 1000x300 oltre la griglia.
+  expect(terminalPlenumBody({ ...wall, wallVertical: true }, sizes)).toEqual({
+    widthMm: 300,
+    heightMm: 1000,
+    depthMm: 350,
+  });
+  // Il trapezio EDLS resta fuori dallo scambio (shell dedicata).
+  const edls = { ...terminal(), mounting: "wall" as const, wallVertical: true };
+  expect(
+    terminalPlenumBody(edls, { lengthMm: 2000, widthMm: 75, heightMm: 240 }),
+  ).toEqual({ widthMm: edls.widthMm, heightMm: 149, depthMm: 240 });
 });
 
 

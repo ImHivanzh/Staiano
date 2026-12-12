@@ -37,9 +37,7 @@
     ".next-update/types/**/*.ts",
     ".next-update/dev/types/**/*.ts",
     ".next-realism-dev/types/**/*.ts",
-    ".next-realism-dev/dev/types/**/*.ts",
-    ".next-oidn-check/types/**/*.ts",
-    ".next-oidn-check/dev/types/**/*.ts"
+    ".next-realism-dev/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

@@ -4,31 +4,17 @@ import {
   TOWEL_PROFILES,
   type TowelProfile,
 } from "@/domain/catalogs/towel-profiles";
-import type { AirTerminalVariant } from "@/domain/catalogs/air-terminal-schema";
+import { globalSectionFor } from "@/domain/catalogs/global-sections";
+import { radiatorSectionFor } from "@/domain/catalogs/radiator-sections";
+import { radiatorProductAtVersion } from "@/domain/catalogs/radiators";
+import { zehnderSectionFor } from "@/domain/catalogs/zehnder-sections";
+export { linearTerminalSlots } from "@/domain/air-terminals/geometry";
 
 export type DetailPart = {
   position: [number, number, number];
   scale: [number, number, number];
   rotation?: [number, number, number];
 };
-export function linearTerminalSlots(
-  variant: Pick<AirTerminalVariant, "slotCount" | "slotWidthMm">,
-  widthM: number,
-  heightM: number,
-  z: number,
-): DetailPart[] {
-  if (!variant.slotCount) return [];
-  const frame = Math.min(0.012, heightM * 0.1, widthM * 0.1);
-  const spacing = (heightM - frame * 2) / variant.slotCount;
-  const slotHeight = Math.min(
-    (variant.slotWidthMm ?? 20) / 1000,
-    spacing * 0.8,
-  );
-  return Array.from({ length: variant.slotCount }, (_, i) => ({
-    position: [0, -heightM / 2 + frame + spacing * (i + 0.5), z],
-    scale: [widthM - 2 * frame, slotHeight, 1],
-  }));
-}
 export type RadiatorDetail = {
   tubes: DetailPart[];
   caps: DetailPart[];
@@ -39,6 +25,25 @@ export type RadiatorDetail = {
   plugs: DetailPart[];
   mirrors: DetailPart[];
 };
+
+/**
+ * Backing nero di una feritoia slot-only. A parete resta 27 mm dietro la faccia
+ * e grande quanto il foro. A soffitto la linea di vista inclinata mancherebbe
+ * un backing così arretrato (parallasse > foro): faccia a 4 mm dal piano e
+ * +30 mm per lato in lunghezza e larghezza, così il foro resta pieno di nero.
+ */
+export function slotOnlyBacking(
+  slot: DetailPart,
+  bodyDepthM: number,
+  ceiling: boolean,
+): DetailPart {
+  const frontFace = bodyDepthM / 2 - (ceiling ? 0.004 : 0.027);
+  const grow = ceiling ? 0.06 : 0;
+  return {
+    position: [slot.position[0], slot.position[1], frontFace - 0.01],
+    scale: [slot.scale[0] + grow, slot.scale[1] + grow, 0.02],
+  };
+}
 
 /** Garda's reversible collector pair is shown on the right in its standard installation. */
 export function radiatorConnectionXs(
@@ -57,7 +62,190 @@ export function radiatorConnectionXs(
     item.widthMm === variant.pitchMm
   )
     return [edge - variant.interaxisMm / 1000, edge];
+  // Coppia di collettori Cordivari (Federica SX): le valvole stanno sotto i due collettori.
+  const pair =
+    item.manufacturer === "Cordivari" && variant?.manufacturer === "Cordivari"
+      ? TOWEL_PROFILES[item.family]?.collectorPair
+      : undefined;
+  if (pair && variant?.family === item.family) {
+    const first =
+      (pair.side === "left" ? -item.widthMm / 2000 : item.widthMm / 2000) +
+      (pair.side === "left" ? 1 : -1) * (pair.firstCenterMm / 1000);
+    const second = first + (pair.side === "left" ? 1 : -1) * (pair.interaxisMm / 1000);
+    return pair.side === "left" ? [first, second] : [second, first];
+  }
   return [-edge, edge];
+}
+
+export type RadiatorHardwareStub = {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  length: number;
+  axis: "x" | "y" | "z";
+  materialIndex: number;
+  segments: number;
+  castShadow: boolean;
+};
+
+type HdweItem = Pick<
+  Project["radiators"][number],
+  "widthMm" | "heightMm" | "depthMm" | "elements" | "manufacturer" | "family"
+> &
+  Partial<
+    Pick<Project["radiators"][number], "productId" | "catalogVersion">
+  >;
+
+/** Ardesia/Charleston hanno le porte laterali assiali sui collettori: niente stub verticale frontale. */
+export function hasAxialRadiatorConnections(
+  item: HdweItem,
+  variant: RadiatorVariant | null,
+): boolean {
+  if (radiatorSectionFor(item, variant) || zehnderSectionFor(item, variant))
+    return true;
+  const variantFamily = variant?.family ?? "";
+  if (
+    item.manufacturer === "Cordivari" &&
+    (/^Ardesia [2-6] colonne$/.test(item.family) ||
+      /^Ardesia [2-6] colonne$/.test(variantFamily))
+  )
+    return true;
+  if (
+    item.manufacturer === "Zehnder" &&
+    (/^Charleston \d+ colonne$/.test(item.family) ||
+      variantFamily.startsWith("Charleston "))
+  )
+    return true;
+  return false;
+}
+
+/** Step Global [offset dalla faccia, lunghezza, raggio] riusati anche dagli stub assiali Ardesia/Charleston. */
+const AXIAL_SEGMENTS = [
+  [0.006, 0.012, 0.016],
+  [0.027, 0.03, 0.0125],
+  [0.051, 0.018, 0.02],
+] as const;
+
+function axialStubs(
+  faceAbsM: number,
+  y: number,
+): RadiatorHardwareStub[] {
+  const stubs: RadiatorHardwareStub[] = [];
+  for (const [side, materialIndex] of [
+    [-1, 0],
+    [1, 1],
+  ] as const)
+    for (const [offset, length, radius] of AXIAL_SEGMENTS)
+      stubs.push({
+        x: side * (faceAbsM + offset),
+        y,
+        z: 0,
+        radius,
+        length,
+        axis: "x",
+        materialIndex,
+        segments: 24,
+        castShadow: true,
+      });
+  return stubs;
+}
+
+/**
+ * Stub valvola/detentore (metri, origine al centro del corpo). Global e generico
+ * conservano le posizioni storiche; Ardesia/Charleston solo assiali a z=0
+ * all'altezza del collettore inferiore, sporgenti dalla faccia del corpo.
+ */
+export function radiatorHardwareStubs(
+  item: HdweItem,
+  variant?: RadiatorVariant | null,
+): RadiatorHardwareStub[] {
+  const resolved =
+    variant === undefined
+      ? radiatorProductAtVersion(
+          item.productId ?? "",
+          item.catalogVersion ?? "",
+        )
+      : variant;
+  const h = item.heightMm / 1000;
+  const depth = item.depthMm / 1000;
+  const globalSection = globalSectionFor(item, resolved);
+  if (globalSection) {
+    const z = Math.min(depth / 2 - 0.0325, 0.04);
+    const y = -h / 2 + globalSection.connectionAboveBottomM;
+    return [
+      ...axialStubs(item.widthMm / 2000, y).map((s) => ({ ...s, z })),
+      {
+        x: item.widthMm / 2000 - 0.04,
+        y: h / 2 + 0.004,
+        z: 0,
+        radius: 0.01,
+        length: 0.016,
+        axis: "y",
+        materialIndex: 0,
+        segments: 16,
+        castShadow: false,
+      },
+    ];
+  }
+  if (hasAxialRadiatorConnections(item, resolved)) {
+    const ardesiaSection = radiatorSectionFor(item, resolved);
+    const zehnderSection = ardesiaSection
+      ? null
+      : zehnderSectionFor(item, resolved);
+    const glb = ardesiaSection ?? zehnderSection;
+    const connectionAboveBottomM = ardesiaSection
+      ? ardesiaSection.connectionOffsetMm / 2000
+      : zehnderSection
+        ? zehnderSection.connectionAboveBottomM
+        : resolved
+          ? (item.heightMm - resolved.interaxisMm) / 2000
+          : /^Charleston 2\b/.test(item.family)
+            ? 0.029
+            : item.manufacturer === "Zehnder"
+              ? 0.033
+              : 0.028;
+    // GLB: faccia a ±n·passo/2; schizzo: faccia di catalogo ±larghezza/2.
+    const faceAbsM = glb
+      ? (item.elements * (resolved?.pitchMm ?? 46)) / 2000
+      : item.widthMm / 2000;
+    return axialStubs(faceAbsM, -h / 2 + connectionAboveBottomM);
+  }
+  const z =
+    item.manufacturer === "Lazzarini" && item.family.startsWith("Garda ")
+      ? 0
+      : item.manufacturer === "Cordivari" && item.family === "Federica"
+        ? -0.019
+        : Math.min(depth / 2, 0.04);
+  const stubs: RadiatorHardwareStub[] = [];
+  radiatorConnectionXs(item, resolved).forEach((x, materialIndex) => {
+    const side = x >= 0 ? 1 : -1;
+    stubs.push(
+      {
+        x,
+        y: -h / 2 + 0.008,
+        z,
+        radius: 0.017,
+        length: 0.045,
+        axis: "y",
+        materialIndex,
+        segments: 16,
+        castShadow: true,
+      },
+      {
+        x: x + side * 0.018,
+        y: -h / 2 + 0.012,
+        z,
+        radius: 0.011,
+        length: 0.035,
+        axis: "x",
+        materialIndex,
+        segments: 12,
+        castShadow: true,
+      },
+    );
+  });
+  return stubs;
 }
 
 /** Scaldasalviette Cordivari: profili di collettore e barra dalle schede tecniche. */
@@ -68,6 +256,58 @@ function towelProfileDetail(
   d: number,
   result: RadiatorDetail,
 ) {
+  if (profile.collectorPair && profile.tubeGroups) {
+    // Layout misurato da OBJ (Federica SX): collettori piatti a coppia su un lato,
+    // tubi orizzontali a gruppi davanti, tangenti ai collettori. Corpo centrato in z.
+    const collectorR = profile.collector.widthMm / 2000;
+    const collectorRD = profile.collector.depthMm / 2000;
+    const tubeR = profile.bar.heightMm / 2000;
+    const tubeRD = profile.bar.depthMm / 2000;
+    const frontOffset = profile.tubeGroups.frontOffsetMm / 1000;
+    // Centro del corpo a metà tra retro dei collettori e fronte dei tubi.
+    const shift = -(-collectorRD + frontOffset + tubeRD) / 2;
+    const collectorCenterZ = shift;
+    const tubeCenterZ = collectorCenterZ + frontOffset;
+    const pair = profile.collectorPair;
+    const anchor =
+      (pair.side === "left" ? -w / 2 : w / 2) +
+      (pair.side === "left" ? 1 : -1) * (pair.firstCenterMm / 1000);
+    const xs = [
+      anchor,
+      anchor + (pair.side === "left" ? 1 : -1) * (pair.interaxisMm / 1000),
+    ];
+    for (const x of xs)
+      // Estremità piatte a y=±H/2: un solo cilindro chiuso, niente calotte.
+      result.tubes.push({
+        position: [x, 0, collectorCenterZ],
+        scale: [collectorR, h, collectorRD],
+      });
+    const groups = profile.tubeGroups;
+    // Ultimo centro alla stessa distanza dal bordo superiore del primo da quello inferiore.
+    const groupCount = Math.max(
+      1,
+      Math.round(
+        (h * 1000 -
+          2 * groups.firstCenterMm -
+          (groups.groupSize - 1) * groups.intraPitchMm) /
+          groups.groupModuleMm,
+      ) + 1,
+    );
+    for (let g = 0; g < groupCount; g++)
+      for (let i = 0; i < groups.groupSize; i++) {
+        const centerMm =
+          groups.firstCenterMm +
+          g * groups.groupModuleMm +
+          i * groups.intraPitchMm;
+        if (centerMm > h * 1000) continue;
+        result.tubes.push({
+          position: [0, -h / 2 + centerMm / 1000, tubeCenterZ],
+          scale: [tubeR, w, tubeRD],
+          rotation: [0, 0, Math.PI / 2],
+        });
+      }
+    return;
+  }
   const collectorW = Math.min(profile.collector.widthMm / 1000, w);
   const collectorD = Math.min(profile.collector.depthMm / 1000, d);
   const barH = Math.min(profile.bar.heightMm / 1000, h);
@@ -458,10 +698,9 @@ export function radiatorDetail(
     h / 8,
   );
   const headerRadius = Math.min(h * 0.03, d / 2, pitch * 0.35);
-  const headerY =
-    (ardesia || charleston) && variant
-      ? variant.interaxisMm / 2000
-      : h / 2 - headerRadius;
+  const headerY = variant
+    ? variant.interaxisMm / 2000
+    : h / 2 - headerRadius;
   for (const y of tamara || tandem ? [] : [-headerY, headerY])
     result.headers.push({
       position: [0, y, 0],
@@ -469,16 +708,24 @@ export function radiatorDetail(
       rotation: [0, 0, Math.PI / 2],
     });
   // Visible end plugs stay inside the source envelope; no invented external piping.
+  // Ardesia: corpo GLB n×46, i tappi coprono widthAdditionMm (24) -> 12 mm/lato, totale di catalogo.
+  const plugHalf =
+    ardesia && variant
+      ? (variant.widthAdditionMm || 24) / 2000
+      : headerRadius / 4;
   const plugX =
     ardesia && variant
-      ? Math.min((count * pitch) / 2, w / 2 - headerRadius / 4)
-      : w / 2 - headerRadius / 4;
+      ? Math.min((count * pitch) / 2, w / 2 - plugHalf)
+      : w / 2 - plugHalf;
   for (const x of tamara || tandem ? [] : [-plugX, plugX])
     result.plugs.push({
       position: [x, headerY, 0],
-      scale: [headerRadius * 0.7, headerRadius / 2, headerRadius * 0.7],
+      scale: [headerRadius * 0.7, plugHalf * 2, headerRadius * 0.7],
       rotation: [0, 0, Math.PI / 2],
     });
+  // Ardesia/Charleston: stub assiali inferiori al posto dei tappi inferiori (già assenti qui: solo +headerY).
+  if (hasAxialRadiatorConnections(radiator, variant))
+    result.plugs = result.plugs.filter((plug) => plug.position[1] >= 0);
   for (let i = 0; i < count; i++) {
     const x = (i - (count - 1) / 2) * pitch;
     if (columns) {

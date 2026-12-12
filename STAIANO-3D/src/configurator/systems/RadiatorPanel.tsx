@@ -14,6 +14,8 @@ import {
 } from "@/domain/radiators/size";
 import { sizeRadiatorsInWorker } from "@/domain/radiators/size-client";
 import { applyRadiatorSolution } from "@/domain/radiators/apply";
+import { radiatorPointCount } from "@/domain/radiators/point-count";
+import { scenarioProject } from "@/domain/scenarios";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { BrandLogo } from "./BrandLogo";
@@ -35,6 +37,7 @@ export function RadiatorPanel({
   onPlace,
   saveButtonRef,
   existingDeviceId,
+  existingDraftId,
 }: {
   room: Room;
   project: Project;
@@ -42,6 +45,7 @@ export function RadiatorPanel({
   onPlace?: (change: (project: Project) => Project) => void;
   saveButtonRef?: Ref<HTMLButtonElement>;
   existingDeviceId?: string;
+  existingDraftId?: string;
 }) {
   const installed = project.radiators.filter(
     (radiator) =>
@@ -49,15 +53,16 @@ export function RadiatorPanel({
       (!installationId || radiator.installationId === installationId),
   );
   const [selectedSolution, setSelectedSolution] = useState(0);
-  // Più radiatori nella stanza: ognuno copre 1/N del fabbisogno (N include quello in corso).
-  const roomRadiators = project.radiators.filter(
-    (radiator) => radiator.roomId === room.id,
+  // Più punti nella stanza: ognuno copre 1/N del fabbisogno (N include
+  // salvati, draft radiatore aperti e il punto in corso). Conteggio solo
+  // sullo scenario attivo: i punti dell'altra alternativa non dimezzano
+  // il default (room lookup e dati restano sul progetto completo).
+  const pointCount = radiatorPointCount(
+    scenarioProject(project, project.activeScenarioId),
+    room.id,
+    existingDeviceId,
+    existingDraftId,
   );
-  const pointCount =
-    roomRadiators.length +
-    (roomRadiators.some((radiator) => radiator.id === existingDeviceId)
-      ? 0
-      : 1);
   const existingDevice = project.radiators.find(
     (item) => item.id === existingDeviceId,
   );
@@ -110,7 +115,7 @@ export function RadiatorPanel({
       room.roof?.ridgeHeightM,
     ],
   );
-  const roomSignature = `${room.id}|${room.designLoadW}|${room.heightM}|${room.geometryStatus}|${room.ceilingHeightM}|${room.roof?.ridgeHeightM}`;
+  const roomSignature = `${room.id}|${room.designLoadW}|${room.heightM}|${room.geometryStatus}|${room.ceilingHeightM}|${room.roof?.ridgeHeightM}|${pointCount}|${existingDeviceId ?? ""}|${existingDraftId ?? ""}`;
   const visibleSolutions =
     solutionSignature === roomSignature ? solutions : null;
   const commit = useProjectStore((state) => state.commit),

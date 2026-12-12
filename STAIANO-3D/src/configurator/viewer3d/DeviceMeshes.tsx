@@ -16,8 +16,8 @@ import {
   roomCeilingHeightM,
 } from "@/domain/air-conditioning/elevation";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
-import { linearTerminalSlots, radiatorDetail, type DetailPart } from "./device-detail";
-import { isRecessedWallTerminal } from "./wall-penetrations";
+import { linearTerminalSlots, radiatorDetail, slotOnlyBacking, type DetailPart } from "./device-detail";
+import { isSlotOnlyTerminal } from "./wall-penetrations";
 import {
   airTerminalFaceWidthMm,
   airTerminalRenderDepthMm,
@@ -254,7 +254,12 @@ const RadiatorMesh = memo(function RadiatorMesh({
       ) : (
         sketchBody
       )}
-      <Parts parts={detail.plugs} geometry={cylinder} material={aluminium} />
+      {/* Tappi di testata saldati e verniciati col corpo per le sezionali GLB. */}
+      <Parts
+        parts={detail.plugs}
+        geometry={cylinder}
+        material={section || globalSection || zehnderSection ? bodyMaterial : aluminium}
+      />
       <RadiatorHardware item={item} />
       {selected && (
         <SelectionOutline
@@ -557,12 +562,12 @@ const TerminalMesh = memo(function TerminalMesh({
   item,
   selected,
   grilleOpen = false,
-  recessedWallTerminal = false,
+  slotOnlyTerminal = false,
 }: {
   item: Project["airTerminals"][number];
   selected: boolean;
   grilleOpen?: boolean;
-  recessedWallTerminal?: boolean;
+  slotOnlyTerminal?: boolean;
 }) {
   const w = airTerminalFaceWidthMm(item) / 1000,
     h = item.heightMm / 1000;
@@ -591,22 +596,28 @@ const TerminalMesh = memo(function TerminalMesh({
     () => terminalFaceDetail(family, variant, w, h, z, item.shape === "circle"),
     [w, h, z, family, variant, item.shape],
   );
-  // A scomparsa a parete (solo lineari a feritoie): si vede soltanto il nero
-  // scavato, 25 mm dietro il filo controparete (fronte corpo a d/2 - 2 mm).
-  if (recessedWallTerminal && variant?.slotCount && d > 0) {
-    const frontZ = d / 2 - 0.002 - 0.025;
+  // A scomparsa (solo lineari a feritoie): incassati a parete o a filo
+  // controsoffitto si vede soltanto il nero scavato (parete: 27 mm dietro il
+  // filo; soffitto: 4 mm dal piano e backing allargato, v. slotOnlyBacking).
+  // Primo ramo del dispatch: intercetta anche i GLB lineari
+  // (EDLS/EDFL/EDFLB-FL) quando la condizione è vera.
+  if (slotOnlyTerminal && variant?.slotCount && d > 0) {
+    const ceiling = item.mounting === "ceiling";
     return (
       <>
-        {linearTerminalSlots(variant, w, h, 0).map((slot, i) => (
-          <mesh
-            key={i}
-            geometry={box}
-            material={slotRecess}
-            position={[slot.position[0], slot.position[1], frontZ - 0.01]}
-            scale={[slot.scale[0], slot.scale[1], 0.02]}
-            receiveShadow
-          />
-        ))}
+        {linearTerminalSlots(variant, w, h, 0).map((slot, i) => {
+          const backing = slotOnlyBacking(slot, d, ceiling);
+          return (
+            <mesh
+              key={i}
+              geometry={box}
+              material={slotRecess}
+              position={backing.position}
+              scale={backing.scale}
+              receiveShadow
+            />
+          );
+        })}
         {selected && <SelectionOutline dimensions={[w, h, d]} />}
       </>
     );
@@ -1000,7 +1011,7 @@ export function DeviceMeshes({
               onGrilleToggle?.(item.id);
             }}
           >
-            <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} recessedWallTerminal={isRecessedWallTerminal(project, item)} />
+            <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} slotOnlyTerminal={isSlotOnlyTerminal(project, item)} />
           </group>
         ))}
     </group>

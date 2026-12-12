@@ -20,6 +20,7 @@ import {
   trapezoidalNeckForTerminal,
   trapezoidalPlenumBodyFor,
   plenumConnectionSide,
+  plenumPortLocal,
   ATTACHED_PLENUM_COLLAR_LENGTH_M,
 } from "./attached-plenums";
 import {
@@ -1485,4 +1486,162 @@ it("dentro un finto pilastro il plenum si allunga nel cavedio", () => {
   const reopened = fitPlenumsToCasings({ ...project, ducts: [frozen] });
   expect(reopened.ducts?.[0].routing).toBe("orthogonal");
   expect(reopened.ducts?.[0].waypoints).toEqual([]);
+});
+
+it("sugli stacchi laterali il corpo verticale distribuisce lungo z, quello orizzontale lungo y", () => {
+  // Verticale a parete (1000x300 ruotato): faccia laterale 350x1000, i due
+  // stacchi Ø248 si impilano in quota a ±250 mm, non lungo la profondità.
+  const vertical = { widthMm: 300, heightMm: 1000, depthMm: 350 };
+  const [low, high] = [0, 1].map((ordinal) =>
+    plenumPortLocal(vertical, "right", ordinal, 2),
+  );
+  expect(low).toMatchObject({ x: 0.21, y: 0, z: -0.25 });
+  expect(high).toMatchObject({ x: 0.21, y: 0, z: 0.25 });
+  expect(plenumPortLocal(vertical, "left", 0, 2)).toMatchObject({
+    x: -0.21,
+    y: 0,
+    z: -0.25,
+  });
+  // Orizzontale: distribuzione invariata lungo la profondità, z = 0.
+  const horizontal = { widthMm: 1000, heightMm: 300, depthMm: 350 };
+  expect(plenumPortLocal(horizontal, "right", 0, 2)).toMatchObject({
+    x: 0.56,
+    y: -0.0875,
+    z: 0,
+  });
+});
+
+it("il flag wallVertical esplicito decide la distribuzione: alto/stretto non verticale resta lungo y", () => {
+  // Plenum manuale alto e stretto (altezza dominante): senza flag varrebbe
+  // l'euristica dimensionale (z), ma la bocchetta è orizzontale a soffitto.
+  const tall = { widthMm: 300, heightMm: 1000, depthMm: 350 };
+  const [first, second] = [0, 1].map((ordinal) =>
+    plenumPortLocal(tall, "right", ordinal, 2, undefined, false),
+  );
+  expect(first).toMatchObject({ x: 0.21, y: -0.0875, z: 0 });
+  expect(second).toMatchObject({ x: 0.21, y: 0.0875, z: 0 });
+  expect(plenumPortLocal(tall, "left", 0, 2, undefined, false)).toMatchObject({
+    x: -0.21,
+    y: -0.0875,
+    z: 0,
+  });
+  // Verticale reale: gli stacchi si impilano in quota, anche a parità di misure.
+  expect(plenumPortLocal(tall, "right", 0, 2, undefined, true)).toMatchObject({
+    x: 0.21,
+    y: 0,
+    z: -0.25,
+  });
+  // Orizzontale 600×300: lungo y con flag false o euristica; in quota solo col flag true.
+  const horizontal = { widthMm: 600, heightMm: 300, depthMm: 200 };
+  for (const flag of [false, true, undefined] as const) {
+    const port = plenumPortLocal(horizontal, "right", 0, 2, undefined, flag);
+    if (flag === true) expect(port.z).toBeCloseTo(-0.075);
+    else expect(port).toMatchObject({ y: -0.05, z: 0 });
+  }
+  // Senza flag (nessuna bocchetta risolvibile) resta l'euristica storica.
+  expect(plenumPortLocal(tall, "right", 0, 2)).toMatchObject({ y: 0, z: -0.25 });
+});
+
+it("plenum manuale alto/stretto su bocchetta a soffitto con lato right: stacchi lungo y, non in quota", () => {
+  // Terminale di fixture fuori catalogo: nessuna faccia pubblicata, così il
+  // lato esplicito "right" dell'operatore vale senza alias di catalogo.
+  const base = fixture("ceiling");
+  const terminal = {
+    ...base.airTerminals[0],
+    family: "TEST-XX",
+    productId: "test-xx",
+    mounting: "ceiling" as const,
+    wallVertical: false,
+  };
+  const p = {
+    ...base,
+    airTerminals: base.airTerminals.map((item) =>
+      item.id === terminal.id ? terminal : item,
+    ),
+  };
+  const manual = {
+    ...p.plenums[0],
+    attachmentId: terminal.id,
+    status: "manual" as const,
+    catalogueBody: false,
+    widthMm: 300,
+    heightMm: 1000,
+    depthMm: 350,
+    portCount: 2,
+    connectionPosition: "right" as const,
+    position: { x: 2, y: 2 },
+    rotation: 0,
+    elevationM: 2,
+  };
+  expect(plenumConnectionSide(p, manual)).toBe("right");
+  const [first, second] = attachedPlenumPorts(
+    { ...p, plenums: [manual] },
+    manual,
+  );
+  // Distribuzione lungo il lato (y in pianta a rotazione 0), quota invariata:
+  // con la vecchia euristica dimensionale sarebbero impilati in quota (z).
+  expect(first.y).toBeLessThan(2);
+  expect(second.y).toBeGreaterThan(2);
+  expect(first.elevationM).toBeCloseTo(2);
+  expect(second.elevationM).toBeCloseTo(2);
+});
+
+it("EGA6 a parete in verticale: corpo ruotato e stacchi sulla faccia laterale", () => {
+  const fixture = (wallVertical: boolean) => {
+    let p = guidedProjectFixture();
+    const variant = airTerminalCatalog.families
+      .find((f) => f.familyCode === "EGA6")!
+      .variants.find(
+        (v) => v.widthMm === 1000 && v.heightMm === 300,
+      )!;
+    p = addOperatorTerminal(p, {
+      familyCode: "EGA6",
+      variantId: variant.id,
+      operatingPointIndex: variant.operatingPoints.findIndex(
+        (op) => op.quality === "valid" && (!op.use || op.use === "return"),
+      ),
+      roomId: p.rooms[0].id,
+      systemId: p.hvacSystems[0].id,
+      use: "return",
+      mounting: "wall",
+      lengthMm: 1000,
+      position: p.rooms[0].centroid,
+    } as Parameters<typeof addOperatorTerminal>[1]);
+    p = addTerminalPlenum(p, p.airTerminals.at(-1)!.id);
+    if (wallVertical)
+      p = {
+        ...p,
+        airTerminals: p.airTerminals.map((terminal) => ({
+          ...terminal,
+          wallVertical: true,
+        })),
+      };
+    return syncAttachedPlenums(p);
+  };
+  const horizontal = fixture(false);
+  const horizontalPlenum = horizontal.plenums.find(
+    (plenum) =>
+      plenum.attachmentId === horizontal.airTerminals.at(-1)!.id,
+  )!;
+  expect(horizontalPlenum.widthMm).toBe(1000);
+  expect(horizontalPlenum.heightMm).toBe(300);
+  expect(plenumConnectionSide(horizontal, horizontalPlenum)).toBe("top");
+
+  const vertical = fixture(true);
+  const verticalPlenum = vertical.plenums.find(
+    (plenum) => plenum.attachmentId === vertical.airTerminals.at(-1)!.id,
+  )!;
+  // Il corpo segue la bocchetta ruotata: 300 di larghezza x 1000 di altezza,
+  // mai più largo della griglia in pianta.
+  expect(verticalPlenum.widthMm).toBe(300);
+  expect(verticalPlenum.heightMm).toBe(1000);
+  const side = plenumConnectionSide(vertical, verticalPlenum);
+  expect(side).toBe("right");
+  // I due stacchi stanno sulla faccia laterale, impilati in quota.
+  const ports = attachedPlenumPorts(vertical, verticalPlenum);
+  expect(ports).toHaveLength(2);
+  expect(Math.abs(ports[1].elevationM - ports[0].elevationM)).toBeCloseTo(
+    0.5,
+    9,
+  );
 });

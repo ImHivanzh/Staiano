@@ -75,3 +75,34 @@ it("lo spostamento conserva scenarioId e scenarioExclusions del draft", () => {
     scenarioExclusions: ["scen-b"],
   });
 });
+
+it("nuovo draft eredita lo scenario attivo; senza scenari il campo resta assente", () => {
+  const empty = createProject();
+  const p = addRectangle(empty, empty.floors[0].id, {
+    width: 8,
+    length: 6,
+    height: 2.7,
+    name: "Stanza",
+  });
+  const plain = placeEquipmentDraft(p, p.rooms[0].id, { x: 3, y: 3 }, "radiator");
+  expect(plain.equipmentDrafts![0]).not.toHaveProperty("scenarioId");
+
+  const withScenarios = {
+    ...p,
+    scenarios: [
+      { id: "scen-a", label: "Alternativa 1" },
+      { id: "scen-b", label: "Alternativa 2" },
+    ],
+    activeScenarioId: "scen-b",
+  };
+  const pending = placeEquipmentDraft(
+    withScenarios,
+    p.rooms[0].id,
+    { x: 3, y: 3 },
+    "radiator",
+  );
+  expect(pending.equipmentDrafts![0].scenarioId).toBe("scen-b");
+  expect(() =>
+    projectSchema.parse(JSON.parse(JSON.stringify(pending))),
+  ).not.toThrow();
+});

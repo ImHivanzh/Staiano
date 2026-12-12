@@ -7,6 +7,10 @@ import { SidebarSelect } from "./SidebarSelect";
 import { useExportGate } from "./ExportChecks";
 import { SeasonalEstimates, contoTermicoCardState } from "./SeasonalEstimates";
 import {
+  dossierScenarioChoiceEffectiveValue,
+  dossierScenarioChoiceId,
+} from "./dossier-scenario-choice";
+import {
   HeaderScenarioAmount,
   headerAmountState,
 } from "./HeaderScenarioAmount";
@@ -200,22 +204,6 @@ const tools: {
 const closeMenu = (event: { currentTarget: Element }) =>
   event.currentTarget.closest("details")?.removeAttribute("open");
 
-const DOSSIER_SCENARIO_PREFIXES = ["finale:", "attivo:", "scenario:"] as const;
-
-/** Prefisso noto della scelta dossier, o null per `auto`/`"complete"` e id plain legacy. */
-function dossierScenarioChoicePrefix(choice: string): string | null {
-  for (const prefix of DOSSIER_SCENARIO_PREFIXES)
-    if (choice.startsWith(prefix)) return prefix;
-  return null;
-}
-
-/** Id scenario della scelta dossier (null per `auto`/`complete`): mai split generico su ":". */
-function dossierScenarioChoiceId(choice: string): string | null {
-  if (choice === "auto" || choice === "complete") return null;
-  const prefix = dossierScenarioChoicePrefix(choice);
-  return prefix ? choice.slice(prefix.length) : choice;
-}
-
 const importPhaseLabels: Record<string, string> = {
   lettura: "Lettura del progetto",
   muri: "Lettura di muri e ambienti",
@@ -331,20 +319,15 @@ export function Configurator() {
   const dossierActiveScenario =
     p?.scenarios.find((scenario) => scenario.id === p.activeScenarioId) ??
     null;
-  // Scelta stale (scenario eliminato nello stesso progetto): ricade su "auto"
-  // sia nella select sia nella risoluzione, invece di restare vuota/errore.
-  const dossierScenarioChoiceTargetId =
-    dossierScenarioChoiceId(dossierScenarioChoice);
-  const dossierScenarioChoiceEffective =
-    dossierScenarioChoiceTargetId === null
-      ? dossierScenarioChoice
-      : p?.scenarios.some(
-            (scenario) => scenario.id === dossierScenarioChoiceTargetId,
-          )
-        ? dossierScenarioChoicePrefix(dossierScenarioChoice)
-          ? dossierScenarioChoice
-          : `scenario:${dossierScenarioChoiceTargetId}`
-        : "auto";
+  // Scelta stale (scenario eliminato, o finale/attivo cambiati): il valore
+  // effettivo ricade sempre su un'opzione esistente della select — v.
+  // dossierScenarioChoiceEffectiveValue (modulo puro, testato a parte).
+  const dossierScenarioChoiceEffective = dossierScenarioChoiceEffectiveValue(
+    dossierScenarioChoice,
+    p?.scenarios ?? [],
+    p?.finalScenarioId,
+    p?.activeScenarioId,
+  );
   const [billOpen, setBillOpen] = useState(false);
   const [flexibleOpen, setFlexibleOpen] = useState(false);
   useEffect(
@@ -998,9 +981,7 @@ export function Configurator() {
         const scenarioId =
           dossierScenarioChoiceEffective === "auto"
             ? resolveDossierScenarioId(p)
-            : dossierScenarioChoiceEffective === "complete"
-              ? null
-              : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
+            : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
         const options = {
           variant,
           monochrome: dossierMonochrome,
@@ -1066,9 +1047,7 @@ export function Configurator() {
         const scenarioId =
           dossierScenarioChoiceEffective === "auto"
             ? resolveDossierScenarioId(p)
-            : dossierScenarioChoiceEffective === "complete"
-              ? null
-              : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
+            : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
         await downloadMaterials(p, {
           monochrome: dossierMonochrome,
           scenarioId,
@@ -1712,9 +1691,14 @@ export function Configurator() {
               <>
                 <SidebarSelect
                   ariaLabel="Scenario attivo"
-                  value={p.activeScenarioId ?? ""}
+                  value={
+                    p.scenarios.some((s) => s.id === p.activeScenarioId)
+                      ? (p.activeScenarioId as string)
+                      : p.scenarios.some((s) => s.id === p.finalScenarioId)
+                        ? (p.finalScenarioId as string)
+                        : p.scenarios[0].id
+                  }
                   options={[
-                    { value: "", label: "Tutti (completo)" },
                     ...p.scenarios.map((scenario) => ({
                       value: scenario.id,
                       label: `${scenario.label}${scenario.id === p.finalScenarioId ? " (finale)" : ""}${
@@ -1731,7 +1715,13 @@ export function Configurator() {
                   onChange={(value) =>
                     s.commit((current) => ({
                       ...current,
-                      activeScenarioId: value || null,
+                      activeScenarioId:
+                        value ||
+                        current.scenarios.find(
+                          (s) => s.id === current.finalScenarioId,
+                        )?.id ||
+                        current.scenarios[0]?.id ||
+                        null,
                     }))
                   }
                 />
@@ -1803,7 +1793,9 @@ export function Configurator() {
                     scenario.label.trim().toLowerCase(),
                   ),
                 );
-                let nextNumber = 1;
+                // Con 0 scenari la prima creazione promuove il legacy ad
+                // «Alternativa 1»: il nuovo scenario parte da 2.
+                let nextNumber = p.scenarios.length === 0 ? 2 : 1;
                 while (used.has(`alternativa ${nextNumber}`)) nextNumber += 1;
                 const name = window.prompt(
                   "Nome nuova alternativa",
@@ -1815,14 +1807,8 @@ export function Configurator() {
                   const lastCode = label.charCodeAt(label.length - 1);
                   if (lastCode >= 0xd800 && lastCode <= 0xdbff)
                     label = label.slice(0, -1);
-                  s.commit((cur) => {
-                    const next = createScenario(cur, label);
-                    return {
-                      ...next,
-                      activeScenarioId:
-                        next.scenarios[next.scenarios.length - 1].id,
-                    };
-                  });
+                  // `createScenario` attiva già il nuovo scenario.
+                  s.commit((cur) => createScenario(cur, label));
                 }
               }}
             >
@@ -2154,11 +2140,11 @@ export function Configurator() {
                             }
                           >
                             <option value="auto">
-                              {dossierFinalScenario
-                                ? `Automatico (finale: ${dossierFinalScenario.label})`
-                                : dossierActiveScenario
-                                  ? `Automatico (attivo: ${dossierActiveScenario.label})`
-                                  : "Automatico (completo)"}
+                              {dossierActiveScenario
+                                ? `Automatico (attivo: ${dossierActiveScenario.label})`
+                                : dossierFinalScenario
+                                  ? `Automatico (finale: ${dossierFinalScenario.label})`
+                                  : `Automatico (primo: ${p.scenarios[0]?.label ?? ""})`}
                             </option>
                             {dossierFinalScenario && (
                               <option value={`finale:${dossierFinalScenario.id}`}>
@@ -2170,9 +2156,6 @@ export function Configurator() {
                                 Attivo — {dossierActiveScenario.label}
                               </option>
                             )}
-                            <option value="complete">
-                              Tutti gli scenari (completo)
-                            </option>
                             {p.scenarios.map((scenario) => (
                               <option
                                 key={scenario.id}

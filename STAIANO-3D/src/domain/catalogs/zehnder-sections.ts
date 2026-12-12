@@ -21,7 +21,7 @@ const CHARLESTON = {
 export type ZehnderSection = {
   url: string;
   referenceMm: number;
-  /** Centro degli attacchi sopra il bordo inferiore, metri (interasse = altezza − 58). */
+  /** Centro degli attacchi sopra il bordo inferiore, metri (interasse = altezza − 58 con 2 colonne, − 66 con 3–6 colonne). */
   connectionAboveBottomM: number;
 };
 
@@ -44,28 +44,40 @@ export function zehnderSectionFor(
   const columns = variant.columns ?? Number(variant.family.match(/^Charleston (\d) colonne$/)?.[1]);
   const base = CHARLESTON[columns as keyof typeof CHARLESTON];
   if (!base || base.depthMm !== item.depthMm) return null;
+  const connectionAboveBottomM = (variant.heightMm - variant.interaxisMm) / 2000;
   if (
     Math.abs(item.widthMm - (item.elements * PITCH_MM + base.widthAdditionMm)) > 1e-6 ||
-    item.heightMm <= FIXED_END_M * 2 * 1000
+    // Le due zone d'estremità scalate misurano 4 × connectionAboveBottomM.
+    item.heightMm <= connectionAboveBottomM * 4000
   )
     return null;
   return {
     url: base.url,
     referenceMm: REFERENCE_MM,
-    connectionAboveBottomM: (variant.heightMm - variant.interaxisMm) / 2000,
+    connectionAboveBottomM,
   };
 }
 
-/** Allunga solo il tratto centrale delle colonne: i collettori restano rigidi. */
+/**
+ * Rimappa la quota del riferimento (600 mm, collettori Ø30 a 15 mm dal bordo) all'altezza
+ * di catalogo. Le zone d'estremità di 30 mm sono scalate a 2 × connectionAboveBottomM
+ * (58 mm con 2 colonne, 66 mm con 3–6): il centro collettore, a metà zona, finisce così
+ * all'offset di catalogo dal bordo. Il tratto centrale si allunga fra le due zone.
+ */
 export function zehnderSectionVertexY(
   y: number,
   heightMm: number,
-  section: Pick<ZehnderSection, "referenceMm">,
+  section: Pick<ZehnderSection, "referenceMm" | "connectionAboveBottomM">,
 ) {
-  const half = section.referenceMm / 2000;
-  const delta = (heightMm - section.referenceMm) / 1000;
-  const low = -half + FIXED_END_M;
-  const high = half - FIXED_END_M;
-  const t = Math.min(1, Math.max(0, (y - low) / (high - low)));
-  return y + delta * (t - 0.5);
+  const halfRef = section.referenceMm / 2000;
+  const halfTgt = heightMm / 2000;
+  const fixedTgt = 2 * section.connectionAboveBottomM;
+  const lowRef = -halfRef + FIXED_END_M;
+  const highRef = halfRef - FIXED_END_M;
+  const lowTgt = -halfTgt + fixedTgt;
+  const highTgt = halfTgt - fixedTgt;
+  if (y <= lowRef) return -halfTgt + (y + halfRef) * (fixedTgt / FIXED_END_M);
+  if (y >= highRef) return halfTgt - (halfRef - y) * (fixedTgt / FIXED_END_M);
+  const t = (y - lowRef) / (highRef - lowRef);
+  return lowTgt + t * (highTgt - lowTgt);
 }

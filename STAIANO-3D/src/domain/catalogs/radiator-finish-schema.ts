@@ -80,6 +80,38 @@ export const radiatorFinishCatalogSchema = z
       .min(1),
   })
   .superRefine((catalog, ctx) => {
+    // Stessa normalizzazione di radiator-finishes.ts (RicercaFamiglia): gli alias
+    // devono risolvere una sola famiglia, a meno di duplicati dentro la stessa.
+    const normalized = (value: string) =>
+      value
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    const aliasOwner = new Map<string, string>();
+    for (const family of catalog.families) {
+      for (const key of new Set(
+        [family.id, ...family.aliases].map(normalized),
+      )) {
+        const owner = aliasOwner.get(key);
+        if (owner && owner !== family.id)
+          ctx.addIssue({
+            code: "custom",
+            message: `Alias duplicato tra famiglie: ${key} (${owner}/${family.id})`,
+          });
+        else aliasOwner.set(key, family.id);
+      }
+    }
+    const finishCodes = new Set<string>();
+    for (const finish of catalog.finishes) {
+      const key = `${finish.manufacturer}\0${normalized(finish.code)}`;
+      if (finishCodes.has(key))
+        ctx.addIssue({
+          code: "custom",
+          message: `Codice finitura duplicato: ${finish.manufacturer}/${finish.code}`,
+        });
+      finishCodes.add(key);
+    }
     const finishIds = new Set(catalog.finishes.map((finish) => finish.id));
     const familyIds = new Set(catalog.families.map((family) => family.id));
     const sourceIds = new Set(catalog.sources.map((source) => source.id));
@@ -114,6 +146,11 @@ export const radiatorFinishCatalogSchema = z
           ctx.addIssue({
             code: "custom",
             message: `Ruolo incoerente: ${finish.id}/${role}`,
+          });
+        if (families && new Set(families).size !== families.length)
+          ctx.addIssue({
+            code: "custom",
+            message: `Famiglia duplicata in disponibilità: ${finish.id}/${role}`,
           });
         for (const familyId of families ?? []) {
           const family = catalog.families.find(

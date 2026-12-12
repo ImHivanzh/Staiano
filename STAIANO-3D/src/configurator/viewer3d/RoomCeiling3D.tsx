@@ -122,16 +122,34 @@ export function RoomCeiling3D({
         pl.elevationM >= roomCeilingHeightM(room) - 0.7,
     );
   const roomOrdinal = project.rooms.findIndex((r) => r.id === room.id) + 1;
+  // Stanza piatta senza misura (niente falde, niente controsoffitto misurato):
+  // chiusura di default a heightM. `roofHeightAt` senza roof è già heightM,
+  // quindi è lo stesso CeilingShell del tetto, con la trasparenza del ramo.
+  const flatCeiling = !room.roof && room.ceilingHeightM === null;
+  // Guscio storico fuori da `showCeiling`: tetto con falde, oppure piano a
+  // heightM che chiude le fasce quando il soffitto è opaco. Resta com'è.
+  const legacyBandShell =
+    !transparent &&
+    !!room.ceilingBands?.length &&
+    room.ceilingHeightM === null;
+  const shellOutside = !!room.roof || legacyBandShell;
+  // Nuovo ramo: copre anche il caso senza fasce e quello trasparente. Se il
+  // ramo storico ha già montato il guscio, niente secondo piano identico.
+  const flatShell = flatCeiling && !legacyBandShell;
   return (
     <group userData={{ [XRAY_TAG]: "ceiling" }}>
-      {(room.roof ||
-        (!transparent &&
-          room.ceilingBands?.length &&
-          room.ceilingHeightM === null)) && (
+      {shellOutside && (
         <CeilingShell project={project} room={room} transparent={transparent} />
       )}
       {showCeiling && (
         <>
+          {flatShell && (
+            <CeilingShell
+              project={project}
+              room={room}
+              transparent={transparent}
+            />
+          )}
           {room.ceilingHeightM !== null && (
             <SuspendedCeiling
               room={room}
@@ -141,7 +159,10 @@ export function RoomCeiling3D({
               serial={roomOrdinal > 0 ? roomOrdinal : undefined}
             />
           )}
+          {/* Con il guscio piatto presente la lastra F4 sarebbe un secondo
+              piano complanare a heightM: esclusa. */}
           {occluder &&
+            !flatShell &&
             !transparent &&
             room.ceilingHeightM === null &&
             !room.roof &&

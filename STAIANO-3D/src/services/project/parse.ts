@@ -8,6 +8,7 @@ import {
 } from "@/schemas/project";
 import { projectCodeFromId } from "@/domain/project-code";
 import { normalizeCommentAnchors } from "@/domain/comments";
+import { normalizeScenarioCategories } from "@/domain/scenarios";
 
 // Retained original plan + raster preview can exceed the original 32 MB upload.
 export const MAX_PROJECT_BYTES = 128 * 1024 * 1024;
@@ -271,8 +272,9 @@ export function parseProject(data: unknown): Project {
     throw new Error(
       `Progetto non valido: ${parsed.error.issues[0]?.message ?? "schema errato"}.`,
     );
-  // Idempotente e mai bloccante: le ancore orfane tornano al progetto.
-  return normalizeCommentAnchors(parsed.data);
+  // Idempotente e mai bloccante: le ancore orfane tornano al progetto e gli
+  // impianti legacy senza scenario sono assegnati alla prima alternativa.
+  return normalizeScenarioCategories(normalizeCommentAnchors(parsed.data));
 }
 export function decodeProject(text: string): Project {
   if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)

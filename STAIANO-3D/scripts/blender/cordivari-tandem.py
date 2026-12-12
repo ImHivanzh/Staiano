@@ -4,13 +4,14 @@ Come Global VIP/OSCAR, il GLB contiene UN solo elemento centrato nell'origine, f
 glTF (cioè -Y in Blender), asse lungo Y glTF; il viewer lo ripete a passo fisso, ne allunga solo
 la parte centrale all'altezza del catalogo e aggiunge valvole e finiture del progetto.
 
-  Tamara Tandem  passo 60 mm: due tubi ovali 50 × 40 mm, uno davanti e uno dietro, teste tonde.
+  Tamara Tandem  passo 60 mm: due tubi ovali 50 × 25 mm (centri a ±35 mm), uno davanti e uno
+                 dietro, teste tonde. Profondità totale 95 mm = 70 + 25.
                  Altezza di riferimento 1800 mm, teste fisse 22 mm (src/domain/catalogs/tandem-sections.ts).
   Arianna Tandem passo 56 mm: due tubi tondi Ø38 sovrapposti di 5 mm (profondità 71 mm dalla scheda),
                  collettore Ø30 in alto e in basso. Altezza di riferimento 1830 mm, estremità fisse 30 mm.
 
 Quote da schede tecniche Cordivari (Tamara Tandem N-8-202, Arianna Tandem R-24-2026); la forma
-segue le foto di prodotto. Il tubo ovale 50×25 della scheda è reso 50×40 per fare la profondità 95.
+segue le foto di prodotto.
 
 Run:  blender -b --factory-startup --python scripts/blender/cordivari-tandem.py
 """
@@ -102,11 +103,11 @@ scene = bpy.context.scene
 scene.unit_settings.system = "METRIC"
 white = material("Bianco RAL 9010", (0.86, 0.855, 0.83), 0.30)
 
-# --- Tamara Tandem: tubi ovali 50×40, due file in profondità (davanti -Y, dietro +Y) -------------
+# --- Tamara Tandem: tubi ovali 50×25, due file in profondità (davanti -Y, dietro +Y) -------------
 T_H, T_PITCH = 1.800, 60 * MM
-rx, ry, dome = 25 * MM, 20 * MM, 20 * MM
+rx, ry, dome = 25 * MM, 12.5 * MM, 12.5 * MM
 tubes = []
-for y in (-27.5 * MM, 27.5 * MM):
+for y in (-35 * MM, 35 * MM):
     tubes += ellipse_tube("Tubo", 0, y, -T_H / 2, T_H / 2, rx, ry, dome)
 tamara = join(tubes, "Elemento Tamara Tandem", white)
 export(tamara, "cordivari-tamara-tandem-element.glb")

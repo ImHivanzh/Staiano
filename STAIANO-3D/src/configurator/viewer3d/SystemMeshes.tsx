@@ -620,14 +620,23 @@ function PlenumMesh({
       seen[side] = ordinal + 1;
       return ordinal;
     });
-    const ports = sides.map((side, i) => ({
-      side,
-      ...plenumPortLocal(plenum, side, ordinals[i], totals[side], 0),
-      radius,
-    }));
     const terminal = project.airTerminals.find(
       (terminal) => terminal.id === plenum.attachmentId,
     );
+    const ports = sides.map((side, i) => ({
+      side,
+      ...plenumPortLocal(
+        plenum,
+        side,
+        ordinals[i],
+        totals[side],
+        0,
+        // Stessa regola di attachedPlenumPorts: flag reale della bocchetta,
+        // euristica dimensionale solo senza bocchetta risolvibile.
+        terminal ? !!terminal.wallVertical : undefined,
+      ),
+      radius,
+    }));
     const family =
       terminal &&
       airTerminalFamilyAtVersion(terminal.family, terminal.catalogVersion);

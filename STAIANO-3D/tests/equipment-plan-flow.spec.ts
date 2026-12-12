@@ -172,3 +172,64 @@ for (const width of [1920, 1024]) {
     });
   }
 }
+
+test("secondo punto radiatore dimezza la potenza di default del primo", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const fixture = JSON.parse(
+    readFileSync(".cache/guided-ui-fixtures.json", "utf8"),
+  ).empty;
+  for (const key of [
+    "hvacSystems",
+    "installations",
+    "airTerminals",
+    "plenums",
+    "ducts",
+    "fanCoils",
+    "radiators",
+    "hydronicSystems",
+    "ductedDrafts",
+    "heatPumpDrafts",
+    "equipmentDrafts",
+  ])
+    fixture[key] = [];
+  fixture.rooms.forEach((room: { systemType: string }) => {
+    room.systemType = "none";
+  });
+  const expected = Math.ceil(fixture.rooms[0].designLoadW / 2);
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles({
+    name: "equipment.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(fixture)),
+  });
+  const plan = page.getByRole("region", {
+    name: "Configurazione grafica canalizzato",
+  });
+  const popup = page.getByRole("dialog", {
+    name: "Configura apparecchio",
+    exact: true,
+  });
+  const drafts = plan.getByTestId("draft-radiator");
+  await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
+  await pickPlanPoint(plan, 3, 0.4);
+  await expect(drafts).toHaveCount(1);
+  await pickPlanPoint(plan, 5, 0.4);
+  await expect(drafts).toHaveCount(2);
+  await plan.getByRole("button", { name: "Seleziona", exact: true }).click();
+  for (const index of [0, 1]) {
+    await drafts.nth(index).click();
+    await expect(popup).toBeVisible();
+    await expect(
+      popup.getByLabel("Potenza da coprire con questo punto (W)"),
+    ).toHaveValue(String(expected));
+    await expect(popup).toContainText("1/2");
+    await popup
+      .locator("footer")
+      .getByRole("button", { name: "Annulla", exact: true })
+      .click();
+    await expect(popup).toHaveCount(0);
+  }
+});

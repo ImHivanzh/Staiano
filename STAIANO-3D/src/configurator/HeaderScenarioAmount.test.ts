@@ -13,6 +13,8 @@ const estimate = (totalEuro: number, generators = 1) => ({
   totalEuro,
 });
 
+// Contratto della funzione pura: con activeScenarioId null (o inesistente) resta placeholder,
+// anche se via UI la normalizzazione scenari non lo rende più raggiungibile.
 it("scenari presenti ma nessuno attivo → placeholder (anche con stima passata)", () => {
   expect(
     headerAmountState(

@@ -4,8 +4,11 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { radiatorProducts } from "@/domain/catalogs/radiators";
 import type { Project } from "@/schemas/project";
 import {
+  linearTerminalSlots,
   radiatorConnectionXs,
   radiatorDetail,
+  radiatorHardwareStubs,
+  slotOnlyBacking,
   type DetailPart,
 } from "./device-detail";
 
@@ -162,6 +165,16 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
             ) < 1e-8,
         ),
       ).toBe(true);
+      // Corpo GLB n×46 + tappi: ingombro reso = larghezza di catalogo n×46+24.
+      const plugBounds = boundsOf(detail.plugs, geometries.plugs);
+      expect(
+        (plugBounds.max.x - plugBounds.min.x) * 1000,
+        `Ardesia ${columns} colonne`,
+      ).toBeCloseTo(10 * variant.pitchMm + variant.widthAdditionMm, 6);
+      expect(plugBounds.max.x * 1000).toBeCloseTo(
+        (10 * variant.pitchMm + variant.widthAdditionMm) / 2,
+        6,
+      );
       expect(detail.tubes).toHaveLength(10 * columns);
       expect(
         detail.tubes.every(
@@ -182,6 +195,34 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
         expect((z[i] - z[i - 1]) * 1000).toBeCloseTo(41, 6);
     },
   );
+
+  it("centres Living vertical plugs on the catalogue collector axis (interaxis/2)", () => {
+    for (const family of ["Alice 18 verticale", "Rosy verticale"]) {
+      const variant = radiatorProducts.find(
+        (v) =>
+          v.manufacturer === "Cordivari" &&
+          v.family === family &&
+          v.heightMm === 1200,
+      )!;
+      expect(variant, family).toBeDefined();
+      const elements = variant.commercialElementCounts[0];
+      const item = {
+        manufacturer: variant.manufacturer,
+        family: variant.family,
+        elements,
+        widthMm: variant.pitchMm * elements + variant.widthAdditionMm,
+        heightMm: variant.heightMm,
+        depthMm: variant.depthMm,
+      } as Project["radiators"][number];
+      const detail = radiatorDetail(item, variant);
+      expect(detail.plugs, family).toHaveLength(2);
+      for (const plug of detail.plugs) {
+        // Centro tappo sull'asse collettore da scheda, entro 0,01 mm.
+        expect(Math.abs(plug.position[1] * 1000 - variant.interaxisMm / 2), family).toBeLessThan(0.01);
+        expect(plug.position[0]).not.toBe(0);
+      }
+    }
+  });
 
   it("uses the documented 4/6 vertical profiles and central mirror for every Empoli finish", () => {
     for (const variant of radiatorProducts.filter(
@@ -235,6 +276,31 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       ).toBeCloseTo(variant.heightMm / 1000, 6);
     }
   });
+  it("slot-only backing: ceiling enlarged and close to the plane, wall unchanged", () => {
+    const slots = linearTerminalSlots(
+      { slotCount: 2, slotWidthMm: 30 },
+      1.0,
+      0.12,
+      0,
+    );
+    expect(slots.length).toBeGreaterThan(0);
+    const depthM = 0.3;
+    const faceM = depthM / 2;
+    for (const slot of slots) {
+      const ceiling = slotOnlyBacking(slot, depthM, true);
+      // +60 mm in lunghezza e larghezza rispetto al foro.
+      expect(ceiling.scale[0] - slot.scale[0]).toBeCloseTo(0.06, 9);
+      expect(ceiling.scale[1] - slot.scale[1]).toBeCloseTo(0.06, 9);
+      // Faccia del backing entro 5 mm dal piano della faccia.
+      const ceilingFace = ceiling.position[2] + ceiling.scale[2] / 2;
+      expect(Math.abs(faceM - ceilingFace)).toBeLessThanOrEqual(0.005);
+      const wall = slotOnlyBacking(slot, depthM, false);
+      expect(wall.scale[0]).toBe(slot.scale[0]);
+      expect(wall.scale[1]).toBe(slot.scale[1]);
+      const wallFace = wall.position[2] + wall.scale[2] / 2;
+      expect(faceM - wallFace).toBeCloseTo(0.027, 9);
+    }
+  });
   it("groups Cordivari Naike/Anna/Lucy bars in bands and draws Samira as flat slats, as in the photos", () => {
     const detailOf = (family: string) => {
       const variant = radiatorProducts.find(
@@ -265,6 +331,77 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
     const samira = detailOf("Samira");
     expect(samira.bars.length).toBeGreaterThan(5);
     expect(samira.tubes.filter((t) => t.rotation)).toHaveLength(0);
+  });
+  it("Federica (OBJ Cordivari): coppia SX piatta, tubi a gruppi davanti, corpo 76 mm", () => {
+    const tubeCounts: Record<number, number> = {
+      878: 12,
+      1214: 16,
+      1550: 20,
+      1886: 24,
+    };
+    const variants = radiatorProducts.filter(
+      (p) => p.manufacturer === "Cordivari" && p.family === "Federica",
+    );
+    expect(variants).toHaveLength(8);
+    for (const variant of variants) {
+      const item = {
+        ...variant,
+        elements: 1,
+        widthMm: variant.pitchMm + variant.widthAdditionMm,
+      };
+      const detail = radiatorDetail(item, variant);
+      const w = item.widthMm / 1000;
+      const h = item.heightMm / 1000;
+      expect(variant.depthMm, variant.id).toBe(76);
+      const collectors = detail.tubes.filter((t) => !t.rotation);
+      const horizontal = detail.tubes.filter((t) => t.rotation);
+      // Due collettori piatti a sinistra: centri a 19 e 69 mm dal bordo sinistro.
+      expect(collectors, variant.id).toHaveLength(2);
+      expect(detail.caps, variant.id).toHaveLength(0);
+      const collectorCentersMm = collectors
+        .map((t) => (t.position[0] + w / 2) * 1000)
+        .sort((a, b) => a - b);
+      expect(collectorCentersMm, variant.id).toEqual([
+        expect.closeTo(19, 6),
+        expect.closeTo(69, 6),
+      ]);
+      for (const collector of collectors) {
+        expect(collector.position[1], variant.id).toBe(0);
+        expect(collector.position[2], variant.id).toBeCloseTo(-0.019, 9);
+        expect(collector.scale[0], variant.id).toBeCloseTo(0.019, 9);
+        expect(collector.scale[1], variant.id).toBeCloseTo(h, 9);
+        expect(collector.scale[2], variant.id).toBeCloseTo(0.019, 9);
+      }
+      // Valvole/detentore sotto i collettori, non ai bordi opposti.
+      expect(radiatorConnectionXs(item, variant), variant.id).toEqual(
+        collectors.map((t) => t.position[0]),
+      );
+      // Gruppi di 4 tubi: primo centro a 19 mm dal basso, passo 56, modulo 336.
+      const expectedCentersMm: number[] = [];
+      for (let g = 0; g < tubeCounts[variant.heightMm] / 4; g++)
+        for (let i = 0; i < 4; i++) expectedCentersMm.push(19 + g * 336 + i * 56);
+      expect(horizontal, variant.id).toHaveLength(expectedCentersMm.length);
+      const centersMm = horizontal
+        .map((t) => (t.position[1] + h / 2) * 1000)
+        .sort((a, b) => a - b);
+      expect(centersMm.length, variant.id).toBe(expectedCentersMm.length);
+      centersMm.forEach((center, i) =>
+        expect(center, variant.id).toBeCloseTo(expectedCentersMm[i], 6),
+      );
+      for (const tube of horizontal) {
+        expect(tube.position[0], variant.id).toBe(0);
+        expect(tube.position[2], variant.id).toBeCloseTo(0.019, 9);
+        expect(tube.scale[0], variant.id).toBeCloseTo(0.019, 9);
+        expect(tube.scale[1], variant.id).toBeCloseTo(w, 9);
+        expect(tube.scale[2], variant.id).toBeCloseTo(0.019, 9);
+      }
+      // Ingombro in profondità del corpo: collettori dietro, tubi davanti, totale 76 mm.
+      const zMin = Math.min(...collectors.map((t) => t.position[2] - t.scale[2]));
+      const zMax = Math.max(...horizontal.map((t) => t.position[2] + t.scale[2]));
+      expect((zMax - zMin) * 1000, variant.id).toBeCloseTo(76, 6);
+      expect(zMin, variant.id).toBeCloseTo(-0.038, 9);
+      expect(zMax, variant.id).toBeCloseTo(0.038, 9);
+    }
   });
   it("keeps every catalogue radiator inside its declared enclosure", () => {
     for (const variant of radiatorProducts) {
@@ -333,6 +470,189 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       expect(dimensions.z).toBeCloseTo(item.depthMm / 1000, 6);
     });
   }
+});
+
+describe("stub hardware valvola/detentore", () => {
+  const itemOf = (
+    variant: (typeof radiatorProducts)[number],
+    elements = 10,
+    widthMm?: number,
+  ) =>
+    ({
+      manufacturer: variant.manufacturer,
+      family: variant.family,
+      elements,
+      widthMm: widthMm ?? elements * variant.pitchMm + variant.widthAdditionMm,
+      heightMm: variant.heightMm,
+      depthMm: variant.depthMm,
+    }) as Project["radiators"][number];
+
+  it("Ardesia GLB: solo stub assiali a z=0 all'altezza del collettore, oltre la faccia GLB", () => {
+    const variant = radiatorProducts.find(
+      (v) =>
+        v.manufacturer === "Cordivari" &&
+        v.family === "Ardesia 4 colonne" &&
+        v.heightMm === 2000,
+    )!;
+    expect(variant).toBeDefined();
+    const item = itemOf(variant);
+    const stubs = radiatorHardwareStubs(item, variant);
+    expect(stubs).toHaveLength(6);
+    expect(stubs.every((s) => s.axis === "x" && s.z === 0)).toBe(true);
+    for (const s of stubs) {
+      expect(Math.abs(s.x)).toBeGreaterThan((10 * 46) / 2000);
+      // Centro collettore inferiore: 28 mm dal fondo (connectionOffset 56 mm).
+      expect((s.y + item.heightMm / 2000) * 1000).toBeCloseTo(28, 6);
+    }
+    expect(new Set(stubs.map((s) => s.materialIndex))).toEqual(
+      new Set([0, 1]),
+    );
+  });
+
+  it("Charleston 4026: stub assiali a 33 mm dal fondo, oltre la faccia GLB", () => {
+    const variant = radiatorProducts.find(
+      (v) => v.id === "zehnder-charleston-4026",
+    )!;
+    const item = itemOf(variant);
+    const stubs = radiatorHardwareStubs(item, variant);
+    expect(stubs).toHaveLength(6);
+    expect(stubs.every((s) => s.axis === "x" && s.z === 0)).toBe(true);
+    for (const s of stubs) {
+      expect(Math.abs(s.x)).toBeGreaterThan((10 * 46) / 2000);
+      expect((s.y + item.heightMm / 2000) * 1000).toBeCloseTo(33, 6);
+    }
+  });
+
+  it("fallback sketch Ardesia/Charleston: faccia a ±larghezza/2, stessa quota collettore", () => {
+    const ardesia = radiatorProducts.find(
+      (v) =>
+        v.manufacturer === "Cordivari" &&
+        v.family === "Ardesia 4 colonne" &&
+        v.heightMm === 2000,
+    )!;
+    const itemA = itemOf(ardesia, 10, 10 * 46 + 24 + 100);
+    for (const s of radiatorHardwareStubs(itemA, ardesia)) {
+      expect(s.axis).toBe("x");
+      expect(Math.abs(s.x)).toBeGreaterThan(itemA.widthMm / 2000);
+      expect((s.y + itemA.heightMm / 2000) * 1000).toBeCloseTo(28, 6);
+    }
+    const charleston = radiatorProducts.find(
+      (v) => v.id === "zehnder-charleston-4026",
+    )!;
+    const itemC = itemOf(charleston, 10, 10 * 46 + 26 + 100);
+    for (const s of radiatorHardwareStubs(itemC, charleston)) {
+      expect(s.axis).toBe("x");
+      expect(Math.abs(s.x)).toBeGreaterThan(itemC.widthMm / 2000);
+      expect((s.y + itemC.heightMm / 2000) * 1000).toBeCloseTo(33, 6);
+    }
+  });
+
+  it("Global invariato: 3 segmenti per lato a z dedicata + sfiato superiore", () => {
+    const variant = radiatorProducts.find(
+      (v) => v.manufacturer === "Global" && v.family === "VIP",
+    )!;
+    const item = itemOf(variant);
+    const stubs = radiatorHardwareStubs(item, variant);
+    expect(stubs).toHaveLength(7);
+    const h = item.heightMm / 1000;
+    const w = item.widthMm / 1000;
+    const y = -h / 2 + (variant.heightMm - variant.interaxisMm) / 2000;
+    const z = Math.min(item.depthMm / 2000 - 0.0325, 0.04);
+    const lower = stubs.slice(0, 6);
+    expect(lower.every((s) => s.axis === "x" && s.z === z && s.y === y)).toBe(
+      true,
+    );
+    expect(lower.filter((s) => s.x > 0).map((s) => [s.x, s.length, s.radius])).toEqual([
+      [w / 2 + 0.006, 0.012, 0.016],
+      [w / 2 + 0.027, 0.03, 0.0125],
+      [w / 2 + 0.051, 0.018, 0.02],
+    ]);
+    const vent = stubs[6];
+    expect(vent).toMatchObject({
+      axis: "y",
+      materialIndex: 0,
+      radius: 0.01,
+      length: 0.016,
+      castShadow: false,
+    });
+    expect(vent.x).toBeCloseTo(w / 2 - 0.04, 12);
+    expect(vent.y).toBeCloseTo(h / 2 + 0.004, 12);
+    expect(vent.z).toBe(0);
+  });
+
+  it("generico (towel-like) invariato: verticale + orizzontale frontale alle connessioni", () => {
+    const item = {
+      manufacturer: "Cordivari",
+      family: "Claudia Elite",
+      elements: 1,
+      widthMm: 600,
+      heightMm: 1800,
+      depthMm: 60,
+    } as Project["radiators"][number];
+    const stubs = radiatorHardwareStubs(item, null);
+    expect(stubs).toHaveLength(4);
+    const shape = (s: (typeof stubs)[number]) => ({
+      axis: s.axis,
+      radius: s.radius,
+      length: s.length,
+      materialIndex: s.materialIndex,
+      z: s.z,
+    });
+    expect(shape(stubs[0])).toEqual({
+      axis: "y",
+      radius: 0.017,
+      length: 0.045,
+      materialIndex: 0,
+      z: 0.03,
+    });
+    expect(stubs[0].x).toBeCloseTo(-0.275, 12);
+    expect(stubs[0].y).toBeCloseTo(-0.9 + 0.008, 12);
+    expect(shape(stubs[1])).toEqual({
+      axis: "x",
+      radius: 0.011,
+      length: 0.035,
+      materialIndex: 0,
+      z: 0.03,
+    });
+    expect(stubs[1].x).toBeCloseTo(-0.293, 12);
+    expect(stubs[1].y).toBeCloseTo(-0.9 + 0.012, 12);
+    expect(stubs[2]).toMatchObject({ axis: "y", materialIndex: 1 });
+    expect(stubs[2].x).toBeCloseTo(0.275, 12);
+    expect(stubs[3]).toMatchObject({ axis: "x", materialIndex: 1 });
+    expect(stubs[3].x).toBeCloseTo(0.293, 12);
+  });
+
+  it("plugs Ardesia/Charleston: solo i 2 superiori, entro l'ingombro di catalogo", () => {
+    const cases = [
+      radiatorProducts.find(
+        (v) =>
+          v.manufacturer === "Cordivari" &&
+          v.family === "Ardesia 4 colonne" &&
+          v.heightMm === 2000,
+      )!,
+      radiatorProducts.find((v) => v.id === "zehnder-charleston-4026")!,
+    ];
+    for (const variant of cases) {
+      const item = itemOf(variant);
+      const detail = radiatorDetail(item, variant);
+      expect(detail.plugs, variant.id).toHaveLength(2);
+      expect(detail.plugs.every((p) => p.position[1] > 0), variant.id).toBe(
+        true,
+      );
+      for (const plug of detail.plugs)
+        expect(plug.position[1], variant.id).toBeCloseTo(
+          variant.interaxisMm / 2000,
+          8,
+        );
+      const bounds = boundsOf(detail.plugs, geometries.plugs);
+      expect(bounds.min.x, variant.id).toBeGreaterThanOrEqual(
+        -item.widthMm / 2000 - 1e-9,
+      );
+      expect(bounds.max.x, variant.id).toBeLessThanOrEqual(
+        item.widthMm / 2000 + 1e-9,
+      );
+    }
+  });
 });
 
 it("keeps illustrative plugs inside a manually narrowed historic Ardesia footprint", () => {

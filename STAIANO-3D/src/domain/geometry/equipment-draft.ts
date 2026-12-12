@@ -1,4 +1,5 @@
 import type { Point, Project } from "@/schemas/project";
+import { inheritableScenarioId } from "@/domain/scenarios";
 import { pointInPolygon } from "./primitives";
 
 export function placeEquipmentDraft(
@@ -25,8 +26,14 @@ export function placeEquipmentDraft(
     );
   if (draftId && !project.equipmentDrafts?.some((item) => item.id === draftId))
     throw new Error("Apparecchio da configurare non trovato.");
+  // Nuovo draft: eredita lo scenario attivo come createInstallation,
+  // così con Alternativa 2 attiva non viene migrato ad Alternativa 1
+  // al load. In spostamento (draftId) scenario/exclusions restano quelli
+  // del draft esistente, via spread sotto.
+  const scenarioId = draftId ? undefined : inheritableScenarioId(project);
   const draft = {
     id: draftId ?? crypto.randomUUID(),
+    ...(scenarioId ? { scenarioId } : {}),
     roomId,
     floorId: room.floorId,
     position,

@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-04-cordivari-comfort-22ca0677ea75",
+  "version": "2026-10-04-cordivari-comfort-2ab1a1c4ba6c",
   "manufacturer": "Cordivari",
   "products": [
     {
@@ -37971,7 +37971,7 @@
       "columns": null,
       "heightMm": 878,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 500,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100050.",
@@ -37999,7 +37999,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100051",
@@ -38020,7 +38020,7 @@
       "columns": null,
       "heightMm": 878,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 600,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100051.",
@@ -38048,7 +38048,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100052",
@@ -38069,7 +38069,7 @@
       "columns": null,
       "heightMm": 1214,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 500,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100052.",
@@ -38097,7 +38097,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100053",
@@ -38118,7 +38118,7 @@
       "columns": null,
       "heightMm": 1214,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 600,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100053.",
@@ -38146,7 +38146,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100054",
@@ -38167,7 +38167,7 @@
       "columns": null,
       "heightMm": 1550,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 500,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100054.",
@@ -38195,7 +38195,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100055",
@@ -38216,7 +38216,7 @@
       "columns": null,
       "heightMm": 1550,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 600,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100055.",
@@ -38244,7 +38244,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100056",
@@ -38265,7 +38265,7 @@
       "columns": null,
       "heightMm": 1886,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 500,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100056.",
@@ -38293,7 +38293,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-federica-3551726100057",
@@ -38314,7 +38314,7 @@
       "columns": null,
       "heightMm": 1886,
       "interaxisMm": 50,
-      "depthMm": 38,
+      "depthMm": 76,
       "pitchMm": 600,
       "widthAdditionMm": 0,
       "widthNote": "Prodotto completo a dimensioni fisse. Resa, peso e acqua riferiti all'intero radiatore. Interasse orizzontale; valvole escluse. Codici in scheda: 3551726100057.",
@@ -38342,7 +38342,7 @@
         "sha256": "c125189df9409e8da3e97d3a65f8b497539182ac87762ab9bdafbbe37b33ab7d",
         "page": 2
       },
-      "geometryNote": "La scheda non riporta la profondità: stimata dai profili (collettore 38 mm, tubi 38 mm). Quote di ingombro non verificate sul disegno."
+      "geometryNote": "Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole."
     },
     {
       "id": "cordivari-gloria22-cromato-3551666101101",

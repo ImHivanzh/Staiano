@@ -24,6 +24,28 @@ export type TowelProfile = {
   bands: number;
   /** Passo illustrativo, mm. */
   pitchMm: number;
+  /** Coppia di collettori ravvicinati su un lato (es. Federica SX misurata da OBJ). */
+  collectorPair?: {
+    /** Interasse tra i due centri, mm. */
+    interaxisMm: number;
+    /** Distanza dal bordo del lato coppia al centro del primo collettore, mm. */
+    firstCenterMm: number;
+    /** Lato del prodotto dove sta la coppia, visto da davanti. */
+    side: "left" | "right";
+  };
+  /** Tubi orizzontali a gruppi dal basso, davanti ai collettori (misurati da OBJ). */
+  tubeGroups?: {
+    /** Tubi per gruppo. */
+    groupSize: number;
+    /** Passo tra tubi dello stesso gruppo, mm. */
+    intraPitchMm: number;
+    /** Modulo tra gruppi, mm. */
+    groupModuleMm: number;
+    /** Centro del primo tubo dal bordo inferiore, mm. */
+    firstCenterMm: number;
+    /** Scostamento del centro dei tubi da quello dei collettori, mm (davanti se positivo). */
+    frontOffsetMm: number;
+  };
 };
 
 const round = (diameterMm: number) => ({
@@ -55,13 +77,20 @@ const profile = (
   collector: TowelProfile["collector"],
   bar: TowelProfile["bar"],
   pitchMm: number,
-  options: { double?: boolean; bands?: number } = {},
+  options: {
+    double?: boolean;
+    bands?: number;
+    collectorPair?: TowelProfile["collectorPair"];
+    tubeGroups?: TowelProfile["tubeGroups"];
+  } = {},
 ): TowelProfile => ({
   collector,
   bar,
   double: options.double ?? false,
   bands: options.bands ?? 1,
   pitchMm,
+  ...(options.collectorPair ? { collectorPair: options.collectorPair } : {}),
+  ...(options.tubeGroups ? { tubeGroups: options.tubeGroups } : {}),
 });
 
 export const TOWEL_PROFILES: Record<string, TowelProfile> = {
@@ -78,7 +107,19 @@ export const TOWEL_PROFILES: Record<string, TowelProfile> = {
   "Elen 22 inox lucido": profile(round(30), roundBar(22), 55),
   "Elen 22 inox satinato": profile(round(30), roundBar(22), 55),
   Fabiana: profile(round(38), roundBar(38), 70),
-  Federica: profile(round(38), roundBar(38), 70),
+  // Misurato dagli OBJ ufficiali Cordivari (federica_500_1214/1550_rev00): coppia SX
+  // con centri a 19/69 mm dal bordo sinistro, tubi a gruppi di 4 (passo 56, modulo 336)
+  // davanti ai collettori, tangenti (centri sfalsati di 38 mm in profondità).
+  Federica: profile(round(38), roundBar(38), 70, {
+    collectorPair: { interaxisMm: 50, firstCenterMm: 19, side: "left" },
+    tubeGroups: {
+      groupSize: 4,
+      intraPitchMm: 56,
+      groupModuleMm: 336,
+      firstCenterMm: 19,
+      frontOffsetMm: 38,
+    },
+  }),
   "Gloria 22 cromato": profile(round(30), roundBar(22), 55),
   "Gloria 22 Plus": profile(round(30), roundBar(22), 55, {
     double: true,

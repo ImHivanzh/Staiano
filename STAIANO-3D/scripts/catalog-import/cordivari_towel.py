@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cordivari_towel_specs import SPECS
 from cordivari_towel_tables import blocks, rows_of
+from cordivari_metal_finishes import register_metal_finishes
 
 
 def materials(first_page):
@@ -27,6 +28,10 @@ def materials(first_page):
 
 def depth_of(mats, name):
     """Profondita' dedotta dai profili: la scheda non riporta una quota di profondita'."""
+    if name == "cordivari-federica":
+        # Misurato dagli OBJ ufficiali Cordivari (federica_500_1214/1550_rev00):
+        # collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm.
+        return 76, "OBJ ufficiale Cordivari: collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm"
     collector, body = mats["collector"], mats["body"]
     if collector == ("rett", 30, 40):
         return 45, "collettori semiovali 30×40 mm come la Lisa 22 già in catalogo (profondità 45 mm)"
@@ -72,7 +77,7 @@ def import_towel(products, base, pages, numbers):
                 item.update(
                     id=f"{name}-{code}", model=f"{family} {row['height']}×{row['width']}" + (" bianco R01" if spec["finish"] == "bianco R01" else ""), code=code,
                     geometryAccuracy="schematic",
-                    geometryNote=f"La scheda non riporta la profondità: stimata dai profili ({depth_note}). Quote di ingombro non verificate sul disegno.",
+                    geometryNote="Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole." if name == "cordivari-federica" else f"La scheda non riporta la profondità: stimata dai profili ({depth_note}). Quote di ingombro non verificate sul disegno.",
                     heightMm=row["height"], pitchMm=row["width"], interaxisMm=row["interaxis"], depthMm=depth,
                     weightKg=row["weight"], waterContentL=row["water"], elementOutputW=row["q50"],
                     elementOutput30W=row["q30"], exponentN=row["n"], maxPressureBar=int(pressure[1]),
@@ -85,16 +90,25 @@ def import_towel(products, base, pages, numbers):
     return rejected, added
 
 
-# Famiglie la cui scheda ammette la tabella colori completa / solo R01 e R02: usano i campioni delle famiglie già in catalogo.
-PAINTED = ["Alessandra CL 50", "Alessandra CL 70", "Laura CL 22", "Fabiana", "Federica", "Gloria 22 Plus", "Katia VXn Plus", "Lucy 18 Plus", "Lucy 25 Plus"]
+# Famiglie verniciate: usano la gamma colori condivisa completa (Lisa inclusa per decisione operatore; F28 resta solo Ardesia).
+PAINTED = ["Alessandra CL 50", "Alessandra CL 70", "Laura CL 22", "Fabiana", "Federica", "Gloria 22 Plus", "Katia VXn Plus", "Lucy 18 Plus", "Lucy 25 Plus", "Belen", "Roberta"]
 WHITES = ["Lisa 25", "Lisa 22 Curvo", "Lisa 25 Curvo"]
 
 
 def register_finishes(path):
-    """Abbina le nuove famiglie verniciate ai campioni colore esistenti (Belen, Roberta e i metalli restano senza scelta colore)."""
+    """Abbina le nuove famiglie verniciate ai campioni colore esistenti; i metalli (cromo/inox, ottone/rame antico) ricevono solo la loro finitura metallica."""
     import json
     catalog = json.loads(path.read_text(encoding="utf8"))
     for family_id, names in (("cordivari-claudia", PAINTED), ("cordivari-lisa22", WHITES)):
         family = next(f for f in catalog["families"] if f["id"] == family_id)
         family["aliases"] += [n for n in names if n not in family["aliases"]]
+    for finish in catalog["finishes"]:
+        # kind=="metal": registrate da register_metal_finishes qui sotto (riga successiva);
+        # saltarle qui rende il rerun idempotente (Lisa22 non finisce nelle finiture metal).
+        if finish.get("manufacturer") != "Cordivari" or finish["id"] == "cordivari-f28" or finish.get("kind") == "metal" or "body" not in finish.get("availability", {}):
+            continue
+        for role in ("body", "valve", "lockshield"):
+            if role in finish["availability"] and "cordivari-lisa22" not in finish["availability"][role]:
+                finish["availability"][role].append("cordivari-lisa22")
+    register_metal_finishes(catalog)
     path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
