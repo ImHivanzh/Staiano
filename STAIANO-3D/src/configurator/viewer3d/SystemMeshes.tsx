@@ -800,7 +800,7 @@ export function SystemMeshes({
   project: Project;
   activeFloorId: string;
   selection: Selection[];
-  onSelect: (s: Selection) => void;
+  onSelect: (s: Selection, activate?: boolean) => void;
   isolatedRoomId?: string;
   hideDuctedMachines?: boolean;
   ghostBeams?: boolean;
@@ -892,12 +892,16 @@ export function SystemMeshes({
             <group
               key={c.id}
               name={serialNames.pillars.get(c.id)}
-              userData={{ sketchupGroup: true }}
+              userData={{ sketchupGroup: true, sketchupId: c.id }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect({ kind: "device", id: c.id });
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "device", id: c.id }, true);
               }}
             >
               {(panels.length
@@ -953,12 +957,16 @@ export function SystemMeshes({
             <mesh
               key={c.id}
               name={serialNames.pillars.get(c.id)}
-              userData={{ sketchupGroup: true }}
+              userData={{ sketchupGroup: true, sketchupId: c.id }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect({ kind: "device", id: c.id });
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "device", id: c.id }, true);
               }}
               castShadow
               receiveShadow
@@ -993,7 +1001,7 @@ export function SystemMeshes({
                 <group
                   key={u.id}
                   name={serialNames.units.get(u.id)}
-                  userData={{ sketchupGroup: true }}
+                  userData={{ sketchupGroup: true, sketchupId: u.id }}
                   position={[
                     u.position.x,
                     ductedMachineElevationM(project, s, u),
@@ -1003,6 +1011,10 @@ export function SystemMeshes({
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelect({ kind: "device", id: u.id });
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    onSelect({ kind: "device", id: u.id }, true);
                   }}
                 >
                   <DuctedMachineBody item={u} selected={chosen(u.id)} />
@@ -1057,7 +1069,7 @@ export function SystemMeshes({
             <group
               key={pl.id}
               name={serialNames.plenumsById.get(pl.id)}
-              userData={{ sketchupGroup: true }}
+              userData={{ sketchupGroup: true, sketchupId: pl.id }}
               position={[
                 position.x,
                 pose?.elevationM ?? pl.elevationM ?? 2,
@@ -1067,6 +1079,10 @@ export function SystemMeshes({
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect({ kind: "device", id: ownerId ?? pl.id });
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "device", id: ownerId ?? pl.id }, true);
               }}
             >
               <PlenumMesh

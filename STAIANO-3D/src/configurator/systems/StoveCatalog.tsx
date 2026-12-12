@@ -116,7 +116,7 @@ export function StoveCatalog() {
     "nordica-gemma-forno165-petra": { "Pietra Naturale": "pietra" },
     "nordica-giulietta165": { "Nero Antracite": "nero-antracite" },
     "nordica-isetta165": { "Nero Antracite": "nero-antracite" },
-    "nordica-isetta-cc165": { "": "nero-antracite" },
+    "nordica-isetta-cc165": { "Nero Antracite": "nero-antracite" },
     "nordica-isetta-forno": { "Nero Antracite": "nero-antracite" },
     "nordica-isotta-cc-eos165": { "Nero Antracite": "nero-antracite" },
     "nordica-isotta-eos165": { "Nero Antracite": "nero-antracite" },

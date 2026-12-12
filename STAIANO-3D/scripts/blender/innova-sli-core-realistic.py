@@ -1,4 +1,10 @@
-"""AirLeaf SLI 600 recessed core, shown without its optional aesthetic cover."""
+"""AirLeaf SLI/RSI/SLSI recessed core, shown without its optional aesthetic cover.
+
+Un GLB per inviluppo di catalogo: larghezze 525..1325 mm, altezze 576 (SLI/RSI
+2 tubi), 639 (SLI 4 tubi) e 376 (SLSI), profondita 126 mm. Le quote interne
+sono frazioni di (larghezza, altezza) misurate sul riferimento 925x576; gli
+attacchi acqua rientrano nel fianco sinistro (prima sporgevano di 11,5 mm).
+"""
 from pathlib import Path
 import math
 import bpy
@@ -21,34 +27,46 @@ void=mat('Apertura aria',(.012,.014,.014),0,.92)
 copper=mat('Attacchi',(.58,.38,.18),.7,.38)
 
 
-def box(name,loc,dims,m,bevel=0):
+def box(coll,name,loc,dims,m,bevel=0):
     bpy.ops.mesh.primitive_cube_add(size=1,location=loc)
     o=bpy.context.object; o.name=name; o.dimensions=dims
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); o.data.materials.append(m)
+    for col in list(o.users_collection):col.objects.unlink(o)
+    coll.objects.link(o)
     if bevel:
         b=o.modifiers.new('Smusso','BEVEL'); b.width=bevel; b.segments=2
     return o
 
 
-width,height,depth=.925,.576,.126
-box('Fondo cassaforma',(0,.060,0),(width,.004,height),sheet)
-for x in (-width/2+.003,width/2-.003):box('Fianco',(x,0,0),(.006,depth,height),sheet)
-for z in (-height/2+.003,height/2-.003):box('Bordo orizzontale',(0,0,z),(width,depth,.006),sheet)
-box('Mandata superiore',(0,-.052,.242),(.59,.014,.064),void)
-box('Traversa mandata',(0,-.059,.203),(.64,.012,.018),sheet)
-box('Pannello tecnico',(0,-.053,.005),(.72,.024,.264),black,.002)
-for x in (-.373,.373):
-    for z in (-.10,.105):box('Staffa pannello',(x,-.047,z),(.025,.014,.013),black)
-box('Bacinella condensa',(0,-.034,-.165),(.65,.046,.025),sheet,.002)
-box('Ripresa inferiore',(0,-.054,-.228),(.62,.014,.085),void)
-for x in (-.315,.315):box('Montante ripresa',(x,-.059,-.228),(.012,.012,.095),sheet)
-for z in (-.276,-.178):box('Traversa ripresa',(0,-.059,z),(.64,.012,.008),sheet)
-for x in (-.15,0,.15):box('Rinforzo ripresa',(x,-.061,-.228),(.003,.004,.08),black)
-for z in (-.12,.10):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=.012,depth=.028,location=(-.46,.00,z),rotation=(0,math.pi/2,0))
-    bpy.context.object.name='Attacco acqua'; bpy.context.object.data.materials.append(copper)
+for width_mm in (525,725,925,1125,1325):
+  for height_mm in (576,639,376):
+    width,height,depth=width_mm/1000,height_mm/1000,.126
+    tag=f'{width_mm}x{height_mm}'
+    coll=bpy.data.collections.new(f'SLI core {tag}'); scene.collection.children.link(coll)
+    box(coll,'Fondo cassaforma',(0,.060,0),(width,.004,height),sheet)
+    for x in (-width/2+.003,width/2-.003):box(coll,'Fianco',(x,0,0),(.006,depth,height),sheet)
+    for z in (-height/2+.003,height/2-.003):box(coll,'Bordo orizzontale',(0,0,z),(width,depth,.006),sheet)
+    box(coll,'Mandata superiore',(0,-.052,.420*height),(.638*width,.014,.111*height),void)
+    box(coll,'Traversa mandata',(0,-.057,.352*height),(.692*width,.012,.018),sheet)
+    box(coll,'Pannello tecnico',(0,-.051,.009*height),(.778*width,.024,.458*height),black,.002)
+    for x in (-.403*width,.403*width):
+        for z in (-.174*height,.182*height):box(coll,'Staffa pannello',(x,-.047,z),(.025,.014,.013),black)
+    box(coll,'Bacinella condensa',(0,-.034,-.286*height),(.703*width,.046,.025),sheet,.002)
+    box(coll,'Ripresa inferiore',(0,-.056,-.396*height),(.670*width,.014,.148*height),void)
+    for x in (-.340*width,.340*width):box(coll,'Montante ripresa',(x,-.057,-.396*height),(.012,.012,.165*height),sheet)
+    for z in (-.479*height,-.309*height):box(coll,'Traversa ripresa',(0,-.057,z),(.692*width,.012,.008),sheet)
+    for x in (-.162*width,0,.162*width):box(coll,'Rinforzo ripresa',(x,-.061,-.396*height),(.003,.004,.139*height),black)
+    for z in (-.208*height,.174*height):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=.012,depth=.028,location=(-width/2+.014,.00,z),rotation=(0,math.pi/2,0))
+        o=bpy.context.object; o.name='Attacco acqua'; o.data.materials.append(copper)
+        for col in list(o.users_collection):col.objects.unlink(o)
+        coll.objects.link(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in coll.objects:obj.select_set(True)
+    bpy.context.view_layer.objects.active=next(iter(coll.objects))
+    bpy.ops.export_scene.gltf(filepath=str(ROOT/f'public/models/hvac/innova-sli-core-realistic-{tag}.glb'),export_format='GLB',use_selection=True,use_active_scene=True)
+    coll.hide_render=True; coll.hide_viewport=True
 
-bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=str(ROOT/'public/models/hvac/innova-sli-core-realistic.glb'),export_format='GLB',use_selection=True,use_active_scene=True)
+for coll in scene.collection.children:coll.hide_render=False; coll.hide_viewport=False
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'assets/blender/innova-sli-core-realistic.blend'))

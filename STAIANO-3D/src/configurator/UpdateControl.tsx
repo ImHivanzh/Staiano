@@ -4,6 +4,13 @@ import { ArrowsClockwise } from "@phosphor-icons/react";
 
 /** Build inclusa in questo bundle: identica a quella del server solo se la pagina è aggiornata. */
 const CLIENT_BUILD = process.env.NEXT_PUBLIC_STAIANO_BUILD ?? "development";
+const APP_VERSION = process.env.NEXT_PUBLIC_STAIANO_VERSION ?? "0.1.0";
+const BUILD_DATE = process.env.NEXT_PUBLIC_STAIANO_BUILD_DATE ?? "";
+
+/** Etichetta numerica in testata (es. v0.1.0 · 12/12/2026): mai l'hash di build, che resta nel title. */
+export function versionLabel(version: string, buildDate: string) {
+  return `v${version.replace(/^v/, "")}${buildDate ? ` · ${buildDate}` : ""}`;
+}
 
 /** Con build di sviluppo (client o server) il confronto non ha senso. */
 export function updateAvailable(client: string, server: string | null) {
@@ -69,7 +76,7 @@ export function UpdateControl() {
     };
   }, [check]);
   const stale = updateAvailable(CLIENT_BUILD, server);
-  const short = (id: string) => (id === "development" ? id : id.slice(0, 8));
+  const label = versionLabel(APP_VERSION, BUILD_DATE);
   return (
     <div className="aggiornamento-versione" role="group" aria-label="Versione">
       <small
@@ -78,8 +85,8 @@ export function UpdateControl() {
         aria-live="polite"
       >
         {stale
-          ? `Nuova versione disponibile (${short(server!)}), in uso ${short(CLIENT_BUILD)}`
-          : `Versione ${short(CLIENT_BUILD)}${server === null ? "" : " · aggiornata"}`}
+          ? `Nuova versione disponibile, in uso ${label}`
+          : label}
       </small>
       <button
         className={stale ? "bottone piccolo" : "bottone tenue piccolo aggiorna-icona"}

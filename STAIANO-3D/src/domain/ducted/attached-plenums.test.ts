@@ -10,6 +10,7 @@ import {
 import {
   addTerminalPlenum,
   attachDirectTerminal,
+  withCatalogueBody,
   detachDirectTerminal,
   directPlenumTerminal,
   insertPlenum,
@@ -1625,7 +1626,12 @@ it("EGA6 a parete in verticale: corpo ruotato e stacchi sulla faccia laterale", 
   )!;
   expect(horizontalPlenum.widthMm).toBe(1000);
   expect(horizontalPlenum.heightMm).toBe(300);
-  expect(plenumConnectionSide(horizontal, horizontalPlenum)).toBe("top");
+  // Default a parete: voce laterale (P=350), stacchi sulla faccia posteriore
+  // del corpo girato — la superiore (P=200) metterebbe il Ø248 sulla faccia
+  // alta 1000x200, dentro il prisma del muro.
+  expect(horizontalPlenum.depthMm).toBe(350);
+  expect(horizontalPlenum.connectionPosition).toBe("lateral");
+  expect(plenumConnectionSide(horizontal, horizontalPlenum)).toBe("rear");
 
   const vertical = fixture(true);
   const verticalPlenum = vertical.plenums.find(
@@ -1644,4 +1650,203 @@ it("EGA6 a parete in verticale: corpo ruotato e stacchi sulla faccia laterale", 
     0.5,
     9,
   );
+});
+
+/** Griglia EGA6 con plenum: parete sul muro sud di default, soffitto su richiesta. */
+function ega6Fixture(
+  widthMm: number,
+  heightMm: number,
+  mounting: "wall" | "ceiling",
+  tallVoid = false,
+) {
+  let p = guidedProjectFixture();
+  if (tallVoid)
+    p = {
+      ...p,
+      rooms: p.rooms.map((room) => ({
+        ...room,
+        heightM: 3.4,
+        ceilingHeightM: 2.7,
+      })),
+    };
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EGA6")!
+    .variants.find((v) => v.widthMm === widthMm && v.heightMm === heightMm)!;
+  p = addOperatorTerminal(p, {
+    familyCode: "EGA6",
+    variantId: variant.id,
+    operatingPointIndex: variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "return"),
+    ),
+    roomId: p.rooms[0].id,
+    systemId: p.hvacSystems[0].id,
+    use: "return",
+    mounting,
+    lengthMm: widthMm,
+    position: p.rooms[0].centroid,
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  p = addTerminalPlenum(p, p.airTerminals.at(-1)!.id);
+  const plenum = p.plenums.find(
+    (pl) => pl.attachmentId === p.airTerminals.at(-1)!.id,
+  )!;
+  return { project: p, plenum };
+}
+
+it("EGA6 1000x300 a parete: default laterale, stacchi posteriori Ø248", () => {
+  const { project: p, plenum } = ega6Fixture(1000, 300, "wall");
+  expect(plenum.connectionPosition).toBe("lateral");
+  expect([plenum.widthMm, plenum.heightMm, plenum.depthMm]).toEqual([
+    1000, 300, 350,
+  ]);
+  expect(plenum.portCount).toBe(2);
+  expect(plenum.portDiameterMm).toBe(248);
+  expect(plenumConnectionSide(p, plenum)).toBe("rear");
+  // Locale: y = -235 (fondo corpo 350/2 + collare), z = 0, x a ±250.
+  const locals = [0, 1].map((i) => plenumPortLocal(plenum, "rear", i, 2));
+  expect(locals[0]).toMatchObject({ x: -0.25, y: -0.235, z: 0 });
+  expect(locals[1]).toMatchObject({ x: 0.25, y: -0.235, z: 0 });
+  // Senza faccia salvata la risoluzione resta la laterale di parete.
+  const unsaved = {
+    ...plenum,
+    connectionPosition: undefined,
+    connectionPositions: undefined,
+  };
+  expect(plenumConnectionSide(p, unsaved)).toBe("rear");
+  const body = withCatalogueBody(p, unsaved);
+  expect(body.depthMm).toBe(350);
+  expect(body.portDiameterMm).toBe(248);
+  const ports = attachedPlenumPorts(p, plenum);
+  expect(ports.map((port) => port.diameterMm)).toEqual([248, 248]);
+  expect(ports[0].elevationM).toBeCloseTo(plenum.elevationM!, 9);
+});
+
+it("EGA6 1000x300 a soffitto: default superiore invariato, stacchi in alto", () => {
+  const { project: p, plenum } = ega6Fixture(1000, 300, "ceiling", true);
+  expect(plenum.connectionPosition).toBe("upper");
+  expect([plenum.widthMm, plenum.heightMm, plenum.depthMm]).toEqual([
+    1000, 200, 300,
+  ]);
+  expect(plenumConnectionSide(p, plenum)).toBe("top");
+  const locals = [0, 1].map((i) => plenumPortLocal(plenum, "top", i, 2));
+  expect(locals[0]).toMatchObject({ x: -0.25, y: 0, z: 0.16 });
+  expect(locals[1]).toMatchObject({ x: 0.25, y: 0, z: 0.16 });
+});
+
+it("EGA6 600x300: a parete Ø248 laterale, a soffitto Ø198 superiore", () => {
+  const wall = ega6Fixture(600, 300, "wall");
+  expect(wall.plenum.connectionPosition).toBe("lateral");
+  expect(wall.plenum.depthMm).toBe(350);
+  expect(wall.plenum.portDiameterMm).toBe(248);
+  expect(plenumConnectionSide(wall.project, wall.plenum)).toBe("rear");
+  const ceiling = ega6Fixture(600, 300, "ceiling");
+  expect(ceiling.plenum.connectionPosition).toBe("upper");
+  expect(ceiling.plenum.depthMm).toBe(300);
+  expect(ceiling.plenum.portDiameterMm).toBe(198);
+});
+
+/** Corpo salvato col vecchio default superiore (1000x300x200, "upper" salvato). */
+function asOldUpperBody(p: ReturnType<typeof ega6Fixture>["project"]) {
+  const terminalId = p.airTerminals.at(-1)!.id;
+  return {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.attachmentId === terminalId
+        ? {
+            ...pl,
+            connectionPosition: "upper" as const,
+            connectionPositions: ["upper" as const, "upper" as const],
+            widthMm: 1000,
+            heightMm: 300,
+            depthMm: 200,
+            portCount: 2,
+            portDiameterMm: 248,
+          }
+        : pl,
+    ),
+  };
+}
+
+it("heal: il vecchio plenum superiore dietro il muro pieno migra alla laterale, idempotente", () => {
+  const { project } = ega6Fixture(1000, 300, "wall");
+  const healed = syncAttachedPlenums(asOldUpperBody(project));
+  const plenum = healed.plenums.find(
+    (pl) => pl.attachmentId === healed.airTerminals.at(-1)!.id,
+  )!;
+  expect(plenum.connectionPosition).toBe("lateral");
+  expect([plenum.widthMm, plenum.heightMm, plenum.depthMm]).toEqual([
+    1000, 300, 350,
+  ]);
+  expect(plenumConnectionSide(healed, plenum)).toBe("rear");
+  // Idempotenza: un secondo sync non tocca più il corpo migrato.
+  const again = syncAttachedPlenums(healed, healed);
+  expect(
+    again.plenums.find((pl) => pl.id === plenum.id),
+  ).toEqual(plenum);
+  // Il foro è possibile sulla faccia posteriore: nessuna issue dedicata.
+  expect(
+    validateProject(healed).filter(
+      (check) =>
+        check.code === "plenumDimensions" && check.entityId === plenum.id,
+    ),
+  ).toEqual([]);
+});
+
+it("upper esplicito sopra il controsoffitto: nessuna migrazione, foro impossibile segnalato", () => {
+  const { project } = ega6Fixture(1000, 300, "wall");
+  const terminalId = project.airTerminals.at(-1)!.id;
+  const raised = asOldUpperBody({
+    ...project,
+    rooms: project.rooms.map((room) => ({ ...room, ceilingHeightM: 2.4 })),
+    airTerminals: project.airTerminals.map((terminal) =>
+      terminal.id === terminalId
+        ? { ...terminal, elevationM: 2.55 }
+        : terminal,
+    ),
+  });
+  const synced = syncAttachedPlenums(raised);
+  const plenum = synced.plenums.find(
+    (pl) => pl.attachmentId === terminalId,
+  )!;
+  // Corpo nel vuoto sopra il controsoffitto: la superiore resta valida.
+  expect(plenum.connectionPosition).toBe("upper");
+  expect(plenum.depthMm).toBe(200);
+  expect(plenumConnectionSide(synced, plenum)).toBe("top");
+  const issues = validateProject(synced).filter(
+    (check) =>
+      check.code === "plenumDimensions" && check.entityId === plenum.id,
+  );
+  expect(issues).toHaveLength(1);
+  expect(issues[0].message).toContain("foro impossibile");
+  expect(issues[0].message).toContain("Ø248");
+});
+
+it("un plenum manuale su misura dietro il muro non viene migrato", () => {
+  const { project } = ega6Fixture(1000, 300, "wall");
+  const terminalId = project.airTerminals.at(-1)!.id;
+  const manual = {
+    ...project,
+    plenums: project.plenums.map((pl) =>
+      pl.attachmentId === terminalId
+        ? {
+            ...pl,
+            status: "manual" as const,
+            catalogueBody: false,
+            connectionPosition: "upper" as const,
+            widthMm: 900,
+            heightMm: 280,
+            depthMm: 210,
+            portCount: 1,
+            portDiameterMm: 200,
+          }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(manual);
+  const plenum = synced.plenums.find(
+    (pl) => pl.attachmentId === terminalId,
+  )!;
+  expect(plenum.connectionPosition).toBe("upper");
+  expect([plenum.widthMm, plenum.heightMm, plenum.depthMm]).toEqual([
+    900, 280, 210,
+  ]);
 });

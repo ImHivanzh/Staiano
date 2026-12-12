@@ -273,7 +273,7 @@ test("guided return offers EGA 6 Push and all sizes, disabling supply-only famil
   await plan.getByTestId("draft-terminal").click();
   await plan.getByRole("button", { name: /^Macchina UI/ }).click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-terminal").click();
+  await plan.getByTestId("draft-terminal").dblclick();
   const terminalPopup = page.getByRole("dialog", {
     name: "Scegli bocchetta sul punto",
   });
@@ -316,7 +316,7 @@ test("guided return offers EGA 6 Push and all sizes, disabling supply-only famil
     .getByRole("button", { name: "Salva", exact: true })
     .click();
   await expect(plan.getByTestId("terminal-return")).toHaveCount(1);
-  await plan.getByTestId("terminal-return").click();
+  await plan.getByTestId("terminal-return").dblclick();
   const edited = page.getByRole("dialog", {
     name: "Configura bocchetta",
     exact: true,

@@ -158,7 +158,7 @@ export function HydronicMeshes({
   showPipes?: boolean;
   running?: boolean;
   selection?: Selection[];
-  onSelect?: (selection: Selection) => void;
+  onSelect?: (selection: Selection, activate?: boolean) => void;
 }) {
   return (
     <group>
@@ -172,15 +172,7 @@ export function HydronicMeshes({
             d = u.depthMm / 1000;
           const selected = selection.some((item) => item.id === u.id),
             gree = m?.family === "VERSATI V";
-          const versatiIII = [
-            "gree-versati-iii-8-split-monofase",
-            "gree-versati-iii-10-split-monofase",
-          ].includes(s.productId);
-          const modelUrl = versatiIII
-            ? "/models/gree/versati-iii-sp-08-10.glb"
-            : m
-              ? heatPumpModelUrl(m)
-              : null;
+          const modelUrl = m ? heatPumpModelUrl(m) : null;
           const cabinet = (
             <OutdoorCabinet
               widthM={w}
@@ -196,12 +188,16 @@ export function HydronicMeshes({
             <group key={s.id}>
               <group
                 name={`PompaDiCalore_${m?.model ? `${m.model.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}_` : ""}${systemIndex + 1}`}
-                userData={{ sketchupGroup: true }}
+                userData={{ sketchupGroup: true, sketchupId: u.id }}
                 position={[u.position.x, u.elevationM, u.position.y]}
                 rotation={[0, -u.rotation, 0]}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelect?.({ kind: "device", id: u.id });
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onSelect?.({ kind: "device", id: u.id }, true);
                 }}
               >
                 {u.mounting === "brackets" && (

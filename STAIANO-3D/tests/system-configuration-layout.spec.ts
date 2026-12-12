@@ -46,7 +46,7 @@ for (const viewport of [
         await plan.getByTestId("draft-terminal").click();
         await page.keyboard.press("Escape");
       }
-      await plan.getByTestId(`draft-${type}`).click();
+      await plan.getByTestId(`draft-${type}`).dblclick();
       const dialog = page.getByRole("dialog", {
         name:
           system === "Canalizzato"

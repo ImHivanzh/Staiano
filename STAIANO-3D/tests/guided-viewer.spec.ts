@@ -64,7 +64,7 @@ test("novice places a verified tubular radiator on the plan and saves a GPU JPG"
   meaningfulClicks++;
   await pickPlanPoint(plan, 2, 0.4);
   meaningfulClicks++;
-  await plan.getByTestId("draft-radiator").click();
+  await plan.getByTestId("draft-radiator").dblclick();
   meaningfulClicks++;
   const palette = page.getByRole("dialog", {
     name: "Configura apparecchio",
@@ -162,7 +162,7 @@ test("3D climatizzatori placement preserves the explicitly chosen real brand and
     name: "Configurazione grafica canalizzato",
   });
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-split").click();
+  await plan.getByTestId("draft-split").dblclick();
   const palette = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -272,7 +272,7 @@ test("two independently configured ducted zones keep each terminal assigned afte
     await plan.getByTestId("draft-machine").click();
     await plan.getByTestId("draft-terminal").click();
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-machine").click();
+    await plan.getByTestId("draft-machine").dblclick();
     const picker = page.getByRole("dialog", {
       name: "Scegli macchina canalizzata",
       exact: true,
@@ -290,7 +290,7 @@ test("two independently configured ducted zones keep each terminal assigned afte
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
       .click();
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     await configurePlanTerminal(page, "EDLS", [1000]);
     await addPlanTerminal(
       page,

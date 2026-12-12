@@ -365,7 +365,7 @@ export function DuctMeshes({
           <group
             key={duct.id}
             name={groupNames.get(`duct:${duct.id}`)}
-            userData={{ sketchupGroup: true }}
+            userData={{ sketchupGroup: true, sketchupId: duct.id }}
             onClick={(e) => {
               if (!editable) return;
               e.stopPropagation();

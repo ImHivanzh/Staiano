@@ -41,7 +41,7 @@ test("radiator worker restarts after termination and the current plan picker pre
   });
   await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-radiator").click();
+  await plan.getByTestId("draft-radiator").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

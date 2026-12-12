@@ -1,8 +1,12 @@
-"""Olimpia Splendid Bi2 Air (695 x 599 x 150 mm) e Bi2 Smart S1 (759 x 579 x 150 mm).
+"""Olimpia Splendid Bi2 Air e Bi2 Smart S1: un GLB per inviluppo di catalogo.
 
 Riferimento: disegni ufficiali del catalogo Bi2 (public/catalog-assets/fan-coils/olimpia-bi2-*.png).
 Bi2 Air: mobile a lastra con spigoli arrotondati, fronte liscio, griglia di mandata scura in alto.
 Bi2 Smart S1: corpo arrotondato "total flat" con feritoia di mandata e deflettore in basso.
+Le SLR hanno la stessa scocca frontale SL (pannello radiante interno, dietro il
+frontale: catalogo Olimpia Splendid IT_Bi2 pp. 150/158); per le taglie 1100/1400/
+1600 la profondita SLR e 200 mm invece di 179, quindi gli inviluppi D200 sono
+generati qui con gli stessi parametri Air e riusati dalla variante SLR.
 Ingombri dal catalogo; raccordi e dettagli minori indicativi.
 Asse x = larghezza, y = profondita (muro a +y, fronte a -y), z = altezza.
 Uso: blender -b --python-exit-code 1 --python scripts/blender/olimpia-bi2.py
@@ -39,22 +43,20 @@ def box(name, loc, dims, m, bevel=0, segments=4):
     return o
 
 
-def export(file, blend):
+def export(file):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(
         filepath=str(ROOT / 'public/models/hvac' / file),
         export_format='GLB', use_selection=True, use_active_scene=True)
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'assets/blender' / blend))
+    print(f'{file}: ok')
 
 
-def bi2_air():
+def bi2_air(w, d, h):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.name = 'Olimpia Bi2 Air'
     white = mat('Verniciato bianco', (.9, .9, .88), .05, .4)
     dark = mat('Griglia mandata', (.05, .055, .055), .1, .7)
     grey = mat('Fianchi tecnopolimero', (.78, .79, .78), 0, .55)
-    w, d, h = .695, .150, .599
     box('Mobile', (0, 0, 0), (w, d, h), white, .018, 5)
     # Testate laterali in tecnopolimero, poco rientrate
     for side in (-1, 1):
@@ -65,16 +67,15 @@ def bi2_air():
         box('Lama mandata', (0, -d / 2 - .0006, h / 2 - .03 - i * .0095), (w - .15, .0012, .0035), dark)
     # Ripresa: fessura lunga in basso sul fronte
     box('Ripresa aria', (0, -d / 2 - .0006, -h / 2 + .045), (w - .2, .0012, .02), dark)
-    export('olimpia-bi2-air-realistic.glb', 'olimpia-bi2-air-realistic.blend')
+    export(f'olimpia-bi2-air-realistic-{round(w * 1000)}-{round(h * 1000)}-{round(d * 1000)}.glb')
 
 
-def bi2_smart():
+def bi2_smart(w, d, h):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.name = 'Olimpia Bi2 Smart S1'
     white = mat('Verniciato bianco', (.93, .93, .91), .05, .38)
     dark = mat('Mandata aria', (.04, .045, .045), .1, .75)
     sheet = mat('Deflettore', (.82, .83, .82), .3, .35)
-    w, d, h = .759, .150, .579
     box('Mobile', (0, 0, 0), (w, d, h), white, .03, 6)
     # Fronte liscio "total flat": nessun pannello sovrapposto (le facce complanari al corpo renderizzano nere)
     # Mandata sul lato inferiore (come nel disegno): vano scuro, deflettore e lamelle orizzontali
@@ -84,8 +85,21 @@ def bi2_smart():
         box('Lama mandata', (0, -.075 + i * .028, -h / 2 + .0005), (w - .22, .004, .0012), dark)
     # Ripresa: feritoia sottile sul bordo superiore del fronte
     box('Ripresa aria', (0, -d / 2 - .0004, h / 2 - .035), (w - .2, .0012, .008), dark, .0003, 2)
-    export('olimpia-bi2-smart-realistic.glb', 'olimpia-bi2-smart-realistic.blend')
+    export(f'olimpia-bi2-smart-realistic-{round(w * 1000)}-{round(h * 1000)}-{round(d * 1000)}.glb')
 
 
-bi2_air()
-bi2_smart()
+# Inviluppi distinti (W x H x D mm) da catalog-data/generated/fan-coils.json:
+# Bi2 Air 200/400/600/800 a D150, 1100/1400/1600 a D179; gli stessi inviluppi
+# D150 valgono per Bi2 SLR Air, i D200 (1100/1400/1600 SLR) sono sotto.
+for w, h, d in [(695, 599, 150), (895, 599, 150), (1095, 599, 150), (1295, 599, 150),
+                (1345, 599, 179), (1415, 599, 179), (1345, 599, 200), (1415, 599, 200)]:
+    bi2_air(w / 1000, d / 1000, h / 1000)
+
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'assets/blender/olimpia-bi2-air-realistic.blend'))
+
+for w in (759, 959, 1159, 1359):
+    bi2_smart(w / 1000, .150, .579)
+
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'assets/blender/olimpia-bi2-smart-realistic.blend'))

@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/daikin-fba-realistic-700.glb",
+  "bytes": 136056,
+  "objects": 42,
+  "vertices": 2902,
+  "triangles": 2062,
+  "materials": 6,
+  "images": {
+    "Alette FBA 700": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    700.0,
+    245.0,
+    800.0
+  ],
+  "measuredMm": [
+    700.0,
+    245.5,
+    800.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.5,
+    0.0
+  ],
+  "withinTolerance": true
+}

@@ -15,7 +15,7 @@ export function PlanAnnotations3D({
   selectedId?: string;
   /** Con uno strumento di modellazione diverso da «Seleziona» i clic restano alla scena. */
   interactive: boolean;
-  onSelect: (target: Selection) => void;
+  onSelect: (target: Selection, activate?: boolean) => void;
 }) {
   return (
     <>
@@ -40,6 +40,15 @@ export function PlanAnnotations3D({
                 kind: item.kind === "wall" ? "wall" : "device",
                 id: item.id,
               })
+            }
+            onDoubleClick={() =>
+              onSelect(
+                {
+                  kind: item.kind === "wall" ? "wall" : "device",
+                  id: item.id,
+                },
+                true,
+              )
             }
           >
             {item.text}

@@ -23,6 +23,7 @@
   scrollbar-color: var(--bordo-forte) var(--carta-2);
 }
 .choice {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -44,6 +45,17 @@
   width: 100%;
   height: 86px;
   object-fit: contain;
+}
+/* Pallino azzurro: la famiglia ha un modello 3D originale (GLB) nel viewer. */
+.originalModelDot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 0 2px var(--carta);
 }
 .choice small {
   font-size: 12.5px;

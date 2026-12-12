@@ -210,11 +210,140 @@ test("operator downloads a native SKP with the imported plan, architecture and d
         (z: number) => Math.abs(z - project.rooms[0].ceilingHeightM!) < 1e-5,
       ),
   ).toBe(true);
+  // Tubi acqua idronici fuori dall'SKP (la fixture ha un circuito reale:
+  // senza esclusione ci sarebbero mesh Tubo_* con tag Idraulica).
+  expect(
+    project.hydronicSystems?.[0]?.fanCoilIds.length ?? 0,
+  ).toBeGreaterThan(0);
+  expect(
+    payload.meshes.filter((mesh: { name: string }) =>
+      mesh.name.startsWith("Tubo_"),
+    ),
+  ).toHaveLength(0);
+  expect(
+    payload.meshes.filter((mesh: { tag: string }) => mesh.tag === "Idraulica"),
+  ).toHaveLength(0);
+  // Il resto dell'idronico resta: pompa di calore esportata, senza i tubi.
+  expect(
+    payload.meshes.some((mesh: { name: string }) =>
+      mesh.name.startsWith("PompaDiCalore_"),
+    ),
+  ).toBe(true);
+  // Canali aria invariati.
+  expect(
+    payload.meshes.some(
+      (mesh: { name: string }) =>
+        mesh.name.startsWith("Canal_") || mesh.name.startsWith("Flessibile_"),
+    ),
+  ).toBe(true);
   expect(download.suggestedFilename()).toMatch(/\.skp$/);
   const bytes = await readFile((await download.path())!);
   expect(bytes.length).toBeGreaterThan(5000);
   await mkdir(".cache/report-fixes", { recursive: true });
   await download.saveAs(".cache/report-fixes/staiano-modello.skp");
+  await expect(page.locator("[data-staiano-skp-export]")).toHaveCount(0);
+  await expect(page.locator('.notifica-toast[data-tone="error"]')).toHaveCount(
+    0,
+  );
+});
+
+test("selected radiator exports alone as SKP from the 3D action bar", async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await page.goto("/");
+  const project = pdfQaFixture();
+  expect(project.radiators.length).toBeGreaterThan(0);
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 200;
+    canvas.height = 100;
+    const c = canvas.getContext("2d")!;
+    c.fillStyle = "white";
+    c.fillRect(0, 0, 200, 100);
+    return canvas.toDataURL("image/png");
+  });
+  project.floors[0].background = {
+    dataUrl,
+    widthPx: 200,
+    heightPx: 100,
+    metersPerPixel: 0.1,
+    origin: { x: 0, y: 0 },
+    opacity: 1,
+    filename: "planimetria-qa.png",
+  };
+  await page.getByTestId("project-file").setInputFiles({
+    name: "singolo-qa.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.locator(".nome-stanza")).toHaveCount(4);
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __skpPayload?: string;
+      fetch: typeof fetch;
+    };
+    const orig = w.fetch.bind(window);
+    w.fetch = async (...args: Parameters<typeof fetch>) => {
+      try {
+        const [u, init] = args;
+        const url =
+          typeof u === "string" ? u : u instanceof Request ? u.url : "";
+        if (
+          url.includes("/api/export/sketchup") &&
+          init?.method === "POST" &&
+          init.body instanceof Blob
+        )
+          w.__skpPayload = await init.body.text();
+      } catch {
+        /* il test fallirà sotto sull'asserzione payload */
+      }
+      return orig(...args);
+    };
+  });
+  // Il centro del radiatore 2D è coperto dal poligono stanza: dispatch diretto.
+  await page.getByTestId("radiator-2d").first().dispatchEvent("click");
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const canvas = page.getByTestId("viewer-3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-rendered", "true", {
+    timeout: 30000,
+  });
+  await expect(canvas).toHaveAttribute(
+    "data-selection",
+    project.radiators[0].id,
+  );
+  const downloaded = page.waitForEvent("download", { timeout: 120000 });
+  await page
+    .getByRole("button", { name: "Scarica SKP", exact: true })
+    .click();
+  await proceedPastExportChecks(page);
+  const download = await downloaded;
+  const payload = JSON.parse(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __skpPayload?: string }).__skpPayload ?? "{}",
+    ),
+  );
+  expect(payload.background).toBeNull();
+  expect(payload.meshes.length).toBeGreaterThan(0);
+  expect(
+    new Set(
+      payload.meshes.map((mesh: { groupId?: string }) => mesh.groupId),
+    ).size,
+  ).toBe(1);
+  expect(
+    payload.meshes.every((mesh: { name: string }) =>
+      mesh.name.startsWith("Radiatore_"),
+    ),
+  ).toBe(true);
+  expect(
+    payload.meshes.some((mesh: { name: string }) =>
+      mesh.name.startsWith("Muro_"),
+    ),
+  ).toBe(false);
+  expect(download.suggestedFilename()).toMatch(/\.skp$/);
+  const bytes = await readFile((await download.path())!);
+  expect(bytes.length).toBeGreaterThan(5000);
   await expect(page.locator("[data-staiano-skp-export]")).toHaveCount(0);
   await expect(page.locator('.notifica-toast[data-tone="error"]')).toHaveCount(
     0,

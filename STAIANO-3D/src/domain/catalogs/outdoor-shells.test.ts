@@ -5,19 +5,34 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import shells from "../../../public/models/outdoor/manifest.json";
 import { splitCatalog } from "./splits";
 import { vrvCatalog } from "./vrv";
-import { outdoorFanLayout, outdoorFanPlate, outdoorShellClass, outdoorShellUrl } from "./outdoor-shells";
+import { outdoorFanLayout, outdoorFanPlate, outdoorShellForDimensions } from "./outdoor-shells";
 
-it("assigns every split and VRV outdoor unit to an existing casing model", () => {
-  const seen = new Set<string>();
+it("resolves every catalogue outdoor unit to its exact-envelope casing, with no stretch over 15%", () => {
   for (const unit of [...splitCatalog.outdoorUnits, ...vrvCatalog.outdoorUnits]) {
-    const shell = outdoorShellClass(unit.widthMm / 1000, unit.heightMm / 1000);
-    seen.add(shell);
-    expect(existsSync(`public${outdoorShellUrl(shell)}`), unit.model).toBe(true);
+    const shell = outdoorShellForDimensions(unit.widthMm / 1000, unit.heightMm / 1000, unit.depthMm / 1000);
+    expect(shell, unit.model).not.toBeNull();
+    expect(existsSync(`public${shell!.url}`), unit.model).toBe(true);
+    // Anisotropy of the fit the viewer would apply: exact match means 1 on every axis.
+    const ratios = [unit.widthMm, unit.heightMm, unit.depthMm].map(
+      (value, index) => value / shell!.referenceMm[index],
+    );
+    expect(Math.max(...ratios) / Math.min(...ratios), unit.model).toBeLessThanOrEqual(1.15);
   }
-  // Le classi dipendono dalle misure corrette dei cataloghi: ogni unità deve
-  // avere un modello esistente. Le tre scatole (compatta/alta/larga) sono
-  // comunque caricate dal test successivo sul manifest.
-  expect(seen.size).toBeGreaterThan(0);
+});
+
+it("generates one casing per distinct catalogue envelope; off-by-1mm falls back to the sketch", () => {
+  const catalogueEnvelopes = new Set(
+    [...splitCatalog.outdoorUnits, ...vrvCatalog.outdoorUnits].map((unit) =>
+      [unit.widthMm, unit.heightMm, unit.depthMm].join("x"),
+    ),
+  );
+  expect(shells).toHaveLength(catalogueEnvelopes.size);
+  expect(new Set(shells.map((shell) => shell.referenceMm.join("x")))).toEqual(catalogueEnvelopes);
+  const [w, h, d] = shells[0].referenceMm;
+  expect(outdoorShellForDimensions(w / 1000, h / 1000, d / 1000)?.url).toBe(shells[0].url);
+  expect(outdoorShellForDimensions((w + 1) / 1000, h / 1000, d / 1000)).toBeNull();
+  expect(outdoorShellForDimensions(w / 1000, (h + 1) / 1000, d / 1000)).toBeNull();
+  expect(outdoorShellForDimensions(w / 1000, h / 1000, (d + 1) / 1000)).toBeNull();
 });
 
 it.each(shells)("loads the $shell casing with valves, coil guards and its reference envelope", async (shell) => {
@@ -27,6 +42,9 @@ it.each(shells)("loads the $shell casing with valves, coil guards and its refere
   gltf.scene.traverse((object) => { names.push(object.name); }); // boolean-cut parts export as named groups
   for (const part of ["Carcassa", "Valvola_rame", "Lamella_batteria", "Basamento_longherina", "Pannello_ventola"])
     expect(names.some((name) => name.startsWith(part)), part).toBe(true);
+  // Two-fan shells carry the real central groove across the fan plate.
+  if (shell.fanCount === 2)
+    expect(names.some((name) => name.startsWith("Giunto_ventole")), shell.shell).toBe(true);
   const size = new Box3().setFromObject(gltf.scene).getSize(new Vector3());
   // The viewer places the fans from outdoorFanPlate: it must match the plate drawn in the model.
   let plateObject: Object3D | undefined;

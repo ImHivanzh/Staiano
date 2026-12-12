@@ -45,7 +45,7 @@ for (const width of [1920, 1024]) {
     await plan.getByTestId("draft-terminal").click();
     await plan.getByRole("button", { name: /^Macchina UI/ }).click();
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     const popup = page.getByRole("dialog", {
       name: "Scegli bocchetta sul punto",
     });
@@ -123,7 +123,7 @@ test("EDLS defaults to white, drags without opening a popup and rotates", async 
   await plan.getByTestId("draft-terminal").click();
   await plan.getByRole("button", { name: /^Macchina UI/ }).click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-terminal").click();
+  await plan.getByTestId("draft-terminal").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Scegli bocchetta sul punto",
   });

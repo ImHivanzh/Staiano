@@ -81,7 +81,9 @@ test("La macchina si ruota anche dalla sua scheda, fuori dal plenum", async ({
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1600, height: 900 });
   const before = await importPlenumProject(page);
-  await page.getByTestId("split-2d").first().click();
+  // Centro coperto dal plenum in pianta: Invio attiva come il doppio clic.
+  await page.getByTestId("split-2d").first().focus();
+  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
     exact: true,

@@ -31,7 +31,7 @@ test("FCZ P e PO sono selezionabili con prestazioni e prevalenza distinte", asyn
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 3, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -104,7 +104,7 @@ test("MZU200 scelto sul FCZ P resta nel progetto e nella distinta", async ({
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 3, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -166,7 +166,7 @@ test("dopo Marca e Modello il sistema consiglia la taglia", async ({
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -220,7 +220,7 @@ test("AirLeaf shows the published maximum-speed pressure and its 2026 source", a
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

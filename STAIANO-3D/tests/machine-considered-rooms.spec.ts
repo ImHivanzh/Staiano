@@ -56,7 +56,7 @@ for (const width of [1920, 1366, 1024, 768, 390])
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-    await page.getByTestId("draft-machine").click();
+    await page.getByTestId("draft-machine").dblclick();
     const dialog = page.getByRole("dialog", {
       name: "Scegli macchina canalizzata",
       exact: true,

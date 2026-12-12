@@ -7,7 +7,7 @@ import { encodeJpeg, flipRows } from "./jpeg";
 import { withPathScene } from "./path-scene";
 import { createDenoiseQuad } from "./photo-denoise";
 import { renderGuides } from "./photo-guides";
-import { patchPathCompile } from "./path-compile";
+import { patchPathCompile, patchPathTracerShader } from "./path-compile";
 import {
   flipFloatRows,
   oidnAvailable,
@@ -246,6 +246,7 @@ export function PathCapture({
           if (completed.current || disposed.current) return;
           patchPathCompile(gl, camera);
           const instance = new WebGLPathTracer(gl) as unknown as Tracer;
+          patchPathTracerShader(instance);
           instance.renderDelay = 0;
           instance.fadeDuration = 0;
           instance.minSamples = 1;

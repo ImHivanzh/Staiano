@@ -50,7 +50,7 @@ async function openConnectedMachine(page: Page, plan: Locator) {
       : plan.getByTestId(/^terminal-(?:supply|return)$/).last()
   ).click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-machine").last().click();
+  await plan.getByTestId("draft-machine").last().dblclick();
 }
 
 test("manual kW become persisted W and reopen as kW", async ({ page }) => {
@@ -84,7 +84,7 @@ test("manual kW become persisted W and reopen as kW", async ({ page }) => {
     heatingCapacityW: 6400,
   });
   await page.reload();
-  await plan.getByRole("button", { name: /^Macchina UI/ }).click();
+  await plan.getByRole("button", { name: /^Macchina UI/ }).dblclick();
   await expect(picker.locator('input[name="cooling"]')).toHaveValue("5.2");
   await expect(picker.locator('input[name="heating"]')).toHaveValue("6.4");
 });
@@ -140,14 +140,14 @@ test("configured pump keeps configuration and data in one popup", async ({
   await plan.getByTestId("draft-heatPump").click();
   await plan.getByTestId("draft-fanCoil").click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-heatPump").click();
+  await plan.getByTestId("draft-heatPump").dblclick();
   const picker = page.getByRole("dialog", { name: "Scegli pompa di calore" });
   await picker
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true })
     .click();
   await expect(picker).toBeHidden();
-  await plan.getByTestId("heat-pump-2d").click();
+  await plan.getByTestId("heat-pump-2d").dblclick();
   await expect(
     picker.getByRole("button", { name: "Configurazione", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");

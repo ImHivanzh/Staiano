@@ -37,7 +37,7 @@ test("la FCZ collega una bocchetta non ancora configurata e mostra la portata", 
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 3, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const equipment = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -80,7 +80,7 @@ test("la FCZ collega una bocchetta non ancora configurata e mostra la portata", 
   await page.keyboard.press("Escape");
 
   // La distribuzione aeraulica esiste: portata visibile nella scheda dell'apparecchio.
-  await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
+  await plan.getByTestId("fan-coil-2d").locator("rect").first().dblclick();
   await expect(equipment).toBeVisible();
   await expect(equipment.getByText(/portata [\d.,]+ m³\/h/)).toBeVisible();
   await page.keyboard.press("Escape");

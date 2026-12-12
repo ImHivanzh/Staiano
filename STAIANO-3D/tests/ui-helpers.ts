@@ -128,7 +128,7 @@ export async function addPlanTerminal(
     .first()
     .click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-terminal").last().click();
+  await plan.getByTestId("draft-terminal").last().dblclick();
   await configurePlanTerminal(page, code, lengths);
   return plan;
 }

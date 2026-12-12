@@ -19,7 +19,7 @@ export function AirOutdoorMeshes({
   showPipes?: boolean;
   running?: boolean;
   selection?: Selection[];
-  onSelect?: (selection: Selection) => void;
+  onSelect?: (selection: Selection, activate?: boolean) => void;
 }) {
   return (
     <group>
@@ -39,12 +39,16 @@ export function AirOutdoorMeshes({
             <group key={system.id}>
               <group
                 name={`Unita_esterna_${system.productId.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}_${systemIndex + 1}`}
-                userData={{ sketchupGroup: true }}
+                userData={{ sketchupGroup: true, sketchupId: unit.id }}
                 position={[unit.position.x, unit.elevationM, unit.position.y]}
                 rotation={[0, -unit.rotation, 0]}
                 onClick={(event) => {
                   event.stopPropagation();
                   onSelect?.({ kind: "device", id: unit.id });
+                }}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  onSelect?.({ kind: "device", id: unit.id }, true);
                 }}
               >
                 {unit.mounting === "brackets" && (

@@ -359,7 +359,12 @@ export function Editor2D({
     onMoveDevice?: (id: string, point: Point) => void;
     deviceIds?: string[];
     onHover?: (point: Point | null) => void;
-    onPick: (point: Point, deviceId?: string, pointId?: string) => void;
+    onPick: (
+      point: Point,
+      deviceId?: string,
+      pointId?: string,
+      activate?: boolean,
+    ) => void;
   };
   placement?: {
     project: Project;
@@ -2102,7 +2107,7 @@ export function Editor2D({
         onKeyDown={(e) => {
           if (configuration && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
-            configuration.onPick(o.position, o.id);
+            configuration.onPick(o.position, o.id, undefined, true);
           }
         }}
         transform={`translate(${position.x} ${position.y}) rotate(${(rotation * 180) / Math.PI})`}
@@ -2254,7 +2259,12 @@ export function Editor2D({
                 }
                 if (!captures(event.target)) {
                   if (tool === "select")
-                    configuration.onPick(world(event.clientX, event.clientY));
+                    configuration.onPick(
+                      world(event.clientX, event.clientY),
+                      undefined,
+                      undefined,
+                      event.detail === 2,
+                    );
                   return;
                 }
                 event.stopPropagation();
@@ -2265,6 +2275,7 @@ export function Editor2D({
                   world(event.clientX, event.clientY),
                   hit?.getAttribute("data-device-id") ?? undefined,
                   hit?.getAttribute("data-point-id") ?? undefined,
+                  event.detail === 2,
                 );
               }
             : undefined
@@ -2856,7 +2867,7 @@ export function Editor2D({
                     (event.key === "Enter" || event.key === " ")
                   ) {
                     event.preventDefault();
-                    configuration.onPick(d.position, d.id);
+                    configuration.onPick(d.position, d.id, undefined, true);
                   }
                 }}
                 transform={`translate(${pos.x} ${pos.y}) rotate(${(d.rotation * 180) / Math.PI})`}
@@ -2937,7 +2948,7 @@ export function Editor2D({
                     (event.key === "Enter" || event.key === " ")
                   ) {
                     event.preventDefault();
-                    configuration.onPick(t.position, t.id);
+                    configuration.onPick(t.position, t.id, undefined, true);
                   }
                 }}
                 transform={`translate(${pos.x} ${pos.y}) rotate(${((runPose?.rotation ?? (drag.current?.deviceId === t.id && terminalPose ? terminalPose.rotation : t.rotation)) * 180) / Math.PI})`}
@@ -3035,7 +3046,7 @@ export function Editor2D({
                     (event.key === "Enter" || event.key === " ")
                   ) {
                     event.preventDefault();
-                    configuration.onPick(d.position, d.id);
+                    configuration.onPick(d.position, d.id, undefined, true);
                   }
                 }}
                 transform={`translate(${pos.x} ${pos.y}) rotate(${(d.rotation * 180) / Math.PI})`}
@@ -3151,7 +3162,7 @@ export function Editor2D({
                     (event.key === "Enter" || event.key === " ")
                   ) {
                     event.preventDefault();
-                    configuration.onPick(unit.position, unit.id);
+                    configuration.onPick(unit.position, unit.id, undefined, true);
                   }
                 }}
                 transform={`translate(${pos.x} ${pos.y}) rotate(${(unit.rotation * 180) / Math.PI})`}
@@ -3234,7 +3245,7 @@ export function Editor2D({
                       (event.key === "Enter" || event.key === " ")
                     ) {
                       event.preventDefault();
-                      configuration.onPick(unit.position, unit.id);
+                      configuration.onPick(unit.position, unit.id, undefined, true);
                     }
                   }}
                   transform={`translate(${pos.x} ${pos.y}) rotate(${(unit.rotation * 180) / Math.PI})`}
@@ -3325,7 +3336,7 @@ export function Editor2D({
                       (event.key === "Enter" || event.key === " ")
                     ) {
                       event.preventDefault();
-                      configuration.onPick(unit.position, unit.id);
+                      configuration.onPick(unit.position, unit.id, undefined, true);
                     }
                   }}
                   transform={`translate(${pos.x} ${pos.y}) rotate(${(unit.rotation * 180) / Math.PI})`}
@@ -3574,6 +3585,11 @@ export function Editor2D({
               onClick={
                 configuration
                   ? undefined
+                  : () => select({ kind: "device", id: item.id })
+              }
+              onDoubleClick={
+                configuration
+                  ? undefined
                   : () =>
                       item.installationId &&
                       useProjectStore
@@ -3584,7 +3600,7 @@ export function Editor2D({
                 if (event.key !== "Enter" && event.key !== " ") return;
                 event.preventDefault();
                 if (configuration)
-                  configuration.onPick(item.position, undefined, item.id);
+                  configuration.onPick(item.position, undefined, item.id, true);
                 else if (item.installationId)
                   useProjectStore
                     .getState()

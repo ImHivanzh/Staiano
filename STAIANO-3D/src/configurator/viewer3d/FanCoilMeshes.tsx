@@ -21,7 +21,10 @@ import {
   type FanCoilPlacement,
 } from "@/domain/fan-coils/placement";
 import { airMachineDimensions } from "@/domain/fan-coils/air";
-import { fanCoilModelUrl } from "@/domain/catalogs/fan-coil-models";
+import {
+  fanCoilModelUrl,
+  fanCoilSliModelUrls,
+} from "@/domain/catalogs/fan-coil-models";
 import { DuctedMachineBody } from "./DuctedMachineBody";
 import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import GreeDuctedBody from "./GreeDuctedBody";
@@ -356,10 +359,17 @@ function FanCoilBody({
     [bars],
   );
   // RSI e SLSI condividono cassaforma e pannello estetico della SLI (stesse quote di catalogo).
+  // Il gate è sulle quote effettivamente disegnate (unita posata): fuori dagli
+  // inviluppi esatti di catalogo niente GLB stirato, resta lo schizzo sotto.
   const sliLike = ["AirLeaf SLI", "AirLeaf RSI", "AirLeaf SLSI"].includes(
     product?.family ?? "",
   );
-  if (sliLike && panelShown) {
+  const renderProduct = product
+    ? { ...product, widthMm: unit.widthMm, heightMm: unit.heightMm, depthMm: unit.depthMm }
+    : null;
+  const sliModels =
+    innova && sliLike ? fanCoilSliModelUrls(renderProduct, panel) : null;
+  if (sliLike && panelShown && sliModels) {
     const fallback = cover && (
       <mesh geometry={cover} material={recessedPanel} />
     );
@@ -373,7 +383,7 @@ function FanCoilBody({
           >
             <Suspense fallback={<mesh geometry={body} material={shell} />}>
               <GreeDuctedBody
-                url="/models/hvac/innova-sli-core-realistic.glb"
+                url={sliModels.core}
                 width={w}
                 height={h}
                 depth={d}
@@ -383,17 +393,21 @@ function FanCoilBody({
           </ModelAssetBoundary>
         )}
         <group position={[0, 0, d / 2 - faceD / 2]}>
-          <ModelAssetBoundary fallback={fallback}>
-            <Suspense fallback={fallback}>
-              <GreeDuctedBody
-                url="/models/hvac/innova-sli-panel-realistic.glb"
-                width={faceW}
-                height={faceH}
-                depth={faceD}
-                selected={selected}
-              />
-            </Suspense>
-          </ModelAssetBoundary>
+          {sliModels.panel ? (
+            <ModelAssetBoundary fallback={fallback}>
+              <Suspense fallback={fallback}>
+                <GreeDuctedBody
+                  url={sliModels.panel}
+                  width={faceW}
+                  height={faceH}
+                  depth={faceD}
+                  selected={selected}
+                />
+              </Suspense>
+            </ModelAssetBoundary>
+          ) : (
+            fallback
+          )}
         </group>
         {selected && (
           <lineSegments geometry={edges} material={outline} renderOrder={3} />
@@ -401,58 +415,31 @@ function FanCoilBody({
       </>
     );
   }
-  if (product?.family.startsWith("Filomuro")) {
-    const fallback = <mesh geometry={body} material={shell} />;
-    return (
-      <ModelAssetBoundary fallback={fallback}>
-        <Suspense fallback={fallback}>
-          <GreeDuctedBody
-            url={
-              product.family === "Filomuro Incasso"
-                ? "/models/hvac/innova-filomuro-incasso-realistic.glb"
-                : "/models/hvac/innova-filomuro-realistic.glb"
-            }
-            width={w}
-            height={h}
-            depth={d}
-            selected={selected}
-          />
-        </Suspense>
-      </ModelAssetBoundary>
-    );
-  }
-  if (product?.family === "AirLeaf SL" || product?.family === "AirLeaf SLS") {
-    const fallback = <mesh geometry={body} material={shell} />;
-    const variant = product.family === "AirLeaf SL" ? "sl" : "sls";
-    return (
-      <ModelAssetBoundary fallback={fallback}>
-        <Suspense fallback={fallback}>
-          <GreeDuctedBody
-            url={`/models/hvac/innova-airleaf-${variant}-realistic.glb`}
-            width={w}
-            height={h}
-            depth={d}
-            selected={selected}
-          />
-        </Suspense>
-      </ModelAssetBoundary>
-    );
-  }
-  if (product?.family === "OSMO SL") {
-    const fallback = <mesh geometry={body} material={shell} />;
-    return (
-      <ModelAssetBoundary fallback={fallback}>
-        <Suspense fallback={fallback}>
-          <GreeDuctedBody
-            url="/models/hvac/innova-osmo-sl-realistic.glb"
-            width={w}
-            height={h}
-            depth={d}
-            selected={selected}
-          />
-        </Suspense>
-      </ModelAssetBoundary>
-    );
+  if (
+    innova &&
+    (product?.family.startsWith("Filomuro") ||
+      product?.family === "AirLeaf SL" ||
+      product?.family === "AirLeaf SLS" ||
+      product?.family === "OSMO SL")
+  ) {
+    const url = fanCoilModelUrl(renderProduct);
+    if (url) {
+      const fallback = <mesh geometry={body} material={shell} />;
+      return (
+        <ModelAssetBoundary fallback={fallback}>
+          <Suspense fallback={fallback}>
+            <GreeDuctedBody
+              url={url}
+              width={w}
+              height={h}
+              depth={d}
+              selected={selected}
+            />
+          </Suspense>
+        </ModelAssetBoundary>
+      );
+    }
+    // Fuori gate: nessun GLB stirato, prosegue verso lo schizzo procedurale.
   }
   if (sliLike && !panelShown && ceiling && product) {
     return (
@@ -465,35 +452,13 @@ function FanCoilBody({
       />
     );
   }
-  if (sliLike && !panelShown) {
+  if (sliLike && !panelShown && sliModels) {
     const fallback = <mesh geometry={body} material={shell} />;
     return (
       <ModelAssetBoundary fallback={fallback}>
         <Suspense fallback={fallback}>
           <GreeDuctedBody
-            url="/models/hvac/innova-sli-core-realistic.glb"
-            width={w}
-            height={h}
-            depth={d}
-            selected={selected}
-          />
-        </Suspense>
-      </ModelAssetBoundary>
-    );
-  }
-  const olimpiaModel =
-    !concealed && product?.manufacturer === "Olimpia Splendid"
-      ? { "Bi2 Air": "olimpia-bi2-air", "Bi2 Smart S1": "olimpia-bi2-smart" }[
-          product.family
-        ]
-      : undefined;
-  if (olimpiaModel) {
-    const fallback = <mesh geometry={body} material={shell} />;
-    return (
-      <ModelAssetBoundary fallback={fallback}>
-        <Suspense fallback={fallback}>
-          <GreeDuctedBody
-            url={`/models/hvac/${olimpiaModel}-realistic.glb`}
+            url={sliModels.core}
             width={w}
             height={h}
             depth={d}
@@ -504,7 +469,10 @@ function FanCoilBody({
     );
   }
   // FÄRNA e famiglia Ducto: GLB da scripts/blender/innova-farna.py e innova-ducto.py.
-  const dedicated = fanCoilModelUrl(product);
+  // Anche Olimpia (Bi2 Air/Smart/SLR/Naked) passa da qui: il resolver accetta solo
+  // inviluppi esatti di catalogo, fuori gate resta il corpo procedurale sotto.
+  // Per Innova il gate usa le quote disegnate dell'unita, come nei rami sopra.
+  const dedicated = innova ? fanCoilModelUrl(renderProduct) : fanCoilModelUrl(product);
   if (dedicated) {
     const fallback = <mesh geometry={body} material={shell} />;
     return (
@@ -618,14 +586,16 @@ export function FanCoilMeshes({
   project: Project;
   activeFloorId: string;
   selection: Selection[];
-  onSelect: (selection: Selection) => void;
+  onSelect: (selection: Selection, activate?: boolean) => void;
   isolatedRoomId?: string;
   hideDuctedMachines?: boolean;
 }) {
-  const choose = (id: string) => (event: ThreeEvent<MouseEvent>) => {
-    event.stopPropagation();
-    onSelect({ kind: "device", id });
-  };
+  const choose =
+    (id: string, activate = false) =>
+    (event: ThreeEvent<MouseEvent>) => {
+      event.stopPropagation();
+      onSelect({ kind: "device", id }, activate);
+    };
   return (
     <group dispose={null}>
       {(project.fanCoils ?? [])
@@ -650,7 +620,7 @@ export function FanCoilMeshes({
           <group
             key={unit.id}
             name={`Ventilconvettore_${unit.productId.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}${(() => { const room = project.rooms.find((r) => r.id === unit.roomId); return room ? `_${room.name.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}` : ""; })()}_${unitIndex + 1}`}
-            userData={{ sketchupGroup: true }}
+            userData={{ sketchupGroup: true, sketchupId: unit.id }}
             position={[
               unit.position.x,
               unit.elevationM +
@@ -665,6 +635,7 @@ export function FanCoilMeshes({
                 : [0, -unit.rotation, 0]
             }
             onClick={choose(unit.id)}
+            onDoubleClick={choose(unit.id, true)}
           >
             {["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"].includes(
               fanCoilProductAtVersion(unit.productId, unit.catalogVersion)

@@ -1,8 +1,8 @@
 {
   "total": 4095,
   "tiers": {
-    "glb": 2506,
-    "profilo": 1589,
+    "glb": 2526,
+    "profilo": 1569,
     "generico": 0
   },
   "families": [
@@ -778,8 +778,8 @@
       "manufacturer": "Zehnder",
       "family": "Metropolitan Bar orizzontale",
       "n": 14,
-      "glb": 0,
-      "profilo": 14,
+      "glb": 1,
+      "profilo": 13,
       "generico": 0
     },
     {
@@ -794,8 +794,8 @@
       "manufacturer": "Zehnder",
       "family": "Metropolitan Spa",
       "n": 13,
-      "glb": 0,
-      "profilo": 13,
+      "glb": 1,
+      "profilo": 12,
       "generico": 0
     },
     {
@@ -914,8 +914,8 @@
       "manufacturer": "Zehnder",
       "family": "Yucca Asym semplice",
       "n": 9,
-      "glb": 0,
-      "profilo": 9,
+      "glb": 1,
+      "profilo": 8,
       "generico": 0
     },
     {
@@ -962,8 +962,8 @@
       "manufacturer": "Zehnder",
       "family": "Nova Easy verticale ZNV",
       "n": 8,
-      "glb": 0,
-      "profilo": 8,
+      "glb": 8,
+      "profilo": 0,
       "generico": 0
     },
     {
@@ -978,8 +978,8 @@
       "manufacturer": "Zehnder",
       "family": "Nova Easy verticale ZNVV",
       "n": 8,
-      "glb": 0,
-      "profilo": 8,
+      "glb": 8,
+      "profilo": 0,
       "generico": 0
     },
     {
@@ -1082,8 +1082,8 @@
       "manufacturer": "Zehnder",
       "family": "Yucca semplice",
       "n": 7,
-      "glb": 0,
-      "profilo": 7,
+      "glb": 1,
+      "profilo": 6,
       "generico": 0
     },
     {

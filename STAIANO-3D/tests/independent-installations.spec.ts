@@ -46,7 +46,7 @@ async function addEquipment(
   await plan.getByRole("button", { name: label, exact: true }).click();
   await pickPlanPoint(plan, x, y);
 
-  await plan.getByTestId(`draft-${type}`).last().click();
+  await plan.getByTestId(`draft-${type}`).last().dblclick();
 
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
@@ -169,7 +169,7 @@ test("canalizzato and radiators stay independent in the same room and overview",
   await plan.getByTestId("draft-terminal").click();
   await page.keyboard.press("Escape");
 
-  await plan.getByTestId("draft-machine").click();
+  await plan.getByTestId("draft-machine").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
     exact: true,

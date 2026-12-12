@@ -1,26 +1,34 @@
-"""Residential split / VRV outdoor unit casings, three size classes.
+"""Residential split / VRV outdoor unit casings, one shell per catalogue envelope.
 
 Reconstructed from the manufacturer photos kept in assets/references (unit view with side panel removed)
 and from the Daikin / Mitsubishi / Gree / LG outdoor units in the catalogue: white sheet-steel casing with
 rounded corners, top cover, black base rails with handle cut-outs, coil guards on the side and the back,
 front panel with a service-cover seam, and a notch with the two copper service valves.
 The fan and its grille are drawn by the viewer (OutdoorFan) so that the rotor stays circular and can spin;
-each class therefore leaves a plain front plate where the fan sits. Saved unit dimensions are fitted by the viewer.
+each shell therefore leaves a plain front plate where the fan sits. One GLB per distinct catalogue
+envelope (widthMm x heightMm): the viewer resolves only exact matches and never stretches a casing
+onto another size. Two-fan shells (height over 1.3 m, stacked; width over 1.2 m side by side) get a
+real central groove across the fan plate. Set SKIP_RENDER=1 to skip the Cycles preview renders.
 Blender: X width, Y depth with the front at -Y, Z up.
 """
 import json
 import math
+import os
 from pathlib import Path
 import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/models/outdoor'; OUT.mkdir(parents=True, exist_ok=True)
 PREVIEW = ROOT / 'output/verifiche-realismo'; PREVIEW.mkdir(parents=True, exist_ok=True)
-CLASSES = {  # name: (width, height, depth) in metres, representative catalogue sizes
-    'compatta': (.83, .60, .33),
-    'alta': (.95, 1.05, .40),
-    'larga': (1.40, .94, .34),
-}
+
+
+def catalogue_envelopes():
+    dims = {}
+    for source in ('splits', 'vrv'):
+        catalogue = json.loads((ROOT / f'catalog-data/generated/{source}.json').read_text(encoding='utf-8'))
+        for unit in catalogue['outdoorUnits']:
+            dims.setdefault((unit['widthMm'], unit['heightMm'], unit['depthMm']), unit['model'])
+    return dims
 
 def material(name, color, rough=.4, metal=0):
     m = bpy.data.materials.new(name); m.diffuse_color = (*color, 1); m.use_nodes = True
@@ -56,7 +64,7 @@ def cut(scene, target, loc, dims):
     bpy.context.view_layer.objects.active = target; bpy.ops.object.modifier_apply(modifier=modifier.name)
     bpy.data.objects.remove(cutter, do_unlink=True)
 
-def build(scene, w, h, d):
+def build(scene, w, h, d, fan_count=1):
     foot = min(.03, h * .1); z0 = -h / 2
     # black base: two rails along the depth with handle cut-outs, and the base pan between them
     for sx in (-1, 1):
@@ -82,7 +90,11 @@ def build(scene, w, h, d):
         link(scene, bpy.context.object, copper).name = 'Dado_valvola'
     # front: plate where the fan sits, service cover seam, and a recessed carry handle on the right side
     plate_w = w * (.78 if w < 1.2 else .86)
-    box(scene, 'Pannello_ventola', (-w / 2 + plate_w / 2 + .012, -d / 2 - .0015, z0 + foot + .012 + body_h / 2 - .006), (plate_w, .004, body_h - .035), white, .001)
+    plate_x, plate_z = -w / 2 + plate_w / 2 + .012, z0 + foot + .012 + body_h / 2 - .006
+    box(scene, 'Pannello_ventola', (plate_x, -d / 2 - .0015, plate_z), (plate_w, .004, body_h - .035), white, .001)
+    if fan_count == 2:  # real central groove between the two viewer-drawn fans
+        groove = (plate_w - .01, .002, .005) if h > 1.3 else (.005, .002, body_h - .04)
+        box(scene, 'Giunto_ventole', (plate_x, -d / 2 - .0025, plate_z), groove, dark, 0)
     box(scene, 'Giunto_pannello', (-w / 2 + plate_w + .014, -d / 2 - .0012, z0 + foot + .012 + body_h / 2 - .006), (.003, .003, body_h - .02), dark, 0)
     cut(scene, casing, (w / 2 - .002, d * .08, h * .18), (.012, d * .30, h * .08))
     # coil guards on the left side and on the back: dark recess plus vertical white-steel slats
@@ -103,25 +115,29 @@ def build(scene, w, h, d):
             link(scene, bpy.context.object, graphite).name = 'Vite_coperchio'
 
 scenes = []; manifest = []
-for name, (w, h, d) in CLASSES.items():
+for (w_mm, h_mm, d_mm), model in catalogue_envelopes().items():
+    w, h, d = w_mm / 1000, h_mm / 1000, d_mm / 1000
+    fan_count = 2 if h > 1.3 or w > 1.2 else 1  # same topology heuristic as outdoorFanLayout in the viewer
+    name = f'{w_mm}x{h_mm}x{d_mm}'
     scene = bpy.data.scenes.new('Unita esterna ' + name); scenes.append(scene); bpy.context.window.scene = scene
-    build(scene, w, h, d)
+    build(scene, w, h, d, fan_count)
     bpy.ops.object.select_all(action='DESELECT')
     for o in scene.objects:
         if o.type == 'MESH': o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f'unita-esterna-{name}.glb'), export_format='GLB', use_selection=True, use_active_scene=True, export_apply=True)
-    manifest.append(dict(shell=name, url=f'/models/outdoor/unita-esterna-{name}.glb', referenceMm=[round(w * 1000), round(h * 1000), round(d * 1000)]))
-    mathutils = __import__('mathutils'); camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scene.collection.objects.link(camera)
-    target = mathutils.Vector((0, 0, 0)); camera.location = target + mathutils.Vector((-.8, -1.0, .45)).normalized() * max(w, h) * 2.4
-    camera.rotation_euler = (target - camera.location).to_track_quat('-Z', 'Y').to_euler(); camera.data.lens = 50; scene.camera = camera
-    for lname, loc, energy in [('Key', (-2, -2.5, 2.5), 320), ('Fill', (2.5, -1, 1), 140)]:
-        data = bpy.data.lights.new(lname, 'AREA'); data.energy = energy; data.size = 2
-        o = bpy.data.objects.new(lname, data); scene.collection.objects.link(o); o.location = loc
-        o.rotation_euler = (-o.location).to_track_quat('-Z', 'Y').to_euler()
-    scene.world = bpy.data.worlds.new('Studio'); scene.world.color = (.35, .35, .35)
-    scene.render.engine = 'CYCLES'; scene.cycles.samples = 20; scene.view_settings.view_transform = 'AgX'
-    scene.render.resolution_x = 900; scene.render.resolution_y = 700
-    scene.render.filepath = str(PREVIEW / f'unita-esterna-{name}.png'); bpy.ops.render.render(write_still=True)
+    manifest.append(dict(shell=name, url=f'/models/outdoor/unita-esterna-{name}.glb', referenceMm=[w_mm, h_mm, d_mm], fanCount=fan_count))
+    if not os.environ.get('SKIP_RENDER'):
+        mathutils = __import__('mathutils'); camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); scene.collection.objects.link(camera)
+        target = mathutils.Vector((0, 0, 0)); camera.location = target + mathutils.Vector((-.8, -1.0, .45)).normalized() * max(w, h) * 2.4
+        camera.rotation_euler = (target - camera.location).to_track_quat('-Z', 'Y').to_euler(); camera.data.lens = 50; scene.camera = camera
+        for lname, loc, energy in [('Key', (-2, -2.5, 2.5), 320), ('Fill', (2.5, -1, 1), 140)]:
+            data = bpy.data.lights.new(lname, 'AREA'); data.energy = energy; data.size = 2
+            o = bpy.data.objects.new(lname, data); scene.collection.objects.link(o); o.location = loc
+            o.rotation_euler = (-o.location).to_track_quat('-Z', 'Y').to_euler()
+        scene.world = bpy.data.worlds.new('Studio'); scene.world.color = (.35, .35, .35)
+        scene.render.engine = 'CYCLES'; scene.cycles.samples = 20; scene.view_settings.view_transform = 'AgX'
+        scene.render.resolution_x = 900; scene.render.resolution_y = 700
+        scene.render.filepath = str(PREVIEW / f'unita-esterna-{name}.png'); bpy.ops.render.render(write_still=True)
 (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 bpy.data.libraries.write(str(ROOT / 'assets/blender/unita-esterne-split-vrv.blend'), set(scenes), fake_user=True)
 print(f'Saved {len(manifest)} outdoor unit shells')

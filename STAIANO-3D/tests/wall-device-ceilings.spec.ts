@@ -168,7 +168,7 @@ test("la selezione accetta un radiatore alto sotto il colmo sopra la quota di gr
   });
   await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
   await pickPlanPoint(plan, 7.8, 3);
-  await plan.getByTestId("draft-radiator").click();
+  await plan.getByTestId("draft-radiator").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

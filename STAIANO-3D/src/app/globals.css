@@ -305,7 +305,8 @@
   align-items: center;
   gap: 8px;
 }
-.scenario-testata select {
+.scenario-testata select,
+.scenario-testata input {
   height: 32px;
   max-width: 160px;
   min-width: 0;
@@ -318,8 +319,14 @@
   font-size: 12.5px;
   border-radius: var(--r-p);
 }
+.rename-scenario-errore {
+  color: var(--rosso);
+  font-size: 12px;
+  max-width: 180px;
+}
 @media (max-width: 640px) {
-  .scenario-testata select {
+  .scenario-testata select,
+  .scenario-testata input {
     max-width: 110px;
   }
 }
@@ -3413,7 +3420,6 @@ input[type="checkbox"] {
     font-size: 15px;
   }
   .testata-hvac .sottotitolo-progetto,
-  .testata-hvac .aggiornamento-versione small,
   .testata-hvac .stato-salvataggio > span + span {
     display: none;
   }

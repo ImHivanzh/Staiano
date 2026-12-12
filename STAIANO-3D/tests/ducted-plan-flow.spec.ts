@@ -72,7 +72,7 @@ test("previous project exposes the ducted tools on the main plan", async ({
   await plan.getByTestId("draft-terminal").click();
   await plan.getByRole("button", { name: /^Macchina UI/ }).click();
   await page.keyboard.press("Escape");
-  await plan.getByRole("button", { name: /^Macchina UI/ }).click();
+  await plan.getByRole("button", { name: /^Macchina UI/ }).dblclick();
   await expect(page.getByLabel("Portata massima macchina manuale")).toHaveValue(
     String(guidedLegacy().hvacSystems[0].genericMachine.maxAirflowM3h),
   );
@@ -174,6 +174,8 @@ for (const width of [1920, 1024]) {
     await point(plan, 2, 0.4);
     await expect(page.locator("dialog[open]")).toHaveCount(0);
     await plan.getByTestId("draft-fanCoil").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await plan.getByTestId("draft-fanCoil").dblclick();
     const equipment = page.getByRole("dialog", {
       name: "Configura apparecchio",
       exact: true,
@@ -208,7 +210,7 @@ for (const width of [1920, 1024]) {
     await plan.getByTestId("draft-heatPump").click();
     await plan.getByTestId("fan-coil-2d").click();
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-heatPump").click();
+    await plan.getByTestId("draft-heatPump").dblclick();
     const pumpDialog = page.getByRole("dialog", {
       name: "Scegli pompa di calore",
       exact: true,
@@ -243,7 +245,7 @@ for (const width of [1920, 1024]) {
     await dragPlanDevice(page, plan, plan.getByTestId("heat-pump-2d"), 5, -0.6);
     await expect(move).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
-    await plan.getByTestId("heat-pump-2d").locator("rect").click();
+    await plan.getByTestId("heat-pump-2d").locator("rect").dblclick();
     await expect(pumpDialog).toBeVisible();
     await expect(pumpDialog.getByLabel("Nome pompa di calore")).toHaveValue(
       "Pompa esterna",
@@ -266,7 +268,7 @@ for (const width of [1920, 1024]) {
     const fanCoilId = await plan
       .getByTestId("fan-coil-2d")
       .getAttribute("data-device-id");
-    await plan.getByTestId("fan-coil-2d").locator("rect").click();
+    await plan.getByTestId("fan-coil-2d").locator("rect").dblclick();
     await equipment
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
@@ -291,7 +293,7 @@ for (const width of [1920, 1024]) {
     await page.reload();
     await expect(plan.getByTestId("fan-coil-2d")).toHaveCount(1);
     await expect(plan.getByTestId("heat-pump-2d")).toHaveCount(1);
-    await plan.getByTestId("heat-pump-2d").locator("rect").click();
+    await plan.getByTestId("heat-pump-2d").locator("rect").dblclick();
     await pumpDialog
       .locator("footer")
       .getByRole("button", { name: "Annulla", exact: true })
@@ -417,7 +419,7 @@ test("all equipment uses one plan and cancelling creates no empty installation",
     await plan.getByRole("button", { name: label, exact: true }).click();
     await point(plan, 3 + index, 2);
     await expect(page.locator("dialog[open]")).toHaveCount(0);
-    await plan.getByTestId(`draft-${type}`).click();
+    await plan.getByTestId(`draft-${type}`).dblclick();
     const popup = page.getByRole("dialog", {
       name: "Configura apparecchio",
       exact: true,
@@ -457,7 +459,7 @@ test("new fan coils each create an independent installation on the same plan", a
       .getByRole("button", { name: "Ventilconvettore", exact: true })
       .click();
     await point(plan, x, 0.4);
-    await plan.getByTestId("draft-fanCoil").click();
+    await plan.getByTestId("draft-fanCoil").dblclick();
     const popup = page.getByRole("dialog", {
       name: "Configura apparecchio",
       exact: true,

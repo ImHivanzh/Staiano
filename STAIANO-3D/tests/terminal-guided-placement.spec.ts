@@ -46,7 +46,7 @@ for (const width of [1920, 1024])
     await plan.getByTestId("draft-terminal").click();
     await plan.getByRole("button", { name: /^Macchina UI/ }).click();
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     const popup = page.getByRole("dialog", {
       name: "Scegli bocchetta sul punto",
     });
@@ -101,7 +101,7 @@ for (const width of [1920, 1024])
       .click();
     await expect(plan.getByTestId("draft-terminal")).toHaveCount(1);
     await expect(plan.getByTestId("terminal-supply")).toHaveCount(0);
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     await popup
       .getByRole("button", { name: "Scegli EDLS", exact: true })
       .click();
@@ -176,7 +176,7 @@ for (const width of [1920, 1024])
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
       .click();
-    await plan.getByTestId("terminal-supply").click();
+    await plan.getByTestId("terminal-supply").dblclick();
     const edit = page.getByRole("dialog", {
       name: "Configura bocchetta",
       exact: true,
@@ -227,7 +227,7 @@ for (const width of [1920, 1024])
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
       .click();
-    await plan.getByTestId("terminal-supply").click();
+    await plan.getByTestId("terminal-supply").dblclick();
     await expect(
       edit.getByRole("button", {
         name: "SU MISURA · quotazione Ecoclima",
@@ -245,7 +245,7 @@ for (const width of [1920, 1024])
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
       .click();
-    await plan.getByTestId("terminal-supply").click();
+    await plan.getByTestId("terminal-supply").dblclick();
     const editMounting = edit.getByRole("group", {
       name: "Montaggio terminale",
     });
@@ -277,7 +277,7 @@ for (const width of [1920, 1024])
     await expect(plan.getByTestId("terminal-supply")).toHaveCount(0);
     await page.getByRole("button", { name: "Annulla", exact: true }).click();
     await expect(plan.getByTestId("terminal-supply")).toHaveCount(1);
-    await plan.getByTestId("terminal-supply").click();
+    await plan.getByTestId("terminal-supply").dblclick();
     await expect(edit.getByLabel("Descrizione stacco")).toHaveCount(0);
     await edit
       .locator("footer")
@@ -289,7 +289,7 @@ for (const width of [1920, 1024])
     await plan.getByTestId("draft-terminal").click();
     await plan.getByRole("button", { name: /^Macchina UI/ }).click();
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     page.once("dialog", (dialog) => dialog.accept());
     await popup
       .getByRole("button", { name: "Elimina bocchetta", exact: true })

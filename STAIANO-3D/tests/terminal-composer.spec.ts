@@ -44,7 +44,8 @@ for (const width of [1920, 1024]) {
       const plan = page.getByRole("region", {
         name: "Configurazione grafica canalizzato",
       });
-      await plan.getByTestId("terminal-supply").first().click();
+      await plan.getByTestId("terminal-supply").first().focus();
+      await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", {
         name: "Configura bocchetta",
         exact: true,
@@ -153,7 +154,8 @@ for (const width of [1920, 1024]) {
       await expect(plan.getByTestId("plenum-2d")).toHaveCount(0);
       await expect(page.getByTestId("save-status")).toHaveText("Salvato");
       await page.reload();
-      await plan.getByTestId("terminal-supply").first().click();
+      await plan.getByTestId("terminal-supply").first().focus();
+      await page.keyboard.press("Enter");
       await expect(
         composition.locator('svg[data-finish="RAL9005"]'),
       ).toHaveCount(2);

@@ -55,7 +55,7 @@ test("manual machine uses the declared maximum, selectable return and original p
   await plan.getByTestId("draft-machine").click();
   await plan.getByTestId("draft-terminal").click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-machine").click();
+  await plan.getByTestId("draft-machine").dblclick();
   const picker = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
   });
@@ -77,7 +77,7 @@ test("manual machine uses the declared maximum, selectable return and original p
     .locator("footer")
     .getByRole("button", { name: "Salva", exact: true })
     .click();
-  await plan.getByTestId("draft-terminal").click();
+  await plan.getByTestId("draft-terminal").dblclick();
   await configurePlanTerminal(page, "EDLS", [1000]);
   await addPlanTerminal(page, 3, 1, "EGQ", [], "return");
 
@@ -104,7 +104,7 @@ test("manual machine uses the declared maximum, selectable return and original p
   await expect(plan.getByTestId("plenum-2d")).toHaveCount(1);
   expect((await snapshot(page)).plenums[0].widthMm).toBe(800);
   await plan.getByRole("button", { name: "Seleziona", exact: true }).click();
-  await plan.getByRole("button", { name: /^Macchina UI/ }).click();
+  await plan.getByRole("button", { name: /^Macchina UI/ }).dblclick();
   const details = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
     exact: true,
@@ -218,7 +218,7 @@ test("official radiator photos and four independent finish choices persist witho
   for (const x of [1.2, 3]) {
     await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
     await pickPlanPoint(plan, x, 0.4);
-    await plan.getByTestId("draft-radiator").click();
+    await plan.getByTestId("draft-radiator").dblclick();
     const palette = page.getByRole("dialog", {
       name: "Configura apparecchio",
       exact: true,

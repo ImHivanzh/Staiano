@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/daikin-fba-realistic-1000.glb",
+  "bytes": 148912,
+  "objects": 46,
+  "vertices": 3198,
+  "triangles": 2238,
+  "materials": 6,
+  "images": {
+    "Alette FBA 1000": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    1000.0,
+    245.0,
+    800.0
+  ],
+  "measuredMm": [
+    1000.0,
+    245.5,
+    800.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.5,
+    0.0
+  ],
+  "withinTolerance": true
+}

@@ -30,7 +30,7 @@ test("a parete, un modello ad incasso spiega lo spessore che manca", async ({
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

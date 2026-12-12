@@ -23,12 +23,21 @@ import { RenderBoundary } from "./export";
 import { downloadFile } from "@/services/project/format";
 
 const noSelection = () => {};
+export type SketchupDownloadOpts = {
+  onlySketchupId?: string;
+  fileBase?: string;
+};
+type SketchupKeep = (
+  mesh: THREE.Mesh,
+  groupUserData: Record<string, unknown>,
+) => boolean;
 function Capture({
   group,
   ready,
   tracker,
   resolve,
   reject,
+  keep,
 }: {
   group: React.RefObject<THREE.Group | null>;
   ready: boolean;
@@ -36,6 +45,7 @@ function Capture({
   tracker: SketchupLoadTracker;
   resolve: (meshes: SketchupModel["meshes"]) => void;
   reject: (error: Error) => void;
+  keep?: SketchupKeep;
 }) {
   const finished = useRef(false);
   useFrame(() => {
@@ -44,7 +54,7 @@ function Capture({
     if (!sketchupCaptureReady(tracker.snapshot(Date.now()))) return;
     finished.current = true;
     try {
-      resolve(sketchupMeshes(group.current));
+      resolve(sketchupMeshes(group.current, undefined, keep));
     } catch (error) {
       reject(
         error instanceof Error
@@ -61,12 +71,14 @@ function ModelScene({
   tracker,
   resolve,
   reject,
+  keep,
 }: {
   project: Project;
   floorId: string;
   tracker: SketchupLoadTracker;
   resolve: (meshes: SketchupModel["meshes"]) => void;
   reject: (error: Error) => void;
+  keep?: SketchupKeep;
 }) {
   const group = useRef<THREE.Group>(null);
   const [ready, setReady] = useState(false);
@@ -105,13 +117,15 @@ function ModelScene({
               ))}
           </group>
           <group name="Apparecchi">
+            {/* Niente showHydronicPipes: i tubi acqua (mandata rossa/ritorno
+                blu) non viaggiano in SKP; pompa di calore, radiatori,
+                canali aria e unità split restano. */}
             <DeviceMeshes
               project={project}
               activeFloorId={floorId}
               realistic
               selection={[]}
               onSelect={noSelection}
-              showHydronicPipes
             />
           </group>
           <group name="Canalizzazioni">
@@ -130,13 +144,18 @@ function ModelScene({
           tracker={tracker}
           resolve={resolve}
           reject={reject}
+          keep={keep}
         />
       </Suspense>
     </Canvas>
   );
 }
 
-async function modelGeometry(project: Project, floorId: string) {
+async function modelGeometry(
+  project: Project,
+  floorId: string,
+  keep?: SketchupKeep,
+) {
   const container = document.createElement("div");
   Object.assign(container.style, {
     position: "fixed",
@@ -174,6 +193,7 @@ async function modelGeometry(project: Project, floorId: string) {
             tracker={tracker}
             resolve={resolve}
             reject={reject}
+            keep={keep}
           />
         </RenderBoundary>,
       );
@@ -222,7 +242,11 @@ async function pngBackground(
   };
 }
 
-async function downloadSketchupNow(project: Project, floorId: string) {
+async function downloadSketchupNow(
+  project: Project,
+  floorId: string,
+  opts?: SketchupDownloadOpts,
+) {
   const snapshot = structuredClone(project),
     floor = snapshot.floors.find((f) => f.id === floorId);
   if (!floor) throw Error("Piano non disponibile.");
@@ -231,10 +255,19 @@ async function downloadSketchupNow(project: Project, floorId: string) {
     throw Error(
       "Esportazione SKP richiede SketchUp installato sul PC del server.",
     );
-  const meshes = await modelGeometry(snapshot, floorId);
-  const background = floor.background
-    ? await pngBackground(floor.background)
-    : null;
+  const only = opts?.onlySketchupId;
+  const meshes = await modelGeometry(
+    snapshot,
+    floorId,
+    only ? (_mesh, ud) => ud.sketchupId === only : undefined,
+  );
+  if (only && !meshes.length)
+    throw Error("Nessun modello esportabile per la selezione.");
+  const background = only
+    ? null
+    : floor.background
+      ? await pngBackground(floor.background)
+      : null;
   const controller = new AbortController(),
     timeout = setTimeout(() => controller.abort(), 150000);
   try {
@@ -243,7 +276,9 @@ async function downloadSketchupNow(project: Project, floorId: string) {
     const body = new Blob(
       [
         JSON.stringify({
-          name: `${snapshot.name} - ${floor.name}`,
+          name: only
+            ? (opts?.fileBase ?? meshes[0].name)
+            : `${snapshot.name} - ${floor.name}`,
           meshes,
           background,
         }),
@@ -266,7 +301,10 @@ async function downloadSketchupNow(project: Project, floorId: string) {
       const error = await response.json();
       throw Error(error.message || "Esportazione SKP non riuscita.");
     }
-    const name = `${snapshot.name}-${floor.name}`
+    const name = (only
+      ? (opts?.fileBase ?? meshes[0].name)
+      : `${snapshot.name}-${floor.name}`
+    )
       .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
       .slice(0, 130);
     downloadFile(`${name || "Auris"}.skp`, await response.blob());
@@ -281,10 +319,14 @@ async function downloadSketchupNow(project: Project, floorId: string) {
  * la fine del precedente prima di agganciare callback e scena.
  */
 let exportQueue: Promise<unknown> = Promise.resolve();
-export function downloadSketchup(project: Project, floorId: string) {
+export function downloadSketchup(
+  project: Project,
+  floorId: string,
+  opts?: SketchupDownloadOpts,
+) {
   const run = exportQueue.then(
-    () => downloadSketchupNow(project, floorId),
-    () => downloadSketchupNow(project, floorId),
+    () => downloadSketchupNow(project, floorId, opts),
+    () => downloadSketchupNow(project, floorId, opts),
   );
   exportQueue = run.then(
     () => {},

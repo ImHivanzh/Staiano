@@ -42,6 +42,7 @@ import {
   Stack,
 } from "@phosphor-icons/react";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
+import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { SketchScene } from "../sketch/SketchScene";
 import { SketchToolbar } from "../sketch/SketchToolbar";
 import { useSketchStore } from "@/stores/sketch-store";
@@ -283,12 +284,17 @@ export default function Viewer3D({
   editFlexible = false,
   onCloseFlexible,
   hybrid = false,
+  onDownloadObjectSkp,
+  skpBusy = false,
 }: {
   readOnly?: boolean;
   editFlexible?: boolean;
   onCloseFlexible?: () => void;
   /** Vista ibrida: modellazione libera tipo SketchUp, assente nel 3D semplice. */
   hybrid?: boolean;
+  /** Export SKP del solo oggetto selezionato; assente = nessun pulsante. */
+  onDownloadObjectSkp?: (sketchupId: string, fileBase: string) => void;
+  skpBusy?: boolean;
 }) {
   const {
     project: p,
@@ -465,6 +471,21 @@ export default function Viewer3D({
   const [loadMap, setLoadMap] = useState(false);
   // Livello "Porte": spento resta il vano vuoto con il solo telaio.
   const [doorsVisible, setDoorsVisible] = useState(true);
+  // Ante chiuse a click in F4: stato effimero del viewer (come le griglie), mai nel progetto.
+  // All'ingresso in F4 partono tutte chiuse (advancePhoto); click sulla singola
+  // anta la riapre. Resettato all'uscita, conservato tra anteprima e render.
+  const [closedDoorIds, setClosedDoorIds] = useState<Set<string>>(new Set());
+  const doorPressRef = useRef<{ id: string; at: number } | null>(null);
+  const toggleDoor = useCallback(
+    (id: string) =>
+      setClosedDoorIds((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
   // Gli altri piani si vedono sopra/sotto quello attivo e si possono nascondere.
   const [hiddenFloorIds, setHiddenFloorIds] = useState<ReadonlySet<string>>(
     new Set(),
@@ -551,7 +572,11 @@ export default function Viewer3D({
   const configurationRoom = p?.rooms.find(
     (room) => room.floorId === activeFloorId,
   );
-  const pickDevice = (target: Selection, configure = false) => {
+  const pickDevice = (
+    target: Selection,
+    configure = false,
+    activate = false,
+  ) => {
     if (!p) return;
     if (transforming.current) return;
     if (editFlexible) {
@@ -650,6 +675,14 @@ export default function Viewer3D({
     }
     select(target);
     if (readOnly || presentation) return;
+    // Un clic seleziona soltanto; la configurazione si apre col doppio clic
+    // (o col pulsante «Configura bocchetta»). Con uno strumento sketch diverso
+    // da «Seleziona» il doppio clic resta allo sketch (chiudi linea/push-pull).
+    const sketch = useSketchStore.getState();
+    const open =
+      (activate || configure) &&
+      !(sketch.active && sketch.session.tool !== "select");
+    if (!open) return;
     const blocked = configurationBlock(p, target.id);
     if (blocked) {
       setConfigurationTarget(null);
@@ -657,14 +690,6 @@ export default function Viewer3D({
       return;
     }
     useProjectStore.setState({ planPlacementTool: "select" });
-    const grille = p.airTerminals.find((item) => item.id === target.id);
-    // La griglia PUSH si apre col clic: la configurazione a tutto schermo
-    // coprirebbe l'anta e impedirebbe il secondo clic per richiuderla.
-    // Resta raggiungibile dal pulsante «Configura bocchetta».
-    if (!configure && grille && grilleOpens(grille)) {
-      setConfigurationTarget(null);
-      return;
-    }
     if (
       p.plenums.some((item) => item.id === target.id) ||
       p.pillars?.some((item) => item.id === target.id)
@@ -720,6 +745,12 @@ export default function Viewer3D({
   const chosenTerminal = p?.airTerminals.find(
     (terminal) => terminal.id === chosenDevice?.id,
   );
+  // Terminale legacy da riconfigurare: escluso dai gruppi export in
+  // DeviceMeshes, quindi niente pulsante SKP. I draft "da configurare" non
+  // entrano in chosenDevice: il pulsante è assente per costruzione.
+  const skpBlocked = chosenTerminal
+    ? needsTerminalReconfiguration(chosenTerminal)
+    : false;
   const outdoorEditable = !!selectedOutdoor && !selectedOutdoor.locked;
   const transformMode =
     transformChoice && transformChoice.id === selectedId
@@ -1361,6 +1392,8 @@ export default function Viewer3D({
   }, []);
   const exitPhoto = useCallback(() => {
     resetPhotoProgress();
+    setClosedDoorIds(new Set());
+    doorPressRef.current = null;
     photoStageRef.current = "preview";
     setPhotoStage("preview");
     setCameraInWall(false);
@@ -1388,6 +1421,15 @@ export default function Viewer3D({
     const state = useCustomerView.getState();
     if (!state.photo) {
       resetPhotoProgress();
+      // Porte chiuse di default in F4: si riaprono col click sulla singola anta.
+      setClosedDoorIds(
+        new Set(
+          (useProjectStore.getState().project?.openings ?? [])
+            .filter((opening) => opening.type === "door")
+            .map((opening) => opening.id),
+        ),
+      );
+      doorPressRef.current = null;
       photoStageRef.current = "preview";
       setPhotoStage("preview");
       setCameraInWall(false);
@@ -1577,6 +1619,13 @@ export default function Viewer3D({
         event.target.closest('[data-photo="on"]')
       )
         return;
+      // Press iniziato su un'anta (R3F sul canvas la vede prima del bubble
+      // su window): il click la chiude/riapre, non è un gesto di uscita.
+      const doorPress = doorPressRef.current;
+      if (doorPress && Date.now() - doorPress.at < 1000) {
+        doorPressRef.current = null;
+        return;
+      }
       exitPhoto();
     };
     const options = { passive: true } as const;
@@ -2320,6 +2369,22 @@ export default function Viewer3D({
               >
                 <ArrowClockwise size={18} aria-hidden="true" /> Ruota 90°
               </button>
+              {onDownloadObjectSkp && !skpBlocked && (
+                <button
+                  type="button"
+                  disabled={skpBusy}
+                  aria-busy={skpBusy}
+                  onClick={() =>
+                    onDownloadObjectSkp(
+                      chosenDevice.id,
+                      codes.get(chosenDevice.id) ?? chosenDevice.id,
+                    )
+                  }
+                >
+                  <Cube size={18} aria-hidden="true" />{" "}
+                  {skpBusy ? "Preparazione SKP…" : "Scarica SKP"}
+                </button>
+              )}
               {selectedOutdoor && (
                 <button
                   onClick={() => {
@@ -2398,6 +2463,22 @@ export default function Viewer3D({
                   {selectedDuct.kind === "flexible"
                     ? "Rendi rigido"
                     : "Rendi flessibile"}
+                </button>
+              )}
+              {onDownloadObjectSkp && (
+                <button
+                  type="button"
+                  disabled={skpBusy}
+                  aria-busy={skpBusy}
+                  onClick={() =>
+                    onDownloadObjectSkp(
+                      selectedDuct.id,
+                      codes.get(selectedDuct.id) ?? "Canale",
+                    )
+                  }
+                >
+                  <Cube size={18} aria-hidden="true" />{" "}
+                  {skpBusy ? "Preparazione SKP…" : "Scarica SKP"}
                 </button>
               )}
               <label>
@@ -2523,7 +2604,7 @@ export default function Viewer3D({
           <div className={styles.scene}>
             <WebGLError>
               <Canvas
-                shadows={{ type: THREE.PCFSoftShadowMap }}
+                shadows={{ type: THREE.PCFShadowMap }}
                 dpr={[1, 1.75]}
                 gl={{
                   antialias: true,
@@ -2588,6 +2669,11 @@ export default function Viewer3D({
                       : undefined
                   }
                   doors={doorsVisible}
+                  // Click sull'anta solo in F4 (anteprima o render), mai in
+                  // edit (lì il click seleziona il muro) né in Vista Cliente.
+                  closedDoorIds={photoMode && !readOnly ? closedDoorIds : undefined}
+                  onDoorToggle={photoMode && !readOnly ? toggleDoor : undefined}
+                  doorPressRef={photoMode && !readOnly ? doorPressRef : undefined}
                   defaultHeightM={p?.projectSettings.defaultHeightM ?? 2.7}
                   selection={selection}
                   onSelect={(target) => {
@@ -2629,7 +2715,9 @@ export default function Viewer3D({
                     activeFloorId={activeFloorId}
                     selection={selection}
                     isolatedRoomId={isolatedRoomId}
-                    onSelect={pickDevice}
+                    onSelect={(target, activate) =>
+                      pickDevice(target, false, activate)
+                    }
                     showHydronicPipes={channelView || systemOn || xray}
                     systemRunning={systemOn}
                     openGrilleIds={openGrilleIds}
@@ -2699,9 +2787,9 @@ export default function Viewer3D({
                     interactive={
                       (!sketchActive || sketchTool === "select") && !readOnly
                     }
-                    onSelect={(target) =>
+                    onSelect={(target, activate) =>
                       target.kind === "device"
-                        ? pickDevice(target)
+                        ? pickDevice(target, false, activate)
                         : select(target)
                     }
                   />
@@ -2842,7 +2930,7 @@ export default function Viewer3D({
                   <Suspense fallback={null}>
                     <PhotoMode
                       active={photoMounted}
-                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}`}
+                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
                       frame={frame}
                       target={photoTarget}
                       floorSamples={photoTarget}

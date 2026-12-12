@@ -80,7 +80,9 @@ import {
 import { ductRoute } from "./ducted/routes";
 import {
   attachedPlenumPorts,
+  plenumConnectionSide,
   terminalPlenum,
+  withCatalogueBody,
 } from "./ducted/attached-plenums";
 import { flexibleDuctCurve } from "./ducted/flexible-curve";
 import {
@@ -270,6 +272,37 @@ function ductMissingRouteReason(
       !source
     )
       return manualLeadsMissing;
+  }
+  if (terminal?.mounting === "wall" && terminal.wallId) {
+    const wall = p.walls.find(
+      (w) => w.id === terminal.wallId && w.floorId === terminal.floorId,
+    );
+    const body = terminalPlenum(p, terminal);
+    if (wall && body && !wallCavityGeometry(p, terminal)) {
+      const dx = wall.end.x - wall.start.x,
+        dy = wall.end.y - wall.start.y,
+        length = Math.hypot(dx, dy);
+      if (length > 1e-6) {
+        const nx = -dy / length,
+          ny = dx / length,
+          mid = {
+            x: (wall.start.x + wall.end.x) / 2,
+            y: (wall.start.y + wall.end.y) / 2,
+          },
+          side = Math.sign(
+            (terminal.position.x - mid.x) * nx +
+              (terminal.position.y - mid.y) * ny,
+          );
+        if (side) {
+          const towardRoom = { x: nx * side, y: ny * side },
+            plenumDistance =
+              (body.position.x - mid.x) * towardRoom.x +
+              (body.position.y - mid.y) * towardRoom.y;
+          if (plenumDistance < wall.thickness / 2 - 0.02)
+            return "il plenum della bocchetta sta dietro il muro pieno senza intercapedine modellata: dichiara il cartongesso (controparete) dietro la bocchetta, sposta il plenum dalla parte della stanza o cambia la faccia dello stacco, poi rigenera i percorsi.";
+        }
+      }
+    }
   }
   if (
     terminal &&
@@ -1227,6 +1260,30 @@ function collectChecks(p: Project): Check[] {
         status: "warning",
         entityId: plenum.id,
         message: `${codes.get(plenum.id)}: dimensioni incompatibili con transizione o attacchi del plenum.`,
+      });
+  }
+  // Foro impossibile: lo stacco non entra nella faccia risolta del plenum
+  // della bocchetta (la shell 3D scarterebbe il foro in silenzio). Vale per
+  // il corpo di catalogo risolto, stessa risoluzione dei percorsi.
+  for (const plenum of p.plenums) {
+    if (!plenum.attachmentId) continue;
+    const terminal = p.airTerminals.find((t) => t.id === plenum.attachmentId);
+    if (!terminal) continue;
+    const body = withCatalogueBody(p, plenum);
+    const side = plenumConnectionSide(p, body, 0);
+    const diameter = body.portDiameterMm ?? 160;
+    const face =
+      side === "top" || side === "bottom"
+        ? { along: body.widthMm, across: body.depthMm }
+        : side === "left" || side === "right"
+          ? { along: body.heightMm, across: body.depthMm }
+          : { along: body.widthMm, across: body.heightMm };
+    if (diameter > Math.min(face.along, face.across))
+      checks.push({
+        code: "plenumDimensions",
+        status: "warning",
+        entityId: plenum.id,
+        message: `${codes.get(plenum.id)}: stacco Ø${diameter} non entra nella faccia ${side} del plenum (foro impossibile): faccia ${face.along}×${face.across} mm troppo piccola per il diametro; cambia la faccia dello stacco o il plenum.`,
       });
   }
   for (const pillar of p.pillars ?? []) {

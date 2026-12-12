@@ -1,10 +1,14 @@
 """Wall splits reconstructed from the local official product photographs.
 
-Closed louvers match the reference photos. Family reference envelopes come from
-the first catalogue unit; the viewer fits the saved dimensions of each unit.
+Closed louvers match the reference photos. One GLB per distinct catalogue
+envelope (family + width/height/depth): the first envelope keeps the plain
+family filename, later envelopes append -<W>x<H>x<D>mm. The viewer resolves
+only exact envelope matches and never stretches a model onto another size.
+Set SKIP_RENDER=1 to export the GLBs without the Cycles preview renders.
 """
 import json
 import math
+import os
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -101,17 +105,22 @@ def front(scene,name,w,h,d,mat,emura=False):
     return o
 
 catalog=json.loads((ROOT/'catalog-data/generated/splits.json').read_text(encoding='utf-8'))
-families={}
+envelopes={}  # family -> {(widthMm,heightMm,depthMm): first catalogue unit with that envelope}
 for product in catalog['indoorUnits']:
-    if product['mounting']=='wall': families.setdefault(product['family'],product)
+    if product['mounting']=='wall':
+        envelopes.setdefault(product['family'],{}).setdefault((product['widthMm'],product['heightMm'],product['depthMm']),product)
 # VRV wall units have no mounting field in the catalogue; they are wall-hung.
 for product in json.loads((ROOT/'catalog-data/generated/vrv.json').read_text(encoding='utf-8'))['indoorUnits']:
-    families.setdefault(product['family'],product)
-assert set(families)==set(PHOTOS), 'Every wall family needs an inspected product photo'
+    envelopes.setdefault(product['family'],{}).setdefault((product['widthMm'],product['heightMm'],product['depthMm']),product)
+assert set(envelopes)==set(PHOTOS), 'Every wall family needs an inspected product photo'
+jobs=[]
+for family,by_dims in envelopes.items():
+    for position,(dims,product) in enumerate(by_dims.items()):
+        jobs.append((family,dims,product,'' if position==0 else f'-{dims[0]}x{dims[1]}x{dims[2]}'))
 scenes=[]; manifest=[]
-for family,product in families.items():
+for family,dims,product,suffix in jobs:
     photo=ROOT/'public/catalog-assets'/photo_path(family); assert photo.is_file(),photo
-    w,h,d=[product[k]/1000 for k in ('widthMm','heightMm','depthMm')]
+    w,h,d=[value/1000 for value in dims]
     scene=bpy.data.scenes.new('Split '+family); scenes.append(scene); bpy.context.window.scene=scene
     flat=family in ('Stylish','MSZ-EF','MSZ-LN','MSZ-AY','Mirror','Airy','Artcool Mirror','Dualcool Libero Smart') or family.startswith('DUALCOOL')
     is_emura=family=='Emura'; is_mirror=family in ('Mirror','Artcool Mirror'); is_gallery=family=='Artcool Gallery Photo'; is_ln=family=='MSZ-LN'
@@ -165,21 +174,22 @@ for family,product in families.items():
     bpy.ops.object.select_all(action='DESELECT')
     for o in scene.objects:
         if o.type=='MESH': o.select_set(True)
-    slug=family.lower().replace(' ','-')
+    slug=family.lower().replace(' ','-')+suffix
     bpy.ops.export_scene.gltf(filepath=str(OUT/(slug+'.glb')),export_format='GLB',use_selection=True,use_active_scene=True,export_apply=True)
     manifest.append(dict(family=family,url='/models/splits/'+slug+'.glb',referenceModel=product['model'],
-        dimensionsMm=[product[k] for k in ('widthMm','heightMm','depthMm')],photo='/catalog-assets/'+photo_path(family)))
-    camera=bpy.data.objects.new('Camera',bpy.data.cameras.new('Camera')); scene.collection.objects.link(camera)
-    camera.location=(w*.8,-1.8,h*.65); camera.rotation_euler=(-camera.location).to_track_quat('-Z','Y').to_euler()
-    camera.data.type='ORTHO'; camera.data.ortho_scale=w*1.25; scene.camera=camera
-    for name,loc,energy in [('Key',(-1,-2,2),180),('Fill',(2,-1,.5),70)]:
-        data=bpy.data.lights.new(name,'AREA'); data.energy=energy; data.size=2
-        o=bpy.data.objects.new(name,data); scene.collection.objects.link(o); o.location=loc
-        o.rotation_euler=(-o.location).to_track_quat('-Z','Y').to_euler()
-    scene.world=bpy.data.worlds.new('Studio'); scene.world.color=(.2,.2,.2)
-    scene.render.engine='CYCLES'; scene.cycles.samples=globals().get('SAMPLES',24)
-    scene.render.resolution_x=900; scene.render.resolution_y=420; scene.render.resolution_percentage=globals().get('PERCENT',100)
-    scene.render.filepath=str(ROOT/'output/verifiche-realismo'/('split-'+slug+'.png')); bpy.ops.render.render(write_still=True)
+        dimensionsMm=list(dims),photo='/catalog-assets/'+photo_path(family)))
+    if not os.environ.get('SKIP_RENDER'):
+        camera=bpy.data.objects.new('Camera',bpy.data.cameras.new('Camera')); scene.collection.objects.link(camera)
+        camera.location=(w*.8,-1.8,h*.65); camera.rotation_euler=(-camera.location).to_track_quat('-Z','Y').to_euler()
+        camera.data.type='ORTHO'; camera.data.ortho_scale=w*1.25; scene.camera=camera
+        for name,loc,energy in [('Key',(-1,-2,2),180),('Fill',(2,-1,.5),70)]:
+            data=bpy.data.lights.new(name,'AREA'); data.energy=energy; data.size=2
+            o=bpy.data.objects.new(name,data); scene.collection.objects.link(o); o.location=loc
+            o.rotation_euler=(-o.location).to_track_quat('-Z','Y').to_euler()
+        scene.world=bpy.data.worlds.new('Studio'); scene.world.color=(.2,.2,.2)
+        scene.render.engine='CYCLES'; scene.cycles.samples=globals().get('SAMPLES',24)
+        scene.render.resolution_x=900; scene.render.resolution_y=420; scene.render.resolution_percentage=globals().get('PERCENT',100)
+        scene.render.filepath=str(ROOT/'output/verifiche-realismo'/('split-'+slug+'.png')); bpy.ops.render.render(write_still=True)
 (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
 bpy.data.libraries.write(str(ROOT/'assets/blender/split-wall-models.blend'),set(scenes),fake_user=True)
 print(f'Saved {len(manifest)} wall-split models and editable scenes')

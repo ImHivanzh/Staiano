@@ -540,17 +540,53 @@ export function cataloguePlenumFitIssue(
  * Plenum alla creazione: se il catalogo ne pubblica più d'uno per la stessa misura
  * (stacco superiore o laterale, es. EBLS 400x200) si parte dal primo; lo stacco si
  * cambia poi nel plenum. Senza misura diretta si prova quella ruotata (EGA6 300x400).
+ * A parete, quando entrambe le voci esistono, il default è la laterale: ruotato
+ * nel corpo a parete lo stacco finisce sulla faccia posteriore (1000x300 per la
+ * griglia 1000x300), dove il Ø248 entra; la superiore finirebbe sulla faccia
+ * alta 1000x200, dentro il prisma del muro. A soffitto resta la superiore.
+ * `preferredConnectionPosition` è la faccia salvata sul plenum: tra le voci
+ * ambigue comanda quella, non il default per montaggio.
  */
 export function defaultTerminalPlenumSpecification(
   terminal: InstalledTerminal,
   catalog: EcoclimaPriceCatalog = ecoclimaPriceCatalog,
+  preferredConnectionPosition?: string | null,
 ) {
-  return (
-    [
-      ...matchingAccessorySpecifications(terminal, catalog),
-      ...matchingAccessorySpecifications(terminal, catalog, true),
-    ].find((item) => item.plenum)?.plenum ?? null
-  );
+  const groups = [
+    matchingAccessorySpecifications(terminal, catalog),
+    matchingAccessorySpecifications(terminal, catalog, true),
+  ];
+  if (preferredConnectionPosition) {
+    const preferred =
+      preferredConnectionPosition === "top"
+        ? "upper"
+        : preferredConnectionPosition === "bottom"
+          ? "lower"
+          : preferredConnectionPosition === "left" ||
+              preferredConnectionPosition === "right"
+            ? "lateral"
+            : preferredConnectionPosition;
+    for (const group of groups) {
+      const hit = group.find(
+        (item) => item.plenum?.connectionPosition === preferred,
+      );
+      if (hit?.plenum) return hit.plenum;
+    }
+  }
+  for (const group of groups) {
+    const specs = group
+      .map((item) => item.plenum)
+      .filter((spec): spec is NonNullable<typeof spec> => !!spec);
+    if (!specs.length) continue;
+    if (terminal.mounting !== "ceiling") {
+      const lateral = specs.find(
+        (spec) => spec.connectionPosition === "lateral",
+      );
+      if (lateral) return lateral;
+    }
+    return specs[0];
+  }
+  return null;
 }
 function priceLine(
   terminal: InstalledTerminal,

@@ -75,7 +75,7 @@ for (const [mounting, small, big, label] of [
     const project = fixture(mounting, small);
     const before = project.hvacSystems[0].airflowM3h;
     const plan = await open(page, project);
-    await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
+    await plan.getByTestId("fan-coil-2d").locator("rect").first().dblclick();
     const dialog = page.getByRole("dialog", {
       name: "Configura apparecchio",
       exact: true,
@@ -133,7 +133,7 @@ test("cambio a un modello più profondo: la faccia posteriore resta a parete, il
   const project = fixture("wall", "innova-airleaf-sl-200-2t", false);
   const old = project.fanCoils![0];
   const plan = await open(page, project);
-  await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
+  await plan.getByTestId("fan-coil-2d").locator("rect").first().dblclick();
   const dialog = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

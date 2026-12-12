@@ -91,6 +91,7 @@ import {
 } from "@/domain/project";
 import {
   createScenario,
+  renameScenario,
   resolveDossierScenarioId,
   scenarioProject,
 } from "@/domain/scenarios";
@@ -947,13 +948,19 @@ export function Configurator() {
     if (!p || skpBusy) return;
     await beforeExport("technical", runSkp);
   }
-  async function runSkp() {
+  async function downloadObjectSkp(sketchupId: string, fileBase: string) {
+    if (!p || skpBusy) return;
+    await beforeExport("technical", () =>
+      runSkp({ onlySketchupId: sketchupId, fileBase }),
+    );
+  }
+  async function runSkp(opts?: { onlySketchupId?: string; fileBase?: string }) {
     if (!p) return;
     setSkpBusy(true);
     try {
       await (
         await import("@/services/render3d/sketchup")
-      ).downloadSketchup(p, s.activeFloorId);
+      ).downloadSketchup(p, s.activeFloorId, opts);
     } catch (error) {
       s.setError(
         error instanceof Error
@@ -1929,6 +1936,9 @@ export function Configurator() {
                     activeScenarioId: id,
                   }))
                 }
+                onRenameScenario={(id, label) =>
+                  s.commit((current) => renameScenario(current, id, label))
+                }
                 onOpenContoTermico={() => setPage("conto-termico")}
               />
             )}
@@ -2462,6 +2472,7 @@ export function Configurator() {
             project={p}
             estimate={contoTermicoEstimate}
             onOpenSettings={() => setPage("settings")}
+            onBack={() => setPage("editor")}
           />
         ) : page === "users" && identity?.role === "admin" ? (
           <AdminUsers username={identity.username} />
@@ -3348,6 +3359,8 @@ export function Configurator() {
                     hybrid
                     editFlexible={flexibleOpen}
                     onCloseFlexible={closeFlexible}
+                    onDownloadObjectSkp={downloadObjectSkp}
+                    skpBusy={skpBusy}
                   />
                 </div>
               ) : s.view === "2d" ? (
@@ -3356,6 +3369,8 @@ export function Configurator() {
                 <Viewer3D
                   editFlexible={flexibleOpen}
                   onCloseFlexible={closeFlexible}
+                  onDownloadObjectSkp={downloadObjectSkp}
+                  skpBusy={skpBusy}
                 />
               )}
               <div

@@ -136,6 +136,8 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
   readonly token = crypto.randomUUID();
   private shared = new Map<string, SharedDetails>();
   private sharedIds = new Set<string>();
+  private summariesLoaded = false;
+  private readonly probedLocal = new Set<string>();
   private readonlyIds = new Set<string>();
   isShared(id: string) {
     return this.shared.has(id);
@@ -259,6 +261,7 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
     try {
       const { projects } = await sharedRequest("?summaries=1");
       this.listError = null;
+      this.summariesLoaded = true;
       const ids = new Set(projects.map((p: { id: string }) => p.id));
       this.sharedIds = new Set(ids as Set<string>);
       const sharedHeaders: ProjectHeader[] = projects.map((item: unknown) =>
@@ -289,6 +292,7 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
     try {
       const { projects } = await sharedRequest("?summaries=1");
       this.listError = null;
+      this.summariesLoaded = true;
       const ids = new Set(projects.map((p: { id: string }) => p.id));
       this.sharedIds = new Set(ids as Set<string>);
       // I riepiloghi diventano stub con i campi che l'elenco usa
@@ -325,6 +329,18 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
     return this.openProject(id, true);
   }
   private async openProject(id: string, preserveStored: boolean) {
+    const local = () =>
+      preserveStored ? super.getStored(id) : super.get(id);
+    // Con l'elenco sommari già caricato (o un 404 già visto per questo id) la
+    // sonda sul dettaglio è inutile: per i progetti locali risponde 404 e
+    // sporca la console del browser a ogni apertura. Si sonda solo al primo
+    // accesso senza elenco, quando serve scoprire se il progetto è condiviso.
+    if (
+      !this.isShared(id) &&
+      !this.sharedIds.has(id) &&
+      (this.summariesLoaded || this.probedLocal.has(id))
+    )
+      return local();
     let details: SharedDetails;
     try {
       // Dettaglio una volta sola: niente download della lista per sapere se
@@ -332,7 +348,8 @@ export class SharedProjectRepository extends IndexedDbProjectRepository {
       details = await this.refresh(id);
     } catch (error) {
       if (this.isShared(id) || this.sharedIds.has(id)) throw error;
-      return preserveStored ? super.getStored(id) : super.get(id);
+      this.probedLocal.add(id);
+      return local();
     }
     return this.openShared(details);
   }

@@ -6,6 +6,10 @@
   align-content: start;
   min-width: 0;
 }
+/* Indietro in testa e in fondo: chip a sinistra, non a tutta larghezza. */
+.root > button {
+  justify-self: start;
+}
 .contesto {
   display: flex;
   align-items: center;

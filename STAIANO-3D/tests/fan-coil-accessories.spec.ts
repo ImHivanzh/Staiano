@@ -31,7 +31,9 @@ test("accessori SLI a soffitto visibili nella scheda", async ({ page }) => {
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });
-  await plan.getByTestId("fan-coil-2d").click();
+  // Centro del corpo coperto in pianta: Invio attiva come il doppio clic.
+  await plan.getByTestId("fan-coil-2d").focus();
+  await page.keyboard.press("Enter");
   const list = page.locator("#proprieta-progetto .accessori-installazione");
   await expect(list).toBeVisible();
   await expect(list).toContainText("DR0551II");

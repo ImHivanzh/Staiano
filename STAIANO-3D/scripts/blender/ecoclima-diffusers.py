@@ -8,7 +8,9 @@ Output: public/models/ecoclima/diffusers/<model>.glb and assets/blender/ecoclima
 Run: `blender -b -P scripts/blender/ecoclima-diffusers.py` (glTF export does not work through the MCP).
 """
 from pathlib import Path
+import json
 import math
+import os
 import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -435,6 +437,10 @@ def build(code):
         revolve(c, "Interno_raccordo", [(78, 5), (59, 16)], DARK, seg=48)
         revolve(c, "Interno_collo", [(59, 16), (59, 59)], DARK, seg=48)
         revolve(c, "Interno", disc(59, 58), DARK, seg=48)
+    export_collection(c, code)
+
+
+def export_collection(c, code):
     bpy.ops.object.select_all(action="DESELECT")
     for o in c.objects:
         o.select_set(True)
@@ -450,8 +456,140 @@ MODELS = ("edrc-round", "edrc-square", "edrf-round", "edrf-square", "edra-round"
           "ede-square", "ede2-square", "valve-round", "valve-abs", "valve-inox", "edcf-round", "edcc-round", "edqf-square", "edqc-square", "edea-round",
           "edqm-square", "edqm-round", "edfds-round", "edsc-round", "edsc-square", "eadd-square",
           "emv-pfs-round", "evvair-round", "evvair-square", "evvbor-round", "emv-bvs-round", "evrea-square")
-for model in globals().get('ONLY_MODELS', MODELS):
-    build(model)
+VARIANTS_ONLY = bool(os.environ.get("ECOCLIMA_VARIANTS_ONLY"))
+if not VARIANTS_ONLY:
+    for model in globals().get('ONLY_MODELS', MODELS):
+        build(model)
+
+# --- Per-variant GLBs (one file per catalog productId) -------------------------------
+# Quotes from catalog-data/generated/ecoclima.json `originalDimensionsMm` (semantics
+# verified on the manufacturer sheets in catalog-data/sources/ecoclima):
+#  EDRA/EDCS (+PQ): ØA collar, ØB round flange, ØE opening, ØForo ceiling hole, C depth.
+#  EDRC/EDRCS (+PQR): ØN collar, ØC face, ØE opening, ØB mesh, H depth (H1 on PQR plate).
+#  EDE1/EDE2/EDE5/EDE1R/EDE2R: panel/face from catalog faceWidth/HeightMm; collar Ød and
+#  depth 50 mm from the sheet plenum tables (complete-ede*.txt): 300->146, 400/500->198,
+#  600/625->248, 800->298. "/600" panel variants: diffuser field = plain counterpart size,
+#  collar Ød of the plain counterpart, on the 595 panel.
+
+EDE_NECK = {300: 146, 400: 198, 500: 198, 600: 248, 625: 248, 800: 298}
+
+
+def rect(w, h):
+    return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+
+
+def edra_variant(c, dims, face_w, square_plate_size, cones_count):
+    """EDRA (3 cones) / EDCS (1 cone), round flange or -PQ square plate. dims: ØA/ØE/C."""
+    r_e, r_a, depth = dims["Ø E"] / 2, dims["Ø A"] / 2, dims["C"]
+    if square_plate_size:
+        square_plate(c, square_plate_size, 3, r_e)
+    else:
+        r_b = face_w / 2
+        revolve(c, "Profile_flangia", [(r_b, 0), (r_b, 3), (r_e, 3), (r_e, 0), (r_b, 0)], PROFILE)
+    revolve(c, "Collare", [(r_e, 3), (r_a + (r_e - r_a) * .55, depth * .26), (r_a, depth * .4), (r_a, depth)], NECK)
+    revolve(c, "Interno", disc(r_a, depth - 1), DARK)
+    cones = ((.86, .16, .24), (.62, .28, .24), (.37, .4, .21))[:cones_count] if cones_count == 3 else ((.86, .26, .26),)
+    for k, (rf, yf, hf) in enumerate(cones):
+        revolve(c, f"Profile_cono{k}", [(r_e * rf, depth * yf), (r_e * rf * .55, depth * (yf + hf))], PROFILE)
+    revolve(c, "Profile_mozzo", [(0, depth * .35), (r_a * .29, depth * .45), (0, depth * .54)], PROFILE, seg=24)
+
+
+def edrc_variant(c, dims, face_w, square_plate_size, depth):
+    """EDRC/EDRCS round ring or -PQR square plate. dims: ØN/ØC/ØE/ØB; depth H (round) or H1 (plate)."""
+    r_e, r_n = dims["Ø E"] / 2, dims["Ø N"] / 2
+    # Pitched blades sweep axially by tip_half*sin(tilt): keep the hub far enough back
+    # that no blade tip pokes in front of the face plane (would inflate the GLB depth).
+    tip_off = (r_e - 7.5) * math.sin(math.radians(33)) * math.sin(math.radians(26))
+    if square_plate_size:
+        square_plate(c, square_plate_size, 4, r_e)
+        wall = [(r_e, 4), (r_e, depth * .23), (r_n, depth * .36), (r_n, depth)]
+        hub_y, mesh_y = max(depth * .15, tip_off + 4), depth * .27
+    else:
+        revolve(c, "Profile_anello", torus_ring(r_e, face_w / 2, depth * .24), PROFILE)
+        wall = [(r_e + 1.5, depth * .146), (r_e + 1.5, depth * .29), (r_n, depth * .41), (r_n, depth)]
+        hub_y, mesh_y = max(depth * .166, tip_off + 4), depth * .30
+    revolve(c, "Collare", wall, NECK)
+    revolve(c, "Rete", disc(r_e - 3.5, mesh_y), MESH)
+    revolve(c, "Interno", disc(r_n, depth - 1), DARK)
+    blades(c, 6, 16, r_e - 7.5, 22, 66, hub_y, 26)
+    revolve(c, "Profile_mozzo", [(0, hub_y - 3), (15, hub_y - 3), (15, hub_y + 6), (0, hub_y + 6)], PROFILE, seg=24)
+
+
+def ede_louvres(c, field, spiral):
+    """Dark louvre slots on the plate front (archetype pattern scaled to the diffuser field).
+
+    Shortcut: slots are dark insets on the solid plate instead of boolean cuts, same front
+    reading as the archetype, much faster to generate per variant.
+    """
+    side = field
+    if spiral:
+        spots = [(side * .32, i * math.tau / 24, side * .24, .4) for i in range(24)]
+    else:
+        spots = []
+        for i in range(28):
+            length = side * (.38 if i % 7 == 0 else .2 if i % 2 else .29)
+            spots.append((side * .43 - length / 2, i * math.tau / 28, length, 0))
+    for r, a, length, rot in spots:
+        ang = a + rot
+        ux, uz = math.cos(ang) * length / 2, math.sin(ang) * length / 2
+        wx, wz = -math.sin(ang) * 4.75, math.cos(ang) * 4.75
+        cx, cz = r * math.cos(a), r * math.sin(a)
+        outline = [(cx - ux - wx, cz - uz - wz), (cx + ux - wx, cz + uz - wz), (cx + ux + wx, cz + uz + wz), (cx - ux + wx, cz - uz + wz)]
+        # plate front face is y=0: bars sit just proud of it (0.35 mm) so the dark slots read from the room side
+        prism(c, "Barra", outline, -0.35, 1.0, BAR)
+
+
+def ede_variant(c, face_w, face_h, field, neck, spiral, round_face):
+    depth = 50
+    if round_face:
+        r = face_w / 2
+        revolve(c, "Profile_piastra", [(0, 0), (r, 0), (r, 3), (0, 3)], PROFILE)
+        revolve(c, "Collare", [(neck / 2, 3), (neck / 2, depth)], NECK)
+    else:
+        prism(c, "Profile_piastra", rect(face_w, face_h), 0, 3, PROFILE)
+        square_tube(c, "Collare", neck, 3, depth, NECK)
+    ede_louvres(c, field, spiral)
+
+
+def build_variant(family_code, variant):
+    dims = variant.get("originalDimensionsMm") or {}
+    pid = variant["id"]
+    c = bpy.data.collections.new(pid)
+    scene.collection.children.link(c)
+    if family_code in ("EDRA", "EDRA-PQ", "EDCS", "EDCS-PQ"):
+        cones = 3 if family_code.startswith("EDRA") else 1
+        plate = variant["faceWidthMm"] if family_code.endswith("-PQ") else None
+        edra_variant(c, dims, variant["faceWidthMm"], plate, cones)
+    elif family_code in ("EDRC", "EDRCS", "EDRC-PQR", "EDRCS-PQR"):
+        plate = variant["faceWidthMm"] if family_code.endswith("-PQR") else None
+        depth = variant.get("bodyDepthMm") or dims["H"]
+        edrc_variant(c, dims, variant["faceWidthMm"], plate, depth)
+    elif family_code in ("EDE1", "EDE2", "EDE5", "EDE1R", "EDE2R", "EDE2S"):
+        spiral = family_code in ("EDE2", "EDE2R", "EDE2S")
+        round_face = family_code in ("EDE1R", "EDE2R")
+        nominal = dims.get("nominalDiffuserMm")
+        field = nominal - 5 if nominal else variant["faceWidthMm"]
+        model_no = nominal or int(pid.rsplit("-", 1)[-1].split("-")[0])
+        ede_variant(c, variant["faceWidthMm"], variant["faceHeightMm"], field, EDE_NECK[model_no], spiral, round_face)
+    else:
+        raise ValueError(f"variant builder not scoped for {family_code}")
+    export_collection(c, pid)
+
+
+VARIANT_FAMILIES = ("EDRA", "EDRA-PQ", "EDCS", "EDCS-PQ", "EDRC", "EDRCS", "EDRC-PQR", "EDRCS-PQR",
+                    "EDE1", "EDE1R", "EDE2", "EDE2R", "EDE2S", "EDE5")
+_catalog = json.loads((ROOT / "catalog-data/generated/ecoclima.json").read_text(encoding="utf-8"))
+_only = {s for s in os.environ.get("ECOCLIMA_VARIANT_IDS", "").split(",") if s}
+for _family in _catalog["families"]:
+    if _family["familyCode"] not in VARIANT_FAMILIES:
+        continue
+    for _variant in _family["variants"]:
+        if _only and _variant["id"] not in _only:
+            continue
+        build_variant(_family["familyCode"], _variant)
+
+if VARIANTS_ONLY:
+    raise SystemExit(0)
 for c in scene.collection.children:
     c.hide_viewport = c.hide_render = False
 bpy.context.preferences.filepaths.save_version = 0

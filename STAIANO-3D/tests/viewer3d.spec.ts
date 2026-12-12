@@ -195,6 +195,7 @@ test("radiator mesh selection and 2D selection stay synchronized in realistic 3D
   await page.mouse.click(
     box.x + ((projected.x + 1) * box.width) / 2,
     box.y + ((1 - projected.y) * box.height) / 2,
+    { clickCount: 2 },
   );
   await expect(firstCanvas).toHaveAttribute("data-selection", radiator.id);
   const configuration = page.getByRole("dialog", {
@@ -207,7 +208,7 @@ test("radiator mesh selection and 2D selection stay synchronized in realistic 3D
     .first()
     .click();
   await page.getByRole("button", { name: "2D", exact: true }).click();
-  await page.getByTestId("radiator-2d").first().click();
+  await page.getByTestId("radiator-2d").first().dblclick();
   await expect(configuration).toBeVisible();
   await configuration
     .getByRole("button", { name: "Annulla", exact: true })

@@ -51,7 +51,7 @@ export function ductedOpening(
   ];
 }
 
-type DuctedMachineItem = Pick<
+export type DuctedMachineItem = Pick<
   Project["hvacSystems"][number]["indoorUnits"][number],
   "widthMm" | "heightMm" | "depthMm" | "productId" | "catalogVersion"
 >;
@@ -59,28 +59,90 @@ type DuctedMachineItem = Pick<
 /** Famiglie Aermec senza mobile: stesso set del ramo bare in fan-coil-models.ts. */
 const BARE_FAMILIES = new Set(["FCZ P", "FCZ PO", "FCZ PR", "FCZ POR", "FCZ PPC"]);
 
+/** GLB dettagliato Gree U-Match 900x260x655: referenza dei soli corpi generici/manuali. */
+const GREE_REFERENCE_URL = "/models/gree/u-match-ducted-realistic.glb";
+/** Rapporto massimo per asse tra macchina generica e referenza Gree 900x260x655. */
+const MANUAL_MAX_RATIO = 1.5;
+
+const PEAD_WIDTHS = new Set([900, 1100, 1400, 1600]);
+const FBA_WIDTHS = new Set([700, 1000, 1400]);
+/** Carter Gree U-Match di catalogo (WxHxD) -> GLB parametrico dedicato. */
+const GREE_CASINGS: Record<string, string> = {
+  "700x200x450": "/models/hvac/gree-u-match-realistic-700-450.glb",
+  "1000x200x450": "/models/hvac/gree-u-match-realistic-1000-450.glb",
+  "900x260x655": "/models/hvac/gree-u-match-realistic-900-655.glb",
+  "1340x260x655": "/models/hvac/gree-u-match-realistic-1340-655.glb",
+  "1400x300x700": "/models/hvac/gree-u-match-realistic-1400-700.glb",
+};
+
 /**
- * GLB dedicato per le macchine Aermec FCZ bare (P/PO/PR/POR/PPC): il GLB cambia
- * con la taglia (453/558) e col lato attacchi. Gli id aermec-fcz stanno nel
- * catalogo ventilconvettori, non in hvac.json: con hvacProductAtVersion il
- * prodotto sarebbe null e il corpo cadrebbe sul default Gree, senza il bare.
- * Il cabinet FCZ (con mobile) non è un bare: gate esplicito sulla famiglia, così
- * l'URL cabinet non finisce mai nel corpo canalizzato. Per i canalizzati non
- * bare resta undefined (default Gree a valle).
+ * URL del GLB dedicato, o undefined (a valle resta lo schizzo procedurale).
+ *
+ * - Bare Aermec FCZ (P/PO/PR/POR/PPC): gli id stanno nel catalogo
+ *   ventilconvettori; il GLB cambia con profondita (453/558) e lato attacchi.
+ *   Il cabinet FCZ non e un bare (gate sulla famiglia). Se il gate fallisce
+ *   (profondita stale/manuale) -> undefined, MAI il Gree di un'altra marca.
+ * - Canalizzate di catalogo (hvac.json): gate ESATTO su marca+famiglia e
+ *   quote (larghezza/altezza/profondita salvate sull'unita). Mitsubishi
+ *   PEAD-M JA2 e Daikin FBA-A hanno un GLB per larghezza di carter; Gree
+ *   U-Match uno per carter. Quote fuori mappa (taglie editate a mano,
+ *   versioni con quote diverse) -> undefined (schizzo).
+ * - Macchine manuali/generiche (productId manual-*, catalogVersion manual o
+ *   id non piu in catalogo): GLB di riferimento Gree solo entro rapporto di
+ *   scala 1,5 per asse rispetto a 900x260x655; oltre -> undefined (schizzo).
  */
 export function ductedMachineModelUrl(item: DuctedMachineItem): string | undefined {
-  if (!item.productId.startsWith("aermec-fcz")) return undefined;
-  const product = fanCoilProductAtVersion(item.productId, item.catalogVersion);
-  if (!product || !BARE_FAMILIES.has(product.family)) return undefined;
-  return (
-    fanCoilModelUrl({
-      manufacturer: product.manufacturer,
-      family: product.family,
-      widthMm: item.widthMm,
-      heightMm: item.heightMm,
-      depthMm: item.depthMm,
-    }) ?? undefined
-  );
+  if (item.productId.startsWith("aermec-fcz")) {
+    const product = fanCoilProductAtVersion(item.productId, item.catalogVersion);
+    if (!product || !BARE_FAMILIES.has(product.family)) return undefined;
+    return (
+      fanCoilModelUrl({
+        manufacturer: product.manufacturer,
+        family: product.family,
+        widthMm: item.widthMm,
+        heightMm: item.heightMm,
+        depthMm: item.depthMm,
+      }) ?? undefined
+    );
+  }
+  const withinManualGate =
+    item.widthMm / 900 >= 1 / MANUAL_MAX_RATIO &&
+    item.widthMm / 900 <= MANUAL_MAX_RATIO &&
+    item.heightMm / 260 >= 1 / MANUAL_MAX_RATIO &&
+    item.heightMm / 260 <= MANUAL_MAX_RATIO &&
+    item.depthMm / 655 >= 1 / MANUAL_MAX_RATIO &&
+    item.depthMm / 655 <= MANUAL_MAX_RATIO;
+  if (
+    item.catalogVersion === "manual" ||
+    item.productId.startsWith("manual-")
+  ) {
+    return withinManualGate ? GREE_REFERENCE_URL : undefined;
+  }
+  const product = hvacProductAtVersion(item.productId, item.catalogVersion);
+  if (!product || product.kind !== "ducted") {
+    return withinManualGate ? GREE_REFERENCE_URL : undefined;
+  }
+  if (
+    product.manufacturer === "Mitsubishi Electric" &&
+    product.family.startsWith("PEAD-M JA2")
+  ) {
+    return item.heightMm === 250 &&
+      item.depthMm === 732 &&
+      PEAD_WIDTHS.has(item.widthMm)
+      ? `/models/hvac/mitsubishi-pead-realistic-${item.widthMm}.glb`
+      : undefined;
+  }
+  if (product.manufacturer === "Daikin" && product.family.startsWith("FBA-A")) {
+    return item.heightMm === 245 &&
+      item.depthMm === 800 &&
+      FBA_WIDTHS.has(item.widthMm)
+      ? `/models/hvac/daikin-fba-realistic-${item.widthMm}.glb`
+      : undefined;
+  }
+  if (product.manufacturer === "Gree" && product.family.startsWith("U-Match")) {
+    return GREE_CASINGS[`${item.widthMm}x${item.heightMm}x${item.depthMm}`];
+  }
+  return undefined;
 }
 
 /** Reconstructed sheet-metal casing, discharge frame, rear filter and stiffening ribs. */
@@ -95,6 +157,9 @@ export function DuctedMachineBody({
 }) {
   const fallback = <DuctedMachineSketch item={item} selected={selected} connection={suppliedConnection} />;
   const url = ductedMachineModelUrl(item);
+  // Fuori gate (quote editate, bare con profondita stale, manuali enormi):
+  // schizzo procedurale, mai il GLB di un'altra marca riscalato.
+  if (!url) return fallback;
   return <ModelAssetBoundary fallback={fallback}>
     <Suspense fallback={fallback}>
       <GreeDuctedBody width={item.widthMm / 1000} height={item.heightMm / 1000} depth={item.depthMm / 1000} selected={selected} url={url} />

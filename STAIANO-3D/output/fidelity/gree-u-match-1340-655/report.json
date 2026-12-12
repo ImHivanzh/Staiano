@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/gree-u-match-realistic-1340-655.glb",
+  "bytes": 166604,
+  "objects": 55,
+  "vertices": 3550,
+  "triangles": 2346,
+  "materials": 6,
+  "images": {
+    "Alette Gree 1340": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    1340.0,
+    260.0,
+    655.0
+  ],
+  "measuredMm": [
+    1340.0,
+    260.2,
+    655.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.2,
+    0.0
+  ],
+  "withinTolerance": true
+}

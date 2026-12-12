@@ -91,6 +91,9 @@ export function sketchupMeshes(
     skippedDecals: 0,
     mergedMeshes: 0,
   },
+  /** Filtro opzionale per export del singolo oggetto: true solo per le mesh
+   *  del gruppo sketchupGroup con userData.sketchupId atteso. */
+  keep?: (mesh: THREE.Mesh, groupUserData: Record<string, unknown>) => boolean,
 ): SketchupModel["meshes"] {
   root.updateWorldMatrix(true, true);
   const meshes: SketchupModel["meshes"] = [];
@@ -190,6 +193,7 @@ export function sketchupMeshes(
         while (parent && !parent.name) parent = parent.parent;
         while (device && device.userData.sketchupGroup !== true)
           device = device.parent;
+        if (keep && !keep(object, device?.userData ?? {})) continue;
         const name = (
           device?.name ||
           parent?.name ||

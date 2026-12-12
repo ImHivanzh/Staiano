@@ -198,7 +198,9 @@ test("l'EDSC-C si seleziona dalla pianta anche se il plenum ha la stessa impront
   ).toBe(true);
   // Cliccando la faccia si modifica la bocchetta.
   const box = (await terminal.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
+    clickCount: 2,
+  });
   await expect(terminal.locator("circle, rect").first()).toHaveClass(/scelto/);
   await expect(
     page.getByRole("dialog", { name: "Configura bocchetta", exact: true }),

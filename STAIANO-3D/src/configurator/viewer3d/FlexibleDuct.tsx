@@ -13,8 +13,22 @@ import {
   flexibleFoilTexture,
 } from "./flexible-duct-geometry";
 import { XRAY_TAG } from "./xray";
+import { stackCollisionLabels } from "./collision-label-layout";
 
 const foilHeight = flexibleFoilTexture();
+
+// Registro delle etichette di collisione per contenitore canvas: serve a
+// impilarle senza sovrapposizioni quando più flessibili collidono vicini.
+const collisionLabelRegistry = new WeakMap<
+  HTMLElement,
+  Map<object, { el: HTMLElement; rect: { x: number; y: number; width: number; height: number } | null }>
+>();
+
+function collisionLabelsOf(parent: HTMLElement) {
+  let labels = collisionLabelRegistry.get(parent);
+  if (!labels) collisionLabelRegistry.set(parent, (labels = new Map()));
+  return labels;
+}
 
 export function FlexibleDuct({
   points,
@@ -77,6 +91,7 @@ export function FlexibleDuct({
   const warningPoint = collision?.point ?? points[0] ?? fallbackPoint;
   const { gl } = useThree();
   const warning = useRef<HTMLSpanElement | null>(null);
+  const labelToken = useMemo(() => ({}), []);
   const projected = useMemo(() => new THREE.Vector3(), []);
   useEffect(() => {
     if (!warnings || (shape && !collision) || !warningPoint) return;
@@ -89,6 +104,7 @@ export function FlexibleDuct({
       position: "absolute",
       top: "0",
       left: "0",
+      boxSizing: "border-box",
       background: "#fff",
       color: "#a12525",
       fontSize: collision ? "12.5px" : "12px",
@@ -100,21 +116,25 @@ export function FlexibleDuct({
       padding: "6px 8px",
       zIndex: "5",
       whiteSpace: collision ? "normal" : "nowrap",
-      // maxWidth dal canvas che contiene il banner, non dalla viewport.
-      maxWidth: `min(360px, ${Math.max(
-        0,
-        (gl.domElement.parentElement?.clientWidth ??
-          gl.domElement.clientWidth) - 32,
-      )}px)`,
+      overflowWrap: "break-word",
+      // % del contenitore (il canvas), non un px congelato al mount: se il
+      // contenitore è piccolo o non ancora laid-out la label non resta
+      // una colonna stretta per tutta la sessione.
+      maxWidth: collision ? "min(360px, calc(100% - 32px))" : "none",
       pointerEvents: "none",
     });
-    gl.domElement.parentElement?.appendChild(element);
+    if (collision) element.setAttribute("data-collision-label", "true");
+    const parent = gl.domElement.parentElement;
+    parent?.appendChild(element);
     warning.current = element;
+    if (collision && parent)
+      collisionLabelsOf(parent).set(labelToken, { el: element, rect: null });
     return () => {
       warning.current = null;
+      if (parent) collisionLabelsOf(parent).delete(labelToken);
       element.remove();
     };
-  }, [gl, shape, warningPoint, collision, warnings]);
+  }, [gl, shape, warningPoint, collision, warnings, labelToken]);
   useFrame(({ camera, size }) => {
     if (!warning.current || !warningPoint) return;
     projected
@@ -133,15 +153,36 @@ export function FlexibleDuct({
         Math.max(0, py - bannerH * 1.3),
         Math.max(0, size.height - bannerH),
       );
-    warning.current.style.transform = collision
-      ? `translate(${Math.min(Math.max(0, px + 10), Math.max(0, size.width - bannerW))}px,${Math.min(Math.max(0, py + 10), Math.max(0, size.height - bannerH))}px)`
-      : `translate(${clampX}px,${clampY}px)`;
-    warning.current.style.visibility =
+    const hidden =
       Math.abs(projected.z) > 1 ||
       Math.abs(projected.x) > 1 ||
-      Math.abs(projected.y) > 1
-        ? "hidden"
-        : "visible";
+      Math.abs(projected.y) > 1;
+    warning.current.style.visibility = hidden ? "hidden" : "visible";
+    if (!collision) {
+      warning.current.style.transform = `translate(${clampX}px,${clampY}px)`;
+      return;
+    }
+    // Collisione: impila le etichette dello stesso canvas per non coprirle
+    // a vicenda quando i punti di impatto sono vicini sullo schermo.
+    const parent = gl.domElement.parentElement;
+    if (!parent) return;
+    const labels = collisionLabelsOf(parent);
+    const own = labels.get(labelToken);
+    if (own) {
+      own.el = warning.current;
+      own.rect = hidden
+        ? null
+        : { x: px + 10, y: py + 10, width: bannerW, height: bannerH };
+    }
+    const entries = [...labels.values()].filter((entry) => entry.rect);
+    const placed = stackCollisionLabels(
+      entries.map((entry) => entry.rect!),
+      size.width,
+      size.height,
+    );
+    entries.forEach((entry, index) => {
+      entry.el.style.transform = `translate(${placed[index].x}px,${placed[index].y}px)`;
+    });
   });
   return shape ? (
     <group userData={{ [XRAY_TAG]: "system" }}>

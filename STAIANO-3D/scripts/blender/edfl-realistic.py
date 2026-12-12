@@ -38,7 +38,8 @@ for n in range(1,7):
         box(c,'Profile_end',(s*.494,-depth/2,0),(.012,.004,width-.05),profile)
     for i in range(n):
         z=(i-(n-1)/2)*pitch
-        for s in (-1,1): box(c,'Profile_wall',(0,0,z+s*(slot/2-.001)),(.976,depth-.004,.002),profile)
+        # Inner faces at +/-10 mm: free light exactly 20 mm (wall thickness outward).
+        for s in (-1,1): box(c,'Profile_wall',(0,0,z+s*(slot/2+.001)),(.976,depth-.004,.002),profile)
         box(c,'Deflector',(0,-depth/2+.011,z),(.974,.004,.011),vanes)
         if i<n-1: box(c,'Profile_separator',(0,-depth/2+.001,z+pitch/2),(.976,.006,.020),profile)
     bpy.ops.object.select_all(action='DESELECT')

@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { headerAmountState } from "./HeaderScenarioAmount";
+import {
+  headerAmountState,
+  normalizeRenameLabel,
+} from "./HeaderScenarioAmount";
 import { createProject } from "@/domain/project";
 import type { ContoTermicoMachineEstimate } from "@/domain/contotermico/estimate";
 
@@ -102,4 +105,38 @@ it("comune non impostato → noComune (niente importo anche con stima positiva)"
       estimate(0, 0),
     ),
   ).toEqual({ kind: "noComune", euro: null });
+});
+
+// Rename inline dalla barra superiore: stesse regole di ProjectSettings/dominio
+// (trim, vuoto→errore col messaggio di renameScenario, tetto 100 caratteri).
+it("normalizeRenameLabel: trim della label", () => {
+  expect(normalizeRenameLabel("  Alternativa 2  ")).toEqual({
+    ok: true,
+    label: "Alternativa 2",
+  });
+  expect(normalizeRenameLabel("Alternativa 2")).toEqual({
+    ok: true,
+    label: "Alternativa 2",
+  });
+});
+
+it("normalizeRenameLabel: vuota o soli spazi → errore del dominio, nessun rename", () => {
+  expect(normalizeRenameLabel("")).toEqual({
+    ok: false,
+    error: "Il nome dello scenario è obbligatorio.",
+  });
+  expect(normalizeRenameLabel("   ")).toEqual({
+    ok: false,
+    error: "Il nome dello scenario è obbligatorio.",
+  });
+});
+
+it("normalizeRenameLabel: oltre 100 caratteri → tagliata a 100", () => {
+  const long = "a".repeat(150);
+  const result = normalizeRenameLabel(`  ${long}  `);
+  expect(result.ok && result.label.length).toBe(100);
+  expect(normalizeRenameLabel("a".repeat(100))).toEqual({
+    ok: true,
+    label: "a".repeat(100),
+  });
 });

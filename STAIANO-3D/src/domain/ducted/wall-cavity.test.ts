@@ -27,6 +27,8 @@ import {
 import { addRectangle } from "../project";
 import { validateProject } from "../validation";
 import { setWallDrywall } from "../geometry/drywall";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
+import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 
 function fixture() {
   let p = guidedProjectFixture();
@@ -389,6 +391,108 @@ it(
   },
   120_000,
 );
+
+/** EGA6 1000x300 a parete col corpo del vecchio default superiore salvato. */
+function ega6UpperWallFixture() {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EGA6")!
+    .variants.find((v) => v.widthMm === 1000 && v.heightMm === 300)!;
+  p = addOperatorTerminal(p, {
+    familyCode: "EGA6",
+    variantId: variant.id,
+    operatingPointIndex: variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "return"),
+    ),
+    roomId: p.rooms[0].id,
+    systemId: p.hvacSystems[0].id,
+    use: "return",
+    mounting: "wall",
+    lengthMm: 1000,
+    position: p.rooms[0].centroid,
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = movePlacedDevice(
+    p,
+    terminalId,
+    { x: 0.2, y: 3 },
+    {
+      enabled: true,
+      grid: false,
+      stepM: 0.1,
+      toleranceM: 0.12,
+      orthogonal: false,
+      angle45: false,
+      parallel: false,
+    },
+  );
+  p = addTerminalPlenum(p, terminalId);
+  // Corpo come salvato prima del fix: superiore 1000x300x200, Ø248 impossibile
+  // sulla faccia alta 1000x200. Nessun sync: la posa libera è quella salvata.
+  return {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.attachmentId === terminalId
+        ? {
+            ...pl,
+            connectionPosition: "upper" as const,
+            connectionPositions: ["upper" as const, "upper" as const],
+            widthMm: 1000,
+            heightMm: 300,
+            depthMm: 200,
+            portCount: 2,
+            portDiameterMm: 248,
+          }
+        : pl,
+    ),
+  };
+}
+
+it("EGA6 superiore dietro muro pieno senza cavità: rotta vuota con avviso, mai nel vano griglia", () => {
+  const p = ega6UpperWallFixture();
+  expect(p.ducts!.length).toBeGreaterThan(0);
+  for (const duct of p.ducts!)
+    expect(ductRoute(p, duct), duct.id).toEqual([]);
+  const warnings = validateProject(p).filter(
+    (check) => check.code === "ductConnection" && check.status === "warning",
+  );
+  expect(warnings.length).toBeGreaterThan(0);
+  expect(warnings[0].message).toContain("dietro il muro pieno");
+});
+
+it("EGA6 superiore con cavità sufficiente: il flessibile resta dietro la parete", () => {
+  let p = ega6UpperWallFixture();
+  p = setWallDrywall(p, p.airTerminals.at(-1)!.wallId!, {
+    roomId: p.rooms[0].id,
+    offsetM: -0.8,
+  });
+  // Il sync della controparete può aver migrato il corpo: si ripristina la
+  // faccia superiore dichiarata per isolare il caso cavità.
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.attachmentId === terminalId
+        ? {
+            ...pl,
+            connectionPosition: "upper" as const,
+            connectionPositions: ["upper" as const, "upper" as const],
+            widthMm: 1000,
+            heightMm: 300,
+            depthMm: 200,
+            portCount: 2,
+            portDiameterMm: 248,
+          }
+        : pl,
+    ),
+  };
+  for (const duct of p.ducts!) {
+    const route = ductRoute(p, duct);
+    expect(route.length, duct.id).toBeGreaterThan(2);
+    expect(flexibleDuctCurve(route, duct.diameterMm!)).not.toBeNull();
+  }
+});
 
 it("insufficient cavity stays empty also at Ø200 (plenum deeper than the cavity)", () => {
   let p = fixture();

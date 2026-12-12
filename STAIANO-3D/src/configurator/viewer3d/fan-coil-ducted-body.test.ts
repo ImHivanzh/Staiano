@@ -103,10 +103,18 @@ it.each([
   },
 );
 
-it("leaves the url undefined (Gree default) outside the bare Aermec families", () => {
+it("bare Aermec fuori gate resta senza url (schizzo), mai il Gree", () => {
   const base = { catalogVersion: "v", widthMm: 800, heightMm: 240, depthMm: 700 };
-  expect(ductedMachineModelUrl({ ...base, productId: "gree-u-match-ducted" })).toBeUndefined();
   expect(ductedMachineModelUrl({ ...base, productId: "aermec-fcz999inesistente" })).toBeUndefined();
+  // Profondita stale (ne 453 ne 558): fanCoilModelUrl non risolve, niente fallback Gree.
+  expect(ductedMachineModelUrl({ ...placedItem("aermec-fcz950pr", "wall"), depthMm: 500 })).toBeUndefined();
+});
+
+it("id generico entro il gate manuale usa la referenza Gree", () => {
+  const base = { catalogVersion: "v", widthMm: 800, heightMm: 240, depthMm: 700 };
+  expect(ductedMachineModelUrl({ ...base, productId: "gree-u-match-ducted" })).toBe(
+    "/models/gree/u-match-ducted-realistic.glb",
+  );
 });
 
 it("non risolve mai l'url cabinet per il cabinet FCZ a vista", () => {

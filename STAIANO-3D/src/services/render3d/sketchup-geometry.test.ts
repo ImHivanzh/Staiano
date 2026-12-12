@@ -111,6 +111,34 @@ it("skips wireframe placeholders and decal plates, consolidates instanced parts"
   geometry.dispose();
 });
 
+it("keep seleziona solo il gruppo con sketchupId atteso; senza match ritorna []", () => {
+  const root = new THREE.Group();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
+  );
+  const material = new THREE.MeshStandardMaterial({ color: "#365aa8" });
+  const mk = (name: string, id: string) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { sketchupGroup: true, sketchupId: id };
+    g.add(new THREE.Mesh(geometry, material));
+    root.add(g);
+    return g;
+  };
+  const a = mk("Radiatore_A_1", "id-a");
+  mk("Bocchetta_B_1", "id-b");
+  const onlyA = sketchupMeshes(root, undefined, (_m, ud) => ud.sketchupId === "id-a");
+  expect(onlyA.length).toBeGreaterThan(0);
+  expect(onlyA.every((m) => m.name === "Radiatore_A_1")).toBe(true);
+  expect(new Set(onlyA.map((m) => m.groupId))).toEqual(new Set([a.uuid]));
+  expect(onlyA.every((m) => m.tag === "Apparecchi")).toBe(true);
+  expect(sketchupMeshes(root, undefined, (_m, ud) => ud.sketchupId === "-assente")).toEqual([]);
+  geometry.dispose();
+  material.dispose();
+});
+
 it("media texture pesata per alpha: i semitrasparenti contano meno, alpha 0 esclusi", () => {
   const data = new Uint8ClampedArray([
     255, 0, 0, 255, // rosso pieno, peso 255

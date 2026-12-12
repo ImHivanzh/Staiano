@@ -91,6 +91,7 @@ import {
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
+import { addTerminalCasing } from "@/domain/geometry/terminal-casing";
 import { placeEquipmentDraft } from "@/domain/geometry/equipment-draft";
 import { formatNumber } from "@/utils/format";
 import { deviceCodes } from "@/services/export/device-codes";
@@ -491,7 +492,9 @@ export function GraphicalDuctedConfigurator({
         : "Canale: clicca il plenum della bocchetta, poi la macchina. Il percorso è proposto e modificabile."
       : mode === "plenum"
         ? "Clicca una bocchetta o una macchina per creare il plenum già collegato. Escape annulla."
-        : mode === "heatPump"
+        : mode === "terminalCasing"
+          ? "Finto pilastro da bocchetta: clicca una bocchetta a parete configurata (o il suo plenum). Lo strumento resta attivo per le altre bocchette; Escape lo disarma."
+          : mode === "heatPump"
           ? "Clicca per inserire la pompa all’esterno. Escape annulla."
           : mode === "radiator" ||
               mode === "fanCoil" ||
@@ -653,7 +656,12 @@ export function GraphicalDuctedConfigurator({
       ? { kind: "machine" as const, id: system.id, rawId: id }
       : null;
   }
-  function pick(point: Point, deviceId?: string, draftId?: string) {
+  function pick(
+    point: Point,
+    deviceId?: string,
+    draftId?: string,
+    activate = false,
+  ) {
     useProjectStore.getState().setError(null);
     const selecting =
       mode === "select" ||
@@ -722,6 +730,69 @@ export function GraphicalDuctedConfigurator({
             : "Plenum creato e collegato alla macchina.",
         );
       }
+      return;
+    }
+    if (mode === "terminalCasing") {
+      // Prima del blocco activate: un doppio clic crea la cassa, non apre la
+      // configurazione della bocchetta. Lo strumento resta armato.
+      const clickedId = deviceId ?? draftId;
+      const clickedPlenum = clickedId
+        ? project.plenums.find((item) => item.id === clickedId)
+        : undefined;
+      const casingTerminal = clickedId
+        ? (project.airTerminals.find((item) => item.id === clickedId) ??
+          project.airTerminals.find(
+            (item) =>
+              item.id === clickedPlenum?.attachmentId ||
+              item.id === clickedPlenum?.directTerminalId,
+          ))
+        : undefined;
+      if (!casingTerminal) {
+        setNotice(
+          clickedDraft?.kind === "terminal"
+            ? "Bozza di bocchetta non configurata: posizionala e configurala a parete prima di creare il finto pilastro."
+            : "Clicca una bocchetta a parete configurata o il suo plenum per creare il finto pilastro da bocchetta.",
+        );
+        return;
+      }
+      if (casingTerminal.mounting === "ceiling") {
+        setNotice(
+          "Finto pilastro da bocchetta solo a parete: questa bocchetta è a soffitto.",
+        );
+        return;
+      }
+      if (casingTerminal.mounting !== "wall" || !casingTerminal.wallId) {
+        setNotice(
+          "Bocchetta non agganciata a una parete: agganciala al muro (o è già sulla faccia frontale della sua cassa) prima di creare il finto pilastro.",
+        );
+        return;
+      }
+      const holder: { notice?: string } = {};
+      try {
+        // Pre-validazione sul progetto mostrato: i rifiuti diventano notice,
+        // senza toccare lo store. Il commit ricalcola poi sulla baseline.
+        addTerminalCasing(project, casingTerminal.id);
+      } catch (e) {
+        setNotice(e instanceof Error ? e.message : "Operazione non riuscita.");
+        return;
+      }
+      commit((current) => {
+        const created = addTerminalCasing(current, casingTerminal.id);
+        holder.notice = created.notice;
+        return created.project;
+      });
+      const commitError = useProjectStore.getState().error;
+      if (commitError) {
+        setNotice(commitError);
+        return;
+      }
+      setSelectedId(casingTerminal.id);
+      if (mainPlan)
+        useProjectStore
+          .getState()
+          .select({ kind: "device", id: casingTerminal.id });
+      setCursor(null);
+      setNotice(holder.notice ?? "");
       return;
     }
     if (mode === "duct") {
@@ -802,12 +873,20 @@ export function GraphicalDuctedConfigurator({
         : undefined;
       const equipmentDraft = id
         ? project.equipmentDrafts?.find(
-            (item) => item.id === id && item.type === "radiator",
+            (item) =>
+              item.id === id &&
+              (item.type === "radiator" ||
+                item.type === "fanCoil" ||
+                item.type === "split" ||
+                item.type === "vrv"),
           )
         : undefined;
-      if (!id || (!category && !draft && !equipmentDraft)) {
+      const machineDraft = id
+        ? drafts.find((item) => item.id === id && item.kind === "machine")
+        : undefined;
+      if (!id || (!category && !draft && !equipmentDraft && !machineDraft)) {
         setNotice(
-          "Clicca una bocchetta, un radiatore o un ventilconvettore, non una macchina.",
+          "Clicca una bocchetta, un radiatore, un ventilconvettore, una macchina canalizzata o un’unità interna split/VRV.",
         );
         return;
       }
@@ -908,7 +987,7 @@ export function GraphicalDuctedConfigurator({
         if (mainPlan)
           useProjectStore.getState().select({ kind: "device", id: draft.id });
         setCursor(null);
-        setNotice("Elemento salvato. Cliccalo per configurarlo.");
+        setNotice("Elemento salvato. Doppio clic per configurarlo.");
       }
       return;
     }
@@ -953,6 +1032,7 @@ export function GraphicalDuctedConfigurator({
           useProjectStore
             .getState()
             .select({ kind: "device", id: draftId ?? deviceId! });
+        if (!activate) return;
         setEquipmentTarget({
           point: equipmentDraft?.position ?? device!.position,
           installation,
@@ -973,6 +1053,7 @@ export function GraphicalDuctedConfigurator({
           useProjectStore
             .getState()
             .select({ kind: "device", id: draftId ?? deviceId! });
+        if (!activate) return;
         const blocked = configurationBlock(project, draftId ?? deviceId!);
         if (blocked) {
           setNotice("");
@@ -1001,16 +1082,18 @@ export function GraphicalDuctedConfigurator({
               ductedInstallationId: clickedSystem.installationId,
             });
         }
-        const blocked = configurationBlock(
-          project,
-          clickedDraft?.id ?? deviceId!,
-        );
-        if (blocked) {
-          setNotice("");
-          useProjectStore.getState().setError(blocked);
-          return;
+        if (activate) {
+          const blocked = configurationBlock(
+            project,
+            clickedDraft?.id ?? deviceId!,
+          );
+          if (blocked) {
+            setNotice("");
+            useProjectStore.getState().setError(blocked);
+            return;
+          }
+          setMachineOpen(true);
         }
-        setMachineOpen(true);
       } else if (clickedTerminal || clickedDraft?.kind === "terminal") {
         if (mainPlan)
           useProjectStore
@@ -1028,16 +1111,18 @@ export function GraphicalDuctedConfigurator({
           useProjectStore.setState({
             ductedInstallationId: ownerInstallationId,
           });
-        const blocked = configurationBlock(
-          project,
-          clickedDraft?.id ?? deviceId!,
-        );
-        if (blocked) {
-          setNotice("");
-          useProjectStore.getState().setError(blocked);
-          return;
+        if (activate) {
+          const blocked = configurationBlock(
+            project,
+            clickedDraft?.id ?? deviceId!,
+          );
+          if (blocked) {
+            setNotice("");
+            useProjectStore.getState().setError(blocked);
+            return;
+          }
+          setTerminalOpen(true);
         }
-        setTerminalOpen(true);
       } else if (mainPlan && deviceId)
         useProjectStore.getState().select({ kind: "device", id: deviceId });
       return;
@@ -1080,7 +1165,7 @@ export function GraphicalDuctedConfigurator({
         if (mainPlan)
           useProjectStore.getState().select({ kind: "device", id: draft.id });
         setCursor(null);
-        setNotice("Elemento salvato. Cliccalo per configurarlo.");
+        setNotice("Elemento salvato. Doppio clic per configurarlo.");
       }
       return;
     }
@@ -1143,7 +1228,7 @@ export function GraphicalDuctedConfigurator({
       if (mainPlan && placedId)
         useProjectStore.getState().select({ kind: "device", id: placedId });
       setCursor(null);
-      setNotice("Elemento salvato. Cliccalo per configurarlo.");
+      setNotice("Elemento salvato. Doppio clic per configurarlo.");
       if (
         mainPlan &&
         (useProjectStore.getState().project!.ductedDrafts?.length ?? 0) >
@@ -1339,7 +1424,7 @@ export function GraphicalDuctedConfigurator({
       ...(project.hydronicSystems ?? []).map((system) => system.outdoorUnit),
     ].find((item) => item.id === initialId);
     if (draft || device)
-      pick((draft ?? device)!.position, device?.id, draft?.id);
+      pick((draft ?? device)!.position, device?.id, draft?.id, true);
   });
   useEffect(() => initialConfiguration.current(), []);
   const previewRoute =
@@ -1459,6 +1544,15 @@ export function GraphicalDuctedConfigurator({
               onClick={() => start("plenum")}
             >
               <EquipmentIcon type="plenum" />
+            </button>
+            <button
+              className={`bottone chiara ${styles.iconButton}`}
+              aria-label="Finto pilastro da bocchetta"
+              title="Finto pilastro da bocchetta: crea la cassa sulla bocchetta a parete (resta attivo, Escape disarma)"
+              aria-pressed={mode === "terminalCasing"}
+              onClick={() => start("terminalCasing")}
+            >
+              <EquipmentIcon type="drywall" />
             </button>
             <span className={styles.toolSeparator} aria-hidden="true" />
             <button

@@ -1,15 +1,28 @@
 import shells from "../../../public/models/outdoor/manifest.json";
 
-export type OutdoorShell = "compatta" | "alta" | "larga";
-
-/** Size class of the reconstructed split/VRV casing; the viewer fits the saved dimensions to it. */
-export function outdoorShellClass(widthM: number, heightM: number): OutdoorShell {
-  if (widthM > 1.2) return "larga";
-  return heightM > 0.75 ? "alta" : "compatta";
+export interface OutdoorShellModel {
+  url: string;
+  referenceMm: number[];
+  fanCount: number;
 }
 
-export function outdoorShellUrl(shell: OutdoorShell) {
-  return shells.find((entry) => entry.shell === shell)!.url;
+/**
+ * Outdoor casing gate: EXACT (width, height, depth) match against the per-envelope manifest
+ * (one GLB per distinct split/VRV catalogue envelope). No match (manually edited dimensions
+ * or sizes outside the generated envelopes) returns null and OutdoorCabinet falls back to its
+ * sketch casing — never a best-match stretch, so anisotropy stays 1 on every resolved shell.
+ */
+export function outdoorShellForDimensions(
+  widthM: number,
+  heightM: number,
+  depthM: number,
+): OutdoorShellModel | null {
+  const dims = [widthM, heightM, depthM].map((value) => Math.round(value * 1000));
+  return (
+    shells.find((entry) =>
+      entry.referenceMm.every((value, index) => value === dims[index]),
+    ) ?? null
+  );
 }
 
 /** Fan plate of the casing models: width fraction and left offset (m), as built in outdoor-unit-shells.py. */

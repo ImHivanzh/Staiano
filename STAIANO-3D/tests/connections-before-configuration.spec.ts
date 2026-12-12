@@ -17,7 +17,7 @@ for (const width of [1024, 1920])
     const plan = page.getByRole("region", {
       name: "Configurazione grafica canalizzato",
     });
-    await plan.getByTestId("draft-machine").click();
+    await plan.getByTestId("draft-machine").dblclick();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".notifica-toast[role=alert]")).toContainText(
       "Collega prima le bocchette",
@@ -26,14 +26,14 @@ for (const width of [1024, 1920])
       await expect(page.locator(".notifica-toast[role=alert]")).toHaveCount(0, {
         timeout: 10000,
       });
-      await plan.getByTestId("draft-machine").click();
+      await plan.getByTestId("draft-machine").dblclick();
       await expect(page.locator(".notifica-toast[role=alert]")).toBeVisible();
       await page
         .getByRole("button", { name: "Chiudi errore", exact: true })
         .click();
     }
     await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     await expect(plan.getByTestId("draft-terminal")).toHaveCount(1);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".notifica-toast[role=alert]")).toContainText(
@@ -49,7 +49,7 @@ for (const width of [1024, 1920])
     await plan.getByTestId("draft-terminal").click();
     await expect(plan.getByTestId("pending-connection")).toHaveCount(2);
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     await expect(page.locator(".notifica-toast[role=alert]")).toHaveText(
       "Configura prima la macchina.",
     );
@@ -60,7 +60,7 @@ for (const width of [1024, 1920])
       .getByRole("button", { name: "Chiudi errore", exact: true })
       .click();
     await expect(page.locator(".notifica-toast[role=alert]")).toHaveCount(0);
-    await plan.getByTestId("draft-machine").click();
+    await plan.getByTestId("draft-machine").dblclick();
     const machine = page.getByRole("dialog", {
       name: "Scegli macchina canalizzata",
       exact: true,
@@ -103,7 +103,7 @@ for (const width of [1024, 1920])
     await expect(machine).toHaveCount(0);
     await expect(plan.getByTestId("draft-machine")).toHaveCount(0);
     await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
-    await plan.getByTestId("draft-terminal").click();
+    await plan.getByTestId("draft-terminal").dblclick();
     await expect(plan.getByTestId("draft-terminal")).toHaveCount(1);
     const terminal = page.getByRole("dialog", {
       name: "Scegli bocchetta sul punto",
@@ -125,7 +125,7 @@ for (const width of [1024, 1920])
       .click();
     await expect(terminal).toHaveCount(0);
     await expect(plan.getByTestId("terminal-supply")).toHaveCount(1);
-    await plan.getByTestId("draft-heatPump").click();
+    await plan.getByTestId("draft-heatPump").dblclick();
     const pump = page.getByRole("dialog", {
       name: "Scegli pompa di calore",
       exact: true,

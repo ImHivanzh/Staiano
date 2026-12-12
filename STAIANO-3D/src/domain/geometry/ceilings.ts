@@ -15,7 +15,10 @@ import { roomWallSpan } from "./placement";
 import { drywallGeometry } from "./drywall";
 import { drywallSideForRoom } from "./drywall-sides";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
-import { wallTerminalExtentMm } from "@/domain/air-terminals/wall-level";
+import {
+  LOW_WALL_BOTTOM_M,
+  wallTerminalExtentMm,
+} from "@/domain/air-terminals/wall-level";
 
 export function ceilingBandPolygon(
   project: Project,
@@ -268,12 +271,15 @@ export function syncCeilingTerminals(project: Project): Project {
       return {
         ...t,
         // Il pavimento vince sul soffitto: con una stanza più bassa della
-        // griglia il centro resta a extent/2 e il top supera il soffitto
-        // (lo segnalano le collisioni), mai sotto il pavimento.
+        // griglia il centro resta a LOW_WALL_BOTTOM_M + extent/2 e il top
+        // supera il soffitto (lo segnalano le collisioni), mai sotto il
+        // bordo minimo dal pavimento.
         // Su un terminale bloccato il sollevamento dal pavimento non si
         // applica (il lock ferma gli spostamenti, come in attach/fit); il
         // clamp dal soffitto qui sopra resta quello pre-esistente.
-        elevationM: t.locked ? capped : Math.max(extent / 2000, capped),
+        elevationM: t.locked
+          ? capped
+          : Math.max(LOW_WALL_BOTTOM_M + extent / 2000, capped),
       };
     }),
   };

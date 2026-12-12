@@ -34,9 +34,7 @@ test("propone la taglia al secondo apparecchio della stanza", async ({
       .getByRole("button", { name: "Ventilconvettore", exact: true })
       .click();
     await pickPlanPoint(plan, x, 0.4);
-    await plan.getByTestId("draft-fanCoil").click();
-    if (!(await popup.isVisible()))
-      await plan.getByTestId("draft-fanCoil").click();
+    await plan.getByTestId("draft-fanCoil").dblclick();
     await popup
       .getByRole("group", { name: "Marca" })
       .getByRole("button", { name: /Olimpia/ })

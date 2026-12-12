@@ -44,7 +44,7 @@ async function connectedMachine(page: Page) {
   await plan.getByTestId("draft-machine").click();
   await plan.getByTestId("draft-terminal").click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-machine").click();
+  await plan.getByTestId("draft-machine").dblclick();
   return plan;
 }
 for (const viewport of [
@@ -64,7 +64,7 @@ for (const viewport of [
     await expectPopupFrame(picker, viewport);
     await page.keyboard.press("Escape");
     await expect(plan.getByTestId("draft-machine")).toHaveCount(1);
-    await plan.getByTestId("draft-machine").click();
+    await plan.getByTestId("draft-machine").dblclick();
     await picker
       .getByRole("group", { name: "Marca canalizzato" })
       .getByRole("button", { name: "Daikin", exact: true })
@@ -84,7 +84,7 @@ for (const viewport of [
       .locator("footer")
       .getByRole("button", { name: "Salva", exact: true })
       .click();
-    await plan.getByRole("button", { name: /^Macchina UI/ }).click();
+    await plan.getByRole("button", { name: /^Macchina UI/ }).dblclick();
     await expect(models.filter({ hasText: chosen })).toHaveAttribute(
       "aria-pressed",
       "true",

@@ -85,6 +85,8 @@ for (const width of [1920, 1024]) {
         .getByRole("button", { name: "Seleziona", exact: true })
         .click();
       await draft.click();
+      await expect(popup).toHaveCount(0);
+      await draft.dblclick();
       await expect(popup).toBeVisible();
       await expect(page.locator("#proprieta-progetto")).not.toBeVisible();
       await popup
@@ -92,7 +94,7 @@ for (const width of [1920, 1024]) {
         .getByRole("button", { name: "Annulla", exact: true })
         .click();
       await expect(draft).toHaveCount(1);
-      await draft.click();
+      await draft.dblclick();
       async function chooseRadiator() {
         if (type !== "radiator") return;
         await popup
@@ -129,6 +131,8 @@ for (const width of [1920, 1024]) {
       await expect(device).toHaveCount(1);
       const id = await device.getAttribute("data-device-id");
       await device.locator("rect").first().click();
+      await expect(popup).toHaveCount(0);
+      await device.locator("rect").first().dblclick();
       await expect(popup).toBeVisible();
       await chooseRadiator();
       if (type === "fanCoil")
@@ -220,7 +224,7 @@ test("secondo punto radiatore dimezza la potenza di default del primo", async ({
   await expect(drafts).toHaveCount(2);
   await plan.getByRole("button", { name: "Seleziona", exact: true }).click();
   for (const index of [0, 1]) {
-    await drafts.nth(index).click();
+    await drafts.nth(index).dblclick();
     await expect(popup).toBeVisible();
     await expect(
       popup.getByLabel("Potenza da coprire con questo punto (W)"),

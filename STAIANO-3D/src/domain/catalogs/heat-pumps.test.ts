@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Box3, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
 import {
   archivedDocument,
@@ -181,5 +183,69 @@ describe("heat pump 3D models", () => {
       expect(url, p.id).not.toBeNull();
       expect(existsSync(join(process.cwd(), "public", url!)), p.id).toBe(true);
     }
+  });
+
+  // Il viewer scala il GLB non-uniformemente sulle quote di catalogo (larghezza×altezza×profondità):
+  // se la bbox nativa differisce da quelle quote il modello si deforma (es. ventola a ellisse).
+  it("keeps every GLB native size within 20 mm of the catalogue size, with viewer scaling anisotropy ≤ 1.10", async () => {
+    const { heatPumpModelUrl } = await import("./heat-pump-models");
+    expect(heatPumpCatalog.products).toHaveLength(157);
+    const native = new Map<string, [number, number, number]>();
+    const nativeSize = async (url: string) => {
+      let size = native.get(url);
+      if (!size) {
+        const data = readFileSync(join(process.cwd(), "public", url));
+        const model = await new GLTFLoader().parseAsync(
+          data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+          "",
+        );
+        const v = new Box3().setFromObject(model.scene).getSize(new Vector3());
+        size = [v.x * 1000, v.y * 1000, v.z * 1000];
+        native.set(url, size);
+      }
+      return size;
+    };
+    for (const p of heatPumpCatalog.products) {
+      const url = heatPumpModelUrl(p)!;
+      const [nw, nh, nd] = await nativeSize(url);
+      for (const diff of [
+        Math.abs(p.widthMm - nw),
+        Math.abs(p.heightMm - nh),
+        Math.abs(p.depthMm - nd),
+      ])
+        expect(Math.round(diff * 10) / 10, `${p.id} ${url}`).toBeLessThanOrEqual(20);
+      const scales = [p.widthMm / nw, p.heightMm / nh, p.depthMm / nd];
+      expect(Math.max(...scales) / Math.min(...scales), `${p.id} ${url}`).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  it("resolves the Altherma 3 R GLB also for catalogues with inverted width/height", async () => {
+    const { heatPumpModelUrl } = await import("./heat-pump-models");
+    const legacy = heatPumpCatalogAtVersion("heat-pumps-9e3730348d934831")!.products.find(
+      (p) => p.model === "ERGA04EV",
+    )!;
+    expect([legacy.widthMm, legacy.heightMm]).toEqual([740, 884]);
+    const current = heatPumpCatalog.products.find((p) => p.model === "ERGA04EV")!;
+    expect(heatPumpModelUrl(legacy)).toBe("/models/hvac/heat-pump-daikin-altherma-3r-740.glb");
+    expect(heatPumpModelUrl(legacy)).toBe(heatPumpModelUrl(current));
+  });
+
+  it("exports spinning impellers for Daikin louvre units and LG Monoblocco G top fans", async () => {
+    const nodeNames = async (url: string) => {
+      const data = readFileSync(join(process.cwd(), "public", url));
+      const model = await new GLTFLoader().parseAsync(
+        data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+        "",
+      );
+      const names: string[] = [];
+      model.scene.traverse((object) => names.push(object.name));
+      return names;
+    };
+    for (const file of ["740", "870", "1003"]) {
+      const names = await nodeNames(`/models/hvac/heat-pump-daikin-altherma-3r-${file}.glb`);
+      expect(names.some((n) => n.startsWith("FanBlades_")), file).toBe(true);
+    }
+    const lg = await nodeNames("/models/hvac/heat-pump-lg-therma-v-g-1640.glb");
+    expect(lg.filter((n) => n.startsWith("FanBladesTop_"))).toHaveLength(2);
   });
 });

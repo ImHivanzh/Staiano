@@ -4,7 +4,7 @@ import { lazy, Suspense } from "react";
 import * as THREE from "three";
 import { OutdoorFan } from "./OutdoorFan";
 import { ModelAssetBoundary } from "./ModelAssetBoundary";
-import { outdoorFanLayout, outdoorShellClass, outdoorShellUrl } from "@/domain/catalogs/outdoor-shells";
+import { outdoorFanLayout, outdoorShellForDimensions } from "@/domain/catalogs/outdoor-shells";
 
 const OutdoorShellBody = lazy(() => import("./SplitWallBody"));
 const bezel = new THREE.RingGeometry(1, 1.16, 48);
@@ -55,16 +55,19 @@ export function OutdoorCabinet({
   // shortcut: unseen fan topology uses casing proportions; replace with per-model topology when OEM meshes are available.
   const fans = h > 1.3 ? [-h * 0.23, h * 0.23] : [0];
   const radius = Math.min(w * 0.28, (h * 0.34) / fans.length);
-  if (shell) {
+  // Exact-envelope casing only; outside the generated envelopes the sketch casing below is
+  // used as-is (no stretch of a neighbouring size onto these dimensions).
+  const shellModel = shell ? outdoorShellForDimensions(w, h, d) : null;
+  if (shell && shellModel) {
     const { radius: fanRadius, centres: placements } = outdoorFanLayout(w, h);
     const casing = (
       <mesh geometry={box} material={finishes[Number(dark)]} position={[0, footHeight / 2, 0]} scale={[w, h - footHeight, d]} castShadow receiveShadow />
     );
     return (
       <group dispose={null}>
-        <ModelAssetBoundary fallback={casing}>
+        <ModelAssetBoundary fallback={casing} assetUrl={shellModel.url}>
           <Suspense fallback={casing}>
-            <OutdoorShellBody url={outdoorShellUrl(outdoorShellClass(w, h))} width={w} height={h} depth={d} />
+            <OutdoorShellBody url={shellModel.url} width={w} height={h} depth={d} />
           </Suspense>
         </ModelAssetBoundary>
         {placements.map(([x, y]) => (

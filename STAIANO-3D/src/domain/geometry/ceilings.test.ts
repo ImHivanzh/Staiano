@@ -196,14 +196,17 @@ it("keeps a wall terminal face below the plasterboard, never in the void above i
   const low = syncCeilingTerminals({ ...base, airTerminals: [{ ...wall, elevationM: 1.5 }] });
   expect(low.airTerminals[0].elevationM).toBe(1.5);
   // Verticale 1000 mm (extent = lunghezza): a centro 0,25 il bordo basso
-  // scenderebbe sotto il pavimento; la sync solleva il centro a 0,50.
+  // è a 0 (post-edit); la sync solleva a bordo 0,20 ⇒ centro 0,20 + 0,50.
   const vertical = syncCeilingTerminals({
     ...base,
     airTerminals: [
       { ...wall, elevationM: 0.25, widthMm: 1000, heightMm: 300, wallVertical: true },
     ],
   });
-  expect(vertical.airTerminals[0].elevationM).toBeCloseTo(0.5, 6);
+  expect(vertical.airTerminals[0].elevationM).toBeCloseTo(0.7, 6);
+  expect(
+    vertical.airTerminals[0].elevationM! - 1000 / 2000,
+  ).toBeCloseTo(0.2, 6);
   const verticalValid = syncCeilingTerminals({
     ...base,
     airTerminals: [
@@ -211,14 +214,15 @@ it("keeps a wall terminal face below the plasterboard, never in the void above i
     ],
   });
   expect(verticalValid.airTerminals[0].elevationM).toBe(1.4);
-  // Orizzontale sano (bordo basso a 0,10): nessuna modifica.
+  // Orizzontale con bordo basso a 0,10 (vecchia quota «in basso»): ora
+  // sotto il minimo 0,20, la sync solleva a bordo 0,20 ⇒ centro 0,20 + 0,15.
   const horizontal = syncCeilingTerminals({
     ...base,
     airTerminals: [
       { ...wall, elevationM: 0.25, widthMm: 1000, heightMm: 300, wallVertical: false },
     ],
   });
-  expect(horizontal.airTerminals[0].elevationM).toBe(0.25);
+  expect(horizontal.airTerminals[0].elevationM).toBeCloseTo(0.35, 6);
   // F6: bloccata, il sollevamento dal pavimento non si applica (resta il
   // clamp dal soffitto pre-esistente); sbloccata, si solleva.
   const lockedVertical = syncCeilingTerminals({
@@ -250,7 +254,7 @@ it("keeps a wall terminal face below the plasterboard, never in the void above i
   });
   expect(lockedHigh.airTerminals[0].elevationM).toBeCloseTo(2.0 - 0.5 - 0.05, 6);
   // F7: soffitto impossibile (0,4 m < extent 1 m): vince il pavimento, il
-  // centro resta a extent/2 e il top supera il soffitto.
+  // centro resta a 0,20 + extent/2 e il top supera il soffitto.
   const lowCeiling = {
     ...base,
     rooms: base.rooms.map((r) => (r.id === room.id ? { ...r, ceilingHeightM: 0.4 } : r)),
@@ -258,5 +262,5 @@ it("keeps a wall terminal face below the plasterboard, never in the void above i
       { ...wall, elevationM: 0.25, widthMm: 1000, heightMm: 300, wallVertical: true },
     ],
   };
-  expect(syncCeilingTerminals(lowCeiling).airTerminals[0].elevationM).toBeCloseTo(0.5, 6);
+  expect(syncCeilingTerminals(lowCeiling).airTerminals[0].elevationM).toBeCloseTo(0.7, 6);
 });

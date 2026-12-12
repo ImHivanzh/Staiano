@@ -27,7 +27,10 @@ it("EBLS 400x200: due stacchi di catalogo per la stessa misura, il plenum si cre
   const terminal = project.airTerminals.at(-1)!;
   const withPlenum = addTerminalPlenum(project, terminal.id);
   const plenum = withPlenum.plenums.at(-1)!;
-  expect([plenum.widthMm, plenum.heightMm, plenum.depthMm].sort()).toContain(200);
+  // A parete il default tra le due voci ambigue è la laterale (P=300), non la
+  // superiore (P=200) che finirebbe sulla faccia alta dentro il muro.
+  expect(plenum.connectionPosition).toBe("lateral");
+  expect(plenum.depthMm).toBe(300);
 });
 
 it("EGA6 300x400: il catalogo pubblica solo 400x300, il plenum si crea ruotato", () => {

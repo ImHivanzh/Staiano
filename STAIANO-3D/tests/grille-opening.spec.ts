@@ -19,7 +19,7 @@ async function placeReturnGrille(page: Page, family: string) {
   await plan.getByTestId("draft-terminal").click();
   await plan.getByRole("button", { name: /^Macchina UI/ }).click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-terminal").click();
+  await plan.getByTestId("draft-terminal").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Scegli bocchetta sul punto",
   });
@@ -212,4 +212,11 @@ test("click on the EGQ-PUSH grille in 3D opens and closes the door", async ({
   await canvas.screenshot({ path: testInfo.outputPath("egq-push-open.png") });
   await page.mouse.click(point.x, point.y);
   await expect(closed).toHaveCount(1);
+  // Doppio clic da anta chiusa: il 1° clic la apre, il 2° apre la
+  // configurazione senza richiuderla.
+  await page.mouse.click(point.x, point.y, { clickCount: 2 });
+  await expect(
+    page.getByRole("dialog", { name: "Configura bocchetta", exact: true }),
+  ).toBeVisible();
+  await expect(opened).toHaveCount(1);
 });

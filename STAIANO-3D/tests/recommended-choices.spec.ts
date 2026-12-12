@@ -211,7 +211,7 @@ for (const width of [1920, 1024]) {
     await plan.getByTestId("draft-heatPump").click();
     await plan.getByRole("button", { name: /^Macchina UI/ }).click();
     await page.keyboard.press("Escape");
-    await plan.getByTestId("draft-heatPump").click();
+    await plan.getByTestId("draft-heatPump").dblclick();
     await expect(page.locator("#proprieta-progetto")).not.toBeVisible();
     const pump = page.getByRole("dialog", { name: "Scegli pompa di calore" });
     const recommended = pump.locator('button[data-recommended="true"]');
@@ -243,7 +243,7 @@ for (const width of [1920, 1024]) {
         type === "fanCoil" ? fixture.rooms[1].centroid.x : 4,
         0.4,
       );
-      await plan.getByTestId(`draft-${type}`).click();
+      await plan.getByTestId(`draft-${type}`).dblclick();
       const popup = page.getByRole("dialog", { name: "Configura apparecchio" });
       if (type === "fanCoil")
         await chooseFanCoilModel(popup, {

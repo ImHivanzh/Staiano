@@ -47,22 +47,26 @@ export function grilleOpens(item: { family: string; style?: string | null }) {
   );
 }
 
-export function EcoclimaGrille({ model, width, height, open, color }: {
-  model: "ebl" | "egf" | "egf-push";
+/** Per-variant GLB (public/models/ecoclima/<family>/<productId>.glb, scripts/blender/ecoclima-grilles-realistic.py):
+ * built at the catalog face, so width/height scales stay ~1 instead of stretching one 600x400 file. */
+export function EcoclimaGrille({ url, family, width, height, open, color }: {
+  url: string; family: string;
   width: number; height: number; open: boolean; color: string;
 }) {
-  const gltf = useLoader(GLTFLoader, `/models/hvac/${model}-realistic.glb`);
+  const gltf = useLoader(GLTFLoader, url);
   const progress = useRef(0);
-  const { scene, hinge, finish, filterMaterials } = useMemo(() => {
+  const { scene, hinge, finish, filterMaterials, perfMaterials, size } = useMemo(() => {
     const scene = gltf.scene.clone(true);
+    const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
     let hinge: THREE.Object3D = new THREE.Group();
-    const natural = model === "ebl" && !color;
+    const natural = family === "EBL" && !color;
     const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? RAL9016 : natural ? "#b5bdbf" : "#efefed";
     const finish = new THREE.MeshStandardMaterial({ color: tint, metalness: natural ? .95 : 0, roughness: natural ? .36 : .4, side: THREE.DoubleSide });
-    if (model === "egf-push") {
+    if (grilleOpens({ family })) {
       hinge = grilleHinge(scene) ?? hinge;
     }
     const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
+    const tintedPerf = new Map<string, THREE.MeshStandardMaterial>();
     scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         // Cartuccia filtro 29 mm avanti: nel GLB è ~31 mm dietro il piano parete
@@ -71,7 +75,19 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
         // spostamento: tessuto 10..22, rete 22,7..23,8 — a filo della cornice
         // fissa (23) e dietro il fronte dell'anta chiusa (mobile a 25).
         if (/^(Filtro|Interno)/.test(object.name)) object.position.z += 0.029;
-        if (/^(Cornice|Pannello_forato|Aletta)/.test(object.name)) object.material = finish;
+        // Il pannello forato EGF è una texture tile su piastra bianca: la tinta moltiplica
+        // la mappa (fori scuri preservati) invece di sostituirla con la finitura piena.
+        if (/^(Cornice|Pannello_forato|Aletta)/.test(object.name)) {
+          const original = object.material;
+          if (original instanceof THREE.MeshStandardMaterial && original.map) {
+            if (!tintedPerf.has(original.uuid)) {
+              const clone = original.clone();
+              clone.color.set(tint);
+              tintedPerf.set(original.uuid, clone);
+            }
+            object.material = tintedPerf.get(original.uuid);
+          } else object.material = finish;
+        }
         // Il tessuto del filtro è quasi bianco: nell'app si perde sul telaio
         // chiaro, quindi lo scurisco perché si legga dentro la griglia.
         // La rete (materiale metallico ~0,19) diventa opaca: da metallica
@@ -89,12 +105,13 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
         object.castShadow = true; object.receiveShadow = true;
       }
     });
-    return { scene, hinge, finish, filterMaterials: [...tintedFilter.values()] };
-  }, [gltf, model, color]);
+    return { scene, hinge, finish, filterMaterials: [...tintedFilter.values()], perfMaterials: [...tintedPerf.values()], size };
+  }, [gltf, url, family, color]);
   useEffect(() => () => {
     finish.dispose();
     filterMaterials.forEach((material) => material.dispose());
-  }, [finish, filterMaterials]);
+    perfMaterials.forEach((material) => material.dispose());
+  }, [finish, filterMaterials, perfMaterials]);
   const hingeRef = useRef(hinge);
   useEffect(() => { hingeRef.current = hinge; }, [hinge]);
   const invalidate = useThree((state) => state.invalidate);
@@ -117,7 +134,7 @@ export function EcoclimaGrille({ model, width, height, open, color }: {
       invalidate();
     }
   });
-  return <group scale={[width / .6, height / .4, 1]} dispose={null}>
+  return <group scale={[width / size.x, height / size.y, 1]} dispose={null}>
     <primitive object={scene} />
   </group>;
 }

@@ -38,7 +38,7 @@ test("split reale: salva, ricarica e sincronizza selezione2D/3D", async ({
   });
   await plan.getByRole("button", { name: "Split", exact: true }).click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-split").click();
+  await plan.getByTestId("draft-split").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -62,7 +62,7 @@ test("split reale: salva, ricarica e sincronizza selezione2D/3D", async ({
   expect((await exportPlenumFixture(page)).hvacSystems).toEqual(
     saved.hvacSystems,
   );
-  await plan.getByTestId("split-2d").click();
+  await plan.getByTestId("split-2d").dblclick();
   await expect(pressedSplit(popup)).toHaveAttribute("data-id", selected);
   await popup
     .locator("footer")
@@ -120,7 +120,7 @@ test("LG Standard Plus a parete è configurabile e persiste", async ({
   });
   await plan.getByRole("button", { name: "Split", exact: true }).click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-split").click();
+  await plan.getByTestId("draft-split").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -158,7 +158,7 @@ test("LG Standard Plus a parete è configurabile e persiste", async ({
   expect((await exportPlenumFixture(page)).hvacSystems).toEqual(
     wallSaved.hvacSystems,
   );
-  await plan.getByTestId("split-2d").click();
+  await plan.getByTestId("split-2d").dblclick();
   await pickSplit(popup, "lg-h18s1da-mono");
   await popup
     .locator("footer")
@@ -188,7 +188,7 @@ test("LG Round Cassette resta circolare in pianta dopo il reload", async ({
   });
   await plan.getByRole("button", { name: "Split", exact: true }).click();
   await pickPlanPoint(plan, 2.1, 1.9);
-  await plan.getByTestId("draft-split").click();
+  await plan.getByTestId("draft-split").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

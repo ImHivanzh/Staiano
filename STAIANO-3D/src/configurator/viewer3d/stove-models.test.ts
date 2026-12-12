@@ -317,3 +317,182 @@ it.each(
   },
 );
 
+// --- Stufe a legna: bbox entro il catalogo tecnico e flue tonda al diametro dichiarato ---
+type GlbVec3 = [number, number, number];
+type GlbMat4 = number[];
+const GLB_IDENTITY: GlbMat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+function glbMul(a: GlbMat4, b: GlbMat4): GlbMat4 {
+  const out = new Array<number>(16).fill(0);
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++)
+      for (let k = 0; k < 4; k++) out[r * 4 + c] += a[r * 4 + k] * b[k * 4 + c];
+  return out;
+}
+function glbTrs(t?: number[], q?: number[], s?: number[]): GlbMat4 {
+  const [x = 0, y = 0, z = 0, w = 1] = q ?? [];
+  const [sx = 1, sy = 1, sz = 1] = s ?? [];
+  const [tx = 0, ty = 0, tz = 0] = t ?? [];
+  const rot: GlbMat4 = [
+    1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 0,
+    2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 0,
+    2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y), 0,
+    0, 0, 0, 1,
+  ];
+  const scl: GlbMat4 = [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1];
+  const trn: GlbMat4 = [1, 0, 0, tx, 0, 1, 0, ty, 0, 0, 1, tz, 0, 0, 0, 1];
+  return glbMul(trn, glbMul(rot, scl));
+}
+function glbApply(m: GlbMat4, p: GlbVec3): GlbVec3 {
+  return [
+    m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
+    m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
+    m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
+  ];
+}
+function glbBoxes(bytes: Buffer) {
+  const json = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  const lo: GlbVec3 = [Infinity, Infinity, Infinity];
+  const hi: GlbVec3 = [-Infinity, -Infinity, -Infinity];
+  const flueLo: GlbVec3 = [Infinity, Infinity, Infinity];
+  const flueHi: GlbVec3 = [-Infinity, -Infinity, -Infinity];
+  let hasFlue = false;
+  const grow = (blo: GlbVec3, bhi: GlbVec3, p: GlbVec3) => {
+    for (let i = 0; i < 3; i++) {
+      blo[i] = Math.min(blo[i], p[i]);
+      bhi[i] = Math.max(bhi[i], p[i]);
+    }
+  };
+  const walk = (index: number, parent: GlbMat4) => {
+    const node = json.nodes[index];
+    let local: GlbMat4;
+    if (node.matrix) {
+      local = new Array<number>(16).fill(0);
+      for (let c = 0; c < 4; c++)
+        for (let r = 0; r < 4; r++) local[r * 4 + c] = node.matrix[c * 4 + r];
+    } else local = glbTrs(node.translation, node.rotation, node.scale);
+    const world = glbMul(parent, local);
+    if (node.mesh !== undefined) {
+      const isFlue = /scarico/i.test(node.name ?? "");
+      for (const prim of json.meshes[node.mesh].primitives) {
+        const accessor = json.accessors[prim.attributes.POSITION];
+        for (const x of [accessor.min[0], accessor.max[0]])
+          for (const y of [accessor.min[1], accessor.max[1]])
+            for (const z of [accessor.min[2], accessor.max[2]]) {
+              const point = glbApply(world, [x, y, z]);
+              grow(lo, hi, point);
+              if (isFlue) {
+                hasFlue = true;
+                grow(flueLo, flueHi, point);
+              }
+            }
+      }
+    }
+    for (const child of node.children ?? []) walk(child, world);
+  };
+  for (const root of json.scenes[json.scene ?? 0].nodes ?? []) walk(root, GLB_IDENTITY);
+  return { lo, hi, flueLo, flueHi, hasFlue };
+}
+
+type TechnicalProduct = {
+  id: string;
+  dimensionsMm: { widthMm: number; heightMm: number; depthMm: number };
+  flueDiameterMm: number;
+};
+const technicalById = new Map<string, TechnicalProduct>(
+  (
+    JSON.parse(
+      readFileSync("catalog-data/generated/stoves-technical.json", "utf8"),
+    ).products as TechnicalProduct[]
+  ).map((product) => [product.id, product]),
+);
+
+const legnaModels: Array<[string, string[]]> = [
+  ["nordica-larissa16", ["nero-antracite"]],
+  ["nordica-asia-50", ["vulcan"]],
+  ["nordica-aurelia-eos-ceramica", ["panna", "bordeaux"]],
+  ["nordica-aurelia-eos-petra", ["pietra"]],
+  ["nordica-aurelia-eos-steel", ["nero-antracite"]],
+  ["nordica-brigitta16", ["nero"]],
+  ["nordica-candy-eos165", ["nero-antracite"]],
+  ["nordica-ester-50", ["vulcan"]],
+  ["nordica-ester-forno-50", ["vulcan"]],
+  ["nordica-fedora16-maiolica", ["bianco-infinity", "bordeaux"]],
+  ["nordica-fedora16-steel", ["nero-antracite"]],
+  ["nordica-gemma16-ceramica", ["liberty-panna", "elegance-bordeaux", "elegance-bianco-infinity"]],
+  ["nordica-gemma16-petra", ["pietra"]],
+  ["nordica-gemma-forno165-ceramica", ["elegance-bordeaux", "elegance-bianco-infinity"]],
+  ["nordica-gemma-forno165-petra", ["pietra"]],
+  ["nordica-rossella-plforno165-ceramica", ["liberty-bordeaux", "liberty-panna"]],
+  ["nordica-rossella-plus-forno165-petra", ["pietra"]],
+  ["nordica-rossella-r116-ceramica", ["liberty-bordeaux", "liberty-bianco-infinity", "liberty-panna"]],
+  ["nordica-rossella-r116-petra", ["pietra"]],
+  ["nordica-termorossella-plus-dsa16-cera", ["liberty-panna", "liberty-bordeaux"]],
+  ["nordica-termorossella-plus-dsa16-petr", ["pietra"]],
+  ["nordica-trossplus-forno-dsa16-ceram", ["liberty-panna", "liberty-bordeaux"]],
+  ["nordica-trossplus-forno-dsa16-petra", ["pietra"]],
+  ["nordica-giulietta165", ["nero-antracite"]],
+  ["nordica-isetta165", ["nero-antracite"]],
+  ["nordica-isetta-cc165", ["nero-antracite"]],
+  ["nordica-isetta-forno", ["nero-antracite"]],
+  ["nordica-isotta-cc-eos165", ["nero-antracite"]],
+  ["nordica-isotta-eos165", ["nero-antracite"]],
+  ["nordica-isotta-forno-eos", ["nero-antracite"]],
+  ["nordica-concita16-maiolica", ["bordeaux", "bianco-infinity"]],
+  ["nordica-concita16-steel", ["nero-antracite"]],
+  ["nordica-dante16", ["nero-opaco"]],
+  ["nordica-dante16-con-portalegna", ["nero-opaco"]],
+  ["nordica-emi-eos", ["nero-antracite"]],
+  ["nordica-emiliana165-maiolica", ["bordeaux", "bianco-infinity"]],
+  ["nordica-emiliana165-steel", ["nero-antracite"]],
+  ["nordica-jennifer16-eps", ["nero-antracite"]],
+  ["nordica-lavinia-eos", ["nero-antracite"]],
+  ["nordica-liu-16-maiolica", ["bordeaux", "bianco-infinity"]],
+  ["nordica-liu-16-petra", ["pietra"]],
+  ["nordica-marlena16", ["nero-antracite"]],
+  ["nordica-nova-forno16-maiolica", ["bianco-opaco", "bordeaux"]],
+  ["nordica-nova-forno16-steel", ["nero-antracite"]],
+  ["nordica-super-junior-lean", ["nero", "verde"]],
+  ["nordica-tea16", ["nero-antracite", "bianco"]],
+  ["nordica-sierra16", ["nero-antracite"]],
+  ["nordica-termorosa-dsa16-ceramica", ["bordeaux"]],
+  ["nordica-termorosa-dsa16-petra", ["pietra"]],
+];
+
+it.each(
+  legnaModels.flatMap(([id, finishes]) =>
+    finishes.map((finish) => ({ id, finish })),
+  ),
+)("legna $id-$finish: ingombro di catalogo, base a terra e flue tonda", ({ id, finish }) => {
+  const technical = technicalById.get(id);
+  expect(technical, `dati tecnici mancanti per ${id}`).toBeDefined();
+  const bytes = readFileSync(`public/models/stoves/${id}-${finish}.glb`);
+  const { lo, hi, flueLo, flueHi, hasFlue } = glbBoxes(bytes);
+  const size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+  const catalog = [
+    technical!.dimensionsMm.widthMm / 1000,
+    technical!.dimensionsMm.heightMm / 1000,
+    technical!.dimensionsMm.depthMm / 1000,
+  ];
+  size.forEach((dimension, axis) => {
+    expect(dimension, `${id} asse ${axis} oltre catalogo`).toBeLessThanOrEqual(
+      catalog[axis] + 0.002,
+    );
+    expect(dimension, `${id} asse ${axis} sotto catalogo`).toBeGreaterThanOrEqual(
+      catalog[axis] - 0.005,
+    );
+  });
+  expect(Math.abs(lo[1]), `${id} base non a terra`).toBeLessThanOrEqual(0.002);
+  expect(hasFlue, `${id} nodo scarico fumi mancante`).toBe(true);
+  const flue = technical!.flueDiameterMm / 1000;
+  expect(Math.abs(flueHi[0] - flueLo[0] - flue), `${id} flue X`).toBeLessThanOrEqual(0.0025);
+  expect(Math.abs(flueHi[2] - flueLo[2] - flue), `${id} flue Z`).toBeLessThanOrEqual(0.0025);
+});
+
+it("nordica-isetta-cc165 dichiara la finitura Nero Antracite", () => {
+  const catalog = JSON.parse(readFileSync("src/domain/catalogs/stoves.json", "utf8"));
+  const product = catalog.products.find(
+    (item: { id: string }) => item.id === "nordica-isetta-cc165",
+  );
+  expect(product.colors).toEqual(["Nero Antracite"]);
+});
+

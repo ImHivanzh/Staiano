@@ -10,7 +10,7 @@ import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import EcoclimaLinearBody from "./EcoclimaLinearBody";
 import { EcoclimaGrille, grilleOpens } from "./EcoclimaGrille";
 import EcoclimaTerminalBody from "./EcoclimaTerminalBody";
-import { ecoclimaDiffuserModel, ecoclimaFrontOffsetMm, ecoclimaGrilleIsNatural, ecoclimaGrilleUrl, ecoclimaNaturalModels } from "./ecoclima-diffuser-models";
+import { ecoclimaDiffuserModel, ecoclimaDiffuserUrl, ecoclimaFrontOffsetMm, ecoclimaGrilleIsNatural, ecoclimaGrilleUrl, ecoclimaNaturalModels, terminalGlbDimensionsMatch } from "./ecoclima-diffuser-models";
 import {
   splitCenterElevationM,
   roomCeilingHeightM,
@@ -22,6 +22,7 @@ import {
   airTerminalFaceWidthMm,
   airTerminalRenderDepthMm,
   terminalBodyDepthMm,
+  terminalFaceDimensions,
 } from "@/domain/air-terminals/geometry";
 import { resolveRadiatorFinish } from "@/domain/catalogs/radiator-finishes";
 import { RadiatorHardware } from "./RadiatorHardware";
@@ -377,7 +378,7 @@ const SplitMesh = memo(function SplitMesh({
     splitIndoorAtVersion(item.productId, item.catalogVersion) ??
     vrvIndoorAtVersion(item.productId, item.catalogVersion);
   const family = product?.family;
-  const wallModel = splitWallModelUrl(family);
+  const wallModel = splitWallModelUrl(family, item.widthMm, item.heightMm, item.depthMm);
   const cassetteModel = cassetteModelUrl(family);
   const ceiling =
     (product && "mounting" in product && product.mounting === "ceiling") ||
@@ -490,7 +491,7 @@ const SplitMesh = memo(function SplitMesh({
     <>
       {cassetteModel ? (
         <>
-          <ModelAssetBoundary fallback={cassetteFallback}>
+          <ModelAssetBoundary fallback={cassetteFallback} assetUrl={cassetteModel}>
             <Suspense fallback={cassetteFallback}>
               <SplitWallBody url={cassetteModel} width={w} height={h} depth={d} />
             </Suspense>
@@ -504,7 +505,7 @@ const SplitMesh = memo(function SplitMesh({
         </>
       ) : wallModel ? (
         <>
-          <ModelAssetBoundary fallback={<mesh geometry={body} material={bodyMaterial} />}>
+          <ModelAssetBoundary fallback={<mesh geometry={body} material={bodyMaterial} />} assetUrl={wallModel}>
             <Suspense fallback={<mesh geometry={body} material={bodyMaterial} />}>
               <SplitWallBody url={wallModel} width={w} height={h} depth={d} />
             </Suspense>
@@ -661,13 +662,28 @@ const TerminalMesh = memo(function TerminalMesh({
     );
   }
   const grille = item.family === "EBL" ? "ebl" : item.family === "EGF" ? "egf" : ["EGF-PUSH", "EGFR-PUSH"].includes(item.family) ? "egf-push" : null;
-  if (grille) {
+  const ecoclimaLinear = item.family === "EDLS" ? "edls" : /^EDFLB?(NA)?-\d+$/.test(item.family) ? "edfl" : null;
+  // Gate quote custom (lineari EDLS/EDFL + griglie EBL/EGF/PUSH): se la faccia o la
+  // profondità editate divergono dalla variante di catalogo oltre 1 mm, niente GLB
+  // stirato: si cade sullo schizzo parametrico terminal-detail sotto.
+  const variantFace = family && variant ? terminalFaceDimensions(family, variant) : null;
+  const glbDimsMatch = !!variantFace && terminalGlbDimensionsMatch({
+    linear: !!ecoclimaLinear,
+    faceWidthMm: w * 1000,
+    heightMm: h * 1000,
+    depthMm: item.depthMm,
+    variantFaceWidthMm: variantFace.widthMm,
+    variantFaceHeightMm: variantFace.heightMm,
+    variantDepthMm: terminalBodyDepthMm(family, variant),
+  });
+  const grilleUrl = grille ? ecoclimaGrilleUrl(item.family, item.productId) : null;
+  if (grille && grilleUrl && glbDimsMatch) {
     const fallback = <mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />;
     return <>
       <ModelAssetBoundary fallback={fallback}>
         <Suspense fallback={fallback}>
           <group position={[0, 0, d / 2 - .024]}>
-            <EcoclimaGrille model={grille} width={w} height={h} open={grilleOpen && grilleOpens(item)} color={item.color} />
+            <EcoclimaGrille url={grilleUrl} family={item.family} width={w} height={h} open={grilleOpen && grilleOpens(item)} color={item.color} />
           </group>
         </Suspense>
       </ModelAssetBoundary>
@@ -675,8 +691,12 @@ const TerminalMesh = memo(function TerminalMesh({
     </>;
   }
   const diffuser = ecoclimaDiffuserModel(item.family);
-  const modelUrl = diffuser ? `/models/ecoclima/diffusers/${diffuser}.glb` : ecoclimaGrilleUrl(item.family, item.productId);
-  if (modelUrl) {
+  // Per-variant GLB (or archetype) only if the placed face is proportional to the model (gate 1.15):
+  // beyond that, fall through to the parametric sketch instead of a stretched GLB.
+  const modelUrl = (diffuser ? ecoclimaDiffuserUrl(item.family, item.productId, w * 1000, h * 1000) : null) ?? ecoclimaGrilleUrl(item.family, item.productId);
+  // !grille: con quote custom il ramo griglia sopra è saltato e non deve montare lo
+  // stesso GLB per-variante stirato da qui: cade sullo schizzo parametrico.
+  if (modelUrl && !grille) {
     const fallback = <mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />;
     return <>
       <ModelAssetBoundary fallback={fallback}>
@@ -689,8 +709,7 @@ const TerminalMesh = memo(function TerminalMesh({
       {selected && <SelectionOutline dimensions={[w, h, d || 0.05]} />}
     </>;
   }
-  const ecoclimaLinear = item.family === "EDLS" ? "edls" : /^EDFLB?(NA)?-\d+$/.test(item.family) ? "edfl" : null;
-  if (ecoclimaLinear && variant?.slotCount && variant.slotCount <= 6) {
+  if (ecoclimaLinear && glbDimsMatch && variant?.slotCount && variant.slotCount <= 6) {
     return <>
       <ModelAssetBoundary fallback={<mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />}>
         <Suspense fallback={<mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />}>
@@ -754,7 +773,7 @@ export type DeviceMeshesProps = {
   activeFloorId: string;
   selection: Selection[];
   isolatedRoomId?: string;
-  onSelect: (selection: Selection) => void;
+  onSelect: (selection: Selection, activate?: boolean) => void;
   showHydronicPipes?: boolean;
   /** Impianto acceso: ventole esterne in rotazione e acqua in circolo nei tubi. */
   systemRunning?: boolean;
@@ -804,10 +823,12 @@ export function DeviceMeshes({
   );
   const connections = useMemo(() => pendingConnections(project), [project]);
   const pressAt = useRef<{ id: string; x: number; y: number } | null>(null);
-  const choose = (id: string) => (event: ThreeEvent<MouseEvent>) => {
-    event.stopPropagation();
-    onSelect({ kind: "device", id });
-  };
+  const choose =
+    (id: string, activate = false) =>
+    (event: ThreeEvent<MouseEvent>) => {
+      event.stopPropagation();
+      onSelect({ kind: "device", id }, activate);
+    };
   // Nomi gruppo SketchUp univoci nell'ordine di render (stanza se disponibile).
   const token = (value: string) =>
     value.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "") || "X";
@@ -889,7 +910,7 @@ export function DeviceMeshes({
         <group
           key={item.id}
           name={radiatorNames.get(item.id)}
-          userData={{ sketchupGroup: true }}
+          userData={{ sketchupGroup: true, sketchupId: item.id }}
           position={[
             item.position.x,
             0.1 + item.heightMm / 2000,
@@ -897,6 +918,7 @@ export function DeviceMeshes({
           ]}
           rotation={[0, -item.rotation, 0]}
           onClick={choose(item.id)}
+          onDoubleClick={choose(item.id, true)}
         >
           <RadiatorMesh item={item} selected={selected(item.id)} />
         </group>
@@ -910,7 +932,7 @@ export function DeviceMeshes({
               <group
                 key={item.id}
                 name={splitNames.get(item.id)}
-                userData={{ sketchupGroup: true }}
+                userData={{ sketchupGroup: true, sketchupId: item.id }}
                 position={[
                   item.position.x,
                   splitCenterElevationM(room, item, project),
@@ -918,6 +940,7 @@ export function DeviceMeshes({
                 ]}
                 rotation={[0, -item.rotation, 0]}
                 onClick={choose(item.id)}
+                onDoubleClick={choose(item.id, true)}
               >
                 <SplitMesh
                   item={item}
@@ -975,6 +998,7 @@ export function DeviceMeshes({
             item.position.y,
           ]}
           onClick={choose(item.id)}
+          onDoubleClick={choose(item.id, true)}
         >
           <mesh>
             <boxGeometry
@@ -1008,7 +1032,7 @@ export function DeviceMeshes({
           <group
             key={item.id}
             name={terminalNames.get(item.id)}
-            userData={{ sketchupGroup: true }}
+            userData={{ sketchupGroup: true, sketchupId: item.id }}
             position={[
               item.position.x,
               item.elevationM! +
@@ -1034,6 +1058,8 @@ export function DeviceMeshes({
             onClick={(event) => {
               choose(item.id)(event);
               if (!grilleOpens(item)) return;
+              // Secondo clic del doppio: apre la configurazione, non richiude l'anta.
+              if (event.nativeEvent.detail === 2) return;
               const press = pressAt.current;
               pressAt.current = null;
               // Trascinare per orbitare non deve azionare l'anta.
@@ -1047,6 +1073,20 @@ export function DeviceMeshes({
               )
                 return;
               onGrilleToggle?.(item.id);
+            }}
+            onDoubleClick={(event) => {
+              const press = pressAt.current;
+              pressAt.current = null;
+              if (
+                press &&
+                press.id === item.id &&
+                Math.hypot(
+                  event.nativeEvent.clientX - press.x,
+                  event.nativeEvent.clientY - press.y,
+                ) > 4
+              )
+                return;
+              choose(item.id, true)(event);
             }}
           >
             <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} slotOnlyTerminal={isSlotOnlyTerminal(project, item)} />

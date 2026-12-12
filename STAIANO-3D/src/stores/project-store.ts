@@ -36,6 +36,7 @@ export type PlanPlacementTool =
   | "copyProperties"
   | "move"
   | "plenum"
+  | "terminalCasing"
   | "duct"
   | "radiator"
   | "fanCoil"

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -60,6 +60,12 @@ export type ArchitectureMeshesProps = {
   context?: boolean;
   /** Ante delle porte (livello attivabile): spente, resta il vano vuoto con il solo telaio. */
   doors?: boolean;
+  /** Ante chiuse in anteprima/render F4 (stato effimero del viewer): l'anta sta nel telaio. */
+  closedDoorIds?: ReadonlySet<string>;
+  /** Click su un'anta in F4: assente = nessun handler e il click seleziona il muro come sempre. */
+  onDoorToggle?: (id: string) => void;
+  /** Press su un'anta: il listener gesti del render in Viewer3D lo consulta per non chiudere la foto. */
+  doorPressRef?: { current: { id: string; at: number } | null };
   /** Render F4/dossier: muri in RAL 9016 invece del bianco editor. */
   realistic?: boolean;
 };
@@ -350,7 +356,17 @@ function OpeningFrame({
 }
 
 /** Anta socchiusa con pannelli e maniglia: lo stesso telaio, ma la porta si riconosce a colpo d'occhio. */
-function DoorLeaf({ opening }: { opening: WallOpening }) {
+function DoorLeaf({
+  opening,
+  closed = false,
+  onToggle,
+  doorPressRef,
+}: {
+  opening: WallOpening;
+  closed?: boolean;
+  onToggle?: (id: string) => void;
+  doorPressRef?: { current: { id: string; at: number } | null };
+}) {
   const { left, right, bottom, top } = opening;
   const rim = Math.min(0.05, (right - left) / 8, (top - bottom) / 8);
   const width = Math.max(0.2, right - left - rim * 2 - 0.01);
@@ -361,9 +377,47 @@ function DoorLeaf({ opening }: { opening: WallOpening }) {
     y: height * share,
     h: height * (share < 0.5 ? 0.3 : 0.42),
   }));
+  const pressAt = useRef<{ x: number; y: number } | null>(null);
+  const clearPress = () => {
+    if (doorPressRef?.current?.id === opening.id) doorPressRef.current = null;
+  };
   return (
-    // Cerniera sul montante sinistro; 70° di apertura verso la stanza.
-    <group position={[left + rim, bottom, 0]} rotation={[0, -1.22, 0]}>
+    // Cerniera sul montante sinistro; 70° di apertura verso la stanza, 0° se chiusa in F4.
+    <group
+      position={[left + rim, bottom, 0]}
+      rotation={[0, closed ? 0 : -1.22, 0]}
+      userData={{ doorLeafId: opening.id, doorClosed: closed }}
+      {...(onToggle
+        ? {
+            onPointerDown: (event: ThreeEvent<PointerEvent>) => {
+              pressAt.current = {
+                x: event.nativeEvent.clientX,
+                y: event.nativeEvent.clientY,
+              };
+              if (doorPressRef)
+                doorPressRef.current = { id: opening.id, at: Date.now() };
+            },
+            onPointerUp: clearPress,
+            onClick: (event: ThreeEvent<MouseEvent>) => {
+              // Niente selezione muro: l'anta in F4 si apre/chiude al click.
+              event.stopPropagation();
+              const press = pressAt.current;
+              pressAt.current = null;
+              clearPress();
+              // Trascinare per orbitare non deve azionare l'anta (pattern griglia DeviceMeshes).
+              if (
+                press &&
+                Math.hypot(
+                  event.nativeEvent.clientX - press.x,
+                  event.nativeEvent.clientY - press.y,
+                ) > 4
+              )
+                return;
+              onToggle(opening.id);
+            },
+          }
+        : {})}
+    >
       <mesh position={[width / 2, height / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[width, height, leaf]} />
         <meshStandardMaterial color="#f1ece1" roughness={0.42} />
@@ -416,6 +470,9 @@ function ArchitecturalWall({
   fixtures = true,
   lining = false,
   doors = false,
+  closedDoorIds,
+  onDoorToggle,
+  doorPressRef,
   realistic = false,
 }: {
   wall: Wall;
@@ -439,6 +496,9 @@ function ArchitecturalWall({
   /** Cartongesso/controparete: tinta leggermente più calda del soffitto. */
   lining?: boolean;
   doors?: boolean;
+  closedDoorIds?: ReadonlySet<string>;
+  onDoorToggle?: (id: string) => void;
+  doorPressRef?: { current: { id: string; at: number } | null };
 }) {
   const trueHeight = architecturalWallHeight(wall, rooms, defaultHeightM);
   const keep = cut ? cutKeepM?.get(wall.id) : undefined;
@@ -602,10 +662,32 @@ function ArchitecturalWall({
       {fixtures &&
         doors &&
         apertures
-          .filter((o) => o.type === "door" && !o.headClipped)
-          .map((opening) => (
-            <DoorLeaf key={`leaf-${opening.id}`} opening={opening} />
-          ))}
+          // In F4 il muro tagliato (sezione a 1,5 m) clippa l'apertura e
+          // nasconderebbe l'anta: lì l'anta resta a tutta altezza, cliccabile.
+          .filter((o) => o.type === "door" && (!o.headClipped || onDoorToggle))
+          .map((opening) => {
+            const original = openings.find((o) => o.id === opening.id);
+            const leafOpening =
+              onDoorToggle && original
+                ? {
+                    ...opening,
+                    top: Math.min(
+                      trueHeight,
+                      opening.bottom + original.heightM,
+                    ),
+                    headClipped: false,
+                  }
+                : opening;
+            return (
+              <DoorLeaf
+                key={`leaf-${opening.id}`}
+                opening={leafOpening}
+                closed={closedDoorIds?.has(opening.id)}
+                onToggle={onDoorToggle}
+                doorPressRef={doorPressRef}
+              />
+            );
+          })}
       {openings
         .filter(
           (o) =>
@@ -673,6 +755,9 @@ export function ArchitectureMeshes({
   technicalVoids = false,
   context = false,
   doors = false,
+  closedDoorIds,
+  onDoorToggle,
+  doorPressRef,
   realistic = false,
 }: ArchitectureMeshesProps) {
   const textures = useSurfaceMaterials();
@@ -697,6 +782,18 @@ export function ArchitectureMeshes({
       gl.domElement.removeAttribute("data-door-leaves");
     };
   }, [gl, openings, doors, context]);
+  useEffect(() => {
+    if (context) return;
+    if (closedDoorIds?.size)
+      gl.domElement.setAttribute(
+        "data-closed-doors",
+        [...closedDoorIds].sort().join(","),
+      );
+    else gl.domElement.removeAttribute("data-closed-doors");
+    return () => {
+      gl.domElement.removeAttribute("data-closed-doors");
+    };
+  }, [gl, closedDoorIds, context]);
   useEffect(() => {
     if (context) return;
     gl.domElement.setAttribute("data-materials", "pbr");
@@ -819,6 +916,9 @@ export function ArchitectureMeshes({
               lining={thin}
               fixtures={fixtures}
               doors={doors}
+              closedDoorIds={closedDoorIds}
+              onDoorToggle={onDoorToggle}
+              doorPressRef={doorPressRef}
               realistic={realistic}
             />
           );

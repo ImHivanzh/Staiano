@@ -163,11 +163,14 @@ def build(width_mm):
     slot_w, slot_d = w * 0.70, d * 0.46
     top = h / 2
     box(coll, "Cornice mandata", (0, d * 0.06, top - 0.0014), (slot_w + 0.014, slot_d + 0.012, 0.0028), dark, 0.002)
-    plane(coll, "Alette mandata", (0, d * 0.06, top - 0.0002), slot_w, slot_d, slats_material(f"Alette {tag}", 60), "Z")
+    # Piano alette 0,5 mm sopra la faccia superiore della cornice: prima era
+    # 0,2 mm sotto e restava nascosto dentro la cornice solida.
+    plane(coll, "Alette mandata", (0, d * 0.06, top + 0.0005), slot_w, slot_d, slats_material(f"Alette {tag}", 60), "Z")
 
-    # Fascia forata decorativa alla base del frontale.
+    # Fascia forata decorativa alla base del frontale, 0,5 mm davanti al
+    # fronte per evitare lo z-fighting con la lamiera (prima complanare).
     band_h = h * 0.115
-    plane(coll, "Fascia forata", (0, -d / 2, -h / 2 + band_h / 2 + h * 0.055), w * 0.82, band_h, perforated_band(f"Fascia {tag}"), "Y")
+    plane(coll, "Fascia forata", (0, -d / 2 - 0.0005, -h / 2 + band_h / 2 + h * 0.055), w * 0.82, band_h, perforated_band(f"Fascia {tag}"), "Y")
 
     # Giunto di cassa ai lati del frontale.
     for x in (-(w / 2 - 0.014), w / 2 - 0.014):

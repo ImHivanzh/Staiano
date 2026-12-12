@@ -53,7 +53,7 @@ test("con due macchine nello stesso ambiente la taglia consigliata è per macchi
   await plan.getByTestId("draft-terminal").click();
   await page.keyboard.press("Escape");
 
-  await plan.getByTestId("draft-machine").first().click();
+  await plan.getByTestId("draft-machine").first().dblclick();
   const picker = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
   });

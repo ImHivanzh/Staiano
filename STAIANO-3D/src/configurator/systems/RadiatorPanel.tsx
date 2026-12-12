@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import Image from "next/image";
 import type { Project, Room } from "@/schemas/project";
 import {
@@ -30,6 +30,7 @@ import {
   radiatorFinishCatalogVersion,
   radiatorFinishPreviewDisclaimer,
 } from "@/domain/catalogs/radiator-finishes";
+import { hasOriginalModel } from "@/domain/catalogs/radiator-model-tier";
 export function RadiatorPanel({
   room,
   project,
@@ -128,6 +129,17 @@ export function RadiatorPanel({
       brandProducts.map((product) => radiatorFamilyGroup(product.family)),
     ),
   ];
+  // Pallino "modello originale" per famiglia: true se almeno una variante
+  // del gruppo è renderizzata da un GLB dedicato nel viewer.
+  const originalModelByFamily = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const product of radiatorProducts) {
+      if (manufacturer && product.manufacturer !== manufacturer) continue;
+      const group = radiatorFamilyGroup(product.family);
+      if (!map.get(group)) map.set(group, hasOriginalModel(product));
+    }
+    return map;
+  }, [manufacturer]);
   const familyProducts = brandProducts.filter(
     (product) => !family || radiatorFamilyGroup(product.family) === family,
   );
@@ -423,6 +435,13 @@ export function RadiatorPanel({
                         />
                       )}
                       <strong>{name}</strong>
+                      {originalModelByFamily.get(name) && (
+                        <span
+                          className={radiatorStyles.originalModelDot}
+                          title="Modello 3D originale"
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   );
                 })}

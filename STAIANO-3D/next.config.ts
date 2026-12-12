@@ -1,4 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 // Stesso identificativo per il server (BUILD_ID) e per il bundle del browser: il client
 // confronta il proprio con quello del server per sapere se gira l'ultima versione.
@@ -7,6 +10,25 @@ const buildId =
   process.env.NODE_ENV === "production"
     ? (process.env.STAIANO_BUILD_ID ??= randomBytes(12).toString("hex"))
     : "development";
+// Numero di versione leggibile in testata: è il campo `version` di package.json
+// (nessun contatore viene incrementato dal packaging, che numera l'EXE col commit).
+// La data è quella del commit HEAD: stabile per build da albero pulito come l'EXE.
+const appVersion =
+  (
+    JSON.parse(
+      readFileSync(join(process.cwd(), "package.json"), "utf8"),
+    ) as { version?: string }
+  ).version ?? "0.1.0";
+let buildDate = "";
+try {
+  const iso = execFileSync("git", ["show", "-s", "--format=%cs", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+  const [year, month, day] = iso.split("-");
+  if (year && month && day) buildDate = `${day}/${month}/${year}`;
+} catch {
+  buildDate = "";
+}
 // CSP restrittiva per l'app locale: tutto same-origin, tranne
 // licenses.ivanbuonocore.dev in connect-src e i data:/blob: di canvas e download.
 // blob: anche in connect-src: GLTFLoader carica le texture incorporate nei GLB via fetch su blob URL.
@@ -28,7 +50,11 @@ const csp = [
 ].join("; ");
 const config: NextConfig = {
   generateBuildId: () => buildId,
-  env: { NEXT_PUBLIC_STAIANO_BUILD: buildId },
+  env: {
+    NEXT_PUBLIC_STAIANO_BUILD: buildId,
+    NEXT_PUBLIC_STAIANO_VERSION: appVersion,
+    NEXT_PUBLIC_STAIANO_BUILD_DATE: buildDate,
+  },
   distDir: process.env.STAIANO_BUILD_DIR ?? ".next",
   output: process.env.STAIANO_PACKAGE === "1" ? "standalone" : undefined,
   allowedDevOrigins: ["hvac.internal.staianopoint.com"],

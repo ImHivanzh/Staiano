@@ -52,23 +52,27 @@ for slot_mm in (20, 30):
     for n in (1, 2, 3):
         slot = slot_mm / 1000
         pitch = slot + .020
-        width = .040 + n * slot + (n - 1) * .020
-        depth = .08 + (n - 1) * .04
+        # Total face = catalog faceHeightMm (wings included): old slot-only width + 20 mm.
+        width = .060 + n * slot + (n - 1) * .020
+        depth = .060  # catalog bodyDepthMm, every variant
         coll = bpy.data.collections.new(f'EDLS {n}F {slot_mm}mm')
         scene.collection.children.link(coll)
         # Solid rear wall only: openings are not obscured by a block at the face.
         box(coll, 'Cavity_rear', (0, depth/2-.002, 0), (1, .004, width-.04), cavity)
         for side in (-1, 1):
-            box(coll, 'Gypsum_side', (0, -depth/2, side*(width/2-.01)), (1, .004, .020), gypsum)
-            box(coll, 'Gypsum_end', (side*.497, -depth/2, 0), (.006, .004, width-.04), gypsum)
-            box(coll, 'Profile_outer', (0, -depth/2+.004, side*(width/2-.021)), (.988, .010, .002), profile, .0004)
+            # Wing strip widened 20->30 mm so its inner edge meets the outer slot wall
+            # (2 mm overlap = wall thickness) at the new total width; front flush at -depth/2.
+            box(coll, 'Gypsum_side', (0, -depth/2+.002, side*(width/2-.015)), (1, .004, .030), gypsum)
+            box(coll, 'Gypsum_end', (side*.497, -depth/2+.002, 0), (.006, .004, width-.04), gypsum)
+            box(coll, 'Profile_outer', (0, -depth/2+.005, side*(width/2-.021)), (.988, .010, .002), profile, .0004)
         for i in range(n):
             z = (i-(n-1)/2)*pitch
             for side in (-1, 1):
-                box(coll, 'Profile_wall', (0, 0, z+side*(slot/2-.001)), (.988, depth-.004, .002), profile, .0004)
+                # Inner face at +/-slot/2: free light is exactly the nominal slot width.
+                box(coll, 'Profile_wall', (0, 0, z+side*(slot/2+.001)), (.988, depth-.004, .002), profile, .0004)
             box(coll, 'Deflector', (0, -depth/2+.014, z), (.984, .005, slot*.52), deflector, .0005)
             if i < n-1:
-                box(coll, 'Profile_separator', (0, -depth/2+.003, z+pitch/2), (.988, .008, .020), profile, .0004)
+                box(coll, 'Profile_separator', (0, -depth/2+.004, z+pitch/2), (.988, .008, .020), profile, .0004)
         bpy.ops.object.select_all(action='DESELECT')
         for o in coll.objects: o.select_set(True)
         bpy.context.view_layer.objects.active = next(iter(coll.objects))

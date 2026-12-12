@@ -39,8 +39,8 @@ async function sizeOf(file: string) {
 it.each([
   ["innova-farna-small-2t", "innova-farna-small-realistic.glb", [650, 440, 131]],
   ["innova-farna-big-2t", "innova-farna-big-realistic.glb", [793, 540, 131]],
-  ["innova-ducto-fnc-800", "innova-ducto-realistic.glb", [990, 240, 695]],
-  ["innova-ducto-thin-fnc-800", "innova-ducto-thin-realistic.glb", [990, 185, 575]],
+  ["innova-ducto-fnc-800", "innova-ducto-realistic-990.glb", [990, 240, 695]],
+  ["innova-ducto-thin-fnc-800", "innova-ducto-thin-realistic-990.glb", [990, 185, 575]],
   ["innova-ducto-multi-fnc-600", "innova-ducto-multi-realistic-600.glb", [790, 240, 695]],
   ["innova-ducto-multi-fnc-1200", "innova-ducto-multi-realistic-1200.glb", [1440, 240, 695]],
   ["innova-ducto-multi-thin-fnc-1000", "innova-ducto-multi-thin-realistic-1000.glb", [1190, 185, 575]],
@@ -72,9 +72,13 @@ it("ogni variante delle famiglie coperte ha un GLB esistente", () => {
 
 it("non inventa un modello dove non esiste", () => {
   expect(fanCoilModelUrl(null)).toBeNull();
-  // Famiglia senza GLB dedicato: AirLeaf SLI usa la mesh canalizzata, non questa mappa.
+  // AirLeaf SLI a quote esatte ha il GLB del corpo dedicato (il pannello
+  // estetico, se presente, lo risolve fanCoilSliModelUrls).
   const airleaf = fanCoilCatalog.products.find((product) => product.family === "AirLeaf SLI");
-  expect(fanCoilModelUrl(airleaf ?? null)).toBeNull();
+  expect(fanCoilModelUrl(airleaf ?? null)).toBe(
+    `/models/hvac/innova-sli-core-realistic-${airleaf!.widthMm}x${airleaf!.heightMm}.glb`,
+  );
+  expect(fanCoilModelUrl({ ...airleaf!, widthMm: 999 })).toBeNull();
   // Profondità di incasso non prevista per il Bi2 Naked.
   const naked = fanCoilCatalog.products.find((product) => product.family.startsWith("Bi2 Naked"));
   expect(fanCoilModelUrl({ ...naked!, depthMm: 150 })).toBeNull();
@@ -99,8 +103,8 @@ it.each([
   ["aermec-fcz950ppc", "aermec-fcz-bare-realistic-558.glb"],
   ["innova-osmo-rs-200-2t", "innova-osmo-rs-realistic-680.glb"],
   ["innova-osmo-rs-1000-2t", "innova-osmo-rs-realistic-1480.glb"],
-  ["olimpia-01513", "olimpia-bi2-naked-ultraslim-realistic.glb"],
-  ["olimpia-02057", "olimpia-bi2-naked-slim-realistic.glb"],
+  ["olimpia-01513", "olimpia-bi2-naked-ultraslim-realistic-525.glb"],
+  ["olimpia-02057", "olimpia-bi2-naked-slim-realistic-1180.glb"],
 ])("%s usa il GLB dedicato", (id, file) => {
   const product = fanCoilCatalog.products.find((item) => item.id === id);
   if (!product) throw new Error(`prodotto assente: ${id}`);
@@ -182,13 +186,15 @@ it.each([
   }
 });
 
-it("ogni variante Bi2 Naked ha il GLB della propria serie", () => {
+it("ogni variante Bi2 Naked ha il GLB della propria serie e larghezza", () => {
   const variants = fanCoilCatalog.products.filter((product) => product.family.startsWith("Bi2 Naked"));
   expect(variants).toHaveLength(14);
   const series = { 126: "ultraslim", 198: "slim" } as Record<number, string>;
   for (const product of variants) {
     const url = fanCoilModelUrl(product);
-    expect(url).toBe(`/models/hvac/olimpia-bi2-naked-${series[product.depthMm]}-realistic.glb`);
+    expect(url).toBe(
+      `/models/hvac/olimpia-bi2-naked-${series[product.depthMm]}-realistic-${product.widthMm}.glb`,
+    );
     expect(existsSync(`public${url}`), `${product.id}: ${url}`).toBe(true);
   }
 });

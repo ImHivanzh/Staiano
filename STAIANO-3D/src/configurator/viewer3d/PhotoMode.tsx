@@ -15,7 +15,7 @@ import {
 import { photoRenderScale } from "@/services/render3d/photo-scale";
 import { rgbaToPng } from "@/services/render3d/photo-png";
 import { flipRows } from "@/services/render3d/jpeg";
-import { patchPathCompile } from "@/services/render3d/path-compile";
+import { patchPathCompile, patchPathTracerShader } from "@/services/render3d/path-compile";
 import {
   flipFloatRows,
   oidnAvailable,
@@ -160,6 +160,7 @@ export function PhotoMode({
           if (cancelled) return;
           patchPathCompile(gl, camera);
           const instance = new WebGLPathTracer(gl) as unknown as Tracer;
+          patchPathTracerShader(instance);
           instance.renderDelay = 0;
           instance.fadeDuration = 0;
           instance.minSamples = 1;

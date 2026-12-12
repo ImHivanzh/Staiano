@@ -23,28 +23,30 @@ def box(c,name,loc,size,m,bevel=.003):
 def cylinder(c,name,loc,size,m):
     bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=1,depth=1,location=loc);o=link(c,bpy.context.object,name);o.dimensions=size;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);o.data.materials.append(m)
     for p in o.data.polygons:p.use_smooth=len(p.vertices)==4
-specs=[('nordica-jennifer16-eps',(.702,.478,1.370),['nero-antracite'],'wide'),('nordica-lavinia-eos',(.773,.685,1.213),['nero-antracite'],'wide'),('nordica-liu-16-maiolica',(.537,.508,1.562),['bordeaux','bianco-infinity'],'round'),('nordica-liu-16-petra',(.528,.508,1.562),['pietra'],'round'),('nordica-marlena16',(.465,.475,1.562),['nero-antracite'],'round'),('nordica-nova-forno16-maiolica',(.559,.569,1.547),['bianco-opaco','bordeaux'],'oven'),('nordica-nova-forno16-steel',(.559,.569,1.547),['nero-antracite'],'oven')]
-for ident,(w,d,h),finishes,kind in specs:
+specs=[('nordica-jennifer16-eps',(.702,.478,1.370),['nero-antracite'],'wide',150),('nordica-lavinia-eos',(.773,.685,1.213),['nero-antracite'],'wide',150),('nordica-liu-16-maiolica',(.537,.508,1.562),['bordeaux','bianco-infinity'],'round',130),('nordica-liu-16-petra',(.528,.508,1.562),['pietra'],'round',130),('nordica-marlena16',(.465,.475,1.562),['nero-antracite'],'round',130),('nordica-nova-forno16-maiolica',(.559,.569,1.547),['bianco-opaco','bordeaux'],'oven',150),('nordica-nova-forno16-steel',(.559,.569,1.547),['nero-antracite'],'oven',150)]
+for ident,(w,d,h),finishes,kind,fdia in specs:
     c=bpy.data.collections.new(ident);bpy.context.scene.collection.children.link(c);shell=stone() if finishes[0]=='pietra' else mat('Rivestimento '+ident,colors[finishes[0]])
-    pipe=.36 if h>1.3 else .24;body=h-pipe;base=.24 if kind=='wide' else .03
+    pipe=.36 if h>1.3 else .24;body=h-pipe;base=.24 if kind=='wide' else .03;front=-d/2+.03
+    if kind!='wide':
+        for side in (-1,1):box(c,'Piedino',(side*w*.32,0,base/2),(.05,d*.8,base),black,.004)
     if kind=='round':
-        cylinder(c,'Corpo cilindrico',(0,0,(base+body)/2),(w,d,body-base),shell)
+        cylinder(c,'Corpo cilindrico',(0,.015,(base+body)/2),(w,d-.03,body-base),shell)
         cylinder(c,'Coperchio',(0,0,body-.012),(w,d,.024),shell)
     else:
-        box(c,'Corpo',(0,0,(base+body)/2),(w*(.72 if kind=='oven' else 1),d,body-base),black,.016)
+        box(c,'Corpo',(0,.015,(base+body)/2),(w*(.72 if kind=='oven' else 1),d-.03,body-base),black,.016)
         if kind=='oven':
             for side in (-1,1):box(c,'Pannello laterale',(side*w*.43,0,(base+body)/2),(w*.14,d*.99,body-base),shell,.008)
         if kind=='wide':
             for side in (-1,1):box(c,'Sostegno portalegna',(side*w*.43,0,base/2),(w*.12,d,base),black,.005)
     z=base+(body-base)*(.39 if kind=='oven' else .60)
-    box(c,'Porta',(0,-d/2-.008,z),(w*(.78 if kind=='wide' else .65),.018,(body-base)*.42),dark,.008)
-    box(c,'Vetro sportello',(0,-d/2-.020,z+.01),(w*(.65 if kind=='wide' else .42),.006,(body-base)*.28),glass,.005)
-    box(c,'Maniglia',(w*.34,-d/2-.023,z),(.012,.016,.12),metal,.003)
+    box(c,'Porta',(0,front-.009,z),(w*(.78 if kind=='wide' else .65),.018,(body-base)*.42),dark,.008)
+    box(c,'Vetro sportello',(0,front-.020,z+.01),(w*(.65 if kind=='wide' else .42),.006,(body-base)*.28),glass,.005)
+    box(c,'Maniglia',(w*.34,front-.020,z),(.012,.016,.12),metal,.003)
     if kind=='oven':
-        z2=base+(body-base)*.78;box(c,'Sportello forno',(0,-d/2-.009,z2),(w*.65,.018,(body-base)*.25),dark,.005)
-        box(c,'Vetro forno',(0,-d/2-.020,z2),(w*.47,.006,(body-base)*.17),glass,.004)
-    if kind=='round':box(c,'Pannello inferiore',(0,-d/2-.008,body*.15),(w*.50,.016,body*.22),black,.005)
-    cylinder(c,'Scarico fumi',(0,d*.10,body+pipe/2),(.10,.10,pipe),black)
+        z2=base+(body-base)*.78;box(c,'Sportello forno',(0,front-.009,z2),(w*.65,.018,(body-base)*.25),dark,.005)
+        box(c,'Vetro forno',(0,front-.020,z2),(w*.47,.006,(body-base)*.17),glass,.004)
+    if kind=='round':box(c,'Pannello inferiore',(0,front-.008,body*.15),(w*.50,.016,body*.22),black,.005)
+    cylinder(c,'Scarico fumi',(0,d*.10,body+pipe/2),(fdia/1000,fdia/1000,pipe),black)
     bpy.ops.object.select_all(action='DESELECT')
     for o in c.objects:o.select_set(True)
     bpy.context.view_layer.objects.active=next(iter(c.objects));p=shell.node_tree.nodes.get('Principled BSDF')

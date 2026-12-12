@@ -17,9 +17,10 @@ export function heatPumpModelUrl(
     name = `gree-versati-v-${heightMm}`;
   else if (manufacturer === "Daikin" && family === "Altherma 3 M")
     name = `daikin-altherma-3m-${widthMm}`;
-  // I GLB Altherma 3 R / 3 H HT sono nominati con l'altezza dell'unità.
+  // I GLB Altherma 3 R / 3 H HT sono nominati con l'altezza dell'unità; le versioni di catalogo
+  // salvate nei vecchi progetti hanno larghezza e altezza invertite (es. ERGA 740×884), quindi la chiave è il lato minore.
   else if (manufacturer === "Daikin" && /^Altherma 3 (R|H HT)/.test(family))
-    name = `daikin-altherma-3r-${heightMm}`;
+    name = `daikin-altherma-3r-${Math.min(widthMm, heightMm)}`;
   else if (manufacturer === "LG" && /^THERMA V Monoblocco G/.test(family))
     name = `lg-therma-v-g-${widthMm}`;
   else if (manufacturer === "LG") name = `lg-therma-v-${widthMm}`;

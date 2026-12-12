@@ -1,29 +1,392 @@
 [
   {
-    "shell": "compatta",
-    "url": "/models/outdoor/unita-esterna-compatta.glb",
+    "shell": "828x550x329",
+    "url": "/models/outdoor/unita-esterna-828x550x329.glb",
     "referenceMm": [
-      830,
-      600,
-      330
-    ]
+      828,
+      550,
+      329
+    ],
+    "fanCount": 1
   },
   {
-    "shell": "alta",
-    "url": "/models/outdoor/unita-esterna-alta.glb",
+    "shell": "940x734x376",
+    "url": "/models/outdoor/unita-esterna-940x734x376.glb",
+    "referenceMm": [
+      940,
+      734,
+      376
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "840x552x350",
+    "url": "/models/outdoor/unita-esterna-840x552x350.glb",
+    "referenceMm": [
+      840,
+      552,
+      350
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "954x734x408",
+    "url": "/models/outdoor/unita-esterna-954x734x408.glb",
+    "referenceMm": [
+      954,
+      734,
+      408
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "923x610x367",
+    "url": "/models/outdoor/unita-esterna-923x610x367.glb",
+    "referenceMm": [
+      923,
+      610,
+      367
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "954x734x401",
+    "url": "/models/outdoor/unita-esterna-954x734x401.glb",
+    "referenceMm": [
+      954,
+      734,
+      401
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "740x556x343",
+    "url": "/models/outdoor/unita-esterna-740x556x343.glb",
+    "referenceMm": [
+      740,
+      556,
+      343
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "870x734x373",
+    "url": "/models/outdoor/unita-esterna-870x734x373.glb",
+    "referenceMm": [
+      870,
+      734,
+      373
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "852x552x350",
+    "url": "/models/outdoor/unita-esterna-852x552x350.glb",
+    "referenceMm": [
+      852,
+      552,
+      350
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "974x734x408",
+    "url": "/models/outdoor/unita-esterna-974x734x408.glb",
+    "referenceMm": [
+      974,
+      734,
+      408
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "800x550x285",
+    "url": "/models/outdoor/unita-esterna-800x550x285.glb",
+    "referenceMm": [
+      800,
+      550,
+      285
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "800x714x285",
+    "url": "/models/outdoor/unita-esterna-800x714x285.glb",
+    "referenceMm": [
+      800,
+      714,
+      285
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "840x880x330",
+    "url": "/models/outdoor/unita-esterna-840x880x330.glb",
+    "referenceMm": [
+      840,
+      880,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "699x538x249",
+    "url": "/models/outdoor/unita-esterna-699x538x249.glb",
+    "referenceMm": [
+      699,
+      538,
+      249
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "840x710x330",
+    "url": "/models/outdoor/unita-esterna-840x710x330.glb",
+    "referenceMm": [
+      840,
+      710,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "950x796x330",
+    "url": "/models/outdoor/unita-esterna-950x796x330.glb",
     "referenceMm": [
       950,
-      1050,
-      400
-    ]
+      796,
+      330
+    ],
+    "fanCount": 1
   },
   {
-    "shell": "larga",
-    "url": "/models/outdoor/unita-esterna-larga.glb",
+    "shell": "950x1048x330",
+    "url": "/models/outdoor/unita-esterna-950x1048x330.glb",
     "referenceMm": [
-      1400,
+      950,
+      1048,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "732x555x330",
+    "url": "/models/outdoor/unita-esterna-732x555x330.glb",
+    "referenceMm": [
+      732,
+      555,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "802x555x330",
+    "url": "/models/outdoor/unita-esterna-802x555x330.glb",
+    "referenceMm": [
+      802,
+      555,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "873x555x376",
+    "url": "/models/outdoor/unita-esterna-873x555x376.glb",
+    "referenceMm": [
+      873,
+      555,
+      376
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "958x660x402",
+    "url": "/models/outdoor/unita-esterna-958x660x402.glb",
+    "referenceMm": [
+      958,
+      660,
+      402
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "802x555x350",
+    "url": "/models/outdoor/unita-esterna-802x555x350.glb",
+    "referenceMm": [
+      802,
+      555,
+      350
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "732x550x330",
+    "url": "/models/outdoor/unita-esterna-732x550x330.glb",
+    "referenceMm": [
+      732,
+      550,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "745x550x300",
+    "url": "/models/outdoor/unita-esterna-745x550x300.glb",
+    "referenceMm": [
+      745,
+      550,
+      300
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "964x660x402",
+    "url": "/models/outdoor/unita-esterna-964x660x402.glb",
+    "referenceMm": [
+      964,
+      660,
+      402
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "1020x826x427",
+    "url": "/models/outdoor/unita-esterna-1020x826x427.glb",
+    "referenceMm": [
+      1020,
+      826,
+      427
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "950x1380x330",
+    "url": "/models/outdoor/unita-esterna-950x1380x330.glb",
+    "referenceMm": [
+      950,
+      1380,
+      330
+    ],
+    "fanCount": 2
+  },
+  {
+    "shell": "770x545x288",
+    "url": "/models/outdoor/unita-esterna-770x545x288.glb",
+    "referenceMm": [
+      770,
+      545,
+      288
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "717x495x230",
+    "url": "/models/outdoor/unita-esterna-717x495x230.glb",
+    "referenceMm": [
+      717,
+      495,
+      230
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "870x650x330",
+    "url": "/models/outdoor/unita-esterna-870x650x330.glb",
+    "referenceMm": [
+      870,
+      650,
+      330
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "712x310x481",
+    "url": "/models/outdoor/unita-esterna-712x310x481.glb",
+    "referenceMm": [
+      712,
+      310,
+      481
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "787x290x498",
+    "url": "/models/outdoor/unita-esterna-787x290x498.glb",
+    "referenceMm": [
+      787,
+      290,
+      498
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "863x349x602",
+    "url": "/models/outdoor/unita-esterna-863x349x602.glb",
+    "referenceMm": [
+      863,
+      349,
+      602
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "927x380x699",
+    "url": "/models/outdoor/unita-esterna-927x380x699.glb",
+    "referenceMm": [
+      927,
+      380,
+      699
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "940x823x460",
+    "url": "/models/outdoor/unita-esterna-940x823x460.glb",
+    "referenceMm": [
       940,
-      340
-    ]
+      823,
+      460
+    ],
+    "fanCount": 1
+  },
+  {
+    "shell": "900x1345x320",
+    "url": "/models/outdoor/unita-esterna-900x1345x320.glb",
+    "referenceMm": [
+      900,
+      1345,
+      320
+    ],
+    "fanCount": 2
+  },
+  {
+    "shell": "940x1430x320",
+    "url": "/models/outdoor/unita-esterna-940x1430x320.glb",
+    "referenceMm": [
+      940,
+      1430,
+      320
+    ],
+    "fanCount": 2
+  },
+  {
+    "shell": "940x1615x460",
+    "url": "/models/outdoor/unita-esterna-940x1615x460.glb",
+    "referenceMm": [
+      940,
+      1615,
+      460
+    ],
+    "fanCount": 2
+  },
+  {
+    "shell": "1100x869x460",
+    "url": "/models/outdoor/unita-esterna-1100x869x460.glb",
+    "referenceMm": [
+      1100,
+      869,
+      460
+    ],
+    "fanCount": 1
   }
 ]

@@ -5,12 +5,16 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { terminalFaceDimensions } from "@/domain/air-terminals/geometry";
 import {
+  ecoclimaDiffuserAnisotropy,
   ecoclimaDiffuserFamilies,
   ecoclimaDiffuserModel,
   ecoclimaDiffuserModels,
+  ecoclimaDiffuserUrl,
+  ecoclimaDiffuserVariantFamilies,
   ecoclimaFrontOffsetMm,
   ecoclimaGrilleFamilies,
   ecoclimaGrilleUrl,
+  terminalGlbDimensionsMatch,
 } from "./ecoclima-diffuser-models";
 import EcoclimaTerminalBody from "./EcoclimaTerminalBody";
 
@@ -56,6 +60,7 @@ async function load(path: string) {
   return {
     meshes,
     named,
+    scene: model.scene,
     size: new Box3().setFromObject(model.scene).getSize(new Vector3()),
     box: new Box3().setFromObject(model.scene),
   };
@@ -328,6 +333,88 @@ it("keeps the EDRC quotas of the catalog sheet: face 393 mm, depth 205 mm", asyn
   expect(size.z * 1000).toBeCloseTo(205, 0);
 });
 
+// Collare Ø misurato sulla sezione posteriore dritta del collo (materiale "Collare zincato"):
+// i vertici nell'ultimo 20% di profondità, dove il collo è cilindrico/quadrato a quota di catalogo.
+function rearCollarMm(meshes: Mesh[], box: Box3) {
+  const size = box.getSize(new Vector3());
+  const rearMaxZ = box.min.z + size.z * 0.2;
+  const p = new Vector3();
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, seen = false;
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const pos = mesh.geometry.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      if (p.z > rearMaxZ) continue;
+      seen = true;
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    }
+  }
+  expect(seen).toBe(true);
+  return Math.max((maxX - minX) * 1000, (maxY - minY) * 1000);
+}
+
+// EDE collar Ød and 50 mm depth from the sheet plenum tables (catalog-data/sources/ecoclima/complete-ede*.txt)
+const edeNeckMm = (familyCode: string, variant: { id: string; originalDimensionsMm?: Record<string, number> | null }) => {
+  const nominal = variant.originalDimensionsMm?.nominalDiffuserMm;
+  const modelNo = nominal ?? Number.parseInt(variant.id.split("-").pop()!.split("-")[0], 10);
+  const table: Record<number, number> = { 300: 146, 400: 198, 500: 198, 600: 248, 625: 248, 800: 298 };
+  expect(familyCode.startsWith("EDE")).toBe(true);
+  return table[modelNo];
+};
+
+it.each([...ecoclimaDiffuserVariantFamilies])(
+  "%s: per-variant GLB at catalog face (±1 mm), collar Ø (±5 mm), depth C/H (±2 mm where published)",
+  async (code) => {
+    const family = airTerminalCatalog.families.find((f) => f.familyCode === code)!;
+    for (const variant of family.variants) {
+      const face = terminalFaceDimensions(family, variant);
+      const { meshes, named, box, size } = await load(
+        `public/models/ecoclima/diffusers/${variant.id}.glb`,
+      );
+      expect(Math.abs(size.x * 1000 - face.widthMm!), variant.id).toBeLessThanOrEqual(1);
+      expect(Math.abs(size.y * 1000 - face.heightMm!), variant.id).toBeLessThanOrEqual(1);
+      expect(named("Profile").length, variant.id).toBeGreaterThan(0);
+      const collarMeshes = meshes.filter((m) =>
+        (m.material as Material).name.startsWith("Collare"),
+      );
+      expect(collarMeshes.length, variant.id).toBeGreaterThan(0);
+      const collarMm = rearCollarMm(collarMeshes, box);
+      const dims = (variant.originalDimensionsMm ?? {}) as Record<string, number>;
+      const expectedCollar = code.startsWith("EDRA") || code.startsWith("EDCS")
+        ? dims["Ø A"]
+        : code.startsWith("EDRC")
+          ? dims["Ø N"]
+          : edeNeckMm(code, variant);
+      expect(Math.abs(collarMm - expectedCollar!), `${variant.id} collar ${collarMm} vs ${expectedCollar}`).toBeLessThanOrEqual(5);
+      const expectedDepth = code.startsWith("EDRA") || code.startsWith("EDCS")
+        ? dims["C"]
+        : code.startsWith("EDRC")
+          ? (variant.bodyDepthMm ?? dims["H"])
+          : undefined; // EDE depth 50 mm is sheet-only, not in catalog dims
+      if (expectedDepth != null)
+        expect(Math.abs(size.z * 1000 - expectedDepth), variant.id).toBeLessThanOrEqual(2);
+    }
+  },
+);
+
+it("anisotropy gate: proportional faces get the GLB, stretched faces fall back to the sketch", () => {
+  expect(ecoclimaDiffuserUrl("EDRA", "ecoclima-edra-630", 1045, 1045)).toBe(
+    "/models/ecoclima/diffusers/ecoclima-edra-630.glb",
+  );
+  // rectangular placement on a square model: never stretch, the sketch takes over
+  expect(ecoclimaDiffuserUrl("EDRA", "ecoclima-edra-630", 295, 595)).toBeNull();
+  expect(ecoclimaDiffuserUrl("EDE1", "ecoclima-ede1-300-600", 295, 595)).toBeNull();
+  // families without per-variant files keep the archetype, still gated
+  expect(ecoclimaDiffuserUrl("EDU", "ecoclima-edu-40", 135, 135)).toBe(
+    "/models/ecoclima/diffusers/edu-round.glb",
+  );
+  expect(ecoclimaDiffuserUrl("EDU", "ecoclima-edu-40", 135, 300)).toBeNull();
+  expect(ecoclimaDiffuserAnisotropy(300, 600, 295, 295)).toBeCloseTo(600 / 300, 6);
+  expect(ecoclimaDiffuserAnisotropy(595, 595, 595, 595)).toBe(1);
+});
+
 // element count along the opening: [mesh name prefix, axis, flange width, pitch] as built by scripts/blender/ecoclima-grilles.py
 const pitched: Record<string, [string, "w" | "h", number, number]> = {
   EBA: ["Profile_aletta_verticale", "w", 14, 20],
@@ -377,3 +464,89 @@ it.each(ecoclimaGrilleFamilies)(
     }
   },
 );
+
+/** Luce libera di ogni feritoia dai vertici interni delle pareti slot (Profile_wall, 2 mm): Y del GLB = larghezza faccia. */
+function freeLightsMm(meshes: Mesh[]) {
+  const walls = meshes
+    .filter((mesh) => mesh.name.startsWith("Profile_wall"))
+    .map((mesh) => new Box3().setFromObject(mesh))
+    .sort((a, b) => a.min.y - b.min.y);
+  const lights: number[] = [];
+  for (let i = 0; i + 1 < walls.length; i += 2)
+    lights.push((walls[i + 1].min.y - walls[i].max.y) * 1000);
+  return lights;
+}
+
+it("EDLS: faccia totale = faceHeightMm di catalogo, luce libera nominale, profondita 60 mm", async () => {
+  const family = airTerminalCatalog.families.find((f) => f.familyCode === "EDLS")!;
+  expect(family.variants).toHaveLength(6);
+  for (const variant of family.variants) {
+    const { meshes, size } = await load(
+      `public/models/ecoclima/edls-${variant.slotWidthMm}-${variant.slotCount}.glb`,
+    );
+    expect(Math.abs(size.y * 1000 - variant.faceHeightMm!), variant.id).toBeLessThanOrEqual(1);
+    expect(Math.abs(size.z * 1000 - variant.bodyDepthMm!), variant.id).toBeLessThanOrEqual(1);
+    const lights = freeLightsMm(meshes);
+    expect(lights, variant.id).toHaveLength(variant.slotCount!);
+    for (const light of lights)
+      expect(Math.abs(light - variant.slotWidthMm!), variant.id).toBeLessThanOrEqual(0.5);
+  }
+});
+
+it("EDFL: luce libera 20 mm (1F e 3F), faccia Y di catalogo invariata", async () => {
+  for (const n of [1, 3]) {
+    const { meshes, size } = await load(`public/models/ecoclima/edfl-realistic-${n}.glb`);
+    expect(size.y * 1000, `${n}F`).toBeCloseTo(70 + (n - 1) * 40, 0);
+    const lights = freeLightsMm(meshes);
+    expect(lights, `${n}F`).toHaveLength(n);
+    for (const light of lights) expect(Math.abs(light - 20), `${n}F`).toBeLessThanOrEqual(0.5);
+  }
+});
+
+it("EBL/EGF per-variante: bbox alla faccia di catalogo, barre EBL da passo reale", async () => {
+  const cases: [string, number, number][] = [
+    ["public/models/ecoclima/ebl/ecoclima-ebl-1000x75.glb", 1000, 75],
+    ["public/models/ecoclima/ebl/ecoclima-ebl-200x100.glb", 200, 100],
+    ["public/models/ecoclima/egf/ecoclima-egf-1000x600.glb", 1000, 600],
+  ];
+  for (const [path, wMm, hMm] of cases) {
+    const { size } = await load(path);
+    expect(Math.abs(size.x * 1000 - wMm), path).toBeLessThanOrEqual(1);
+    expect(Math.abs(size.y * 1000 - hMm), path).toBeLessThanOrEqual(1);
+  }
+  const bars = async (path: string) =>
+    (await load(path)).meshes.filter((m) => m.name.startsWith("Aletta")).length;
+  const low = await bars("public/models/ecoclima/ebl/ecoclima-ebl-1000x75.glb");
+  const high = await bars("public/models/ecoclima/ebl/ecoclima-ebl-1000x300.glb");
+  expect(low).toBe(2);
+  expect(high).toBe(7);
+  expect(high).toBeGreaterThan(low);
+});
+
+it("EGF-PUSH per-variante: parte mobile separata con asse esatto Asse_botola", async () => {
+  const { meshes, scene } = await load(
+    "public/models/ecoclima/egf-push/ecoclima-egf-push-600x400.glb",
+  );
+  expect(scene.getObjectByName("Asse_botola")).toBeTruthy();
+  expect(meshes.some((m) => m.name.startsWith("Cornice_mobile"))).toBe(true);
+  expect(meshes.some((m) => m.name.startsWith("Pannello_forato"))).toBe(true);
+});
+
+it("gate quote custom: oltre 1 mm dalla variante niente GLB stirato, nominale si", () => {
+  const grille = {
+    linear: false, faceWidthMm: 1000, heightMm: 75, depthMm: null,
+    variantFaceWidthMm: 1000, variantFaceHeightMm: 75, variantDepthMm: null,
+  };
+  expect(terminalGlbDimensionsMatch(grille)).toBe(true);
+  // widthMm editata +50 mm (caso tipico griglia): schizzo parametrico, mai stiramento
+  expect(terminalGlbDimensionsMatch({ ...grille, faceWidthMm: 1050 })).toBe(false);
+  expect(terminalGlbDimensionsMatch({ ...grille, heightMm: 125 })).toBe(false);
+  // Lineare: lunghezza libera (sezione estrusa), altezza faccia e profondita gateate
+  const linear = {
+    linear: true, faceWidthMm: 2000, heightMm: 90, depthMm: 60,
+    variantFaceWidthMm: 70, variantFaceHeightMm: 90, variantDepthMm: 60,
+  };
+  expect(terminalGlbDimensionsMatch(linear)).toBe(true);
+  expect(terminalGlbDimensionsMatch({ ...linear, heightMm: 120 })).toBe(false);
+  expect(terminalGlbDimensionsMatch({ ...linear, depthMm: 80 })).toBe(false);
+});

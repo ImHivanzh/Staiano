@@ -41,6 +41,7 @@ import {
   pillarFootprint,
 } from "../geometry/pillars";
 import { lineIntersection, onSegment } from "../geometry/primitives";
+import { drywallSideForRoom } from "../geometry/drywall-sides";
 import { flexibleDuctOuterRadiusM } from "../catalogs/flexible-ducts";
 
 export function insertPlenum(
@@ -1318,6 +1319,12 @@ export function plenumConnectionSide(
     !(spec
       ? usesTrapezoidalDrawing(terminal.family, spec)
       : isTrapezoidalPlenumFamily(terminal.family));
+  // Famiglia con entrambe le facce pubblicate (es. EGA6: superiore e laterale):
+  // a parete la laterale di catalogo resta sulla faccia posteriore del corpo
+  // girato, dove il foro entra; le famiglie con sola laterale (trapezio EDLS)
+  // conservano il passaggio sulla faccia alta verso il vuoto del controsoffitto.
+  const dualPublished =
+    published.includes("upper") && published.includes("lateral");
   // Stacco superiore di catalogo senza spazio per il flessibile sotto il solaio: esce di lato.
   const room = project.rooms.find((r) => r.id === plenum.roomId);
   // Vale solo per la posizione di catalogo: una scelta dell'operatore resta.
@@ -1341,7 +1348,7 @@ export function plenumConnectionSide(
     side = normalizedSide(
       (verticalWall && (position === "lateral" || position === "upper")
         ? "right"
-        : wall && position === "lateral"
+        : wall && position === "lateral" && !dualPublished
           ? "upper"
           : position) as Parameters<typeof normalizedSide>[0],
       terminal ? "rear" : "right",
@@ -1421,6 +1428,57 @@ export function plenumPortLocal(
 }
 
 /**
+ * Il plenum sta dietro il muro pieno della bocchetta: centro del corpo dentro
+ * lo spessore del muro (stesso calcolo della guardia in routes.ts), nessuna
+ * controparete dichiarata per la stanza e corpo non nel vuoto sopra il
+ * controsoffitto (lì la faccia alta resta raggiungibile e non si migra).
+ */
+function plenumBehindSolidWall(
+  project: Project,
+  plenum: Plenum,
+  terminal: Project["airTerminals"][number],
+): boolean {
+  if (terminal.mounting !== "wall" || !terminal.wallId) return false;
+  const wall = project.walls.find(
+    (item) => item.id === terminal.wallId && item.floorId === terminal.floorId,
+  );
+  if (!wall || drywallSideForRoom(wall, terminal.roomId)) return false;
+  const dx = wall.end.x - wall.start.x,
+    dy = wall.end.y - wall.start.y,
+    length = Math.hypot(dx, dy);
+  if (length <= 1e-6) return false;
+  const nx = -dy / length,
+    ny = dx / length,
+    mid = {
+      x: (wall.start.x + wall.end.x) / 2,
+      y: (wall.start.y + wall.end.y) / 2,
+    },
+    side = Math.sign(
+      (terminal.position.x - mid.x) * nx + (terminal.position.y - mid.y) * ny,
+    );
+  if (!side) return false;
+  const towardRoom = { x: nx * side, y: ny * side },
+    plenumDistance =
+      (plenum.position.x - mid.x) * towardRoom.x +
+      (plenum.position.y - mid.y) * towardRoom.y;
+  if (plenumDistance >= wall.thickness / 2 - 0.02) return false;
+  const room = project.rooms.find((r) => r.id === terminal.roomId);
+  // In proposta la quota salvata può essere stantia: la posa ricalcolata sta
+  // alla quota della bocchetta (faccia a parete), è quella da confrontare col
+  // controsoffitto.
+  const elevationM =
+    plenum.status === "proposed"
+      ? (terminal.elevationM ?? plenum.elevationM ?? 0)
+      : (plenum.elevationM ?? 0);
+  if (
+    room?.ceilingHeightM != null &&
+    elevationM - plenum.heightMm / 2000 >= room.ceilingHeightM - 1e-6
+  )
+    return false;
+  return true;
+}
+
+/**
  * Plenum di catalogo salvato con le misure di tabella: il punto d'attacco prende
  * le dimensioni della bocchetta (e il trapezio EDLS/EDLH la parte alta 149 mm),
  * così corpo 3D, bocca e stacchi coincidono.
@@ -1433,11 +1491,91 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
   // Con più pleni di catalogo per la stessa misura (superiore/laterale) la
   // risoluzione esatta è nulla: si ricade sulla scheda di partenza usata
   // alla creazione, così il corpo segue anche i cambi di posa (es. la
-  // bocchetta ruotata in verticale a parete).
-  const spec =
+  // bocchetta ruotata in verticale a parete). La faccia salvata sul plenum,
+  // se presente tra le voci ambigue, comanda sulla risoluzione.
+  const savedSide =
+    plenum.connectionPosition ?? plenum.connectionPositions?.at(0) ?? null;
+  let spec =
     resolveTerminalAccessorySpecification(terminal)?.plenum ??
-    defaultTerminalPlenumSpecification(terminal);
+    defaultTerminalPlenumSpecification(terminal, undefined, savedSide);
   if (!spec?.lengthMm || !spec.widthMm || !spec.heightMm) return plenum;
+  // Heal dei progetti salvati col vecchio default superiore a parete: corpo
+  // esattamente della voce upper, dietro il muro pieno senza cavità. La
+  // faccia "upper" salvata alla creazione non si distingue da una scelta
+  // dell'operatore, perciò la migrazione richiede anche corpo e posa da
+  // vecchio default; sopra il controsoffitto la superiore resta valida.
+  // Choke point: questo passaggio gira a ogni sync/commit e in lettura
+  // (stacchi, posa, mesh), e dopo la migrazione il corpo combacia con la
+  // laterale, quindi i run successivi sono no-op a regime.
+  let working = plenum;
+  let healed = false;
+  if (
+    terminal.mounting !== "ceiling" &&
+    (savedSide === null || savedSide === "upper") &&
+    !usesTrapezoidalPlenumBody(plenum, terminal) &&
+    plenumBehindSolidWall(project, plenum, terminal)
+  ) {
+    const upperSpec = defaultTerminalPlenumSpecification(
+      terminal,
+      undefined,
+      "upper",
+    );
+    const lateralSpec = defaultTerminalPlenumSpecification(
+      terminal,
+      undefined,
+      "lateral",
+    );
+    if (
+      upperSpec &&
+      lateralSpec &&
+      upperSpec !== lateralSpec &&
+      upperSpec.lengthMm &&
+      upperSpec.widthMm &&
+      upperSpec.heightMm
+    ) {
+      const upperSizes = {
+        lengthMm: upperSpec.lengthMm,
+        widthMm: upperSpec.widthMm,
+        heightMm: upperSpec.heightMm,
+      };
+      const oldDefaultBody = [false, true]
+        .flatMap((legacy) => [
+          terminalPlenumBody(terminal, upperSizes, legacy),
+          terminalPlenumBody(
+            { ...terminal, mounting: "ceiling" },
+            upperSizes,
+            legacy,
+          ),
+          terminalPlenumBody({ ...terminal, mounting: "wall" }, upperSizes, legacy),
+        ])
+        .some(
+          (candidate) =>
+            plenum.widthMm === candidate.widthMm &&
+            plenum.heightMm === candidate.heightMm &&
+            plenum.depthMm === candidate.depthMm,
+        );
+      if (
+        oldDefaultBody &&
+        (plenum.portDiameterMm ?? 160) === upperSpec.portDiameterMm &&
+        (plenum.portCount ?? 1) === upperSpec.portCount
+      ) {
+        working = {
+          ...plenum,
+          connectionPosition: "lateral",
+          ...(plenum.connectionPositions
+            ? {
+                connectionPositions: plenum.connectionPositions.map(
+                  () => "lateral" as const,
+                ),
+              }
+            : {}),
+        };
+        spec = lateralSpec;
+        healed = true;
+      }
+    }
+  }
+  if (!spec.lengthMm || !spec.widthMm || !spec.heightMm) return plenum;
   const sizes = {
     lengthMm: spec.lengthMm,
     widthMm: spec.widthMm,
@@ -1453,6 +1591,7 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
   // (il lock ferma lo spostamento interattivo, non la scheda).
   const provisional = plenum.status === "proposed";
   const catalogue =
+    healed ||
     provisional ||
     [false, true]
       .flatMap((legacy) => [
@@ -1486,7 +1625,7 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
     plenum.depthMm !== body.depthMm;
   if (!changed)
     return {
-      ...plenum,
+      ...working,
       catalogueBody: true,
       ...(plenum.model === spec.modelCode ? {} : { model: spec.modelCode }),
       ...(plenum.portCount === spec.portCount
@@ -1498,7 +1637,7 @@ export function withCatalogueBody(project: Project, plenum: Plenum): Plenum {
     };
   // Bocchetta cambiata (modello, moduli o lunghezza): il plenum segue la scheda.
   return {
-    ...plenum,
+    ...working,
     ...body,
     model: spec.modelCode,
     portCount: spec.portCount,

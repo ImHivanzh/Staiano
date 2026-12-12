@@ -63,7 +63,7 @@ test("dopo il collegamento la FCZ PO resta NON VALIDA e non salva la taglia più
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 2, 0.8);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const equipment = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -91,7 +91,9 @@ test("dopo il collegamento la FCZ PO resta NON VALIDA e non salva la taglia più
   await expect(plan.getByTestId("pending-connection")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
-  await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
+  // Centro del corpo coperto in pianta: Invio attiva come il doppio clic.
+  await plan.getByTestId("fan-coil-2d").focus();
+  await page.keyboard.press("Enter");
   await expect(equipment).toBeVisible();
   await expect(equipment.getByTestId("fan-coil-size-invalid")).toBeVisible();
   // Nessuna taglia risulta selezionata: la provvisoria non è una scelta.

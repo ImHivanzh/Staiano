@@ -30,25 +30,33 @@ def box(coll,name,loc,dims,m,bevel=0):
     return o
 
 
-for family,h in [('sl',.579),('sls',.379)]:
-    w,d=.935,.129
-    c=bpy.data.collections.new('AirLeaf '+family.upper()); scene.collection.children.link(c)
-    box(c,'Corpo', (0,0,0),(w,d,h),side,.005)
-    box(c,'Pannello frontale',(0,-d/2-.001,.02),(w-.11,.003,h-.08),white,.001)
+# Un GLB per inviluppo di catalogo (family+W+H+D): con la scala del viewer un
+# unico riferimento stirerebbe alette e testate. Le parti decorative restano
+# dentro l'ingombro: corpo arretrato di 2 mm, sporgenze frontali entro 1 mm.
+ENVELOPES_SL=[(.735,.579,.129),(.935,.579,.129),(1.135,.579,.129),(1.335,.579,.129),(1.535,.579,.129),
+             (.737,.639,.131),(.937,.639,.131),(1.137,.639,.131),(1.337,.639,.131),(1.537,.639,.131)]
+ENVELOPES_SLS=[(.735,.379,.129),(.935,.379,.129),(1.135,.379,.129),(1.335,.379,.129),(1.535,.379,.129)]
+for family,envelopes in [('sl',ENVELOPES_SL),('sls',ENVELOPES_SLS)]:
+  for w,h,d in envelopes:
+    tag=f'{int(round(w*1000))}x{int(round(h*1000))}x{int(round(d*1000))}'
+    c=bpy.data.collections.new(f'AirLeaf {family.upper()} {tag}'); scene.collection.children.link(c)
+    box(c,'Corpo', (0,.001,0),(w,d-.002,h),side,.005)
+    box(c,'Pannello frontale',(0,-d/2+.0025,.02),(w-.11,.003,h-.08),white,.001)
     intake_h=.075 if family=='sl' else .10
     z=-h/2+intake_h/2+.012
-    box(c,'Ripresa inferiore',(0,-d/2-.002,z),(w-.16,.003,intake_h),dark)
+    box(c,'Ripresa inferiore',(0,-d/2+.0017,z),(w-.16,.003,intake_h),dark)
     for i in range(8):
-        box(c,'Aletta ripresa',(0,-d/2-.004,z-intake_h*.42+i*intake_h*.84/7),(w-.16,.003,.0025),white)
-    box(c,'Uscita superiore',(0,0,h/2+.001),(w-.17,.07,.003),dark)
-    for i in range(20):
-        x=-(w-.20)/2+i*(w-.20)/19
-        box(c,'Aletta mandata',(x,0,h/2+.003),(.003,.07,.003),white)
-    for x in (-w/2+.029,w/2-.029):box(c,'Testata',(x,-.002,0),(.058,d,h),white,.003)
+        box(c,'Aletta ripresa',(0,-d/2+.0012,z-intake_h*.42+i*intake_h*.84/7),(w-.16,.003,.0025),white)
+    box(c,'Uscita superiore',(0,0,h/2-.002),(w-.17,.07,.003),dark)
+    fins=max(10,round((w-.20)/.0387)+1)
+    for i in range(fins):
+        x=-(w-.20)/2+i*(w-.20)/(fins-1)
+        box(c,'Aletta mandata',(x,0,h/2-.001),(.003,.07,.003),white)
+    for x in (-w/2+.029,w/2-.029):box(c,'Testata',(x,.0005,0),(.058,d-.001,h),white,.003)
     bpy.ops.object.select_all(action='DESELECT')
     for obj in c.objects:obj.select_set(True)
     bpy.context.view_layer.objects.active=next(iter(c.objects))
-    bpy.ops.export_scene.gltf(filepath=str(ROOT/'public/models/hvac'/f'innova-airleaf-{family}-realistic.glb'),export_format='GLB',use_selection=True,use_active_scene=True)
+    bpy.ops.export_scene.gltf(filepath=str(ROOT/'public/models/hvac'/f'innova-airleaf-{family}-realistic-{tag}.glb'),export_format='GLB',use_selection=True,use_active_scene=True)
     c.hide_render=True; c.hide_viewport=True
 for c in scene.collection.children:c.hide_render=False; c.hide_viewport=False
 bpy.context.preferences.filepaths.save_version=0

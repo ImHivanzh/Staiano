@@ -44,9 +44,9 @@ MODELS = {
     "gree-versati-v-1615": (0.943, 0.464, 1.615, "greeb", 2, 0.84),
     "daikin-altherma-3m-1250": (1.250, 0.362, 0.770, "ebla_e", 1, 0.70),
     "daikin-altherma-3m-1380": (1.380, 0.460, 0.870, "ebla_d", 1, 0.68),
-    "daikin-altherma-3r-740": (0.740, 0.387, 0.884, "dark", 1, 0.66),
-    "daikin-altherma-3r-870": (0.870, 0.460, 1.100, "dark", 1, 0.66),
-    "daikin-altherma-3r-1003": (1.003, 0.533, 1.270, "dark", 1, 0.66),
+    "daikin-altherma-3r-740": (0.884, 0.387, 0.740, "dark", 1, 0.66),
+    "daikin-altherma-3r-870": (1.100, 0.460, 0.870, "dark", 1, 0.66),
+    "daikin-altherma-3r-1003": (1.270, 0.533, 1.003, "dark", 1, 0.66),
     # LG THERMA V: S II R32 e R290 Premium hanno lo stesso aspetto (foto di gamma), quindi un GLB per ingombro.
     "lg-therma-v-1242": (1.242, 0.391, 0.853, "lg", 1, 0.60),
     "lg-therma-v-1320": (1.320, 0.520, 1.019, "lg", 1, 0.60),
@@ -114,7 +114,7 @@ def ring(coll, loc, r, wire, m):
     return put(o, m)
 
 
-def fan(coll, body, cx, cz, r, yf, s, m_fan, m_wire, m_rec, round_grille, rect=None, blades=3):
+def fan(coll, body, cx, cz, r, yf, s, m_fan, m_wire, m_rec, round_grille, rect=None, blades=3, louvre=False):
     """Pale curve (3 o piu) arretrate, protette da una griglia circolare o rettangolare."""
     if round_grille:
         disc(coll, (cx, yf + 0.09, cz), r * 1.02, 0.002, m_rec)
@@ -160,6 +160,8 @@ def fan(coll, body, cx, cz, r, yf, s, m_fan, m_wire, m_rec, round_grille, rect=N
         parts.append(blade)
     parts.append(disc(coll, (cx, yf + 0.03, cz), rb * 0.17, 0.03, m_fan))  # mozzo alto, come nella ventola stampata
     ring(coll, (cx, yf + 0.0, cz), rb * 1.0, 0.007, m_wire)  # bocca convogliatrice attorno alle pale
+    if louvre:
+        return parts  # davanti alla girante stanno le lamelle, non la griglia metallica
     if round_grille:
         for k in range(20):
             ring(coll, (cx, yf - 0.011, cz), r * (.16 + .84 * k / 19), 0.0012, m_wire)
@@ -180,7 +182,7 @@ def fan(coll, body, cx, cz, r, yf, s, m_fan, m_wire, m_rec, round_grille, rect=N
     return parts
 
 
-def spinner(parts, k, center):
+def spinner(parts, k, center, prefix="FanBlades"):
     """Pale e mozzo in un solo oggetto con origine sull'asse della ventola: il viewer lo fa ruotare (FanBlades_<k>)."""
     bpy.ops.object.select_all(action="DESELECT")
     for o in parts:
@@ -188,7 +190,7 @@ def spinner(parts, k, center):
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()
     o = bpy.context.active_object
-    o.name = f"FanBlades_{k}"
+    o.name = f"{prefix}_{k}"
     bpy.context.scene.cursor.location = center
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     # senza rotazione residua il nodo glTF ruota attorno al solo asse della ventola
@@ -246,6 +248,7 @@ def top_fan(coll, cx, cy, zt, r, m_fan, m_wire, m_rec, blades=5):
     """Ventola assiale a scarico verso l'alto: fondo scuro, bocca, pale curve, mozzo e griglia ad anelli e raggi."""
     zdisc(coll, (cx, cy, zt + 0.002), r, 0.004, m_rec)
     zring(coll, (cx, cy, zt + 0.004), r, 0.008, m_wire)
+    parts = []
     rb = r * 0.9
     for i in range(blades):
         vertices = []
@@ -273,12 +276,14 @@ def top_fan(coll, cx, cy, zt, r, m_fan, m_wire, m_rec, blades=5):
         thickness.thickness = 0.003
         bpy.ops.object.modifier_apply(modifier=thickness.name)
         bpy.ops.object.shade_smooth()
-    zdisc(coll, (cx, cy, zt - 0.015), rb * 0.16, 0.04, m_fan)
+        parts.append(blade)
+    parts.append(zdisc(coll, (cx, cy, zt - 0.015), rb * 0.16, 0.04, m_fan))
     for k in range(9):
-        zring(coll, (cx, cy, zt + 0.02), r * (0.16 + 0.84 * k / 8), 0.0015, m_wire)
+        zring(coll, (cx, cy, zt + 0.012), r * (0.16 + 0.84 * k / 8), 0.0015, m_wire)
     for i in range(24):
         a = i * math.tau / 24
-        box(coll, (cx + math.cos(a) * r * 0.5, cy + math.sin(a) * r * 0.5, zt + 0.02), (r, 0.002, 0.002), m_wire, rot=(0, 0, a))
+        box(coll, (cx + math.cos(a) * r * 0.5, cy + math.sin(a) * r * 0.5, zt + 0.012), (r, 0.002, 0.002), m_wire, rot=(0, 0, a))
+    return parts
 
 
 def build_g(name):
@@ -321,8 +326,9 @@ def build_g(name):
     lx, lz = px - 0.1, z1 - 0.09
     disc(coll, (lx, -d / 2 - 0.004, lz), 0.034, 0.003, mat("lgg-logo", (0.65, 0.06, 0.22), 0.4), verts=40)
     label(coll, "LG", (lx + 0.095, -d / 2 - 0.0045, lz), 0.075, mat("lgg-logo-testo", (0.18, 0.18, 0.2), 0.4))
-    for sign in (-1, 1):
-        top_fan(coll, sign * w * 0.25, 0, h, min(w / 4, d / 2) * 0.92, fan_m, frame_m, rec_m)
+    for k, sign in enumerate((-1, 1)):
+        cx = sign * w * 0.25
+        spinner(top_fan(coll, cx, 0, h, min(w / 4, d / 2) * 0.92, fan_m, frame_m, rec_m), k, (cx, 0, h - 0.03), "FanBladesTop")
     return finalize(name, sc, coll, w, d, h)
 
 
@@ -391,12 +397,18 @@ def build(name):
         elif S["grille"] == "rect":
             rw, rh = zone_w - 0.03, zone_h
             spinner(fan(coll, body, zx, cz, min(rw, rh) / 2, yf, S, fan_m, wire_m, rec_m, False, (rw, rh), blades=S.get('blades', 3)), k, (zx, yf + 0.04, cz))
-        else:
+        else:  # lamelle Daikin: girante arretrata dietro le stecche, visibile nelle fessure
             rw, rh = zone_w, bh - 0.03 if fans == 1 else zone_h
-            box(coll, (zx, yf - 0.002, zc if fans == 1 else cz), (rw, 0.004, rh), rec_m, 0.012)
+            fz = zc if fans == 1 else cz
+            spinner(fan(coll, body, zx, fz, min(rw, rh) / 2, yf, S, fan_m, wire_m, rec_m, False, (rw, rh), blades=S.get('blades', 3), louvre=True), k, (zx, yf + 0.04, fz))
+            # telaio scuro attorno all'apertura: le stecche vi si appoggiano davanti
+            box(coll, (zx, yf - 0.002, fz - rh / 2 - 0.006), (rw, 0.004, 0.012), rec_m)
+            box(coll, (zx, yf - 0.002, fz + rh / 2 + 0.006), (rw, 0.004, 0.012), rec_m)
+            box(coll, (zx - rw / 2 - 0.006, yf - 0.002, fz), (0.012, 0.004, rh), rec_m)
+            box(coll, (zx + rw / 2 + 0.006, yf - 0.002, fz), (0.012, 0.004, rh), rec_m)
             n = int(rh / 0.014)
             for i in range(n):
-                z = (zc if fans == 1 else cz) - rh / 2 + (i + 0.5) * rh / n
+                z = fz - rh / 2 + (i + 0.5) * rh / n
                 box(coll, (zx, yf - 0.007, z), (rw - 0.02, 0.006, 0.009), wire_m, 0.001, rot=(math.radians(-14), 0, 0))
     return finalize(name, sc, coll, w, d, h)
 
@@ -404,7 +416,7 @@ def build(name):
 def finalize(name, sc, coll, w, d, h):
     # unisce gli oggetti per materiale
     by_mat = {}
-    spinning = [o for o in coll.objects if o.name.startswith("FanBlades_")]
+    spinning = [o for o in coll.objects if o.name.startswith(("FanBlades_", "FanBladesTop_"))]
     for o in list(coll.objects):
         if o not in spinning:
             by_mat.setdefault(o.data.materials[0].name, []).append(o)

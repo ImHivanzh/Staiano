@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/mitsubishi-pead-realistic-1100.glb",
+  "bytes": 175912,
+  "objects": 56,
+  "vertices": 3806,
+  "triangles": 2550,
+  "materials": 6,
+  "images": {
+    "Alette PEAD 1100": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    1100.0,
+    250.0,
+    732.0
+  ],
+  "measuredMm": [
+    1100.0,
+    250.2,
+    732.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.2,
+    0.0
+  ],
+  "withinTolerance": true
+}

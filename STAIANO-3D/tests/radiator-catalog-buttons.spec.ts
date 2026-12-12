@@ -17,7 +17,7 @@ for (const width of [1920, 1024]) {
     });
     await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
     await pickPlanPoint(plan, 2, 0.4);
-    await plan.getByTestId("draft-radiator").click();
+    await plan.getByTestId("draft-radiator").dblclick();
     const popup = page.getByRole("dialog", {
       name: "Configura apparecchio",
       exact: true,
@@ -63,7 +63,7 @@ test("a single compatible radiator solution is applied and selected at once", as
   });
   await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-radiator").click();
+  await plan.getByTestId("draft-radiator").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -116,7 +116,7 @@ test("Salva applica il modello scelto senza attendere il calcolo automatico", as
   });
   await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-radiator").click();
+  await plan.getByTestId("draft-radiator").dblclick();
   const popup = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,

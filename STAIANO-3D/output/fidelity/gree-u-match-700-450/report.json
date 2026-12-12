@@ -1,0 +1,30 @@
+{
+  "glb": "public/models/hvac/gree-u-match-realistic-700-450.glb",
+  "bytes": 138840,
+  "objects": 47,
+  "vertices": 2892,
+  "triangles": 1994,
+  "materials": 6,
+  "images": {
+    "Alette Gree 700": [
+      1024,
+      128
+    ]
+  },
+  "expectedMm": [
+    700.0,
+    200.0,
+    450.0
+  ],
+  "measuredMm": [
+    700.0,
+    200.2,
+    450.0
+  ],
+  "deviationMm": [
+    0.0,
+    0.2,
+    0.0
+  ],
+  "withinTolerance": true
+}

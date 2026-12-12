@@ -52,11 +52,19 @@ export function NotificationToast({
   if (shown.message !== message || (!shown.host && liveHost))
     setShown({ message, host: liveHost });
   const host = shown.host;
+  // Se l'host congelato è un dialogo ormai chiuso o uscito dal DOM, il
+  // portale resterebbe invisibile dentro un albero morto: si smonta qui
+  // (stessa cancellazione già verificata alla scadenza del toast) invece
+  // di spostarlo, che è il gesto che faceva fallire removeChild.
+  const hostGone = host
+    ? !host.isConnected ||
+      (host instanceof HTMLDialogElement && !host.open)
+    : false;
   const element = useRef<HTMLDivElement>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const visible = message !== dismissed;
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || hostGone) return;
     const toast = element.current;
     // Mount inside the modal too: the top layer alone does not escape dialog inertness.
     if (!toast?.isConnected) return;
@@ -72,8 +80,8 @@ export function NotificationToast({
       if (toast?.isConnected && toast.matches(":popover-open"))
         toast.hidePopover();
     };
-  }, [message, visible, persistent, onDismiss, host]);
-  if (!visible || !host) return null;
+  }, [message, visible, persistent, onDismiss, host, hostGone]);
+  if (!visible || !host || hostGone) return null;
   return createPortal(
     <div
       ref={element}

@@ -21,7 +21,11 @@ export default function SplitWallBody({ url, width, height, depth }: {
     }
     return { scene, size, centre: bounds.getCenter(new THREE.Vector3()) };
   }, [gltf]);
-  return <group scale={[width / size.x, height / size.y, depth / size.z]} dispose={null}>
+  // Per-envelope GLBs already carry the exact catalogue size: differences up to 2 mm are
+  // protrusion/rounding (logo, chrome profile), so keep scale 1 instead of stretching.
+  const fit = (target: number, axis: number) =>
+    Math.abs(target - axis) <= 0.002 ? 1 : target / axis;
+  return <group scale={[fit(width, size.x), fit(height, size.y), fit(depth, size.z)]} dispose={null}>
     <primitive object={scene} position={[-centre.x, -centre.y, -centre.z]} />
   </group>;
 }

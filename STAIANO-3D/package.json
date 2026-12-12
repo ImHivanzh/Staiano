@@ -28,7 +28,7 @@
     "catalog:update:cordivari": "tsx scripts/catalog-import/radiators.ts --cordivari",
     "catalog:update:global": "tsx scripts/catalog-import/radiators.ts --global",
     "catalog:update:ecoclima": "tsx scripts/catalog-import/ecoclima.ts",
-    "postinstall": "node scripts/sync-pdf-worker.mjs",
+    "postinstall": "node scripts/sync-pdf-worker.mjs && node scripts/patch-three-clock.mjs",
     "catalog:update:hvac": "tsx scripts/catalog-import/hvac.ts",
     "catalog:update:split": "tsx scripts/catalog-import/split.ts",
     "catalog:sources:list": "node scripts/catalog-sources.mjs list",

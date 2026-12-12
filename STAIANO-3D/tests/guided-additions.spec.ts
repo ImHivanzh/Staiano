@@ -137,7 +137,7 @@ test("Innova M7 and Gree outdoor heat pump are real editable objects with summar
     name: "Configurazione grafica canalizzato",
   });
   await pickPlanPoint(plan, 3, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   const panel = page.getByRole("dialog", {
     name: "Configura apparecchio",
     exact: true,
@@ -179,7 +179,7 @@ test("Innova M7 and Gree outdoor heat pump are real editable objects with summar
   await plan.getByTestId("draft-heatPump").click();
   await plan.getByTestId("fan-coil-2d").click();
   await page.keyboard.press("Escape");
-  await plan.getByTestId("draft-heatPump").click();
+  await plan.getByTestId("draft-heatPump").dblclick();
   const hydronic = page.getByRole("dialog", {
     name: "Scegli pompa di calore",
     exact: true,
@@ -203,7 +203,7 @@ test("Innova M7 and Gree outdoor heat pump are real editable objects with summar
       connected.hydronicSystems![0].catalogVersion,
     )?.manufacturer,
   ).toBe("Gree");
-  await plan.getByTestId("heat-pump-2d").locator("rect").first().click();
+  await plan.getByTestId("heat-pump-2d").locator("rect").first().dblclick();
   await hydronic
     .getByRole("button", { name: "Dati impianto", exact: true })
     .click();
@@ -289,7 +289,9 @@ test("front plenum view shows each actual port number and diameter", async ({
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });
-  await plan.getByRole("button", { name: /^Macchina UI/ }).click();
+  // Il plenum sovrapposto copre il centro della macchina: Invio attiva come il doppio clic.
+  await plan.getByRole("button", { name: /^Macchina UI/ }).focus();
+  await page.keyboard.press("Enter");
   const viewer = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
     exact: true,

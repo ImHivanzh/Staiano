@@ -5,18 +5,50 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import models from "../../../public/models/splits/manifest.json";
 import cassettes from "../../../public/models/cassettes/manifest.json";
 import { splitCatalog } from "@/domain/catalogs/splits";
+import { vrvCatalog } from "@/domain/catalogs/vrv";
 import { cassetteModelUrl, splitWallModelUrl } from "@/domain/catalogs/split-models";
 
-it("covers every current wall family and keeps unknown or cassette families on their renderer", () => {
-  for (const unit of splitCatalog.indoorUnits.filter(
-    (unit) => unit.mounting === "wall",
-  )) {
-    const url = splitWallModelUrl(unit.family);
+// Every wall-mounted catalogue unit (split + VRV, incl. VRV 5 FXAA-A) must resolve an
+// exact-envelope GLB; unknown families / off-envelope dimensions stay on the sketch.
+const wallUnits = [
+  ...splitCatalog.indoorUnits.filter((unit) => unit.mounting === "wall"),
+  ...vrvCatalog.indoorUnits,
+];
+
+it("covers every current wall unit, VRV FXAA-A included, with its exact envelope model", () => {
+  for (const unit of wallUnits) {
+    const url = splitWallModelUrl(
+      unit.family,
+      unit.widthMm,
+      unit.heightMm,
+      unit.depthMm,
+    );
     expect(url, unit.model).not.toBeNull();
     expect(existsSync(`public${url}`), unit.model).toBe(true);
+    expect(
+      models.some(
+        (model) =>
+          model.family === unit.family &&
+          model.dimensionsMm[0] === unit.widthMm &&
+          model.dimensionsMm[1] === unit.heightMm &&
+          model.dimensionsMm[2] === unit.depthMm,
+      ),
+      unit.model,
+    ).toBe(true);
   }
-  expect(splitWallModelUrl("Round Cassette")).toBeNull();
-  expect(splitWallModelUrl("Unknown")).toBeNull();
+  expect(splitWallModelUrl("Round Cassette", 570, 214, 570)).toBeNull();
+  expect(splitWallModelUrl("Unknown", 800, 300, 200)).toBeNull();
+  expect(splitWallModelUrl("MSZ-EF")).toBeNull(); // no dimensions: no stretch onto a size
+});
+
+it("gate: a 1 mm change on any axis drops the unit to the sketch renderer", () => {
+  // VRV 5 FXAA-A 1050x290x269 was stretched x1.32 from the 795 mm reference before per-envelope models.
+  expect(splitWallModelUrl("VRV 5 FXAA-A", 1050, 290, 269)).not.toBeNull();
+  expect(splitWallModelUrl("VRV 5 FXAA-A", 1051, 290, 269)).toBeNull();
+  expect(splitWallModelUrl("VRV 5 FXAA-A", 1050, 291, 269)).toBeNull();
+  expect(splitWallModelUrl("VRV 5 FXAA-A", 1050, 290, 270)).toBeNull();
+  expect(splitWallModelUrl("MSZ-EF", 885, 299, 195)).not.toBeNull();
+  expect(splitWallModelUrl("MSZ-EF", 886, 299, 195)).toBeNull();
 });
 
 it.each(models)(
@@ -39,13 +71,28 @@ it.each(models)(
     );
     expect(gltf.cameras).toHaveLength(0);
     expect(existsSync(`public${model.photo}`)).toBe(true);
+    // Bbox per envelope vs catalogue dimensions of the representative variant:
+    // ±1 mm on width/height, ±2 mm on depth (logo/chrome-profile protrusions of 1.2-1.4 mm).
     const size = new Box3().setFromObject(gltf.scene).getSize(new Vector3());
+    const tolerances = [0.001, 0.001, 0.002];
     for (const [index, value] of [size.x, size.y, size.z].entries()) {
       expect(
         Math.abs(value - model.dimensionsMm[index] / 1000),
-        model.family,
-      ).toBeLessThan(0.004);
+        `${model.family} ${model.dimensionsMm.join("x")}`,
+      ).toBeLessThanOrEqual(tolerances[index]);
     }
+    // The manifest entry must be a real catalogue variant of this family.
+    expect(
+      wallUnits.some(
+        (unit) =>
+          unit.family === model.family &&
+          unit.model === model.referenceModel &&
+          unit.widthMm === model.dimensionsMm[0] &&
+          unit.heightMm === model.dimensionsMm[1] &&
+          unit.depthMm === model.dimensionsMm[2],
+      ),
+      `${model.family} ${model.referenceModel}`,
+    ).toBe(true);
   },
 );
 

@@ -48,12 +48,16 @@ export default function GreeDuctedBody({ width, height, depth, selected, running
     if (!size.x || !size.y || !size.z) throw new Error("Modello canalizzato senza dimensioni valide.");
     return { scene, size, center: bounds.getCenter(new THREE.Vector3()) };
   }, [model, selected]);
-  // Le pale sono nodi FanBlades_<n> con origine sull'asse della ventola (scripts/blender/heat-pump-outdoor-units.py): l'asse è Z locale.
+  // Le pale sono nodi FanBlades_<n> (frontali: asse Z locale) e FanBladesTop_<n> (in alto: asse Y glTF)
+  // con origine sull'asse della ventola (scripts/blender/heat-pump-outdoor-units.py).
   const group = useRef<THREE.Group>(null);
   useFrame(({ invalidate }, delta) => {
     if (!running) return;
     let spinning = false;
-    group.current?.traverse((object) => { if (object.name.startsWith("FanBlades_")) { object.rotation.z -= delta * 14; spinning = true; } });
+    group.current?.traverse((object) => {
+      if (object.name.startsWith("FanBladesTop_")) { object.rotation.y -= delta * 14; spinning = true; }
+      else if (object.name.startsWith("FanBlades_")) { object.rotation.z -= delta * 14; spinning = true; }
+    });
     if (spinning) invalidate();
   });
   return <group ref={group} scale={[width / size.x, height / size.y, depth / size.z]} dispose={null}>

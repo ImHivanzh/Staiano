@@ -1173,10 +1173,17 @@ function flexibleRouteTier(
               (body.position.y - mid.y) * towardRoom.y,
             // Uno stacco superiore/inferiore si raggiunge dal vuoto, senza
             // attraversare il muro: solo gli stacchi orizzontali lo richiedono.
+            // Eccezione: sulla faccia alta il foro deve entrare nella faccia
+            // (Ø ≤ profondità del corpo); se il collare sta nel muro pieno il
+            // foro è impossibile e il percorso non deve aprirsi attraverso il
+            // vano della griglia per raggiungerlo: rotta vuota + avviso.
             portSide = plenumConnectionSide(project, body, targetPortIndex);
+          const holeImpossible =
+            (portSide === "top" || portSide === "bottom") &&
+            (body.portDiameterMm ?? 160) > body.depthMm;
           if (
-            portSide !== "top" &&
-            portSide !== "bottom" &&
+            ((portSide !== "top" && portSide !== "bottom") ||
+              holeImpossible) &&
             plenumDistance < wall.thickness / 2 - 0.02
           )
             return {

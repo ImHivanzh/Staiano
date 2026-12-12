@@ -126,22 +126,30 @@ def build_ducto(w, h, d, name, filename):
     export(coll, filename)
 
 
-def build_multi(w, h, d, name, filename, body_depth):
+def build_multi(w, h, d, name, filename, body_depth, zones):
     coll = bpy.data.collections.new(name)
     scene.collection.children.link(coll)
-    body_w, x_center = w - 0.012, 0.006
+    # Corpo piu corto di 12 mm e spostato di -6 mm: gli attacchi idraulici
+    # (12 mm) finiscono esattamente sul filo di catalogo a destra e gli
+    # attuatori sul filo a sinistra (prima il corpo era spostato di +6 mm
+    # e gli attacchi uscivano di 12 mm oltre la larghezza di catalogo).
+    body_w, x_center = w - 0.012, -0.006
     casing(coll, body_w, h, body_depth, y_center=(d - body_depth) / 2, x_center=x_center)
     hydraulic(coll, x_center + body_w / 2, h)
-    # Quattro mandate DN 160 maschio sul fronte, dentro la profondita di catalogo.
-    spacing = body_w * 0.205
-    for i in range(4):
-        x = (i - 1.5) * spacing
+    # Mandate DN 160 maschio: una per zona di catalogo (600->2, 800->3,
+    # 1000->4, 1200->5). Passo = 72% del corpo diviso (zone-1): guarnizione
+    # da 172 mm sempre dentro il passo (minimo 255 mm sulla 1200).
+    spacing = body_w * 0.72 / (zones - 1) if zones > 1 else 0.0
+    for i in range(zones):
+        x = (i - (zones - 1) / 2) * spacing
         cylinder(coll, "Bocchetta mandata", (x, -d / 2 + 0.024, 0), 0.080, 0.048, steel, "Y", 28)
         cylinder(coll, "Guarnizione bocchetta", (x, -d / 2 + 0.010, 0), 0.086, 0.020, rubber, "Y", 28)
         cylinder(coll, "Interno bocchetta", (x, -d / 2 + 0.047, 0), 0.072, 0.002, dark, "Y", 28)
-    # Serrande di zona sul fianco sinistro.
-    for i in range(4):
-        y = (i - 1.5) * (d * 0.20)
+    # Serrande di zona sul fianco sinistro: una per zona, arco complessivo
+    # 60% della profondita come nel riferimento a quattro serrande.
+    step = (d * 0.60) / (zones - 1) if zones > 1 else 0.0
+    for i in range(zones):
+        y = (i - (zones - 1) / 2) * step
         box(coll, "Attuatore", (x_center - body_w / 2 + 0.017, y, h * 0.06), (0.034, d * 0.14, h * 0.34), rubber, 0.003)
     # Ripresa rettangolare sull'estradosso, con traversini.
     bw = w * 0.87
@@ -152,17 +160,21 @@ def build_multi(w, h, d, name, filename, body_depth):
     export(coll, filename)
 
 
-# Ducto standard: una cassaforma per tutte le taglie (le quote variano in X e gli
-# attacchi stanno sui fianchi, quindi restano tondi).
-build_ducto(0.990, 0.240, 0.695, "Ducto FNC 800", "innova-ducto-realistic.glb")
-build_ducto(0.990, 0.185, 0.575, "Ducto THIN FNC 800", "innova-ducto-thin-realistic.glb")
+# Ducto standard e THIN: un GLB per larghezza di catalogo (590..1440 mm),
+# come i MULTI: un unico riferimento da 990 mm stirato deformava filtro e
+# attacchi laterali fino a 1,45x.
+for suffix, w in ((400, 0.590), (600, 0.790), (800, 0.990), (1000, 1.190), (1200, 1.440)):
+    build_ducto(w, 0.240, 0.695, f"Ducto FNC {suffix}", f"innova-ducto-realistic-{int(w * 1000)}.glb")
+for suffix, w in ((400, 0.590), (600, 0.790), (800, 0.990), (1000, 1.190), (1200, 1.440)):
+    build_ducto(w, 0.185, 0.575, f"Ducto THIN FNC {suffix}", f"innova-ducto-thin-realistic-{int(w * 1000)}.glb")
 
 # MULTI e MULTI THIN: un GLB per larghezza, con il corpo piu corto di 52 mm in
 # profondita per lasciare spazio agli imbocchi dentro l'ingombro di catalogo.
-for suffix, w in ((600, 0.790), (800, 0.990), (1000, 1.190), (1200, 1.440)):
-    build_multi(w, 0.240, 0.695, f"Ducto Multi FNC+ {suffix}", f"innova-ducto-multi-realistic-{suffix}.glb", 0.695 - 0.052)
-for suffix, w in ((600, 0.790), (800, 0.990), (1000, 1.190), (1200, 1.440)):
-    build_multi(w, 0.185, 0.575, f"Ducto Multi THIN FNC+ {suffix}", f"innova-ducto-multi-thin-realistic-{suffix}.glb", 0.575 - 0.052)
+# Zone da catalogo Ducto 2026 (fan-coil-ducto-multi.test.ts).
+for suffix, w, zones in ((600, 0.790, 2), (800, 0.990, 3), (1000, 1.190, 4), (1200, 1.440, 5)):
+    build_multi(w, 0.240, 0.695, f"Ducto Multi FNC+ {suffix}", f"innova-ducto-multi-realistic-{suffix}.glb", 0.695 - 0.052, zones)
+for suffix, w, zones in ((600, 0.790, 2), (800, 0.990, 3), (1000, 1.190, 4), (1200, 1.440, 5)):
+    build_multi(w, 0.185, 0.575, f"Ducto Multi THIN FNC+ {suffix}", f"innova-ducto-multi-thin-realistic-{suffix}.glb", 0.575 - 0.052, zones)
 
 for c in scene.collection.children:
     c.hide_render = c.hide_viewport = False

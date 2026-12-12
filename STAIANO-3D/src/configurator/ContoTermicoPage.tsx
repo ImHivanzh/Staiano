@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import {
+  ArrowLeft,
   CalendarCheck,
   Certificate,
   CircleDashed,
@@ -65,11 +66,14 @@ export function ContoTermicoPage({
   project,
   estimate: estimateProp,
   onOpenSettings,
+  onBack,
 }: {
   project: Project;
   /** Stima calcolata dal chiamante; senza prop, calcolo memoizzato interno. */
   estimate?: ContoTermicoEstimate | null;
   onOpenSettings(): void;
+  /** Ritorno all'editor (testa e fondo pagina). */
+  onBack(): void;
 }) {
   const settings: ContotermicoSettings = {
     ...DEFAULT_CONTOTERMINO,
@@ -88,11 +92,6 @@ export function ContoTermicoPage({
   const estimate =
     estimateProp !== undefined ? estimateProp : fallbackEstimate;
   const state = headerAmountState(project, estimate);
-  const annualEligibleEuro = estimate
-    ? estimate.generators
-        .filter((g) => g.eligible)
-        .reduce((sum, g) => sum + g.iaEuroYear, 0)
-    : 0;
   const extraWarnings = estimate
     ? estimate.structuralWarnings.filter(
         (warning) =>
@@ -141,6 +140,15 @@ export function ContoTermicoPage({
 
   return (
     <main className={`pagina ${styles.root}`}>
+      <button
+        type="button"
+        className="bottone tenue indietro-pagina"
+        onClick={onBack}
+        aria-label="Torna al progetto"
+      >
+        <ArrowLeft size={18} aria-hidden="true" />
+        Indietro
+      </button>
       <header className={styles.contesto}>
         <p className={styles.contestoNome}>
           {activeScenario
@@ -187,11 +195,9 @@ export function ContoTermicoPage({
               <CalendarCheck weight="bold" aria-hidden="true" />
             )}
             <span>
-              {formatNumber(annualEligibleEuro)} €/anno ammissibili ·{" "}
               {estimate.singlePayment
-                ? "rata unica"
-                : `${estimate.years} anni`}{" "}
-              · {capText}
+                ? `${formatNumber(estimate.totalEuro, 0)} € in rata unica · ${capText}`
+                : `${formatNumber(estimate.totalEuro / estimate.years)} €/anno · ${estimate.years} rate annuali · ${capText}`}
             </span>
           </p>
         </section>
@@ -346,6 +352,15 @@ export function ContoTermicoPage({
         Stima di preventivazione: importi non inseriti in distinta né nel
         dossier.
       </p>
+      <button
+        type="button"
+        className="bottone tenue indietro-pagina"
+        onClick={onBack}
+        aria-label="Torna al progetto"
+      >
+        <ArrowLeft size={18} aria-hidden="true" />
+        Indietro
+      </button>
     </main>
   );
 }

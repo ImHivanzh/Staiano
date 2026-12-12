@@ -21,7 +21,7 @@ import {
   type FanCoilPose,
 } from "./placement";
 
-function associateController(
+export function associateController(
   unit: FanCoilPlacement,
   controllerId: string | null,
 ): FanCoilPlacement {

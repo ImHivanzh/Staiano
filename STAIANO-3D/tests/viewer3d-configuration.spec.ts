@@ -93,6 +93,7 @@ async function pick3D(
   x: number,
   elevation: number,
   y: number,
+  dblclick = false,
 ) {
   const box = (await canvas.boundingBox())!;
   const camera = new PerspectiveCamera(
@@ -114,6 +115,7 @@ async function pick3D(
   await page.mouse.click(
     box.x + ((point.x + 1) * box.width) / 2,
     box.y + ((1 - point.y) * box.height) / 2,
+    { clickCount: dblclick ? 2 : 1 },
   );
 }
 
@@ -127,12 +129,12 @@ async function exported(page: Page) {
   );
 }
 
-test("3D click opens configured and draft machine dialogs without a second inspector", async ({
+test("3D double-click opens configured and draft machine dialogs without a second inspector", async ({
   page,
 }) => {
   const project = fixture(true);
   const canvas = await load3D(page, project);
-  await pick3D(page, canvas, 2, 2.525, 4);
+  await pick3D(page, canvas, 2, 2.525, 4, true);
   const dialog = page.getByRole("dialog", {
     name: "Scegli macchina canalizzata",
   });
@@ -143,12 +145,30 @@ test("3D click opens configured and draft machine dialogs without a second inspe
     .first()
     .click();
   await expect(dialog).not.toBeVisible();
-  await pick3D(page, canvas, 6, 2.5, 5);
+  await pick3D(page, canvas, 6, 2.5, 5, true);
   await expect(dialog).toBeVisible();
   await expect(canvas).toHaveAttribute(
     "data-selection",
     project.ductedDrafts![0].id,
   );
+});
+
+test("3D single click only selects, double-click opens the configurator", async ({
+  page,
+}) => {
+  const project = fixture(true);
+  const canvas = await load3D(page, project);
+  const dialog = page.getByRole("dialog", {
+    name: "Scegli macchina canalizzata",
+  });
+  await pick3D(page, canvas, 2, 2.525, 4);
+  await expect(canvas).toHaveAttribute(
+    "data-selection",
+    project.hvacSystems[0].indoorUnits[0].id,
+  );
+  await expect(dialog).toHaveCount(0);
+  await pick3D(page, canvas, 2, 2.525, 4, true);
+  await expect(dialog).toBeVisible();
 });
 
 test("3D Collega saves the served room and shows hoses after adding physical plenums", async ({

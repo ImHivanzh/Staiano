@@ -8,8 +8,8 @@ Foto e disegni quotati: A = larghezza (525…1125), B = altezza (576), C = profo
 L'unità è da incasso: in ambiente si vede il pannello estetico a filo muro, bianco,
 con due feritoie di mandata in alto e una griglia lineare in basso; dietro, la cassa in
 lamiera. Il modello riproduce il pannello e un corpo arretrato dentro l'ingombro di
-catalogo. Un GLB per serie: la scala in X del viewer allunga feritoie e griglia in modo
-proporzionato, senza deformare gli spessori.
+catalogo. Un GLB per larghezza di catalogo: la griglia mantiene il passo dei listelli
+in mm (8,18 mm dalla foto sulla 1125), non un conteggio fisso riscalato.
 
 Run: blender -b --factory-startup --python scripts/blender/olimpia-bi2-naked.py
 """
@@ -125,10 +125,12 @@ def build(tag, w, h, d, filename):
         box(coll, f"Feritoia {index + 1}", (0, -d / 2 + 0.0005, h / 2 - h * offset),
             (w * 0.72, 0.0010, slot_h), dark)
 
-    # Griglia lineare di ripresa in basso, a filo.
+    # Griglia lineare di ripresa in basso, a filo. Passo listelli costante in mm:
+    # 110 listelli sulla griglia da 900 mm della 1125, non un conteggio fisso.
     grille_h = h * 0.085
+    slats = max(8, round(w * 0.80 / 0.00818))
     plane(coll, "Griglia di ripresa", (0, -d / 2, -h / 2 + grille_h / 2 + h * 0.045),
-          w * 0.80, grille_h, grille_material(f"Listelli {tag}"))
+          w * 0.80, grille_h, grille_material(f"Listelli {tag}", slats))
 
     # Giunto perimetrale del pannello: filo d'ombra continuo, a filo.
     for z in (-(h / 2 - 0.004), h / 2 - 0.004):
@@ -139,9 +141,14 @@ def build(tag, w, h, d, filename):
     export(coll, filename)
 
 
-# Serie ultraslim (525…1125 × 576 × 126) e slim (1110/1180 × 599 × 198).
-build("ultraslim", 1.125, 0.576, 0.126, "olimpia-bi2-naked-ultraslim-realistic.glb")
-build("slim", 1.110, 0.599, 0.198, "olimpia-bi2-naked-slim-realistic.glb")
+# Serie ultraslim (525…1125 × 576 × 126) e slim (1110/1180 × 599 × 198):
+# un GLB per larghezza distinta di catalogo, ingombro esatto per variante.
+for w in (525, 725, 925, 1125):
+    build(f"ultraslim {w}", w / 1000, 0.576, 0.126,
+          f"olimpia-bi2-naked-ultraslim-realistic-{w}.glb")
+for w in (1110, 1180):
+    build(f"slim {w}", w / 1000, 0.599, 0.198,
+          f"olimpia-bi2-naked-slim-realistic-{w}.glb")
 
 for coll in scene.collection.children:
     coll.hide_render = coll.hide_viewport = False

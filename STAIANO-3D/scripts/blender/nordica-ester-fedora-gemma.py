@@ -23,30 +23,31 @@ def cylinder(c,name,loc,size,m):
     bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=1,depth=1,location=loc);o=bpy.context.object
     for old in list(o.users_collection):old.objects.unlink(o)
     c.objects.link(o);o.name=name;o.dimensions=size;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);o.data.materials.append(m)
-specs=[('nordica-ester-50',(.540,.485,1.331),['vulcan'],'ester',False),('nordica-ester-forno-50',(.540,.485,1.512),['vulcan'],'ester',True),('nordica-fedora16-maiolica',(.559,.547,1.086),['bianco-infinity','bordeaux'],'fedora',False),('nordica-fedora16-steel',(.559,.547,1.086),['nero-antracite'],'fedora',False),('nordica-gemma16-ceramica',(.460,.495,1.358),['liberty-panna','elegance-bordeaux','elegance-bianco-infinity'],'gemma',False),('nordica-gemma16-petra',(.460,.495,1.358),['pietra'],'gemma',False),('nordica-gemma-forno165-ceramica',(.460,.495,1.265),['elegance-bordeaux','elegance-bianco-infinity'],'gemma',True),('nordica-gemma-forno165-petra',(.460,.495,1.265),['pietra'],'gemma',True)]
-for ident,(w,d,h),finishes,kind,oven in specs:
+specs=[('nordica-ester-50',(.540,.485,1.331),['vulcan'],'ester',False,130),('nordica-ester-forno-50',(.540,.485,1.512),['vulcan'],'ester',True,130),('nordica-fedora16-maiolica',(.559,.547,1.086),['bianco-infinity','bordeaux'],'fedora',False,130),('nordica-fedora16-steel',(.559,.547,1.086),['nero-antracite'],'fedora',False,130),('nordica-gemma16-ceramica',(.460,.495,1.358),['liberty-panna','elegance-bordeaux','elegance-bianco-infinity'],'gemma',False,120),('nordica-gemma16-petra',(.460,.495,1.358),['pietra'],'gemma',False,120),('nordica-gemma-forno165-ceramica',(.460,.495,1.265),['elegance-bordeaux','elegance-bianco-infinity'],'gemma',True,120),('nordica-gemma-forno165-petra',(.460,.495,1.265),['pietra'],'gemma',True,120)]
+for ident,(w,d,h),finishes,kind,oven,fdia in specs:
     c=bpy.data.collections.new(ident);bpy.context.scene.collection.children.link(c);shell=stone() if finishes[0]=='pietra' else mat('Rivestimento '+ident,colors[finishes[0]])
-    pipe=.25 if h>1.30 else .06;body=h-pipe;base=.04
-    box(c,'Corpo',(0,0,(base+body)/2),(w*.73,d,body-base),black,.012)
+    pipe=.25 if h>1.30 else .06;body=h-pipe;base=.04;front=-d/2+.03
+    for side in (-1,1):box(c,'Piedino',(side*w*.32,0,base/2),(.05,d*.8,base),black,.004)
+    box(c,'Corpo',(0,.015,(base+body)/2),(w*.73,d-.03,body-base),black,.012)
     for side in (-1,1):
         for i in range(3 if kind=='gemma' else 2):
             n=3 if kind=='gemma' else 2
             box(c,'Pannello laterale',(side*w*.43,0,base+(i+.5)*(body-base)/n),(w*.14,d*.99,(body-base)/n-.004),shell,.007)
-    if kind=='fedora' or (kind=='gemma' and not oven):box(c,'Pannello superiore',(0,-d/2-.007,body*.86),(w*.64,.014,body*.15),shell,.004)
+    if kind=='fedora' or (kind=='gemma' and not oven):box(c,'Pannello superiore',(0,front-.007,body*.86),(w*.64,.014,body*.15),shell,.004)
     z=body*(.39 if oven else .54)
-    box(c,'Porta',(0,-d/2-.009,z),(w*.65,.020,body*.43),dark,.006)
-    box(c,'Vetro sportello',(0,-d/2-.021,z+.01),(w*.45,.006,body*.29),glass,.004)
-    box(c,'Maniglia',(-w*.30,-d/2-.024,z),(.012,.016,.11),metal,.003)
-    box(c,'Cassetto cenere',(0,-d/2-.009,body*.10),(w*.65,.016,body*.15),black,.005)
-    cylinder(c,'Regolatore aria',(0,-d/2-.020,body*.10),(.05,.008,.05),metal)
+    box(c,'Porta',(0,front-.010,z),(w*.65,.020,body*.43),dark,.006)
+    box(c,'Vetro sportello',(0,front-.021,z+.01),(w*.45,.006,body*.29),glass,.004)
+    box(c,'Maniglia',(-w*.30,front-.020,z),(.012,.016,.11),metal,.003)
+    box(c,'Cassetto cenere',(0,front-.008,body*.10),(w*.65,.016,body*.15),black,.005)
+    cylinder(c,'Regolatore aria',(0,front-.021,body*.10),(.05,.008,.05),metal)
     if oven:
-        box(c,'Sportello forno',(0,-d/2-.009,body*.76),(w*.65,.020,body*.26),dark,.006)
-        box(c,'Vetro forno',(0,-d/2-.021,body*.76),(w*.43,.006,body*.17),glass,.004)
-        cylinder(c,'Termometro forno',(0,-d/2-.026,body*.76),(.025,.006,.025),metal)
+        box(c,'Sportello forno',(0,front-.010,body*.76),(w*.65,.020,body*.26),dark,.006)
+        box(c,'Vetro forno',(0,front-.021,body*.76),(w*.43,.006,body*.17),glass,.004)
+        cylinder(c,'Termometro forno',(0,front-.023,body*.76),(.025,.006,.025),metal)
     elif kind=='ester':
-        for i in range(4):box(c,'Griglia superiore',(0,-d/2-.020,body*(.91-i*.01)),(w*.62,.006,.004),dark,.0005)
+        for i in range(4):box(c,'Griglia superiore',(0,front-.020,body*(.91-i*.01)),(w*.62,.006,.004),dark,.0005)
     box(c,'Coperchio',(0,0,body-.012),(w,d,.024),black,.006)
-    cylinder(c,'Scarico fumi',(0,d*.12,body+pipe/2),(.10,.10,pipe),black)
+    cylinder(c,'Scarico fumi',(0,d*.12,body+pipe/2),(fdia/1000,fdia/1000,pipe),black)
     bpy.ops.object.select_all(action='DESELECT')
     for o in c.objects:o.select_set(True)
     bpy.context.view_layer.objects.active=next(iter(c.objects));p=shell.node_tree.nodes.get('Principled BSDF')

@@ -63,16 +63,16 @@ function StubGroup({
 
 function ValveInstance({
   url,
+  model,
   position,
   rotation,
   bodyMaterial,
-  capMaterial,
 }: {
   url: string;
+  model: Placement["model"];
   position: [number, number, number];
   rotation: [number, number, number];
   bodyMaterial: THREE.Material;
-  capMaterial: THREE.Material;
 }) {
   const gltf = useLoader(GLTFLoader, url);
   const scene = useMemo(() => {
@@ -80,13 +80,26 @@ function ValveInstance({
     clone.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         const name = (object.material as THREE.Material | undefined)?.name;
-        // Script Blender: materiale "body" = corpo/raccordi, "cap" = manopola/cappuccio.
-        object.material = name === "cap" ? capMaterial : bodyMaterial;
+        // Decisione operatore: cappuccio/manopola dello stesso colore del corpo
+        // valvola (stessa finitura risolta del ruolo, fallback incluso).
+        object.material = bodyMaterial;
         object.castShadow = true;
+        // Nel GLB valvola lo skirt del cappuccio duplica esattamente 237
+        // triangoli del corpo (cilindro r=19,7 mm sull'asse x=30,6 mm,
+        // y -17,9..-11,3): allarga il cappuccio di ~0,8 mm attorno al suo asse.
+        if (name === "cap" && model === "valve") {
+          object.geometry = object.geometry.clone();
+          const pos = object.geometry.getAttribute("position");
+          for (let i = 0; i < pos.count; i++) {
+            pos.setX(i, 0.0306 + (pos.getX(i) - 0.0306) * 1.04);
+            pos.setZ(i, pos.getZ(i) * 1.04);
+          }
+          pos.needsUpdate = true;
+        }
       }
     });
     return clone;
-  }, [gltf, bodyMaterial, capMaterial]);
+  }, [gltf, bodyMaterial, model]);
   return <primitive object={scene} position={position} rotation={rotation} />;
 }
 
@@ -116,20 +129,9 @@ export function RadiatorHardware({
       ),
     [finishes],
   );
-  // Manopola/cappuccio dei GLB Caleffi: bianco ABS fisso (materiale "cap" separato nel modello).
-  const capMaterial = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: "#f4f4f2",
-        metalness: 0.05,
-        roughness: 0.35,
-      }),
-    [],
-  );
   useEffect(
-    () => () =>
-      [...materials, capMaterial].forEach((m) => m.dispose()),
-    [materials, capMaterial],
+    () => () => materials.forEach((m) => m.dispose()),
+    [materials],
   );
   const variant = radiatorProductAtVersion(
     item.productId,
@@ -155,10 +157,12 @@ export function RadiatorHardware({
         const face =
           Math.min(...sideStubs.map((s) => Math.abs(s.x))) - 0.006;
         sideStubs.forEach((s) => consumed.add(s));
+        // +2 mm verso l'esterno: il disco posteriore del codolo (x=0 nel GLB)
+        // sarebbe complanare con la faccia di testata del collettore.
         placements.push({
           key: `${model}-axial`,
           model,
-          position: [side * face, sideStubs[0].y, sideStubs[0].z],
+          position: [side * (face + 0.002), sideStubs[0].y, sideStubs[0].z],
           rotation: [0, side > 0 ? 0 : Math.PI, 0],
           stubs: sideStubs,
         });
@@ -213,10 +217,10 @@ export function RadiatorHardware({
         >
           <ValveInstance
             url={urlOf(placement.model)}
+            model={placement.model}
             position={placement.position}
             rotation={placement.rotation}
             bodyMaterial={materials[placement.model === "valve" ? 0 : 1]}
-            capMaterial={capMaterial}
           />
         </ModelAssetBoundary>
       ))}

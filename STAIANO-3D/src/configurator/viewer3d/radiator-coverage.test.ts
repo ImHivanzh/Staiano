@@ -6,7 +6,12 @@ import { radiatorSectionFor } from "@/domain/catalogs/radiator-sections";
 import type { RadiatorVariant } from "@/domain/catalogs/radiator-schema";
 import { radiatorProducts } from "@/domain/catalogs/radiators";
 import { tandemSectionFor } from "@/domain/catalogs/tandem-sections";
-import { zehnderSectionFor } from "@/domain/catalogs/zehnder-sections";
+import {
+  metropolitanSectionFor,
+  novaSectionFor,
+  yuccaSectionFor,
+  zehnderSectionFor,
+} from "@/domain/catalogs/zehnder-sections";
 
 const ELEMENTS = 10;
 
@@ -34,6 +39,9 @@ function tierOf(variant: RadiatorVariant): Tier {
   if (globalSectionFor(item, variant)) return "glb";
   if (tandemSectionFor(item, variant)) return "glb";
   if (zehnderSectionFor(item, variant)) return "glb";
+  if (novaSectionFor(item, variant)) return "glb";
+  if (yuccaSectionFor(item, variant)) return "glb";
+  if (metropolitanSectionFor(item, variant)) return "glb";
   const detail = radiatorDetail(item, variant);
   return Object.values(detail).some((parts) => parts.length > 0) ? "profilo" : "generico";
 }

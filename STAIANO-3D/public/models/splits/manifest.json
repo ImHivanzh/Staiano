@@ -11,6 +11,17 @@
     "photo": "/catalog-assets/splits/daikin-perfera-all-seasons-official.jpg"
   },
   {
+    "family": "Perfera All Seasons",
+    "url": "/models/splits/perfera-all-seasons-997x298x292.glb",
+    "referenceModel": "FTXM60A",
+    "dimensionsMm": [
+      997,
+      298,
+      292
+    ],
+    "photo": "/catalog-assets/splits/daikin-perfera-all-seasons-official.jpg"
+  },
+  {
     "family": "MSZ-AY",
     "url": "/models/splits/msz-ay.glb",
     "referenceModel": "MSZ-AY15VGKP",
@@ -22,6 +33,17 @@
     "photo": "/catalog-assets/splits/mitsubishi-msz-ay.png"
   },
   {
+    "family": "MSZ-AY",
+    "url": "/models/splits/msz-ay-798x299x245.glb",
+    "referenceModel": "MSZ-AY25VGKP",
+    "dimensionsMm": [
+      798,
+      299,
+      245
+    ],
+    "photo": "/catalog-assets/splits/mitsubishi-msz-ay.png"
+  },
+  {
     "family": "Pular New",
     "url": "/models/splits/pular-new.glb",
     "referenceModel": "GWH09AGBXB-K6DNA1B/I",
@@ -29,6 +51,17 @@
       779,
       260,
       185
+    ],
+    "photo": "/catalog-assets/splits/gree-pular.png"
+  },
+  {
+    "family": "Pular New",
+    "url": "/models/splits/pular-new-825x293x196.glb",
+    "referenceModel": "GWH12AGCXB-K6DNA1H/I",
+    "dimensionsMm": [
+      825,
+      293,
+      196
     ],
     "photo": "/catalog-assets/splits/gree-pular.png"
   },
@@ -55,6 +88,28 @@
     "photo": "/catalog-assets/splits/lg-standard-plus.png"
   },
   {
+    "family": "Standard Plus",
+    "url": "/models/splits/standard-plus-837x308x189.glb",
+    "referenceModel": "MJ09PC.NSJ",
+    "dimensionsMm": [
+      837,
+      308,
+      189
+    ],
+    "photo": "/catalog-assets/splits/lg-standard-plus.png"
+  },
+  {
+    "family": "Standard Plus",
+    "url": "/models/splits/standard-plus-998x345x210.glb",
+    "referenceModel": "MJ18PC.NSK",
+    "dimensionsMm": [
+      998,
+      345,
+      210
+    ],
+    "photo": "/catalog-assets/splits/lg-standard-plus.png"
+  },
+  {
     "family": "Mirror",
     "url": "/models/splits/mirror.glb",
     "referenceModel": "AM07BH.NSJ",
@@ -62,6 +117,17 @@
       837,
       308,
       192
+    ],
+    "photo": "/catalog-assets/splits/lg-mirror.png"
+  },
+  {
+    "family": "Mirror",
+    "url": "/models/splits/mirror-998x345x212.glb",
+    "referenceModel": "AC18BH.NSK",
+    "dimensionsMm": [
+      998,
+      345,
+      212
     ],
     "photo": "/catalog-assets/splits/lg-mirror.png"
   },
@@ -88,6 +154,17 @@
     "photo": "/catalog-assets/splits/lg-deluxe.png"
   },
   {
+    "family": "Deluxe",
+    "url": "/models/splits/deluxe-998x345x210.glb",
+    "referenceModel": "DC18RH.NSK",
+    "dimensionsMm": [
+      998,
+      345,
+      210
+    ],
+    "photo": "/catalog-assets/splits/lg-deluxe.png"
+  },
+  {
     "family": "Standard 2",
     "url": "/models/splits/standard-2.glb",
     "referenceModel": "MS07ET.NSA",
@@ -95,6 +172,28 @@
       754,
       308,
       189
+    ],
+    "photo": "/catalog-assets/splits/lg-standard-2.png"
+  },
+  {
+    "family": "Standard 2",
+    "url": "/models/splits/standard-2-837x308x189.glb",
+    "referenceModel": "S09ET.NSJ",
+    "dimensionsMm": [
+      837,
+      308,
+      189
+    ],
+    "photo": "/catalog-assets/splits/lg-standard-2.png"
+  },
+  {
+    "family": "Standard 2",
+    "url": "/models/splits/standard-2-998x345x210.glb",
+    "referenceModel": "S18ET.NSK",
+    "dimensionsMm": [
+      998,
+      345,
+      210
     ],
     "photo": "/catalog-assets/splits/lg-standard-2.png"
   },
@@ -154,6 +253,17 @@
     "photo": "/catalog-assets/splits/lg-dualcool-libero-smart.jpg"
   },
   {
+    "family": "Dualcool Libero Smart",
+    "url": "/models/splits/dualcool-libero-smart-998x345x210.glb",
+    "referenceModel": "EZ18CSN.CSK1",
+    "dimensionsMm": [
+      998,
+      345,
+      210
+    ],
+    "photo": "/catalog-assets/splits/lg-dualcool-libero-smart.jpg"
+  },
+  {
     "family": "Libero",
     "url": "/models/splits/libero.glb",
     "referenceModel": "WZ09AWN.SNU1",
@@ -161,6 +271,28 @@
       781,
       274,
       197
+    ],
+    "photo": "/catalog-assets/splits/lg-libero.jpg"
+  },
+  {
+    "family": "Libero",
+    "url": "/models/splits/libero-913x309x204.glb",
+    "referenceModel": "WZ12AWN.SNU1",
+    "dimensionsMm": [
+      913,
+      309,
+      204
+    ],
+    "photo": "/catalog-assets/splits/lg-libero.jpg"
+  },
+  {
+    "family": "Libero",
+    "url": "/models/splits/libero-1008x325x228.glb",
+    "referenceModel": "WZ24AWN.SNU1",
+    "dimensionsMm": [
+      1008,
+      325,
+      228
     ],
     "photo": "/catalog-assets/splits/lg-libero.jpg"
   },
@@ -198,6 +330,17 @@
     "photo": "/catalog-assets/splits/daikin-comfora-official.jpg"
   },
   {
+    "family": "Comfora",
+    "url": "/models/splits/comfora-990x295x263.glb",
+    "referenceModel": "FTXP50N9",
+    "dimensionsMm": [
+      990,
+      295,
+      263
+    ],
+    "photo": "/catalog-assets/splits/daikin-comfora-official.jpg"
+  },
+  {
     "family": "Sensira",
     "url": "/models/splits/sensira.glb",
     "referenceModel": "FTXF20E",
@@ -205,6 +348,17 @@
       770,
       286,
       225
+    ],
+    "photo": "/catalog-assets/splits/daikin-sensira-official.jpg"
+  },
+  {
+    "family": "Sensira",
+    "url": "/models/splits/sensira-990x295x263.glb",
+    "referenceModel": "FTXF50D",
+    "dimensionsMm": [
+      990,
+      295,
+      263
     ],
     "photo": "/catalog-assets/splits/daikin-sensira-official.jpg"
   },
@@ -220,6 +374,17 @@
     "photo": "/catalog-assets/splits/gree-clivia.png"
   },
   {
+    "family": "Clivia",
+    "url": "/models/splits/clivia-993x311x222.glb",
+    "referenceModel": "GWH18AUDXD-K6DNA1A/I",
+    "dimensionsMm": [
+      993,
+      311,
+      222
+    ],
+    "photo": "/catalog-assets/splits/gree-clivia.png"
+  },
+  {
     "family": "Airy",
     "url": "/models/splits/airy.glb",
     "referenceModel": "GWH09AVCXB-K6DNA1B/I",
@@ -231,6 +396,28 @@
     "photo": "/catalog-assets/splits/gree-airy.png"
   },
   {
+    "family": "Airy",
+    "url": "/models/splits/airy-970x347x257.glb",
+    "referenceModel": "GWH18AVDXE-K6DNA1A/I",
+    "dimensionsMm": [
+      970,
+      347,
+      257
+    ],
+    "photo": "/catalog-assets/splits/gree-airy.png"
+  },
+  {
+    "family": "Airy",
+    "url": "/models/splits/airy-1110x347x257.glb",
+    "referenceModel": "GWH24AVEXF-K6DNA1A/I",
+    "dimensionsMm": [
+      1110,
+      347,
+      257
+    ],
+    "photo": "/catalog-assets/splits/gree-airy.png"
+  },
+  {
     "family": "MSZ-HR",
     "url": "/models/splits/msz-hr.glb",
     "referenceModel": "MSZ-HR25VF",
@@ -238,6 +425,17 @@
       838,
       280,
       228
+    ],
+    "photo": "/catalog-assets/splits/mitsubishi-msz-hr.png"
+  },
+  {
+    "family": "MSZ-HR",
+    "url": "/models/splits/msz-hr-923x305x263.glb",
+    "referenceModel": "MSZ-HR60VF",
+    "dimensionsMm": [
+      923,
+      305,
+      263
     ],
     "photo": "/catalog-assets/splits/mitsubishi-msz-hr.png"
   },
@@ -271,6 +469,17 @@
       795,
       290,
       266
+    ],
+    "photo": "/catalog-assets/vrv/daikin-fxaa-a.jpg"
+  },
+  {
+    "family": "VRV 5 FXAA-A",
+    "url": "/models/splits/vrv-5-fxaa-a-1050x290x269.glb",
+    "referenceModel": "FXAA40A",
+    "dimensionsMm": [
+      1050,
+      290,
+      269
     ],
     "photo": "/catalog-assets/vrv/daikin-fxaa-a.jpg"
   }

@@ -223,7 +223,7 @@ test("fan coils use the correct room label", async ({ page }) => {
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 2, 0.4);
-  await plan.getByTestId("draft-fanCoil").click();
+  await plan.getByTestId("draft-fanCoil").dblclick();
   await chooseFanCoilModel(
     page.getByRole("dialog", { name: "Configura apparecchio", exact: true }),
     { manufacturer: "Aermec", model: "FCZ" },
@@ -237,7 +237,7 @@ test("fan coils use the correct room label", async ({ page }) => {
     .getByRole("button", { name: "Ventilconvettore", exact: true })
     .click();
   await pickPlanPoint(plan, 3.8, 0.4);
-  await plan.getByTestId("draft-fanCoil").last().click();
+  await plan.getByTestId("draft-fanCoil").last().dblclick();
   await chooseFanCoilModel(
     page.getByRole("dialog", { name: "Configura apparecchio", exact: true }),
     { manufacturer: "Aermec", model: "FCZ" },
