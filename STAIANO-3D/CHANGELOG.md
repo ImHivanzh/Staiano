@@ -87,7 +87,8 @@
 ### Proponi impianto (beta)
 
 - La funzione sta nell'area laterale (aside) ed è a opt-in rigoroso: la proposta viene generata solo al click su **Genera proposta** e le bozze vengono create in pianta solo al click su **Crea bozze in pianta**.
-- Sono disponibili le strategie esistenti, più la regola automatica di scelta. La PdC è proposta per piano; i piani non coperti sono segnalati in una nota. Il canalizzato non è disponibile.
+- Prima del dimensionamento si sceglie esplicitamente la tipologia (split, VRV/VRF, canalizzato, radiatori + PdC, ventilconvettori + PdC), poi l'ambito per piani; la vecchia scelta "automatica" è rimossa, nessun sistema misto viene più proposto nello stesso edificio.
+- Per le idroniche il generatore è una sola pompa di calore aria-acqua per l'edificio, dimensionata sul carico totale incluso; se nessun prodotto di catalogo copre il carico, la proposta lo segnala e il generatore va posizionato a mano. Il canalizzato è ora disponibile come bozze (macchina per piano + bocchette) e il VRV è dimensionato a gruppi di max 6 ambienti per sistema.
 - Passo successivo: configurare le bozze create dai pannelli esistenti.
 
 ### Migrazione

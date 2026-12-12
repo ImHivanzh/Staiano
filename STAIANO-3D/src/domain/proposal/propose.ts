@@ -2,7 +2,13 @@ import type { Project, Room } from "@/schemas/project";
 import { placeEquipmentDraft } from "@/domain/geometry/equipment-draft";
 import { placeHeatPumpDraft } from "@/domain/hydronic/apply";
 import { sizeSplitSystems } from "@/domain/air-conditioning/size";
+import {
+  sizeVrvSystems,
+  usableVrvWall,
+} from "@/domain/air-conditioning/vrv-size";
 import { splitCatalog } from "@/domain/catalogs/splits";
+import { vrvCatalog } from "@/domain/catalogs/vrv";
+import { hvacCatalog } from "@/domain/catalogs/hvac";
 import { sizeRadiatorsAcrossFamilies } from "@/domain/radiators/auto";
 import { radiatorProducts } from "@/domain/catalogs/radiators";
 import { fanCoilCatalog } from "@/domain/catalogs/fan-coils";
@@ -10,7 +16,12 @@ import {
   heatPumpCatalog,
   heatPumpCapacity,
 } from "@/domain/catalogs/heat-pumps";
-import { recommendedHeatPump } from "@/domain/hydronic/size";
+import { heatPumpPreference } from "@/domain/hydronic/size";
+import {
+  assignInstallationRooms,
+  createInstallation,
+} from "@/domain/installations";
+import { placeDuctedDraft } from "@/domain/ducted/graphic-installation";
 
 /**
  * Proposta impianto (beta, opt-in): solo lettura sul progetto.
@@ -18,46 +29,62 @@ import { recommendedHeatPump } from "@/domain/hydronic/size";
  * caricamento: la bozza in pianta nasce solo da `applyProposal`, invocata
  * dall'interfaccia al secondo click esplicito.
  */
-export type ProposalStrategy =
+export type ProposalTypology =
   | "split"
+  | "vrv"
+  | "ducted"
   | "radiatori-pdc"
-  | "fan-coil-pdc"
-  | "automatica";
+  | "fan-coil-pdc";
+
+export type ProposalOptions = {
+  typology: ProposalTypology;
+  /** Piani inclusi; `undefined` = tutti i piani. */
+  floorIds?: string[];
+};
 
 export type ProposalItem = {
   roomId: string;
   label: string;
+  floorId: string;
   loadW: number;
-  kind: "split" | "radiator" | "fanCoil";
+  kind: "split" | "vrv" | "radiator" | "fanCoil" | "ductedTerminal";
   productLabel: string;
   nominalW: number;
   note: string;
 };
 
-/** PdC trovata per un piano: `label` è il prodotto, il piano è `floorId`. */
+export type ProposalDuctedMachine = {
+  floorId: string;
+  roomId: string;
+  label: string;
+  productLabel: string;
+  capacityW: number;
+  heatingW: number;
+  coolingW: number;
+  loadW: number;
+  note: string;
+};
+
 export type ProposalHeatPump = {
   floorId: string;
   label: string;
   capacityW: number;
+  heatingW: number;
+  coolingW: number;
+  loadW: number;
   note: string;
 };
 
-/** Piano idronico senza PdC di catalogo che copre il carico. */
-export type ProposalUncoveredFloor = {
-  floorId: string;
-  label: string;
-  loadW: number;
-};
-
 export type Proposal = {
+  typology: ProposalTypology;
   items: ProposalItem[];
-  /** Una PdC per ogni piano coperto dalla proposta idronica. */
+  /** Solo typology ducted: una macchina per piano coperto. */
+  ductedMachines: ProposalDuctedMachine[];
+  /** Max 1 (edificio) per le idroniche, [] altrimenti. */
   heatPumps: ProposalHeatPump[];
-  /** Piani idronici scoperti (nessuna PdC di catalogo copre il carico). */
-  uncoveredHeatPumpFloors: ProposalUncoveredFloor[];
-  /** Compatibilità UI esistente: PdC principale (carico maggiore), se esiste. */
-  heatPump?: { productLabel: string; capacityW: number; note: string } | null;
+  warnings: string[];
   skipped: { roomLabel: string; reason: string }[];
+  coveredLoadW: number;
 };
 
 export type ProposalApplyResult = {
@@ -65,13 +92,16 @@ export type ProposalApplyResult = {
   created: number;
   createdLabels: string[];
   failures: { label: string; reason: string }[];
-  heatPumpPlaced: boolean;
   heatPumpsPlaced: number;
-  heatPumpNote?: string;
+  ductedMachinesPlaced: number;
+  notes: string[];
 };
 
 const SPLIT_NOTE =
   "Unità esterna/abbinamento da configurare nel pannello Split.";
+const ONLY_HEATING_WARNING = "Solo riscaldamento: raffrescamento non coperto.";
+/** Limite stanze per sistema del dimensionatore VRV (`sizeVrvSystems`). */
+const VRV_MAX_ROOMS_PER_SYSTEM = 6;
 
 function ineligibilityReason(project: Project, room: Room): string | null {
   if (room.conditioningExclusion)
@@ -85,6 +115,142 @@ function ineligibilityReason(project: Project, room: Room): string | null {
     return "Scala del piano non verificata";
   if (!(room.designLoadW > 0)) return "Carico termico non disponibile";
   return null;
+}
+
+/** Stanze proponibili: chiuse, scala verificata, carico noto, non escluse. */
+export function proposalEligibleRooms(project: Project): Room[] {
+  return project.rooms.filter((room) => !ineligibilityReason(project, room));
+}
+
+function floorName(project: Project, floorId: string): string {
+  return project.floors.find((f) => f.id === floorId)?.name ?? floorId;
+}
+
+/** Stanze eleggibili raggruppate per piano, nell'ordine di `project.floors`. */
+function eligibleByFloor(
+  project: Project,
+  rooms: Room[],
+): Map<string, Room[]> {
+  const byFloor = new Map<string, Room[]>();
+  const orderedIds = [
+    ...project.floors.map((f) => f.id),
+    ...rooms.map((r) => r.floorId),
+  ];
+  for (const floorId of orderedIds) {
+    if (!byFloor.has(floorId)) {
+      const floorRooms = rooms.filter((r) => r.floorId === floorId);
+      if (floorRooms.length) byFloor.set(floorId, floorRooms);
+    }
+  }
+  return byFloor;
+}
+
+const TYPOLOGY_TEXT: Record<
+  ProposalTypology,
+  { description: string; services: string }
+> = {
+  split: {
+    description:
+      "Unità interne split per ambiente, con unità esterne singole o multisplit.",
+    services:
+      "Riscaldamento e raffrescamento per ambiente, con controllo indipendente.",
+  },
+  vrv: {
+    description:
+      "Sistemi VRV/VRF con unità interne per ambiente e unità esterne di gruppo.",
+    services:
+      "Riscaldamento e raffrescamento per ambiente, con unità esterna condivisa per gruppo.",
+  },
+  ducted: {
+    description:
+      "Una macchina canalizzata per piano con bocchette terminali per ambiente.",
+    services:
+      "Riscaldamento e raffrescamento centralizzati per piano, bocchette per ambiente.",
+  },
+  "radiatori-pdc": {
+    description:
+      "Radiatori per ambiente alimentati da una pompa di calore aria-acqua per l'edificio.",
+    services: "Solo riscaldamento.",
+  },
+  "fan-coil-pdc": {
+    description:
+      "Ventilconvettori per ambiente alimentati da una pompa di calore aria-acqua per l'edificio.",
+    services:
+      "Riscaldamento e raffrescamento per ambiente, secondo il tipo di unità (2 tubi o 4 tubi).",
+  },
+};
+
+/**
+ * Testo statico per tipologia più cautions calcolate sul progetto
+ * (campi di catalogo letti a runtime, mai inventati).
+ */
+export function assessTypology(
+  project: Project,
+  typology: ProposalTypology,
+  floorIds?: string[],
+): { description: string; services: string; cautions: string[] } {
+  const eligible = proposalEligibleRooms(project).filter(
+    (room) => !floorIds || floorIds.includes(room.floorId),
+  );
+  const cautions: string[] = [];
+  if (typology === "split") {
+    const maxSplitW = Math.max(
+      0,
+      ...splitCatalog.indoorUnits
+        .filter(
+          (u) => u.nominalCoolingW !== null && u.nominalHeatingW !== null,
+        )
+        .map((u) => Math.min(u.nominalCoolingW!, u.nominalHeatingW!)),
+    );
+    const over = eligible.filter((r) => r.designLoadW > maxSplitW).length;
+    if (over > 0)
+      cautions.push(
+        `${over} stanze sopra il campo split: saltate con motivo nella proposta.`,
+      );
+  } else if (typology === "vrv") {
+    cautions.push(
+      `Gruppi da max ${VRV_MAX_ROOMS_PER_SYSTEM} stanze per sistema (limite del dimensionatore VRV): oltre, più sistemi.`,
+    );
+    const maxIndoorW = Math.max(
+      0,
+      ...vrvCatalog.indoorUnits.map((u) =>
+        Math.min(u.nominalCoolingW, u.nominalHeatingW),
+      ),
+    );
+    const over = eligible.filter((r) => r.designLoadW > maxIndoorW).length;
+    if (over > 0)
+      cautions.push(
+        `${over} stanze sopra il campo unità interne VRV: saltate con motivo nella proposta.`,
+      );
+  } else if (typology === "ducted") {
+    cautions.push(
+      "Serve spazio tecnico a controsoffitto per macchina e canali: l'app non lo verifica.",
+    );
+    const ducted = hvacCatalog.products.filter(
+      (p) => p.kind === "ducted" && p.heatingCapacityW !== null,
+    );
+    if (ducted.length) {
+      const maxMachineW = Math.max(
+        ...ducted.map((p) =>
+          Math.min(p.coolingCapacityW, p.heatingCapacityW!),
+        ),
+      );
+      for (const [floorId, rooms] of eligibleByFloor(project, eligible)) {
+        const sum = rooms.reduce((s, r) => s + r.designLoadW, 0);
+        if (sum > maxMachineW)
+          cautions.push(
+            `Il piano ${floorName(project, floorId)} supera il campo canalizzato di catalogo.`,
+          );
+      }
+    }
+  } else if (typology === "radiatori-pdc") {
+    cautions.push(ONLY_HEATING_WARNING);
+  } else {
+    cautions.push(
+      "Con unità 2 tubi il funzionamento è caldo OPPURE freddo per tutto l'edificio; il 4 tubi consente entrambi.",
+    );
+  }
+  return { ...TYPOLOGY_TEXT[typology], cautions };
 }
 
 function splitItem(project: Project, room: Room): ProposalItem | null {
@@ -112,6 +278,7 @@ function splitItem(project: Project, room: Room): ProposalItem | null {
     best = {
       roomId: room.id,
       label: room.name,
+      floorId: room.floorId,
       loadW: load,
       kind: "split",
       productLabel: `${assignment.indoor.manufacturer} ${assignment.indoor.family} ${assignment.indoor.model}`,
@@ -142,6 +309,7 @@ function splitItem(project: Project, room: Room): ProposalItem | null {
   return {
     roomId: room.id,
     label: room.name,
+    floorId: room.floorId,
     loadW: load,
     kind: "split",
     productLabel: `${unit.manufacturer} ${unit.family} ${unit.model}`,
@@ -168,6 +336,7 @@ function radiatorItem(project: Project, room: Room): ProposalItem | null {
   return {
     roomId: room.id,
     label: room.name,
+    floorId: room.floorId,
     loadW: room.designLoadW,
     kind: "radiator",
     productLabel: `${variant.manufacturer} ${variant.family} ${variant.model}`,
@@ -178,167 +347,332 @@ function radiatorItem(project: Project, room: Room): ProposalItem | null {
 
 function fanCoilItem(room: Room): ProposalItem | null {
   const load = room.designLoadW;
-  let best: (ProposalItem & { noisy: number }) | null = null;
-  for (const product of fanCoilCatalog.products) {
-    for (const point of product.operatingPoints) {
-      if (point.heatingW < load) continue;
-      const noisy =
-        point.noiseDbA !== null && point.noiseDbA > 45 ? 1 : 0;
-      const excess = point.heatingW - load;
-      if (
-        best &&
-        (noisy > best.noisy ||
-          (noisy === best.noisy && excess >= best.nominalW - load))
-      )
-        continue;
-      best = {
-        roomId: room.id,
-        label: room.name,
-        loadW: load,
-        kind: "fanCoil",
-        productLabel: `${product.manufacturer} ${product.family} ${product.model}`,
-        nominalW: point.heatingW,
-        noisy,
-        note: `Punto ${point.label}: ${point.heatingW} W caldo${point.noiseDbA !== null ? `, rumorosità ${point.noiseDbA} dB(A)` : ", rumorosità non pubblicata"}.`,
-      };
-    }
-  }
+  // Convenzione app: capacità caldo E freddo >= carico (unico designLoadW).
+  const candidates = fanCoilCatalog.products.flatMap((product) =>
+    product.operatingPoints
+      .filter((point) => point.heatingW >= load && point.coolingW >= load)
+      .map((point) => ({ product, point })),
+  );
+  // Tier rumore come in fan-coils/size: quieto certo, poi non pubblicato, poi rumoroso.
+  const noiseTier = (noiseDbA: number | null) =>
+    noiseDbA === null ? 1 : noiseDbA <= 45 ? 0 : 2;
+  candidates.sort((a, b) => {
+    const excessA =
+      a.point.heatingW - load + (a.point.coolingW - load);
+    const excessB =
+      b.point.heatingW - load + (b.point.coolingW - load);
+    return (
+      noiseTier(a.point.noiseDbA) - noiseTier(b.point.noiseDbA) ||
+      excessA - excessB ||
+      a.product.id.localeCompare(b.product.id) ||
+      a.point.label.localeCompare(b.point.label)
+    );
+  });
+  const best = candidates[0];
   if (!best) return null;
-  const { noisy: _noisy, ...item } = best;
-  return item;
+  const { product, point } = best;
+  return {
+    roomId: room.id,
+    label: room.name,
+    floorId: room.floorId,
+    loadW: load,
+    kind: "fanCoil",
+    productLabel: `${product.manufacturer} ${product.family} ${product.model}`,
+    nominalW: Math.min(point.heatingW, point.coolingW),
+    note: `Punto ${point.label}: ${point.heatingW} W caldo / ${point.coolingW} W freddo${
+      point.noiseDbA !== null
+        ? `, rumorosità ${point.noiseDbA} dB(A)`
+        : ", rumorosità non pubblicata"
+    }. ${
+      product.pipes === "2"
+        ? "2 tubi: caldo o freddo per tutto l'edificio."
+        : "4 tubi: caldo e freddo simultanei possibili."
+    }`,
+  };
 }
 
-function heatPumpProposal(
+/**
+ * Una PdC aria-acqua per edificio sulla somma dei carichi coperti.
+ * `floorId` proposto: piano coperto più basso (a parità, primo in floors).
+ */
+function buildingHeatPump(
   project: Project,
   items: ProposalItem[],
-): {
-  heatPumps: ProposalHeatPump[];
-  uncoveredHeatPumpFloors: ProposalUncoveredFloor[];
-  main: Proposal["heatPump"];
-} {
-  const hydronic = items.filter((i) => i.kind !== "split");
-  if (!hydronic.length)
-    return { heatPumps: [], uncoveredHeatPumpFloors: [], main: null };
-  const manufacturers = [
-    ...new Set(heatPumpCatalog.products.map((p) => p.manufacturer)),
-  ];
-  const byFloor = new Map<string, ProposalItem[]>();
-  for (const item of hydronic) {
-    const room = project.rooms.find((r) => r.id === item.roomId);
-    if (!room) continue;
-    byFloor.set(room.floorId, [...(byFloor.get(room.floorId) ?? []), item]);
-  }
-  const entries: (ProposalHeatPump & { floorName: string; loadW: number })[] =
-    [];
-  const uncoveredHeatPumpFloors: ProposalUncoveredFloor[] = [];
-  const notes: string[] = [];
-  for (const [floorId, floorItems] of byFloor) {
-    const floorName =
-      project.floors.find((f) => f.id === floorId)?.name ?? floorId;
-    const loadW = floorItems.reduce((sum, i) => sum + i.loadW, 0);
-    let product = null;
-    for (const manufacturer of manufacturers) {
-      product = recommendedHeatPump(project, floorId, {
-        roomIds: floorItems.map((i) => i.roomId),
-        manufacturer,
-        operatingPointIndex: 1,
-      });
-      if (product) break;
-    }
-    if (!product) {
-      uncoveredHeatPumpFloors.push({ floorId, label: floorName, loadW });
-      notes.push(
-        `${floorName}: nessuna pompa di calore di catalogo copre ${loadW} W`,
-      );
-      continue;
-    }
-    const point =
-      product.operatingPoints[1] ?? product.operatingPoints[0];
-    const capacity = heatPumpCapacity(point);
-    const capacityW = Math.min(capacity.heatingW, capacity.coolingW);
-    const label = `${product.manufacturer} ${product.family} ${product.model}`;
-    entries.push({
-      floorId,
-      floorName,
-      label,
-      capacityW,
-      loadW,
-      note: `${floorName}: ${label} (${capacityW} W per ${loadW} W di carico)`,
-    });
-    notes.push(
-      `${floorName}: ${label} (${capacityW} W per ${loadW} W di carico)`,
-    );
-  }
-  const heatPumps: ProposalHeatPump[] = entries.map(
-    ({ floorId, label, capacityW, note }) => ({
-      floorId,
-      label,
-      capacityW,
-      note,
-    }),
+  totalW: number,
+): ProposalHeatPump | null {
+  const floorIndex = new Map(project.floors.map((f, i) => [f.id, i]));
+  const floorElevation = (floorId: string) =>
+    project.floors.find((f) => f.id === floorId)?.elevationM ?? Infinity;
+  const coveredFloorIds = [...new Set(items.map((i) => i.floorId))].sort(
+    (a, b) =>
+      floorElevation(a) - floorElevation(b) ||
+      (floorIndex.get(a) ?? Infinity) - (floorIndex.get(b) ?? Infinity),
   );
-  if (!entries.length)
-    return { heatPumps, uncoveredHeatPumpFloors, main: null };
-  const main = entries.reduce((a, b) => (b.loadW > a.loadW ? b : a));
+  const candidates = heatPumpCatalog.products
+    .map((product) => {
+      const point =
+        product.operatingPoints[1] ?? product.operatingPoints[0];
+      return { product, point, capacity: heatPumpCapacity(point) };
+    })
+    .filter(
+      (c) => c.capacity.heatingW >= totalW && c.capacity.coolingW >= totalW,
+    )
+    .sort(
+      (a, b) =>
+        heatPumpPreference(a.product) - heatPumpPreference(b.product) ||
+        Math.min(a.capacity.heatingW, a.capacity.coolingW) -
+          Math.min(b.capacity.heatingW, b.capacity.coolingW) ||
+        a.product.widthMm * a.product.depthMm -
+          b.product.widthMm * b.product.depthMm ||
+        a.product.id.localeCompare(b.product.id),
+    );
+  const best = candidates[0];
+  if (!best) return null;
+  const label = `${best.product.manufacturer} ${best.product.family} ${best.product.model}`;
   return {
-    heatPumps,
-    uncoveredHeatPumpFloors,
-    main: {
-      productLabel: main.label,
-      capacityW: main.capacityW,
-      note: notes.join("; "),
-    },
+    floorId: coveredFloorIds[0] ?? items[0].floorId,
+    label,
+    capacityW: Math.min(best.capacity.heatingW, best.capacity.coolingW),
+    heatingW: best.capacity.heatingW,
+    coolingW: best.capacity.coolingW,
+    loadW: totalW,
+    note: `${label} (caldo ${best.capacity.heatingW} W / freddo ${best.capacity.coolingW} W per ${totalW} W totali; punto ${best.point.label}, ${best.capacity.basis})`,
   };
 }
 
 export function buildProposal(
   project: Project,
-  options: { strategy: ProposalStrategy },
+  options: ProposalOptions,
 ): Proposal {
+  const { typology } = options;
+  const floorScope = options.floorIds ? new Set(options.floorIds) : null;
   const items: ProposalItem[] = [];
+  const ductedMachines: ProposalDuctedMachine[] = [];
+  const heatPumps: ProposalHeatPump[] = [];
+  const warnings: string[] = [];
   const skipped: Proposal["skipped"] = [];
+  const eligible: Room[] = [];
+
   for (const room of project.rooms) {
+    // Fuori ambito: la stanza non è né proposta né saltata.
+    if (floorScope && !floorScope.has(room.floorId)) continue;
     const reason = ineligibilityReason(project, room);
     if (reason) {
       skipped.push({ roomLabel: room.name, reason });
       continue;
     }
-    const strategy: Exclude<ProposalStrategy, "automatica"> =
-      options.strategy === "automatica"
-        ? room.designLoadW <= 4000
-          ? "split"
-          : "fan-coil-pdc"
-        : options.strategy;
-    const item =
-      strategy === "split"
-        ? splitItem(project, room)
-        : strategy === "radiatori-pdc"
-          ? radiatorItem(project, room)
-          : fanCoilItem(room);
-    if (!item) {
-      skipped.push({
-        roomLabel: room.name,
-        reason:
-          strategy === "split"
-            ? "Nessuna unità interna split copre il carico"
-            : strategy === "radiatori-pdc"
-              ? "Nessun radiatore di catalogo copre il carico"
-              : "Nessun ventilconvettore copre il carico",
-      });
-      continue;
-    }
-    items.push(item);
+    eligible.push(room);
   }
-  const pumps =
-    options.strategy === "split"
-      ? { heatPumps: [], uncoveredHeatPumpFloors: [], main: null }
-      : heatPumpProposal(project, items);
+
+  if (typology === "split") {
+    for (const room of eligible) {
+      const item = splitItem(project, room);
+      if (!item) {
+        skipped.push({
+          roomLabel: room.name,
+          reason: "Nessuna unità interna split copre il carico",
+        });
+        continue;
+      }
+      items.push(item);
+    }
+  } else if (typology === "vrv") {
+    let groups = 0;
+    const maxIndoorW = Math.max(
+      0,
+      ...vrvCatalog.indoorUnits.map((u) =>
+        Math.min(u.nominalCoolingW, u.nominalHeatingW),
+      ),
+    );
+    const pushSolution = (
+      solution: ReturnType<typeof sizeVrvSystems>[number],
+      groupNote: boolean,
+    ) => {
+      groups++;
+      const outdoor = solution.outdoor;
+      const outdoorLabel = `${outdoor.manufacturer} ${outdoor.family} ${outdoor.model}`;
+      for (const assignment of solution.assignments) {
+        const room = project.rooms.find((r) => r.id === assignment.roomId)!;
+        items.push({
+          roomId: room.id,
+          label: room.name,
+          floorId: room.floorId,
+          loadW: room.designLoadW,
+          kind: "vrv",
+          productLabel: `${assignment.indoor.manufacturer} ${assignment.indoor.family} ${assignment.indoor.model}`,
+          nominalW: Math.min(assignment.coolingW, assignment.heatingW),
+          note: `Sistema VRV — unità esterna ${outdoorLabel} (${outdoor.coolingW} W freddo / ${outdoor.heatingW} W caldo). Soluzione solver: ${assignment.coolingW} W freddo / ${assignment.heatingW} W caldo.${
+            groupNote ? " Sistema VRV di gruppo (max 6)." : ""
+          }`,
+        });
+      }
+    };
+    const solve = (rooms: Room[]) =>
+      sizeVrvSystems(
+        project,
+        rooms.map((r) => r.id),
+        vrvCatalog,
+      )[0] ?? null;
+    for (const [, rooms] of eligibleByFloor(project, eligible)) {
+      for (
+        let start = 0;
+        start < rooms.length;
+        start += VRV_MAX_ROOMS_PER_SYSTEM
+      ) {
+        const chunk = rooms.slice(start, start + VRV_MAX_ROOMS_PER_SYSTEM);
+        const solution = solve(chunk);
+        if (solution) {
+          pushSolution(solution, chunk.length > 1);
+          continue;
+        }
+        // Chunk senza soluzione: isola le stanze che nessun indoor copre
+        // (capacità o parete) e ritenta il resto, poi le singole stanze.
+        const culprits = chunk.filter(
+          (room) =>
+            !vrvCatalog.indoorUnits.some(
+              (unit) =>
+                unit.nominalCoolingW >= room.designLoadW &&
+                unit.nominalHeatingW >= room.designLoadW &&
+                usableVrvWall(project, room, unit),
+            ),
+        );
+        const culpritIds = new Set(culprits.map((r) => r.id));
+        for (const room of culprits)
+          skipped.push({
+            roomLabel: room.name,
+            reason:
+              room.designLoadW > maxIndoorW
+                ? "Nessuna unità interna VRV copre il carico"
+                : "Nessuna parete utilizzabile per un'unità interna VRV",
+          });
+        const rest = chunk.filter((r) => !culpritIds.has(r.id));
+        if (!rest.length) continue;
+        if (rest.length !== chunk.length) {
+          const retry = solve(rest);
+          if (retry) {
+            pushSolution(retry, rest.length > 1);
+            continue;
+          }
+        }
+        for (const room of rest) {
+          const single = solve([room]);
+          if (single) pushSolution(single, chunk.length > 1);
+          else
+            skipped.push({
+              roomLabel: room.name,
+              reason:
+                "Nessuna combinazione VRV copre questo ambiente (rapporto di connessione fuori campo)",
+            });
+        }
+      }
+    }
+    if (groups > 1)
+      warnings.push(
+        `Sistemi VRV: ${groups} gruppi da altrettante unità esterne.`,
+      );
+  } else if (typology === "ducted") {
+    for (const [floorId, rooms] of eligibleByFloor(project, eligible)) {
+      const sumW = rooms.reduce((s, r) => s + r.designLoadW, 0);
+      const candidates = hvacCatalog.products
+        .filter(
+          (p) =>
+            p.kind === "ducted" &&
+            p.heatingCapacityW !== null &&
+            p.coolingCapacityW >= sumW &&
+            p.heatingCapacityW >= sumW,
+        )
+        .sort(
+          (a, b) =>
+            Math.min(a.coolingCapacityW, a.heatingCapacityW!) -
+              Math.min(b.coolingCapacityW, b.heatingCapacityW!) ||
+            a.id.localeCompare(b.id),
+        );
+      const machine = candidates[0];
+      if (!machine) {
+        warnings.push(
+          `${floorName(project, floorId)}: nessuna macchina canalizzata di catalogo copre ${Math.round(sumW)} W — piano saltato.`,
+        );
+        continue;
+      }
+      const largest = rooms.reduce((a, b) =>
+        b.designLoadW > a.designLoadW ? b : a,
+      );
+      const productLabel = `${machine.manufacturer} ${machine.family} ${machine.indoorModel}`;
+      ductedMachines.push({
+        floorId,
+        roomId: largest.id,
+        label: largest.name,
+        productLabel,
+        capacityW: Math.min(
+          machine.coolingCapacityW,
+          machine.heatingCapacityW!,
+        ),
+        heatingW: machine.heatingCapacityW!,
+        coolingW: machine.coolingCapacityW,
+        loadW: sumW,
+        note: `Somma carico piano ${Math.round(sumW)} W; macchina ${productLabel} (${machine.coolingCapacityW} W freddo / ${machine.heatingCapacityW} W caldo). Locale macchina proposto: ${largest.name}.`,
+      });
+      for (const room of rooms)
+        items.push({
+          roomId: room.id,
+          label: room.name,
+          floorId: room.floorId,
+          loadW: room.designLoadW,
+          kind: "ductedTerminal",
+          productLabel: "Bocchetta da configurare nel pannello Canalizzato",
+          nominalW: room.designLoadW,
+          note: `Quota del carico del piano (somma ${Math.round(sumW)} W) servita dalla macchina ${productLabel}.`,
+        });
+    }
+  } else if (typology === "radiatori-pdc") {
+    warnings.push(ONLY_HEATING_WARNING);
+    for (const room of eligible) {
+      const item = radiatorItem(project, room);
+      if (!item) {
+        skipped.push({
+          roomLabel: room.name,
+          reason: "Nessun radiatore di catalogo copre il carico",
+        });
+        continue;
+      }
+      items.push(item);
+    }
+  } else {
+    for (const room of eligible) {
+      const item = fanCoilItem(room);
+      if (!item) {
+        skipped.push({
+          roomLabel: room.name,
+          reason: "Nessun ventilconvettore copre il carico",
+        });
+        continue;
+      }
+      items.push(item);
+    }
+  }
+
+  const coveredLoadW = items.reduce((s, i) => s + i.loadW, 0);
+
+  if (
+    (typology === "radiatori-pdc" || typology === "fan-coil-pdc") &&
+    items.length
+  ) {
+    const pump = buildingHeatPump(project, items, coveredLoadW);
+    if (pump) heatPumps.push(pump);
+    else
+      warnings.push(
+        `Nessuna pompa di calore aria-acqua di catalogo copre ${Math.round(coveredLoadW)} W di carico totale: genera/posiziona il generatore a mano.`,
+      );
+  }
+
   return {
+    typology,
     items,
-    heatPumps: pumps.heatPumps,
-    uncoveredHeatPumpFloors: pumps.uncoveredHeatPumpFloors,
-    heatPump: pumps.main,
+    ductedMachines,
+    heatPumps,
+    warnings,
     skipped,
+    coveredLoadW,
   };
 }
 
@@ -352,6 +686,7 @@ export function applyProposal(
 ): ProposalApplyResult {
   const failures: ProposalApplyResult["failures"] = [];
   const createdLabels: string[] = [];
+  const notes: string[] = [];
   const beforeDrafts = new Set(
     (project.equipmentDrafts ?? []).map((d) => d.id),
   );
@@ -359,7 +694,9 @@ export function applyProposal(
     (project.heatPumpDrafts ?? []).map((d) => d.id),
   );
   let current = project;
+
   for (const item of proposal.items) {
+    if (item.kind === "ductedTerminal") continue;
     const room = current.rooms.find((r) => r.id === item.roomId);
     if (!room) {
       failures.push({ label: item.label, reason: "Stanza non più presente" });
@@ -381,11 +718,14 @@ export function applyProposal(
       });
     }
   }
+
   const activeScenarioId =
     project.activeScenarioId &&
     project.scenarios.some((s) => s.id === project.activeScenarioId)
       ? project.activeScenarioId
       : undefined;
+  // placeEquipmentDraft eredita già lo scenario attivo: questa rimappatura
+  // è innocua e copre eventuali draft creati senza scenario a monte.
   if (activeScenarioId)
     current = {
       ...current,
@@ -396,85 +736,182 @@ export function applyProposal(
       ),
     };
 
-  // Una bozza PdC per piano: candidati sul bbox delle stanze di quel piano,
-  // provati su quel floorId. Un fallimento non blocca gli altri piani.
-  const coveredRooms = proposal.items
-    .filter((i) => i.kind !== "split")
-    .map((i) => current.rooms.find((r) => r.id === i.roomId))
-    .filter((r): r is Room => !!r);
-  const pumpEntries: ProposalHeatPump[] = proposal.heatPumps?.length
-    ? proposal.heatPumps
-    : proposal.heatPump
-      ? [...new Set(coveredRooms.map((r) => r.floorId))].map((floorId) => ({
-          floorId,
-          label: proposal.heatPump!.productLabel,
-          capacityW: proposal.heatPump!.capacityW,
-          note: proposal.heatPump!.note,
-        }))
-      : [];
-  let heatPumpsPlaced = 0;
-  const pumpNotes: string[] = [];
-  for (const uncovered of proposal.uncoveredHeatPumpFloors ?? [])
-    pumpNotes.push(
-      `${uncovered.label}: nessuna PdC a catalogo copre il carico — salta.`,
+  // Canalizzato: per piano l'installazione si crea sempre; macchina e
+  // bocchette si piazzano ciascuna con un try/catch proprio, così un
+  // singolo fallimento non scarta il resto del piano.
+  let ductedMachinesPlaced = 0;
+  for (const machine of proposal.ductedMachines ?? []) {
+    const label =
+      current.floors.find((f) => f.id === machine.floorId)?.name ??
+      machine.label;
+    const terminalItems = proposal.items.filter(
+      (i) => i.kind === "ductedTerminal" && i.floorId === machine.floorId,
     );
-  for (const entry of pumpEntries) {
-    const floorName =
-      current.floors.find((f) => f.id === entry.floorId)?.name ?? entry.floorId;
-    const floorRooms = coveredRooms.filter((r) => r.floorId === entry.floorId);
-    const points = floorRooms.flatMap((r) => r.polygon);
-    if (!points.length) {
-      pumpNotes.push(
-        `Pompa di calore ${entry.label} (${floorName}) non posizionata: nessuna stanza coperta sul piano.`,
+    let installationId: string;
+    try {
+      const beforeInstallations = new Set(
+        current.installations.map((inst) => inst.id),
       );
+      current = createInstallation(current, "ducted", machine.roomId);
+      const installation = current.installations.find(
+        (inst) => !beforeInstallations.has(inst.id),
+      );
+      if (!installation)
+        throw new Error("Impianto canalizzato non creato.");
+      installationId = installation.id;
+      // Solo stanze ancora presenti: una stanza sparita fallisce al suo
+      // terminale (sotto), non deve bloccare l'intero piano alla assign.
+      current = assignInstallationRooms(
+        current,
+        installationId,
+        "ducted",
+        terminalItems
+          .filter((i) => current.rooms.some((r) => r.id === i.roomId))
+          .map((i) => i.roomId),
+      );
+    } catch (error) {
+      failures.push({
+        label,
+        reason:
+          error instanceof Error ? error.message : "Creazione non riuscita",
+      });
       continue;
     }
-    const minX = Math.min(...points.map((p) => p.x));
-    const maxX = Math.max(...points.map((p) => p.x));
-    const minY = Math.min(...points.map((p) => p.y));
-    const maxY = Math.max(...points.map((p) => p.y));
-    const corners: { x: number; y: number }[] = [];
-    for (const d of [2, 4, 6, 8])
-      corners.push(
-        { x: maxX + d, y: minY - d },
-        { x: minX - d, y: minY - d },
-        { x: maxX + d, y: maxY + d },
-        { x: minX - d, y: maxY + d },
-      );
-    let placed = false;
-    for (const candidate of corners) {
+
+    // Macchina: primo candidato verso polygon[0] (25% dal centroide, così
+    // non coincide con la bocchetta della stessa stanza), poi il centroide.
+    try {
+      const machineRoom = current.rooms.find((r) => r.id === machine.roomId);
+      if (!machineRoom) throw new Error("Stanza non più presente");
+      const { centroid } = machineRoom;
+      const towardsVertex = machineRoom.polygon[0]
+        ? {
+            x: centroid.x + (machineRoom.polygon[0].x - centroid.x) * 0.25,
+            y: centroid.y + (machineRoom.polygon[0].y - centroid.y) * 0.25,
+          }
+        : centroid;
+      let placedMachine = false;
+      let lastError: unknown = null;
+      for (const candidate of [towardsVertex, centroid]) {
+        try {
+          current = placeDuctedDraft(
+            current,
+            installationId,
+            machineRoom.id,
+            candidate,
+            "machine",
+            "supply",
+          );
+          placedMachine = true;
+          break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (!placedMachine)
+        throw lastError instanceof Error
+          ? lastError
+          : new Error("Posizione macchina non valida");
+      ductedMachinesPlaced++;
+      createdLabels.push(`${machine.label} (macchina canalizzata)`);
+    } catch (error) {
+      failures.push({
+        label,
+        reason:
+          error instanceof Error ? error.message : "Creazione non riuscita",
+      });
+    }
+
+    for (const item of terminalItems) {
       try {
-        current = placeHeatPumpDraft(current, entry.floorId, candidate);
-        placed = true;
-        break;
-      } catch {
-        // prova il punto successivo, sempre sullo stesso piano
+        const room = current.rooms.find((r) => r.id === item.roomId);
+        if (!room) throw new Error("Stanza non più presente");
+        current = placeDuctedDraft(
+          current,
+          installationId,
+          room.id,
+          room.centroid,
+          "terminal",
+          "supply",
+        );
+        createdLabels.push(item.label);
+      } catch (error) {
+        failures.push({
+          label: item.label,
+          reason:
+            error instanceof Error ? error.message : "Creazione non riuscita",
+        });
       }
     }
-    if (placed) heatPumpsPlaced++;
-    else
-      pumpNotes.push(
-        `Pompa di calore ${entry.label} (${floorName}) non posizionata in automatico: posiziona tu la PdC.`,
-      );
   }
-  const heatPumpPlaced = heatPumpsPlaced > 0;
-  if (heatPumpPlaced && activeScenarioId)
-    current = {
-      ...current,
-      heatPumpDrafts: current.heatPumpDrafts?.map((draft) =>
-        beforePumps.has(draft.id)
-          ? draft
-          : { ...draft, scenarioId: activeScenarioId },
-      ),
-    };
-  const heatPumpNote = pumpNotes.length ? pumpNotes.join(" ") : undefined;
+
+  // Una bozza PdC per edificio sui corner intorno alle stanze coperte
+  // del piano proposto (`floorId`), come in precedenza per piano.
+  let heatPumpsPlaced = 0;
+  const pumpEntry = proposal.heatPumps?.[0];
+  if (pumpEntry) {
+    const floorLabel = floorName(current, pumpEntry.floorId);
+    const coveredRooms = proposal.items
+      .filter((i) => i.kind !== "ductedTerminal")
+      .map((i) => current.rooms.find((r) => r.id === i.roomId))
+      .filter(
+        (r): r is Room => !!r && r.floorId === pumpEntry.floorId,
+      );
+    const points = coveredRooms.flatMap((r) => r.polygon);
+    let placed = false;
+    if (points.length) {
+      const minX = Math.min(...points.map((p) => p.x));
+      const maxX = Math.max(...points.map((p) => p.x));
+      const minY = Math.min(...points.map((p) => p.y));
+      const maxY = Math.max(...points.map((p) => p.y));
+      const corners: { x: number; y: number }[] = [];
+      for (const d of [2, 4, 6, 8])
+        corners.push(
+          { x: maxX + d, y: minY - d },
+          { x: minX - d, y: minY - d },
+          { x: maxX + d, y: maxY + d },
+          { x: minX - d, y: maxY + d },
+        );
+      for (const candidate of corners) {
+        try {
+          current = placeHeatPumpDraft(
+            current,
+            pumpEntry.floorId,
+            candidate,
+          );
+          placed = true;
+          break;
+        } catch {
+          // prova il punto successivo, sempre sullo stesso piano
+        }
+      }
+    }
+    if (placed) {
+      heatPumpsPlaced = 1;
+      createdLabels.push(`Pompa di calore (${floorLabel})`);
+      if (activeScenarioId)
+        current = {
+          ...current,
+          heatPumpDrafts: current.heatPumpDrafts?.map((draft) =>
+            beforePumps.has(draft.id)
+              ? draft
+              : { ...draft, scenarioId: activeScenarioId },
+          ),
+        };
+    } else {
+      notes.push(
+        `Pompa di calore ${pumpEntry.label} non posizionata in automatico: posiziona tu la PdC sul piano ${floorLabel}.`,
+      );
+    }
+  }
+
   return {
     project: current,
     created: createdLabels.length,
     createdLabels,
     failures,
-    heatPumpPlaced,
     heatPumpsPlaced,
-    heatPumpNote,
+    ductedMachinesPlaced,
+    notes,
   };
 }

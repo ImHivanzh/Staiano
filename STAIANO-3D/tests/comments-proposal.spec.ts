@@ -44,9 +44,27 @@ test("commenti e proposta beta: dialoghi si aprono e la proposta si genera al cl
     name: "Proponi impianto (beta)",
   });
   await expect(proposal).toBeVisible();
+  await proposal
+    .getByRole("radio", { name: /Split aria-aria/ })
+    .check();
+  await proposal.getByRole("button", { name: "Continua" }).click();
   await proposal.getByRole("button", { name: "Genera proposta" }).click();
   await expect(
     proposal.getByRole("button", { name: "Crea bozze in pianta" }),
   ).toBeVisible();
   await proposal.screenshot({ path: "tmp/preview/proposal-dialog.png" });
+  await proposal.getByRole("button", { name: "Crea bozze in pianta" }).click();
+  await expect(proposal.getByText(/Create \d+ bozze/)).toBeVisible();
+  await proposal.getByRole("button", { name: "Chiudi", exact: true }).click();
+  await expect(proposal).not.toBeVisible();
+  await page
+    .getByRole("button", { name: "Proponi impianto (beta)" })
+    .click();
+  await expect(proposal).toBeVisible();
+  await expect(
+    proposal.getByRole("heading", { name: "1 · Tipologia" }),
+  ).toBeVisible();
+  await expect(
+    proposal.getByRole("button", { name: "Continua" }),
+  ).toBeDisabled();
 });
