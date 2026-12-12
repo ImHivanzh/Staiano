@@ -158,30 +158,32 @@ export const TANDEM_SECTIONS = {
     horizontal: true,
     heightAdditionMm: 9,
   },
-  // Giada 18 riusa il profilo di Alice 18: collettori Ø30 e lame tonde Ø18.
+  // Giada 18: elemento ritagliato dall'OBJ ufficiale 250×1800 (tmp/preview/official3d/giada18/):
+  // corpi tondi Ø18 a passo 25, collettori orizzontali Ø30 con centro a 15 mm dagli estremi
+  // (fixedEnd 32 come Alice 18, stesso collettore), profondità corpo 47 mm (Alice 18: 55).
   "Giada 18 inox lucido verticale": {
-    url: "/models/hvac/cordivari-alice18-element.glb",
+    url: "/models/hvac/cordivari-giada18-element.glb",
     pitchMm: 25,
     referenceMm: 1800,
     fixedEndMm: 32,
     horizontal: false,
   },
   "Giada 18 inox lucido orizzontale": {
-    url: "/models/hvac/cordivari-alice18-element.glb",
+    url: "/models/hvac/cordivari-giada18-element.glb",
     pitchMm: 25,
     referenceMm: 1800,
     fixedEndMm: 32,
     horizontal: true,
   },
   "Giada 18 inox satinato verticale": {
-    url: "/models/hvac/cordivari-alice18-element.glb",
+    url: "/models/hvac/cordivari-giada18-element.glb",
     pitchMm: 25,
     referenceMm: 1800,
     fixedEndMm: 32,
     horizontal: false,
   },
   "Giada 18 inox satinato orizzontale": {
-    url: "/models/hvac/cordivari-alice18-element.glb",
+    url: "/models/hvac/cordivari-giada18-element.glb",
     pitchMm: 25,
     referenceMm: 1800,
     fixedEndMm: 32,

@@ -5,8 +5,12 @@ through the cast head, seen between neighbouring elements):
 
   VIP    flat rectangular front plate, lower than the cast head behind it; the head has a
          rectangular window with vertical inner walls. Thin rear wall, one centre rib.
-  OSCAR  (not OSCAR TONDO: the front plate is flat) flat front plate, a low front rim and
-         a raised cast head with a window whose far wall slopes; closed bottom block.
+  OSCAR  flat front plate, a low front rim and a raised cast head with a window whose far
+         wall slopes; closed bottom block.
+  OSCAR TONDO  same element and flat front plate as OSCAR, but the exposed top collector
+         is round: official close-up (00323_16359382070.jpg) shows a half-round tube over
+         the top window instead of OSCAR's flat front rim. Arc radius 23 mm estimated
+         from that photo (tube dia. ~46 mm against the 80 mm pitch).
 
 The viewer tiles the element (pitch 80 mm), stretches only the plain middle of the
 front plate to the catalogue height and adds valves, lockshield, pipe covers and
@@ -18,7 +22,7 @@ Reference heights are the catalogue overall heights (VIP 600 = 690 mm, OSCAR 120
 1246 mm). Keep BOTTOM_FIXED / TOP_FIXED equal to src/domain/catalogs/global-sections.ts:
 every feature other than the front plate and the VIP rear wall/rib must stay inside them.
 
-Run:  blender -b --factory-startup --python scripts/blender/global-radiators.py -- vip|oscar
+Run:  blender -b --factory-startup --python scripts/blender/global-radiators.py -- vip|oscar|oscar-tondo
 """
 from pathlib import Path
 import math
@@ -37,6 +41,7 @@ BOTTOM_FIXED, TOP_FIXED = 0.055, 0.085  # untouched end zones, metres
 SPEC = {
     "vip": {"height": 0.690, "interaxis": 0.600, "title": "Global VIP 600"},
     "oscar": {"height": 1.246, "interaxis": 1.200, "title": "Global OSCAR 1200"},
+    "oscar-tondo": {"height": 1.246, "interaxis": 1.200, "title": "Global OSCAR TONDO 1200"},
 }[MODEL]
 HEIGHT = SPEC["height"]
 
@@ -101,13 +106,14 @@ def material(name, color, roughness, metallic=0.0):
 WALL_X = 0.009  # side wall of the open collector head, seen between neighbouring elements
 
 
-def open_head(name, profile, x0, x1):
+def open_head(name, profile, x0, x1, outline=None):
     """Collector head with a window in the top face: solid side walls plus a profile
     (y, z polygon, window already notched into it) between them."""
+    walls = outline if outline is not None else profile_outline(profile)
     return [prism(f"{name} nucleo", profile, x0 + 0.001 + WALL_X, x1 - 0.001 - WALL_X),
-            prism(f"{name} fianco sx", [(p[0], p[1]) for p in profile_outline(profile)],
+            prism(f"{name} fianco sx", [(p[0], p[1]) for p in walls],
                   x0 + 0.001, x0 + 0.001 + WALL_X),
-            prism(f"{name} fianco dx", [(p[0], p[1]) for p in profile_outline(profile)],
+            prism(f"{name} fianco dx", [(p[0], p[1]) for p in walls],
                   x1 - 0.001 - WALL_X, x1 - 0.001)]
 
 
@@ -137,25 +143,44 @@ def vip_parts(x0, x1):
     return parts
 
 
-def oscar_parts(x0, x1):
+def oscar_parts(x0, x1, tondo=False):
     """Flat front plate, a low front rim, then a raised cast head whose top window has a
-    sloped far wall (manufacturer photo); closed block at the bottom."""
+    sloped far wall (manufacturer photo); closed block at the bottom. OSCAR TONDO keeps
+    plate and bottom block, but the head's flat front rim becomes the round top collector
+    of the official close-up: a half-round arc (R 23 mm) over the window."""
     h, t = HEIGHT, PLATE_T
     plate = prism("Piastra", [(FRONT, 0.050), (FRONT + 0.003, 0.045), (FRONT + t, 0.045),
                               (FRONT + t, h - 0.032), (FRONT + 0.004, h - 0.032),
                               (FRONT, h - 0.036)], x0, x1)
     f = FRONT + t - 0.001
-    rim, step = f + 0.017, h - 0.012
-    head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h),
-            (BACK - 0.030, h - 0.050), (rim + 0.012, h - 0.050), (rim + 0.004, h),
-            (rim, h), (rim, step), (f, step)]
-    parts = [plate] + open_head("Testata alta", head, x0, x1)
+    outline = None
+    if tondo:
+        cy, cz, r = -0.0135, h - 0.023, 0.023
+        arc = [(cy + r * math.cos(math.radians(d)), cz + r * math.sin(math.radians(d)))
+               for d in range(-60, 241, 25)]
+        head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h),
+                (BACK - 0.030, h - 0.043)] + arc
+        # Side walls follow the round cap (end-element profile in the official photo).
+        cap = [(cy + r * math.cos(math.radians(d)), cz + r * math.sin(math.radians(d)))
+               for d in range(80, 241, 20)]
+        outline = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h)] + cap
+    else:
+        rim, step = f + 0.017, h - 0.012
+        head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h),
+                (BACK - 0.030, h - 0.050), (rim + 0.012, h - 0.050), (rim + 0.004, h),
+                (rim, h), (rim, step), (f, step)]
+    parts = [plate] + open_head("Testata alta", head, x0, x1, outline)
     parts.append(box("Collettore basso", f, BACK, 0.0, 0.052, x0 + 0.001, x1 - 0.001))
     return parts
 
 
 def element(x0, x1):
-    parts = (oscar_parts if MODEL == "oscar" else vip_parts)(x0, x1)
+    if MODEL == "oscar-tondo":
+        parts = oscar_parts(x0, x1, tondo=True)
+    elif MODEL == "oscar":
+        parts = oscar_parts(x0, x1)
+    else:
+        parts = vip_parts(x0, x1)
     for part in parts:
         bevel(part, 0.0006, segments=2, angle=40.0)
     bpy.ops.object.select_all(action="DESELECT")

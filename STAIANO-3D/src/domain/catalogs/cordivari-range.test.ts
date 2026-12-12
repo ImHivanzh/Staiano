@@ -31,7 +31,9 @@ describe("Cordivari 2025 verified hydronic range", () => {
       const colors = getRadiatorFinishOptions(p.manufacturer, p.family, "body");
       expect(colors.length).toBeGreaterThan(50);
       expect(colors.some((color) => color.id === "cordivari-f28")).toBe(false);
-      expect(p.geometryAccuracy).toBe("schematic");
+      expect(p.geometryAccuracy).toBe(
+        p.family.startsWith("Naike Square") ? "published" : "schematic",
+      );
       expect(p.sourceMetadata.sourceUrl).toContain("cordivari.it/");
     }
   });

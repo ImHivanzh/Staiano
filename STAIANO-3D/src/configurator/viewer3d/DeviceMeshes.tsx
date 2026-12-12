@@ -30,11 +30,14 @@ import { ModelAssetBoundary } from "./ModelAssetBoundary";
 import { radiatorSectionFor } from "@/domain/catalogs/radiator-sections";
 import { globalSectionFor } from "@/domain/catalogs/global-sections";
 import { tandemSectionFor } from "@/domain/catalogs/tandem-sections";
-import { zehnderSectionFor } from "@/domain/catalogs/zehnder-sections";
+import { zehnderSectionFor, novaSectionFor, yuccaSectionFor, metropolitanSectionFor } from "@/domain/catalogs/zehnder-sections";
 const ArdesiaBody = lazy(() => import("./ArdesiaBody"));
 const GlobalBody = lazy(() => import("./GlobalBody"));
 const TandemBody = lazy(() => import("./TandemBody"));
 const ZehnderBody = lazy(() => import("./ZehnderBody"));
+const NovaBody = lazy(() => import("./NovaBody"));
+const YuccaBody = lazy(() => import("./YuccaBody"));
+const MetropolitanBody = lazy(() => import("./MetropolitanBody"));
 import { SystemMeshes } from "./SystemMeshes";
 import { FanCoilMeshes } from "./FanCoilMeshes";
 import { HydronicMeshes } from "./HydronicMeshes";
@@ -177,6 +180,9 @@ const RadiatorMesh = memo(function RadiatorMesh({
   const globalSection = globalSectionFor(item, variant);
   const tandemSection = tandemSectionFor(item, variant);
   const zehnderSection = zehnderSectionFor(item, variant);
+  const novaSection = novaSectionFor(item, variant);
+  const yuccaSection = yuccaSectionFor(item, variant);
+  const metropolitanSection = metropolitanSectionFor(item, variant);
   const sketchBody = (
     <>
       <Parts parts={detail.tubes} geometry={cylinder} material={bodyMaterial} />
@@ -251,6 +257,38 @@ const RadiatorMesh = memo(function RadiatorMesh({
             />
           </Suspense>
         </ModelAssetBoundary>
+      ) : novaSection ? (
+        <ModelAssetBoundary key={novaSection.url} fallback={sketchBody}>
+          <Suspense fallback={sketchBody}>
+            <NovaBody
+              section={novaSection}
+              heightMm={item.heightMm}
+              widthMm={item.widthMm}
+              depthMm={item.depthMm}
+              material={bodyMaterial}
+            />
+          </Suspense>
+        </ModelAssetBoundary>
+      ) : yuccaSection ? (
+        <ModelAssetBoundary key={yuccaSection.url} fallback={sketchBody}>
+          <Suspense fallback={sketchBody}>
+            <YuccaBody
+              section={yuccaSection}
+              depthMm={item.depthMm}
+              material={bodyMaterial}
+            />
+          </Suspense>
+        </ModelAssetBoundary>
+      ) : metropolitanSection ? (
+        <ModelAssetBoundary key={metropolitanSection.url} fallback={sketchBody}>
+          <Suspense fallback={sketchBody}>
+            <MetropolitanBody
+              section={metropolitanSection}
+              depthMm={item.depthMm}
+              material={bodyMaterial}
+            />
+          </Suspense>
+        </ModelAssetBoundary>
       ) : (
         sketchBody
       )}
@@ -258,7 +296,7 @@ const RadiatorMesh = memo(function RadiatorMesh({
       <Parts
         parts={detail.plugs}
         geometry={cylinder}
-        material={section || globalSection || zehnderSection ? bodyMaterial : aluminium}
+        material={section || globalSection || zehnderSection || novaSection || yuccaSection || metropolitanSection ? bodyMaterial : aluminium}
       />
       <RadiatorHardware item={item} />
       {selected && (

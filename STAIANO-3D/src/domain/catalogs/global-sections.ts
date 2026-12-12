@@ -5,6 +5,10 @@ import type { Project } from "@/schemas/project";
 const GLOBAL_SECTIONS = {
   VIP: { url: "/models/hvac/global-vip-section.glb", referenceMm: 690 },
   OSCAR: { url: "/models/hvac/global-oscar-section.glb", referenceMm: 1246 },
+  "OSCAR TONDO": {
+    url: "/models/hvac/global-oscar-tondo-section.glb",
+    referenceMm: 1246,
+  },
 } as const;
 const BOTTOM_FIXED_M = 0.055;
 const TOP_FIXED_M = 0.085;
@@ -18,7 +22,7 @@ export type GlobalSection = {
   connectionAboveBottomM: number;
 };
 
-/** Only catalogue-exact VIP/OSCAR radiators get the cast element; others keep the sketch. */
+/** Only catalogue-exact VIP/OSCAR/OSCAR TONDO radiators get the cast element; others keep the sketch. */
 export function globalSectionFor(
   item: Pick<
     Project["radiators"][number],

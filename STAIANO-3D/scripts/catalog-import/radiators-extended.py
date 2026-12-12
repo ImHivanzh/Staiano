@@ -60,7 +60,9 @@ for name, family, heights, per_height in [
         height = heights[i//per_height]
         item = base(name,family,2)
         item.update(id=f"{name}-{codes[0]}", model=f"{family} {height}×{int(dims[0])} bianco R01",
-                    code=codes[0], heightMm=height,pitchMm=dims[0],interaxisMm=dims[1],depthMm=45,
+                    # Profondita' misurata dall'OBJ ufficiale Cordivari REV00 (Lisa 22 / Claudia: corpo 30 mm).
+                    code=codes[0], heightMm=height,pitchMm=dims[0],interaxisMm=dims[1],depthMm=30,
+                    geometryNote=f"Profondità misurata dall'OBJ ufficiale Cordivari ({family} REV00): corpo 30 mm. Resta schematic per staffe e valvole.",
                     weightKg=weight,waterContentL=water,elementOutputW=q50,elementOutput30W=q30,
                     exponentN=n,maxPressureBar=8,maxTemperatureC=110,connections='3 × 1/2" G')
         products.append(item)

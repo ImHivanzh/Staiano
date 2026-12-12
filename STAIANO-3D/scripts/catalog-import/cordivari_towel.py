@@ -26,12 +26,28 @@ def materials(first_page):
     return found
 
 
+# Profondita' misurate dagli OBJ ufficiali Cordivari (REV00, tmp/preview/official3d/misure-cordivari-wave2.json):
+# spec name -> (profondita' corpo mm, etichetta nota)
+MEASURED_DEPTHS = {
+    "cordivari-federica": (76, "collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm"),
+    "cordivari-alessandra-cl-50": (40, "Alessandra CL50 REV00: barre piatte davanti offset +20 mm, corpo 40 mm"),
+    "cordivari-belen": (30, "Belen REV00: collettori ovali 40×30 mm, barre Ø25 allineate, corpo 30 mm"),
+    "cordivari-fabiana": (76, "Fabiana REV00: collettori Ø38 dietro, barre Ø38 davanti tangenti, corpo 76 mm"),
+    "cordivari-elen18-inox-lucido": (48, "Elen 18 REV00: collettori Ø30 dietro, barre Ø18 davanti tangenti, corpo 48 mm"),
+    "cordivari-elen18-inox-satinato": (48, "Elen 18 REV00: collettori Ø30 dietro, barre Ø18 davanti tangenti, corpo 48 mm"),
+    "cordivari-lisa22-cromato": (30, "Lisa 22 REV00: collettori ovali 40×30 mm, barre Ø22 allineate, corpo 30 mm"),
+    "cordivari-gloria22-cromato": (52, "Gloria 22 REV00: collettori Ø30 dietro, barre Ø22 davanti offset +26 mm, corpo 52 mm"),
+    "cordivari-gloria22-plus": (74, "Gloria 22 Plus REV00: doppia fila barre Ø22 a ±26 mm, corpo 74 mm"),
+    "cordivari-lucy18-plus": (66, "Lucy 18 Plus REV00: doppia fila barre Ø18 a ±24 mm, corpo 66 mm"),
+    "cordivari-lucy25-plus": (80, "Lucy 25 Plus REV00: doppia fila barre Ø25 a ±27.5 mm, corpo 80 mm"),
+}
+
+
 def depth_of(mats, name):
     """Profondita' dedotta dai profili: la scheda non riporta una quota di profondita'."""
-    if name == "cordivari-federica":
-        # Misurato dagli OBJ ufficiali Cordivari (federica_500_1214/1550_rev00):
-        # collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm.
-        return 76, "OBJ ufficiale Cordivari: collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm"
+    if name in MEASURED_DEPTHS:
+        depth, label = MEASURED_DEPTHS[name]
+        return depth, f"OBJ ufficiale Cordivari: {label}"
     collector, body = mats["collector"], mats["body"]
     if collector == ("rett", 30, 40):
         return 45, "collettori semiovali 30×40 mm come la Lisa 22 già in catalogo (profondità 45 mm)"
@@ -77,7 +93,7 @@ def import_towel(products, base, pages, numbers):
                 item.update(
                     id=f"{name}-{code}", model=f"{family} {row['height']}×{row['width']}" + (" bianco R01" if spec["finish"] == "bianco R01" else ""), code=code,
                     geometryAccuracy="schematic",
-                    geometryNote="Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole." if name == "cordivari-federica" else f"La scheda non riporta la profondità: stimata dai profili ({depth_note}). Quote di ingombro non verificate sul disegno.",
+                    geometryNote="Profondità misurata dall'OBJ ufficiale Cordivari (federica_500_1214/1550_rev00): collettori Ø38 dietro, tubi Ø38 davanti tangenti, corpo 76 mm. Resta schematic per staffe e valvole." if name == "cordivari-federica" else f"Profondità misurata dall'OBJ ufficiale Cordivari ({MEASURED_DEPTHS[name][1].split(':')[0]}): corpo {depth} mm. Resta schematic per staffe e valvole." if name in MEASURED_DEPTHS else f"La scheda non riporta la profondità: stimata dai profili ({depth_note}). Quote di ingombro non verificate sul disegno.",
                     heightMm=row["height"], pitchMm=row["width"], interaxisMm=row["interaxis"], depthMm=depth,
                     weightKg=row["weight"], waterContentL=row["water"], elementOutputW=row["q50"],
                     elementOutput30W=row["q30"], exponentN=row["n"], maxPressureBar=int(pressure[1]),

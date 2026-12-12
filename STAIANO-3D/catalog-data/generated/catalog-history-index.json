@@ -65,6 +65,14 @@
       "2026-10-04-cordivari-comfort-22ca0677ea75": {
         "file": "45dbd816feb6e5a3b12ef0b4a876423c1c40569d7ce9ea553b6d56ecca85aaa7.json",
         "sha256": "45dbd816feb6e5a3b12ef0b4a876423c1c40569d7ce9ea553b6d56ecca85aaa7"
+      },
+      "2026-10-04-cordivari-comfort-2ab1a1c4ba6c": {
+        "file": "201ff2a0ae67c9c62f32eb0cb5a4e0494c1027d5e10559f3013cbadfd57a496f.json",
+        "sha256": "201ff2a0ae67c9c62f32eb0cb5a4e0494c1027d5e10559f3013cbadfd57a496f"
+      },
+      "2026-10-14-cordivari-range-b7d0bad01161": {
+        "file": "9d85c50194c815343a82d36776fe4365ed106ddbf127d667705215b917b21a15.json",
+        "sha256": "9d85c50194c815343a82d36776fe4365ed106ddbf127d667705215b917b21a15"
       }
     },
     "airTerminals": {

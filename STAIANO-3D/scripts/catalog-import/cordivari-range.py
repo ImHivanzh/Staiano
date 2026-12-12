@@ -15,16 +15,23 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "catalog-data/sources/cordivari-colours.pdf"
 URL = "https://www.cordivari.it/wp-content/uploads/2023/10/Catalogo-Radiatori-e-Scaldasalviette-IT-2025.pdf"
 EXPECTED_SHA = "23a5c7777399c7b721165ca91962ed972193c58454cd7c0f51af100cc299279d"
-# PDF page, family, collector envelope. Depth is explicitly schematic, not installation clearance.
+# PDF page, family, depth. Depth is schematic (collector envelope) except the
+# families measured from official Cordivari OBJ REV00 in MEASURED_DEPTH_NOTES.
 FAMILIES = [
-    (55, "Claudia Elite", 40), (57, "Claudia interasse 50", 40),
+    (55, "Claudia Elite", 30), (57, "Claudia interasse 50", 30),
     (61, "Claudia Square", 30), (63, "Claudia Wide", 40),
     (65, "Anna", 40), (67, "Naike Square", 30), (69, "Naike ST", 30),
-    (71, "Lucy 18", 30), (75, "Lucy 18 Wide", 30), (77, "Lucy 25", 30),
-    (81, "Gloria 18", 30), (83, "Gloria 22", 30), (89, "Gloria 22 Wide", 30),
+    (71, "Lucy 18", 48), (75, "Lucy 18 Wide", 48), (77, "Lucy 25", 55),
+    (81, "Gloria 18", 30), (83, "Gloria 22", 52), (89, "Gloria 22 Wide", 52),
     (91, "Dory", 30), (93, "Daria", 38), (95, "Katia VXn", 30),
     (99, "Katia VX Wide", 30), (105, "Samira", 30), (107, "Samira Wide", 30),
 ]
+MEASURED_DEPTH_NOTES = {
+    "Claudia Elite": "Claudia REV00", "Claudia interasse 50": "Claudia REV00",
+    "Lucy 18": "Lucy 18 REV00", "Lucy 18 Wide": "Lucy 18 Wide REV00",
+    "Lucy 25": "Lucy 25 REV00", "Gloria 22": "Gloria 22 REV00",
+    "Gloria 22 Wide": "Gloria 22 Wide REV00",
+}
 
 def number(value):
     return float(value.replace(",", "."))
@@ -84,8 +91,8 @@ def main():
                 products.append(dict(
                     id="cordivari-range-" + code, manufacturer="Cordivari", family=name,
                     model=f"{name} {height}×{int(width)}", code=code, construction="fixed", visualShape="towel",
-                    productPhoto=photo_metadata, exponentMethod="manufacturer", geometryAccuracy="schematic",
-                    geometryNote=f"Profondità schematica dal profilo collettore {depth} mm; ingombro installato e supporti nel disegno ufficiale p.{page - 4}.",
+                    productPhoto=photo_metadata, exponentMethod="manufacturer", geometryAccuracy="published" if family == "Naike Square" else "schematic",
+                    geometryNote=f"Profondità misurata dall'OBJ ufficiale Cordivari ({MEASURED_DEPTH_NOTES[family]}): corpo {depth} mm. Resta schematic per staffe e valvole." if family in MEASURED_DEPTH_NOTES else f"Profondità schematica dal profilo collettore {depth} mm; ingombro installato e supporti nel disegno ufficiale p.{page - 4}.",
                     columns=None, heightMm=height, interaxisMm=50 if central else interaxis,
                     depthMm=depth, pitchMm=width, widthAdditionMm=0, commercialElementCounts=[1],
                     widthNote=f"Prodotto completo: larghezza {int(width)} mm. Interasse orizzontale {'centrale 50 mm' if central else str(int(interaxis)) + ' mm'} verificato tabella/disegno p.{page - 4}. Valvole escluse. Resa della finitura verniciata R01, non cromata.",

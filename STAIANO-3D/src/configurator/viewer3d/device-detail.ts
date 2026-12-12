@@ -62,6 +62,15 @@ export function radiatorConnectionXs(
     item.widthMm === variant.pitchMm
   )
     return [edge - variant.interaxisMm / 1000, edge];
+  // Empoli scheda p.2: coppia centrale 50 mm (N3) sotto lo specchio, oltre ai laterali N1.
+  if (
+    variant?.manufacturer === "Lazzarini" &&
+    item.manufacturer === "Lazzarini" &&
+    variant.family.startsWith("Empoli ") &&
+    item.family === variant.family &&
+    item.widthMm === variant.pitchMm
+  )
+    return [-0.025, 0.025];
   // Coppia di collettori Cordivari (Federica SX): le valvole stanno sotto i due collettori.
   const pair =
     item.manufacturer === "Cordivari" && variant?.manufacturer === "Cordivari"
@@ -245,6 +254,42 @@ export function radiatorHardwareStubs(
       },
     );
   });
+  // Garda scheda p.2: 4×1/2" — coppia bassa In/Out + sfiato/tappo in asse ai collettori in alto.
+  if (
+    resolved?.manufacturer === "Lazzarini" &&
+    item.manufacturer === "Lazzarini" &&
+    resolved.family.startsWith("Garda ") &&
+    item.family === resolved.family &&
+    item.widthMm === resolved.pitchMm
+  ) {
+    radiatorConnectionXs(item, resolved).forEach((x, materialIndex) => {
+      const side = x >= 0 ? 1 : -1;
+      stubs.push(
+        {
+          x,
+          y: h / 2 - 0.008,
+          z,
+          radius: 0.017,
+          length: 0.045,
+          axis: "y",
+          materialIndex,
+          segments: 16,
+          castShadow: true,
+        },
+        {
+          x: x + side * 0.018,
+          y: h / 2 - 0.012,
+          z,
+          radius: 0.011,
+          length: 0.035,
+          axis: "x",
+          materialIndex,
+          segments: 12,
+          castShadow: true,
+        },
+      );
+    });
+  }
   return stubs;
 }
 
@@ -306,6 +351,126 @@ function towelProfileDetail(
           rotation: [0, 0, Math.PI / 2],
         });
       }
+    return;
+  }
+  if (profile.layout) {
+    // Griglia slot misurata da OBJ: passo e gap a fasce dal descrittore layout.
+    const layout = profile.layout;
+    const heightMm = h * 1000;
+    const slotCount = Math.max(
+      1,
+      layout.firstCenterMm === undefined
+        ? Math.round(heightMm / layout.pitchMm)
+        : Math.round((heightMm - 2 * layout.firstCenterMm) / layout.pitchMm) + 1,
+    );
+    const marginMm =
+      layout.firstCenterMm ??
+      (heightMm - (slotCount - 1) * layout.pitchMm) / 2;
+    const omitted = new Set<number>();
+    const gaps = layout.gaps;
+    if (gaps) {
+      const gapStarts = (): number[] => {
+        if (gaps.atFraction !== undefined) {
+          const start =
+            Math.floor(slotCount * gaps.atFraction) -
+            Math.floor(gaps.slots / 2);
+          return start >= 0 && start < slotCount ? [start] : [];
+        }
+        const bands =
+          gaps.bands ??
+          (gaps.bandModuleMm
+            ? Math.max(1, Math.round(heightMm / gaps.bandModuleMm))
+            : undefined);
+        const period =
+          gaps.periodSlots ??
+          (bands
+            ? Math.floor(slotCount / bands) + (gaps.periodAdjustSlots ?? 0)
+            : 0);
+        if (period < 1) return [];
+        const maxGaps = gaps.periodSlots ? Infinity : Math.max(0, (bands ?? 1) - 1);
+        let start = gaps.firstSlot ?? period - gaps.slots;
+        let step = period;
+        let prevEnd = -Infinity;
+        const starts: number[] = [];
+        while (start < slotCount && starts.length < maxGaps) {
+          if (step < 1) break;
+          let s = start;
+          const far = slotCount - (s + gaps.slots);
+          if (gaps.minFarBars !== undefined && far < gaps.minFarBars)
+            s -= gaps.minFarBars - far;
+          if (s <= prevEnd || s + gaps.slots >= slotCount || s < 0) break;
+          starts.push(s);
+          prevEnd = s + gaps.slots;
+          start = s + step;
+          step = Math.max(
+            step + (gaps.periodDeltaSlots ?? 0),
+            gaps.periodMinSlots ?? 1,
+          );
+        }
+        return starts;
+      };
+      for (const start of gapStarts())
+        for (let k = start; k < start + gaps.slots; k++) {
+          const slot =
+            gaps.anchor === "top" && gaps.atFraction === undefined
+              ? slotCount - 1 - k
+              : k;
+          if (slot >= 0 && slot < slotCount) omitted.add(slot);
+        }
+    }
+    const collectorW = Math.min(profile.collector.widthMm / 1000, w);
+    const collectorD = Math.min(profile.collector.depthMm / 1000, d);
+    const barH = Math.min(profile.bar.heightMm / 1000, h);
+    const barD = Math.min(profile.bar.depthMm / 1000, d);
+    const requestedOffset = (layout.frontOffsetMm ?? 0) / 1000;
+    // Offset limitato all'involucro: con la profondità misurata il corpo riempie d.
+    const maxOffset = profile.double
+      ? Math.max(0, (d - barD) / 2)
+      : Math.max(0, d - (collectorD + barD) / 2);
+    const offset = Math.min(requestedOffset, maxOffset);
+    const barZs = profile.double ? [-offset, offset] : [offset];
+    const zMin = Math.min(-collectorD / 2, ...barZs.map((z) => z - barD / 2));
+    const zMax = Math.max(collectorD / 2, ...barZs.map((z) => z + barD / 2));
+    const shift = -(zMin + zMax) / 2;
+    const collectorZ = shift;
+    const x = w / 2 - collectorW / 2;
+    for (const side of [-1, 1]) {
+      if (profile.collector.shape === "box") {
+        result.sections.push({
+          position: [side * x, 0, collectorZ],
+          scale: [collectorW, h - 0.004, collectorD],
+        });
+        continue;
+      }
+      const capY = Math.min(collectorW / 2, h / 2);
+      result.tubes.push({
+        position: [side * x, 0, collectorZ],
+        scale: [collectorW / 2, Math.max(0, h - 2 * capY), collectorD / 2],
+      });
+      for (const y of [-h / 2 + capY, h / 2 - capY])
+        result.caps.push({
+          position: [side * x, y, collectorZ],
+          scale: [collectorW / 2, capY, collectorD / 2],
+        });
+    }
+    const barLength = Math.max(0, w - collectorW);
+    for (let i = 0; i < slotCount; i++) {
+      if (omitted.has(i)) continue;
+      const y = -h / 2 + (marginMm + i * layout.pitchMm) / 1000;
+      for (const z of barZs) {
+        if (profile.bar.shape === "round")
+          result.tubes.push({
+            position: [0, y, collectorZ + z],
+            scale: [barH / 2, barLength, barD / 2],
+            rotation: [0, 0, Math.PI / 2],
+          });
+        else
+          result.bars.push({
+            position: [0, y, collectorZ + z],
+            scale: [barLength, barH, barD],
+          });
+      }
+    }
     return;
   }
   const collectorW = Math.min(profile.collector.widthMm / 1000, w);
@@ -501,10 +666,14 @@ export function radiatorDetail(
       const xs = garda
         ? radiatorConnectionXs(radiator, variant)
         : [-w / 2 + 0.025, w / 2 - 0.025];
+      // Sanremo scheda p.2: collettore a D 40×30 interpretato accoppiando gli estremi dei
+      // range in scheda (fronte 90–105 meno asse 70–85 = 20 mm di semiprofundità):
+      // 30 mm di larghezza fronte × 40 mm di profondità (D=47,5 sul Light).
+      // Validazione su Garda entro 2,5 mm; non una misura diretta.
       for (const x of xs)
         result.tubes.push({
           position: [x, 0, 0],
-          scale: [radius, h, garda ? radius : 0.015],
+          scale: [garda ? radius : 0.015, h, garda ? radius : 0.02],
         });
       const tubeRadius = garda ? 0.0125 : 0.011;
       const groups = garda
@@ -659,7 +828,7 @@ export function radiatorDetail(
         position: [x, 0, d / 2 - 0.008],
         scale: [pitch - 0.0015, h - headHeight, 0.016],
       });
-      // Foto Global OSCAR TONDO: pannelli piani a tutta altezza, senza calotte tonde per elemento.
+      // Schizzo di riserva: pannelli piani. Il GLB OSCAR TONDO ha la testata tonda superiore (foto ufficiale).
       for (const y of [-h / 2 + headHeight / 2, h / 2 - headHeight / 2])
         result.sections.push({
           position: [x, y, 0],

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { radiatorProducts } from "./radiators";
 import {
@@ -189,6 +189,34 @@ describe("modelli Blender Tandem", () => {
       expect(existsSync(`public${section.url}`), family).toBe(true);
   });
 
+  it("Giada 18: elemento dall'OBJ ufficiale, ingombro 24,6×1800×47 centrato", () => {
+    const file = readFileSync(
+      "public/models/hvac/cordivari-giada18-element.glb",
+    );
+    const jsonBytes = file.readUInt32LE(12);
+    const doc = JSON.parse(file.subarray(20, 20 + jsonBytes).toString());
+    const accessor =
+      doc.accessors[
+        doc.meshes[0].primitives[0].attributes.POSITION
+      ];
+    const node = doc.nodes.find(
+      (n: { mesh?: number }) => n.mesh !== undefined,
+    );
+    const translation: number[] = node?.translation ?? [0, 0, 0];
+    for (let axis = 0; axis < 3; axis++) {
+      const expected = [24.6, 1800, 47][axis];
+      expect((accessor.max[axis] - accessor.min[axis]) * 1000).toBeCloseTo(
+        expected,
+        1,
+      );
+      expect(
+        ((accessor.max[axis] + accessor.min[axis]) / 2 +
+          translation[axis]) *
+          1000,
+      ).toBeCloseTo(0, 1);
+    }
+  });
+
   it("Alice 25 orizzontale: altezza = elementi × 37 − 9, non un multiplo del passo", () => {
     const id = "cordivari-alice-25-orizzontale-1000x398";
     const section = tandemSectionFor(asItem(id, 1), product(id))!;
@@ -218,7 +246,7 @@ describe("modelli Blender Tandem", () => {
       [
         "cordivari-giada-18-inox-lucido-verticale-400",
         8,
-        "cordivari-alice18-element.glb",
+        "cordivari-giada18-element.glb",
       ],
       ["cordivari-tamara-verticale-600", 5, "cordivari-tamara-element.glb"],
       ["cordivari-rosy-70-verticale-400", 4, "cordivari-rosy70-element.glb"],

@@ -131,6 +131,16 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
         expect(xs[0]).toBeGreaterThan(0);
         expect(detail.tubes.slice(0, 2).map((p) => p.position[0])).toEqual(xs);
       }
+      if (variant.family.startsWith("Sanremo ")) {
+        // Collettore a D scheda p.2: 30 mm fronte × 40 mm profondità = depthMm di catalogo.
+        for (const tube of detail.tubes.slice(0, 2)) {
+          expect(tube.scale[0] * 2000, variant.id).toBeCloseTo(30, 6);
+          expect(tube.scale[2] * 2000, variant.id).toBeCloseTo(
+            variant.depthMm,
+            6,
+          );
+        }
+      }
     }
   });
   it.each([2, 3, 4, 5, 6])(
@@ -246,6 +256,38 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       expect(detail.tubes).toHaveLength(0);
       expect(detail.mirrors).toHaveLength(1);
       expect(detail.mirrors[0].scale[0]).toBeCloseTo(0.3);
+      // Coppia centrale scheda p.2: N3 = 50 mm centrata sotto lo specchio.
+      expect(radiatorConnectionXs(item, variant), variant.id).toEqual([
+        -0.025, 0.025,
+      ]);
+      const stubs = radiatorHardwareStubs(item, variant);
+      expect(
+        [...new Set(stubs.filter((s) => s.axis === "y").map((s) => s.x))].sort(
+          (a, b) => a - b,
+        ),
+        variant.id,
+      ).toEqual([-0.025, 0.025]);
+    }
+    // Garda scheda p.2: 4×1/2" — coppia In/Out in basso + coppia in asse ai collettori in alto.
+    for (const variant of radiatorProducts.filter(
+      (v) => v.manufacturer === "Lazzarini" && v.family.startsWith("Garda "),
+    )) {
+      const item = {
+        family: variant.family,
+        manufacturer: variant.manufacturer,
+        elements: 1,
+        widthMm: variant.pitchMm,
+        heightMm: variant.heightMm,
+        depthMm: variant.depthMm,
+      } as Project["radiators"][number];
+      const stubs = radiatorHardwareStubs(item, variant);
+      const xs = radiatorConnectionXs(item, variant);
+      const vertical = stubs.filter((s) => s.axis === "y");
+      expect(vertical, variant.id).toHaveLength(4);
+      expect(vertical.map((s) => s.x), variant.id).toEqual([...xs, ...xs]);
+      const h = item.heightMm / 1000;
+      expect(vertical[0].y, variant.id).toBeCloseTo(-h / 2 + 0.008, 12);
+      expect(vertical[2].y, variant.id).toBeCloseTo(h / 2 - 0.008, 12);
     }
   });
   it("draws Cordivari Tamara as separate oval tubes without round collectors, as in the photo", () => {
@@ -326,8 +368,9 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       const steps = ys.slice(1).map((y, i) => y - ys[i]);
       return steps.filter((s) => s > Math.min(...steps) * 1.5).length;
     };
-    expect(gaps("Naike Square")).toBe(4);
-    expect(gaps("Claudia Elite")).toBe(0);
+    // Layout misurati da OBJ: Naike 760 ha 2 gap (4 a 1320), Claudia Elite 763 ha 2 fasce.
+    expect(gaps("Naike Square")).toBe(2);
+    expect(gaps("Claudia Elite")).toBe(2);
     const samira = detailOf("Samira");
     expect(samira.bars.length).toBeGreaterThan(5);
     expect(samira.tubes.filter((t) => t.rotation)).toHaveLength(0);
@@ -401,6 +444,142 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       expect((zMax - zMin) * 1000, variant.id).toBeCloseTo(76, 6);
       expect(zMin, variant.id).toBeCloseTo(-0.038, 9);
       expect(zMax, variant.id).toBeCloseTo(0.038, 9);
+    }
+  });
+  it("towel Cordivari: griglie misurate da OBJ (conteggi, centri, passo, profondità corpo)", () => {
+    // [famiglia, altezza catalogo, barre per riga, primo centro, ultimo centro, passo]
+    // Centri misurati dagli OBJ ufficiali (misure-cordivari-wave2.json in tmp/preview/official3d);
+    // Elen/Lucy 1410: file OBJ 1400 con collettori a 1410, centri ricondotti all'altezza di catalogo.
+    const measured: [string, number, number, number, number, number][] = [
+      ["Alessandra CL 50", 580, 5, 30, 550, 130],
+      ["Alessandra CL 50", 1100, 9, 30, 1070, 130],
+      ["Alessandra CL 50", 1880, 15, 30, 1850, 130],
+      ["Fabiana", 992, 15, 19, 973, 53],
+      ["Fabiana", 1363, 20, 19, 1344, 53],
+      ["Belen", 1238, 20, 25, 1213, 44],
+      ["Belen", 1496, 24, 22, 1474, 44],
+      ["Naike Square", 1320, 23, 60, 1260, 40],
+      ["Naike Square", 1600, 28, 60, 1540, 40],
+      ["Elen 18 inox lucido", 1160, 40, 17.5, 1142.5, 25],
+      ["Elen 18 inox lucido", 1410, 47, 17.5, 1392.5, 25],
+      ["Elen 18 inox satinato", 1410, 47, 17.5, 1392.5, 25],
+      ["Lisa 22", 1160, 20, 30, 1130, 44],
+      ["Lisa 22", 1385, 25, 32.5, 1352.5, 44],
+      ["Lisa 22 cromato", 1160, 20, 30, 1130, 44],
+      ["Claudia", 1195, 29, 21.5, 1173.5, 36],
+      ["Claudia", 1411, 35, 21.5, 1389.5, 36],
+      ["Claudia Elite", 1195, 29, 21.5, 1173.5, 36],
+      ["Gloria 22", 1150, 23, 15, 1135, 40],
+      ["Gloria 22", 1510, 30, 15, 1495, 40],
+      ["Gloria 22 cromato", 1150, 23, 15, 1135, 40],
+      ["Gloria 22 Plus", 1150, 23, 15, 1135, 40],
+      ["Gloria 22 Plus", 1510, 30, 15, 1495, 40],
+      ["Gloria 22 Wide", 595, 13, 17.5, 577.5, 40],
+      ["Lucy 18", 1160, 40, 17.5, 1142.5, 25],
+      ["Lucy 18", 1410, 47, 17.5, 1392.5, 25],
+      ["Lucy 18 Plus", 1160, 40, 17.5, 1142.5, 25],
+      ["Lucy 18 Wide", 400, 12, 12.5, 387.5, 25],
+      ["Lucy 18 Wide", 575, 19, 12.5, 562.5, 25],
+      ["Lucy 25", 1219, 27, 17.5, 1201.5, 37],
+      ["Lucy 25", 1441, 31, 17.5, 1423.5, 37],
+      ["Lucy 25 Plus", 1219, 27, 17.5, 1201.5, 37],
+      ["Lucy 25 Plus", 1441, 31, 17.5, 1423.5, 37],
+    ];
+    // Altezze di catalogo senza OBJ: conteggio atteso dalla stessa formula del profilo.
+    const formulaCounts: [string, number, number][] = [
+      ["Alessandra CL 50", 1360, 11],
+      ["Fabiana", 621, 10],
+      ["Fabiana", 1734, 25],
+      ["Belen", 700, 12],
+      ["Belen", 1775, 28],
+      ["Naike Square", 760, 13],
+      ["Naike Square", 1880, 33],
+      ["Elen 18 inox lucido", 760, 27],
+      ["Elen 18 inox lucido", 1885, 63],
+      ["Elen 18 inox lucido", 2110, 69],
+      ["Lisa 22", 700, 13],
+      ["Lisa 22", 1732, 33],
+      ["Claudia", 763, 17],
+      ["Claudia", 1807, 46],
+      ["Gloria 22", 790, 16],
+      ["Gloria 22", 1750, 34],
+      ["Gloria 22 Wide", 395, 8],
+      ["Lucy 25", 738, 18],
+      ["Lucy 25", 1737, 37],
+      ["Lucy 25", 1996, 40],
+    ];
+    const measuredDepths: Record<string, number> = {
+      "Alessandra CL 50": 40,
+      Belen: 30,
+      Claudia: 30,
+      "Claudia Elite": 30,
+      "Elen 18 inox lucido": 48,
+      Fabiana: 76,
+      "Gloria 22": 52,
+      "Gloria 22 Plus": 74,
+      "Gloria 22 Wide": 52,
+      "Lisa 22": 30,
+      "Lucy 18": 48,
+      "Lucy 18 Plus": 66,
+      "Lucy 18 Wide": 48,
+      "Lucy 25": 55,
+      "Lucy 25 Plus": 80,
+      "Naike Square": 30,
+    };
+    const barCentersMm = (family: string, heightMm: number) => {
+      const variant = radiatorProducts.find(
+        (p) =>
+          p.manufacturer === "Cordivari" &&
+          p.family === family &&
+          p.heightMm === heightMm,
+      )!;
+      expect(variant, `${family} ${heightMm}`).toBeTruthy();
+      const item = {
+        ...variant,
+        elements: 1,
+        widthMm: variant.pitchMm + variant.widthAdditionMm,
+      };
+      const detail = radiatorDetail(item, variant);
+      const rotated = detail.tubes.filter((t) => t.rotation);
+      const ys = [
+        ...detail.bars.map((b) => b.position[1]),
+        ...rotated.map((t) => t.position[1]),
+      ];
+      return {
+        variant,
+        total: ys.length,
+        centersMm: [
+          ...new Set(
+            ys.map((y) => Math.round((y + heightMm / 2000) * 1000 * 10) / 10),
+          ),
+        ].sort((a, b) => a - b),
+      };
+    };
+    for (const [family, height, count, first, last, pitch] of measured) {
+      const { variant, total, centersMm } = barCentersMm(family, height);
+      const rows = variant.family.includes("Plus") ? 2 : 1;
+      expect(total, `${family} ${height}`).toBe(count * rows);
+      expect(centersMm, `${family} ${height}`).toHaveLength(count);
+      expect(centersMm[0], `${family} ${height}`).toBeCloseTo(first, 6);
+      expect(centersMm[count - 1], `${family} ${height}`).toBeCloseTo(
+        last,
+        6,
+      );
+      const steps = centersMm
+        .slice(1)
+        .map((c, i) => c - centersMm[i])
+        .filter((s) => s > pitch * 0.9 && s < pitch * 1.1);
+      expect(steps.length, `${family} ${height} passo`).toBeGreaterThan(0);
+      for (const step of steps)
+        expect(step, `${family} ${height} passo`).toBeCloseTo(pitch, 6);
+      if (family in measuredDepths)
+        expect(variant.depthMm, `${family} ${height}`).toBe(
+          measuredDepths[family],
+        );
+    }
+    for (const [family, height, count] of formulaCounts) {
+      const { centersMm } = barCentersMm(family, height);
+      expect(centersMm, `${family} ${height} formula`).toHaveLength(count);
     }
   });
   it("keeps every catalogue radiator inside its declared enclosure", () => {

@@ -1,0 +1,55 @@
+"use client";
+import { useMemo, useEffect } from "react";
+import { useLoader } from "@react-three/fiber";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Mesh, type BufferGeometry, type Material, type Object3D } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { MetropolitanSection } from "@/domain/catalogs/zehnder-sections";
+import { Parts } from "./Parts";
+
+/** Unisce le mesh del GLB intero Metropolitan (nessuna rimappa: taglia esatta). */
+export function metropolitanWholeGeometry(scene: Object3D): BufferGeometry {
+  const geometries: BufferGeometry[] = [];
+  scene.traverse((child) => {
+    if (child instanceof Mesh) {
+      child.updateWorldMatrix(true, false);
+      geometries.push(child.geometry.clone().applyMatrix4(child.matrixWorld));
+    }
+  });
+  if (!geometries.length) throw new Error("Modello Metropolitan privo di geometria.");
+  const geometry = mergeGeometries(geometries) ?? geometries[0];
+  geometries.forEach((part) => {
+    if (part !== geometry) part.dispose();
+  });
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/**
+ * Zehnder Metropolitan Bar/Spa: modello intero AEC-DATA della taglia esatta
+ * (fronte a Z=0, corpo 39 mm = ingombro di catalogo).
+ */
+export default function MetropolitanBody({
+  section,
+  depthMm,
+  material,
+}: {
+  section: MetropolitanSection;
+  depthMm: number;
+  material: Material;
+}) {
+  const gltf = useLoader(GLTFLoader, section.url);
+  const geometry = useMemo(() => metropolitanWholeGeometry(gltf.scene), [gltf]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const parts = useMemo(
+    () => [
+      {
+        position: [0, 0, depthMm / 2000] as [number, number, number],
+        scale: [1, 1, 1] as [number, number, number],
+      },
+    ],
+    [depthMm],
+  );
+  return <Parts parts={parts} geometry={geometry} material={material} />;
+}
