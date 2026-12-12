@@ -10,6 +10,7 @@ import { placeMachineOnPlan } from "./graphic-installation";
 import { addMachinePlenum } from "./placement";
 import { addTerminalPlenum } from "./attached-plenums";
 import { ductRoute, generateDuctRoutes } from "./routes";
+import { setWallDrywall } from "../geometry/drywall";
 
 /**
  * Mandata e ripresa usano lo stesso algoritmo: il flessibile corre nel vuoto
@@ -18,7 +19,7 @@ import { ductRoute, generateDuctRoutes } from "./routes";
  * collare di catalogo usciva dal retro del corpo (dentro il muro): il tubo di
  * ripresa non aveva un percorso nel controsoffitto.
  */
-function wallRoute(use: "supply" | "return") {
+function wallRoute(use: "supply" | "return", withCavity = true) {
   let p = guidedProjectFixture();
   p = { ...p, rooms: p.rooms.map((r) => ({ ...r, ceilingHeightM: 2.3 })) };
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
@@ -46,7 +47,32 @@ function wallRoute(use: "supply" | "return") {
       "high",
     ),
   });
+  // Il plenum EBLS (faccia doppia upper/lateral) sta dietro il muro pieno:
+  // senza controparete la guardia in routes.ts azzera la route (centro corpo
+  // y=0.02 dentro il prisma da 300 mm, soglia 0.13, lato rear dopo la heal
+  // upper→lateral). La parità mandata/ripresa nel vuoto si prova sul caso
+  // legittimo: intercapedine di cartongesso dichiarata (600 mm, plenum nel
+  // vano a y=0.67) e faccia superiore scelta dall'operatore — il default di
+  // catalogo ora è lateral/rear, con approccio orizzontale al collare invece
+  // della discesa verticale dal vuoto che questo test asserisce.
+  if (withCavity)
+    p = setWallDrywall(p, p.airTerminals[0].wallId!, {
+      roomId: p.rooms[0].id,
+      offsetM: 0.6,
+    });
   p = addTerminalPlenum(p, p.airTerminals[0].id);
+  if (withCavity) {
+    const terminalId = p.airTerminals[0].id;
+    p = {
+      ...p,
+      plenums: p.plenums.map((plenum) =>
+        plenum.attachmentId === terminalId ||
+        plenum.directTerminalId === terminalId
+          ? { ...plenum, connectionPosition: "upper" as const }
+          : plenum,
+      ),
+    };
+  }
   const machine = p.hvacSystems[0].indoorUnits[0];
   p = addMachinePlenum(p, machine.id);
   p = addMachinePlenum(p, machine.id);
@@ -75,6 +101,13 @@ it("il canale di ripresa corre nel vuoto come quello di mandata", () => {
       Math.hypot(end.x - penultimate.x, end.y - penultimate.y),
     ).toBeLessThan(1e-6);
   }
+});
+
+it("senza intercapedine il plenum dietro il muro pieno non ha percorso", () => {
+  // Semantica voluta dalla guardia plenum-a-parete: stesso esito per mandata
+  // e ripresa, invece del percorso inventato attraverso il vano della griglia.
+  expect(wallRoute("supply", false).route).toHaveLength(0);
+  expect(wallRoute("return", false).route).toHaveLength(0);
 });
 
 it("il percorso salvato va macchina→bocchetta anche in ripresa", () => {

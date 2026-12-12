@@ -61,14 +61,22 @@ it.each([20, 30])(
           (wall) => new Box3().setFromObject(wall).getCenter(new Vector3()).y,
         )
         .sort((a, b) => a - b);
+      // Pareti interne spesse 2 mm (Profile_wall: y ±0.001): i centri distano
+      // luce+2 mm e la luce libera tra le facce è quella di catalogo, esatta
+      // (20-1: centri ±11 mm → luce 22−2=20 mm; 30-1: ±16 mm → 32−2=30 mm;
+      // pitch tra slot 40/50 mm: es. 20-2 centri slot a −20/0/+20 mm).
       for (let i = 0; i < count; i++)
         expect(centers[i * 2 + 1] - centers[i * 2]).toBeCloseTo(
-          slotMm / 1000 - 0.002,
+          slotMm / 1000 + 0.002,
           4,
         );
       const face = new Box3().setFromObject(model.scene).getSize(new Vector3());
+      // Faccia reale misurata dai vertici: vecchia formula +20 mm su tutte le
+      // varianti (20-1: 80 vs 60 mm, 30-3: 190 vs 170 mm). Deriva da luce
+      // esatta: span pareti = Σ(luce+4 mm pareti) + Σ web 16 mm (pitch−luce−4),
+      // più 56 mm di flange esterne (2×28): chiusa in 0.06+Σluci+Σweb20.
       expect(face.y).toBeCloseTo(
-        0.04 + (count * slotMm) / 1000 + (count - 1) * 0.02,
+        0.06 + (count * slotMm) / 1000 + (count - 1) * 0.02,
         4,
       );
     }

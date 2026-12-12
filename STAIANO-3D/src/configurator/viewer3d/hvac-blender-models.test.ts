@@ -17,7 +17,19 @@ it.each([
 ])(
   "loads the editable Blender export %s without unrelated scene objects",
   async (name) => {
-    const data = readFileSync(`public/models/hvac/${name}-realistic.glb`);
+    // GLB per-inviluppo: i modelli Innova/Olimpia esistono solo con suffisso
+    // dimensionale (nessun `${name}-realistic.glb` generico); una taglia di
+    // riferimento per famiglia, come i file Aermec/Gree già in lista.
+    const envelope: Record<string, string> = {
+      "innova-sli-core": "innova-sli-core-realistic-1125x576",
+      "innova-sli-panel": "innova-sli-panel-realistic-1172x754",
+      "innova-osmo-sl": "innova-osmo-sl-realistic-1080",
+      "olimpia-bi2-air": "olimpia-bi2-air-realistic-1095-599-150",
+      "olimpia-bi2-smart": "olimpia-bi2-smart-realistic-1159-579-150",
+    };
+    const data = readFileSync(
+      `public/models/hvac/${envelope[name] ?? `${name}-realistic`}.glb`,
+    );
     // Geometry tests run in Node; validate embedded filter images separately below.
     const loader = new GLTFLoader().register(() => ({
       name: "geometry-test",

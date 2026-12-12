@@ -31,7 +31,7 @@ def mat(name, rgb, metal=0, rough=.6):
     return m
 
 
-white = mat('Verniciato bianco RAL 9010', (.93, .93, .91), .05, .42)
+white = mat('Verniciato bianco RAL 9010', (.93, .93, .91), 0, .42)
 sheet = mat('Lamiera zincata', (.62, .64, .63), .65, .42)
 void = mat('Apertura aria', (.012, .014, .014), 0, .92)
 copper = mat('Attacchi Eurokonus', (.58, .38, .18), .7, .38)
