@@ -11,6 +11,7 @@ import {
 import { addOperatorTerminal } from "../air-terminals/operator";
 import { guidedTerminalPoint } from "../../../tests/guided-fixture";
 import { connectFanCoilAirOnPlan } from "./connect";
+import { movePlacedDevice } from "../geometry/move-device";
 import {
   placeSupplyPlenum,
   machinePlenum,
@@ -66,6 +67,17 @@ it.each(["wall", "ceiling"] as const)(
       lengthMm: 1000,
     });
     const terminal = p.airTerminals[0];
+    // La posa automatica cade sul corpo del ventilconvettore: spostala libera
+    // (il connect rifiuta le bocchette sopra la macchina).
+    p = movePlacedDevice(p, terminal.id, { x: 6.2, y: 1.0 }, {
+      enabled: true,
+      grid: false,
+      stepM: 0.1,
+      toleranceM: 0.12,
+      orthogonal: false,
+      angle45: false,
+      parallel: false,
+    });
     const inserted = insertPlenum(p, terminal.roomId, terminal.position);
     p = connectPlenum(inserted, inserted.plenums.at(-1)!.id, terminal.id);
     p = connectFanCoilAirOnPlan(p, terminal.id, unit.id);
