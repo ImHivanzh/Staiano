@@ -2370,13 +2370,22 @@ export function GraphicalDuctedConfigurator({
                     if (oldRadiator)
                       next = {
                         ...next,
-                        radiators: next.radiators.map((item) =>
-                          item.id === placed.id
-                            ? { ...oldRadiator, ...item, id: oldRadiator.id }
-                            : (current.radiators.find(
-                                (old) => old.id === item.id,
-                              ) ?? item),
-                        ),
+                        radiators: next.radiators.map((item) => {
+                          if (item.id === placed.id)
+                            return { ...oldRadiator, ...item, id: oldRadiator.id };
+                          // Gli altri radiatori mantengono i campi correnti,
+                          // ma non il ΔT/resa annullati dal ricalcolo di apply.
+                          const other = current.radiators.find(
+                            (old) => old.id === item.id,
+                          );
+                          return other
+                            ? {
+                                ...other,
+                                deltaTK: item.deltaTK,
+                                outputW: item.outputW,
+                              }
+                            : item;
+                        }),
                       };
                     if (oldFanCoil)
                       next = {

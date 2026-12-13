@@ -49,7 +49,7 @@ test("radiator worker restarts after termination and the current plan picker pre
   await popup.getByRole("button", { name: "Global", exact: true }).click();
   await popup.getByRole("button", { name: "VIP", exact: true }).click();
   await popup
-    .getByRole("spinbutton", { name: /^ΔT progetto \(K\)/ })
+    .getByRole("spinbutton", { name: /^ΔT di progetto dell’impianto \(K\)/ })
     .fill("50");
   await popup
     .getByRole("button", { name: "Trova radiatori compatibili" })
@@ -58,4 +58,53 @@ test("radiator worker restarts after termination and the current plan picker pre
   await expect(plan.getByTestId("radiator-2d")).toHaveCount(0);
   await expect(plan.getByTestId("draft-radiator")).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test("il calcolo automatico riparte e non accetta un ΔT fuori dai limiti", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Disegna manualmente" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Crea stanza", exact: true })
+    .click();
+  const plan = page.getByRole("region", {
+    name: "Configurazione grafica canalizzato",
+  });
+  await plan.getByRole("button", { name: "Radiatore", exact: true }).click();
+  await pickPlanPoint(plan, 2, 0.4);
+  await plan.getByTestId("draft-radiator").dblclick();
+  const popup = page.getByRole("dialog", {
+    name: "Configura apparecchio",
+    exact: true,
+  });
+  await popup.getByRole("button", { name: "Cordivari", exact: true }).click();
+  await popup.getByRole("button", { name: "Ardesia", exact: true }).click();
+  await popup.getByRole("button", { name: "2 colonne", exact: true }).click();
+  await popup
+    .getByLabel("Potenza da coprire con questo punto (W)")
+    .fill("1000");
+  const size = popup.getByRole("button", { name: /ALTEZZA 500/ });
+  await size.click();
+  await expect(popup.locator(".soluzione-radiatore")).not.toHaveCount(0);
+  // Scegliere nuovamente la stessa taglia invalida i risultati: deve ricalcolare.
+  await size.click();
+  // Reset sincrono al clic, prima del debounce di ricalcolo.
+  await expect(popup.locator(".soluzione-radiatore")).toHaveCount(0);
+  await expect(popup.locator(".soluzione-radiatore")).not.toHaveCount(0);
+  const delta = popup.getByRole("spinbutton", {
+    name: /^ΔT di progetto dell’impianto \(K\)/,
+  });
+  await delta.fill("101");
+  expect(
+    await delta.evaluate((input: HTMLInputElement) => input.validity.valid),
+  ).toBe(false);
+  // Lascia trascorrere il debounce: il valore invalido non deve avviare risultati.
+  await page.waitForTimeout(600);
+  await expect(popup.locator(".soluzione-radiatore")).toHaveCount(0);
+  await expect(plan.getByTestId("radiator-2d")).toHaveCount(0);
+  await delta.fill("50");
+  await expect(popup.locator(".soluzione-radiatore")).not.toHaveCount(0);
+  await expect(plan.getByTestId("radiator-2d")).toHaveCount(0);
 });

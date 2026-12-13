@@ -185,16 +185,27 @@ export function applyRadiatorSolution(
     ),
     ...units,
   ].map((r) => {
-    if (installationId && r.installationId !== installationId) return r;
+    if (installationId) {
+      if (r.installationId !== installationId) return r;
+    } else if (
+      project.installations.find((item) => item.id === r.installationId)
+        ?.radiatorDeltaTK != null
+    ) {
+      // Il ΔT globale riguarda anche gli impianti che lo ereditano,
+      // ma non quelli con un valore di progetto proprio.
+      return r;
+    }
     const product = radiatorProductAtVersion(r.productId, r.catalogVersion);
-    return product
-      ? {
-          ...r,
-          deltaTK: solution.deltaTK,
-          outputW:
-            elementOutputAtDeltaT(product, solution.deltaTK) * r.elements,
-        }
-      : r;
+    if (!product)
+      throw new Error(
+        `Prodotto radiatore ${r.productId} non più disponibile alla versione catalogo ${r.catalogVersion} salvata: impossibile ricalcolare resa e ΔT.`,
+      );
+    return {
+      ...r,
+      deltaTK: solution.deltaTK,
+      outputW:
+        elementOutputAtDeltaT(product, solution.deltaTK) * r.elements,
+    };
   });
   return {
     ...project,

@@ -372,8 +372,10 @@ export function ProjectSettings({
             </div>
             <footer>
               <small id="settings-coefficient-help" className="nota">
-                Il coefficiente ricalcola il fabbisogno di tutti gli ambienti;
-                gli apparecchi già scelti restano nel progetto.
+                {thermalMethod === "uni12831-beta"
+                  ? "Con il metodo UNI 12831 semplificato, il coefficiente viene conservato ma non è usato per calcolare il fabbisogno."
+                  : "Con il metodo convenzionale, il coefficiente determina il fabbisogno degli ambienti."}{" "}
+                Gli apparecchi già scelti restano nel progetto.
               </small>
               {/* Primo pulsante del modulo: Invio applica solo le impostazioni, mai i muri. */}
               <button className="bottone pieno">Applica impostazioni</button>

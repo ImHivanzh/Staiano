@@ -88,6 +88,31 @@ test("il nuovo progetto consente di scegliere il coefficiente anche su tablet pr
   expect(project.projectSettings.coefficientWm3).toBe(48.5);
 });
 
+test("l’aiuto del coefficiente distingue metodo convenzionale e beta", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Disegna manualmente" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Crea stanza", exact: true })
+    .click();
+  await openDisclosure(page, "File");
+  await page
+    .getByRole("button", { name: "Impostazioni progetto e piani" })
+    .click();
+  const help = page.locator("#settings-coefficient-help");
+  await expect(help).toContainText(
+    "Con il metodo convenzionale, il coefficiente determina il fabbisogno degli ambienti.",
+  );
+  await page
+    .getByRole("radio", { name: /UNI 12831 semplificato/ })
+    .click();
+  await expect(help).toContainText(
+    "Con il metodo UNI 12831 semplificato, il coefficiente viene conservato ma non è usato per calcolare il fabbisogno.",
+  );
+});
+
 test("rifiuta un coefficiente nullo", async ({
   page,
 }) => {

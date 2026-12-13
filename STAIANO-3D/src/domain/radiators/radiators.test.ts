@@ -388,6 +388,168 @@ describe("regressione radiatori su fonti ufficiali", () => {
     expect(p.rooms[0].systemType).toBe("radiator");
     expect(p.catalogVersions.Global).toBeTruthy();
   });
+  it("aggiorna il ΔT globale solo per radiatori che lo ereditano", () => {
+    let p = createProject("Progetto misto", 35);
+    for (const name of ["Camera", "Studio"]) {
+      p = addRectangle(p, p.floors[0].id, {
+        width: 3,
+        length: 3,
+        height: 2.7,
+        name,
+      });
+    }
+    const first = sizeRadiators(p.rooms[0].designLoadW, [vip()], 50, {
+      family: "VIP",
+      manufacturer: "Global",
+      numberOfRadiators: 1,
+    })[0];
+    p = applyRadiatorSolution(p, p.rooms[0].id, first, null);
+    const original = p.radiators[0];
+    const otherRoom = p.rooms[1].id;
+    p.installations = [
+      {
+        id: "inherited",
+        name: "Ereditato",
+        type: "radiator",
+        roomIds: [otherRoom],
+      },
+      {
+        id: "own",
+        name: "Autonomo",
+        type: "radiator",
+        roomIds: [otherRoom],
+        radiatorDeltaTK: 40,
+      },
+    ];
+    const own = {
+      ...original,
+      id: "own-radiator",
+      roomId: otherRoom,
+      installationId: "own",
+      deltaTK: 40,
+      outputW: elementOutputAtDeltaT(vip(), 40) * original.elements,
+    };
+    p.radiators = [
+      { ...original, id: "legacy", roomId: otherRoom },
+      {
+        ...original,
+        id: "inherited-radiator",
+        roomId: otherRoom,
+        installationId: "inherited",
+      },
+      own,
+    ];
+    const next = sizeRadiators(p.rooms[0].designLoadW, [vip()], 30, {
+      family: "VIP",
+      manufacturer: "Global",
+      numberOfRadiators: 1,
+    })[0];
+    p = applyRadiatorSolution(p, p.rooms[0].id, next, null);
+    expect(p.projectSettings.radiatorDeltaTK).toBe(30);
+    for (const id of ["legacy", "inherited-radiator"]) {
+      const radiator = p.radiators.find((item) => item.id === id)!;
+      expect(radiator.deltaTK).toBe(30);
+      expect(radiator.outputW).toBeCloseTo(
+        elementOutputAtDeltaT(vip(), 30) * radiator.elements,
+      );
+    }
+    expect(p.radiators.find((item) => item.id === own.id)).toEqual(own);
+  });
+  it("con installationId ricalcola solo i radiatori dello stesso impianto", () => {
+    let p = createProject("Progetto per impianto", 35);
+    for (const name of ["Camera", "Studio"]) {
+      p = addRectangle(p, p.floors[0].id, {
+        width: 3,
+        length: 3,
+        height: 2.7,
+        name,
+      });
+    }
+    p.installations = [
+      {
+        id: "target",
+        name: "Impianto A",
+        type: "radiator",
+        roomIds: [p.rooms[0].id, p.rooms[1].id],
+        radiatorDeltaTK: 50,
+      },
+      {
+        id: "own",
+        name: "Impianto B",
+        type: "radiator",
+        roomIds: [p.rooms[1].id],
+        radiatorDeltaTK: 40,
+      },
+      {
+        id: "inherited",
+        name: "Impianto C",
+        type: "radiator",
+        roomIds: [p.rooms[1].id],
+      },
+    ];
+    const first = sizeRadiators(p.rooms[0].designLoadW, [vip()], 50, {
+      family: "VIP",
+      manufacturer: "Global",
+      numberOfRadiators: 1,
+    })[0];
+    p = applyRadiatorSolution(p, p.rooms[0].id, first, null, "target");
+    const base = p.radiators[0];
+    expect(base.installationId).toBe("target");
+    const globalBefore = p.projectSettings.radiatorDeltaTK;
+    const otherRoom = p.rooms[1].id;
+    const at = (deltaTK: number) =>
+      elementOutputAtDeltaT(vip(), deltaTK) * base.elements;
+    const targetOther = {
+      ...base,
+      id: "target-other",
+      roomId: otherRoom,
+      deltaTK: 50,
+      outputW: at(50),
+    };
+    const own = {
+      ...base,
+      id: "own-rad",
+      roomId: otherRoom,
+      installationId: "own",
+      deltaTK: 40,
+      outputW: at(40),
+    };
+    const inherited = {
+      ...base,
+      id: "inherited-rad",
+      roomId: otherRoom,
+      installationId: "inherited",
+      deltaTK: 50,
+      outputW: at(50),
+    };
+    const legacy = { ...base, id: "legacy-rad", roomId: otherRoom };
+    delete legacy.installationId;
+    p.radiators = [targetOther, own, inherited, legacy];
+    const next = sizeRadiators(p.rooms[0].designLoadW, [vip()], 30, {
+      family: "VIP",
+      manufacturer: "Global",
+      numberOfRadiators: 1,
+    })[0];
+    p = applyRadiatorSolution(p, p.rooms[0].id, next, null, "target");
+    // Il ΔT globale resta invariato: solo l'impianto target viene aggiornato.
+    expect(p.projectSettings.radiatorDeltaTK).toBe(globalBefore);
+    expect(
+      p.installations.find((item) => item.id === "target")?.radiatorDeltaTK,
+    ).toBe(30);
+    const recalced = p.radiators.find((item) => item.id === "target-other")!;
+    expect(recalced.deltaTK).toBe(30);
+    expect(recalced.outputW).toBeCloseTo(at(30));
+    for (const untouched of [own, inherited, legacy])
+      expect(p.radiators.find((item) => item.id === untouched.id)).toEqual(
+        untouched,
+      );
+    const placed = p.radiators.find((item) => item.roomId === p.rooms[0].id)!;
+    expect(placed.installationId).toBe("target");
+    expect(placed.deltaTK).toBe(30);
+    expect(placed.outputW).toBeCloseTo(
+      elementOutputAtDeltaT(vip(), 30) * placed.elements,
+    );
+  });
   it("applica varianti miste con singole dimensioni, rese e codici persistenti", () => {
     let p = createProject("Nuovo progetto", 35);
     p.projectSettings.externalWallThicknessM = 0.3;
