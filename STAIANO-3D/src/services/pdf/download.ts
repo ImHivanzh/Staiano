@@ -15,6 +15,24 @@ export type DossierDownloadOptions = PanoramaOptions & {
   scenarioId?: string | null;
 };
 
+/** Suffisso `-scenario-<label>` del nome file, condiviso dai tre PDF. */
+function scenarioFileSuffix(project: Project, chosen: string | null): string {
+  if (!chosen) return "";
+  const scenarioLabel = project.scenarios.find(
+    (s) => s.id === chosen,
+  )?.label;
+  const scenarioSlug = scenarioLabel
+    ? scenarioLabel
+        .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
+        .trim()
+        .replace(/\s+/g, "-")
+        .slice(0, 40)
+    : "";
+  return scenarioSlug
+    ? `-scenario-${scenarioSlug}`
+    : `-scenario-${chosen.slice(0, 8)}`;
+}
+
 export async function generateDossier(
   project: Project,
   options: DossierDownloadOptions = {},
@@ -58,21 +76,7 @@ export async function generateDossier(
   options.signal?.throwIfAborted();
   // renderDossierPdf restituisce già Uint8Array: niente ricopia.
   const blob = new Blob([bytes], { type: "application/pdf" });
-  const scenarioLabel = chosen
-    ? project.scenarios.find((s) => s.id === chosen)?.label
-    : undefined;
-  const scenarioSlug = scenarioLabel
-    ? scenarioLabel
-        .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
-        .trim()
-        .replace(/\s+/g, "-")
-        .slice(0, 40)
-    : "";
-  const scenarioSuffix = scenarioSlug
-    ? `-scenario-${scenarioSlug}`
-    : chosen
-      ? `-scenario-${chosen.slice(0, 8)}`
-      : "";
+  const scenarioSuffix = scenarioFileSuffix(project, chosen);
   return {
     blob,
     name: `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-dossier-${options.variant === "summary" ? "sintetico" : "completo"}${options.monochrome ? "-bianco-nero" : ""}${options.includePrices ? "-con-prezzi" : ""}${scenarioSuffix}.pdf`,
@@ -87,15 +91,21 @@ export async function downloadDossier(
   downloadFile(document.name, document.blob);
 }
 
-export async function downloadPlenums(project: Project): Promise<void> {
-  const snapshot = structuredClone(project);
+export async function downloadPlenums(
+  project: Project,
+  options: { scenarioId?: string | null } = {},
+): Promise<void> {
+  const chosen = resolveDossierScenarioId(project, options.scenarioId);
+  const filtered = scenarioProject(structuredClone(project), chosen);
+  const snapshot = { ...filtered, activeScenarioId: chosen };
   const response = await fetch("/logo.svg");
   const logoSvg = response.ok ? await response.text() : undefined;
   const bytes = await renderDossierPdf(snapshot, {
     variant: "plenums",
     logoSvg,
+    scenarioId: chosen,
   });
-  const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-plenum-mandata-ripresa.pdf`;
+  const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-plenum-mandata-ripresa${scenarioFileSuffix(project, chosen)}.pdf`;
   downloadFile(name, new Blob([bytes], { type: "application/pdf" }));
 }
 
@@ -112,21 +122,7 @@ export async function downloadMaterials(
     monochrome: options.monochrome,
     scenarioId: chosen,
   });
-  const scenarioLabel = chosen
-    ? project.scenarios.find((s) => s.id === chosen)?.label
-    : undefined;
-  const scenarioSlug = scenarioLabel
-    ? scenarioLabel
-        .replace(/[^a-zA-Z0-9àèéìòù _-]/g, "")
-        .trim()
-        .replace(/\s+/g, "-")
-        .slice(0, 40)
-    : "";
-  const scenarioSuffix = scenarioSlug
-    ? `-scenario-${scenarioSlug}`
-    : chosen
-      ? `-scenario-${chosen.slice(0, 8)}`
-      : "";
+  const scenarioSuffix = scenarioFileSuffix(project, chosen);
   const name = `${snapshot.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) || "progetto"}-distinta-materiali${options.monochrome ? "-bianco-nero" : ""}${scenarioSuffix}.pdf`;
   downloadFile(name, new Blob([bytes], { type: "application/pdf" }));
 }

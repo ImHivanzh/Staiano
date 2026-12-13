@@ -651,3 +651,106 @@ it("esporta in Danea i metri stimati dei flessibili per ambiente", () => {
     .filter((value) => Number.isFinite(value));
   expect(meters.some((value) => value > 0)).toBe(true);
 });
+
+it("i metri flessibili Easyfatt seguono il dossier della variante attiva", async () => {
+  const { flexibleDuctMeterLines } = await import("@/services/pdf/duct-lengths");
+  let project = guidedProjectFixture();
+  const systemId = project.hvacSystems[0].id;
+  project = placeMachineOnPlan(project, systemId, project.rooms[0].id, {
+    x: 3,
+    y: 3,
+  });
+  project = addGuidedTerminal(project, 1000);
+  project = insertPlenum(
+    project,
+    project.rooms[0].id,
+    project.airTerminals[0].position,
+  );
+  const plenumId = project.plenums.at(-1)!.id;
+  project = connectPlenum(project, plenumId, project.airTerminals[0].id);
+  project = placeSupplyPlenum(project, systemId);
+  project = createDuctFromEndpoints(project, plenumId, systemId).project;
+
+  const roomIds = project.hvacSystems[0].roomIds;
+  const clonedSystem = structuredClone(project.hvacSystems[0]);
+  clonedSystem.id = "sistema-b";
+  clonedSystem.installationId = "inst-b";
+  clonedSystem.indoorUnits = clonedSystem.indoorUnits.map((unit) => ({
+    ...unit,
+    id: `${unit.id}-b`,
+  }));
+  const clonedPlenum = structuredClone(
+    project.plenums.find((plenum) => plenum.id === plenumId)!,
+  );
+  clonedPlenum.id = "plenum-b";
+  clonedPlenum.systemId = "sistema-b";
+  clonedPlenum.attachmentId = "terminale-b";
+  const clonedMachinePlenum = structuredClone(
+    project.plenums.find(
+      (plenum) => plenum.systemId === systemId && !plenum.attachmentId,
+    )!,
+  );
+  clonedMachinePlenum.id = "plenum-macchina-b";
+  clonedMachinePlenum.systemId = "sistema-b";
+  const clonedTerminal = structuredClone(project.airTerminals[0]);
+  clonedTerminal.id = "terminale-b";
+  clonedTerminal.systemId = "sistema-b";
+  clonedTerminal.plenumId = "plenum-b";
+  clonedTerminal.installationId = "inst-b";
+  const clonedDuct = structuredClone(project.ducts!.at(-1)!);
+  clonedDuct.id = "flessibile-b";
+  clonedDuct.systemId = "sistema-b";
+  clonedDuct.plenumId = "plenum-b";
+  clonedDuct.terminalId = "terminale-b";
+  clonedDuct.diameterMm = 250;
+  project = {
+    ...project,
+    scenarios: [
+      { id: "scen-a", label: "Variante A" },
+      { id: "scen-b", label: "Variante B" },
+    ],
+    activeScenarioId: "scen-a",
+    finalScenarioId: null,
+    installations: [
+      {
+        id: "inst-a",
+        scenarioId: "scen-a",
+        name: "Impianto A",
+        type: "ducted" as const,
+        roomIds,
+      },
+      {
+        id: "inst-b",
+        scenarioId: "scen-b",
+        name: "Impianto B",
+        type: "ducted" as const,
+        roomIds,
+      },
+    ],
+    hvacSystems: [
+      { ...project.hvacSystems[0], installationId: "inst-a" },
+      clonedSystem,
+    ],
+    plenums: [...project.plenums, clonedPlenum, clonedMachinePlenum],
+    airTerminals: [...project.airTerminals, clonedTerminal],
+    ducts: [...project.ducts!, clonedDuct],
+  };
+
+  // Il flessibile Ø250 esiste nel completo, ma è della variante B.
+  expect(
+    flexibleDuctMeterLines(project).some((line) => line.diameterMm === 250),
+  ).toBe(true);
+  const dossier = buildDossier(project);
+  expect(
+    flexibleDuctMeterLines(dossier.project).some(
+      (line) => line.diameterMm === 250,
+    ),
+  ).toBe(false);
+
+  const rows = materialsEasyfattRows(project);
+  const descriptions = rows
+    .map((row) => String(row.cells[1] ?? ""))
+    .join("\n");
+  expect(descriptions).toContain("TUBO FLESSIBILE");
+  expect(descriptions).not.toContain("Ø250");
+});

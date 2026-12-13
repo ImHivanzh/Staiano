@@ -116,6 +116,133 @@ describe("Dossier tecnico locale", () => {
     expect(hasRadiator(complete, "rad-a")).toBe(true);
     expect(hasRadiator(complete, "rad-b")).toBe(true);
   });
+  it("con override diverso dall'attivo i controlli seguono lo scenario scelto, plenum compresi", () => {
+    const base = dossierFixture();
+    const hvacBase = base.hvacSystems[0];
+    // Sistemi senza installationId: agganciati via fallback
+    // `installation-<id>`, filtrati come gli impianti veri di scenario.
+    const cloneSystem = (id: string) => {
+      const system = structuredClone(hvacBase);
+      delete system.installationId;
+      return {
+        ...system,
+        id,
+        outdoorUnit: system.outdoorUnit
+          ? { ...system.outdoorUnit, id: `${system.outdoorUnit.id}-${id}` }
+          : null,
+        indoorUnits: hvacBase.indoorUnits.map((unit) => ({
+          ...unit,
+          id: `${unit.id}-${id}`,
+        })),
+      };
+    };
+    const plenum = (id: string, systemId: string, widthMm: number) => ({
+      id,
+      systemId,
+      use: "supply" as const,
+      floorId: hvacBase.indoorUnits[0].floorId,
+      roomId: hvacBase.roomIds[0],
+      position: { x: 1, y: 1 },
+      rotation: 0,
+      widthMm,
+      heightMm: 300,
+      depthMm: 200,
+      status: "confirmed" as const,
+      locked: false,
+      designSettings: null,
+    });
+    const controlRoom = base.rooms.find(
+      (room) => room.id === hvacBase.roomIds[0],
+    )!;
+    // Il controllo punta al sistema dell'ALTRA variante: valido nel completo
+    // (il sistema non dichiara installationId), assente nella vista filtrata.
+    const control = (id: string, installationId: string, systemId: string) => ({
+      id,
+      installationId,
+      systemId,
+      roomId: controlRoom.id,
+      floorId: controlRoom.floorId,
+      wallId: null,
+      position: { x: 1, y: 1 },
+      rotation: 0,
+      widthMm: 120,
+      depthMm: 15,
+      heightMm: 80,
+      elevationM: 1.4,
+      on: true,
+      mode: "heat" as const,
+      setpointC: 21,
+      name: "",
+      locked: false,
+    });
+    const project = {
+      ...base,
+      scenarios: [
+        { id: "scen-a", label: "Scenario A" },
+        { id: "scen-b", label: "Scenario B" },
+      ],
+      activeScenarioId: "scen-a",
+      finalScenarioId: null,
+      installations: [
+        ...base.installations,
+        {
+          id: "inst-a",
+          scenarioId: "scen-a",
+          name: "Impianto A",
+          type: "ducted" as const,
+          roomIds: hvacBase.roomIds,
+        },
+        {
+          id: "inst-b",
+          scenarioId: "scen-b",
+          name: "Impianto B",
+          type: "ducted" as const,
+          roomIds: hvacBase.roomIds,
+        },
+        {
+          id: "installation-hvac-a",
+          scenarioId: "scen-a",
+          name: "Sistema A",
+          type: "ducted" as const,
+          roomIds: hvacBase.roomIds,
+        },
+        {
+          id: "installation-hvac-b",
+          scenarioId: "scen-b",
+          name: "Sistema B",
+          type: "ducted" as const,
+          roomIds: hvacBase.roomIds,
+        },
+      ],
+      hvacSystems: [cloneSystem("hvac-a"), cloneSystem("hvac-b")],
+      airTerminals: base.airTerminals.map((terminal) => ({
+        ...terminal,
+        systemId: "hvac-a",
+      })),
+      plenums: [plenum("plenum-a", "hvac-a", 1111), plenum("plenum-b", "hvac-b", 2222)],
+      wallControls: [
+        control("wc-a", "inst-a", "hvac-b"),
+        control("wc-b", "inst-b", "hvac-a"),
+      ],
+    };
+    const plenumWidths = (dossier: ReturnType<typeof buildDossier>) =>
+      dossier.materials
+        .filter((row) => row.description.startsWith("Plenum di"))
+        .map((row) => row.dimensions);
+
+    const onlyA = buildDossier(project);
+    expect(onlyA.checks.some((check) => check.entityId === "wc-a")).toBe(true);
+    expect(onlyA.checks.some((check) => check.entityId === "wc-b")).toBe(false);
+    expect(plenumWidths(onlyA).join(" ")).toContain("1111 x");
+    expect(plenumWidths(onlyA).join(" ")).not.toContain("2222 x");
+
+    const onlyB = buildDossier(project, { scenarioId: "scen-b" });
+    expect(onlyB.project.activeScenarioId).toBe("scen-b");
+    expect(onlyB.checks.some((check) => check.entityId === "wc-b")).toBe(true);
+    expect(onlyB.checks.some((check) => check.entityId === "wc-a")).toBe(false);
+    expect(plenumWidths(onlyB).join(" ")).toContain("2222 x");
+    expect(plenumWidths(onlyB).join(" ")).not.toContain("1111 x");
+  });
   it("stampa il codice progetto in copertina", async () => {
     const project = dossierFixture();
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");

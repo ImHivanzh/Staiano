@@ -158,7 +158,7 @@ export function materialsEasyfattRows(
   // Metri stimati dei flessibili: righe per ambiente, uso e diametro, così in
   // Danea si ordinano i metri senza ricostruirli dai percorsi.
   if (!omitDucts)
-    for (const line of flexibleDuctMeterLines(project)) {
+    for (const line of flexibleDuctMeterLines(dossier.project)) {
       let group = rooms.get(line.roomName);
       if (!group) rooms.set(line.roomName, (group = new Map()));
       group.set(

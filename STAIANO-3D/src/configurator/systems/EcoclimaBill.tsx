@@ -7,6 +7,10 @@ import {
   withQuoteLine,
 } from "@/domain/quote/lines";
 import { buildDossier, type MaterialRow } from "@/services/pdf/dossier";
+import {
+  resolveDossierScenarioId,
+  scenarioProject,
+} from "@/domain/scenarios";
 import { ecoclimaBomCsv } from "@/services/export/ecoclima-csv";
 import { materialsEasyfattXlsx } from "@/services/export/materials-easyfatt";
 import { exportIssues } from "@/services/export/checks";
@@ -15,6 +19,7 @@ import { loadEasyfattMappings } from "@/services/export/easyfatt-mappings";
 import { withExportChecks } from "@/domain/project-commands";
 import type { EasyfattMappings } from "@/domain/catalogs/easyfatt-mapping";
 import { useProjectStore } from "@/stores/project-store";
+import { contoTermicoCardState } from "../SeasonalEstimates";
 import { useExportGate } from "../ExportChecks";
 import { EasyfattMappingsEditor } from "./EasyfattMappings";
 import { EasyfattXmlExport } from "./EasyfattXmlExport";
@@ -132,7 +137,17 @@ export function EcoclimaBill({ project }: { project: Project }) {
   const [exportError, setExportError] = useState("");
   const gate = useExportGate();
   const commit = useProjectStore((state) => state.commit);
-  const bill = calculateEcoclimaBom(project);
+  // Come la stima Conto Termico: con scenari il preventivo è sulla variante
+  // attiva; senza variante attiva risolvibile niente stima sull'intero.
+  const scenarioState = contoTermicoCardState(project);
+  const scopedProject =
+    scenarioState.kind === "estimate"
+      ? scenarioProject(
+          project,
+          resolveDossierScenarioId(project, scenarioState.scenarioId),
+        )
+      : null;
+  const bill = scopedProject ? calculateEcoclimaBom(scopedProject) : null;
   function runChecked(
     run: () => void | Promise<void>,
     mappings?: EasyfattMappings,
@@ -141,22 +156,41 @@ export function EcoclimaBill({ project }: { project: Project }) {
       void run();
       return;
     }
-    gate.request(exportIssues(project, { scope: "quote", mappings }), run, () =>
-      commit((p) => withExportChecks(p, false)),
+    gate.request(
+      exportIssues(scopedProject ?? project, { scope: "quote", mappings }),
+      run,
+      () => commit((p) => withExportChecks(p, false)),
     );
   }
   let rows: MaterialRow[] = [];
   let dossierError = "";
   try {
-    const dossier = buildDossier(project);
-    rows = [...dossier.materials, ...dossier.accessories];
+    if (scopedProject) {
+      const dossier = buildDossier(scopedProject);
+      rows = [...dossier.materials, ...dossier.accessories];
+    }
   } catch (error) {
     dossierError =
       error instanceof Error
         ? error.message
         : "Distinta materiali non disponibile.";
   }
-  const prices = cataloguePrices(project);
+  const prices = scopedProject
+    ? cataloguePrices(scopedProject)
+    : new Map<string, number | null>();
+  if (!scopedProject || !bill) {
+    return (
+      <>
+        <section aria-label="Preventivo materiali">
+          <h3>Preventivo materiali</h3>
+          <p className="nota">
+            Seleziona una variante attiva per vedere il preventivo Ecoclima.
+          </p>
+        </section>
+        {gate.dialog}
+      </>
+    );
+  }
   let total = 0;
   let missing = 0;
   for (const row of rows) {
@@ -244,7 +278,7 @@ export function EcoclimaBill({ project }: { project: Project }) {
                   try {
                     downloadFile(
                       `${name}-preventivo-easyfatt.xlsx`,
-                      new Blob([materialsEasyfattXlsx(project, mappings)], {
+                      new Blob([materialsEasyfattXlsx(scopedProject ?? project, mappings)], {
                         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       }),
                     );
@@ -264,7 +298,7 @@ export function EcoclimaBill({ project }: { project: Project }) {
           </button>
         </div>
         {exportError && <p role="alert">{exportError}</p>}
-        <EasyfattXmlExport project={project} />
+        <EasyfattXmlExport project={scopedProject ?? project} />
         <EasyfattMappingsEditor project={project} />
         <p className="nota">
           Excel e XML per Danea usano i prezzi e le descrizioni quotati qui. I

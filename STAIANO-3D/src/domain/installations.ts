@@ -123,7 +123,11 @@ export function removeInstallation(
   if (!installation) return project;
   const systemIds = new Set(
     project.hvacSystems
-      .filter((system) => system.installationId === installationId)
+      .filter(
+        (system) =>
+          (system.installationId ?? `installation-${system.id}`) ===
+          installationId,
+      )
       .map((system) => system.id),
   );
   const next = {
@@ -161,17 +165,63 @@ export function removeInstallation(
       (device) => !device.systemId || !systemIds.has(device.systemId),
     ),
   };
+  // Apparecchi presenti prima ma non più dopo: sono gli agganci rimossi da
+  // QUESTA operazione. Una PdC senza agganci tra questi (o senza agganci
+  // preesistenti) non è toccata da una rimozione che non la riguarda.
+  const deviceIdsOf = (value: Project) =>
+    new Set([
+      ...value.radiators.map((device) => device.id),
+      ...(value.fanCoils ?? []).map((device) => device.id),
+      ...value.hvacSystems.flatMap((system) =>
+        system.indoorUnits.map((unit) => unit.id),
+      ),
+    ]);
+  const presentAfter = deviceIdsOf(next);
+  const removedDeviceIds = new Set(
+    [...deviceIdsOf(project)].filter((id) => !presentAfter.has(id)),
+  );
   return normalizeCommentAnchors({
     ...next,
-    hydronicSystems: next.hydronicSystems?.map((system) => ({
-      ...system,
-      fanCoilIds: system.fanCoilIds.filter((id) =>
+    hydronicSystems: next.hydronicSystems?.flatMap((system) => {
+      const fanCoilIds = system.fanCoilIds.filter((id) =>
         next.fanCoils?.some((device) => device.id === id),
-      ),
-      pipeWaypoints: system.pipeWaypoints?.filter((route) =>
-        next.fanCoils?.some((device) => device.id === route.fanCoilId),
-      ),
-    })),
+      );
+      const terminalIds = (system.terminalIds ?? []).filter(
+        (id) =>
+          next.radiators.some((device) => device.id === id) ||
+          next.fanCoils?.some((device) => device.id === id) ||
+          next.hvacSystems.some((candidate) =>
+            candidate.indoorUnits.some((unit) => unit.id === id),
+          ),
+      );
+      const hadRemovedHook =
+        system.installationId === installationId ||
+        system.fanCoilIds.some((id) => removedDeviceIds.has(id)) ||
+        (system.terminalIds ?? []).some((id) => removedDeviceIds.has(id));
+      const hasResidualHook =
+        fanCoilIds.length > 0 ||
+        terminalIds.length > 0 ||
+        (system.installationId !== undefined &&
+          system.installationId !== installationId &&
+          next.installations.some(
+            (item) => item.id === system.installationId,
+          ));
+      // Eliminata solo se aveva agganci rimossi ora e non ne resta nessuno:
+      // se resta aggancio (anche solo l'installationId superstite) si potano
+      // i riferimenti rimossi e la PdC si conserva.
+      if (hadRemovedHook && !hasResidualHook) return [];
+      const kept = {
+        ...system,
+        fanCoilIds,
+        ...(system.terminalIds ? { terminalIds } : {}),
+        pipeWaypoints: system.pipeWaypoints?.filter((route) =>
+          next.fanCoils?.some((device) => device.id === route.fanCoilId),
+        ),
+      };
+      if (system.installationId === installationId)
+        delete kept.installationId;
+      return [kept];
+    }),
     rooms: next.rooms.map((room) =>
       installation.roomIds.includes(room.id)
         ? {

@@ -1,7 +1,10 @@
 import type { Project } from "@/schemas/project";
 import { projectSchema } from "@/schemas/project";
 import { validateProject } from "@/domain/validation";
-import { scenarioProject } from "@/domain/scenarios";
+import {
+  resolveDossierScenarioId,
+  scenarioProject,
+} from "@/domain/scenarios";
 import { radiatorProductAtVersion } from "@/domain/catalogs/radiators";
 import {
   resolveInstalledRadiatorFinish,
@@ -95,13 +98,27 @@ export function buildDossier(
   options?: { scenarioId?: string | null },
 ) {
   const parsed = projectSchema.parse(project);
-  // Default: scenario attivo. Override esplicito (anche null = completo) vince.
-  const p = scenarioProject(
-    parsed,
-    options?.scenarioId !== undefined
-      ? options.scenarioId
-      : (parsed.activeScenarioId ?? null),
-  ),
+  // Precedenza del dossier (override > attivo > finale > primo); un id
+  // ignoto ricade sul default invece di propagare l'errore. Semantica API
+  // documentata: scenarioId presente e null = progetto completo.
+  const explicitNull =
+    options !== undefined &&
+    "scenarioId" in options &&
+    options.scenarioId === null;
+  let chosen: string | null;
+  if (explicitNull) chosen = null;
+  else {
+    try {
+      chosen = resolveDossierScenarioId(parsed, options?.scenarioId);
+    } catch {
+      chosen = resolveDossierScenarioId(parsed, undefined);
+    }
+  }
+  const filtered = scenarioProject(parsed, chosen);
+  // validateProject rifiltra sullo scenario attivo del progetto ricevuto:
+  // deve coincidere con quello scelto, altrimenti i controlli vedrebbero
+  // l'alternativa attiva invece di quella del dossier.
+  const p = chosen ? { ...filtered, activeScenarioId: chosen } : filtered,
     codes = deviceCodes(p);
   const roomIdsByCode = new Map<string, string[]>();
   const assignRooms = (id: string, roomIds: string[]) => {

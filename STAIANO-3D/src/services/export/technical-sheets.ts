@@ -16,6 +16,10 @@ import {
 import { heatPumpProductAtVersion } from "@/domain/catalogs/heat-pumps";
 import { airTerminalCatalogAtVersion } from "@/domain/catalogs/air-terminals";
 import { deviceCodes } from "./device-codes";
+import {
+  resolveDossierScenarioId,
+  scenarioProject,
+} from "@/domain/scenarios";
 
 type Source = z.infer<typeof sourceMetadataSchema>;
 export type TechnicalSheet = {
@@ -25,7 +29,19 @@ export type TechnicalSheet = {
 };
 
 /** Sources come from versioned server catalogs, never URLs supplied by the project. */
-export function installedTechnicalSheets(project: Project) {
+export function installedTechnicalSheets(
+  input: Project,
+  scenarioId?: string | null,
+) {
+  // Come il dossier: variante risolta con la precedenza del dossier
+  // (override ignoto → default); senza scenari il progetto è intero.
+  let chosen: string | null;
+  try {
+    chosen = resolveDossierScenarioId(input, scenarioId);
+  } catch {
+    chosen = resolveDossierScenarioId(input, undefined);
+  }
+  const project = scenarioProject(input, chosen);
   const documents = new Map<string, TechnicalSheet>();
   const missing: string[] = [];
   const codes = deviceCodes(project);

@@ -80,8 +80,11 @@ async function verifyIndexedSource(
     indexed.mtimeMs;
 }
 
-async function prepareTechnicalSheets(project: Project) {
-  const { documents, missing } = installedTechnicalSheets(project);
+async function prepareTechnicalSheets(
+  project: Project,
+  scenarioId?: string | null,
+) {
+  const { documents, missing } = installedTechnicalSheets(project, scenarioId);
   let sources = await archivedSources();
   if (documents.some((sheet) => !sources.has(sheet.source.sha256)))
     sources = await archivedSources(true);
@@ -129,8 +132,11 @@ async function prepareTechnicalSheets(project: Project) {
   };
 }
 
-export async function technicalSheetsArchive(project: Project) {
-  const prepared = await prepareTechnicalSheets(project);
+export async function technicalSheetsArchive(
+  project: Project,
+  scenarioId?: string | null,
+) {
+  const prepared = await prepareTechnicalSheets(project, scenarioId);
   const files: { name: string; data: Buffer }[] = [
     {
       name: "INDICE-schede-tecniche.txt",
@@ -147,8 +153,11 @@ export async function technicalSheetsArchive(project: Project) {
 }
 
 /** Come sopra, ma lo ZIP scorre in streaming: nessun Buffer concatenato. */
-export async function technicalSheetsArchiveStream(project: Project) {
-  const prepared = await prepareTechnicalSheets(project);
+export async function technicalSheetsArchiveStream(
+  project: Project,
+  scenarioId?: string | null,
+) {
+  const prepared = await prepareTechnicalSheets(project, scenarioId);
   return {
     stream: zipFilesStream([
       { name: "INDICE-schede-tecniche.txt", data: prepared.indexData },

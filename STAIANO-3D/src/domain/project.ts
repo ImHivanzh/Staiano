@@ -42,7 +42,12 @@ import { wallRun, wallRunMeasuredLength } from "@/domain/geometry/wall-runs";
 import { calculateRoomThermal } from "./geometry/ceilings";
 import { THERMAL_COEFFICIENT_W_M3 } from "@/domain/thermal/calculate";
 import { outerPillars, pillarFootprint } from "@/domain/geometry/pillars";
-import { ensureInstallations } from "./installations";
+import {
+  ensureInstallations,
+  installationRoom,
+  removeInstallation,
+} from "./installations";
+import { resolveDossierScenarioId, scenarioProject } from "./scenarios";
 import { roomCeilingHeightM } from "./air-conditioning/elevation";
 import { refreshDuctedBindings } from "./ducted/refresh";
 import { drywallGeometry } from "./geometry/drywall";
@@ -142,28 +147,161 @@ export function createProject(
       climateZone as (typeof CONTOTERMINO_CLIMATE_ZONES)[number];
   return project;
 }
-export function clearProjectSystems(project: Project): Project {
-  return {
-    ...project,
-    installations: [],
-    hvacSystems: [],
-    hydronicSystems: [],
-    radiators: [],
-    fanCoils: [],
-    wallControls: [],
-    airTerminals: [],
-    plenums: [],
-    ducts: [],
-    ductedDrafts: [],
-    heatPumpDrafts: [],
-    equipmentDrafts: [],
-    rooms: project.rooms.map((room) => ({
-      ...room,
-      systemType: "none",
-      supplyPoints: 1,
-      returnPoints: 1,
-    })),
+export function clearProjectSystems(
+  project: Project,
+  scenarioId?: string | null,
+): Project {
+  // Solo senza scenari la cancellazione è totale: con scenari presenti un
+  // id null/assente/ignoto si risolve sulla variante di dossier (attivo →
+  // finale → primo), mai sul progetto intero.
+  if (project.scenarios.length === 0) {
+    return {
+      ...project,
+      installations: [],
+      hvacSystems: [],
+      hydronicSystems: [],
+      radiators: [],
+      fanCoils: [],
+      wallControls: [],
+      airTerminals: [],
+      plenums: [],
+      ducts: [],
+      ductedDrafts: [],
+      heatPumpDrafts: [],
+      equipmentDrafts: [],
+      rooms: project.rooms.map((room) => ({
+        ...room,
+        systemType: "none",
+        supplyPoints: 1,
+        returnPoints: 1,
+      })),
+    };
+  }
+  let targetScenarioId: string;
+  try {
+    targetScenarioId = resolveDossierScenarioId(project, scenarioId) as string;
+  } catch {
+    targetScenarioId = resolveDossierScenarioId(
+      project,
+      undefined,
+    ) as string;
+  }
+  // Solo la variante attiva: gli impianti veri di questa variante spariscono
+  // (cascata di removeInstallation sul completo), quelli condivisi
+  // (scenarioId null/legacy) restano ma vengono esclusi da questa variante.
+  // Gli orfani legacy senza aggancio a un impianto restano in ogni scenario.
+  let result = structuredClone(project);
+  const view = scenarioProject(project, targetScenarioId);
+  const touchedRoomIds = new Set(
+    view.installations.flatMap((item) => item.roomIds),
+  );
+  for (const installation of view.installations) {
+    if (
+      installation.scenarioId === targetScenarioId ||
+      project.scenarios.length === 1
+    ) {
+      result = removeInstallation(result, installation.id);
+    } else {
+      result = {
+        ...result,
+        installations: result.installations.map((item) =>
+          item.id === installation.id
+            ? {
+                ...item,
+                // Null esplicito: un legacy undefined verrebbe riassegnato
+                // alla prima alternativa al reload, resuscitando l'impianto.
+                scenarioId: null,
+                scenarioExclusions: [
+                  ...new Set([
+                    ...(item.scenarioExclusions ?? []),
+                    targetScenarioId,
+                  ]),
+                ],
+              }
+            : item,
+        ),
+      };
+    }
+  }
+  // Draft e comandi: stessa semantica degli impianti (propri → rimossi,
+  // condivisi null/legacy → esclusi da questa variante con null esplicito;
+  // con scenario unico anche i null spariscono, come gli impianti).
+  const clearScenarioItems = <
+    T extends { scenarioId?: string | null; scenarioExclusions?: string[] },
+  >(
+    items: T[] | undefined,
+  ): T[] | undefined =>
+    items?.flatMap((item) => {
+      if (
+        item.scenarioId === targetScenarioId ||
+        (project.scenarios.length === 1 && item.scenarioId == null)
+      )
+        return [];
+      if (item.scenarioId == null)
+        return [
+          {
+            ...item,
+            scenarioId: null,
+            scenarioExclusions: [
+              ...new Set([
+                ...(item.scenarioExclusions ?? []),
+                targetScenarioId,
+              ]),
+            ],
+          },
+        ];
+      return [item];
+    });
+  result = {
+    ...result,
+    equipmentDrafts: clearScenarioItems(result.equipmentDrafts),
+    heatPumpDrafts: clearScenarioItems(result.heatPumpDrafts),
+    ductedDrafts: clearScenarioItems(result.ductedDrafts),
+    wallControls: clearScenarioItems(result.wallControls) ?? [],
+    // Stanze toccate dalla variante cancellata: tipo e punti ricalcolati
+    // dalle installazioni residue nel progetto completo (stessa precedenza
+    // di removeInstallation), non dai valori della variante rimossa.
+    rooms: result.rooms.map((room) => {
+      if (!touchedRoomIds.has(room.id)) return room;
+      const installation = result.installations.find((item) =>
+        item.roomIds.includes(room.id),
+      );
+      if (!installation)
+        return {
+          ...room,
+          systemType: "none" as const,
+          supplyPoints: 1,
+          returnPoints: 1,
+        };
+      const hvac = result.hvacSystems.find((system) =>
+        system.roomIds.includes(room.id),
+      );
+      const radiator = result.radiators.find(
+        (device) => device.roomId === room.id,
+      );
+      const fanCoil = result.fanCoils?.find(
+        (device) => device.roomId === room.id,
+      );
+      const systemType =
+        hvac?.type ??
+        (radiator
+          ? "radiator"
+          : fanCoil
+            ? "fanCoil"
+            : installation.type);
+      const withPoints = installationRoom(
+        result,
+        room,
+        hvac
+          ? (hvac.installationId ?? `installation-${hvac.id}`)
+          : (radiator?.installationId ??
+            fanCoil?.installationId ??
+            installation.id),
+      );
+      return { ...withPoints, systemType };
+    }),
   };
+  return result;
 }
 export function recomputeProject(project: Project): Project {
   const p = structuredClone(weldWalls(project));

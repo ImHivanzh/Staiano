@@ -6,6 +6,7 @@ import { installedTechnicalSheets } from "@/services/export/technical-sheets";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { zipFiles, zipFilesStream } from "./zip";
 import { technicalSheetsArchive } from "./technical-sheets";
+import { dossierFixture } from "@/services/pdf/fixture";
 
 function zipEntries(zip: Buffer) {
   const entries = new Map<string, Buffer>();
@@ -189,6 +190,48 @@ it("includes EDE1/EDE2/EBL/EBLR/EBLS/EDFL/EGQIF sheets in the installed-source i
     expect(source?.devices[0]).toContain(`${family} · dimensioni`);
     expect(source?.source.sourceType).toBe("pdf");
   }
+});
+
+it("enumera le schede solo della variante attiva", () => {
+  const base = dossierFixture();
+  const radiator = base.radiators[0];
+  const project = {
+    ...base,
+    scenarios: [
+      { id: "scen-a", label: "Variante A" },
+      { id: "scen-b", label: "Variante B" },
+    ],
+    activeScenarioId: "scen-a",
+    finalScenarioId: null,
+    installations: [
+      ...base.installations,
+      {
+        id: "inst-rad-b",
+        scenarioId: "scen-b",
+        name: "Radiatori B",
+        type: "radiator" as const,
+        roomIds: [radiator.roomId],
+      },
+    ],
+    radiators: base.radiators.map((item) => ({
+      ...item,
+      installationId: "inst-rad-b",
+    })),
+  };
+  const sheetText = (value: typeof project) => {
+    const sheets = installedTechnicalSheets(value);
+    return [
+      ...sheets.documents.flatMap((sheet) => sheet.devices),
+      ...sheets.missing,
+    ].join("\n");
+  };
+  // Il radiatore è solo della variante B: con A attiva la sua scheda non c'è.
+  expect(sheetText(project)).not.toContain(radiator.family);
+  expect(sheetText(project).length).toBeGreaterThan(0);
+  // Con B attiva il radiatore rientra nell'enumerazione.
+  expect(
+    sheetText({ ...project, activeScenarioId: "scen-b" }),
+  ).toContain(radiator.family);
 });
 
 it("keeps the EGA50-3S embedded front drawing in the installed-source index", () => {

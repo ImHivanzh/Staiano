@@ -44,11 +44,30 @@ export async function POST(request: NextRequest) {
       }
       chunks.push(value);
     }
+    let parsedBody: unknown;
+    try {
+      parsedBody = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      return Response.json(
+        { message: "Progetto non valido." },
+        { status: 400 },
+      );
+    }
+    // scenarioId nel body (campo extra ignorato dallo schema progetto):
+    // assente = default del dossier; stringa/null espliciti = override.
+    const rawScenarioId =
+      parsedBody !== null &&
+      typeof parsedBody === "object" &&
+      "scenarioId" in parsedBody
+        ? (parsedBody as { scenarioId: unknown }).scenarioId
+        : undefined;
+    const scenarioId =
+      typeof rawScenarioId === "string" || rawScenarioId === null
+        ? rawScenarioId
+        : undefined;
     let project;
     try {
-      project = parseProject(
-        JSON.parse(Buffer.concat(chunks).toString("utf8")),
-      );
+      project = parseProject(parsedBody);
     } catch {
       return Response.json(
         { message: "Progetto non valido." },
@@ -57,7 +76,7 @@ export async function POST(request: NextRequest) {
     }
     // Streaming: count/missing sono noti prima del corpo, header invariati
     // per il client; niente Content-Length (descriptor chunked).
-    const result = await technicalSheetsArchiveStream(project);
+    const result = await technicalSheetsArchiveStream(project, scenarioId);
     const filename = `${project.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 70)}-schede-tecniche.zip`;
     return new Response(result.stream, {
       headers: {

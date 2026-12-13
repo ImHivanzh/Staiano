@@ -110,7 +110,7 @@ export function scenarioProject(
       return false;
     if (control.scenarioId != null)
       return control.scenarioId === active;
-    return true;
+    return !control.scenarioExclusions?.includes(active);
   });
 
   const plenums = project.plenums.filter(

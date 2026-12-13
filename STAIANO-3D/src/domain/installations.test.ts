@@ -454,6 +454,184 @@ it("deletes fan coils and their hydronic references without deleting the shared 
   expect(() => projectSchema.parse(removed)).not.toThrow();
 });
 
+it("removeInstallation rimuove l'hvac agganciato solo via fallback installation-<id>", () => {
+  let project = fixture();
+  const room = project.rooms[0];
+  project = createInstallation(project, "ducted", room.id);
+  const installationId = project.installations[0].id;
+  project = applyDuctedSystem(project, [room.id], "Daikin", null, null, installationId);
+  const orphan = structuredClone(project.hvacSystems[0]);
+  orphan.id = "hvac-senza-aggancio";
+  delete orphan.installationId;
+  orphan.indoorUnits = orphan.indoorUnits.map((unit) => ({
+    ...unit,
+    id: `${unit.id}-orfano`,
+  }));
+  project = {
+    ...project,
+    installations: [
+      ...project.installations,
+      {
+        id: "installation-hvac-senza-aggancio",
+        name: "Impianto orfano",
+        type: "ducted" as const,
+        roomIds: [room.id],
+      },
+    ],
+    hvacSystems: [...project.hvacSystems, orphan],
+  };
+  // Dispositivi propri del sistema orfano: la rimozione via fallback deve
+  // portarsi dietro anche plenum, canale e terminale, non solo la macchina.
+  const orphanPlenum = {
+    id: "plenum-orfano",
+    systemId: orphan.id,
+    use: "supply" as const,
+    floorId: room.floorId,
+    roomId: room.id,
+    position: { x: 2, y: 2 },
+    rotation: 0,
+    widthMm: 800,
+    heightMm: 200,
+    depthMm: 400,
+    status: "manual" as const,
+    locked: false,
+    designSettings: null,
+  };
+  const orphanDuct = {
+    id: "duct-orfano",
+    systemId: orphan.id,
+    plenumId: orphanPlenum.id,
+    terminalId: null,
+    branchId: null,
+    kind: "rigid" as const,
+    shape: "circle" as const,
+    diameterMm: 100,
+    widthMm: null,
+    heightMm: null,
+    routing: "manual" as const,
+    waypoints: [
+      { x: 1, y: 1, elevationM: 2 },
+      { x: 2, y: 1, elevationM: 2 },
+    ],
+    decisionOrigin: "manual" as const,
+    locked: false,
+  };
+  const orphanTerminal = {
+    ...structuredClone(
+      addGuidedTerminal(guidedProjectFixture(), 1000).airTerminals[0],
+    ),
+    id: "term-orfano",
+    systemId: orphan.id,
+    installationId: "installation-hvac-senza-aggancio",
+    pendingSystemId: undefined,
+    plenumId: orphanPlenum.id,
+    roomId: room.id,
+    floorId: room.floorId,
+  };
+  project = {
+    ...project,
+    plenums: [...project.plenums, orphanPlenum],
+    ducts: [...(project.ducts ?? []), orphanDuct],
+    airTerminals: [...project.airTerminals, orphanTerminal],
+  };
+
+  const removed = removeInstallation(
+    project,
+    "installation-hvac-senza-aggancio",
+  );
+  expect(removed.hvacSystems.map((system) => system.id)).not.toContain(
+    "hvac-senza-aggancio",
+  );
+  expect(removed.hvacSystems.map((system) => system.id)).toContain(
+    project.hvacSystems[0].id,
+  );
+  expect(removed.plenums).toEqual(
+    project.plenums.filter((item) => item.systemId !== orphan.id),
+  );
+  expect(removed.ducts).toEqual(
+    (project.ducts ?? []).filter((item) => item.systemId !== orphan.id),
+  );
+  expect(removed.airTerminals).toEqual(
+    project.airTerminals.filter((item) => item.systemId !== orphan.id),
+  );
+  expect(() => projectSchema.parse(removed)).not.toThrow();
+});
+
+it("removeInstallation elimina l'idronico del solo impianto rimosso e pota la PdC condivisa", () => {
+  let project = fixture();
+  for (const room of project.rooms.slice(0, 2)) {
+    project = createInstallation(project, "fanCoil", room.id);
+    project = applyFanCoil(project, room.id, "innova-airleaf-sl-400-2t", {
+      installationId: project.installations.at(-1)!.id,
+    });
+  }
+  project = applyHydronicSystem(project, {
+    productId: "gree-versati-v-8-monofase",
+    roomIds: project.rooms.slice(0, 2).map((room) => room.id),
+    fanCoilIds: project.fanCoils!.map((device) => device.id),
+    operatingPointIndex: 1,
+  });
+  const [firstCoil, secondCoil] = project.fanCoils!;
+  const applied = project.hydronicSystems![0];
+  project.hydronicSystems = [
+    {
+      ...applied,
+      id: "hydro-solo-rimosso",
+      installationId: project.installations[0].id,
+      fanCoilIds: [firstCoil.id],
+      terminalIds: [firstCoil.id],
+    },
+    {
+      ...applied,
+      id: "hydro-solo-terminali",
+      fanCoilIds: [],
+      terminalIds: [firstCoil.id],
+    },
+    {
+      ...applied,
+      id: "hydro-condivisa",
+      fanCoilIds: [firstCoil.id, secondCoil.id],
+      terminalIds: [firstCoil.id, secondCoil.id],
+    },
+    // PdC dell'impianto B con terminali solo nel rimosso A: l'installationId
+    // superstite è un aggancio residuo, la PdC si conserva (potata).
+    {
+      ...applied,
+      id: "hydro-impianto-b",
+      installationId: project.installations[1].id,
+      fanCoilIds: [firstCoil.id],
+      terminalIds: [firstCoil.id],
+      outdoorUnit: { ...applied.outdoorUnit, id: "hydro-impianto-b-outdoor" },
+    },
+    // Nessun aggancio preesistente: una rimozione estranea non la tocca.
+    {
+      ...applied,
+      id: "hydro-senza-agganci",
+      installationId: undefined,
+      fanCoilIds: [],
+      terminalIds: [],
+      outdoorUnit: { ...applied.outdoorUnit, id: "hydro-senza-agganci-outdoor" },
+    },
+  ];
+
+  const removed = removeInstallation(project, project.installations[0].id);
+  expect(removed.hydronicSystems?.map((system) => system.id)).toEqual([
+    "hydro-condivisa",
+    "hydro-impianto-b",
+    "hydro-senza-agganci",
+  ]);
+  expect(removed.hydronicSystems![0]).toMatchObject({
+    fanCoilIds: [secondCoil.id],
+    terminalIds: [secondCoil.id],
+  });
+  expect(removed.hydronicSystems![1]).toMatchObject({
+    installationId: project.installations[1].id,
+    fanCoilIds: [],
+    terminalIds: [],
+  });
+  expect(() => projectSchema.parse(removed)).not.toThrow();
+});
+
 it("accetta la posa a parete delle feritoie lineari Ecoclima EDLS ed EDFL", () => {
   for (const familyCode of ["EDLS", "EDFL-20"]) {
     const project = addGuidedTerminal(

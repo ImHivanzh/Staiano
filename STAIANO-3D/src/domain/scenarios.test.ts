@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { projectSchema, type Project } from "@/schemas/project";
-import { addRectangle, createProject } from "./project";
+import { addRectangle, clearProjectSystems, createProject } from "./project";
 import {
   assignInstallationScenario,
   createScenario,
@@ -1191,4 +1191,197 @@ it("null esplicito «Nessuno» resta condiviso: normalize, promozione e delete n
       ?.scenarioId,
   ).toBe(first.id);
   expect(() => projectSchema.parse(promoted)).not.toThrow();
+});
+
+it("clearProjectSystems con scenario attivo svuota solo quella variante, l'altra resta completa", () => {
+  const base = fixture();
+  const cleared = clearProjectSystems(base, "scen-a");
+  const [r1, r2] = base.rooms;
+
+  // Array esatti sul completo: impianto A rimosso, condiviso escluso con
+  // null esplicito, draft legacy escluso come gli impianti.
+  expect(cleared.installations.map((i) => i.id)).toEqual([
+    "inst-rad-b",
+    "inst-legacy",
+    "inst-duct-b",
+  ]);
+  expect(cleared.installations.find((i) => i.id === "inst-legacy")).toMatchObject({
+    scenarioId: null,
+    scenarioExclusions: ["scen-a"],
+  });
+  expect(cleared.radiators.map((d) => d.id)).toEqual([
+    "rad-b",
+    "rad-senza-impianto",
+  ]);
+  expect(cleared.hvacSystems.map((s) => s.id)).toEqual([
+    "split-legacy",
+    "duct-b",
+  ]);
+  expect(cleared.hydronicSystems?.map((s) => s.id)).toEqual([
+    "hydro-b",
+    "hydro-vuoto",
+  ]);
+  expect(cleared.airTerminals.map((t) => t.id)).toEqual([
+    "term-b",
+    "term-libero",
+  ]);
+  expect(cleared.plenums.map((p) => p.id)).toEqual(["pl-b", "pl-null"]);
+  expect(cleared.ducts?.map((d) => d.id)).toEqual(["duct-1"]);
+  expect(cleared.equipmentDrafts?.map((d) => d.id)).toEqual([
+    "draft-b",
+    "draft-legacy",
+  ]);
+  expect(
+    cleared.equipmentDrafts?.find((d) => d.id === "draft-legacy"),
+  ).toMatchObject({ scenarioId: null, scenarioExclusions: ["scen-a"] });
+  expect(cleared.ductedDrafts?.map((d) => d.id)).toEqual(["ddraft-b"]);
+  // Stanze toccate ricalcolate sulle residue del completo: r1 dai radiatori
+  // B, r2 dallo split condiviso superstite.
+  expect(cleared.rooms.find((room) => room.id === r1.id)?.systemType).toBe(
+    "radiator",
+  );
+  expect(cleared.rooms.find((room) => room.id === r2.id)?.systemType).toBe(
+    "split",
+  );
+
+  // Le viste passano dalla normalizzazione (reload): niente resuscitazioni.
+  const reloaded = normalizeScenarioCategories(cleared);
+  const viewA = scenarioProject(reloaded, "scen-a");
+  expect(viewA.installations).toEqual([]);
+  // rad-a rimosso con il suo impianto; resta solo l'orfano legacy senza
+  // aggancio (pool visibile ovunque, escluso dal contratto di clear).
+  expect(viewA.radiators.map((d) => d.id)).toEqual(["rad-senza-impianto"]);
+  expect(viewA.hvacSystems).toEqual([]);
+  expect(viewA.airTerminals.map((t) => t.id)).toEqual(["term-libero"]);
+  expect(viewA.hydronicSystems?.map((s) => s.id)).toEqual(["hydro-vuoto"]);
+  expect(viewA.plenums.map((p) => p.id)).toEqual(["pl-null"]);
+  expect(viewA.ducts).toEqual([]);
+  expect(viewA.equipmentDrafts).toEqual([]);
+  expect(viewA.ductedDrafts).toEqual([]);
+
+  const viewB = scenarioProject(reloaded, "scen-b");
+  expect(viewB.installations.map((i) => i.id)).toEqual([
+    "inst-rad-b",
+    "inst-legacy",
+    "inst-duct-b",
+  ]);
+  expect(viewB.radiators.map((d) => d.id)).toEqual([
+    "rad-b",
+    "rad-senza-impianto",
+  ]);
+  expect(viewB.hvacSystems.map((s) => s.id)).toEqual([
+    "split-legacy",
+    "duct-b",
+  ]);
+  expect(viewB.airTerminals.map((t) => t.id)).toEqual([
+    "term-b",
+    "term-libero",
+  ]);
+  expect(viewB.hydronicSystems?.map((s) => s.id)).toEqual([
+    "hydro-b",
+    "hydro-vuoto",
+  ]);
+  expect(viewB.plenums.map((p) => p.id)).toEqual(["pl-b", "pl-null"]);
+  expect(viewB.ducts?.map((d) => d.id)).toEqual(["duct-1"]);
+  expect(viewB.equipmentDrafts?.map((d) => d.id)).toEqual([
+    "draft-b",
+    "draft-legacy",
+  ]);
+  expect(viewB.ductedDrafts?.map((d) => d.id)).toEqual(["ddraft-b"]);
+});
+
+it("clearProjectSystems con id assente/null/ignoto e scenari presenti non svuota tutto", () => {
+  const base = fixture();
+  const byExplicit = clearProjectSystems(base, "scen-a");
+  for (const cleared of [
+    clearProjectSystems(base),
+    clearProjectSystems(base, null),
+    clearProjectSystems(base, "scen-inesistente"),
+  ]) {
+    // La fixture ha attivo null: il default ricade sulla prima variante.
+    expect(cleared.installations.map((i) => i.id)).toEqual(
+      byExplicit.installations.map((i) => i.id),
+    );
+    expect(cleared.hvacSystems.map((s) => s.id)).toEqual(
+      byExplicit.hvacSystems.map((s) => s.id),
+    );
+    expect(cleared.radiators.map((d) => d.id)).toEqual(
+      byExplicit.radiators.map((d) => d.id),
+    );
+  }
+});
+
+it("clearProjectSystems esclude l'impianto condiviso (scenarioId null) dalla sola variante attiva", () => {
+  const base = fixture();
+  base.installations = base.installations.map((item) =>
+    item.id === "inst-legacy" ? { ...item, scenarioId: null } : item,
+  );
+  const cleared = clearProjectSystems(base, "scen-a");
+  expect(cleared.installations.find((i) => i.id === "inst-legacy")).toMatchObject(
+    { scenarioId: null, scenarioExclusions: ["scen-a"] },
+  );
+  expect(cleared.installations.map((i) => i.id)).toEqual([
+    "inst-rad-b",
+    "inst-legacy",
+    "inst-duct-b",
+  ]);
+  // Stesse viste esatte del caso legacy, dopo la normalizzazione da reload.
+  const reloaded = normalizeScenarioCategories(cleared);
+  const viewA = scenarioProject(reloaded, "scen-a");
+  expect(viewA.installations).toEqual([]);
+  expect(viewA.hvacSystems).toEqual([]);
+  expect(viewA.radiators.map((d) => d.id)).toEqual(["rad-senza-impianto"]);
+  expect(viewA.equipmentDrafts).toEqual([]);
+  const viewB = scenarioProject(reloaded, "scen-b");
+  expect(viewB.installations.map((i) => i.id)).toEqual([
+    "inst-rad-b",
+    "inst-legacy",
+    "inst-duct-b",
+  ]);
+  expect(viewB.hvacSystems.map((s) => s.id)).toEqual([
+    "split-legacy",
+    "duct-b",
+  ]);
+  expect(viewB.radiators.map((d) => d.id)).toEqual([
+    "rad-b",
+    "rad-senza-impianto",
+  ]);
+  expect(viewB.equipmentDrafts?.map((d) => d.id)).toEqual([
+    "draft-b",
+    "draft-legacy",
+  ]);
+});
+
+it("clearProjectSystems con un solo scenario è totale come il comportamento legacy", () => {
+  const base = fixture();
+  base.scenarios = [{ id: "scen-a", label: "Scenario A" }];
+  base.installations = base.installations.map((item) => {
+    if (item.id === "inst-rad-b") return { ...item, scenarioId: "scen-a" };
+    if (item.id === "inst-duct-b") return { ...item, scenarioId: null };
+    return item;
+  });
+  for (const draft of base.equipmentDrafts ?? [])
+    draft.scenarioId = draft.id === "draft-b" ? "scen-a" : draft.scenarioId;
+  const cleared = clearProjectSystems(base, "scen-a");
+
+  // Array esatti post-clear: restano solo gli orfani senza aggancio
+  // (radiatore e terminale liberi, PdC senza terminali, plenum libero).
+  expect(cleared.installations).toEqual([]);
+  expect(cleared.hvacSystems).toEqual([]);
+  expect(cleared.radiators.map((d) => d.id)).toEqual(["rad-senza-impianto"]);
+  expect(cleared.airTerminals.map((t) => t.id)).toEqual(["term-libero"]);
+  expect(cleared.hydronicSystems?.map((s) => s.id)).toEqual(["hydro-vuoto"]);
+  expect(cleared.plenums.map((p) => p.id)).toEqual(["pl-null"]);
+  expect(cleared.ducts).toEqual([]);
+  expect(cleared.fanCoils).toEqual([]);
+  expect(cleared.wallControls).toEqual([]);
+  expect(cleared.equipmentDrafts).toEqual([]);
+  expect(cleared.heatPumpDrafts).toEqual([]);
+  expect(cleared.ductedDrafts).toEqual([]);
+  for (const room of cleared.rooms) {
+    expect(room.systemType).toBe("none");
+    expect(room.supplyPoints).toBe(1);
+    expect(room.returnPoints).toBe(1);
+  }
+  expect(scenarioProject(cleared, "scen-a").installations).toEqual([]);
 });

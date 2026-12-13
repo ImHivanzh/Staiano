@@ -748,10 +748,14 @@ export function Configurator() {
     setSheetsBusy(true);
     setSheetsNotice("");
     try {
+      const scenarioId =
+        dossierScenarioChoiceEffective === "auto"
+          ? resolveDossierScenarioId(p)
+          : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
       const response = await fetch("/api/projects/technical-sheets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
+        body: JSON.stringify({ ...p, scenarioId }),
       });
       if (!response.ok)
         throw new Error(
@@ -790,13 +794,16 @@ export function Configurator() {
     store.commit((project) => removeSelection(project, store.selection));
   }
   function deleteSystems() {
-    if (
-      !window.confirm(
-        "Cancellare l’impianto su tutti i piani? Verranno rimossi apparecchi, plenum, bocchette e collegamenti. Planimetria, muri, stanze, porte e finestre restano invariati. Sbloccare prima gli apparecchi bloccati. Ctrl+Z annulla.",
-      )
-    )
-      return;
-    s.commit(clearProjectSystems);
+    const activeScenario = p?.scenarios.find(
+      (scenario) => scenario.id === p.activeScenarioId,
+    );
+    const message = activeScenario
+      ? `Cancellare gli impianti della variante attiva "${activeScenario.label}" su tutti i piani? Verranno rimossi solo gli impianti di questa variante: apparecchi, plenum, bocchette e collegamenti. Le altre varianti restano intatte. Planimetria, muri, stanze, porte e finestre restano invariati. Sbloccare prima gli apparecchi bloccati. Ctrl+Z annulla.`
+      : "Cancellare l’impianto su tutti i piani? Verranno rimossi apparecchi, plenum, bocchette e collegamenti. Planimetria, muri, stanze, porte e finestre restano invariati. Sbloccare prima gli apparecchi bloccati. Ctrl+Z annulla.";
+    if (!window.confirm(message)) return;
+    s.commit((project) =>
+      clearProjectSystems(project, project.activeScenarioId),
+    );
   }
   function retryBoot() {
     setBootError(null);
@@ -1033,7 +1040,11 @@ export function Configurator() {
       setPdfBusy(true);
       try {
         const { downloadPlenums } = await import("@/services/pdf/download");
-        await downloadPlenums(p);
+        const scenarioId =
+          dossierScenarioChoiceEffective === "auto"
+            ? resolveDossierScenarioId(p)
+            : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
+        await downloadPlenums(p, { scenarioId });
       } catch (error) {
         s.setError(
           error instanceof Error
@@ -1084,7 +1095,14 @@ export function Configurator() {
         async () => {
           setPdfBusy(true);
           try {
-            const bytes = materialsEasyfattXlsx(structuredClone(p), mappings);
+            const scenarioId =
+              dossierScenarioChoiceEffective === "auto"
+                ? resolveDossierScenarioId(p)
+                : dossierScenarioChoiceId(dossierScenarioChoiceEffective);
+            const bytes = materialsEasyfattXlsx(
+              scenarioProject(structuredClone(p), scenarioId),
+              mappings,
+            );
             const name =
               p.name.replace(/[^a-zA-Z0-9àèéìòù _-]/g, "").slice(0, 100) ||
               "progetto";

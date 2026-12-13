@@ -272,6 +272,7 @@ const placement = z.object({
 export const wallControlSchema = z.object({
   id,
   scenarioId: id.nullable().optional(),
+  scenarioExclusions: z.array(id).max(20).optional(),
   installationId: id,
   systemId: id.nullable().default(null),
   roomId: id,
