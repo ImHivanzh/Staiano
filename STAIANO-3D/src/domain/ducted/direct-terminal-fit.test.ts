@@ -3,11 +3,20 @@ import {
   guidedProjectFixture,
   addGuidedTerminal,
 } from "../../../tests/guided-fixture";
-import { addPlenumOnMachine, attachDirectTerminal } from "./attached-plenums";
+import {
+  addPlenumOnMachine,
+  attachDirectTerminal,
+  detachDirectTerminal,
+} from "./attached-plenums";
+import { deviceEnvelope } from "../geometry/device-envelope";
+import { terminalMachineCollision } from "./graphic-installation";
 import { placeMachineOnPlan } from "./graphic-installation";
 import { ductedMachineElevationM } from "./machine";
 import { footprintCorners } from "../geometry/footprint";
-import { airTerminalFaceWidthMm } from "../air-terminals/geometry";
+import {
+  airTerminalFaceWidthMm,
+  airTerminalRenderDepthMm,
+} from "../air-terminals/geometry";
 import { pointInPolygon } from "../geometry/primitives";
 import type { Point, Project } from "@/schemas/project";
 
@@ -47,12 +56,12 @@ function machineFootprint(project: Project) {
 
 function terminalFootprint(project: Project) {
   const terminal = project.airTerminals[0];
+  // Diretta sempre faccia sotto: in pianta si vede il fronte intero
+  // (larghezza × altezza di faccia), come una bocchetta a soffitto.
   return footprintCorners(
     terminal.position,
     airTerminalFaceWidthMm(terminal) / 1000,
-    terminal.mounting === "ceiling"
-      ? terminal.heightMm / 1000
-      : (terminal.depthMm ?? 0) / 1000,
+    terminal.heightMm / 1000,
     terminal.rotation,
   );
 }
@@ -103,6 +112,9 @@ function directFixture(
 it.each(
   ["ceiling", "wall"].flatMap((mounting) =>
     [0, Math.PI / 2, Math.PI].flatMap((rotation) =>
+      // EDSC-C a parete escluso: il catalogo rifiuta il montaggio wall per
+      // questa famiglia ("Famiglia o montaggio non compatibili" in apply),
+      // quindi nel guided fixture esiste solo il montaggio ceiling.
       (mounting === "ceiling"
         ? ["EDLS", "EDLH", "EDSC-C"]
         : ["EDLS", "EDLH"]
@@ -125,25 +137,51 @@ it.each(
     expect(corners.map((corner) => insideDepth(corner, machine))).toEqual(
       corners.map(() => 0),
     );
-    if (mounting === "wall") {
-      // Il dorso del corpo appoggia sulla faccia del plenum, senza rientrarci.
-      const plenumFace = footprintCorners(
-        plenum.position,
-        plenum.widthMm / 1000,
-        plenum.depthMm / 1000,
-        plenum.rotation,
-      );
-      expect(
-        Math.max(...corners.map((corner) => insideDepth(corner, plenumFace))),
-      ).toBeLessThan(0.002);
-    } else {
-      // Il corpo sta sotto la faccia di fondo: solo il collo della bocchetta
-      // incassata entra di 20 mm nel plenum.
-      const bottom = (plenum.elevationM ?? 2) - plenum.heightMm / 2000;
-      const engagement =
-        terminal.elevationM! + (family === "EDSC-C" ? 0.05 : 0) - bottom;
-      expect(engagement).toBeLessThan(0.021);
-      expect(terminal.elevationM!).toBeLessThan(machineElevation(project));
-    }
+    // Faccia sotto per ogni montaggio: stessa posizione in pianta del
+    // plenum, corpo sotto la sua faccia di fondo. Solo il collo della
+    // bocchetta incassata (EDSC-C) entra di 20 mm nel plenum; le altre
+    // di 1 mm. Nessun angolo sta dentro il plenum oltre quell'ingaggio:
+    // in pianta il fronte è contenuto dal corpo del plenum.
+    expect(terminal.position).toEqual(plenum.position);
+    const plenumFace = footprintCorners(
+      plenum.position,
+      plenum.widthMm / 1000,
+      plenum.depthMm / 1000,
+      plenum.rotation,
+    );
+    expect(corners.every((corner) => pointInPolygon(corner, plenumFace))).toBe(
+      true,
+    );
+    const bottom = (plenum.elevationM ?? 2) - plenum.heightMm / 2000;
+    // Sommità del corpo reso meno faccia di fondo del plenum = ingaggio.
+    const engagement =
+      terminal.elevationM! + airTerminalRenderDepthMm(terminal) / 1000 - bottom;
+    expect(engagement).toBeLessThanOrEqual(0.021);
+    expect(engagement).toBeGreaterThanOrEqual(-0.001);
+    expect(terminal.elevationM!).toBeLessThan(machineElevation(project));
   },
 );
+
+it("detach: la bocchetta wall torna a quota centro e l'envelope non collide più col plenum", () => {
+  const project = directFixture("wall", 0, "EDLS");
+  const before = project.airTerminals[0];
+  const plenumId = project.plenums.at(-1)!.id;
+  const detached = detachDirectTerminal(project, plenumId);
+  const terminal = detached.airTerminals.find((t) => t.id === before.id)!;
+  const plenum = detached.plenums.find((p) => p.id === plenumId)!;
+  expect(plenum.directTerminalId).toBeNull();
+  expect(terminal.plenumId).toBeNull();
+  // Centro wall: sommità (centro + altezza/2) a filo della faccia inferiore
+  // del plenum — il solo +=profondità resa/2 lascerebbe ~1 cm di overlap
+  // (faccia EDLS 80 mm contro profondità resa 60 mm).
+  const plenumBottom = plenum.elevationM! - plenum.heightMm / 2000;
+  expect(terminal.elevationM!).toBeCloseTo(
+    plenumBottom - terminal.heightMm / 2000,
+    6,
+  );
+  // Da libera, la stessa posa non è più una collisione col suo ex plenum.
+  expect(terminalMachineCollision(detached, terminal)).toBeNull();
+  expect(deviceEnvelope(detached, terminal.id)?.maxZ).toBeLessThanOrEqual(
+    plenumBottom + 1e-7,
+  );
+});

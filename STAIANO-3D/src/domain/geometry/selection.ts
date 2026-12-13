@@ -77,6 +77,7 @@ export function translateSelection(
     [
       ...base.radiators,
       ...(base.fanCoils ?? []),
+      ...(base.wallControls ?? []),
       ...base.airTerminals,
       ...(base.plenums ?? []),
       ...(base.pillars ?? []),
@@ -118,6 +119,7 @@ export function translateSelection(
     walls: followed.walls,
     radiators: followed.radiators,
     fanCoils: followed.fanCoils,
+    wallControls: followed.wallControls,
     airTerminals: followed.airTerminals,
     hvacSystems: project.hvacSystems.map((system) => ({
       ...system,
@@ -171,6 +173,7 @@ export function translateSelection(
     }),
     radiators: next.radiators.map(moveRoomDevice),
     fanCoils: next.fanCoils?.map(moveRoomDevice),
+    wallControls: next.wallControls?.map(moveRoomDevice),
     airTerminals: next.airTerminals.map(moveRoomDevice),
     ductedDrafts: next.ductedDrafts?.map((draft) =>
       roomIds.has(draft.roomId) || deviceIds.has(draft.id)
@@ -242,6 +245,7 @@ export function translateSelection(
     const before = [
       ...base.radiators,
       ...(base.fanCoils ?? []),
+      ...(base.wallControls ?? []),
       ...base.airTerminals,
       ...base.plenums,
       ...(base.pillars ?? []),
@@ -484,6 +488,22 @@ export function removeSelection(
         ),
         equipmentDrafts: project.equipmentDrafts?.filter(keepDevice),
         fanCoils: project.fanCoils?.filter(keepDevice),
+        wallControls: project.wallControls?.filter(keepDevice).map((device) => ({
+          ...device,
+          // Sistema specifico eliminato: il comando resta, tutto l'impianto.
+          systemId:
+            device.systemId &&
+            systemIds.has(device.systemId)
+              ? device.systemId
+              : device.systemId &&
+                  project.hydronicSystems?.some(
+                    (s) =>
+                      s.id === device.systemId &&
+                      !deviceIds.has(s.outdoorUnit.id),
+                  )
+                ? device.systemId
+                : null,
+        })),
         airTerminals: project.airTerminals.filter(keepDevice).map((device) => ({
           ...device,
           systemId:

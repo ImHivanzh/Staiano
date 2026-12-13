@@ -143,6 +143,48 @@ test("click on the EGA6 PUSH grille in 3D opens and closes the door", async ({
   await canvas.screenshot({
     path: testInfo.outputPath("ega6-push-closed-again.png"),
   });
+  // F4 anteprima: il click sulla griglia la aziona come le ante. Il
+  // terminale è già scelto dall'editor, quindi il bottone HUD riflette
+  // ancora lo stato dell'anta e ne prova il toggle. Entrando in F4 il
+  // taglio editor si spegne e la camera finisce dentro il muro pieno
+  // (schermo grigio): prima orbita+zoom sul punto come nel tratto
+  // editor, finché la camera è sotto la griglia e la guarda dal basso
+  // (a quota soffitto il raggio intercetta la lastra, non la griglia).
+  const hud = page.locator('div[data-photo="on"]');
+  await page.keyboard.press("F4");
+  await expect(hud).toContainText("Anteprima render");
+  const frameGrille = async () => {
+    // Stesse manovre del tratto editor (orbita in su + zoom sul punto):
+    // in pan/zoom la camera restava a quota soffitto e il raggio del
+    // click intercettava la lastra invece della griglia.
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 420, {
+      steps: 20,
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(1200);
+    const start = await grillePoint();
+    await page.mouse.move(start.x, start.y);
+    for (let step = 0; step < 14; step++) {
+      await page.mouse.wheel(0, -800);
+      await page.waitForTimeout(250);
+    }
+    await page.waitForTimeout(800);
+  };
+  await frameGrille();
+  await clickGrille();
+  await expect(opened).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  await canvas.screenshot({
+    path: testInfo.outputPath("ega6-push-f4-open.png"),
+  });
+  const pointF4 = await grillePoint();
+  await page.mouse.click(pointF4.x, pointF4.y);
+  await expect(closed).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(hud).toHaveCount(0, { timeout: 10000 });
 });
 
 test("click on the EGQ-PUSH grille in 3D opens and closes the door", async ({

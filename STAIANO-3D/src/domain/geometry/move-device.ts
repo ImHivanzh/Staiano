@@ -144,6 +144,7 @@ export function movePlacedDevice(
   const all = [
     ...project.radiators,
     ...(project.fanCoils ?? []),
+    ...(project.wallControls ?? []),
     ...project.airTerminals,
     ...project.hvacSystems.flatMap((s) => s.indoorUnits),
   ];
@@ -577,6 +578,9 @@ export function movePlacedDevice(
       d.id === deviceId ? { ...d, ...moved } : d,
     ),
     fanCoils: project.fanCoils?.map((d) =>
+      d.id === deviceId ? { ...d, ...moved } : d,
+    ),
+    wallControls: project.wallControls?.map((d) =>
       d.id === deviceId ? { ...d, ...moved } : d,
     ),
     airTerminals: project.airTerminals.map((d) =>

@@ -443,3 +443,208 @@ it("ripresa bare: l'attacco è la faccia macchina, non il corpo salvato oversize
     (rendered.position.y - unit.position.y) * fwd.y;
   expect(along * 1000).toBeCloseTo((unit.depthMm + rendered.depthMm) / 2, 6);
 });
+
+const angleDiff = (a: number, b: number) =>
+  Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+it("plenum macchina manuale con rotazione stantia: sync la riallinea alla macchina", () => {
+  const { p, machineId } = fixture();
+  const unit = p.hvacSystems[0].indoorUnits[0];
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? {
+            ...pl,
+            status: "manual" as const,
+            rotation: pl.rotation + Math.PI / 2,
+          }
+        : pl,
+    ),
+  };
+  const saved = syncAttachedPlenums(edited).plenums.find(
+    (pl) => pl.id === machineId,
+  )!;
+  expect(Math.abs(angleDiff(saved.rotation, unit.rotation))).toBeLessThan(
+    1e-6,
+  );
+  // Asse del porto frontale allineato al forward della macchina.
+  const machineFwd = {
+    x: -Math.sin(unit.rotation),
+    y: Math.cos(unit.rotation),
+  };
+  const portFwd = {
+    x: -Math.sin(saved.rotation),
+    y: Math.cos(saved.rotation),
+  };
+  expect(portFwd.x * machineFwd.x + portFwd.y * machineFwd.y).toBeGreaterThan(
+    0,
+  );
+});
+
+it("plenum macchina di ripresa con rotazione da mandata: sync la ruota di π", () => {
+  let p = guidedProjectFixture();
+  const system = p.hvacSystems[0];
+  const room = p.rooms.find((r) => r.id === system.roomIds[0])!;
+  p = placeMachineOnPlan(p, system.id, room.id, room.centroid);
+  const unitId = p.hvacSystems[0].indoorUnits[0].id;
+  p = addPlenumOnMachine(p, unitId);
+  p = addPlenumOnMachine(p, unitId);
+  const returnId = p.plenums.find((pl) => pl.use === "return")!.id;
+  const unit = p.hvacSystems[0].indoorUnits[0];
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === returnId
+        ? { ...pl, status: "manual" as const, rotation: unit.rotation }
+        : pl,
+    ),
+  };
+  const saved = syncAttachedPlenums(edited).plenums.find(
+    (pl) => pl.id === returnId,
+  )!;
+  expect(
+    Math.abs(angleDiff(saved.rotation, unit.rotation + Math.PI)),
+  ).toBeLessThan(1e-6);
+});
+
+it("plenum macchina manuale dal lato sbagliato: sync lo riposa sul forward", () => {
+  const { p, machineId } = fixture();
+  const unit = p.hvacSystems[0].indoorUnits[0];
+  const mine = p.plenums.find((pl) => pl.id === machineId)!;
+  const reflected = {
+    x: 2 * unit.position.x - mine.position.x,
+    y: 2 * unit.position.y - mine.position.y,
+  };
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? { ...pl, status: "manual" as const, position: reflected }
+        : pl,
+    ),
+  };
+  const saved = syncAttachedPlenums(edited).plenums.find(
+    (pl) => pl.id === machineId,
+  )!;
+  const fwd = { x: -Math.sin(unit.rotation), y: Math.cos(unit.rotation) };
+  expect(
+    (saved.position.x - unit.position.x) * fwd.x +
+      (saved.position.y - unit.position.y) * fwd.y,
+  ).toBeGreaterThan(0);
+});
+
+it("plenum macchina bloccato con rotazione stantia: sync non lo tocca", () => {
+  const { p, machineId } = fixture();
+  const before = p.plenums.find((pl) => pl.id === machineId)!;
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === machineId
+        ? {
+            ...pl,
+            status: "manual" as const,
+            locked: true,
+            rotation: pl.rotation + Math.PI / 2,
+          }
+        : pl,
+    ),
+  };
+  const saved = syncAttachedPlenums(edited).plenums.find(
+    (pl) => pl.id === machineId,
+  )!;
+  const stale = edited.plenums.find((pl) => pl.id === machineId)!;
+  expect(saved.rotation).toBeCloseTo(before.rotation + Math.PI / 2);
+  expect(saved.position).toEqual(stale.position);
+});
+
+/** EGA6 1000x300 a parete con plenum: stessa fixture di wall-cavity. */
+function egaWallFixture() {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, {
+    x: 3,
+    y: 3,
+  });
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EGA6")!
+    .variants.find((v) => v.widthMm === 1000 && v.heightMm === 300)!;
+  p = addOperatorTerminal(p, {
+    familyCode: "EGA6",
+    variantId: variant.id,
+    operatingPointIndex: variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "return"),
+    ),
+    roomId: p.rooms[0].id,
+    systemId: p.hvacSystems[0].id,
+    use: "return",
+    mounting: "wall",
+    lengthMm: 1000,
+    position: p.rooms[0].centroid,
+  } as Parameters<typeof addOperatorTerminal>[1]);
+  return p;
+}
+
+it("plenum terminale a parete con rotazione stantia: sync la riallinea alla bocchetta", () => {
+  let p = egaWallFixture();
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = addTerminalPlenum(p, terminalId);
+  const plenum = p.plenums.find((pl) => pl.attachmentId === terminalId)!;
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === plenum.id
+        ? {
+            ...pl,
+            status: "manual" as const,
+            rotation: pl.rotation + Math.PI / 2,
+          }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(edited);
+  const saved = synced.plenums.find((pl) => pl.id === plenum.id)!;
+  const terminal = synced.airTerminals.find((t) => t.id === terminalId)!;
+  const expected = terminal.rotation + (plenum.rotationOffset ?? 0);
+  expect(Math.abs(angleDiff(saved.rotation, expected))).toBeLessThan(1e-6);
+});
+
+it("plenum terminale a parete dal lato sbagliato: sync lo riposa a parità di distanza", () => {
+  let p = egaWallFixture();
+  const terminalId = p.airTerminals.at(-1)!.id;
+  p = addTerminalPlenum(p, terminalId);
+  const plenum = p.plenums.find((pl) => pl.attachmentId === terminalId)!;
+  const terminal = p.airTerminals.at(-1)!;
+  const reflected = {
+    x: 2 * terminal.position.x - plenum.position.x,
+    y: 2 * terminal.position.y - plenum.position.y,
+  };
+  const distance = Math.hypot(
+    reflected.x - terminal.position.x,
+    reflected.y - terminal.position.y,
+  );
+  const edited = {
+    ...p,
+    plenums: p.plenums.map((pl) =>
+      pl.id === plenum.id
+        ? { ...pl, status: "manual" as const, position: reflected }
+        : pl,
+    ),
+  };
+  const synced = syncAttachedPlenums(edited);
+  const saved = synced.plenums.find((pl) => pl.id === plenum.id)!;
+  const syncedTerminal = synced.airTerminals.find(
+    (t) => t.id === terminalId,
+  )!;
+  const rotation = syncedTerminal.rotation + (plenum.rotationOffset ?? 0);
+  const fwd = { x: Math.sin(rotation), y: -Math.cos(rotation) };
+  expect(
+    (saved.position.x - syncedTerminal.position.x) * fwd.x +
+      (saved.position.y - syncedTerminal.position.y) * fwd.y,
+  ).toBeGreaterThan(0);
+  expect(
+    Math.hypot(
+      saved.position.x - syncedTerminal.position.x,
+      saved.position.y - syncedTerminal.position.y,
+    ),
+  ).toBeCloseTo(distance, 1);
+});

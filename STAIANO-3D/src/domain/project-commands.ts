@@ -8,6 +8,7 @@ function objects(project: Project) {
     ...project.airTerminals,
     ...project.plenums,
     ...(project.fanCoils ?? []),
+    ...(project.wallControls ?? []),
     ...(project.hydronicSystems ?? []).map((s) => s.outdoorUnit),
     ...project.hvacSystems.flatMap((s) =>
       s.outdoorUnit ? [s.outdoorUnit] : [],

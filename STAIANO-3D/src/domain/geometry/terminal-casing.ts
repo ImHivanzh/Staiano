@@ -12,8 +12,20 @@ import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { linearRunMembers } from "@/domain/air-terminals/linear-run";
 import { usesTrapezoidalDrawing } from "@/domain/air-terminals/trapezoidal-plenum";
 import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
+import {
+  wallLevelOf,
+  wallTerminalExtentMm,
+} from "@/domain/air-terminals/wall-level";
+import { minimumCeilingHeightM } from "./ceilings";
 import { addDrywallFromOutline } from "./drywall-outline";
-import { DRYWALL_PANEL_M, isCasing, pillarFootprint } from "./pillars";
+import {
+  addPillar,
+  beamCasingTooThin,
+  DRYWALL_PANEL_M,
+  isPanelled,
+  pillarFootprint,
+  pillarSpanM,
+} from "./pillars";
 import { roomWallSpan } from "./placement";
 import { add, distance, pointInPolygon, scale, subtract } from "./primitives";
 
@@ -31,6 +43,7 @@ const SPAN_MARGIN_M = 0.02;
 export type TerminalCasingResult = {
   project: Project;
   notice: string;
+  variant: "casing" | "beam";
   casingId: string;
   /** Larghezza della cassa lungo la parete. */
   widthMm: number;
@@ -44,12 +57,15 @@ export type TerminalCasingResult = {
 /**
  * Finto pilastro da bocchetta a parete: costruisce la cassa dimensionata sul
  * plenum superiore della bocchetta, crea il plenum se manca e sposta la
- * bocchetta esplicitamente sulla faccia frontale. Pura: l'input non è mai
- * mutato; ogni rifiuto è un Error prima di qualsiasi costruzione.
+ * bocchetta esplicitamente sulla faccia frontale. Con `variant: "beam"` la
+ * cassa è una falsa trave cava appesa al soffitto, solo per bocchette in alto.
+ * Pura: l'input non è mai mutato; ogni rifiuto è un Error prima di qualsiasi
+ * costruzione.
  */
 export function addTerminalCasing(
   project: Project,
   terminalId: string,
+  variant: "casing" | "beam" = "casing",
 ): TerminalCasingResult {
   const terminal = project.airTerminals.find((t) => t.id === terminalId);
   if (!terminal)
@@ -67,6 +83,16 @@ export function addTerminalCasing(
   if (terminal.mounting !== "wall" || needsTerminalReconfiguration(terminal))
     throw new Error(
       "Bocchetta non configurata: servono montaggio a parete, quota e punto di catalogo verificati.",
+    );
+  // La falsa trave pende dal soffitto alla faccia della bocchetta: in basso
+  // (bordo inferiore sotto 1 m, soglia wallLevelOf) diventerebbe un divisorio,
+  // non una trave. Per quelle bocchette vale il finto pilastro.
+  if (
+    variant === "beam" &&
+    wallLevelOf(terminal.elevationM, wallTerminalExtentMm(terminal)) === "low"
+  )
+    throw new Error(
+      "Falsa trave da bocchetta solo per bocchette a parete in alto: questa è in basso, usa il finto pilastro da bocchetta.",
     );
   if (terminal.wallVertical)
     throw new Error(
@@ -138,15 +164,23 @@ export function addTerminalCasing(
       "Parete non associata al contorno interno della stanza: impossibile misurare lo span per la cassa.",
     );
   if (
-    (project.pillars ?? []).some(
-      (pillar) =>
-        isCasing(pillar) &&
-        pillar.floorId === terminal.floorId &&
-        pointInPolygon(terminal.position, pillarFootprint(pillar)),
-    )
+    (project.pillars ?? []).some((pillar) => {
+      if (!isPanelled(pillar) || pillar.floorId !== terminal.floorId)
+        return false;
+      if (!pointInPolygon(terminal.position, pillarFootprint(pillar)))
+        return false;
+      // Vale solo se la quota della bocchetta sta davvero nel vano: una trave
+      // sopra la sua faccia non è «già in cassa».
+      const elevationM = terminal.elevationM;
+      if (elevationM === null) return true;
+      const [low, high] = pillarSpanM(project, pillar);
+      return elevationM >= low - 1e-9 && elevationM <= high + 1e-9;
+    })
   )
     throw new Error(
-      "La bocchetta è già dentro un finto pilastro: non se ne crea un secondo sullo stesso punto.",
+      variant === "beam"
+        ? "La bocchetta è già dentro una cassa o una falsa trave: non se ne crea una seconda sullo stesso punto."
+        : "La bocchetta è già dentro un finto pilastro: non se ne crea un secondo sullo stesso punto.",
     );
 
   // Geometria dai dati della spec UPPER (non dal default laterale a parete).
@@ -262,7 +296,43 @@ export function addTerminalCasing(
   if (distance(ring[0], ring[3]) < 1e-9)
     throw new Error("Geometria della cassa non valida sulla parete.");
 
-  working = addDrywallFromOutline(working, terminal.floorId, ring);
+  // Altezza della fascia: dal soffitto (stesso top di pillarSpanM/drywall) al
+  // bordo inferiore più basso fra bocchetta e corpo plenum, meno 10 mm, così
+  // la faccia frontale resta sempre coperta dal pannello della trave.
+  let beamHeightMm = 0;
+  if (variant === "beam") {
+    const terminalBottomM =
+      (terminal.elevationM ?? 0) - wallTerminalExtentMm(terminal) / 2000;
+    const plenumBottomM =
+      (existingPlenum?.elevationM ?? terminal.elevationM ?? 0) -
+      (existingPlenum?.heightMm ?? upperBody.heightMm) / 2000;
+    const bottomM = Math.min(terminalBottomM, plenumBottomM) - 0.01;
+    const ceilingM = minimumCeilingHeightM(project, room, ring);
+    const topM =
+      ceilingM > 0
+        ? ceilingM
+        : (room.ceilingHeightM ?? project.projectSettings.defaultHeightM);
+    beamHeightMm =
+      Math.ceil(Math.round((topM - bottomM) * 1000) / 10) * 10;
+    if (beamCasingTooThin(protrusionMm, beamHeightMm))
+      throw new Error(
+        `Falsa trave troppo sottile: sporgenza ${protrusionMm} mm e altezza ${beamHeightMm} mm devono superare 25 mm (bocchetta troppo vicina al soffitto per la variante trave).`,
+      );
+  }
+
+  if (variant === "beam") {
+    working = addPillar(working, terminal.floorId, {
+      kind: "beam",
+      hollow: true,
+      position: at(centerAlong, protrusionM / 2),
+      rotation: Math.atan2(tangent.y, tangent.x),
+      widthMm,
+      depthMm: protrusionMm,
+      heightMm: beamHeightMm,
+    });
+  } else {
+    working = addDrywallFromOutline(working, terminal.floorId, ring);
+  }
   const casing = working.pillars!.at(-1)!;
 
   // Spostamento esplicito sulla faccia frontale: centro a profondità/2 + 20 mm
@@ -296,10 +366,14 @@ export function addTerminalCasing(
 
   const savedCasing =
     working.pillars?.find((p) => p.id === casing.id) ?? casing;
-  const notice = `Finto pilastro creato: ${widthMm} × ${protrusionMm} mm, alto ${savedCasing.heightMm} mm. Bocchetta spostata sulla faccia frontale; il corpo plenum verrà allungato dal fit in cassa (non più di catalogo) per far passare i flessibili.`;
+  const notice =
+    variant === "beam"
+      ? `Falsa trave creata: ${widthMm} × ${protrusionMm} mm, alta ${savedCasing.heightMm} mm. Bocchetta spostata sulla faccia frontale; il corpo plenum verrà allungato dal fit in cassa (non più di catalogo) per far passare i flessibili.`
+      : `Finto pilastro creato: ${widthMm} × ${protrusionMm} mm, alto ${savedCasing.heightMm} mm. Bocchetta spostata sulla faccia frontale; il corpo plenum verrà allungato dal fit in cassa (non più di catalogo) per far passare i flessibili.`;
   return {
     project: working,
     notice,
+    variant,
     casingId: casing.id,
     widthMm,
     protrusionMm,

@@ -5,11 +5,11 @@ through the cast head, seen between neighbouring elements):
 
   VIP    flat rectangular front plate, lower than the cast head behind it; the head has a
          rectangular window with vertical inner walls. Thin rear wall, one centre rib.
-  OSCAR  flat front plate, a low front rim and a raised cast head with a window whose far
-         wall slopes; closed bottom block.
+  OSCAR  flat front plate over the full height (manufacturer photo: one continuous
+         fused face) over a solid cast head and closed bottom block behind it.
   OSCAR TONDO  same element and flat front plate as OSCAR, but the exposed top collector
          is round: official close-up (00323_16359382070.jpg) shows a half-round tube over
-         the top window instead of OSCAR's flat front rim. Arc radius 23 mm estimated
+         the top instead of OSCAR's flat front rim. Arc radius 23 mm estimated
          from that photo (tube dia. ~46 mm against the 80 mm pitch).
 
 The viewer tiles the element (pitch 80 mm), stretches only the plain middle of the
@@ -33,7 +33,9 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "vip"
-PITCH, GAP, DEPTH = 0.080, 0.002, 0.095
+# Giunti hairline tra elementi (foto: piastra continua, cucitura quasi invisibile).
+PITCH, GAP, DEPTH = 0.080, 0.0005, 0.095
+INSET = 0.0003  # rientro dei fianchi rispetto al bordo elemento
 ELEMENT_W = PITCH - GAP
 FRONT, BACK = -DEPTH / 2.0, DEPTH / 2.0
 PLATE_T = 0.012  # front plate thickness
@@ -110,11 +112,11 @@ def open_head(name, profile, x0, x1, outline=None):
     """Collector head with a window in the top face: solid side walls plus a profile
     (y, z polygon, window already notched into it) between them."""
     walls = outline if outline is not None else profile_outline(profile)
-    return [prism(f"{name} nucleo", profile, x0 + 0.001 + WALL_X, x1 - 0.001 - WALL_X),
+    return [prism(f"{name} nucleo", profile, x0 + INSET + WALL_X, x1 - INSET - WALL_X),
             prism(f"{name} fianco sx", [(p[0], p[1]) for p in walls],
-                  x0 + 0.001, x0 + 0.001 + WALL_X),
+                  x0 + INSET, x0 + INSET + WALL_X),
             prism(f"{name} fianco dx", [(p[0], p[1]) for p in walls],
-                  x1 - 0.001 - WALL_X, x1 - 0.001)]
+                  x1 - INSET - WALL_X, x1 - INSET)]
 
 
 def profile_outline(profile):
@@ -136,7 +138,7 @@ def vip_parts(x0, x1):
     head = [(f, h - 0.062), (b, h - 0.062), (b, h), (b - 0.012, h), (b - 0.012, h - 0.046),
             (f + 0.015, h - 0.046), (f + 0.015, h), (f, h)]
     parts = [plate] + open_head("Testata alta", head, x0, x1)
-    xi0, xi1 = x0 + 0.001, x1 - 0.001
+    xi0, xi1 = x0 + INSET, x1 - INSET
     parts.append(box("Collettore basso", f, BACK, 0.0, 0.034, xi0, xi1))
     parts.append(box("Parete posteriore", BACK - 0.004, BACK, 0.0, h - 0.002, xi0, xi1))
     parts.append(box("Nervatura", f, BACK - 0.003, 0.030, h - 0.062, -0.0015, 0.0015))
@@ -144,33 +146,24 @@ def vip_parts(x0, x1):
 
 
 def oscar_parts(x0, x1, tondo=False):
-    """Flat front plate, a low front rim, then a raised cast head whose top window has a
-    sloped far wall (manufacturer photo); closed block at the bottom. OSCAR TONDO keeps
-    plate and bottom block, but the head's flat front rim becomes the round top collector
-    of the official close-up: a half-round arc (R 23 mm) over the window."""
+    """Faccia frontale = piastra fusa continua a tutta altezza (foto di catalogo);
+    testata piena e blocco basso restano dietro per il profilo dell'elemento estremo.
+    OSCAR TONDO: la testata esposta diventa il collettore tondo della foto (R 23 mm)."""
     h, t = HEIGHT, PLATE_T
-    plate = prism("Piastra", [(FRONT, 0.050), (FRONT + 0.003, 0.045), (FRONT + t, 0.045),
-                              (FRONT + t, h - 0.032), (FRONT + 0.004, h - 0.032),
-                              (FRONT, h - 0.036)], x0, x1)
+    plate = prism("Piastra", [(FRONT, 0.014), (FRONT + 0.003, 0.008), (FRONT + t, 0.008),
+                              (FRONT + t, h - 0.010), (FRONT + 0.004, h - 0.010),
+                              (FRONT, h - 0.014)], x0, x1)
     f = FRONT + t - 0.001
-    outline = None
     if tondo:
         cy, cz, r = -0.0135, h - 0.023, 0.023
-        arc = [(cy + r * math.cos(math.radians(d)), cz + r * math.sin(math.radians(d)))
-               for d in range(-60, 241, 25)]
-        head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h),
-                (BACK - 0.030, h - 0.043)] + arc
-        # Side walls follow the round cap (end-element profile in the official photo).
         cap = [(cy + r * math.cos(math.radians(d)), cz + r * math.sin(math.radians(d)))
                for d in range(80, 241, 20)]
-        outline = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h)] + cap
+        head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h)] + cap
     else:
         rim, step = f + 0.017, h - 0.012
-        head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (BACK - 0.013, h),
-                (BACK - 0.030, h - 0.050), (rim + 0.012, h - 0.050), (rim + 0.004, h),
-                (rim, h), (rim, step), (f, step)]
-    parts = [plate] + open_head("Testata alta", head, x0, x1, outline)
-    parts.append(box("Collettore basso", f, BACK, 0.0, 0.052, x0 + 0.001, x1 - 0.001))
+        head = [(f, h - 0.070), (BACK, h - 0.070), (BACK, h), (rim, h), (rim, step), (f, step)]
+    parts = [plate, prism("Testata alta", head, x0 + INSET, x1 - INSET),
+             box("Collettore basso", f, BACK, 0.0, 0.052, x0 + INSET, x1 - INSET)]
     return parts
 
 
@@ -182,7 +175,7 @@ def element(x0, x1):
     else:
         parts = vip_parts(x0, x1)
     for part in parts:
-        bevel(part, 0.0006, segments=2, angle=40.0)
+        bevel(part, 0.0003, segments=2, angle=40.0)
     bpy.ops.object.select_all(action="DESELECT")
     for part in parts:
         part.select_set(True)

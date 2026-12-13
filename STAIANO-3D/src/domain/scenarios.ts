@@ -100,6 +100,19 @@ export function scenarioProject(
     return true;
   });
 
+  // Come i ventilconvettori: seguono l'impianto; uno scenarioId proprio
+  // esplicito li esclude dalle altre alternative anche se l'impianto è condiviso.
+  const wallControls = (project.wallControls ?? []).filter((control) => {
+    if (
+      allInstallationIds.has(control.installationId) &&
+      !keptInstallationIds.has(control.installationId)
+    )
+      return false;
+    if (control.scenarioId != null)
+      return control.scenarioId === active;
+    return true;
+  });
+
   const plenums = project.plenums.filter(
     (pl) => !pl.systemId || keptSystemIds.has(pl.systemId),
   );
@@ -119,6 +132,7 @@ export function scenarioProject(
     hvacSystems,
     radiators,
     fanCoils,
+    wallControls,
     airTerminals,
     hydronicSystems,
     plenums,
@@ -204,6 +218,9 @@ export function createScenario(project: Project, label: string): Project {
       ductedDrafts: project.ductedDrafts?.map((item) =>
         assignLegacyToScenario(item, firstId),
       ),
+      wallControls: project.wallControls?.map((item) =>
+        assignLegacyToScenario(item, firstId),
+      ),
     };
   }
   return {
@@ -248,6 +265,9 @@ export function normalizeScenarioCategories(project: Project): Project {
       assignLegacyToScenario(item, firstId),
     ),
     ductedDrafts: project.ductedDrafts?.map((item) =>
+      assignLegacyToScenario(item, firstId),
+    ),
+    wallControls: project.wallControls?.map((item) =>
       assignLegacyToScenario(item, firstId),
     ),
   };
@@ -353,6 +373,7 @@ export function deleteScenario(project: Project, scenarioId: string): Project {
     equipmentDrafts: project.equipmentDrafts?.map(withoutScenario),
     heatPumpDrafts: project.heatPumpDrafts?.map(withoutScenario),
     ductedDrafts: project.ductedDrafts?.map(withoutScenario),
+    wallControls: project.wallControls?.map(withoutScenario),
   };
 }
 
@@ -390,6 +411,12 @@ export function assignInstallationScenario(
       }
       return next;
     }),
+    // I comandi dell'impianto seguono la sua alternativa.
+    wallControls: project.wallControls?.map((item) =>
+      item.installationId === installationId
+        ? { ...item, scenarioId }
+        : item,
+    ),
   };
 }
 

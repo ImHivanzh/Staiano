@@ -323,15 +323,24 @@ export function beamRecessedIds(project: Project, beam: Pillar): string[] {
   return [...ids];
 }
 
-/** Finto pilastro che contiene il punto (e la quota): il suo vano è un cavedio. */
+/**
+ * Finto pilastro che contiene il punto (e la quota): il suo vano è un cavedio.
+ * `includeHollowBeam`: anche la falsa trave cava vale come cavedio (solo il fit
+ * dei plenum da bocchetta lo chiede; rotte e collisioni restano sul default).
+ */
 export function casingAt(
   project: Project,
   floorId: string,
   point: Point,
   elevationM?: number | null,
+  includeHollowBeam = false,
 ): Pillar | undefined {
   return (project.pillars ?? []).find((pillar) => {
-    if (pillar.floorId !== floorId || !isCasing(pillar)) return false;
+    if (
+      pillar.floorId !== floorId ||
+      !(isCasing(pillar) || (includeHollowBeam && isHollowBeam(pillar)))
+    )
+      return false;
     if (!pointInPolygon(point, pillarFootprint(pillar))) return false;
     if (elevationM == null) return true;
     const [low, high] = pillarSpanM(project, pillar);

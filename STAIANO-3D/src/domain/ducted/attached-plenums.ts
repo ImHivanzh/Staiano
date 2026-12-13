@@ -307,7 +307,6 @@ export function attachDirectTerminal(
       "Scegli una bocchetta dello stesso impianto, piano, stanza e lato del plenum.",
     );
   const geometry = placedPlenumGeometry(project, plenum);
-  const ceiling = terminal.mounting === "ceiling";
   const round = (value: number) => Math.ceil(value / 10) * 10;
   const width = round(
     Math.max(
@@ -317,18 +316,15 @@ export function attachDirectTerminal(
     ),
   );
   const height = round(
-    Math.max(
-      geometry?.bodyHeightMm ?? plenum.heightMm,
-      ceiling ? 180 : terminal.heightMm + 40,
-    ),
+    Math.max(geometry?.bodyHeightMm ?? plenum.heightMm, 180),
   );
   const depth = round(
     Math.max(
       geometry?.totalDepthMm ?? plenum.depthMm,
-      // A soffitto il corpo sta sotto il plenum: la profondità del corpo deve
-      // contenerne l'ingombro in pianta (per un cassettone è l'altezza), altrimenti
+      // La diretta sta sotto il plenum: la profondità del corpo deve
+      // contenere il fronte in pianta (l'altezza di faccia), altrimenti
       // la bocchetta rientra nella macchina.
-      ceiling ? terminal.heightMm + 160 : 220,
+      terminal.heightMm + 160,
       240,
     ),
   );
@@ -388,11 +384,28 @@ export function detachDirectTerminal(
       plenums: project.plenums.map((p) =>
         p.id === plenumId ? { ...p, directTerminalId: null } : p,
       ),
-      airTerminals: project.airTerminals.map((t) =>
-        t.id === terminalId && t.plenumId === plenumId
-          ? { ...t, plenumId: null }
-          : t,
-      ),
+      airTerminals: project.airTerminals.map((t) => {
+        if (t.id !== terminalId || t.plenumId !== plenumId) return t;
+        // Da diretta la quota wall era "faccia sotto il plenum": da libera
+        // diventa centro wall (envelope ±altezza/2) con la sommità a filo
+        // della faccia inferiore del plenum. Il solo +=profondità/2 lascerebbe
+        // ~1 cm d'overlap quando altezza di faccia > profondità resa
+        // (EDLS: 80 contro 60 mm), falsa collisione col plenum staccato.
+        const plenumBottom =
+          plenum.elevationM != null
+            ? plenum.elevationM - plenum.heightMm / 2000
+            : null;
+        return {
+          ...t,
+          plenumId: null,
+          elevationM:
+            t.mounting === "wall" && t.elevationM != null
+              ? plenumBottom != null
+                ? plenumBottom - t.heightMm / 2000
+                : t.elevationM + airTerminalRenderDepthMm(t) / 2000
+              : t.elevationM,
+        };
+      }),
     },
     project,
   );
@@ -875,9 +888,32 @@ export function syncAttachedPlenums(
     const plenum = plenums[i];
     if (plenum.locked || plenum.directTerminalId || !plenum.attachmentId)
       continue;
-    if (!project.airTerminals.some((t) => t.id === plenum.attachmentId))
-      continue;
-    plenums[i] = withCatalogueBody(project, plenum);
+    const terminal = project.airTerminals.find(
+      (t) => t.id === plenum.attachmentId,
+    );
+    if (!terminal) continue;
+    const body = withCatalogueBody(project, plenum);
+    // Rotazione del plenum terminale: deriva sempre dalla bocchetta (stessa
+    // convenzione della posa proposta), mai dal valore salvato. La posizione
+    // si corregge solo se il corpo sta dalla parte sbagliata della faccia.
+    const rotation = terminal.rotation + (body.rotationOffset ?? 0);
+    let position = body.position;
+    if (terminal.mounting !== "ceiling") {
+      const forward = { x: Math.sin(rotation), y: -Math.cos(rotation) };
+      const dx = body.position.x - terminal.position.x;
+      const dy = body.position.y - terminal.position.y;
+      if (dx * forward.x + dy * forward.y < 0) {
+        const distance = Math.hypot(dx, dy);
+        position = {
+          x: terminal.position.x + forward.x * distance,
+          y: terminal.position.y + forward.y * distance,
+        };
+      }
+    }
+    plenums[i] =
+      rotation === body.rotation && position === body.position
+        ? body
+        : { ...body, rotation, position };
   }
   for (let i = 0; i < plenums.length; i++) {
     const plenum = plenums[i];
@@ -1110,7 +1146,7 @@ export function syncAttachedPlenums(
       duct.decisionOrigin = "suggested";
     }
   // Bocchetta applicata direttamente: posa del corpo sulla macchina e della
-  // bocchetta sulla faccia del corpo (fondo per il soffitto, fronte per parete).
+  // bocchetta sulla faccia sotto del corpo (lato stanza, per ogni montaggio).
   const terminals = project.airTerminals.map((t) => ({ ...t }));
   for (const plenum of plenums) {
     if (!plenum.directTerminalId) continue;
@@ -1139,31 +1175,19 @@ export function syncAttachedPlenums(
     terminal.roomId = unit.roomId;
     terminal.floorId = unit.floorId;
     terminal.rotation = rotation;
-    // Corpo della bocchetta appoggiato alla faccia del plenum: i due corpi non
-    // si compenetrano. Solo la bocchetta incassata (EDSC-C) entra di 20 mm,
-    // perché il suo collo deve attraversare il foro della lamiera.
+    // Bocchetta applicata sempre sulla faccia sotto del plenum (lato
+    // stanza), anche se catalogata a parete: il corpo sta sotto la faccia
+    // di fondo, centrato sul plenum in pianta, griglia verso il basso.
+    // I due corpi non si compenetrano: solo la bocchetta incassata
+    // (EDSC-C) entra di 20 mm, perché il suo collo deve attraversare il
+    // foro della lamiera; le altre di 1 mm.
     const bodyDepth = airTerminalRenderDepthMm(terminal) / 1000;
     const engagement = terminal.family === "EDSC-C" ? 0.02 : 0.001;
-    if (terminal.mounting === "ceiling") {
-      // Il corpo sta sotto la faccia di fondo, centrato sul foro.
-      terminal.position = { x: plenum.position.x, y: plenum.position.y };
-      terminal.elevationM = Math.max(
-        0.05,
-        elevationM - plenum.heightMm / 2000 - bodyDepth + engagement,
-      );
-    } else {
-      // A parete il corpo sta davanti alla faccia: il suo dorso la tocca.
-      const front = {
-        x: plenum.position.x - Math.sin(rotation) * (plenum.depthMm / 2000),
-        y: plenum.position.y + Math.cos(rotation) * (plenum.depthMm / 2000),
-      };
-      const offset = bodyDepth / 2 - engagement;
-      terminal.position = {
-        x: front.x - Math.sin(rotation) * offset,
-        y: front.y + Math.cos(rotation) * offset,
-      };
-      terminal.elevationM = elevationM;
-    }
+    terminal.position = { x: plenum.position.x, y: plenum.position.y };
+    terminal.elevationM = Math.max(
+      0.05,
+      elevationM - plenum.heightMm / 2000 - bodyDepth + engagement,
+    );
   }
   // Prima il riallineamento assiale (fronte a filo della bocchetta), poi la
   // fit nel cavedio: allunga il corpo preservando quel fronte, invece di
@@ -1760,6 +1784,9 @@ export function plenumFitsCasing(project: Project, plenum: Plenum): Plenum {
     plenum.floorId,
     plenum.position,
     plenum.elevationM,
+    // Nella falsa trave da bocchetta il plenum sta nel vano della fascia:
+    // il fit lo allunga come nel finto pilastro.
+    true,
   );
   if (!casing) return plenum;
   const cos = Math.cos(plenum.rotation),

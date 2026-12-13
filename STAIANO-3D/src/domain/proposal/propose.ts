@@ -22,6 +22,8 @@ import {
   createInstallation,
 } from "@/domain/installations";
 import { placeDuctedDraft } from "@/domain/ducted/graphic-installation";
+import { footprintCorners } from "@/domain/geometry/footprint";
+import { pointInPolygon } from "@/domain/geometry/primitives";
 
 /**
  * Proposta impianto (beta, opt-in): solo lettura sul progetto.
@@ -63,6 +65,9 @@ export type ProposalDuctedMachine = {
   coolingW: number;
   loadW: number;
   note: string;
+  /** Ingombro indoor di catalogo (null se non pubblicato): serve a non nascere macchina/bocchetta sovrapposte. */
+  widthMm: number | null;
+  depthMm: number | null;
 };
 
 export type ProposalHeatPump = {
@@ -611,6 +616,8 @@ export function buildProposal(
         coolingW: machine.coolingCapacityW,
         loadW: sumW,
         note: `Somma carico piano ${Math.round(sumW)} W; macchina ${productLabel} (${machine.coolingCapacityW} W freddo / ${machine.heatingCapacityW} W caldo). Locale macchina proposto: ${largest.name}.`,
+        widthMm: machine.widthMm ?? null,
+        depthMm: machine.depthMm ?? null,
       });
       for (const room of rooms)
         items.push({
@@ -778,21 +785,53 @@ export function applyProposal(
       continue;
     }
 
-    // Macchina: primo candidato verso polygon[0] (25% dal centroide, così
-    // non coincide con la bocchetta della stessa stanza), poi il centroide.
+    // Macchina: candidati verso polygon[0]; con ingombro noto si sceglie il
+    // primo la cui footprint non contiene il centroide (punto bocchetta
+    // della stessa stanza), ripiego centroide. Senza ingombro: 25% poi
+    // centroide, come prima.
+    const machineWidthMm =
+      typeof machine.widthMm === "number" && machine.widthMm > 0
+        ? machine.widthMm
+        : null;
+    const machineDepthMm =
+      typeof machine.depthMm === "number" && machine.depthMm > 0
+        ? machine.depthMm
+        : null;
+    const hasMachineDims = machineWidthMm !== null && machineDepthMm !== null;
+    let machinePosition: { x: number; y: number } | null = null;
     try {
       const machineRoom = current.rooms.find((r) => r.id === machine.roomId);
       if (!machineRoom) throw new Error("Stanza non più presente");
       const { centroid } = machineRoom;
-      const towardsVertex = machineRoom.polygon[0]
-        ? {
-            x: centroid.x + (machineRoom.polygon[0].x - centroid.x) * 0.25,
-            y: centroid.y + (machineRoom.polygon[0].y - centroid.y) * 0.25,
-          }
-        : centroid;
+      const towards = (fraction: number) =>
+        machineRoom.polygon[0]
+          ? {
+              x:
+                centroid.x +
+                (machineRoom.polygon[0].x - centroid.x) * fraction,
+              y:
+                centroid.y +
+                (machineRoom.polygon[0].y - centroid.y) * fraction,
+            }
+          : centroid;
+      const candidates: { x: number; y: number }[] = [];
+      if (hasMachineDims) {
+        for (const fraction of [0.25, 0.5, 0.75]) {
+          const candidate = towards(fraction);
+          const footprint = footprintCorners(
+            candidate,
+            machineWidthMm / 1000,
+            machineDepthMm / 1000,
+            0,
+          );
+          if (!pointInPolygon(centroid, footprint))
+            candidates.push(candidate);
+        }
+        candidates.push(centroid);
+      } else candidates.push(towards(0.25), centroid);
       let placedMachine = false;
       let lastError: unknown = null;
-      for (const candidate of [towardsVertex, centroid]) {
+      for (const candidate of candidates) {
         try {
           current = placeDuctedDraft(
             current,
@@ -802,6 +841,7 @@ export function applyProposal(
             "machine",
             "supply",
           );
+          machinePosition = candidate;
           placedMachine = true;
           break;
         } catch (error) {
@@ -826,11 +866,55 @@ export function applyProposal(
       try {
         const room = current.rooms.find((r) => r.id === item.roomId);
         if (!room) throw new Error("Stanza non più presente");
+        let point = room.centroid;
+        if (
+          hasMachineDims &&
+          machineWidthMm !== null &&
+          machineDepthMm !== null &&
+          machinePosition &&
+          item.roomId === machine.roomId
+        ) {
+          const footprint = footprintCorners(
+            machinePosition,
+            machineWidthMm / 1000,
+            machineDepthMm / 1000,
+            0,
+          );
+          if (pointInPolygon(point, footprint)) {
+            // Nessun candidato macchina libero il centroide: lungo il
+            // segmento vertice-più-lontano→centroide il primo punto fuori
+            // dalla footprint macchina; se nessuno, failure per questo
+            // terminale (mai piazzarlo sovrapposto alla macchina).
+            const farthest = room.polygon.reduce((a, b) =>
+              Math.hypot(b.x - machinePosition!.x, b.y - machinePosition!.y) >
+              Math.hypot(a.x - machinePosition!.x, a.y - machinePosition!.y)
+                ? b
+                : a,
+            );
+            let free: { x: number; y: number } | null = null;
+            if (farthest)
+              for (const fraction of [0.25, 0.5, 0.75, 1.0]) {
+                const candidate = {
+                  x: farthest.x + (room.centroid.x - farthest.x) * fraction,
+                  y: farthest.y + (room.centroid.y - farthest.y) * fraction,
+                };
+                if (!pointInPolygon(candidate, footprint)) {
+                  free = candidate;
+                  break;
+                }
+              }
+            if (!free)
+              throw new Error(
+                "Nessuna posizione libera per la bocchetta fuori dalla macchina canalizzata.",
+              );
+            point = free;
+          }
+        }
         current = placeDuctedDraft(
           current,
           installationId,
           room.id,
-          room.centroid,
+          point,
           "terminal",
           "supply",
         );

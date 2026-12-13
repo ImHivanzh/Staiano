@@ -184,6 +184,18 @@ export function radiatorHardwareStubs(
     const y = -h / 2 + globalSection.connectionAboveBottomM;
     return [
       ...axialStubs(item.widthMm / 2000, y).map((s) => ({ ...s, z })),
+      // Tappo cieco assiale in alto a sinistra (kit scheda A020/A089), opposto allo sfiato.
+      {
+        x: -(item.widthMm / 2000 + 0.006),
+        y: h / 2 - globalSection.connectionAboveBottomM,
+        z,
+        radius: 0.016,
+        length: 0.012,
+        axis: "x",
+        materialIndex: 0,
+        segments: 24,
+        castShadow: true,
+      },
       {
         x: item.widthMm / 2000 - 0.04,
         y: h / 2 + 0.004,

@@ -37,6 +37,7 @@ export type PlanPlacementTool =
   | "move"
   | "plenum"
   | "terminalCasing"
+  | "terminalBeam"
   | "duct"
   | "radiator"
   | "fanCoil"
@@ -365,6 +366,7 @@ export const useProjectStore = create<State>((set, get) => ({
           ...valid.airTerminals,
           ...valid.plenums,
           ...(valid.fanCoils ?? []),
+          ...(valid.wallControls ?? []),
           ...(valid.hydronicSystems ?? []).map((s) => s.outdoorUnit),
           ...valid.hvacSystems.flatMap((system) =>
             system.outdoorUnit ? [system.outdoorUnit] : [],

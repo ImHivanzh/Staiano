@@ -7,6 +7,7 @@ import { linearRunMembers } from "../air-terminals/linear-run";
 import { editOperatorTerminal } from "../air-terminals/operator";
 import { moveHydronicOutdoorUnit } from "../hydronic/apply";
 import { moveHvacOutdoorUnit } from "../air-conditioning/outdoor";
+import { movePlacedDevice } from "./move-device";
 
 /**
  * Gira di 180° il solo plenum della bocchetta, lasciando ferma la bocchetta:
@@ -79,6 +80,14 @@ export function rotateDevice90(project: Project, id: string): Project {
     return moveHvacOutdoorUnit(project, id, {
       rotation: outdoor.rotation + Math.PI / 2,
     });
+  // Comando a parete: ruotarlo di 90° lo lascerebbe perpendicolare nel muro.
+  // Lo riposiamo sul muro più vicino alla posa attuale (stessa logica del
+  // trascinamento in pianta), conservando quota e stanza.
+  const control = project.wallControls?.find((c) => c.id === id);
+  if (control) {
+    if (control.locked) throw new Error("Sblocca il comando prima di ruotarlo.");
+    return movePlacedDevice(project, id, control.position);
+  }
   if (terminal) {
     if (linearRunMembers(project, terminal).some((t) => t.locked))
       throw new Error("Sblocca la bocchetta prima di ruotarla.");

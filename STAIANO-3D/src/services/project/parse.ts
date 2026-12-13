@@ -34,6 +34,7 @@ const TOP_LEVEL_ARRAY_CAPS = {
   hydronicSystems: 1000,
   radiators: 2000,
   fanCoils: 2000,
+  wallControls: 2000,
   airTerminals: 2000,
   sourceFilesMetadata: 100,
 } as const;
@@ -236,6 +237,15 @@ export function migrateProject(data: unknown): unknown {
       ...old,
       schemaVersion: CURRENT_SCHEMA_VERSION,
       projectSettings: withContotermicoDefault(settings),
+    });
+  }
+  if (version === 15) {
+    // v16 aggiunge i comandi a parete con display: nessun comando nei file vecchi.
+    const old = data as Record<string, unknown>;
+    return migrateProject({
+      ...old,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      wallControls: Array.isArray(old.wallControls) ? old.wallControls : [],
     });
   }
   if (version !== CURRENT_SCHEMA_VERSION)

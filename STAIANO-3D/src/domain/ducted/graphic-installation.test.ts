@@ -29,7 +29,12 @@ import { airConnectionRoutes, routeBelowTerminals } from "./routes";
 import { translateSelection, removeSelection } from "../geometry/selection";
 import { movePlacedDevice } from "../geometry/move-device";
 import { refreshDuctedBindings } from "./refresh";
-import { addTerminalPlenum } from "./attached-plenums";
+import {
+  addPlenumOnMachine,
+  addTerminalPlenum,
+  attachDirectTerminal,
+} from "./attached-plenums";
+import { placeSupplyPlenum } from "./placement";
 
 function fixture() {
   let project = ensureInstallations(guidedProjectFixture());
@@ -995,5 +1000,193 @@ it("placeDuctedDraft eredita scenarioId/exclusions dall'impianto e lo spostament
   );
   expect(placedAssigned.ductedDrafts!.at(-1)).toMatchObject({
     scenarioId: "scen-y",
+  });
+});
+
+// Controsoffitto a 2,40 m: macchina e bocchetta a soffitto condividono la
+// stessa fascia Z, così l'overlap in pianta è anche collisione fisica.
+function withLowCeiling(project: Project): Project {
+  return {
+    ...project,
+    rooms: project.rooms.map((room, index) =>
+      index === 0 ? { ...room, ceilingHeightM: 2.4 } : room,
+    ),
+  };
+}
+
+it("rifiuta una bocchetta salvata sopra la macchina canalizzata", () => {
+  const project = withLowCeiling(fixture());
+  const unit = project.hvacSystems[0].indoorUnits[0];
+  expect(() =>
+    saveTerminalOnPlan(project, input(project), unit.position),
+  ).toThrow(/sovrappone alla macchina/);
+});
+
+it("rifiuta una bocchetta salvata sopra il plenum della macchina", () => {
+  let project = withLowCeiling(fixture());
+  project = placeSupplyPlenum(project, project.hvacSystems[0].id);
+  const plenum = project.plenums.find(
+    (item) => item.systemId === project.hvacSystems[0].id,
+  )!;
+  expect(() =>
+    saveTerminalOnPlan(project, input(project), plenum.position),
+  ).toThrow(/sovrappone al plenum/);
+});
+
+it("rifiuta il collegamento di una bocchetta già sopra la macchina o il suo plenum libero", () => {
+  const project = withLowCeiling(fixture());
+  const saved = saveTerminalOnPlan(project, input(project), { x: 4, y: 2 });
+  const unit = saved.hvacSystems[0].indoorUnits[0];
+  const dirty = {
+    ...saved,
+    airTerminals: saved.airTerminals.map((terminal) => ({
+      ...terminal,
+      position: unit.position,
+    })),
+  };
+  expect(() =>
+    connectTerminalOnPlan(
+      dirty,
+      dirty.airTerminals[0].id,
+      dirty.hvacSystems[0].id,
+    ),
+  ).toThrow(/sovrappone alla macchina/);
+  // Plenum macchina libero che il collegamento assegnerebbe: già intersecato.
+  let withPlenum = placeSupplyPlenum(saved, saved.hvacSystems[0].id);
+  const plenum = withPlenum.plenums.find(
+    (item) => item.systemId === withPlenum.hvacSystems[0].id,
+  )!;
+  withPlenum = {
+    ...withPlenum,
+    airTerminals: withPlenum.airTerminals.map((terminal) => ({
+      ...terminal,
+      position: plenum.position,
+    })),
+  };
+  expect(() =>
+    connectTerminalOnPlan(
+      withPlenum,
+      withPlenum.airTerminals[0].id,
+      withPlenum.hvacSystems[0].id,
+    ),
+  ).toThrow(/sovrappone al plenum/);
+});
+
+it("la validation segnala la bocchetta sopra macchina/plenum ed esenta il diretto sul suo plenum", () => {
+  const project = withLowCeiling(fixture());
+  const saved = saveTerminalOnPlan(project, input(project), { x: 4, y: 2 });
+  expect(
+    validateProject(saved).filter(
+      (check) => check.code === "terminalMachineCollision",
+    ),
+  ).toEqual([]);
+  const unit = saved.hvacSystems[0].indoorUnits[0];
+  const dirty = {
+    ...saved,
+    airTerminals: saved.airTerminals.map((terminal) => ({
+      ...terminal,
+      position: unit.position,
+    })),
+  };
+  const issues = validateProject(dirty).filter(
+    (check) => check.code === "terminalMachineCollision",
+  );
+  expect(issues).toHaveLength(1);
+  expect(issues[0]).toMatchObject({
+    status: "invalid",
+    message: `${dirty.rooms[0].name}: bocchetta sovrapposta alla macchina canalizzata`,
+  });
+  // Bocchetta diretta sotto il suo plenum: esente, nessuna issue.
+  let direct = connectTerminalOnPlan(
+    saved,
+    saved.airTerminals[0].id,
+    saved.hvacSystems[0].id,
+  );
+  direct = addPlenumOnMachine(direct, unit.id);
+  const machinePlenum = direct.plenums.find(
+    (item) => item.systemId === direct.hvacSystems[0].id,
+  )!;
+  direct = attachDirectTerminal(
+    direct,
+    machinePlenum.id,
+    direct.airTerminals[0].id,
+  );
+  expect(
+    validateProject(direct).filter(
+      (check) => check.code === "terminalMachineCollision",
+    ),
+  ).toEqual([]);
+});
+
+it("in saveTerminalOnPlan la collisione con una macchina NON target non blocca, quella col target sì", () => {
+  let project = withLowCeiling(fixture());
+  const first = project.hvacSystems[0];
+  project = applyManualDuctedSystem(
+    project,
+    first.roomIds,
+    { ...first.genericMachine!, model: "Seconda macchina", maxAirflowM3h: 500 },
+    null,
+    first.installationId,
+  );
+  const second = project.hvacSystems.at(-1)!;
+  project = placeMachineOnPlan(project, second.id, project.rooms[0].id, {
+    x: 6,
+    y: 4,
+  });
+  const firstUnit = project.hvacSystems[0].indoorUnits[0];
+  const secondUnit = project.hvacSystems[1].indoorUnits[0];
+  // Sopra la prima macchina ma il target è la seconda: consentito.
+  const saved = saveTerminalOnPlan(
+    project,
+    { ...input(project), systemId: second.id },
+    firstUnit.position,
+  );
+  expect(saved.airTerminals.at(-1)?.position).toEqual(firstUnit.position);
+  // Sopra la macchina target: rifiutato.
+  expect(() =>
+    saveTerminalOnPlan(
+      project,
+      { ...input(project), systemId: second.id },
+      secondUnit.position,
+    ),
+  ).toThrow(/sovrappone alla macchina/);
+});
+
+it("in saveTerminalOnPlan il plenum proprio del terminale resta esente", () => {
+  let project = withLowCeiling(fixture());
+  project = saveTerminalOnPlan(project, input(project), { x: 4, y: 2 });
+  const terminalId = project.airTerminals[0].id;
+  project = connectTerminalOnPlan(
+    project,
+    terminalId,
+    project.hvacSystems[0].id,
+  );
+  project = addTerminalPlenum(project, terminalId);
+  const ownPlenum = project.plenums.find(
+    (item) => item.attachmentId === terminalId,
+  )!;
+  expect(ownPlenum).toBeTruthy();
+  const resaved = saveTerminalOnPlan(
+    project,
+    input(project),
+    ownPlenum.position,
+    terminalId,
+  );
+  expect(
+    resaved.airTerminals.find((item) => item.id === terminalId)?.plenumId,
+  ).toBe(ownPlenum.id);
+});
+
+it("un terminale pending senza sistema si salva sopra una macchina altrui (nessun assert)", () => {
+  const project = withLowCeiling(fixture());
+  const unit = project.hvacSystems[0].indoorUnits[0];
+  const saved = saveTerminalOnPlan(
+    project,
+    { ...input(project), systemId: null },
+    unit.position,
+  );
+  expect(saved.airTerminals.at(-1)).toMatchObject({
+    systemId: null,
+    position: unit.position,
   });
 });

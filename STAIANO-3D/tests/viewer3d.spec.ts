@@ -358,9 +358,7 @@ test("measured window creation, sill edit, save/reload and removal update real 3
     .click();
   await page.getByTestId("wall").first().click();
   await openDisclosure(page.locator(".proprieta"), "Porte e finestre");
-  await page
-    .getByLabel("Tipo apertura", { exact: true })
-    .selectOption("window");
+  await page.getByRole("radio", { name: "Finestra", exact: true }).click();
   await page.getByLabel("Distanza apertura", { exact: true }).fill("0.8");
   await page.getByLabel("Larghezza apertura", { exact: true }).fill("1.3");
   await page.getByLabel("Altezza apertura", { exact: true }).fill("1.15");

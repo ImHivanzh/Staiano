@@ -383,6 +383,21 @@ it(
     expect(routes.filter((route) => route.length > 2)).toHaveLength(3);
     project.ducts!.forEach((duct, index) => {
       const route = routes[index];
+      // Niente cappi a U in pianta: la lunghezza in pianta non supera il
+      // diretto di mezzo metro più i lead assiali ai due collari (1.1·D l'uno);
+      // il viaggio in quota z dei lead non è un cappio.
+      const first = route[0];
+      const last = route[route.length - 1];
+      const span = Math.hypot(last.x - first.x, last.y - first.y);
+      const planLength = route.reduce(
+        (sum, point, i) =>
+          i === 0
+            ? 0
+            : sum + Math.hypot(point.x - route[i - 1].x, point.y - route[i - 1].y),
+        0,
+      );
+      const leadAllowance = 2 * 1.1 * (duct.diameterMm! / 1000);
+      expect(planLength, duct.id).toBeLessThanOrEqual(span + 0.5 + leadAllowance);
       expect(
         flexibleDuctCurve(route, duct.diameterMm!, duct.flexibleProductId),
         duct.id,

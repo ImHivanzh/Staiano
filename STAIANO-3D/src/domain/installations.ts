@@ -143,6 +143,9 @@ export function removeInstallation(
     fanCoils: project.fanCoils?.filter(
       (device) => device.installationId !== installationId,
     ),
+    wallControls: project.wallControls?.filter(
+      (device) => device.installationId !== installationId,
+    ),
     airTerminals: project.airTerminals.filter(
       (device) =>
         device.installationId !== installationId &&
@@ -226,6 +229,7 @@ export function removeEmptiedInstallations(
       [
         ...value.radiators,
         ...(value.fanCoils ?? []),
+        ...(value.wallControls ?? []),
         ...value.hvacSystems,
         ...value.airTerminals,
         ...(value.ductedDrafts ?? []),

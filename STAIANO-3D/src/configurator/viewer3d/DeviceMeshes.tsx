@@ -43,6 +43,7 @@ import { SystemMeshes } from "./SystemMeshes";
 import { FanCoilMeshes } from "./FanCoilMeshes";
 import { HydronicMeshes } from "./HydronicMeshes";
 import { AirOutdoorMeshes } from "./AirOutdoorMeshes";
+import { WallControlMeshes } from "./WallControlMeshes";
 import { splitIndoorAtVersion } from "@/domain/catalogs/splits";
 import { vrvIndoorAtVersion } from "@/domain/catalogs/vrv";
 import { cassetteModelUrl, splitWallModelUrl } from "@/domain/catalogs/split-models";
@@ -714,7 +715,7 @@ const TerminalMesh = memo(function TerminalMesh({
       <ModelAssetBoundary fallback={<mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />}>
         <Suspense fallback={<mesh geometry={box} material={aluminium} scale={[w, h, d || 0.001]} />}>
           <group position={[0, 0, d ? 0 : -0.026]}>
-            <EcoclimaLinearBody family={ecoclimaLinear} count={variant.slotCount} width={w} height={h} depth={d || 0.052} color={item.color} whiteModel={item.family.startsWith("EDFLB")} supply={item.use === "supply"} slotWidthMm={variant.slotWidthMm} />
+            <EcoclimaLinearBody family={ecoclimaLinear} count={variant.slotCount} width={w} height={h} depth={d || 0.052} color={item.color} whiteModel={item.family.startsWith("EDFLB")} supply={item.use === "supply"} slotWidthMm={variant.slotWidthMm} profileCode={item.commercialOptions?.profileCode} />
           </group>
         </Suspense>
       </ModelAssetBoundary>
@@ -758,7 +759,7 @@ const TerminalMesh = memo(function TerminalMesh({
           scale={item.shape === "circle" ? [w / 2, h / 2, 1] : [w, h, 1]}
         />
       )}
-      <Parts parts={detail.dark} geometry={plane} material={recess} />
+      <Parts parts={detail.dark} geometry={plane} material={detail.pattern === "slots" ? slotRecess : recess} />
       <Parts parts={detail.holes} geometry={circle} material={recess} />
       <Parts parts={detail.rings} geometry={ring} material={faceMaterial} />
       <Parts parts={detail.discs} geometry={circle} material={faceMaterial} />
@@ -785,6 +786,16 @@ export type DeviceMeshesProps = {
   ghostBeams?: boolean;
   /** Render F4/dossier: materiali fotografici su plenum e canali. */
   realistic?: boolean;
+  /** F4 interattivo (non Vista Cliente): il click sulle griglie PUSH le
+   *  aziona senza selezionare, come le ante. Distinto da realistic, che
+   *  vale anche negli export non interattivi. */
+  photoMode?: boolean;
+  /** Scudo gesto F4-render, come doorPressRef delle ante in Viewer3D. */
+  grillePressRef?: { current: { id: string; at: number } | null };
+  /** Click F4 sul comando a parete: accende/spegne il dispositivo salvato. */
+  onWallControlToggle?: (id: string) => void;
+  /** Scudo gesto F4-render per il comando a parete, come le griglie. */
+  wallControlPressRef?: { current: { id: string; at: number } | null };
 };
 
 /** Local axes are width X, height Y, depth Z. Project plan Y maps to world Z. */
@@ -801,6 +812,10 @@ export function DeviceMeshes({
   onGrilleToggle,
   ghostBeams = false,
   realistic = false,
+  photoMode = false,
+  grillePressRef,
+  onWallControlToggle,
+  wallControlPressRef,
 }: DeviceMeshesProps) {
   const visible = (item: { floorId: string; roomId: string }) =>
     item.floorId === activeFloorId &&
@@ -865,6 +880,12 @@ export function DeviceMeshes({
         `Bocchetta_${token(item.family)}${roomToken(item.roomId)}_${i + 1}`,
       ),
     );
+  // Diretta sul plenum macchina: sempre faccia sotto, anche a parete.
+  const directTerminalIds = new Set(
+    project.plenums.flatMap((plenum) =>
+      plenum.directTerminalId ? [plenum.directTerminalId] : [],
+    ),
+  );
   return (
     <group
       dispose={null}
@@ -905,6 +926,16 @@ export function DeviceMeshes({
         running={systemRunning}
         selection={selection}
         onSelect={onSelect}
+      />
+      <WallControlMeshes
+        project={project}
+        activeFloorId={activeFloorId}
+        isolatedRoomId={isolatedRoomId}
+        selectedIds={selectedIds}
+        onSelect={onSelect}
+        photoMode={photoMode}
+        onPhotoToggle={onWallControlToggle}
+        pressRef={wallControlPressRef}
       />
       {project.radiators.filter(visible).map((item) => (
         <group
@@ -1036,7 +1067,7 @@ export function DeviceMeshes({
             position={[
               item.position.x,
               item.elevationM! +
-                (item.mounting === "ceiling"
+                (item.mounting === "ceiling" || directTerminalIds.has(item.id)
                   ? // 1,5 mm sotto il controsoffitto: a filo piano la faccia della
                     // bocchetta e il soffitto combattono nello z-buffer.
                     terminalRenderDepthMm(item) / 2000 - 0.0015
@@ -1044,7 +1075,7 @@ export function DeviceMeshes({
               item.position.y,
             ]}
             rotation={
-              item.mounting === "ceiling"
+              item.mounting === "ceiling" || directTerminalIds.has(item.id)
                 ? [Math.PI / 2, 0, item.rotation]
                 : [0, -item.rotation, item.wallVertical ? Math.PI / 2 : 0]
             }
@@ -1054,8 +1085,34 @@ export function DeviceMeshes({
                 x: event.nativeEvent.clientX,
                 y: event.nativeEvent.clientY,
               };
+              // In F4 il press sulla griglia non è un gesto di uscita dal render.
+              if (photoMode && grilleOpens(item) && grillePressRef)
+                grillePressRef.current = { id: item.id, at: Date.now() };
             }}
             onClick={(event) => {
+              // F4: come le ante, il click aziona la griglia senza
+              // selezionare il terminale né aprire pannelli.
+              if (photoMode && grilleOpens(item)) {
+                event.stopPropagation();
+                const press = pressAt.current;
+                pressAt.current = null;
+                if (grillePressRef?.current?.id === item.id)
+                  grillePressRef.current = null;
+                // Secondo clic del doppio: niente configurazione in F4,
+                // ma non deve richiudere l'anta appena aperta.
+                if (event.nativeEvent.detail === 2) return;
+                if (
+                  press &&
+                  press.id === item.id &&
+                  Math.hypot(
+                    event.nativeEvent.clientX - press.x,
+                    event.nativeEvent.clientY - press.y,
+                  ) > 4
+                )
+                  return;
+                onGrilleToggle?.(item.id);
+                return;
+              }
               choose(item.id)(event);
               if (!grilleOpens(item)) return;
               // Secondo clic del doppio: apre la configurazione, non richiude l'anta.
@@ -1075,6 +1132,14 @@ export function DeviceMeshes({
               onGrilleToggle?.(item.id);
             }}
             onDoubleClick={(event) => {
+              // F4: il doppio clic non apre la configurazione.
+              if (photoMode && grilleOpens(item)) {
+                event.stopPropagation();
+                pressAt.current = null;
+                if (grillePressRef?.current?.id === item.id)
+                  grillePressRef.current = null;
+                return;
+              }
               const press = pressAt.current;
               pressAt.current = null;
               if (
@@ -1089,7 +1154,7 @@ export function DeviceMeshes({
               choose(item.id, true)(event);
             }}
           >
-            <TerminalMesh item={item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} slotOnlyTerminal={isSlotOnlyTerminal(project, item)} />
+            <TerminalMesh item={directTerminalIds.has(item.id) ? { ...item, mounting: "ceiling" as const } : item} selected={selected(item.id)} grilleOpen={openGrilleIds?.has(item.id)} slotOnlyTerminal={isSlotOnlyTerminal(project, item)} />
           </group>
         ))}
     </group>

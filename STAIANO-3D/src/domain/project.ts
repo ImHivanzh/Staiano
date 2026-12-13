@@ -106,6 +106,7 @@ export function createProject(
     heatPumpDrafts: [],
     equipmentDrafts: [],
     fanCoils: [],
+    wallControls: [],
     hydronicSystems: [],
     radiators: [],
     airTerminals: [],
@@ -149,6 +150,7 @@ export function clearProjectSystems(project: Project): Project {
     hydronicSystems: [],
     radiators: [],
     fanCoils: [],
+    wallControls: [],
     airTerminals: [],
     plenums: [],
     ducts: [],
@@ -431,6 +433,8 @@ export function recomputeProject(project: Project): Project {
     raiseHighWall(snapRecessed(unit)),
   );
   p.airTerminals = reassociate(p.airTerminals);
+  // Il comando a parete segue la stanza come gli altri apparecchi a parete.
+  p.wallControls = reassociate(p.wallControls ?? []);
   p.ductedDrafts = p.ductedDrafts?.filter(
     (draft) =>
       p.rooms.some((room) => room.id === draft.roomId) &&

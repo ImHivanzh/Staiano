@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
 
-export const CURRENT_SCHEMA_VERSION = 15;
+export const CURRENT_SCHEMA_VERSION = 16;
 const finite = z.number().finite();
 /** Parametri del metodo termico beta UNI 12831 (dimensionamento preliminare). */
 export const DEFAULT_THERMAL_BETA = {
@@ -264,6 +264,32 @@ const placement = z.object({
   catalogVersion: z.string().max(100),
   locked: z.boolean().default(false),
 });
+/**
+ * Comando a parete con display: dispositivo salvato generico (niente catalogo),
+ * montato a parete e associato a un impianto (installationId obbligatorio).
+ * `systemId: null` comanda l'intero impianto; altrimenti la macchina indicata.
+ */
+export const wallControlSchema = z.object({
+  id,
+  scenarioId: id.nullable().optional(),
+  installationId: id,
+  systemId: id.nullable().default(null),
+  roomId: id,
+  floorId: id,
+  wallId: id.nullable().default(null),
+  position: pointSchema,
+  rotation: finite,
+  widthMm: finite.positive().default(120),
+  depthMm: finite.positive().default(15),
+  heightMm: finite.positive().default(80),
+  elevationM: finite.min(0).max(30).default(1.4),
+  on: z.boolean().default(true),
+  mode: z.enum(["heat", "cool", "auto"]).default("auto"),
+  setpointC: finite.min(5).max(40).default(21),
+  name: z.string().max(60).default(""),
+  locked: z.boolean().default(false),
+});
+export type WallControl = z.infer<typeof wallControlSchema>;
 export const outdoorUnitSchema = z.object({
   id,
   floorId: id,
@@ -736,6 +762,7 @@ export const projectSchema = z
       )
       .max(2000)
       .optional(),
+    wallControls: z.array(wallControlSchema).max(2000).default([]),
     airTerminals: z
       .array(
         placement.extend({
@@ -840,6 +867,7 @@ export const projectSchema = z
       p.hvacSystems,
       p.radiators,
       p.fanCoils ?? [],
+      p.wallControls ?? [],
       p.airTerminals,
       p.plenums,
       p.pillars ?? [],
@@ -959,6 +987,38 @@ export const projectSchema = z
           code: "custom",
           message: "Sistema idronico associato a un impianto inesistente",
         });
+    // Comando a parete: impianto (ducted/idronico), stanza servita, muro
+    // della stanza e sistema specifico coerenti.
+    for (const control of p.wallControls ?? []) {
+      const installation = installations.get(control.installationId);
+      const room = rooms.get(control.roomId);
+      const system =
+        control.systemId !== null
+          ? (p.hvacSystems.find((s) => s.id === control.systemId) ??
+            p.hydronicSystems?.find((s) => s.id === control.systemId))
+          : undefined;
+      if (
+        !installation ||
+        !["ducted", "fanCoil", "radiator"].includes(installation.type) ||
+        !room ||
+        room.floorId !== control.floorId ||
+        !installation.roomIds.includes(control.roomId) ||
+        (control.wallId !== null && !room.wallIds.includes(control.wallId)) ||
+        (control.systemId !== null &&
+          (!system ||
+            (system.installationId !== undefined &&
+              system.installationId !== control.installationId)))
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Comando a parete associato a un impianto incoerente",
+        });
+      if (control.wallId && walls.get(control.wallId)?.floorId !== control.floorId)
+        ctx.addIssue({
+          code: "custom",
+          message: "Comando a parete senza muro coerente",
+        });
+    }
     for (const draft of [
       ...(p.equipmentDrafts ?? []),
       ...(p.heatPumpDrafts ?? []),
@@ -1070,6 +1130,7 @@ export const projectSchema = z
       ...p.openings,
       ...p.radiators,
       ...(p.fanCoils ?? []),
+      ...(p.wallControls ?? []),
       ...p.airTerminals,
       ...p.plenums,
       ...(p.pillars ?? []),

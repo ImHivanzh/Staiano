@@ -46,6 +46,7 @@ export function selectionWithProperties(
   const devices = [
     ...project.radiators,
     ...(project.fanCoils ?? []),
+    ...(project.wallControls ?? []),
     ...(project.hydronicSystems?.map((system) => system.outdoorUnit) ?? []),
     ...project.hvacSystems.flatMap((system) =>
       system.outdoorUnit ? [system.outdoorUnit] : [],
@@ -125,6 +126,7 @@ export function Properties() {
     ...p.walls,
     ...p.radiators,
     ...(p.fanCoils ?? []),
+    ...(p.wallControls ?? []),
     ...(p.hydronicSystems?.map((s) => s.outdoorUnit) ?? []),
     ...p.hvacSystems.flatMap((s) => (s.outdoorUnit ? [s.outdoorUnit] : [])),
     ...p.airTerminals,
@@ -184,6 +186,9 @@ export function Properties() {
                       o.id === selectedObject.id ? { ...o, locked } : o,
                     ),
                     fanCoils: p.fanCoils?.map((o) =>
+                      o.id === selectedObject.id ? { ...o, locked } : o,
+                    ),
+                    wallControls: p.wallControls?.map((o) =>
                       o.id === selectedObject.id ? { ...o, locked } : o,
                     ),
                     hydronicSystems: p.hydronicSystems?.map((s) => ({

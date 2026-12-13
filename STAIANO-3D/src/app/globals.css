@@ -1778,6 +1778,166 @@ input[type="checkbox"] {
   fill: var(--tinta-scura);
   font-weight: 700;
 }
+/* Schema apertura grande: a tutta larghezza del pannello, quote leggibili. */
+.schema-apertura {
+  max-width: 620px;
+  width: 100%;
+  margin: 10px auto 6px;
+  display: block;
+}
+.schema-valore {
+  fill: var(--testo);
+  font-size: 17px;
+  font-weight: 650;
+}
+.schema-valore-piccolo {
+  fill: var(--testo-tenue);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.schema-guida {
+  fill: none;
+  stroke: var(--bordo-forte);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+.schema-apertura-muro {
+  stroke: var(--bordo-forte);
+  stroke-width: 2;
+}
+.schema-porta-pannello {
+  fill: var(--tinta);
+  fill-opacity: 0.22;
+  stroke: var(--tinta-scura);
+  stroke-width: 2.5;
+}
+.schema-porta-cerniera {
+  stroke: var(--tinta-scura);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.schema-apertura-arco {
+  fill: none;
+  stroke: var(--tinta-scura);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.schema-maniglia {
+  fill: var(--tinta-scura);
+}
+.schema-finestra-vetro {
+  fill: var(--tinta-tenue);
+  stroke: var(--tinta-scura);
+  stroke-width: 2.5;
+}
+.schema-telaio {
+  fill: none;
+  stroke: var(--tinta-scura);
+  stroke-width: 2.5;
+}
+.schema-davanzale {
+  fill: var(--tinta-scura);
+}
+.schema-fuori {
+  fill: var(--rosso, #b42318);
+  fill-opacity: 0.16;
+  stroke: var(--rosso, #b42318);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+/* Card radio del dialogo aperture: la radio copre la card, lo stato si vede dal bordo. */
+.scelta-apertura,
+.gruppo-opzioni {
+  border: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.scelta-apertura legend,
+.gruppo-opzioni legend {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--testo-tenue);
+  margin-bottom: 8px;
+  padding: 0;
+}
+.opzioni-apertura {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cartella-apertura {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1.5px solid var(--bordo);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--testo);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.cartella-apertura:hover {
+  border-color: var(--tinta-linea);
+}
+.cartella-apertura:has(input:checked) {
+  border-color: var(--tinta);
+  background: var(--tinta-tenue);
+  box-shadow: inset 0 0 0 1px var(--tinta);
+}
+.cartella-apertura:has(input:focus-visible) {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+.cartella-apertura input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.preset-aperture {
+  margin-top: 16px;
+}
+.preset-aperture p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--testo-tenue);
+}
+.preset-elenco {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preset-clic {
+  border-radius: 999px;
+}
+.griglia-apertura {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 0 10px;
+  margin-top: 4px;
+}
+.griglia-apertura .campo {
+  margin: 12px 0 0;
+}
+.errore-apertura {
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-p);
+  background: var(--rosso-tenue, #fdecea);
+  color: var(--rosso, #b42318);
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .lista-controlli {
   margin-top: 24px;
 }

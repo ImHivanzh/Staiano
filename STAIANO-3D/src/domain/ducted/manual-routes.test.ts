@@ -88,6 +88,33 @@ it("spostare il plenum rilascia anche il percorso dell'operatore", () => {
   ).toBe("orthogonal");
 });
 
+it("ridimensionare il corpo del plenum rilascia il flessibile calcolato, non quello manuale", () => {
+  const dims = { widthMm: 600, heightMm: 200, depthMm: 200 };
+  expect(
+    routed(project(dims), project({ ...dims, widthMm: 700 })),
+  ).toBe("orthogonal");
+  expect(
+    routed(project(dims), project({ ...dims, heightMm: 250 })),
+  ).toBe("orthogonal");
+  expect(
+    routed(project(dims), project({ ...dims, depthMm: 260 })),
+  ).toBe("orthogonal");
+  const manual = project(dims);
+  manual.ducts![0].decisionOrigin = "manual";
+  const manualResized = project({ ...dims, widthMm: 700 });
+  manualResized.ducts![0].decisionOrigin = "manual";
+  expect(routed(manual, manualResized)).toBe("manual");
+});
+
+it("riordinare gli stacchi (portOrder) rilascia il flessibile calcolato", () => {
+  expect(
+    routed(
+      project({ portOrder: ["a", "b"] }),
+      project({ portOrder: ["b", "a"] }),
+    ),
+  ).toBe("orthogonal");
+});
+
 it("senza cambi di percorso il flessibile resta com'è", () => {
   expect(routed(project(), project())).toBe("manual");
 });

@@ -5,6 +5,7 @@ import {
   PHOTO_INTERIOR_INTENSITY,
 } from "./InteriorLights";
 import { RAL9016 } from "./use-surface-materials";
+import { linearTerminalFinish } from "./ecoclima-linear-finish";
 
 const read = (name: string) =>
   readFileSync(`src/configurator/viewer3d/${name}`, "utf8");
@@ -42,12 +43,76 @@ it("Ecoclima riusa la costante RAL9016 solo nei rami omonimi", () => {
   expect(read("EcoclimaTerminalBody.tsx")).toContain(
     ': color === "RAL9016"\n          ? RAL9016',
   );
-  expect(read("EcoclimaLinearBody.tsx")).toContain("white ? RAL9016");
+  expect(read("ecoclima-linear-finish.ts")).toContain("? RAL9016");
   // Default Ecoclima non toccati dalla unificazione.
   expect(read("EcoclimaTerminalBody.tsx")).toContain(
     'natural ? "#b5bdbf" : "#f4f4f0"',
   );
-  expect(read("EcoclimaLinearBody.tsx")).toContain(
+  expect(read("ecoclima-linear-finish.ts")).toContain(
     'color.toLowerCase() === "#ffffff"',
   );
+});
+
+it("EDLS a scomparsa: finitura comportamentale (profilo, gate Gypsum, deflettore)", () => {
+  const at = (family: "edls" | "edfl", color: string, whiteModel = false) =>
+    linearTerminalFinish({ family, color, whiteModel });
+  // Default EDLS RAL9016 di piazzamento: profilo scuro a scomparsa, deflettore
+  // non schiarito, flangia Gypsum in tinta intonaco.
+  expect(at("edls", "RAL9016")).toMatchObject({
+    profileColor: "#171819",
+    edlsDark: true,
+    deflectorWhite: false,
+    gypsumPlaster: true,
+  });
+  // Colore esplicito esadecimale vince sul look a scomparsa.
+  expect(at("edls", "#123456")).toMatchObject({
+    profileColor: "#123456",
+    edlsDark: false,
+  });
+  // RAL9005 esplicito: scuro per entrambe le famiglie.
+  expect(at("edls", "RAL9005").profileColor).toBe("#171819");
+  expect(at("edfl", "RAL9005").profileColor).toBe("#171819");
+  // EDFL invariata: niente ricolorazione Gypsum, bianco da RAL9016.
+  expect(at("edfl", "RAL9016")).toMatchObject({
+    profileColor: RAL9016,
+    edlsDark: false,
+    deflectorWhite: true,
+    gypsumPlaster: false,
+  });
+  // EDFL senza colore: metallo naturale.
+  expect(at("edfl", "")).toMatchObject({
+    profileColor: "#aeb7b9",
+    natural: true,
+    gypsumPlaster: false,
+  });
+  // EDLS senza colore: scura a scomparsa.
+  expect(at("edls", "")).toMatchObject({
+    profileColor: "#171819",
+    edlsDark: true,
+    natural: false,
+  });
+  // Scheda rev.03-2025: la finitura segue il profileCode della variante.
+  // EDLSB* bianco RAL9016 (telaio e deflettori), EDLS* nero RAL9005.
+  const atProfile = (color: string, profileCode: string) =>
+    linearTerminalFinish({ family: "edls", color, whiteModel: false, profileCode });
+  expect(atProfile("RAL9016", "EDLSB20-FA")).toMatchObject({
+    profileColor: RAL9016,
+    edlsDark: false,
+    deflectorWhite: true,
+    deflectorColor: RAL9016,
+  });
+  expect(atProfile("RAL9005", "EDLS20-FA")).toMatchObject({
+    profileColor: "#171819",
+    edlsDark: true,
+    deflectorColor: "#171819",
+  });
+  // Esadecimale esplicito vince anche sul profilo bianco.
+  expect(atProfile("#123456", "EDLSB20-FA").profileColor).toBe("#123456");
+  // RAL9005 esplicito vince sul bianco da profileCode EDLSB.
+  expect(atProfile("RAL9005", "EDLSB20-FA")).toMatchObject({
+    profileColor: "#171819",
+    edlsDark: true,
+    deflectorWhite: false,
+    deflectorColor: "#171819",
+  });
 });

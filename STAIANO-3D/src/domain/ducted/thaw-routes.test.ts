@@ -61,6 +61,32 @@ it("cambiare il tubo riapre il percorso congelato", () => {
   expect(next.ducts![0].diameterMm).toBe(diameterMm);
 });
 
+it("ridimensionare il plenum riapre il percorso congelato", () => {
+  const project = frozenProject();
+  const plenumId = frozen(project).plenumId;
+  const next = thawStaleRoutes(project, {
+    ...project,
+    plenums: project.plenums.map((plenum) =>
+      plenum.id === plenumId
+        ? { ...plenum, widthMm: plenum.widthMm + 50 }
+        : plenum,
+    ),
+  });
+  expect(next.ducts![0].routing).toBe("orthogonal");
+});
+
+it("riordinare gli stacchi del plenum riapre il percorso congelato", () => {
+  const project = frozenProject();
+  const plenumId = frozen(project).plenumId;
+  const next = thawStaleRoutes(project, {
+    ...project,
+    plenums: project.plenums.map((plenum) =>
+      plenum.id === plenumId ? { ...plenum, portOrder: ["terminale"] } : plenum,
+    ),
+  });
+  expect(next.ducts![0].routing).toBe("orthogonal");
+});
+
 it("cambiare la quota del controsoffitto riapre il percorso congelato", () => {
   const project = frozenProject();
   const next = thawStaleRoutes(project, {

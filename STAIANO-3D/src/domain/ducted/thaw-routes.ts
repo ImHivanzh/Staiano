@@ -27,6 +27,12 @@ export function thawStaleRoutes(previous: Project, next: Project): Project {
   const beforePillars = new Map(
     (previous.pillars ?? []).map((pillar) => [pillar.id, pillar] as const),
   );
+  const beforePlenums = new Map(
+    previous.plenums.map((plenum) => [plenum.id, plenum] as const),
+  );
+  const nextPlenums = new Map(
+    next.plenums.map((plenum) => [plenum.id, plenum] as const),
+  );
 
   /** Piani con la quota di una stanza già presente cambiata. */
   const changedRoomFloors = new Set<string>();
@@ -111,6 +117,20 @@ export function thawStaleRoutes(previous: Project, next: Project): Project {
     if (
       before.diameterMm !== duct.diameterMm ||
       before.flexibleProductId !== duct.flexibleProductId
+    )
+      return reopen(duct);
+    // Taglia del corpo o ordine degli stacchi cambiati: i collari si sono
+    // spostati e il tracciato congelato non descrive più il tubo nuovo.
+    const beforePlenum = beforePlenums.get(duct.plenumId ?? "");
+    const plenum = nextPlenums.get(duct.plenumId ?? "");
+    if (
+      beforePlenum &&
+      plenum &&
+      (beforePlenum.widthMm !== plenum.widthMm ||
+        beforePlenum.heightMm !== plenum.heightMm ||
+        beforePlenum.depthMm !== plenum.depthMm ||
+        JSON.stringify(beforePlenum.portOrder ?? null) !==
+          JSON.stringify(plenum.portOrder ?? null))
     )
       return reopen(duct);
     const floorId = next.plenums.find(

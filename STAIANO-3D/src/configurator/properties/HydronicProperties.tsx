@@ -13,6 +13,7 @@ import {
 } from "@/domain/hydronic/apply";
 import { validateHydronicSystem } from "@/domain/hydronic/validation";
 import { hydronicOutwardRotation } from "@/domain/hydronic/placement";
+import { addWallControl } from "@/domain/wall-controls/apply";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber, numberFromForm } from "@/utils/format";
 
@@ -26,6 +27,7 @@ export function HydronicProperties({
   positionOnly?: boolean;
 }) {
   const commit = useProjectStore((state) => state.commit);
+  const select = useProjectStore((state) => state.select);
   const system = project.hydronicSystems?.find((s) => s.outdoorUnit.id === id);
   if (!system) return null;
   const unit = system.outdoorUnit,
@@ -40,6 +42,26 @@ export function HydronicProperties({
         <>
           <h3>{model?.model ?? system.productId}</h3>
           <p>{model?.manufacturer} · unità esterna</p>
+          {system.installationId && (
+            <button
+              type="button"
+              className="bottone chiara"
+              onClick={() => {
+                const before = new Set(
+                  (useProjectStore.getState().project?.wallControls ?? []).map(
+                    (c) => c.id,
+                  ),
+                );
+                commit((p) => addWallControl(p, system.installationId!));
+                const added = (
+                  useProjectStore.getState().project?.wallControls ?? []
+                ).find((c) => !before.has(c.id));
+                if (added) select({ kind: "device", id: added.id });
+              }}
+            >
+              Aggiungi comando a parete
+            </button>
+          )}
           {model && (
             <Image
               unoptimized

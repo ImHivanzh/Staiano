@@ -36,9 +36,7 @@ test("one click adds a centered door, supports undo and persists in 2D and 3D", 
     exact: true,
   });
   await openDisclosure(page.locator(".proprieta"), "Porte e finestre");
-  await page
-    .getByLabel("Tipo apertura", { exact: true })
-    .selectOption("window");
+  await page.getByRole("radio", { name: "Finestra", exact: true }).click();
   await page
     .getByRole("button", { name: "Aggiungi apertura", exact: true })
     .click();

@@ -81,7 +81,12 @@ export function deviceEnvelope(
       terminal.elevationM === null
     )
       return null;
-    if (terminal.mounting === "ceiling")
+    // Diretta sul plenum: faccia sotto (lato stanza) anche se il montaggio
+    // di catalogo è a parete — stesso ingombro di una bocchetta a soffitto.
+    const directUnderPlenum = project.plenums.some(
+      (plenum) => plenum.directTerminalId === terminal.id,
+    );
+    if (terminal.mounting === "ceiling" || directUnderPlenum)
       return envelope(
         terminal,
         terminal.heightMm / 1000,

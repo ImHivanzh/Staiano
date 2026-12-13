@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import type { Project } from "@/schemas/project";
 import { addRectangle, createProject } from "../project";
 import { applyProposal, buildProposal } from "./propose";
+import { footprintCorners } from "../geometry/footprint";
+import { pointInPolygon } from "../geometry/primitives";
 
 function fixture(loads: number[] = [1200, 1200]): Project {
   let project = createProject("Proposta");
@@ -182,6 +184,40 @@ it("ducted: una macchina per piano e bocchette per stanza; apply crea installazi
     (d) => d.kind === "terminal" && d.roomId === machine.roomId,
   )!;
   expect(sameRoomTerminal.position).not.toEqual(machine.position);
+});
+
+it("ducted stanza piccola: bozze macchina e bocchetta della stessa stanza non si sovrappongono", () => {
+  let project = createProject("Proposta stanza piccola");
+  project = addRectangle(project, project.floors[0].id, {
+    width: 3,
+    length: 3,
+    height: 2.7,
+    name: "Piccola",
+  });
+  project.rooms = project.rooms.map((room) => ({
+    ...room,
+    designLoadW: 1200,
+  }));
+  const proposal = buildProposal(project, { typology: "ducted" });
+  expect(proposal.ductedMachines).toHaveLength(1);
+  const { widthMm, depthMm } = proposal.ductedMachines[0];
+  expect(widthMm).toBeGreaterThan(0);
+  expect(depthMm).toBeGreaterThan(0);
+  const result = applyProposal(project, proposal);
+  expect(result.failures).toEqual([]);
+  const drafts = result.project.ductedDrafts ?? [];
+  const machine = drafts.find((d) => d.kind === "machine")!;
+  const terminal = drafts.find(
+    (d) => d.kind === "terminal" && d.roomId === machine.roomId,
+  )!;
+  expect(terminal).toBeTruthy();
+  const footprint = footprintCorners(
+    machine.position,
+    widthMm! / 1000,
+    depthMm! / 1000,
+    0,
+  );
+  expect(pointInPolygon(terminal.position, footprint)).toBe(false);
 });
 
 it("ducted piano oltre il campo di catalogo: warning e piano saltato", () => {

@@ -467,18 +467,21 @@ it.each(["upper", "lower", "left", "right", "rear", "front"] as const)(
     });
     const duct = { ...p.ducts![0], routing: "manual" as const, waypoints: [] };
     const route = ductRoute(p, duct);
+    // La rotazione del plenum macchina non è una scelta dell'operatore: la
+    // posa resa è sempre quella sintetica della macchina.
+    const posed = machinePlenum(p, p.hvacSystems[0].id, source.use) ?? source;
     // Con il corpo comodo lo stacco nasce dalla geometria calcolata; solo le
     // facce che il corpo macchina non modella restano al collare dichiarato.
     const geometry = placedPlenumGeometry(p, source);
     const port = geometry?.ports[0];
     const mouth = port && portMouthMm(port);
     const start = mouth
-      ? plenumLocalToPlan(source, [
+      ? plenumLocalToPlan(posed, [
           mouth[0] / 1000,
           mouth[1] / 1000,
           mouth[2] / 1000,
         ])
-      : attachedPlenumPorts(p, source)[0];
+      : attachedPlenumPorts(p, posed)[0];
     expect(route[0]).toMatchObject({
       x: start.x,
       y: start.y,
@@ -496,26 +499,26 @@ it.each(["upper", "lower", "left", "right", "rear", "front"] as const)(
           ? new Vector3(0, -1, 0)
           : connectionPosition === "left"
             ? new Vector3(
-                -Math.cos(source.rotation),
+                -Math.cos(posed.rotation),
                 0,
-                -Math.sin(source.rotation),
+                -Math.sin(posed.rotation),
               )
             : connectionPosition === "right"
               ? new Vector3(
-                  Math.cos(source.rotation),
+                  Math.cos(posed.rotation),
                   0,
-                  Math.sin(source.rotation),
+                  Math.sin(posed.rotation),
                 )
               : connectionPosition === "front"
                 ? new Vector3(
-                    -Math.sin(source.rotation),
+                    -Math.sin(posed.rotation),
                     0,
-                    Math.cos(source.rotation),
+                    Math.cos(posed.rotation),
                   )
                 : new Vector3(
-                    Math.sin(source.rotation),
+                    Math.sin(posed.rotation),
                     0,
-                    -Math.cos(source.rotation),
+                    -Math.cos(posed.rotation),
                   );
     expect(direction.dot(outward)).toBeGreaterThan(0.999);
   },
@@ -563,10 +566,21 @@ it("connects a terminal that is still unconnected before proposing the route", (
   const terminal = p.airTerminals[0];
   const plenum = p.plenums.find((item) => item.attachmentId === terminal.id)!;
   const machine = p.hvacSystems[0].indoorUnits[0];
+  // La posa automatica del fixture cade sull'angolo della macchina: con il
+  // guard di collisione la connessione interna rifiuterebbe. Sposta la
+  // bocchetta libera dalla macchina (il sync riposa il suo plenum).
+  const dx = 5.6 - terminal.position.x;
+  const dy = 1.0 - terminal.position.y;
   p = {
     ...p,
     airTerminals: p.airTerminals.map((item) =>
-      item.id === terminal.id ? { ...item, systemId: null } : item,
+      item.id === terminal.id
+        ? {
+            ...item,
+            systemId: null,
+            position: { x: item.position.x + dx, y: item.position.y + dy },
+          }
+        : item,
     ),
     plenums: p.plenums.map((item) =>
       item.id === plenum.id ? { ...item, systemId: null } : item,

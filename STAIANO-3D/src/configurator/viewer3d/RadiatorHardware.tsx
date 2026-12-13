@@ -109,6 +109,11 @@ export function RadiatorHardware({
 }: {
   item: Project["radiators"][number];
 }) {
+  const variant = radiatorProductAtVersion(
+    item.productId,
+    item.catalogVersion,
+  );
+  const isGlobal = Boolean(globalSectionFor(item, variant));
   const finishes = useMemo(
     () => [
       resolveInstalledRadiatorFinish(item, "valve"),
@@ -119,32 +124,35 @@ export function RadiatorHardware({
   );
   const materials = useMemo(
     () =>
-      finishes.map(
-        (f) =>
-          new THREE.MeshStandardMaterial({
-            color: f?.colorHex ?? "#c6cbd0",
-            metalness: f && f.kind !== "metal" ? 0.08 : 0.75,
-            roughness: f && f.kind !== "metal" ? 0.3 : 0.2,
-          }),
+      finishes.map((f, index) =>
+        // Global: kit valvola/detentore dritto bianco RAL 9010 da scheda, sempre.
+        isGlobal && index < 2
+          ? new THREE.MeshStandardMaterial({
+              color: "#f2efe6",
+              metalness: 0.05,
+              roughness: 0.35,
+            })
+          : new THREE.MeshStandardMaterial({
+              color: f?.colorHex ?? "#c6cbd0",
+              metalness: f && f.kind !== "metal" ? 0.08 : 0.75,
+              roughness: f && f.kind !== "metal" ? 0.3 : 0.2,
+            }),
       ),
-    [finishes],
+    [finishes, isGlobal],
   );
   useEffect(
     () => () => materials.forEach((m) => m.dispose()),
     [materials],
   );
-  const variant = radiatorProductAtVersion(
-    item.productId,
-    item.catalogVersion,
-  );
   const stubs = radiatorHardwareStubs(item, variant);
 
   const { placements, extraStubs } = useMemo(() => {
+    // Global: niente GLB Caleffi a squadra (cappuccio a disco = "pallino");
+    // restano gli stub assiali bianchi del kit dritto da scheda.
+    if (isGlobal) return { placements: [], extraStubs: stubs };
     const consumed = new Set<RadiatorHardwareStub>();
     const placements: Placement[] = [];
-    const axial =
-      globalSectionFor(item, variant) ||
-      hasAxialRadiatorConnections(item, variant);
+    const axial = hasAxialRadiatorConnections(item, variant);
     for (const materialIndex of [0, 1] as const) {
       const model = materialIndex === 0 ? "valve" : "lockshield";
       if (axial) {
@@ -199,7 +207,7 @@ export function RadiatorHardware({
       placements,
       extraStubs: stubs.filter((s) => !consumed.has(s)),
     };
-  }, [item, variant, stubs]);
+  }, [item, variant, stubs, isGlobal]);
 
   const urlOf = (model: Placement["model"]) =>
     model === "valve"

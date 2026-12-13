@@ -726,18 +726,20 @@ describe("stub hardware valvola/detentore", () => {
     }
   });
 
-  it("Global invariato: 3 segmenti per lato a z dedicata + sfiato superiore", () => {
+  it("Global: kit dritto assiale bianco (3 segmenti/lato) + tappo e sfiato in alto", () => {
     const variant = radiatorProducts.find(
       (v) => v.manufacturer === "Global" && v.family === "VIP",
     )!;
     const item = itemOf(variant);
     const stubs = radiatorHardwareStubs(item, variant);
-    expect(stubs).toHaveLength(7);
+    expect(stubs).toHaveLength(8);
     const h = item.heightMm / 1000;
     const w = item.widthMm / 1000;
     const y = -h / 2 + (variant.heightMm - variant.interaxisMm) / 2000;
     const z = Math.min(item.depthMm / 2000 - 0.0325, 0.04);
     const lower = stubs.slice(0, 6);
+    // Valvola (sx, materiale 0) e detentore (dx, materiale 1): solo stub assiali
+    // dritti lato radiatore, niente corpo a squadra frontale.
     expect(lower.every((s) => s.axis === "x" && s.z === z && s.y === y)).toBe(
       true,
     );
@@ -746,7 +748,21 @@ describe("stub hardware valvola/detentore", () => {
       [w / 2 + 0.027, 0.03, 0.0125],
       [w / 2 + 0.051, 0.018, 0.02],
     ]);
-    const vent = stubs[6];
+    expect(
+      lower.filter((s) => s.x > 0).every((s) => s.materialIndex === 1),
+    ).toBe(true);
+    // Tappo cieco in alto a sinistra, alla stessa quota speculare delle connessioni.
+    const plug = stubs[6];
+    expect(plug).toMatchObject({
+      axis: "x",
+      materialIndex: 0,
+      radius: 0.016,
+      length: 0.012,
+      z,
+    });
+    expect(plug.x).toBeCloseTo(-(w / 2 + 0.006), 12);
+    expect(plug.y).toBeCloseTo(h / 2 - (y + h / 2), 12);
+    const vent = stubs[7];
     expect(vent).toMatchObject({
       axis: "y",
       materialIndex: 0,
@@ -757,6 +773,21 @@ describe("stub hardware valvola/detentore", () => {
     expect(vent.x).toBeCloseTo(w / 2 - 0.04, 12);
     expect(vent.y).toBeCloseTo(h / 2 + 0.004, 12);
     expect(vent.z).toBe(0);
+    // OSCAR: detentore destro assiale a 23 mm dal fondo (interasse 1200 su 1246).
+    const oscar = radiatorProducts.find((v) => v.id === "global-oscar-1200")!;
+    const oscarItem = itemOf(oscar);
+    const oscarStubs = radiatorHardwareStubs(oscarItem, oscar);
+    const lockshield = oscarStubs.filter(
+      (s) => s.materialIndex === 1 && s.axis === "x",
+    );
+    expect(lockshield).toHaveLength(3);
+    expect(
+      lockshield.every(
+        (s) =>
+          s.x > oscarItem.widthMm / 2000 &&
+          Math.abs(s.y + oscarItem.heightMm / 2000 - 0.023) < 1e-12,
+      ),
+    ).toBe(true);
   });
 
   it("generico (towel-like) invariato: verticale + orizzontale frontale alle connessioni", () => {

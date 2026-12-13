@@ -82,11 +82,12 @@ it("cambiando lunghezza e modello della bocchetta il plenum segue la scheda", ()
   const initial = plenumOf(project, terminalId);
   expect(initial.widthMm).toBe(1000);
 
+  // Punto a x=5: la bocchetta da 2000 mm centrata a x=4 entrava nella macchina (x=3).
   const switched = syncAttachedPlenums(
     saveTerminalOnPlan(
       project,
       input(project, last.id, 2000) as never,
-      { x: 4, y: 3 },
+      { x: 5, y: 3 },
       terminalId,
     ),
     project,
@@ -116,7 +117,7 @@ it("un plenum con misure dichiarate non viene riscritto", () => {
     saveTerminalOnPlan(
       custom,
       input(custom, family.variants.at(-1)!.id, 2000) as never,
-      { x: 4, y: 3 },
+      { x: 5, y: 3 },
       terminalId,
     ),
     custom,

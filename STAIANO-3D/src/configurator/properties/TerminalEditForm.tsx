@@ -178,7 +178,7 @@ export function TerminalEditForm({
             [
               "rotation",
               "Orientamento bocchetta (gradi)",
-              (t.rotation * 180) / Math.PI,
+              Math.round(((t.rotation * 180) / Math.PI) * 10) / 10,
             ],
             ["x", "Posizione X bocchetta (m)", t.position.x],
             ["y", "Posizione Y bocchetta (m)", t.position.y],

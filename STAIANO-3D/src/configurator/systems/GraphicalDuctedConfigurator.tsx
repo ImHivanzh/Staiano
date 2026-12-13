@@ -88,6 +88,7 @@ import {
   copyCategoryLabels,
   copyDeviceProperties,
 } from "@/domain/copy-properties";
+import { addWallControl } from "@/domain/wall-controls/apply";
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
@@ -494,7 +495,9 @@ export function GraphicalDuctedConfigurator({
         ? "Clicca una bocchetta o una macchina per creare il plenum già collegato. Escape annulla."
         : mode === "terminalCasing"
           ? "Finto pilastro da bocchetta: clicca una bocchetta a parete configurata (o il suo plenum). Lo strumento resta attivo per le altre bocchette; Escape lo disarma."
-          : mode === "heatPump"
+          : mode === "terminalBeam"
+            ? "Falsa trave da bocchetta: clicca una bocchetta a parete alta configurata (o il suo plenum). Lo strumento resta attivo per le altre bocchette; Escape lo disarma."
+            : mode === "heatPump"
           ? "Clicca per inserire la pompa all’esterno. Escape annulla."
           : mode === "radiator" ||
               mode === "fanCoil" ||
@@ -732,9 +735,14 @@ export function GraphicalDuctedConfigurator({
       }
       return;
     }
-    if (mode === "terminalCasing") {
+    if (mode === "terminalCasing" || mode === "terminalBeam") {
       // Prima del blocco activate: un doppio clic crea la cassa, non apre la
       // configurazione della bocchetta. Lo strumento resta armato.
+      const variant = mode === "terminalBeam" ? "beam" : "casing";
+      const label =
+        variant === "beam"
+          ? "Falsa trave da bocchetta"
+          : "Finto pilastro da bocchetta";
       const clickedId = deviceId ?? draftId;
       const clickedPlenum = clickedId
         ? project.plenums.find((item) => item.id === clickedId)
@@ -750,20 +758,20 @@ export function GraphicalDuctedConfigurator({
       if (!casingTerminal) {
         setNotice(
           clickedDraft?.kind === "terminal"
-            ? "Bozza di bocchetta non configurata: posizionala e configurala a parete prima di creare il finto pilastro."
-            : "Clicca una bocchetta a parete configurata o il suo plenum per creare il finto pilastro da bocchetta.",
+            ? `Bozza di bocchetta non configurata: posizionala e configurala a parete prima di creare il ${variant === "beam" ? "la falsa trave" : "il finto pilastro"}.`
+            : `Clicca una bocchetta a parete configurata o il suo plenum per creare il ${label.toLowerCase()}.`,
         );
         return;
       }
       if (casingTerminal.mounting === "ceiling") {
         setNotice(
-          "Finto pilastro da bocchetta solo a parete: questa bocchetta è a soffitto.",
+          `${label} solo a parete: questa bocchetta è a soffitto.`,
         );
         return;
       }
       if (casingTerminal.mounting !== "wall" || !casingTerminal.wallId) {
         setNotice(
-          "Bocchetta non agganciata a una parete: agganciala al muro (o è già sulla faccia frontale della sua cassa) prima di creare il finto pilastro.",
+          `Bocchetta non agganciata a una parete: agganciala al muro (o è già sulla faccia frontale della sua cassa) prima di creare il ${label.toLowerCase()}.`,
         );
         return;
       }
@@ -771,13 +779,13 @@ export function GraphicalDuctedConfigurator({
       try {
         // Pre-validazione sul progetto mostrato: i rifiuti diventano notice,
         // senza toccare lo store. Il commit ricalcola poi sulla baseline.
-        addTerminalCasing(project, casingTerminal.id);
+        addTerminalCasing(project, casingTerminal.id, variant);
       } catch (e) {
         setNotice(e instanceof Error ? e.message : "Operazione non riuscita.");
         return;
       }
       commit((current) => {
-        const created = addTerminalCasing(current, casingTerminal.id);
+        const created = addTerminalCasing(current, casingTerminal.id, variant);
         holder.notice = created.notice;
         return created.project;
       });
@@ -1554,6 +1562,15 @@ export function GraphicalDuctedConfigurator({
             >
               <EquipmentIcon type="drywall" />
             </button>
+            <button
+              className={`bottone chiara ${styles.iconButton}`}
+              aria-label="Falsa trave da bocchetta"
+              title="Falsa trave da bocchetta: crea la trave cava sulla bocchetta a parete alta (resta attivo, Escape disarma)"
+              aria-pressed={mode === "terminalBeam"}
+              onClick={() => start("terminalBeam")}
+            >
+              <EquipmentIcon type="beam" />
+            </button>
             <span className={styles.toolSeparator} aria-hidden="true" />
             <button
               className={`bottone chiara ${styles.iconButton}`}
@@ -1580,6 +1597,7 @@ export function GraphicalDuctedConfigurator({
                 onClick={() => setUse("supply")}
               >
                 <ArrowDown size={20} aria-hidden="true" />
+                <span className={styles.useLabel}>Mandata</span>
               </button>
               <button
                 type="button"
@@ -1591,6 +1609,7 @@ export function GraphicalDuctedConfigurator({
                 onClick={() => setUse("return")}
               >
                 <ArrowUp size={20} aria-hidden="true" />
+                <span className={styles.useLabel}>Ripresa</span>
               </button>
             </div>
             <span className={styles.toolSeparator} aria-hidden="true" />
@@ -1755,6 +1774,29 @@ export function GraphicalDuctedConfigurator({
                 </details>
               )}
           </div>
+          {!configurationOnly &&
+            selectedTerminal &&
+            !terminalOpen &&
+            !configurationBlock(project, selectedTerminal.id) &&
+            !needsTerminalReconfiguration(selectedTerminal) && (
+              <details
+                key={selectedTerminal.id}
+                className="riquadro-apribile"
+                open
+              >
+                <summary>
+                  Posizione e accessori della bocchetta selezionata
+                </summary>
+                <TerminalEditForm
+                  project={project}
+                  id={selectedTerminal.id}
+                />
+                <TerminalCommercialOptions
+                  project={project}
+                  terminalId={selectedTerminal.id}
+                />
+              </details>
+            )}
           {system && balance && returnBalance && (
             <div className={styles.balance} role="status">
               <div className={styles.balanceIdentity}>
@@ -1885,6 +1927,7 @@ export function GraphicalDuctedConfigurator({
                     (item) => item.outdoorUnit.id,
                   ),
                   ...terminals.map((item) => item.id),
+                  ...(project.wallControls ?? []).map((item) => item.id),
                   ...systems.flatMap((item) =>
                     item.indoorUnits.map((unit) => unit.id),
                   ),
@@ -2556,18 +2599,32 @@ export function GraphicalDuctedConfigurator({
         </details>
       )}
       {!configurationOnly &&
-        selectedTerminal &&
-        !terminalOpen &&
-        !configurationBlock(project, selectedTerminal.id) &&
-        !needsTerminalReconfiguration(selectedTerminal) && (
-          <details className="riquadro-apribile">
-            <summary>Posizione e accessori della bocchetta selezionata</summary>
-            <TerminalEditForm project={project} id={selectedTerminal.id} />
-            <TerminalCommercialOptions
-              project={project}
-              terminalId={selectedTerminal.id}
-            />
-          </details>
+        installation.id &&
+        project.installations.some((item) => item.id === installation.id) && (
+          <button
+            type="button"
+            className="bottone chiara"
+            onClick={() => {
+              const before = new Set(
+                (useProjectStore.getState().project?.wallControls ?? []).map(
+                  (c) => c.id,
+                ),
+              );
+              commit((current) => addWallControl(current, installation.id));
+              const added = (
+                useProjectStore.getState().project?.wallControls ?? []
+              ).find((c) => !before.has(c.id));
+              if (added) {
+                setSelectedId(added.id);
+                if (mainPlan)
+                  useProjectStore
+                    .getState()
+                    .select({ kind: "device", id: added.id });
+              }
+            }}
+          >
+            Aggiungi comando a parete
+          </button>
         )}
     </section>
   );

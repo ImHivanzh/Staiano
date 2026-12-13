@@ -1,4 +1,5 @@
 import type { CeilingBand, Room } from "@/schemas/project";
+import { formatNumber } from "@/utils/format";
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(Number.isFinite(value) ? value : min, min));
@@ -356,7 +357,14 @@ const hDim = (a: number, b: number, y: number) =>
 const vDim = (x: number, a: number, b: number) =>
   `M${x} ${a}V${b}M${x} ${a}l-3 6M${x} ${a}l3 6M${x} ${b}l-3 -6M${x} ${b}l3 -6`;
 
-/** Prospetto del muro con il foro in scala e le quote da inserire. */
+// Frecce grandi per le quote dell'apertura (quelle piccole servono agli schemi compatti).
+const dimH = (a: number, b: number, y: number) =>
+  `M${a} ${y}H${b}M${a} ${y}l10 -4.5M${a} ${y}l10 4.5M${b} ${y}l-10 -4.5M${b} ${y}l-10 4.5`;
+const dimV = (x: number, a: number, b: number) =>
+  `M${x} ${a}V${b}M${x} ${a}l-4.5 10M${x} ${a}l4.5 10M${x} ${b}l-4.5 -10M${x} ${b}l4.5 -10`;
+
+/** Prospetto del muro in scala unica, con le quote numeriche sulle frecce.
+ * hinge/swing sono opzionali: servono solo a disegnare l'arco della porta. */
 export function OpeningSketch({
   type,
   wallLengthM,
@@ -365,6 +373,8 @@ export function OpeningSketch({
   widthM,
   heightM,
   sillM,
+  hinge = "start",
+  swing = "right",
 }: {
   type: "door" | "window";
   wallLengthM: number;
@@ -373,97 +383,290 @@ export function OpeningSketch({
   widthM: number;
   heightM: number;
   sillM: number;
+  hinge?: "start" | "end";
+  swing?: "right" | "left";
 }) {
-  const wall = { x: 24, y: 12, w: 212, h: 84 };
-  const kx = wall.w / Math.max(wallLengthM, 0.1);
-  const ky = wall.h / Math.max(wallHeightM, 0.1);
-  const offset = clamp(offsetM, 0, wallLengthM);
-  const sill = type === "window" ? clamp(sillM, 0, wallHeightM) : 0;
-  const left = wall.x + offset * kx;
-  const width = Math.max(2, Math.min(widthM, wallLengthM - offset) * kx);
-  const bottom = wall.y + wall.h - sill * ky;
-  const height = Math.max(2, Math.min(heightM, wallHeightM - sill) * ky);
-  const dimY = wall.y + wall.h + 12;
+  const W = 560;
+  const H = 350;
+  const floorY = 262;
+  const availX = 54;
+  const availW = 376;
+  const len = Math.max(Number.isFinite(wallLengthM) ? wallLengthM : 0, 0.1);
+  const hgt = Math.max(Number.isFinite(wallHeightM) ? wallHeightM : 0, 0.1);
+  // Scala unica: il foro mantiene le proporzioni reali, la parete sta centrata.
+  const k = Math.min(availW / len, 208 / hgt);
+  const wallW = len * k;
+  const wallH = hgt * k;
+  const wallX = availX + (availW - wallW) / 2;
+  const wallRight = wallX + wallW;
+  const wallTop = floorY - wallH;
+  const num = (v: number) => (Number.isFinite(v) ? v : 0);
+  const off = num(offsetM);
+  const wid = num(widthM);
+  const hei = num(heightM);
+  const sill = type === "window" ? num(sillM) : 0;
+  const leftRaw = wallX + off * k;
+  const rightRaw = leftRaw + wid * k;
+  const bottomRaw = floorY - sill * k;
+  const topRaw = bottomRaw - hei * k;
+  const left = clamp(leftRaw, wallX, wallRight);
+  const right = Math.max(left, clamp(rightRaw, wallX, wallRight));
+  const bottom = clamp(bottomRaw, wallTop, floorY);
+  const top = Math.min(bottom, clamp(topRaw, wallTop, floorY));
+  const openW = right - left;
+  const openH = bottom - top;
+  const fuori =
+    off < 0 ||
+    sill < 0 ||
+    off + wid > len + 1e-7 ||
+    sill + hei > hgt + 1e-7;
+  // Parti del foro fuori dalla parete, disegnate in rosso tratteggiato.
+  const oltre: { x: number; y: number; w: number; h: number }[] = [];
+  if (rightRaw > wallRight && openW > 1 && openH > 1)
+    oltre.push({
+      x: wallRight,
+      y: top,
+      w: Math.min(rightRaw, W - 8) - wallRight,
+      h: openH,
+    });
+  if (leftRaw < wallX && openW > 1 && openH > 1)
+    oltre.push({
+      x: Math.max(leftRaw, 4),
+      y: top,
+      w: wallX - Math.max(leftRaw, 4),
+      h: openH,
+    });
+  if (topRaw < wallTop && openW > 1)
+    oltre.push({
+      x: left,
+      y: Math.max(topRaw, 6),
+      w: openW,
+      h: wallTop - Math.max(topRaw, 6),
+    });
+  if (bottomRaw > floorY && openW > 1)
+    oltre.push({
+      x: left,
+      y: floorY,
+      w: openW,
+      h: Math.min(bottomRaw, H - 6) - floorY,
+    });
+  const dimOffsetY = floorY + 38;
+  const dimWidthY = floorY + 68;
+  const mostraDistanza = off * k > 34;
+  const mostraDavanzale = type === "window" && sill * k > 24;
+  const dimHeightX = wallRight + 18;
+  const dimSillX = left - 16;
+  // Arco della porta: dal lato cerniera verso il lato libero.
+  const hingeEnd = hinge === "end";
+  const pivotX = hingeEnd ? right - 3 : left + 3;
+  const freeDir = hingeEnd ? -1 : 1;
+  const arcR = Math.min(openW * 0.72, openH * 0.72, 96);
+  const arcMidX = pivotX + freeDir * arcR * 0.7071;
+  const arcMidY = bottom - arcR * 0.7071;
+  // La punta segue il verso: destra lungo l'arco, sinistra all'indietro.
+  const verso = swing === "right" ? 1 : -1;
+  const tanX = freeDir * 0.7071 * verso;
+  const tanY = 0.7071 * verso;
+  const punta = (segno: number) => ({
+    x: arcMidX - tanX * 11 + -tanY * 5 * segno,
+    y: arcMidY - tanY * 11 + tanX * 5 * segno,
+  });
+  const ala1 = punta(1);
+  const ala2 = punta(-1);
+  const metro = (v: number) => `${formatNumber(v)} m`;
   return (
     <svg
-      className="schema-inspector"
-      viewBox="0 0 260 130"
+      className="schema-inspector schema-apertura"
+      viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Prospetto del muro: ${type === "door" ? "porta" : "finestra"} con distanza dall’inizio parete, larghezza e altezza del foro${type === "window" ? " e quota del davanzale" : ""}`}
+      aria-label={`Prospetto: ${type === "door" ? "porta" : "finestra"} da ${metro(off)}, larga ${metro(wid)}, alta ${metro(hei)}${type === "window" ? `, davanzale ${metro(sill)}` : `, cerniera ${hingeEnd ? "a destra" : "a sinistra"}, si apre verso ${swing === "right" ? "destra" : "sinistra"}`}${fuori ? ", foro fuori dal muro" : ""}`}
     >
+      <text x={wallX} y={wallTop - 12} className="schema-valore-piccolo">
+        inizio parete
+      </text>
+      <text
+        x={wallRight}
+        y={wallTop - 12}
+        textAnchor="end"
+        className="schema-valore-piccolo"
+      >
+        fine parete
+      </text>
       <rect
-        x={wall.x}
-        y={wall.y}
-        width={wall.w}
-        height={wall.h}
-        className="schema-stanza"
+        x={wallX}
+        y={wallTop}
+        width={wallW}
+        height={wallH}
+        className="schema-stanza schema-apertura-muro"
       />
       <rect
-        x={left}
-        y={bottom - height}
-        width={width}
-        height={height}
-        className="schema-vuoto"
-      />
-      <rect
-        x={wall.x - 4}
-        y={wall.y + wall.h}
-        width={wall.w + 8}
-        height="3"
+        x={wallX - 10}
+        y={floorY}
+        width={wallW + 20}
+        height="8"
         className="schema-muro-pieno"
       />
-      {offset * kx > 18 && (
+      {openW > 1 && openH > 1 && (
         <>
-          <path d={hDim(wall.x, left, dimY)} className="schema-freccia" />
+          <rect
+            x={left}
+            y={top}
+            width={openW}
+            height={openH}
+            className="schema-vuoto"
+          />
+          {type === "door" ? (
+            <>
+              <rect
+                x={left + 3}
+                y={top + 3}
+                width={Math.max(openW - 6, 2)}
+                height={Math.max(openH - 3, 2)}
+                className="schema-porta-pannello"
+              />
+              {arcR > 14 && (
+                <>
+                  <path
+                    d={`M${pivotX} ${bottom - arcR}A${arcR} ${arcR} 0 0 ${freeDir > 0 ? 1 : 0} ${pivotX + freeDir * arcR} ${bottom}`}
+                    className="schema-apertura-arco"
+                  />
+                  <path
+                    d={`M${ala1.x} ${ala1.y}L${arcMidX} ${arcMidY}L${ala2.x} ${ala2.y}`}
+                    className="schema-freccia"
+                  />
+                </>
+              )}
+              <line
+                x1={pivotX}
+                x2={pivotX}
+                y1={top + 8}
+                y2={top + 28}
+                className="schema-porta-cerniera"
+              />
+              <line
+                x1={pivotX}
+                x2={pivotX}
+                y1={bottom - 28}
+                y2={bottom - 8}
+                className="schema-porta-cerniera"
+              />
+              <circle
+                cx={hingeEnd ? left + 14 : right - 14}
+                cy={bottom - openH * 0.48}
+                r="5"
+                className="schema-maniglia"
+              />
+            </>
+          ) : (
+            <>
+              <rect
+                x={left + 3}
+                y={top + 3}
+                width={Math.max(openW - 6, 2)}
+                height={Math.max(openH - 6, 2)}
+                className="schema-finestra-vetro"
+              />
+              <path
+                d={`M${left + openW / 2} ${top + 3}V${bottom - 3}M${left + 3} ${top + openH / 2}H${right - 3}`}
+                className="schema-telaio"
+              />
+              <rect
+                x={left - 5}
+                y={bottom}
+                width={openW + 10}
+                height="6"
+                className="schema-davanzale"
+              />
+            </>
+          )}
+        </>
+      )}
+      {oltre
+        .filter((r) => r.w > 1 && r.h > 1)
+        .map((r, i) => (
+          <rect
+            key={i}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={r.h}
+            className="schema-fuori"
+          />
+        ))}
+      {mostraDistanza && (
+        <>
+          <path
+            d={`M${wallX} ${floorY + 6}V${dimOffsetY + 5}M${left} ${floorY + 6}V${dimOffsetY + 5}`}
+            className="schema-guida"
+          />
+          <path d={dimH(wallX, left, dimOffsetY)} className="schema-freccia" />
           <text
-            x={(wall.x + left) / 2}
-            y={dimY + 14}
+            x={(wallX + left) / 2}
+            y={dimOffsetY - 7}
             textAnchor="middle"
-            className="schema-testo"
+            className="schema-valore"
           >
-            distanza
+            {metro(off)}
           </text>
         </>
       )}
-      <path d={hDim(left, left + width, dimY)} className="schema-freccia" />
-      <text
-        x={left + width / 2}
-        y={dimY + 14}
-        textAnchor="middle"
-        className="schema-testo"
-      >
-        larghezza
-      </text>
-      <path
-        d={vDim(left + width + 6, bottom - height, bottom)}
-        className="schema-freccia"
-      />
-      <text
-        x={left + width + 12}
-        y={bottom - height / 2 + 4}
-        className="schema-testo"
-      >
-        altezza
-      </text>
-      {sill * ky > 14 && (
+      {openW > 1 && (
         <>
           <path
-            d={vDim(left - 6, bottom, wall.y + wall.h)}
+            d={`M${left} ${floorY + 6}V${dimWidthY + 5}M${right} ${floorY + 6}V${dimWidthY + 5}`}
+            className="schema-guida"
+          />
+          <path d={dimH(left, right, dimWidthY)} className="schema-freccia" />
+          <text
+            x={(left + right) / 2}
+            y={dimWidthY - 7}
+            textAnchor="middle"
+            className="schema-valore"
+          >
+            {metro(wid)}
+          </text>
+        </>
+      )}
+      {openH > 10 && (
+        <>
+          <path
+            d={`M${right + 4} ${top}H${dimHeightX + 4}M${right + 4} ${bottom}H${dimHeightX + 4}`}
+            className="schema-guida"
+          />
+          <path
+            d={dimV(dimHeightX, top, bottom)}
             className="schema-freccia"
           />
           <text
-            x={left - 12}
-            y={bottom + (sill * ky) / 2 + 4}
-            textAnchor="end"
-            className="schema-testo"
+            x={dimHeightX + 9}
+            y={(top + bottom) / 2 + 6}
+            className="schema-valore"
           >
-            davanzale
+            {metro(hei)}
           </text>
         </>
       )}
-      <text x={wall.x} y="8" className="schema-testo">
-        inizio parete
-      </text>
+      {mostraDavanzale && openH > 1 && (
+        <>
+          <path
+            d={`M${dimSillX - 4} ${bottom}H${left - 4}M${dimSillX - 4} ${floorY}H${left - 4}`}
+            className="schema-guida"
+          />
+          <path
+            d={dimV(dimSillX, bottom, floorY)}
+            className="schema-freccia"
+          />
+          <text
+            x={dimSillX - 9}
+            y={(bottom + floorY) / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 ${dimSillX - 9} ${(bottom + floorY) / 2})`}
+            className="schema-valore"
+          >
+            {metro(sill)}
+          </text>
+        </>
+      )}
     </svg>
   );
 }

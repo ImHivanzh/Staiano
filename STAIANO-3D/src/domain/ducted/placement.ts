@@ -447,6 +447,48 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   return withBody;
 }
 
+/**
+ * Posa stantia del plenum macchina salvato: la rotazione non è una scelta
+ * dell'operatore (il ribaltamento a 180° la rifiuta), quindi si riallinea
+ * sempre alla posa sintetica; la posizione si corregge solo se il corpo sta
+ * dalla parte sbagliata della macchina. Un plenum bloccato resta com'è.
+ */
+function correctMachinePlenumPose(project: Project, saved: Plenum): Plenum {
+  if (saved.locked) return saved;
+  const unit = plenumMachineUnit(project, saved);
+  if (!unit) return saved;
+  const rotation =
+    saved.use === "return" ? unit.rotation + Math.PI : unit.rotation;
+  const forward =
+    saved.use === "return"
+      ? { x: Math.sin(unit.rotation), y: -Math.cos(unit.rotation) }
+      : { x: -Math.sin(unit.rotation), y: Math.cos(unit.rotation) };
+  const dx = saved.position.x - unit.position.x;
+  const dy = saved.position.y - unit.position.y;
+  const wrongSide = dx * forward.x + dy * forward.y < 0;
+  const turned =
+    Math.abs(
+      Math.atan2(
+        Math.sin(rotation - saved.rotation),
+        Math.cos(rotation - saved.rotation),
+      ),
+    ) > 1e-6;
+  if (!wrongSide && !turned) return saved;
+  const gap = (unit.depthMm + saved.depthMm) / 2000;
+  return {
+    ...saved,
+    rotation,
+    ...(wrongSide
+      ? {
+          position: {
+            x: unit.position.x + forward.x * gap,
+            y: unit.position.y + forward.y * gap,
+          },
+        }
+      : {}),
+  };
+}
+
 /** Saved or catalogue-sized body, shared by the channel view and its endpoints. */
 export function machinePlenum(
   project: Project,
@@ -474,7 +516,8 @@ export function machinePlenum(
     !geometry.bodyHeightMm ||
     !geometry.totalDepthMm
   ) {
-    if (!saved || saved.status !== "proposed") return saved ?? null;
+    if (!saved || saved.status !== "proposed")
+      return saved ? correctMachinePlenumPose(project, saved) : null;
     // Geometria completa assente (macchina bare senza raccordo di catalogo):
     // posa e profondità dalla stessa geometria provvisoria della shell 3D,
     // altrimenti transizione e corpo divergono e il plenum si sfilà.
@@ -530,6 +573,6 @@ export function machinePlenum(
   return saved
     ? saved.status === "proposed"
       ? { ...saved, ...plenum, id: saved.id, locked: saved.locked }
-      : saved
+      : correctMachinePlenumPose(project, saved)
     : plenum;
 }

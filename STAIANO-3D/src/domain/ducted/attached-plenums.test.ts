@@ -51,6 +51,7 @@ import {
   terminalPlenumConnections,
 } from "../air-terminals/commercial-bom";
 import { flexibleDuctCurve } from "./flexible-curve";
+import { casingAt } from "../geometry/pillars";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import { TRAPEZOIDAL_PLENUM_MM } from "../air-terminals/trapezoidal-plenum";
@@ -1487,6 +1488,71 @@ it("dentro un finto pilastro il plenum si allunga nel cavedio", () => {
   const reopened = fitPlenumsToCasings({ ...project, ducts: [frozen] });
   expect(reopened.ducts?.[0].routing).toBe("orthogonal");
   expect(reopened.ducts?.[0].waypoints).toEqual([]);
+});
+
+it("dentro una falsa trave cava il plenum si allunga nel vano (fit da bocchetta)", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000, "EDLH", "wall");
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  p = syncAttachedPlenums(p);
+  const center = p.rooms[0].centroid;
+  // Fascia 1000x500 in alto (soffitto stanza 2,7 m, fascia 500: vano 2,2–2,7);
+  // il plenum sta a quota 2,35 dentro il vano, come una bocchetta alta.
+  const beam = {
+    id: "beam",
+    floorId: p.floors[0].id,
+    kind: "beam" as const,
+    hollow: true,
+    position: { ...center },
+    rotation: 0,
+    widthMm: 1000,
+    depthMm: 500,
+    heightMm: 500,
+    locked: false,
+  };
+  const plenum = {
+    ...p.plenums[0],
+    status: "manual" as const,
+    position: { x: center.x, y: center.y + 0.15 },
+    rotation: 0,
+    depthMm: 200,
+    heightMm: 200,
+    portDiameterMm: 198,
+    elevationM: 2.35,
+  };
+  const terminal = {
+    ...p.airTerminals[0],
+    position: { x: center.x, y: center.y + 0.25 },
+    rotation: 0,
+    elevationM: 2.35,
+  };
+  const project = {
+    ...p,
+    plenums: [plenum],
+    airTerminals: [terminal],
+    pillars: [beam],
+    walls: [],
+  };
+  // Il default di casingAt esclude la trave (rotte/collisioni invariati):
+  // solo il fit del plenum la include.
+  expect(
+    casingAt(project, plenum.floorId, plenum.position, plenum.elevationM),
+  ).toBeUndefined();
+  expect(
+    casingAt(project, plenum.floorId, plenum.position, plenum.elevationM, true)
+      ?.id,
+  ).toBe("beam");
+  const fitted = plenumFitsCasing(project, plenum);
+  expect(fitted.depthMm).toBeGreaterThanOrEqual(250);
+  expect(fitted.depthMm).toBeLessThanOrEqual(400);
+  expect(fitted.catalogueBody).toBe(false);
+  expect(fitted.position.y).toBeLessThan(plenum.position.y);
+  expect(fitted.position.y + fitted.depthMm / 2000).toBeCloseTo(
+    plenum.position.y + plenum.depthMm / 2000,
+    9,
+  );
+  expect(plenumFitsCasing({ ...project, pillars: [] }, plenum)).toBe(plenum);
 });
 
 it("sugli stacchi laterali il corpo verticale distribuisce lungo z, quello orizzontale lungo y", () => {

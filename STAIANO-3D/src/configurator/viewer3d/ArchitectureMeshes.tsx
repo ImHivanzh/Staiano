@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -381,11 +381,35 @@ function DoorLeaf({
   const clearPress = () => {
     if (doorPressRef?.current?.id === opening.id) doorPressRef.current = null;
   };
+  // Swing dell'anta: niente prop rotation (React la riscriverebbe a ogni
+  // render annullando lo smorzamento); al montaggio nasce già al target.
+  const groupRef = useRef<THREE.Group>(null);
+  const placed = useRef(false);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [closed, invalidate]);
+  useFrame(({ invalidate: frameInvalidate }, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+    const target = closed ? 0 : -1.22;
+    if (!placed.current) {
+      placed.current = true;
+      group.rotation.y = target;
+      return;
+    }
+    if (Math.abs(group.rotation.y - target) > 0.001) {
+      // Lambda 6 (~0,5 s): più svelta delle griglie (3), anta più grande.
+      group.rotation.y = THREE.MathUtils.damp(group.rotation.y, target, 6, delta);
+      if (Math.abs(group.rotation.y - target) <= 0.001) group.rotation.y = target;
+      frameInvalidate();
+    }
+  });
   return (
     // Cerniera sul montante sinistro; 70° di apertura verso la stanza, 0° se chiusa in F4.
     <group
+      ref={groupRef}
       position={[left + rim, bottom, 0]}
-      rotation={[0, closed ? 0 : -1.22, 0]}
       userData={{ doorLeafId: opening.id, doorClosed: closed }}
       {...(onToggle
         ? {

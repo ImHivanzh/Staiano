@@ -1,8 +1,14 @@
 import { wallLevelOf } from "@/domain/air-terminals/wall-level";
 import type { Point, Project } from "@/schemas/project";
-import { placeDuctedMachine } from "./placement";
+import { machinePlenums, placeDuctedMachine } from "./placement";
 import { movePlacedDevice } from "../geometry/move-device";
-import { footprintInsideRoom } from "../geometry/footprint";
+import { footprintCorners, footprintInsideRoom } from "../geometry/footprint";
+import {
+  deviceEnvelope,
+  deviceEnvelopesOverlap,
+  type DeviceEnvelope,
+} from "../geometry/device-envelope";
+import { ductedMachineElevationM } from "./machine";
 import {
   addOperatorTerminal,
   type OperatorTerminalInput,
@@ -23,6 +29,90 @@ import {
   isTerminalFinishAvailable,
   terminalFinishChoices,
 } from "../air-terminals/finishes";
+
+export type TerminalMachineCollision = "machine" | "plenum";
+
+/**
+ * Collisione fisica terminale↔corpo macchina/plenum macchina sullo stesso
+ * piano (stessa semantica Z di `deviceEnvelopesOverlap`). Esente il plenum
+ * proprio del terminale (`plenumId`) e il plenum di cui è il diretto: lì
+ * l'ingaggio collare è voluto e la posa sta sotto la sua faccia di fondo.
+ * `onlySystemId` limita il controllo a un sistema (collegamento).
+ */
+export function terminalMachineCollision(
+  project: Project,
+  terminal: Project["airTerminals"][number],
+  onlySystemId?: string | null,
+): TerminalMachineCollision | null {
+  const envelope = deviceEnvelope(project, terminal.id);
+  if (!envelope) return null;
+  const systems = project.hvacSystems.filter(
+    (system) =>
+      system.type === "ducted" &&
+      (!onlySystemId || system.id === onlySystemId),
+  );
+  for (const system of systems) {
+    const unit = system.indoorUnits[0];
+    if (!unit || unit.floorId !== terminal.floorId) continue;
+    if (!project.rooms.some((room) => room.id === unit.roomId)) continue;
+    const centerZ = ductedMachineElevationM(project, system, unit);
+    const machine: DeviceEnvelope = {
+      deviceId: unit.id,
+      floorId: unit.floorId,
+      roomId: unit.roomId,
+      cornersXY: footprintCorners(
+        unit.position,
+        unit.widthMm / 1000,
+        unit.depthMm / 1000,
+        unit.rotation,
+      ),
+      minZ: centerZ - unit.heightMm / 2000,
+      maxZ: centerZ + unit.heightMm / 2000,
+    };
+    if (deviceEnvelopesOverlap(envelope, machine)) return "machine";
+  }
+  for (const system of systems)
+    for (const plenum of machinePlenums(project, system.id)) {
+      if (plenum.floorId !== terminal.floorId) continue;
+      if (plenum.elevationM == null) continue;
+      if (
+        plenum.id === terminal.plenumId ||
+        plenum.directTerminalId === terminal.id
+      )
+        continue;
+      const body: DeviceEnvelope = {
+        deviceId: plenum.id,
+        floorId: plenum.floorId,
+        roomId: plenum.roomId ?? "",
+        cornersXY: footprintCorners(
+          plenum.position,
+          plenum.widthMm / 1000,
+          plenum.depthMm / 1000,
+          plenum.rotation,
+        ),
+        minZ: plenum.elevationM - plenum.heightMm / 2000,
+        maxZ: plenum.elevationM + plenum.heightMm / 2000,
+      };
+      if (deviceEnvelopesOverlap(envelope, body)) return "plenum";
+    }
+  return null;
+}
+
+function assertTerminalClearOfMachine(
+  project: Project,
+  terminal: Project["airTerminals"][number],
+  onlySystemId?: string | null,
+) {
+  const hit = terminalMachineCollision(project, terminal, onlySystemId);
+  if (hit === "machine")
+    throw new Error(
+      "La bocchetta si sovrappone alla macchina canalizzata: spostala fuori dal suo ingombro.",
+    );
+  if (hit === "plenum")
+    throw new Error(
+      "La bocchetta si sovrappone al plenum della macchina: spostala fuori dal suo ingombro.",
+    );
+}
 
 export function placeDuctedDraft(
   project: Project,
@@ -388,7 +478,7 @@ export function saveTerminalOnPlan(
   const beforeIndex = project.airTerminals.findIndex((terminal) =>
     previousIds.has(terminal.id),
   );
-  return {
+  const result: Project = {
     ...positioned,
     hvacSystems: project.hvacSystems,
     ducts: project.ducts?.filter(
@@ -415,6 +505,21 @@ export function saveTerminalOnPlan(
               .filter((terminal) => !previousIds.has(terminal.id)),
           ],
   };
+  // Solo il sistema target: la collisione con un'altra macchina non blocca
+  // questo salvataggio (come in connect, dove il target è esplicito). Senza
+  // sistema derivabile (terminale pending libero) nessun assert: non esiste
+  // un plenum macchina di riferimento da cui tenere la bocchetta lontana.
+  const targetSystemId =
+    old?.systemId ??
+    old?.pendingSystemId ??
+    project.ductedDrafts?.find((draft) => draft.id === draftId)?.machineId ??
+    input.systemId ??
+    null;
+  if (targetSystemId)
+    for (const terminal of result.airTerminals)
+      if (addedIds.has(terminal.id))
+        assertTerminalClearOfMachine(result, terminal, targetSystemId);
+  return result;
 }
 
 export function connectTerminalOnPlan(
@@ -469,6 +574,12 @@ export function connectTerminalOnPlan(
       ))
   )
     throw new Error("Collega a una macchina posizionata sullo stesso piano.");
+  // Prima dell'assegnazione: il plenum libero che sta per ricevere la
+  // bocchetta non è ancora il suo, quindi un'intersezione con lui (o con la
+  // macchina del sistema) deve far fallire il collegamento, non legarsi.
+  if (systemId)
+    for (const member of members)
+      assertTerminalClearOfMachine(project, member, systemId);
   const ids = new Set(members.map((member) => member.id));
   const plenum = project.plenums.find(
     (plenum) =>

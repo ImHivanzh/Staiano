@@ -99,6 +99,7 @@ export function rescaleFloor(
     radiators: project.radiators.map(pose),
     airTerminals: project.airTerminals.map(pose),
     fanCoils: project.fanCoils?.map(pose),
+    wallControls: project.wallControls?.map(pose),
     pillars: project.pillars?.map((c) =>
       c.floorId === floorId ? { ...c, position: transform(c.position) } : c,
     ),

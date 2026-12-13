@@ -18,6 +18,7 @@ import { RadiatorFinishes } from "./RadiatorFinishes";
 import { StructuralProperties } from "./StructuralProperties";
 import { FanCoilProperties } from "./FanCoilProperties";
 import { HydronicProperties } from "./HydronicProperties";
+import { WallControlProperties } from "./WallControlProperties";
 import { AirOutdoorProperties } from "./AirOutdoorProperties";
 import { configurationBlock } from "@/domain/ducted/plan-connections";
 import { DuctPanel } from "../systems/DuctPanel";
@@ -46,6 +47,16 @@ export function DeviceProperties({
         {blocked}
       </p>
     );
+  if (project.wallControls?.some((u) => u.id === id)) {
+    const control = project.wallControls.find((u) => u.id === id)!;
+    return (
+      <WallControlProperties
+        key={`${id}-${control.setpointC}-${control.name}-${control.elevationM}`}
+        project={project}
+        id={id}
+      />
+    );
+  }
   if (project.fanCoils?.some((u) => u.id === id))
     return <FanCoilProperties project={project} id={id} />;
   if (project.hydronicSystems?.some((s) => s.outdoorUnit.id === id))

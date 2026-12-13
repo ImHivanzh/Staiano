@@ -42,6 +42,7 @@ import {
   Stack,
 } from "@phosphor-icons/react";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
+import { toggleWallControl } from "@/domain/wall-controls/apply";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { SketchScene } from "../sketch/SketchScene";
 import { SketchToolbar } from "../sketch/SketchToolbar";
@@ -49,7 +50,8 @@ import { useSketchStore } from "@/stores/sketch-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
 import { EquipmentIcon } from "../EquipmentIcon";
-import { bounds, pointInPolygon } from "@/domain/geometry/primitives";
+import { bounds, distance, pointInPolygon } from "@/domain/geometry/primitives";
+import { pillarFootprint, pillarSpanM } from "@/domain/geometry/pillars";
 import { splitCenterElevationM } from "@/domain/air-conditioning/elevation";
 import { projectOutdoorUnits } from "@/domain/hydronic/placement";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
@@ -476,6 +478,27 @@ export default function Viewer3D({
   // anta la riapre. Resettato all'uscita, conservato tra anteprima e render.
   const [closedDoorIds, setClosedDoorIds] = useState<Set<string>>(new Set());
   const doorPressRef = useRef<{ id: string; at: number } | null>(null);
+  // Stesso scudo per le griglie PUSH in F4-render (vedi leave più sotto).
+  const grillePressRef = useRef<{ id: string; at: number } | null>(null);
+  // Stesso scudo per il comando a parete in F4-render: il press non esce dalla foto.
+  const wallControlPressRef = useRef<{ id: string; at: number } | null>(null);
+  // F4: click sul comando a parete = on/off salvato + riflesso immediato su
+  // systemOn (globale in v1: con più impianti comanda l'ultimo azionato).
+  const toggleWallControlDevice = useCallback((id: string) => {
+    const before = useProjectStore
+      .getState()
+      .project?.wallControls?.find((c) => c.id === id);
+    if (!before) return;
+    useProjectStore
+      .getState()
+      .commit((proj) => toggleWallControl(proj, id));
+    // Solo se il commit è passato e lo stato committato è cambiato davvero.
+    const after = useProjectStore
+      .getState()
+      .project?.wallControls?.find((c) => c.id === id);
+    if (after && after.on !== before.on)
+      useCustomerView.setState({ systemOn: after.on });
+  }, []);
   const toggleDoor = useCallback(
     (id: string) =>
       setClosedDoorIds((current) => {
@@ -692,7 +715,8 @@ export default function Viewer3D({
     useProjectStore.setState({ planPlacementTool: "select" });
     if (
       p.plenums.some((item) => item.id === target.id) ||
-      p.pillars?.some((item) => item.id === target.id)
+      p.pillars?.some((item) => item.id === target.id) ||
+      p.wallControls?.some((item) => item.id === target.id)
     )
       setPropertiesOpen(true);
     else
@@ -707,6 +731,7 @@ export default function Viewer3D({
       ...p.radiators,
       ...p.airTerminals,
       ...(p.fanCoils ?? []),
+      ...(p.wallControls ?? []),
       ...(p.hydronicSystems ?? []).map((s) => ({
         ...s.outdoorUnit,
         roomId: "",
@@ -1212,8 +1237,30 @@ export default function Viewer3D({
     }
     if (!focused || !p) return frame;
     if (chosenDevice) {
+      // Pilastro vero cercato in p.pillars: chosenDevice gli forza
+      // kind "pillar" e per le travi widthMm è la lunghezza, quindi quota e
+      // raggio vanno dall'ingombro reale, non dal rettangolo width×height.
+      const pillar = (p.pillars ?? []).find(
+        (item) => item.id === chosenDevice.id,
+      );
       let elevation = 0.1 + chosenDevice.heightMm / 2000;
-      if ("mounting" in chosenDevice && "elevationM" in chosenDevice) {
+      let radius =
+        Math.max(chosenDevice.widthMm, chosenDevice.heightMm) / 2000 + 0.15;
+      let halfHeight =
+        "mounting" in chosenDevice && chosenDevice.mounting === "ceiling"
+          ? 0.12
+          : chosenDevice.heightMm / 2000;
+      if (pillar) {
+        const [low, high] = pillarSpanM(p, pillar);
+        elevation = (low + high) / 2;
+        halfHeight = (high - low) / 2;
+        radius =
+          Math.max(
+            ...pillarFootprint(pillar).map((point) =>
+              distance(point, pillar.position),
+            ),
+          ) + 0.15;
+      } else if ("mounting" in chosenDevice && "elevationM" in chosenDevice) {
         if (
           chosenDevice.elevationM === null ||
           chosenDevice.mounting === "unknown"
@@ -1239,12 +1286,6 @@ export default function Viewer3D({
           chosenDevice,
           sceneProject,
         );
-      const radius =
-        Math.max(chosenDevice.widthMm, chosenDevice.heightMm) / 2000 + 0.15;
-      const halfHeight =
-        "mounting" in chosenDevice && chosenDevice.mounting === "ceiling"
-          ? 0.12
-          : chosenDevice.heightMm / 2000;
       return {
         minX: chosenDevice.position.x - radius,
         maxX: chosenDevice.position.x + radius,
@@ -1394,6 +1435,8 @@ export default function Viewer3D({
     resetPhotoProgress();
     setClosedDoorIds(new Set());
     doorPressRef.current = null;
+    grillePressRef.current = null;
+    wallControlPressRef.current = null;
     photoStageRef.current = "preview";
     setPhotoStage("preview");
     setCameraInWall(false);
@@ -1430,6 +1473,8 @@ export default function Viewer3D({
         ),
       );
       doorPressRef.current = null;
+      grillePressRef.current = null;
+      wallControlPressRef.current = null;
       photoStageRef.current = "preview";
       setPhotoStage("preview");
       setCameraInWall(false);
@@ -1624,6 +1669,18 @@ export default function Viewer3D({
       const doorPress = doorPressRef.current;
       if (doorPress && Date.now() - doorPress.at < 1000) {
         doorPressRef.current = null;
+        return;
+      }
+      // Press iniziato su una griglia PUSH: il click la aziona, non esce.
+      const grillePress = grillePressRef.current;
+      if (grillePress && Date.now() - grillePress.at < 1000) {
+        grillePressRef.current = null;
+        return;
+      }
+      // Press iniziato su un comando a parete: il click lo accende/spegne.
+      const wallControlPress = wallControlPressRef.current;
+      if (wallControlPress && Date.now() - wallControlPress.at < 1000) {
+        wallControlPressRef.current = null;
         return;
       }
       exitPhoto();
@@ -2724,6 +2781,16 @@ export default function Viewer3D({
                     onGrilleToggle={toggleGrille}
                     ghostBeams={photoMode}
                     realistic={photoMode}
+                    // Click griglia PUSH in F4 come le ante: aziona senza
+                    // selezionare. Solo F4 interattivo, mai Vista Cliente.
+                    photoMode={photoMode && !readOnly}
+                    grillePressRef={photoMode && !readOnly ? grillePressRef : undefined}
+                    onWallControlToggle={
+                      photoMode && !readOnly ? toggleWallControlDevice : undefined
+                    }
+                    wallControlPressRef={
+                      photoMode && !readOnly ? wallControlPressRef : undefined
+                    }
                   />
                   </group>
                 )}
@@ -2874,6 +2941,8 @@ export default function Viewer3D({
                     />
                   )}
                 <SketchScene readOnly={readOnly || presentation} />
+                {/* fitKey senza selezione: un clic non rifitta la vista;
+                    «Avvicina selezione» rifitta via fitNonce. */}
                 <CameraRig
                   sketch={sketchActive ? sketchTool : undefined}
                   sync={
@@ -2889,7 +2958,7 @@ export default function Viewer3D({
                   frame={focusFrame}
                   preserveView={editFlexible}
                   top={top}
-                  fitKey={`${activeFloorId}|${editFlexible ? "" : (isolatedRoomId ?? "")}|${focused && !editFlexible ? (selectedId ?? "") : ""}|${editFlexible}|${fitNonce}`}
+                  fitKey={`${activeFloorId}|${editFlexible ? "" : (isolatedRoomId ?? "")}|${readOnly && tour ? (selectedId ?? "") : ""}|${editFlexible}|${fitNonce}`}
                   walls={walls}
                   rooms={rooms}
                   cutaway={cutaway}
@@ -2933,8 +3002,8 @@ export default function Viewer3D({
                       sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
                       frame={frame}
                       target={photoTarget}
-                      floorSamples={photoTarget}
-                      budgetMs={15000}
+                      floorSamples={Math.min(64, photoTarget)}
+                      budgetMs={10000}
                       onSamples={(samples, complete) => {
                         setPhotoSamples(samples);
                         setPhotoComplete(complete);
@@ -3210,6 +3279,10 @@ export default function Viewer3D({
                                   (unit) => unit.id === chosenDevice.id,
                                 )
                               ? "Ventilconvettore"
+                              : (p?.wallControls ?? []).some(
+                                  (unit) => unit.id === chosenDevice.id,
+                                )
+                              ? "Comando a parete"
                               : (p?.hvacSystems ?? []).some(
                                     (system) =>
                                       system.type === "vrv" &&

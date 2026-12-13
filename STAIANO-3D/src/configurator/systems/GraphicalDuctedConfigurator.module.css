@@ -97,8 +97,17 @@
   background: var(--carta-2);
 }
 .terminalUse button.iconButton {
-  height: 40px;
-  padding: 0;
+  height: auto;
+  min-height: 40px;
+  padding: 4px 6px;
+  flex-direction: column;
+  gap: 1px;
+}
+.terminalUse .useLabel {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 .terminalUse button[aria-pressed="true"] {
   background: var(--tinta-tenue);

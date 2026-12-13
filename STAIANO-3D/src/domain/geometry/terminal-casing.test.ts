@@ -14,7 +14,12 @@ import { addRectangle } from "@/domain/project";
 import { validateProject } from "@/domain/validation";
 import type { Project } from "@/schemas/project";
 import { addTerminalCasing } from "./terminal-casing";
-import { casingPanels, pillarFootprint } from "./pillars";
+import {
+  beamCasingPanels,
+  casingPanels,
+  pillarFootprint,
+  pillarSpanM,
+} from "./pillars";
 import { bounds, pointInPolygon } from "./primitives";
 import { movePlacedDevice } from "./move-device";
 
@@ -87,6 +92,7 @@ describe("finto pilastro da bocchetta", () => {
     // 2×((20+12,5)+149+20) = 403 mm > 200 di scheda. Sporgenza =
     // ceil10(403+20+12,5+15) = 460 mm. Larghezza = max(1000,1000)+2×75 = 1150.
     expect(result).toMatchObject({
+      variant: "casing",
       widthMm: 1150,
       protrusionMm: 460,
       heightMm: 2500,
@@ -186,6 +192,100 @@ describe("finto pilastro da bocchetta", () => {
     ).toEqual([]);
   });
 
+  it("variante beam EGA6: falsa trave cava 1150×460 alta 460, faccia coperta, plenum allungato dal fit", () => {
+    const { project: p, terminalId } = ega6WallFixture();
+    const terminalBefore = terminalOf(p, terminalId);
+
+    const result = addTerminalCasing(p, terminalId, "beam");
+    // Altezza: soffitto 2500 − (bordo inferiore 2050 − 10 mm) = 460 mm.
+    expect(result).toMatchObject({
+      variant: "beam",
+      widthMm: 1150,
+      protrusionMm: 460,
+      heightMm: 460,
+      fitDepthMm: 403,
+    });
+    expect(result.notice).toContain("Falsa trave creata: 1150 × 460");
+
+    const next = result.project;
+    const beam = next.pillars!.find((c) => c.id === result.casingId)!;
+    expect(beam.kind).toBe("beam");
+    expect(beam.hollow).toBe(true);
+    expect(beam.heightMm).toBe(460);
+    expect(beam.profile).toBeUndefined();
+    const box = bounds(pillarFootprint(beam));
+    expect(box.maxX - box.minX).toBeCloseTo(1.15, 6);
+    expect(box.maxY - box.minY).toBeCloseTo(0.46, 6);
+    expect(box.minY).toBeCloseTo(0.15, 6);
+    expect(box.maxY).toBeCloseTo(0.61, 6);
+    expect(beam.position.x).toBeCloseTo(4, 6);
+    expect(beam.position.y).toBeCloseTo(0.38, 6);
+    // La fascia copre la faccia: bordo inferiore della trave sotto la bocchetta.
+    const [low, high] = pillarSpanM(next, beam);
+    expect(high).toBeCloseTo(2.5, 6);
+    expect(low).toBeLessThanOrEqual(2.05);
+    expect(beamCasingPanels(beam, low, high)).toHaveLength(2);
+
+    const terminal = terminalOf(next, terminalId);
+    expect(terminal.wallId).toBeNull();
+    expect(terminal.elevationM).toBe(terminalBefore.elevationM);
+    expect(terminal.position.x).toBeCloseTo(4, 6);
+    expect(terminal.position.y).toBeCloseTo(0.63, 6);
+    expect(pointInPolygon(terminal.position, pillarFootprint(beam))).toBe(
+      false,
+    );
+
+    const plenum = plenumOf(next, terminalId);
+    expect(plenum.connectionPosition).toBe("upper");
+    expect(plenum.catalogueBody).toBe(false);
+    expect(plenum.depthMm).toBe(400);
+    expect(pointInPolygon(plenum.position, pillarFootprint(beam))).toBe(true);
+    // Un secondo click sulla stessa bocchetta non crea una seconda trave.
+    expect(() => addTerminalCasing(next, terminalId, "beam")).toThrow(
+      /parete/,
+    );
+  });
+
+  it("variante beam: rotte ok come nel finto pilastro", () => {
+    const { project: p, terminalId } = ega6WallFixture(true);
+    const beforeDucts = (p.ducts ?? []).filter(
+      (d) => d.terminalId === terminalId,
+    );
+    expect(beforeDucts.length).toBeGreaterThan(0);
+    for (const duct of beforeDucts) expect(ductRoute(p, duct)).toHaveLength(0);
+
+    const next = addTerminalCasing(p, terminalId, "beam").project;
+    const afterDucts = (next.ducts ?? []).filter(
+      (d) => d.terminalId === terminalId,
+    );
+    expect(afterDucts).toHaveLength(beforeDucts.length);
+    for (const duct of afterDucts) {
+      const route = ductRoute(next, duct);
+      expect(route.length).toBeGreaterThan(0);
+      expect(flexibleDuctCurve(route, duct.diameterMm!)).not.toBeNull();
+    }
+    expect(
+      validateProject(next).filter(
+        (check) =>
+          check.code === "ductConnection" &&
+          afterDucts.some((d) => d.id === check.entityId),
+      ),
+    ).toEqual([]);
+  });
+
+  it("beam rifiuta la bocchetta bassa (soglia wallLevelOf: bordo sotto 1 m)", () => {
+    const { project: base, terminalId } = ega6WallFixture();
+    const p = {
+      ...base,
+      airTerminals: base.airTerminals.map((t) =>
+        t.id === terminalId ? { ...t, elevationM: 0.35 } : t,
+      ),
+    };
+    expect(() => addTerminalCasing(p, terminalId, "beam")).toThrow(/in basso/);
+    // La stessa bocchetta col finto pilastro si crea.
+    expect(addTerminalCasing(p, terminalId).variant).toBe("casing");
+  });
+
   it("rifiuti espliciti e progetto immutato: soffitto, bozza, bloccati, verticale, span corto", () => {
     const cases: {
       name: string;
@@ -272,6 +372,11 @@ describe("finto pilastro da bocchetta", () => {
       const p = c.mutate(base, terminalId);
       const snapshot = structuredClone(p);
       expect(() => addTerminalCasing(p, terminalId), c.name).toThrow(c.error);
+      // Gli stessi rifiuti valgono invariati per la variante trave.
+      expect(
+        () => addTerminalCasing(p, terminalId, "beam"),
+        `${c.name} (beam)`,
+      ).toThrow(c.error);
       expect(p, c.name).toEqual(snapshot);
     }
     // Bozza / id inesistente: nessun terminale in pianta con quell'id.

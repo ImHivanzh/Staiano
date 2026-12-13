@@ -87,6 +87,13 @@ export function clearManualRoutesForMovedMachines(
     )
       systems.add(plenum.systemId);
     if (
+      // Taglia del corpo e ordine degli stacchi spostano i collari: i
+      // percorsi congelati calcolati non valgono più per la geometria nuova.
+      plenum.widthMm !== previous.widthMm ||
+      plenum.heightMm !== previous.heightMm ||
+      plenum.depthMm !== previous.depthMm ||
+      JSON.stringify(plenum.portOrder ?? null) !==
+        JSON.stringify(previous.portOrder ?? null) ||
       plenum.shape !== previous.shape ||
       // Gli stacchi di una bocchetta seguono il catalogo e quelli del plenum
       // macchina automatico seguono le bocchette: il percorso manuale resta.

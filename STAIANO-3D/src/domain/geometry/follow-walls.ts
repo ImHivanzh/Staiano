@@ -48,6 +48,7 @@ export function followWallTransforms(
     airTerminals: project.airTerminals.map((t) =>
       t.mounting === "wall" ? pose(t) : t,
     ),
+    wallControls: (project.wallControls ?? []).map(pose),
     hvacSystems: project.hvacSystems.map((s) => ({
       ...s,
       indoorUnits: s.indoorUnits.map(pose),

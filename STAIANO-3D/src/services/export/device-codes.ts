@@ -5,6 +5,8 @@ export function deviceCodes(project: Project): Map<string, string> {
   const codes = new Map<string, string>();
   project.radiators.forEach((d, i) => codes.set(d.id, `RAD${i + 1}`));
   project.fanCoils?.forEach((d, i) => codes.set(d.id, `FC${i + 1}`));
+  // Comandi a parete: solo mappa codici per etichette, nessuna riga BOM.
+  project.wallControls?.forEach((d, i) => codes.set(d.id, `CW${i + 1}`));
   let supply = 0,
     returning = 0,
     indoor = 0;

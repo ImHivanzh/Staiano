@@ -33,6 +33,7 @@ import {
   drywallWallClosure,
 } from "@/domain/geometry/drywall-outline";
 import { addCurvedWall, curvedWallPoints } from "@/domain/geometry/curved-wall";
+import { addTerminalCasing } from "@/domain/geometry/terminal-casing";
 import { RecalibrationDialog } from "../RecalibrationDialog";
 import {
   add,
@@ -500,6 +501,9 @@ export function Editor2D({
       : savedSelection;
   const placing = useRef(false);
   const draggedClick = useRef(false);
+  // Clic consumato dalla matita sulla bocchetta: onClickCapture lo spegne,
+  // così non riparte anche il pick del configuratore.
+  const pencilCasingClick = useRef(false);
   // L'anteprima si ricalcola al massimo una volta per fotogramma: pointermove
   // arriva più spesso del paint e su progetti grandi si accumula in coda.
   const moveFrame = useRef(0);
@@ -973,6 +977,10 @@ export function Editor2D({
         item,
         textBlock: rendersAirflow(item),
       })),
+      ...(project?.wallControls ?? []).map((item) => ({
+        item,
+        textBlock: false,
+      })),
       ...(project?.plenums ?? []).map((item) => ({
         item,
         textBlock: rendersAirflow(item),
@@ -1379,6 +1387,15 @@ export function Editor2D({
       select(null);
       return;
     }
+    if (!anchor) {
+      const hitId = (e.target as Element).closest?.(
+        "[data-device-id]",
+      )?.getAttribute("data-device-id");
+      if (hitId && pencilCasingFromClick(hitId)) {
+        e.stopPropagation();
+        return;
+      }
+    }
     const hit = target(e).point;
     if (!anchor) {
       setAnchor(hit);
@@ -1671,6 +1688,7 @@ export function Editor2D({
         ...(project.heatPumpDrafts ?? []),
         ...project.radiators,
         ...(project.fanCoils ?? []),
+        ...(project.wallControls ?? []),
         ...project.airTerminals,
         ...project.plenums,
         ...(project.pillars ?? []),
@@ -1776,6 +1794,39 @@ export function Editor2D({
       }
     });
   }
+  // Matita su bocchetta: con finto pilastro o falsa trave scelti e nessun
+  // tratto iniziato, il clic sul terminale (o sul suo plenum) crea la cassa
+  // dimensionata invece di piantare il primo vertice. Solo nel piano del
+  // configuratore (`configuration`): in standalone il clic resta un tratto.
+  function pencilCasingFromClick(id: string): boolean {
+    if (pencilCasingClick.current) return true;
+    if (!configuration || !project || anchor) return false;
+    if (drawKind !== "drywall" && drawKind !== "beamCasing") return false;
+    const plenum = project.plenums.find((p) => p.id === id);
+    const terminal =
+      project.airTerminals.find((t) => t.id === id) ??
+      project.airTerminals.find((t) => t.id === plenum?.attachmentId) ??
+      project.airTerminals.find((t) => t.id === plenum?.directTerminalId);
+    if (!terminal) return false;
+    const variant = drawKind === "beamCasing" ? "beam" : "casing";
+    // Pre-validazione sul progetto mostrato (pattern Graphical): il rifiuto va
+    // nel banner senza consumare il click successivo né impostare il ref.
+    try {
+      addTerminalCasing(project, terminal.id, variant);
+    } catch (e) {
+      useProjectStore
+        .getState()
+        .setError(e instanceof Error ? e.message : "Operazione non riuscita.");
+      return false;
+    }
+    pencilCasingClick.current = true;
+    try {
+      commit((current) => addTerminalCasing(current, terminal.id, variant).project);
+    } finally {
+      pencilCasingClick.current = false;
+    }
+    return true;
+  }
   function beginDeviceDrag(e: React.PointerEvent, id: string) {
     if (turnPlenum) {
       const plenum = project?.plenums.find((item) => item.id === id);
@@ -1784,6 +1835,11 @@ export function Editor2D({
       e.preventDefault();
       // Resta attivo: si possono girare più plenum di seguito.
       commit((current) => rotatePlenum180(current, id));
+      return;
+    }
+    if (pencilCasingFromClick(id)) {
+      e.stopPropagation();
+      e.preventDefault();
       return;
     }
     // Travi e pilastri non sono estremi di un canale: anche nel piano della
@@ -1844,6 +1900,7 @@ export function Editor2D({
       [
         ...(project?.radiators ?? []),
         ...(project?.fanCoils ?? []),
+        ...(project?.wallControls ?? []),
         ...(project?.hydronicSystems?.map((s) => s.outdoorUnit) ?? []),
         ...(project?.hvacSystems.flatMap((s) =>
           s.outdoorUnit ? [s.outdoorUnit] : [],
@@ -1989,8 +2046,8 @@ export function Editor2D({
             ? drawKind === "wall"
               ? "Clic per iniziare. Chiudi sul punto iniziale. Esc termina il tratto. Numpad + / −: spessore del nuovo muro."
               : drawKind === "drywall"
-                ? "Finto pilastro: clicca i vertici del contorno, poi chiudilo sul punto iniziale o contro i muri. Esc annulla."
-                : `${drawKind === "beam" ? "Trave" : drawKind === "beamCasing" ? "Falsa trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" || drawKind === "beamCasing" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.`
+                ? "Finto pilastro: clicca i vertici del contorno, poi chiudilo sul punto iniziale o contro i muri. Clicca una bocchetta a parete per creare la cassa dimensionata. Esc annulla."
+                : `${drawKind === "beam" ? "Trave" : drawKind === "beamCasing" ? "Falsa trave" : "Pilastro"}: clic sul punto iniziale e su quello finale${drawKind === "beam" || drawKind === "beamCasing" ? ", poi continua a cliccare per concatenare" : ""}. Aggancio su muri, travi e pilastri.${drawKind === "beamCasing" ? " Clicca una bocchetta a parete per creare la cassa dimensionata." : ""}`
             : tool === "measure"
               ? "Seleziona due punti per misurare."
               : tool === "calibrate"
@@ -2252,6 +2309,11 @@ export function Editor2D({
                   (event.target as Element).closest("[data-duct-edit]")
                 )
                   return;
+                if (pencilCasingClick.current) {
+                  pencilCasingClick.current = false;
+                  event.stopPropagation();
+                  return;
+                }
                 if (draggedClick.current) {
                   draggedClick.current = false;
                   event.stopPropagation();
@@ -3198,6 +3260,69 @@ export function Editor2D({
                   }
                 >
                   {codes.get(unit.id)}
+                </text>
+              </g>
+            );
+          })}
+        {viewProject?.wallControls
+          ?.filter((u) => u.floorId === activeFloorId)
+          .map((unit) => {
+            const pos = previewDevice(unit);
+            return (
+              <g
+                key={unit.id}
+                data-testid="wall-control-2d"
+                data-device-id={unit.id}
+                className={movingDevice(unit) ? "trascinamento" : undefined}
+                role={configuration ? "button" : undefined}
+                tabIndex={configuration ? 0 : undefined}
+                aria-label={
+                  configuration
+                    ? `Comando a parete ${unit.name || ""}`.trim()
+                    : undefined
+                }
+                onKeyDown={(event) => {
+                  if (
+                    configuration &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    configuration.onPick(unit.position, unit.id, undefined, true);
+                  }
+                }}
+                transform={`translate(${pos.x} ${pos.y}) rotate(${(unit.rotation * 180) / Math.PI})`}
+                onPointerDown={(e) => beginDeviceDrag(e, unit.id)}
+              >
+                <rect
+                  x={-unit.widthMm / 2000}
+                  y={-unit.depthMm / 2000}
+                  width={unit.widthMm / 1000}
+                  height={unit.depthMm / 1000}
+                  fill={
+                    selection.some((s) => s.id === unit.id)
+                      ? "#b3ddef"
+                      : "var(--tinta-tenue)"
+                  }
+                  stroke="var(--tinta)"
+                  strokeWidth={
+                    selection.some((s) => s.id === unit.id) ? u * 3 : u * 1.5
+                  }
+                />
+                <text
+                  textAnchor="middle"
+                  className="quota-pianta"
+                  fontSize={labelSize(11, 0.13)}
+                  y={unit.depthMm / 2000 + u * 13}
+                  transform={
+                    configuration
+                      ? `rotate(${(-unit.rotation * 180) / Math.PI} 0 ${unit.depthMm / 2000 + u * 13})`
+                      : readableLabel(
+                          unit.rotation,
+                          unit.depthMm / 2000 + u * 13 - u * 4.5,
+                        )
+                  }
+                >
+                  {unit.name || `${unit.setpointC.toFixed(1)}°`}
                 </text>
               </g>
             );

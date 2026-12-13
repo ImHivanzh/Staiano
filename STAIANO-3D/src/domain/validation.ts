@@ -34,6 +34,7 @@ import { airTerminalFamilyAtVersion } from "./catalogs/air-terminals";
 import { hvacProductAtVersion } from "./catalogs/hvac";
 import { maximumAirflowOption } from "./catalogs/hvac-airflow";
 import { ductedRoomAllocation } from "./ducted/apply";
+import { terminalMachineCollision } from "./ducted/graphic-installation";
 import { ductedMaximumAirflow, machineLoadDivisor } from "./ducted/machine";
 import { footprintInsideRoom } from "./geometry/footprint";
 import {
@@ -407,6 +408,31 @@ function collectChecks(p: Project): Check[] {
         message: `${codes.get(system.id)}: ${message}`,
       })),
     );
+  }
+  for (const control of p.wallControls ?? []) {
+    const installation = p.installations.find(
+      (item) => item.id === control.installationId,
+    );
+    if (control.on && (!installation || !installation.roomIds.length))
+      checks.push({
+        code: "wallControl",
+        status: "warning",
+        entityId: control.id,
+        message:
+          "Comando a parete acceso ma senza impianto collegato: associa un impianto con stanze servite.",
+      });
+    if (
+      control.systemId &&
+      !p.hvacSystems.some((s) => s.id === control.systemId) &&
+      !p.hydronicSystems?.some((s) => s.id === control.systemId)
+    )
+      checks.push({
+        code: "wallControl",
+        status: "warning",
+        entityId: control.id,
+        message:
+          "Comando a parete: il sistema specifico collegato non esiste più. Scegli un sistema o l’intero impianto.",
+      });
   }
   for (const unit of p.fanCoils ?? []) {
     const product = fanCoilProductAtVersion(
@@ -794,6 +820,20 @@ function collectChecks(p: Project): Check[] {
       entityId: id,
       message: `${codes.get(id)}: ${hit.count} sovrapposizioni fisiche con ${hit.peers.join(", ")}${hit.count > hit.peers.length ? ` e altri ${hit.count - hit.peers.length} apparecchi` : ""}.`,
     });
+  // Macchine ducted e plenum macchina sono fuori dagli envelope generici:
+  // check dedicato solo bocchette↔(macchina|plenum macchina), stesse
+  // esenzioni del collegamento (plenum proprio / diretto sul suo plenum).
+  for (const terminal of p.airTerminals) {
+    const collision = terminalMachineCollision(p, terminal);
+    if (!collision) continue;
+    const room = p.rooms.find((item) => item.id === terminal.roomId);
+    checks.push({
+      code: "terminalMachineCollision",
+      status: "invalid",
+      entityId: terminal.id,
+      message: `${room?.name ?? codes.get(terminal.id)}: bocchetta sovrapposta ${collision === "machine" ? "alla macchina canalizzata" : "al plenum della macchina"}`,
+    });
+  }
   for (const system of p.hvacSystems.filter((s) => s.type === "split"))
     checks.push(...validateSplitSystem(p, system));
   for (const system of p.hvacSystems.filter((s) => s.type === "vrv"))

@@ -33,6 +33,37 @@ it("resolves every standard EDLS module independently in a composed line", () =>
     expect(terminalPlenumSpecification("EDLS", variant, 4000)).toBeNull();
   }
 });
+it("EDLS: plenum laterale da scheda rev.03-2025 (diametri, conteggi, profondità P)", () => {
+  const family = airTerminalCatalog.families.find(
+    (item) => item.familyCode === "EDLS",
+  )!;
+  for (const variant of family.variants) {
+    // Tabella ufficiale: Ø145 per 1F e 2F20, Ø198 per 2F30 e 3F; P 240 per
+    // 1F e 300 per 2F-3F; 1F ha uno stacco fino a L1000, due da L1200.
+    const diameterMm =
+      variant.slotCount === 1 ||
+      (variant.slotCount === 2 && variant.slotWidthMm === 20)
+        ? 145
+        : 198;
+    const depthMm = variant.slotCount === 1 ? 240 : 300;
+    for (const length of variant.commercialLengthsMm) {
+      const spec = terminalPlenumSpecification("EDLS", variant, length)!;
+      expect(spec, `${variant.id} ${length}`).not.toBeNull();
+      expect(spec.connectionPosition).toBe("lateral");
+      expect(spec.portDiameterMm).toBe(diameterMm);
+      expect(spec.portCount).toBe(
+        variant.slotCount === 1 && length <= 1000 ? 1 : 2,
+      );
+      expect(spec.heightMm).toBe(depthMm);
+      const body = terminalPlenumBody(terminal(length), {
+        lengthMm: spec.lengthMm!,
+        widthMm: spec.widthMm!,
+        heightMm: spec.heightMm!,
+      });
+      expect(body.heightMm).toBe(depthMm);
+    }
+  }
+});
 function terminal(lengthMm = 1000, slots = 1, width = 20): Terminal {
   const family = airTerminalCatalog.families.find(
     (item) => item.familyCode === "EDLS",

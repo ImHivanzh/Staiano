@@ -1,13 +1,39 @@
 import type { RadiatorVariant } from "./radiator-schema";
 import type { Project } from "@/schemas/project";
 
-/** Reference heights and fixed end zones of scripts/blender/global-radiators.py. */
-const GLOBAL_SECTIONS = {
-  VIP: { url: "/models/hvac/global-vip-section.glb", referenceMm: 690 },
-  OSCAR: { url: "/models/hvac/global-oscar-section.glb", referenceMm: 1246 },
+/**
+ * Reference heights and fixed end zones of scripts/blender/global-radiators.py.
+ * heightsMm/connectionMm dai cataloghi Global generati (VIP: interasse+90;
+ * OSCAR/OSCAR TONDO: interasse+46); il test di copertura guarda da deriva.
+ */
+type GlobalSectionDef = {
+  url: string;
+  referenceMm: number;
+  heightsMm: readonly number[];
+  connectionMm: number;
+};
+
+const GLOBAL_SECTIONS: Record<
+  "VIP" | "OSCAR" | "OSCAR TONDO",
+  GlobalSectionDef
+> = {
+  VIP: {
+    url: "/models/hvac/global-vip-section.glb",
+    referenceMm: 690,
+    heightsMm: [440, 590, 690, 790, 890],
+    connectionMm: 90,
+  },
+  OSCAR: {
+    url: "/models/hvac/global-oscar-section.glb",
+    referenceMm: 1246,
+    heightsMm: [946, 1046, 1246, 1446, 1646, 1846, 2046],
+    connectionMm: 46,
+  },
   "OSCAR TONDO": {
     url: "/models/hvac/global-oscar-tondo-section.glb",
     referenceMm: 1246,
+    heightsMm: [946, 1046, 1246, 1446, 1646, 1846, 2046],
+    connectionMm: 46,
   },
 } as const;
 const BOTTOM_FIXED_M = 0.055;
@@ -22,31 +48,44 @@ export type GlobalSection = {
   connectionAboveBottomM: number;
 };
 
-/** Only catalogue-exact VIP/OSCAR/OSCAR TONDO radiators get the cast element; others keep the sketch. */
+/**
+ * Oscar/VIP di catalogo -> elemento fuso GLB ripetuto a passo 80 mm (qualsiasi
+ * numero di elementi); lo sketch resta solo per misure fuori catalogo.
+ * La famiglia viene da item.family, così un progetto storico la cui variante
+ * non si risolve più (productId/catalogVersion vecchi) non ricade sullo sketch.
+ */
 export function globalSectionFor(
   item: Pick<
     Project["radiators"][number],
-    "manufacturer" | "elements" | "widthMm" | "heightMm" | "depthMm"
+    "manufacturer" | "family" | "elements" | "widthMm" | "heightMm" | "depthMm"
   >,
   variant: RadiatorVariant | null,
 ): GlobalSection | null {
+  if (item.manufacturer !== "Global") return null;
+  const family =
+    item.family in GLOBAL_SECTIONS ? item.family : variant?.family;
+  if (!family || !(family in GLOBAL_SECTIONS)) return null;
   if (
-    !variant ||
-    variant.manufacturer !== "Global" ||
-    item.manufacturer !== "Global" ||
-    !(variant.family in GLOBAL_SECTIONS) ||
-    variant.pitchMm !== PITCH_MM ||
-    variant.depthMm !== DEPTH_MM ||
-    item.depthMm !== DEPTH_MM ||
-    item.heightMm !== variant.heightMm ||
-    item.widthMm !== item.elements * PITCH_MM ||
-    item.heightMm <= (BOTTOM_FIXED_M + TOP_FIXED_M) * 1000
+    variant &&
+    (variant.manufacturer !== "Global" ||
+      variant.family !== family ||
+      variant.pitchMm !== PITCH_MM ||
+      variant.depthMm !== DEPTH_MM)
   )
     return null;
-  const base = GLOBAL_SECTIONS[variant.family as keyof typeof GLOBAL_SECTIONS];
+  const base = GLOBAL_SECTIONS[family as keyof typeof GLOBAL_SECTIONS];
+  if (
+    item.depthMm !== DEPTH_MM ||
+    !Number.isInteger(item.elements) ||
+    item.elements < 1 ||
+    item.widthMm !== item.elements * PITCH_MM ||
+    !base.heightsMm.includes(item.heightMm)
+  )
+    return null;
   return {
-    ...base,
-    connectionAboveBottomM: (variant.heightMm - variant.interaxisMm) / 2000,
+    url: base.url,
+    referenceMm: base.referenceMm,
+    connectionAboveBottomM: base.connectionMm / 2000,
   };
 }
 
