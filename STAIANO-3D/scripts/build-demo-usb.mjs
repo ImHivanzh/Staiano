@@ -205,25 +205,38 @@ if (-not $ready) {
   exit 1
 }
 
-$edgeArguments = @(
-  ('--app=' + $url),
-  '--start-maximized',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--disable-session-crashed-bubble',
-  '--hide-crash-restore-bubble'
-)
 $edgeDir = Join-Path $local 'edge'
-if (Test-Path -LiteralPath $edgeDir) { $edgeArguments += ('--user-data-dir="' + $edgeDir + '"') }
+# Stringa unica: con un array PS 5.1 puo' rompere le virgolette di --user-data-dir.
+$edgeArgs = '--app=' + $url + ' --start-maximized --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble'
+if (Test-Path -LiteralPath $edgeDir) { $edgeArgs += ' --user-data-dir="' + $edgeDir + '"' }
 $x86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
 $edgeCandidates = @()
 if ($env:ProgramFiles) { $edgeCandidates += (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe') }
 if ($x86) { $edgeCandidates += (Join-Path $x86 'Microsoft\Edge\Application\msedge.exe') }
 $edge = $edgeCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+$opened = $false
+$title = ''
 if ($edge) {
-  Start-Process -FilePath $edge -ArgumentList $edgeArguments
-} else {
+  $edgeProcess = Start-Process -FilePath $edge -ArgumentList $edgeArgs -PassThru -ErrorAction SilentlyContinue
+  for ($attempt = 0; $attempt -lt 30; $attempt++) {
+    $window = $null
+    $candidates = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like ('*' + $edgeDir + '*') -or $_.CommandLine -like '*3017*' }
+    foreach ($candidate in $candidates) {
+      $proc = Get-Process -Id $candidate.ProcessId -ErrorAction SilentlyContinue
+      if ($proc -and $proc.MainWindowTitle) { $window = $proc; break }
+    }
+    if (-not $window -and $edgeProcess -and -not $edgeProcess.HasExited) {
+      $edgeProcess.Refresh()
+      if ($edgeProcess.MainWindowTitle) { $window = $edgeProcess }
+    }
+    if ($window) { $opened = $true; $title = $window.MainWindowTitle; break }
+    Start-Sleep -Milliseconds 500
+  }
+}
+if (-not $opened) {
   Start-Process $url
+} elseif ($title) {
+  try { (New-Object -ComObject WScript.Shell).AppActivate($title) | Out-Null } catch { }
 }
 `;
 
