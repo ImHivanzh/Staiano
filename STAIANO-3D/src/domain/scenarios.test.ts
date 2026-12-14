@@ -302,6 +302,29 @@ it("filtra per tipo tenendo gli impianti legacy sempre visibili", () => {
   expect(viewB.ducts?.map((d) => d.id)).toEqual(["duct-1"]);
 });
 
+it("la vista esportata in AR (scenario attivo) tiene solo impianti attivi e legacy", () => {
+  // Contratto usato da Configurator per ArModes/VR/AR:
+  // scenarioProject(p, p.activeScenarioId).
+  const project = fixture();
+  project.activeScenarioId = "scen-b";
+  const view = scenarioProject(project, project.activeScenarioId);
+  expect(view.installations.map((i) => i.id)).toEqual([
+    "inst-rad-b",
+    "inst-legacy",
+    "inst-duct-b",
+  ]);
+  expect(view.installations.map((i) => i.scenarioId)).not.toContain("scen-a");
+  expect(view.radiators.map((d) => d.id)).toEqual([
+    "rad-b",
+    "rad-senza-impianto",
+  ]);
+  expect(view.hvacSystems.map((s) => s.id)).toEqual([
+    "split-legacy",
+    "duct-b",
+  ]);
+  expect(view.ducts?.map((d) => d.id)).toEqual(["duct-1"]);
+});
+
 it("sistema idronico agganciato solo via fanCoilId segue lo scenario del fan-coil", () => {
   const project = fixture();
   const [r1] = project.rooms;

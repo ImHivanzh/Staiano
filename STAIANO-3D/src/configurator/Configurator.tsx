@@ -2486,7 +2486,7 @@ export function Configurator() {
           >
             <ArModes
               key={p.id}
-              project={p}
+              project={scenarioView ?? p}
               selectedRoomId={s.selection.find((item) => item.kind === "room")?.id}
             />
           </FullscreenDialog>
