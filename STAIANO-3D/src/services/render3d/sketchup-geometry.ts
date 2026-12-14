@@ -189,15 +189,23 @@ export function sketchupMeshes(
           for (let i = 0; i < 3; i++)
             rgb[i] = Math.round((rgb[i] * avg[i]) / 255);
         let parent: THREE.Object3D | null = object,
-          device: THREE.Object3D | null = object;
+          device: THREE.Object3D | null = object,
+          accessory: THREE.Object3D | null = null;
         while (parent && !parent.name) parent = parent.parent;
-        while (device && device.userData.sketchupGroup !== true)
+        // Accessori (es. valvola/detentore radiatore): gruppo SKP separato
+        // <device>_Accessori; keep e tag restano quelli del device.
+        while (device && device.userData.sketchupGroup !== true) {
+          if (!accessory && device.userData.sketchupAccessory === true)
+            accessory = device;
           device = device.parent;
+        }
         if (keep && !keep(object, device?.userData ?? {})) continue;
-        const name = (
+        const baseName =
           device?.name ||
           parent?.name ||
-          `Geometria ${meshes.length + 1}`
+          `Geometria ${meshes.length + 1}`;
+        const name = (
+          device && accessory ? `${baseName}_Accessori` : baseName
         ).slice(0, 200);
         const hex =
           "#" +
@@ -206,7 +214,9 @@ export function sketchupMeshes(
           name.split(/[^a-zA-Z0-9àèéìòù]+/).filter(Boolean)[0] ?? "Mesh";
         meshes.push({
           name,
-          ...(device ? { groupId: device.uuid } : {}),
+          ...(device
+            ? { groupId: accessory ? accessory.uuid : device.uuid }
+            : {}),
           materialName: (material.name?.trim() || `${prefix}-${hex}`).slice(
             0,
             120,

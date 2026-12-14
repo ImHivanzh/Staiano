@@ -139,6 +139,87 @@ it("keep seleziona solo il gruppo con sketchupId atteso; senza match ritorna []"
   material.dispose();
 });
 
+it("radiatore: accessori in gruppo SKP separato <device>_Accessori, keep invariato", () => {
+  const root = new THREE.Group();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
+  );
+  const bodyMaterial = new THREE.MeshStandardMaterial({ color: "#365aa8" });
+  const otherMaterial = new THREE.MeshBasicMaterial({ color: "#cc5522" });
+  const device = new THREE.Group();
+  device.name = "Radiatore_Salone_1";
+  device.userData = { sketchupGroup: true, sketchupId: "rad-1" };
+  device.add(new THREE.Mesh(geometry, bodyMaterial));
+  const accessory = new THREE.Group();
+  accessory.userData = { sketchupAccessory: true };
+  // Stesso materiale del corpo: non devono fondersi (merge per groupId).
+  accessory.add(new THREE.Mesh(geometry, bodyMaterial));
+  accessory.add(new THREE.Mesh(geometry, otherMaterial));
+  device.add(accessory);
+  root.add(device);
+  const plain = new THREE.Group();
+  plain.name = "Ventilconvettore_X_1";
+  plain.userData = { sketchupGroup: true, sketchupId: "dev-2" };
+  plain.add(new THREE.Mesh(geometry, bodyMaterial));
+  root.add(plain);
+
+  const result = sketchupMeshes(root);
+  expect(result).toHaveLength(4);
+  const [body, acc1, acc2, other] = result;
+  expect(body.name).toBe("Radiatore_Salone_1");
+  expect(body.groupId).toBe(device.uuid);
+  expect(body.vertices).toHaveLength(9);
+  for (const acc of [acc1, acc2]) {
+    expect(acc.name).toBe("Radiatore_Salone_1_Accessori");
+    expect(acc.groupId).toBe(accessory.uuid);
+    expect(acc.groupId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+    expect(acc.groupId).not.toBe(body.groupId);
+    expect(acc.tag).toBe("Apparecchi");
+    expect(acc.vertices).toHaveLength(9);
+  }
+  expect(new Set([acc1.groupId, acc2.groupId]).size).toBe(1);
+  expect(body.tag).toBe("Apparecchi");
+  // Device senza accessori: invariato.
+  expect(other.name).toBe("Ventilconvettore_X_1");
+  expect(other.groupId).toBe(plain.uuid);
+  expect(
+    sketchupModelSchema.safeParse({
+      name: "Test",
+      meshes: result,
+      background: null,
+    }).success,
+  ).toBe(true);
+
+  // keep sul device include corpo E accessori, con due groupId distinti.
+  const onlyRad = sketchupMeshes(
+    root,
+    undefined,
+    (_m, ud) => ud.sketchupId === "rad-1",
+  );
+  expect(onlyRad).toHaveLength(3);
+  expect(new Set(onlyRad.map((m) => m.name))).toEqual(
+    new Set(["Radiatore_Salone_1", "Radiatore_Salone_1_Accessori"]),
+  );
+  expect(new Set(onlyRad.map((m) => m.groupId))).toEqual(
+    new Set([device.uuid, accessory.uuid]),
+  );
+  expect(onlyRad.every((m) => m.tag === "Apparecchi")).toBe(true);
+  expect(
+    sketchupModelSchema.safeParse({
+      name: "Test",
+      meshes: onlyRad,
+      background: null,
+    }).success,
+  ).toBe(true);
+  geometry.dispose();
+  bodyMaterial.dispose();
+  otherMaterial.dispose();
+});
+
 it("media texture pesata per alpha: i semitrasparenti contano meno, alpha 0 esclusi", () => {
   const data = new Uint8ClampedArray([
     255, 0, 0, 255, // rosso pieno, peso 255

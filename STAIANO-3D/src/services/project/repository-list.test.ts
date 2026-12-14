@@ -6,6 +6,13 @@ import {
   projectHeader,
   type ProjectHeader,
 } from "./repository";
+import {
+  addGuidedTerminal,
+  guidedProjectFixture,
+} from "../../../tests/guided-fixture";
+import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
+import { placeSupplyPlenum } from "@/domain/ducted/placement";
+import { addTerminalPlenum } from "@/domain/ducted/attached-plenums";
 
 function openRaw(name: string, version?: number) {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -330,6 +337,49 @@ it("una vecchia versione che cambia revisione invalida l'intestazione", async ()
     expect.objectContaining({ id: project.id, name: "Dopo" }),
   ]);
   db.close();
+});
+
+it("getStored riallinea i plenum stale dei record correnti e riapre i percorsi calculated", async () => {
+  const name = `stored-heal-${crypto.randomUUID()}`;
+  const repository = new IndexedDbProjectRepository(name);
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const terminal = p.airTerminals[0];
+  const plenum = p.plenums.find((item) => item.attachmentId === terminal.id)!;
+  const duct = (p.ducts ?? []).find((item) => item.plenumId === plenum.id)!;
+  const frozen = {
+    ...duct,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: [{ x: 1, y: 1, elevationM: 2.5 }],
+  };
+  const stale = {
+    ...p,
+    plenums: p.plenums.map((item) =>
+      item.id === plenum.id
+        ? {
+            ...item,
+            position: { x: item.position.x, y: item.position.y + 0.037 },
+          }
+        : item,
+    ),
+    ducts: (p.ducts ?? []).map((item) => (item.id === duct.id ? frozen : item)),
+  };
+  // asIs: il record arriva nello store esattamente com'è (stale), come un
+  // salvataggio di una build precedente alla correzione.
+  await repository.save(stale, { asIs: true });
+  const stored = await repository.getStored(stale.id);
+  expect(stored).not.toBeNull();
+  const healedPlenum = stored!.plenums.find((item) => item.id === plenum.id)!;
+  expect(healedPlenum.position.x).toBeCloseTo(terminal.position.x, 6);
+  expect(healedPlenum.position.y).toBeCloseTo(terminal.position.y, 6);
+  const reopened = (stored!.ducts ?? []).find((item) => item.id === duct.id)!;
+  expect(reopened.routing).toBe("orthogonal");
+  expect(reopened.decisionOrigin).toBe("suggested");
+  expect(reopened.waypoints).toEqual([]);
 });
 
 it("deleteLocalDatabase cancella anche il DB degli header (logout)", async () => {

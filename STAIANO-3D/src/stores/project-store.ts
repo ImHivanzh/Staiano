@@ -43,7 +43,8 @@ export type PlanPlacementTool =
   | "fanCoil"
   | "heatPump"
   | "split"
-  | "vrv";
+  | "vrv"
+  | "wallControl";
 type State = {
   planPlacementTool: PlanPlacementTool;
   project: Project | null;

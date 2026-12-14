@@ -1952,7 +1952,29 @@ export function healProposedPlenums(project: Project): Project {
         x: unit.position.x - Math.sin(rotation) * gap,
         y: unit.position.y + Math.cos(rotation) * gap,
       };
+      // Solo la proposta segue il centro macchina anche in quota (come in
+      // syncAttachedPlenums): lo scostamento del plenum manuale resta suo.
+      const system = project.hvacSystems.find((s) =>
+        s.indoorUnits.some((u) => u.id === unit.id),
+      );
+      const fanCoil = system?.fanCoilId
+        ? project.fanCoils?.find((item) => item.id === system.fanCoilId)
+        : undefined;
+      const quotaComputable =
+        !!system &&
+        (unit.elevationOverrideM != null ||
+          !!fanCoil ||
+          project.rooms.some((room) => room.id === unit.roomId));
+      const quotaStale =
+        plenum.status === "proposed" &&
+        !!system &&
+        quotaComputable &&
+        (plenum.elevationM == null ||
+          Math.abs(
+            plenum.elevationM - ductedMachineElevationM(project, system, unit),
+          ) > 0.002);
       return (
+        quotaStale ||
         Math.hypot(
           expected.x - plenum.position.x,
           expected.y - plenum.position.y,
@@ -1964,12 +1986,12 @@ export function healProposedPlenums(project: Project): Project {
       usesTrapezoidalPlenumBody(plenum, terminal)
     ) {
       const expected = attachedPlenumPose(project, plenum);
-      // A parete solo il trapezio ha la quota vincolata (la bocca è in alto);
-      // il corpo dritto conserva il distacco scelto dall'operatore.
+      // Quota vincolata a soffitto (posa fissa sopra la bocchetta, come in
+      // syncAttachedPlenums) e sul trapezio a parete (la bocca è in alto);
+      // il corpo dritto a parete conserva il distacco scelto dall'operatore.
       const quotaMoved =
-        terminal.mounting !== "ceiling" &&
         Math.abs((expected?.elevationM ?? 0) - (plenum.elevationM ?? 0)) >
-          0.002;
+        0.002;
       return (
         !!expected &&
         (expected.widthMm !== plenum.widthMm ||
@@ -2005,22 +2027,75 @@ export function healProposedPlenums(project: Project): Project {
     )
   )
     return fitPlenumsToCasings(project);
-  return fitPlenumsToCasings({
-    ...project,
-    plenums: project.plenums.map((saved) => {
-      let plenum: Plenum = connectionStale(saved)
-        ? {
-            ...saved,
-            connectionPosition: undefined,
-            connectionPositions: undefined,
-          }
-        : saved;
-      if (stale(plenum)) plenum = attachedPlenumPose(project, plenum) ?? plenum;
-      return outdatedPlenumMaterial(plenum)
-        ? { ...plenum, material: defaultPlenumMaterial(plenum.use) }
+  const healed = project.plenums.map((saved) => {
+    let plenum: Plenum = connectionStale(saved)
+      ? {
+          ...saved,
+          connectionPosition: undefined,
+          connectionPositions: undefined,
+        }
+      : saved;
+    if (stale(plenum)) {
+      const pose = attachedPlenumPose(project, plenum);
+      const unit = pose ? machineUnit(plenum) : undefined;
+      const system =
+        unit &&
+        !project.airTerminals.some((t) => t.id === plenum.attachmentId)
+          ? project.hvacSystems.find((s) =>
+              s.indoorUnits.some((u) => u.id === unit.id),
+            )
+          : undefined;
+      // Come in syncAttachedPlenums (`manualElevation`): lo scostamento di
+      // quota salvato dal centro macchina resta dell'operatore; qui la
+      // macchina è quella del file, quindi il distacco si riapplica pari pari
+      // alla quota della posa e restano riallineati solo x/y e misure.
+      const manualOffset =
+        pose &&
+        plenum.status === "manual" &&
+        system &&
+        unit &&
+        plenum.elevationM != null
+          ? plenum.elevationM -
+            ductedMachineElevationM(project, system, unit)
+          : 0;
+      plenum = pose
+        ? manualOffset
+          ? { ...pose, elevationM: pose.elevationM! + manualOffset }
+          : pose
         : plenum;
-    }),
+    }
+    return outdatedPlenumMaterial(plenum)
+      ? { ...plenum, material: defaultPlenumMaterial(plenum.use) }
+      : plenum;
   });
+  // Posa, misure o lato degli stacchi cambiati dall'heal: i percorsi calcolati
+  // congelati valevano per la posa vecchia e tornano da calcolare, come già
+  // fa la fit nel cavedio per i suoi spostamenti.
+  const moved = new Set(
+    healed
+      .filter((plenum, i) => {
+        const saved = project.plenums[i];
+        return (
+          plenum.position.x !== saved.position.x ||
+          plenum.position.y !== saved.position.y ||
+          plenum.rotation !== saved.rotation ||
+          plenum.elevationM !== saved.elevationM ||
+          plenum.widthMm !== saved.widthMm ||
+          plenum.heightMm !== saved.heightMm ||
+          plenum.depthMm !== saved.depthMm ||
+          plenum.portCount !== saved.portCount ||
+          plenum.portDiameterMm !== saved.portDiameterMm ||
+          plenum.connectionPosition !== saved.connectionPosition ||
+          JSON.stringify(plenum.connectionPositions ?? null) !==
+            JSON.stringify(saved.connectionPositions ?? null)
+        );
+      })
+      .map((plenum) => plenum.id),
+  );
+  const fitted = fitPlenumsToCasings({ ...project, plenums: healed });
+  return moved.size
+    ? { ...fitted, ducts: reopenRoutesOfMovedPlenums(fitted, moved) }
+    : fitted;
 }
 
 /**

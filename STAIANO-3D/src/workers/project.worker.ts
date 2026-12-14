@@ -7,7 +7,7 @@ import {
 } from "@/services/project/format";
 import { frozenDuct, ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
-import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
+import { healProposedPlenums } from "@/domain/ducted/attached-plenums";
 import { healManualRoutes } from "@/domain/ducted/heal-routes";
 import { validateProject, type Check } from "@/domain/validation";
 export type ProjectWorkerPhase = "lettura" | ProjectOpenPhase | "percorsi";
@@ -53,10 +53,10 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         ? await openProjectStaged(project, (phase: ProjectOpenPhase) =>
             self.postMessage({ phase }),
           )
-        : // File di schema corrente: niente ricomputa, ma il plenum in cavedio
-          // va riallineato alla posa del cavedio (file salvati prima) e i cappi
-          // manuali scartati, come nella catena a fasi dei file migrati.
-          healManualRoutes(fitPlenumsToCasings(project));
+        : // File di schema corrente: niente ricomputa, ma i plenum stale vanno
+          // riallineati (heal + fit nel cavedio, inclusi nella stessa chiamata,
+          // come nella catena a fasi dei file migrati) e i cappi manuali scartati.
+          healManualRoutes(healProposedPlenums(project));
       // File vecchio (canali senza percorso): si congela QUI, fuori dal thread
       // della pagina, così il primo disegno non ricalcola nulla. I flessibili
       // congelati che si compenetrano (o che le quote attuali rendono

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
+  directPlenumNeckCenterZ,
   directPlenumOpening,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
@@ -350,6 +351,94 @@ it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6
   };
   expect(shiftedRoundOpening.radius).toBeCloseTo(0.075);
   expect(shiftedRoundOpening.center.y).toBeCloseTo(-0.1);
+});
+
+it("centra il collo diretto sul foro del fondo, componendo le trasformazioni reali della shell (EGA6 e casi sfalsati)", () => {
+  // Ricostruisce a mano la gerarchia di SystemMeshes.tsx: gruppo esterno a
+  // z=-D/2 (D = transizione + profondità box, come plenum.depthMm), gruppo
+  // shell a z=+T (MachinePlenumShell), mesh del fondo a [0,-h/2,B/2] ruotata
+  // X+90°. Il centro del foro nel piano del foglio (opening.center) deve
+  // cadere, in coordinate mondo, sulla quota del collo restituita da
+  // directPlenumNeckCenterZ (coordinate del gruppo esterno) traslata di -D/2.
+  const holeCenterWorldZ = (input: {
+    bodyHeightM: number;
+    transitionDepthM: number;
+    boxDepthM: number;
+    openingCenter: { x: number; y: number };
+  }) => {
+    const totalDepthM = input.transitionDepthM + input.boxDepthM;
+    const outer = new THREE.Group();
+    outer.position.set(0, 0, -totalDepthM / 2);
+    const shell = new THREE.Group();
+    shell.position.set(0, 0, input.transitionDepthM);
+    const bottom = new THREE.Mesh();
+    bottom.position.set(0, -input.bodyHeightM / 2, input.boxDepthM / 2);
+    bottom.rotation.set(Math.PI / 2, 0, 0);
+    shell.add(bottom);
+    outer.add(shell);
+    outer.updateMatrixWorld(true);
+    return bottom.localToWorld(
+      new THREE.Vector3(input.openingCenter.x, input.openingCenter.y, 0),
+    ).z;
+  };
+  const cases = [
+    {
+      opening: directPlenumOpening({
+        shape: "rectangle",
+        faceWidthMm: 600,
+        faceHeightMm: 400,
+        plenumWidthMm: 700,
+        boxDepthM: 0.56,
+        transitionM: 0,
+      })!.opening,
+      bodyHeightM: 0.4,
+      transitionDepthM: 0,
+      boxDepthM: 0.56,
+    },
+    {
+      opening: directPlenumOpening({
+        shape: "rectangle",
+        faceWidthMm: 600,
+        faceHeightMm: 400,
+        plenumWidthMm: 700,
+        boxDepthM: 0.36,
+        transitionM: 0.2,
+      })!.opening,
+      bodyHeightM: 0.4,
+      transitionDepthM: 0.2,
+      boxDepthM: 0.36,
+    },
+    {
+      opening: directPlenumOpening({
+        shape: "circle",
+        faceWidthMm: 250,
+        faceHeightMm: 250,
+        plenumWidthMm: 400,
+        boxDepthM: 0.36,
+        transitionM: 0.2,
+      })!.opening,
+      bodyHeightM: 0.25,
+      transitionDepthM: 0.2,
+      boxDepthM: 0.36,
+    },
+  ];
+  for (const { opening, bodyHeightM, transitionDepthM, boxDepthM } of cases) {
+    const totalDepthM = transitionDepthM + boxDepthM;
+    const neckWorldZ =
+      -totalDepthM / 2 +
+      directPlenumNeckCenterZ({
+        transitionDepthM,
+        boxDepthM,
+        openingCenterY: opening.center.y,
+      });
+    const holeWorldZ = holeCenterWorldZ({
+      bodyHeightM,
+      transitionDepthM,
+      boxDepthM,
+      openingCenter: opening.center,
+    });
+    expect(Math.abs(neckWorldZ - holeWorldZ)).toBeLessThan(0.001);
+  }
 });
 
 it("returns no circular inlet without a nominal diameter", () => {

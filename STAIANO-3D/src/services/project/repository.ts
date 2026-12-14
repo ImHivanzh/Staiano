@@ -1,4 +1,5 @@
 import { CURRENT_SCHEMA_VERSION, type Project } from "@/schemas/project";
+import { healProposedPlenums } from "@/domain/ducted/attached-plenums";
 import { prepareProject } from "./format";
 import { parseProject } from "./parse";
 /**
@@ -29,7 +30,10 @@ function readForList(raw: unknown): Project | Promise<Project> {
  */
 function readStored(raw: unknown): Project | Promise<Project> {
   const p = raw as Partial<Project> | null;
-  if (p?.schemaVersion === CURRENT_SCHEMA_VERSION) return parseProject(raw);
+  // Heal dei plenum stale come nel percorso completo (`refreshProject`):
+  // senza, i record salvati prima della correzione restano sfalsati.
+  if (p?.schemaVersion === CURRENT_SCHEMA_VERSION)
+    return healProposedPlenums(parseProject(raw));
   return prepareProject(raw);
 }
 export class ProjectConflictError extends Error {

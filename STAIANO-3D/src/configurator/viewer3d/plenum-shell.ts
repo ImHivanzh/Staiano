@@ -171,6 +171,20 @@ export function directPlenumOpening(input: {
   };
 }
 
+/**
+ * Centro del collo della bocchetta diretta nelle coordinate del gruppo
+ * esterno (`z=-depthMm/2000`, applicato una sola volta lì): il foglio di
+ * fondo del box sta a `transitionDepthM + boxDepthM/2` (shell a `+T`, fondo
+ * a `B/2`) e il foro è sfalsato di `openingCenterY` nel suo piano.
+ */
+export function directPlenumNeckCenterZ(input: {
+  transitionDepthM: number;
+  boxDepthM: number;
+  openingCenterY: number;
+}) {
+  return input.transitionDepthM + input.boxDepthM / 2 + input.openingCenterY;
+}
+
 /** Six inward-thickened sheets; the terminal opening is distinct from the duct ports. */
 export function attachedPlenumFaces(w: number, h: number, d: number, ports: readonly PlenumShellPort[], inlet: PlenumOpening | null) {
   return (["front", "rear", "top", "bottom", "left", "right"] as const).map((side) => {

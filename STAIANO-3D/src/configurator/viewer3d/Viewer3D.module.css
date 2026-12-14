@@ -684,45 +684,6 @@
   align-items: center;
   gap: 4px;
 }
-.quickPanel {
-  width: min(320px, 100%);
-}
-.quickPanel > summary {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 6px 9px;
-  border-radius: var(--r-p);
-  background: var(--carta-3);
-  color: var(--testo);
-  font-size: 13px;
-  cursor: pointer;
-  list-style: none;
-}
-.quickPanel > summary::-webkit-details-marker {
-  display: none;
-}
-.quickPanelBody {
-  margin-top: 6px;
-  padding: 10px 12px;
-  max-height: min(50vh, 420px);
-  overflow-y: auto;
-  background: var(--carta);
-  border: 1px solid var(--bordo-forte);
-  border-radius: var(--r-p);
-}
-.quickPanelBody :global(label.campo) {
-  display: block;
-}
-.quickPanelBody :global(.campo:has(> span > input[type="checkbox"])) > span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.quickPanelBody > button {
-  width: 100%;
-  justify-content: center;
-}
 .dragGuide {
   position: absolute;
   left: 50%;

@@ -4,7 +4,7 @@ import {
   openProjectStaged,
 } from "@/services/project/format";
 import { ductsNeedingRoute, frozenDuct } from "@/domain/ducted/freeze-routes";
-import { fitPlenumsToCasings } from "@/domain/ducted/attached-plenums";
+import { healProposedPlenums } from "@/domain/ducted/attached-plenums";
 import { healManualRoutes } from "@/domain/ducted/heal-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
 import { loadProjectCatalogs } from "@/services/project/catalogs";
@@ -54,14 +54,25 @@ async function readProjectFile(
 /** Senza worker: stesso esito, ma tutto sincrono (percorso solo per contesti senza Web Worker). */
 async function readInPlace(buffer: ArrayBuffer): Promise<Project> {
   const { project, migrated } = decodeProjectBufferWithVersion(buffer);
+  // Come nel worker: i cataloghi storici si precaricano prima dell'heal e
+  // del congelamento, altrimenti il calcolo fallisce sui file correnti che
+  // citano revisioni vecchie.
+  await loadProjectCatalogs(project);
   const opened = migrated
     ? await openProjectStaged(project)
-    : healManualRoutes(fitPlenumsToCasings(project));
+    : healManualRoutes(healProposedPlenums(project));
   const ids = ductsNeedingRoute(opened);
   const ducts = [...(opened.ducts ?? [])];
   for (const id of ids) {
     const index = ducts.findIndex((duct) => duct.id === id);
-    if (index >= 0) ducts[index] = frozenDuct(opened, ducts[index]);
+    if (index >= 0) {
+      // Un canale che non si riesce a fissare non deve far cadere l'import.
+      try {
+        ducts[index] = frozenDuct(opened, ducts[index]);
+      } catch {
+        /* resta da calcolare: la validazione lo segnala */
+      }
+    }
   }
   // Come nel worker: i percorsi congelati che si compenetrano si rifanno,
   // quelli dell'operatore restano.

@@ -80,6 +80,14 @@ const shapes = {
       <path d="M5.5 21v1.5m6-1.5v1.5" />
     </>
   ),
+  // Comando a parete: display rettangolare appeso alla linea del muro.
+  wallControl: (
+    <>
+      <path d="M2 5h20" />
+      <rect x="6" y="5" width="12" height="9" rx="1.5" />
+      <path d="M9.5 9.5h5" />
+    </>
+  ),
   // Bocchetta/griglia di mandata con lamelle verticali.
   terminal: (
     <>

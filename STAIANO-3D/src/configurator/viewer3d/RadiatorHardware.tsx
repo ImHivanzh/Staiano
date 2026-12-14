@@ -215,7 +215,7 @@ export function RadiatorHardware({
       : "/models/hvac/lockshield-angled.glb";
 
   return (
-    <group>
+    <group userData={{ sketchupAccessory: true }}>
       {placements.map((placement) => (
         <ModelAssetBoundary
           key={placement.key}

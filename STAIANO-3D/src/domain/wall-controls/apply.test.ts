@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addRectangle, createProject } from "@/domain/project";
+import {
+  addAdjacentRoom,
+  addRectangle,
+  createProject,
+} from "@/domain/project";
 import { createInstallation } from "@/domain/installations";
 import { applyDuctedSystem } from "@/domain/ducted/apply";
 import {
   addWallControl,
+  addWallControlAt,
   removeWallControl,
+  resolveWallControlTarget,
   toggleWallControl,
   updateWallControl,
 } from "./apply";
@@ -19,7 +25,13 @@ import { validateProject } from "@/domain/validation";
 import { parseProject } from "@/services/project/parse";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
-import { distance, projection } from "@/domain/geometry/primitives";
+import {
+  distance,
+  onSegment,
+  pointInPolygon,
+  projection,
+} from "@/domain/geometry/primitives";
+import { roomWallSpan } from "@/domain/geometry/placement";
 import { projectSchema, CURRENT_SCHEMA_VERSION } from "@/schemas/project";
 import type { Project } from "@/schemas/project";
 
@@ -50,6 +62,75 @@ function fixture(): Project {
     ),
   };
   return project;
+}
+
+/** Punto sulla mezzeria del muro a una frazione dello span interno, come dai click in pianta. */
+function clickedPointOnWall(
+  project: Project,
+  roomId: string,
+  wallId: string,
+  fraction: number,
+) {
+  const room = project.rooms.find((r) => r.id === roomId)!;
+  const wall = project.walls.find((w) => w.id === wallId)!;
+  const span = roomWallSpan(room, wall)!;
+  const onSpan = {
+    x: span.start.x + (span.end.x - span.start.x) * fraction,
+    y: span.start.y + (span.end.y - span.start.y) * fraction,
+  };
+  return { room, wall, span, click: projection(onSpan, wall.start, wall.end) };
+}
+
+/** Due stanze adiacenti con un muro condiviso vero (stesso wallId). */
+function sharedWallFixture(servedBoth: boolean) {
+  let project = createProject();
+  project = {
+    ...project,
+    projectSettings: {
+      ...project.projectSettings,
+      externalWallThicknessM: 0.2,
+    },
+  };
+  project = addRectangle(project, project.floors[0].id, {
+    width: 4,
+    length: 4,
+    height: 2.7,
+    name: "A",
+    origin: { x: 0, y: 0 },
+  });
+  const first = project.rooms[0];
+  const sharedWall = first.wallIds
+    .map((id) => project.walls.find((w) => w.id === id)!)
+    .find((w) => w.start.x > first.centroid.x && w.end.x > first.centroid.x)!;
+  project = addAdjacentRoom(project, sharedWall.id, 4, "B", 2.7);
+  project = createInstallation(project, "ducted", first.id);
+  const installationId = project.installations.at(-1)!.id;
+  const roomA = project.rooms.find((r) => r.name === "A")!;
+  const roomB = project.rooms.find((r) => r.name === "B")!;
+  project = {
+    ...project,
+    installations: project.installations.map((item) =>
+      item.id === installationId
+        ? { ...item, roomIds: servedBoth ? [roomA.id, roomB.id] : [roomA.id] }
+        : item,
+    ),
+  };
+  return { project, installationId, roomA, roomB, sharedWall };
+}
+
+/** Punto dentro la stanza, a pochi cm dalla faccia interna del muro dato. */
+function insideNearWall(project: Project, roomId: string, wallId: string) {
+  const room = project.rooms.find((r) => r.id === roomId)!;
+  const wall = project.walls.find((w) => w.id === wallId)!;
+  const span = roomWallSpan(room, wall)!;
+  const mid = {
+    x: (span.start.x + span.end.x) / 2,
+    y: (span.start.y + span.end.y) / 2,
+  };
+  const dx = room.centroid.x - mid.x;
+  const dy = room.centroid.y - mid.y;
+  const len = Math.hypot(dx, dy);
+  return { x: mid.x + (dx / len) * 0.05, y: mid.y + (dy / len) * 0.05 };
 }
 
 describe("comando a parete", () => {
@@ -374,5 +455,345 @@ describe("comando a parete", () => {
       })),
     };
     expect(() => projectSchema.parse(project)).toThrow(/Comando a parete/);
+  });
+
+  it("addWallControlAt: click sulla mezzeria → muro e lato stanza giusti, defaults invariati", () => {
+    const project = fixture();
+    const installationId = project.installations[0].id;
+    const room = project.rooms[0];
+    const wallId = room.wallIds[1];
+    const { wall, span, click } = clickedPointOnWall(
+      project,
+      room.id,
+      wallId,
+      0.25,
+    );
+    const resolved = resolveWallControlTarget(
+      project,
+      installationId,
+      click,
+      room.floorId,
+    );
+    expect(resolved).toMatchObject({ roomId: room.id, wallId: wall.id });
+    const next = addWallControlAt(project, installationId, resolved!);
+    const control = next.wallControls[0];
+    expect(control.roomId).toBe(room.id);
+    expect(control.wallId).toBe(wall.id);
+    expect(control.floorId).toBe(room.floorId);
+    expect(pointInPolygon(control.position, room.polygon)).toBe(true);
+    const along = distance(
+      projection(control.position, span.start, span.end),
+      span.start,
+    );
+    expect(along).toBeCloseTo(span.lengthM * 0.25, 2);
+    expect(control).toMatchObject({
+      on: true,
+      mode: "auto",
+      setpointC: 21,
+      elevationM: 1.4,
+      systemId: null,
+    });
+    expect(() => projectSchema.parse(next)).not.toThrow();
+  });
+
+  it("resolveWallControlTarget: il click decide la stanza servita anche sulla seconda stanza", () => {
+    const project = fixture();
+    const installationId = project.installations[0].id;
+    const room = project.rooms[1];
+    const { wall, click } = clickedPointOnWall(
+      project,
+      room.id,
+      room.wallIds[0],
+      0.75,
+    );
+    expect(
+      resolveWallControlTarget(project, installationId, click, room.floorId),
+    ).toMatchObject({ roomId: room.id, wallId: wall.id });
+  });
+
+  it("addWallControlAt: click oltre le estremità dello span viene clampato ai bordi utili", () => {
+    const project = fixture();
+    const installationId = project.installations[0].id;
+    const room = project.rooms[0];
+    const wallId = room.wallIds[0];
+    const { wall, span } = clickedPointOnWall(project, room.id, wallId, 0.5);
+    const ux = (span.end.x - span.start.x) / span.lengthM;
+    const uy = (span.end.y - span.start.y) / span.lengthM;
+    for (const [index, point] of [
+      { x: span.start.x - ux * 2, y: span.start.y - uy * 2 },
+      { x: span.end.x + ux * 2, y: span.end.y + uy * 2 },
+    ].entries()) {
+      const next = addWallControlAt(project, installationId, {
+        roomId: room.id,
+        wallId: wall.id,
+        point,
+      });
+      const control = next.wallControls[0];
+      expect(control.wallId).toBe(wall.id);
+      const along = distance(
+        projection(control.position, span.start, span.end),
+        span.start,
+      );
+      const atStart = index === 0;
+      expect(along).toBeCloseTo(
+        atStart
+          ? control.widthMm / 2000
+          : span.lengthM - control.widthMm / 2000,
+        2,
+      );
+    }
+  });
+
+  it("addWallControlAt: finestra sul punto cliccato viene aggirata sullo stesso muro", () => {
+    const base = fixture();
+    const installationId = base.installations[0].id;
+    const room = base.rooms[0];
+    const wallId = room.wallIds[0];
+    const { wall, click } = clickedPointOnWall(base, room.id, wallId, 0.5);
+    const alongClicked = distance(
+      wall.start,
+      projection(click, wall.start, wall.end),
+    );
+    const opening = {
+      id: crypto.randomUUID(),
+      wallId: wall.id,
+      floorId: wall.floorId,
+      offsetM: alongClicked - 0.75,
+      widthM: 1.5,
+      heightM: 1.5,
+      type: "window" as const,
+      sillHeightM: 0.9,
+    };
+    const project = { ...base, openings: [opening] };
+    const next = addWallControlAt(project, installationId, {
+      roomId: room.id,
+      wallId: wall.id,
+      point: click,
+    });
+    const control = next.wallControls[0];
+    expect(control.wallId).toBe(wall.id);
+    const along = distance(
+      wall.start,
+      projection(control.position, wall.start, wall.end),
+    );
+    expect(
+      along + control.widthMm / 2000 <= opening.offsetM ||
+        along - control.widthMm / 2000 >= opening.offsetM + opening.widthM,
+    ).toBe(true);
+    expect(Math.abs(along - alongClicked)).toBeGreaterThan(0.7);
+    expect(() => projectSchema.parse(next)).not.toThrow();
+  });
+
+  it("addWallControlAt: errori chiari per impianto mancante, stanza non servita e muro di altra stanza", () => {
+    const project = fixture();
+    const installationId = project.installations[0].id;
+    const room = project.rooms[0];
+    const otherRoom = project.rooms[1];
+    const { click } = clickedPointOnWall(
+      project,
+      room.id,
+      room.wallIds[0],
+      0.5,
+    );
+    const target = { roomId: room.id, wallId: room.wallIds[0], point: click };
+    expect(() => addWallControlAt(project, "inesistente", target)).toThrow(
+      /Impianto inesistente/,
+    );
+    expect(
+      resolveWallControlTarget(project, "inesistente", click, room.floorId),
+    ).toBeNull();
+    const unserved: Project = {
+      ...project,
+      installations: project.installations.map((item) => ({
+        ...item,
+        roomIds: item.roomIds.filter((id) => id !== room.id),
+      })),
+    };
+    expect(() => addWallControlAt(unserved, installationId, target)).toThrow(
+      /non è servita/,
+    );
+    expect(() =>
+      addWallControlAt(project, installationId, {
+        ...target,
+        wallId: otherRoom.wallIds[0],
+      }),
+    ).toThrow(/non appartiene alla stanza/);
+    // Stanza servita ma contorno non chiuso: il resolver trova comunque il
+    // muro cliccato, la posa rifiuta con errore chiaro.
+    const unresolved: Project = {
+      ...project,
+      rooms: project.rooms.map((r) =>
+        r.id === room.id ? { ...r, geometryStatus: "unresolved" as const } : r,
+      ),
+    };
+    expect(
+      resolveWallControlTarget(unresolved, installationId, click, room.floorId),
+    ).toMatchObject({ roomId: room.id, wallId: room.wallIds[0] });
+    expect(() => addWallControlAt(unresolved, installationId, target)).toThrow(
+      /Nessuna stanza valida/,
+    );
+  });
+
+  it("resolveWallControlTarget: click lontano in area vuota → null", () => {
+    const project = fixture();
+    const installationId = project.installations[0].id;
+    expect(
+      resolveWallControlTarget(
+        project,
+        installationId,
+        { x: 6, y: 2 },
+        project.floors[0].id,
+      ),
+    ).toBeNull();
+  });
+
+  it("resolveWallControlTarget: click al centro della stanza servita, oltre tolleranza da ogni muro → null", () => {
+    const project = fixture();
+    const installationId = project.installations[0].id;
+    const room = project.rooms[0];
+    expect(
+      resolveWallControlTarget(
+        project,
+        installationId,
+        room.centroid,
+        room.floorId,
+      ),
+    ).toBeNull();
+  });
+
+  it("resolveWallControlTarget: click strettamente dentro la stanza non servita, a ridosso del muro condiviso → null (lato sbagliato)", () => {
+    const { project, installationId, roomB, sharedWall } =
+      sharedWallFixture(false);
+    const point = insideNearWall(project, roomB.id, sharedWall.id);
+    expect(
+      resolveWallControlTarget(project, installationId, point, roomB.floorId),
+    ).toBeNull();
+  });
+
+  it("resolveWallControlTarget: click sul bordo interno della stanza non servita adiacente → null; sulla faccia servita resta posabile", () => {
+    const { project, installationId, roomA, roomB, sharedWall } =
+      sharedWallFixture(false);
+    // Punto esattamente sulla faccia interna (bordo del poligono) più vicino
+    // al centro dello span del muro condiviso per la stanza data.
+    const borderPointOf = (room: Project["rooms"][number]) => {
+      const span = roomWallSpan(room, sharedWall)!;
+      const mid = {
+        x: (span.start.x + span.end.x) / 2,
+        y: (span.start.y + span.end.y) / 2,
+      };
+      const edges = room.polygon.map((corner, i) => {
+        const next = room.polygon[(i + 1) % room.polygon.length];
+        const proj = projection(mid, corner, next);
+        return { proj, gap: distance(mid, proj), corner, next };
+      });
+      const edge = edges.sort((a, b) => a.gap - b.gap)[0];
+      expect(onSegment(edge.proj, edge.corner, edge.next)).toBe(true);
+      return edge.proj;
+    };
+    // Bordo interno della stanza non servita: lato sbagliato, mai posabile.
+    expect(
+      resolveWallControlTarget(
+        project,
+        installationId,
+        borderPointOf(roomB),
+        roomB.floorId,
+      ),
+    ).toBeNull();
+    // Vertice della stanza non servita lungo il muro condiviso, non presente
+    // nel poligono della stanza servita: stesso veto sul bordo.
+    const spanB = roomWallSpan(roomB, sharedWall)!;
+    const vertexB = [...roomB.polygon].sort(
+      (a, b) => distance(a, spanB.start) - distance(b, spanB.start),
+    )[0];
+    expect(
+      roomA.polygon.some((c) => c.x === vertexB.x && c.y === vertexB.y),
+    ).toBe(false);
+    expect(
+      resolveWallControlTarget(project, installationId, vertexB, roomB.floorId),
+    ).toBeNull();
+    // La faccia interna della stanza servita sullo stesso muro resta posabile.
+    expect(
+      resolveWallControlTarget(
+        project,
+        installationId,
+        borderPointOf(roomA),
+        roomA.floorId,
+      ),
+    ).toMatchObject({ roomId: roomA.id, wallId: sharedWall.id });
+  });
+
+  it("resolveWallControlTarget: muro condiviso con entrambe servite, il lato del click decide la stanza", () => {
+    const { project, installationId, roomA, roomB, sharedWall } =
+      sharedWallFixture(true);
+    expect(
+      resolveWallControlTarget(
+        project,
+        installationId,
+        insideNearWall(project, roomA.id, sharedWall.id),
+        roomA.floorId,
+      ),
+    ).toMatchObject({ roomId: roomA.id, wallId: sharedWall.id });
+    expect(
+      resolveWallControlTarget(
+        project,
+        installationId,
+        insideNearWall(project, roomB.id, sharedWall.id),
+        roomB.floorId,
+      ),
+    ).toMatchObject({ roomId: roomB.id, wallId: sharedWall.id });
+  });
+
+  it("resolveWallControlTarget: mezzeria del muro condiviso → fallback deterministico, prima stanza in ordine di progetto", () => {
+    const { project, installationId, roomA, sharedWall } =
+      sharedWallFixture(true);
+    const { click } = clickedPointOnWall(
+      project,
+      roomA.id,
+      sharedWall.id,
+      0.5,
+    );
+    expect(
+      resolveWallControlTarget(project, installationId, click, roomA.floorId),
+    ).toMatchObject({ roomId: roomA.id, wallId: sharedWall.id });
+  });
+
+  it("addWallControlAt: porta sul punto cliccato viene aggirata sullo stesso muro come una finestra", () => {
+    const base = fixture();
+    const installationId = base.installations[0].id;
+    const room = base.rooms[0];
+    const wallId = room.wallIds[0];
+    const { wall, click } = clickedPointOnWall(base, room.id, wallId, 0.5);
+    const alongClicked = distance(
+      wall.start,
+      projection(click, wall.start, wall.end),
+    );
+    const opening = {
+      id: crypto.randomUUID(),
+      wallId: wall.id,
+      floorId: wall.floorId,
+      offsetM: alongClicked - 0.5,
+      widthM: 1,
+      heightM: 2.1,
+      type: "door" as const,
+      sillHeightM: null,
+    };
+    const project = { ...base, openings: [opening] };
+    const next = addWallControlAt(project, installationId, {
+      roomId: room.id,
+      wallId: wall.id,
+      point: click,
+    });
+    const control = next.wallControls[0];
+    expect(control.wallId).toBe(wall.id);
+    const along = distance(
+      wall.start,
+      projection(control.position, wall.start, wall.end),
+    );
+    expect(
+      along + control.widthMm / 2000 <= opening.offsetM ||
+        along - control.widthMm / 2000 >= opening.offsetM + opening.widthM,
+    ).toBe(true);
+    expect(Math.abs(along - alongClicked)).toBeGreaterThan(0.5);
+    expect(() => projectSchema.parse(next)).not.toThrow();
   });
 });

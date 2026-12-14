@@ -85,7 +85,11 @@ import {
   copyCategoryLabels,
   copyDeviceProperties,
 } from "@/domain/copy-properties";
-import { addWallControl } from "@/domain/wall-controls/apply";
+import {
+  addWallControl,
+  addWallControlAt,
+  resolveWallControlTarget,
+} from "@/domain/wall-controls/apply";
 import { removeSelection } from "@/domain/geometry/selection";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { movePlacedDevice } from "@/domain/geometry/move-device";
@@ -487,7 +491,9 @@ export function GraphicalDuctedConfigurator({
           ? "Plenum selezionato: il primo punto è già sullo stacco. Clicca la macchina o il suo plenum."
           : "Macchina selezionata: clicca il plenum della bocchetta."
         : "Canale: clicca il plenum della bocchetta, poi la macchina. Il percorso è proposto e modificabile."
-      : mode === "plenum"
+      : mode === "wallControl"
+        ? "Clicca una parete di una stanza servita dall'impianto per inserire il comando a parete. Escape annulla."
+        : mode === "plenum"
         ? "Clicca una bocchetta o una macchina per creare il plenum già collegato. Escape annulla."
         : mode === "terminalCasing"
           ? "Finto pilastro da bocchetta: clicca una bocchetta a parete configurata (o il suo plenum). Lo strumento resta attivo per le altre bocchette; Escape lo disarma."
@@ -817,6 +823,61 @@ export function GraphicalDuctedConfigurator({
           .select({ kind: "device", id: casingTerminal.id });
       setCursor(null);
       setNotice(holder.notice ?? "");
+      return;
+    }
+    if (mode === "wallControl") {
+      // Prima del fallback targetRoom: il click sta sulla mezzeria del muro,
+      // sul bordo del poligono stanza. Lo strumento resta armato.
+      if (
+        !installation.id ||
+        !project.installations.some((item) => item.id === installation.id)
+      ) {
+        setNotice(
+          "Nessun impianto canalizzato attivo su questo piano: crea o seleziona un impianto prima di inserire il comando a parete.",
+        );
+        return;
+      }
+      let target: ReturnType<typeof resolveWallControlTarget>;
+      try {
+        target = resolveWallControlTarget(
+          project,
+          installation.id,
+          point,
+          room.floorId,
+        );
+        if (!target) {
+          setNotice(
+            "Clicca una parete di una stanza servita dall'impianto per inserire il comando a parete.",
+          );
+          return;
+        }
+        // Pre-validazione sul progetto mostrato: i rifiuti diventano notice,
+        // senza toccare lo store. Il commit ricalcola poi sulla baseline.
+        addWallControlAt(project, installation.id, target);
+      } catch (e) {
+        setNotice(e instanceof Error ? e.message : "Operazione non riuscita.");
+        return;
+      }
+      const before = new Set(
+        (useProjectStore.getState().project?.wallControls ?? []).map(
+          (c) => c.id,
+        ),
+      );
+      commit((current) => addWallControlAt(current, installation.id, target!));
+      const saved = useProjectStore.getState();
+      if (saved.error) {
+        setNotice(saved.error);
+        return;
+      }
+      const added = (saved.project?.wallControls ?? []).find(
+        (c) => !before.has(c.id),
+      );
+      if (added) {
+        setSelectedId(added.id);
+        if (mainPlan) saved.select({ kind: "device", id: added.id });
+      }
+      setCursor(null);
+      setNotice("Comando a parete inserito.");
       return;
     }
     if (mode === "duct") {
@@ -1578,6 +1639,15 @@ export function GraphicalDuctedConfigurator({
               onClick={() => start("point")}
             >
               <EquipmentIcon type="terminal" />
+            </button>
+            <button
+              className={`bottone chiara ${styles.iconButton}`}
+              aria-label="Comando a parete"
+              title="Inserisci comando a parete: clicca una parete di una stanza servita dall'impianto"
+              aria-pressed={mode === "wallControl"}
+              onClick={() => start("wallControl")}
+            >
+              <EquipmentIcon type="wallControl" />
             </button>
             <span className={styles.toolSeparator} aria-hidden="true" />
             <button

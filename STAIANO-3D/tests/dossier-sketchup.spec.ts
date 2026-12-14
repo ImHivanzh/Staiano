@@ -326,11 +326,28 @@ test("selected radiator exports alone as SKP from the 3D action bar", async ({
   );
   expect(payload.background).toBeNull();
   expect(payload.meshes.length).toBeGreaterThan(0);
-  expect(
-    new Set(
+  // Corpo e accessori (valvola/detentore) viaggiano in gruppi SKP separati:
+  // due groupId distinti, uno per `<device>` e uno per `<device>_Accessori`.
+  const groupIds = [
+    ...new Set(
       payload.meshes.map((mesh: { groupId?: string }) => mesh.groupId),
-    ).size,
-  ).toBe(1);
+    ),
+  ];
+  expect(groupIds).toHaveLength(2);
+  const groupNames = groupIds.map(
+    (groupId) =>
+      payload.meshes.find(
+        (mesh: { groupId?: string }) => mesh.groupId === groupId,
+      ).name as string,
+  );
+  expect(
+    groupNames.some(
+      (name) => /^Radiatore_.+/.test(name) && !name.endsWith("_Accessori"),
+    ),
+  ).toBe(true);
+  expect(
+    groupNames.some((name) => /^Radiatore_.+_Accessori$/.test(name)),
+  ).toBe(true);
   expect(
     payload.meshes.every((mesh: { name: string }) =>
       mesh.name.startsWith("Radiatore_"),

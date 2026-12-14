@@ -37,6 +37,7 @@ import { directCeilingElevationM, directPlenumTerminal } from "@/domain/ducted/a
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
+  directPlenumNeckCenterZ,
   directPlenumOpening,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
@@ -735,11 +736,11 @@ function PlenumMesh({
       length <= airTerminalRenderDepthMm(directTerminal) / 1000
     )
       return null;
-    const cz =
-      directLayout.transitionDepthM +
-      directLayout.boxDepthM / 2 +
-      direct.opening.center.y -
-      plenum.depthMm / 2000;
+    const cz = directPlenumNeckCenterZ({
+      transitionDepthM: directLayout.transitionDepthM,
+      boxDepthM: directLayout.boxDepthM,
+      openingCenterY: direct.opening.center.y,
+    });
     return { length, cz, opening: direct.opening, hollow: edsc };
   })();
   const neckRect =

@@ -102,7 +102,6 @@ import styles from "./Viewer3D.module.css";
 import type { Project, Selection } from "@/schemas/project";
 import { GraphicalDuctedConfigurator } from "../systems/GraphicalDuctedConfigurator";
 import { Properties } from "../properties/Properties";
-import { DeviceQuickPanel } from "../properties/DeviceQuickPanel";
 import { WallOpenings } from "../properties/WallOpenings";
 import { connectTerminalOnPlan } from "@/domain/ducted/graphic-installation";
 import { connectionSelection } from "./connection-selection";
@@ -2484,18 +2483,10 @@ export default function Viewer3D({
                 />
                 Snap
               </label>
+              <button type="button" onClick={() => setPropertiesOpen(true)}>
+                Tutte le proprietà
+              </button>
               </div>
-              <details className={styles.quickPanel}>
-                <summary>Parametri</summary>
-                <div className={styles.quickPanelBody}>
-                  {p && (
-                    <DeviceQuickPanel project={p} id={chosenDevice.id} />
-                  )}
-                  <button type="button" onClick={() => setPropertiesOpen(true)}>
-                    Tutte le proprietà
-                  </button>
-                </div>
-              </details>
             </div>
           )}
           {!readOnly && !presentation && editFlexible && !selectedDuct && (
