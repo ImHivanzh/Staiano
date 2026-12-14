@@ -86,8 +86,13 @@ export function ceilingOpenings(project: Project, room: Room): Point[][] {
       }
       continue;
     }
-    const width = faceWidth - FRAME_COVER_M * 2;
-    const height = faceHeight - FRAME_COVER_M * 2;
+    // Dirette: il collo dal fondo del plenum (sezione del foro = faccia
+    // meno 12 mm) attraversa la lastra — il foro deve contenerlo, la cornice
+    // (faccia piena) copre comunque il bordo con 6 mm/lato. Con la copertura
+    // standard di 10 mm/lato il collo taglierebbe la lastra ai bordi.
+    const coverM = directIds.has(terminal.id) ? 0.006 : FRAME_COVER_M;
+    const width = faceWidth - coverM * 2;
+    const height = faceHeight - coverM * 2;
     if (!(width > 0.01) || !(height > 0.01)) continue;
     const polygon: Point[] = [];
     if (terminal.shape === "circle") {

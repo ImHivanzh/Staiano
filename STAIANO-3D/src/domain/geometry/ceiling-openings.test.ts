@@ -142,6 +142,29 @@ describe("fori nel controsoffitto", () => {
     expect(extent(holes[0], "y")).toBeCloseTo(0.03, 6);
   });
 
+  it("diretta sul corpo: foro a misura del collo (faccia −12 mm), non del telaio", () => {
+    const t = terminal({
+      catalogVersion,
+      family: "EGA6",
+      productId: "ecoclima-ega6-600x400",
+      widthMm: 600,
+      heightMm: 400,
+      position: { x: 2, y: 1.5 },
+    });
+    const roomWithHeight = { ...roomWithCeiling, heightM: 3.5 } as Project["rooms"][number];
+    const [plain] = ceilingOpenings(project([t], roomWithHeight), roomWithHeight);
+    expect(extent(plain, "x")).toBeCloseTo(0.58, 6);
+    expect(extent(plain, "y")).toBeCloseTo(0.38, 6);
+    const [direct] = ceilingOpenings(
+      project([t], roomWithHeight, [
+        { id: "direct-plenum", directTerminalId: t.id } as unknown as Project["plenums"][number],
+      ]),
+      roomWithHeight,
+    );
+    expect(extent(direct, "x")).toBeCloseTo(0.588, 6);
+    expect(extent(direct, "y")).toBeCloseTo(0.388, 6);
+  });
+
   it("a filo controsoffitto EDLS 1F-20 fora una feritoia da 20 mm", () => {
     const holes = ceilingOpenings(
       project([terminal({ catalogVersion, productId: "ecoclima-edls-1f-20", heightMm: 80 })], roomWithCeiling),
@@ -390,7 +413,7 @@ describe("fori nel controsoffitto", () => {
     expect(triangulated).toBeCloseTo(expected, 4);
   });
 
-  it("bocchetta diretta sul plenum (mounting wall nei dati): stesso foro della bocchetta a soffitto", () => {
+  it("bocchetta diretta sul plenum (mounting wall nei dati): foro a misura del collo", () => {
     const direct = terminal({
       id: "direct-ega",
       family: "EGA6",
@@ -406,9 +429,10 @@ describe("fori nel controsoffitto", () => {
     ] as unknown as Project["plenums"];
     const holes = ceilingOpenings(project([direct], room, plenums), room);
     expect(holes).toHaveLength(1);
-    // Faccia meno cornice 10 mm/lato, come per le bocchette a soffitto.
-    expect(extent(holes[0], "x")).toBeCloseTo(0.58, 6);
-    expect(extent(holes[0], "y")).toBeCloseTo(0.38, 6);
+    // Faccia meno 6 mm/lato: il collo dal fondo del plenum (foro faccia−12)
+    // deve passare nella lastra senza tagliarla; la cornice copre il bordo.
+    expect(extent(holes[0], "x")).toBeCloseTo(0.588, 6);
+    expect(extent(holes[0], "y")).toBeCloseTo(0.388, 6);
     // Senza il plenum che la dichiara diretta, la stessa bocchetta resta fuori.
     expect(ceilingOpenings(project([direct]), room)).toHaveLength(0);
   });
