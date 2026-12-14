@@ -55,18 +55,21 @@ export function EcoclimaGrille({ url, family, width, height, open, color }: {
 }) {
   const gltf = useLoader(GLTFLoader, url);
   const progress = useRef(0);
-  const { scene, hinge, finish, filterMaterials, perfMaterials, size } = useMemo(() => {
+  const { scene, hinge, finish, filterMaterials, perfMaterials, profileMaterials, size } = useMemo(() => {
     const scene = gltf.scene.clone(true);
     const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
     let hinge: THREE.Object3D = new THREE.Group();
     const natural = family === "EBL" && !color;
     const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : color === "RAL9005" ? "#171819" : color === "RAL9016" ? RAL9016 : natural ? "#b5bdbf" : "#efefed";
-    const finish = new THREE.MeshStandardMaterial({ color: tint, metalness: natural ? .95 : 0, roughness: natural ? .36 : .4, side: THREE.DoubleSide });
+    // polygonOffset sui fronti cornice/profilo (pattern EDLS): complanari
+    // con le facce adiacenti del generatore, vincono senza z-fighting.
+    const finish = new THREE.MeshStandardMaterial({ color: tint, metalness: natural ? .95 : 0, roughness: natural ? .36 : .4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     if (grilleOpens({ family })) {
       hinge = grilleHinge(scene) ?? hinge;
     }
     const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
     const tintedPerf = new Map<string, THREE.MeshStandardMaterial>();
+    const offsetProfile = new Map<string, THREE.MeshStandardMaterial>();
     scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         // Cartuccia filtro 29 mm avanti: nel GLB è ~31 mm dietro il piano parete
@@ -88,6 +91,22 @@ export function EcoclimaGrille({ url, family, width, height, open, color }: {
             object.material = tintedPerf.get(original.uuid);
           } else object.material = finish;
         }
+        else if (
+          !Array.isArray(object.material) &&
+          object.material?.name.startsWith("Profile") &&
+          object.material instanceof THREE.MeshStandardMaterial
+        ) {
+          // Solo materiali Profile (come EDLS): clone con offset, texture
+          // e finitura originali preservate; filtro/interno esclusi.
+          if (!offsetProfile.has(object.material.uuid)) {
+            const clone = object.material.clone();
+            clone.polygonOffset = true;
+            clone.polygonOffsetFactor = -2;
+            clone.polygonOffsetUnits = -2;
+            offsetProfile.set(object.material.uuid, clone);
+          }
+          object.material = offsetProfile.get(object.material.uuid);
+        }
         // Il tessuto del filtro è quasi bianco: nell'app si perde sul telaio
         // chiaro, quindi lo scurisco perché si legga dentro la griglia.
         // La rete (materiale metallico ~0,19) diventa opaca: da metallica
@@ -105,13 +124,14 @@ export function EcoclimaGrille({ url, family, width, height, open, color }: {
         object.castShadow = true; object.receiveShadow = true;
       }
     });
-    return { scene, hinge, finish, filterMaterials: [...tintedFilter.values()], perfMaterials: [...tintedPerf.values()], size };
+    return { scene, hinge, finish, filterMaterials: [...tintedFilter.values()], perfMaterials: [...tintedPerf.values()], profileMaterials: [...offsetProfile.values()], size };
   }, [gltf, url, family, color]);
   useEffect(() => () => {
     finish.dispose();
     filterMaterials.forEach((material) => material.dispose());
     perfMaterials.forEach((material) => material.dispose());
-  }, [finish, filterMaterials, perfMaterials]);
+    profileMaterials.forEach((material) => material.dispose());
+  }, [finish, filterMaterials, perfMaterials, profileMaterials]);
   const hingeRef = useRef(hinge);
   useEffect(() => { hingeRef.current = hinge; }, [hinge]);
   const invalidate = useThree((state) => state.invalidate);

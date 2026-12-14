@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
+  directPlenumRectSize,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
 } from "./plenum-shell";
@@ -240,6 +241,29 @@ it("clamps a vertical wall EDLS inlet on the short side, height untouched", () =
   expect(inlet.width).toBeCloseTo(0.078);
   expect(inlet.height * 1000).toBeLessThanOrEqual(2050 - 12);
   expect(inlet.height).toBeCloseTo(0.216);
+});
+
+it("foro diretto bottom EGA: usa l'altezza di faccia, non la depthMm assente (era 20 mm)", () => {
+  // Bocchetta EGA 600x400: depthMm null a catalogo. Il foro bottom deve
+  // seguire la faccia (400 mm meno 12 mm di cornice), clampato sul corpo.
+  const size = directPlenumRectSize({
+    faceWidthMm: 600,
+    faceHeightMm: 400,
+    boundWidthM: 0.89,
+    boundHeightM: 0.55,
+  });
+  expect(size).not.toBeNull();
+  expect(size!.width).toBeCloseTo(0.588);
+  expect(size!.height).toBeCloseTo(0.388);
+  expect(size!.height).toBeGreaterThan(0.02);
+  // Con corpo più basso della faccia il clamp resta sul corpo.
+  const clamped = directPlenumRectSize({
+    faceWidthMm: 600,
+    faceHeightMm: 400,
+    boundWidthM: 0.89,
+    boundHeightM: 0.3,
+  });
+  expect(clamped!.height).toBeCloseTo(0.3);
 });
 
 it("returns no circular inlet without a nominal diameter", () => {

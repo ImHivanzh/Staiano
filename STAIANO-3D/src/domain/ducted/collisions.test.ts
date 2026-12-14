@@ -28,6 +28,7 @@ import { ceilingBandPolygon, roofHeightAt } from "../geometry/ceilings";
 import { roomWallSpan } from "../geometry/placement";
 import { bodies, segmentBodyDistance } from "./duct-bodies";
 import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 
 function fixture() {
   const p = createProject();
@@ -149,6 +150,73 @@ it("il cavedio del finto pilastro apre il controsoffitto fino alla sua impronta"
   expect(findDuctCollisions(short, [inside]).get(inside.id)?.withIds).toContain(
     `ceiling:${short.rooms[0].id}`,
   );
+});
+
+/** Bocchetta a soffitto EGA6 1000×300 al centro della stanza fixture (6, 5). */
+function ceilingTerminalAt(p: Project, elevationM: number) {
+  const variant = airTerminalCatalog.families
+    .find((f) => f.familyCode === "EGA6")!
+    .variants.find((v) => v.widthMm === 1000 && v.heightMm === 300)!;
+  return {
+    id: "ceiling-terminal",
+    roomId: p.rooms[0].id,
+    floorId: p.floors[0].id,
+    family: "EGA6",
+    catalogVersion: airTerminalCatalog.version,
+    productId: variant.id,
+    mounting: "ceiling",
+    shape: "rectangle",
+    elevationM,
+    rotation: 0,
+    position: { x: 6, y: 5 },
+    widthMm: 1000,
+    heightMm: 300,
+    depthMm: null,
+    legacyUnverified: false,
+    operatingPointIndex: 0,
+    pointIndex: 0,
+    unitIndex: 0,
+  } as unknown as Project["airTerminals"][number];
+}
+
+const surfaceCovers = (
+  surface: ReturnType<typeof ceilingSurfaces>[number],
+  point: Vector3,
+) => surface.triangles.some((facet) => facet.triangle.containsPoint(point));
+
+it("superficie senza misure: il foro terminale è scoperto e il flessibile passa nel foro", () => {
+  const p = fixture();
+  p.airTerminals = [ceilingTerminalAt(p, p.rooms[0].heightM)];
+  const shell = ceilingSurfaces(p, p.floors[0].id).find(
+    (surface) => surface.deviceId === `roof:${p.rooms[0].id}`,
+  )!;
+  // Centro del foro a quota solaio scoperto, piano fuori foro coperto.
+  expect(surfaceCovers(shell, new Vector3(6, p.rooms[0].heightM, 5))).toBe(false);
+  expect(surfaceCovers(shell, new Vector3(6, p.rooms[0].heightM, 2))).toBe(true);
+  // Il segmento attraverso il foro non tocca la superficie (il controllo
+  // punto-per-punto sul tetto in findDuctCollisions resta com'è: un punto
+  // sopra il solaio a heightM è sempre segnalato, foro o no).
+  expect(
+    segmentHitsCeilingSurface(
+      new Vector3(6, p.rooms[0].heightM + 0.5, 5),
+      new Vector3(6, p.rooms[0].heightM - 0.5, 5),
+      0.1,
+      shell,
+    ),
+  ).toBe(false);
+});
+
+it("superficie misurata: il foro terminale è scoperto e il flessibile passa nel foro", () => {
+  const p = fixture();
+  p.rooms[0].ceilingHeightM = 2.7;
+  p.airTerminals = [ceilingTerminalAt(p, 2.7)];
+  const ceiling = ceilingSurfaces(p, p.floors[0].id).find(
+    (surface) => surface.deviceId === `ceiling:${p.rooms[0].id}`,
+  )!;
+  expect(surfaceCovers(ceiling, new Vector3(6, 2.7, 5))).toBe(false);
+  expect(surfaceCovers(ceiling, new Vector3(6, 2.7, 2))).toBe(true);
+  const through = hose(p, "through-hole", [point(6, 5, 3.2), point(6, 5, 2.2)]);
+  expect(findDuctCollisions(p, [through]).size).toBe(0);
 });
 
 it("l'hint sul cavedio usa il punto del pannello, non il primo corpo colpito ~1,3 m prima", () => {

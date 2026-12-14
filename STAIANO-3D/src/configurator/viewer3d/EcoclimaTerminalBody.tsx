@@ -32,7 +32,7 @@ export default function EcoclimaTerminalBody({
   frontOffsetMm?: number;
 }) {
   const gltf = useLoader(GLTFLoader, url);
-  const { scene, center, size, front, hinge } = useMemo(() => {
+  const { scene, center, size, front, hinge, profileMaterials: createdProfileMaterials, filterMaterials } = useMemo(() => {
     const copy = gltf.scene.clone(true);
     const tinted = /^#[0-9a-f]{6}$/i.test(color)
       ? color
@@ -47,20 +47,35 @@ export default function EcoclimaTerminalBody({
     // da progetto dietro le feritoie, vedi ecoclima-diffuser-model.test.ts).
     const isGrille = !url.includes("/diffusers/") && !url.includes("edflb-fl");
     const tintedFilter = new Map<string, THREE.MeshStandardMaterial>();
+    const profileMaterials = new Map<string, THREE.MeshStandardMaterial>();
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const material = Array.isArray(object.material)
         ? object.material[0]
         : object.material;
-      if (material.name.startsWith("Profile"))
-        object.material = new THREE.MeshStandardMaterial({
-          color: finish,
-          map: material.map,
-          flatShading: material.flatShading,
-          metalness: natural && !tinted ? 0.95 : 0,
-          roughness: natural && !tinted ? 0.36 : 0.4,
-          side: THREE.DoubleSide,
-        });
+      if (material.name.startsWith("Profile")) {
+        // Cache per uuid del materiale sorgente (come EcoclimaGrille):
+        // un solo materiale creato per Profile, dispose nel cleanup.
+        if (!profileMaterials.has(material.uuid)) {
+          // polygonOffset: fronte Profile complanare con le facce adiacenti
+          // del generatore (stesso pattern EDLS in EcoclimaLinearBody).
+          profileMaterials.set(
+            material.uuid,
+            new THREE.MeshStandardMaterial({
+              color: finish,
+              map: material.map,
+              flatShading: material.flatShading,
+              metalness: natural && !tinted ? 0.95 : 0,
+              roughness: natural && !tinted ? 0.36 : 0.4,
+              side: THREE.DoubleSide,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2,
+            }),
+          );
+        }
+        object.material = profileMaterials.get(material.uuid);
+      }
       // Tessuto quasi bianco: scurito perché si legga dentro la griglia.
       // La rete metallica diventa opaca (stesso motivo di EcoclimaGrille).
       else if (
@@ -114,8 +129,16 @@ export default function EcoclimaTerminalBody({
       size: bounds.getSize(new THREE.Vector3()),
       front: bounds.max.z,
       hinge,
+      profileMaterials: [...profileMaterials.values()],
+      filterMaterials: [...tintedFilter.values()],
     };
   }, [gltf, url, color, natural, openable]);
+  // Dispose dei materiali creati/clonati qui: le texture restano quelle
+  // condivise del GLTF in cache, mai dispose (stesso pattern EcoclimaGrille).
+  useEffect(() => () => {
+    createdProfileMaterials.forEach((material) => material.dispose());
+    filterMaterials.forEach((material) => material.dispose());
+  }, [createdProfileMaterials, filterMaterials]);
   const progress = useRef(0);
   const hingeRef = useRef(hinge);
   useEffect(() => {

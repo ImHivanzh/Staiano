@@ -24,7 +24,8 @@ it("apre solo la lastra della stanza che ospita la bocchetta incassata", () => {
   expect(recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, position: { x: 2, y: 1 } }] }, wall, room.id)).toEqual([]);
   expect(recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, legacyUnverified: true }] }, wall, room.id)).toEqual([]);
   const circular = recessedTerminalOpenings({ ...project, airTerminals: [{ ...terminal, shape: "circle", widthMm: 200, heightMm: 200 }] }, wall, room.id);
-  expect(circular.length).toBeGreaterThan(10);
+  // 48 strisce da disegno, le due estreme a corda nulla filtrate: 46 fori.
+  expect(circular).toHaveLength(46);
   expect(Math.max(...circular.map((hole) => hole.right - hole.left))).toBeCloseTo(0.194);
 });
 

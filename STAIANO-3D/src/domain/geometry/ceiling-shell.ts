@@ -72,7 +72,11 @@ export function ceilingShellPositions(
   polygon: Point[],
   bottom?: number,
   bandId?: string,
-  /** Fori della sola faccia inferiore (fasce): impronte dei terminali a soffitto. */
+  /**
+   * Fori della sola faccia inferiore (fasce): impronte dei terminali a soffitto.
+   * Senza `bottom` (piano piatto o tetto a falde) i fori tagliano la faccia
+   * superiore, spezzati per falda al colmo quando il tetto è inclinato.
+   */
   holes: Point[][] = [],
 ) {
   const positions: number[] = [];
@@ -102,29 +106,39 @@ export function ceilingShellPositions(
     const ring = openRing(plane);
     const contour = ring.map((p) => new Vector2(p.x, p.y));
     const faces = ShapeUtils.triangulateShape(contour, []);
-    for (const [ia, ib, ic] of faces) {
-      const a = ring[ia],
-        b = ring[ib],
-        c = ring[ic];
+    // Fori ritagliati nel piano (inset 2mm), non scartati, come per le fasce.
+    // Il foro è prima spezzato per falda (`roofPlanes`): un foro a cavallo del
+    // colmo diventa un ritaglio per piano; senza tetto resta intero.
+    const planeHoles = holes.flatMap((hole) =>
+      roofPlanes(project, room, hole).flatMap((piece) => {
+        const cut = clipOpeningToPolygon(piece, ring);
+        return cut ? [cut] : [];
+      }),
+    );
+    const holeVerts = [...ring, ...planeHoles.flat()];
+    const holedFaces = () =>
+      ShapeUtils.triangulateShape(
+        contour,
+        planeHoles.map((hole) => hole.map((p) => new Vector2(p.x, p.y))),
+      );
+    // Senza bottom la faccia superiore è l'unica che si vede: forata come la
+    // faccia inferiore delle fasce (niente piano che taglia le feritoie sotto
+    // la cornice), tetto inclinato incluso. Con controsoffitto misurato il
+    // top sta sopra il piano e resta pieno.
+    const flatTopHoles =
+      bottom === undefined && room.ceilingHeightM === null && planeHoles.length
+        ? holedFaces()
+        : faces;
+    for (const [ia, ib, ic] of flatTopHoles) {
+      const a = holeVerts[ia],
+        b = holeVerts[ib],
+        c = holeVerts[ic];
       triangle(a, topAt(a), b, topAt(b), c, topAt(c));
     }
     if (bottom !== undefined) {
       // Faccia inferiore forata: il collo del plenum passa nel foro della
-      // bocchetta invece di bucare il cartongesso della fascia. I fori al
-      // bordo vengono ritagliati nel piano (inset 2mm), non scartati.
-      const planeHoles = holes.flatMap((hole) => {
-        const cut = clipOpeningToPolygon(hole, ring);
-        return cut ? [cut] : [];
-      });
-      const holeVerts = [...ring, ...planeHoles.flat()];
-      const bottomFaces = planeHoles.length
-        ? ShapeUtils.triangulateShape(
-            contour,
-            planeHoles.map((hole) =>
-              hole.map((p) => new Vector2(p.x, p.y)),
-            ),
-          )
-        : faces;
+      // bocchetta invece di bucare il cartongesso della fascia.
+      const bottomFaces = planeHoles.length ? holedFaces() : faces;
       for (const [ia, ib, ic] of bottomFaces) {
         const a = holeVerts[ia],
           b = holeVerts[ib],

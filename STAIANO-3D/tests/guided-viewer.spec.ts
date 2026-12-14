@@ -262,10 +262,6 @@ test("two independently configured ducted zones keep each terminal assigned afte
     const room = blank.rooms.find((item) => item.name === roomName)!;
     await plan.getByRole("button", { name: "Macchina", exact: true }).click();
     await pickPlanPoint(plan, room.centroid.x, room.centroid.y);
-    await plan
-      .getByRole("group", { name: "Funzione bocchetta", exact: true })
-      .getByRole("button", { name: "Mandata", exact: true })
-      .click();
     await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
     await pickPlanPoint(plan, room.centroid.x - 1, room.centroid.y - 1);
     await plan.getByRole("button", { name: "Collega", exact: true }).click();

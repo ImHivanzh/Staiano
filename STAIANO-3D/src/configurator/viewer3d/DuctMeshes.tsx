@@ -101,6 +101,7 @@ export function FlowParticles({
     <instancedMesh
       ref={ref}
       key={count}
+      userData={{ componentColorDisabled: true }}
       args={[undefined, undefined, count]}
       frustumCulled={false}
     >
@@ -365,7 +366,14 @@ export function DuctMeshes({
           <group
             key={duct.id}
             name={groupNames.get(`duct:${duct.id}`)}
-            userData={{ sketchupGroup: true, sketchupId: duct.id }}
+            userData={{
+              sketchupGroup: true,
+              sketchupId: duct.id,
+              // I colori di ricalcolo, collisione e selezione hanno priorità
+              // sull'aspetto personalizzato nella vista tecnica.
+              componentColorDisabled:
+                !realistic && (loading || (editable && collisions.has(duct.id)) || selectedId === duct.id),
+            }}
             onClick={(e) => {
               if (!editable) return;
               e.stopPropagation();

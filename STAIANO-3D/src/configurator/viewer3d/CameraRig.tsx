@@ -49,6 +49,7 @@ export function CameraRig({
   interiorRoom,
   preserveView = false,
   sketch,
+  holdFit = false,
 }: {
   frame: SceneFrame;
   top: boolean;
@@ -70,6 +71,8 @@ export function CameraRig({
   preserveView?: boolean;
   /** Strumento di modellazione attivo: il tasto sinistro è suo, la vista si governa col centrale e il destro. */
   sketch?: string;
+  /** F4: mentre è attivo le richieste di fit non si applicano (posa invariata). */
+  holdFit?: boolean;
 }) {
   const { camera, size, invalidate, gl } = useThree();
   const controls = useRef<OrbitControlsImpl>(null);
@@ -194,6 +197,10 @@ export function CameraRig({
   } | null>(null);
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    // F4: focused e fit restano quelli dell'editor (nessun reset all'ingresso);
+    // le richieste arrivate in foto si ignorano e all'uscita, con la stessa
+    // chiave, l'effect esce senza rifittare. Prima posa: fit comunque.
+    if (holdFit && initialized.current) return;
     const remote = useCustomerCamera.getState().camera;
     if (
       follow &&
@@ -332,6 +339,7 @@ export function CameraRig({
     sync?.floorId,
     interiorRoom,
     preserveView,
+    holdFit,
   ]);
   // Vista interna: lo sguardo riparte da dove punta già la camera (che dopo il
   // fit guarda il fondo stanza) invece di saltare a yaw/pitch nulli.

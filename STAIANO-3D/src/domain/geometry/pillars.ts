@@ -5,11 +5,16 @@ import {
   cross,
   distance,
   lineIntersection,
+  onSegment,
   pointInPolygon,
   projection,
   signedArea,
   subtract,
 } from "./primitives";
+import {
+  airTerminalFaceWidthMm,
+  airTerminalVariant,
+} from "@/domain/air-terminals/geometry";
 import { minimumCeilingHeightM } from "./ceilings";
 import { projectDeviceEnvelopes } from "./device-envelope";
 import { roomCeilingHeightM } from "../air-conditioning/elevation";
@@ -210,27 +215,118 @@ function outlinePanels(
 }
 
 /**
+ * Foro del collo nel pannello frontale di una cassa da bocchetta: rettangolo
+ * in coordinate del pannello (`u` lungo il pannello dall'origine indicata da
+ * panelX/panelY, `v` quota assoluta), dimensioni già clampate sulla faccia.
+ */
+export type CasingFrontOpening = {
+  u: number;
+  v: number;
+  widthM: number;
+  heightM: number;
+  /** Centro del pannello frontale come generato senza foro, in locale pilastro. */
+  panelX: number;
+  panelY: number;
+  panelRotation?: number;
+};
+
+const panelAxis = (panel: CasingPanel) => {
+  const rotation = panel.rotation ?? 0;
+  return { x: Math.cos(rotation), y: Math.sin(rotation) };
+};
+
+function isFrontPanel(panel: CasingPanel, opening: CasingFrontOpening) {
+  const panelRotation = panel.rotation ?? 0;
+  const openingRotation = opening.panelRotation ?? 0;
+  if (Math.abs(panelRotation - openingRotation) > 1e-9) return false;
+  const perp = { x: -Math.sin(panelRotation), y: Math.cos(panelRotation) };
+  const alongPerp =
+    (panel.x - opening.panelX) * perp.x + (panel.y - opening.panelY) * perp.y;
+  return Math.abs(alongPerp) < 1e-6;
+}
+
+/** Il pannello frontale diventa quattro pezzi attorno al rettangolo del foro. */
+function splitFrontPanel(
+  panel: CasingPanel,
+  opening: CasingFrontOpening,
+  panelLow: number,
+  panelHigh: number,
+): CasingPanel[] {
+  const dir = panelAxis(panel);
+  const centerU =
+    (panel.x - opening.panelX) * dir.x + (panel.y - opening.panelY) * dir.y;
+  const uMin = centerU - panel.widthM / 2,
+    uMax = centerU + panel.widthM / 2;
+  const clamp = (value: number, lo: number, hi: number) =>
+    Math.max(lo, Math.min(hi, value));
+  const holeLeft = clamp(opening.u - opening.widthM / 2, uMin, uMax),
+    holeRight = clamp(opening.u + opening.widthM / 2, uMin, uMax),
+    holeBottom = clamp(opening.v - opening.heightM / 2, panelLow, panelHigh),
+    holeTop = clamp(opening.v + opening.heightM / 2, panelLow, panelHigh);
+  const pieces: [number, number, number, number][] = [
+    [uMin, uMax, holeTop, panelHigh],
+    [uMin, uMax, panelLow, holeBottom],
+    [uMin, holeLeft, holeBottom, holeTop],
+    [holeRight, uMax, holeBottom, holeTop],
+  ];
+  return pieces
+    .filter(([u1, u2, v1, v2]) => u2 - u1 > 1e-9 && v2 - v1 > 1e-9)
+    .map(([u1, u2, v1, v2]) => {
+      const mid = (u1 + u2) / 2;
+      return {
+        x: opening.panelX + dir.x * mid,
+        y: opening.panelY + dir.y * mid,
+        widthM: u2 - u1,
+        depthM: panel.depthM,
+        ...(panel.rotation !== undefined ? { rotation: panel.rotation } : {}),
+        lowM: v1,
+        highM: v2,
+      };
+    });
+}
+
+function applyFrontOpening(
+  panels: CasingPanel[],
+  opening: CasingFrontOpening,
+  panelLow: number,
+  panelHigh: number,
+): CasingPanel[] {
+  return panels.flatMap((panel) =>
+    isFrontPanel(panel, opening)
+      ? splitFrontPanel(panel, opening, panelLow, panelHigh)
+      : [panel],
+  );
+}
+
+/**
  * Pannelli del finto pilastro: un lato per ogni tratto del contorno, salvo
  * quello appoggiato a un muro esistente. L'interno resta libero.
  */
 export function casingPanels(
   p: Pillar,
   walls: Project["walls"] = [],
+  opening?: CasingFrontOpening | null,
 ): CasingPanel[] {
+  let panels: CasingPanel[];
   if (p.profile?.length)
-    return outlinePanels(p.profile, (a, b) =>
+    panels = outlinePanels(p.profile, (a, b) =>
       edgeHasBackingWall(p, a, b, walls),
     );
-  const t = DRYWALL_PANEL_M;
-  const widthM = p.widthMm / 1000,
-    depthM = p.depthMm / 1000;
-  if (widthM <= 2 * t || depthM <= 2 * t) return [];
-  return [
-    { x: 0, y: -(depthM / 2 - t / 2), widthM, depthM: t },
-    { x: 0, y: depthM / 2 - t / 2, widthM, depthM: t },
-    { x: -(widthM / 2 - t / 2), y: 0, widthM: t, depthM: depthM - 2 * t },
-    { x: widthM / 2 - t / 2, y: 0, widthM: t, depthM: depthM - 2 * t },
-  ];
+  else {
+    const t = DRYWALL_PANEL_M;
+    const widthM = p.widthMm / 1000,
+      depthM = p.depthMm / 1000;
+    if (widthM <= 2 * t || depthM <= 2 * t) return [];
+    panels = [
+      { x: 0, y: -(depthM / 2 - t / 2), widthM, depthM: t },
+      { x: 0, y: depthM / 2 - t / 2, widthM, depthM: t },
+      { x: -(widthM / 2 - t / 2), y: 0, widthM: t, depthM: depthM - 2 * t },
+      { x: widthM / 2 - t / 2, y: 0, widthM: t, depthM: depthM - 2 * t },
+    ];
+  }
+  if (!opening) return panels;
+  // Il finto pilastro non è una trave: lo span è [0, heightMm] (pillarSpanM).
+  return applyFrontOpening(panels, opening, 0, p.heightMm / 1000);
 }
 
 /**
@@ -242,22 +338,149 @@ export function beamCasingPanels(
   p: Pillar,
   low: number,
   high: number,
+  peers: Pillar[] = [],
+  opening?: CasingFrontOpening | null,
 ): CasingPanel[] {
   const t = DRYWALL_PANEL_M;
   const widthM = p.widthMm / 1000,
     depthM = p.depthMm / 1000;
   if (depthM <= 2 * t || high - low <= t) return [];
-  return [
-    {
-      x: 0,
-      y: -(depthM / 2 - t / 2),
-      widthM,
-      depthM: t,
-      lowM: low,
-      highM: high,
-    },
-    { x: 0, y: depthM / 2 - t / 2, widthM, depthM: t, lowM: low, highM: high },
-  ];
+  const panels = [-1, 1].flatMap((s) => {
+    let width = widthM,
+      x = 0;
+    for (const e of [-1, 1]) {
+      const displacement = beamJointDisplacement(p, s, e, peers);
+      if (displacement === null) continue;
+      width += e * displacement;
+      x += displacement / 2;
+    }
+    if (width <= 0) return [];
+    return [
+      {
+        x,
+        y: s * (depthM / 2 - t / 2),
+        widthM: width,
+        depthM: t,
+        lowM: low,
+        highM: high,
+      },
+    ];
+  });
+  if (!opening) return panels;
+  return applyFrontOpening(panels, opening, low, high);
+}
+
+/** Pari di catena all'estremità `e`: impronte sovrapposte, centro-estremità più vicino. */
+function beamPeerAtEnd(
+  p: Pillar,
+  e: number,
+  peers: Pillar[],
+): Pillar | undefined {
+  if (!p.chainId) return undefined;
+  const axis = { x: Math.cos(p.rotation), y: Math.sin(p.rotation) };
+  const end = {
+    x: p.position.x + (axis.x * e * p.widthMm) / 2000,
+    y: p.position.y + (axis.y * e * p.widthMm) / 2000,
+  };
+  let best: Pillar | undefined;
+  let bestDistance = Infinity;
+  for (const q of peers) {
+    if (
+      q.id === p.id ||
+      q.chainId !== p.chainId ||
+      q.floorId !== p.floorId
+    )
+      continue;
+    const overlap = clipToConvex(pillarFootprint(p), pillarFootprint(q));
+    if (overlap.length < 3 || area(overlap) <= 1e-9) continue;
+    const qAxis = { x: Math.cos(q.rotation), y: Math.sin(q.rotation) };
+    for (const eq of [-1, 1]) {
+      const qEnd = {
+        x: q.position.x + (qAxis.x * eq * q.widthMm) / 2000,
+        y: q.position.y + (qAxis.y * eq * q.widthMm) / 2000,
+      };
+      const d = distance(qEnd, end);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = q;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Spostamento lungo l'asse di `p` dell'estremità del pannello `s` al giunto
+ * col pari `q`: il pannello finisce sulla mezzeria del pannello accoppiato di
+ * `q` (interno con interno, esterno con esterno rispetto al gomito). Nullo se
+ * non c'è giunto o il pari è parallelo (catena tirata dritta a tratti).
+ */
+function beamJointDisplacement(
+  p: Pillar,
+  s: number,
+  e: number,
+  peers: Pillar[],
+): number | null {
+  const q = beamPeerAtEnd(p, e, peers);
+  if (!q) return null;
+  if (Math.abs(Math.sin(q.rotation - p.rotation)) < 1e-6) return null;
+  const t = DRYWALL_PANEL_M;
+  const axisP = { x: Math.cos(p.rotation), y: Math.sin(p.rotation) },
+    perpP = { x: -Math.sin(p.rotation), y: Math.cos(p.rotation) },
+    axisQ = { x: Math.cos(q.rotation), y: Math.sin(q.rotation) },
+    perpQ = { x: -Math.sin(q.rotation), y: Math.cos(q.rotation) };
+  const centerlines = lineIntersection(
+    p.position,
+    { x: p.position.x + axisP.x, y: p.position.y + axisP.y },
+    q.position,
+    { x: q.position.x + axisQ.x, y: q.position.y + axisQ.y },
+  );
+  if (!centerlines) return null;
+  const toward = (from: Point) => {
+    const dx = centerlines.x - from.x,
+      dy = centerlines.y - from.y,
+      length = Math.hypot(dx, dy);
+    return length < 1e-9
+      ? null
+      : { x: dx / length, y: dy / length };
+  };
+  const up = toward(p.position),
+    uq = toward(q.position);
+  if (!up || !uq) return null;
+  // Verso dello spigolo concavo del gomito, visto dall'intersezione assi.
+  const reflex = { x: -(up.x + uq.x), y: -(up.y + uq.y) };
+  const panelSide = perpP.x * s * reflex.x + perpP.y * s * reflex.y;
+  const qReflex = perpQ.x * reflex.x + perpQ.y * reflex.y;
+  const sq =
+    Math.abs(panelSide) < 1e-9 || Math.abs(qReflex) < 1e-9
+      ? s
+      : Math.sign(panelSide) * Math.sign(qReflex);
+  const panelPoint = {
+    x: p.position.x + perpP.x * s * (p.depthMm / 2000 - t / 2),
+    y: p.position.y + perpP.y * s * (p.depthMm / 2000 - t / 2),
+  };
+  const qPanelPoint = {
+    x: q.position.x + perpQ.x * sq * (q.depthMm / 2000 - t / 2),
+    y: q.position.y + perpQ.y * sq * (q.depthMm / 2000 - t / 2),
+  };
+  const joint = lineIntersection(
+    panelPoint,
+    { x: panelPoint.x + axisP.x, y: panelPoint.y + axisP.y },
+    qPanelPoint,
+    { x: qPanelPoint.x + axisQ.x, y: qPanelPoint.y + axisQ.y },
+  );
+  if (!joint) return null;
+  // Il punto di giunto sta nella metà di segmento verso questa estremità:
+  // un pari che si sovrappone solo all'altro capo darebbe un J oltre il
+  // centro (e annullerebbe il pannello) invece di un raccordo a quest'estremità.
+  const fromCenter =
+    (joint.x - p.position.x) * axisP.x + (joint.y - p.position.y) * axisP.y;
+  if (e * fromCenter <= 0) return null;
+  const endPoint = {
+    x: panelPoint.x + (axisP.x * e * p.widthMm) / 2000,
+    y: panelPoint.y + (axisP.y * e * p.widthMm) / 2000,
+  };
+  return (joint.x - endPoint.x) * axisP.x + (joint.y - endPoint.y) * axisP.y;
 }
 
 /** Centro del pannello in coordinate mondo, ruotato secondo il pilastro. */
@@ -268,6 +491,101 @@ export function casingPanelCenter(p: Pillar, panel: CasingPanel): Point {
     x: p.position.x + panel.x * cos - panel.y * sin,
     y: p.position.y + panel.x * sin + panel.y * cos,
   };
+}
+
+/**
+ * Dimensioni del foro del collo, stessi clamp dell'inlet plenum in
+ * `plenum-shell.ts` (aritmetica pura: qui niente three). A parete in
+ * verticale (`wallVertical`) gli assi della faccia si scambiano.
+ */
+function frontOpeningSize(
+  plenum: Project["plenums"][number],
+  terminal: Project["airTerminals"][number],
+): { widthM: number; heightM: number } | null {
+  const faceWidthMm = airTerminalFaceWidthMm(terminal);
+  const faceW = terminal.wallVertical ? terminal.heightMm : faceWidthMm;
+  const faceH = terminal.wallVertical ? faceWidthMm : terminal.heightMm;
+  const circular =
+    terminal.shape === "circle" || terminal.family.startsWith("EDSC-");
+  if (circular) {
+    const nominal =
+      airTerminalVariant(terminal)?.nominalDiameterMm ??
+      terminal.commercialOptions?.mountingDuctDiameterMm;
+    if (!nominal) return null;
+    const radius = Math.min(
+      nominal / 2000,
+      (faceW - 12) / 2000,
+      (faceH - 12) / 2000,
+    );
+    return radius > 0 ? { widthM: 2 * radius, heightM: 2 * radius } : null;
+  }
+  const widthM = Math.min(plenum.widthMm - 24, faceW - 12) / 1000,
+    heightM = Math.min(plenum.heightMm - 24, faceH - 12) / 1000;
+  return widthM > 0 && heightM > 0 ? { widthM, heightM } : null;
+}
+
+/**
+ * Foro del collo nel pannello frontale della cassa del plenum recessed
+ * agganciato alla bocchetta a parete: la bocchetta sta fuori impronta, sul
+ * fronte, a un gap dal pannello (convenzione terminal-casing). Il pannello
+ * frontale è quello la cui geometria contiene la proiezione del centro
+ * bocchetta; null senza plenum recessed agganciato a un terminale a parete.
+ */
+export function frontOpeningForCasing(
+  project: Project,
+  p: Pillar,
+): CasingFrontOpening | null {
+  if (!isPanelled(p)) return null;
+  const recessed = new Set(beamRecessedIds(project, p));
+  const panels = isHollowBeam(p)
+    ? beamCasingPanels(p, ...pillarSpanM(project, p))
+    : casingPanels(p, project.walls);
+  if (!panels.length) return null;
+  const cos = Math.cos(p.rotation),
+    sin = Math.sin(p.rotation);
+  for (const plenum of project.plenums) {
+    if (!recessed.has(plenum.id)) continue;
+    const terminal = project.airTerminals.find(
+      (t) => t.id === plenum.attachmentId,
+    );
+    if (!terminal || terminal.mounting !== "wall" || terminal.elevationM === null)
+      continue;
+    const size = frontOpeningSize(plenum, terminal);
+    if (!size) continue;
+    const dx = terminal.position.x - p.position.x,
+      dy = terminal.position.y - p.position.y;
+    const local = { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
+    let best: CasingPanel | undefined;
+    let bestU = 0;
+    let bestDistance = Infinity;
+    for (const panel of panels) {
+      const dir = panelAxis(panel);
+      const perp = { x: -dir.y, y: dir.x };
+      const rel = { x: local.x - panel.x, y: local.y - panel.y };
+      const u = rel.x * dir.x + rel.y * dir.y,
+        w = rel.x * perp.x + rel.y * perp.y;
+      const du = Math.max(0, Math.abs(u) - panel.widthM / 2),
+        dw = Math.max(0, Math.abs(w) - panel.depthM / 2);
+      const d = Math.hypot(du, dw);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = panel;
+        bestU = u;
+      }
+    }
+    if (!best || bestDistance > 0.25) continue;
+    if (Math.abs(bestU) > best.widthM / 2 + 1e-6) continue;
+    return {
+      u: bestU,
+      v: terminal.elevationM,
+      widthM: size.widthM,
+      heightM: size.heightM,
+      panelX: best.x,
+      panelY: best.y,
+      ...(best.rotation !== undefined ? { panelRotation: best.rotation } : {}),
+    };
+  }
+  return null;
 }
 
 /**
@@ -438,6 +756,61 @@ export function clipToConvex(polygon: Point[], clip: Point[]) {
     }
   }
   return output;
+}
+
+/**
+ * Unione di due poligoni convessi sovrapposti (overlap garantito dal
+ * chiamante): vertici dell'uno fuori dall'altro più intersezioni spigolo-
+ * spigolo, ordinati polarmente attorno a un punto interno a entrambi.
+ */
+export function convexUnion(a: Point[], b: Point[]): Point[] {
+  const open = (points: Point[]) => {
+    const ring: Point[] = [];
+    for (const point of points)
+      if (!ring.length || distance(point, ring.at(-1)!) > 1e-9)
+        ring.push(point);
+    if (ring.length > 1 && distance(ring[0], ring.at(-1)!) <= 1e-9)
+      ring.pop();
+    return ring;
+  };
+  const ringA = open(a),
+    ringB = open(b);
+  const insideOrOn = (point: Point, polygon: Point[]) =>
+    pointInPolygon(point, polygon) ||
+    polygon.some((p, i) => onSegment(point, p, polygon[(i + 1) % polygon.length]));
+  const points: Point[] = [];
+  const add = (point: Point) => {
+    if (!points.some((p) => distance(p, point) <= 1e-9)) points.push(point);
+  };
+  for (const point of ringA) if (!insideOrOn(point, ringB)) add(point);
+  for (const point of ringB) if (!insideOrOn(point, ringA)) add(point);
+  for (let i = 0; i < ringA.length; i++)
+    for (let j = 0; j < ringB.length; j++) {
+      const hit = lineIntersection(
+        ringA[i],
+        ringA[(i + 1) % ringA.length],
+        ringB[j],
+        ringB[(j + 1) % ringB.length],
+      );
+      if (
+        hit &&
+        onSegment(hit, ringA[i], ringA[(i + 1) % ringA.length]) &&
+        onSegment(hit, ringB[j], ringB[(j + 1) % ringB.length])
+      )
+        add(hit);
+    }
+  if (points.length < 3) return points;
+  const overlap = clipToConvex(ringA, ringB);
+  const source = overlap.length >= 3 ? overlap : points;
+  const center = {
+    x: source.reduce((sum, p) => sum + p.x, 0) / source.length,
+    y: source.reduce((sum, p) => sum + p.y, 0) / source.length,
+  };
+  return points.sort(
+    (p, q) =>
+      Math.atan2(p.y - center.y, p.x - center.x) -
+      Math.atan2(q.y - center.y, q.x - center.x),
+  );
 }
 
 /**

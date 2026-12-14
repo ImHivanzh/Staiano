@@ -88,31 +88,6 @@
   min-width: 220px;
   gap: 4px;
 }
-.terminalUse {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--bordo);
-  border-radius: 8px;
-  background: var(--carta-2);
-}
-.terminalUse button.iconButton {
-  height: auto;
-  min-height: 40px;
-  padding: 4px 6px;
-  flex-direction: column;
-  gap: 1px;
-}
-.terminalUse .useLabel {
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.terminalUse button[aria-pressed="true"] {
-  background: var(--tinta-tenue);
-  color: var(--tinta-scura);
-}
 .moreActions {
   position: relative;
   margin-left: auto;
@@ -151,16 +126,6 @@
 .operating .toolbar [aria-pressed="true"] {
   background: var(--tinta);
   color: var(--su-tinta);
-}
-.operating .toolbar .terminalUse button[aria-pressed="true"] {
-  background: var(--tinta);
-  color: var(--su-tinta);
-  border-color: var(--tinta);
-}
-.operating .toolbar .terminalUse button[data-use="return"][aria-pressed="true"] {
-  background: var(--ambra-tenue);
-  color: var(--ambra);
-  border-color: var(--ambra);
 }
 .operating .canvas {
   position: relative;
@@ -365,7 +330,6 @@
 }
 @media (pointer: coarse) {
   .iconButton,
-  .terminalUse button.iconButton,
   .toolbar :global(.menu-progetto > summary),
   .moreActions .iconSummary {
     width: 44px;
@@ -389,7 +353,6 @@
     flex-shrink: 0;
   }
   .mainPlan .iconButton,
-  .mainPlan .terminalUse button.iconButton,
   .mainPlan .toolbar :global(.menu-progetto > summary),
   .mainPlan .moreActions .iconSummary {
     width: 44px;
@@ -444,8 +407,7 @@
     border-right: 1px solid var(--bordo);
     background: var(--carta-2);
   }
-  .mainPlan > .toolbar > *,
-  .mainPlan .terminalUse > * {
+  .mainPlan > .toolbar > * {
     flex-shrink: 1;
     min-height: 0;
   }
@@ -455,12 +417,6 @@
     margin: 2px 0;
     border-radius: 1px;
     background: color-mix(in srgb, var(--testo-tenue) 40%, var(--carta-2));
-  }
-  .mainPlan .terminalUse {
-    flex-direction: column;
-    padding: 0;
-    gap: 2px;
-    border: 0;
   }
   .mainPlan .moreActions {
     margin: auto 0 0;

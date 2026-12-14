@@ -21,7 +21,9 @@ export default function EcoclimaLinearBody({ family, count, width, height, depth
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const material = Array.isArray(object.material) ? object.material[0] : object.material;
-      if (material.name.startsWith("Profile")) object.material = new THREE.MeshStandardMaterial({ color: finish, metalness: natural ? 0.95 : 0, roughness: natural ? 0.36 : 0.4 });
+      // polygonOffset su Profile per EDLS ed EDFL: nel generatore condiviso
+      // i fronti Gypsum/Profile_outer sono complanari (z-fighting sui bordi).
+      if (material.name.startsWith("Profile")) object.material = new THREE.MeshStandardMaterial({ color: finish, metalness: natural ? 0.95 : 0, roughness: natural ? 0.36 : 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       // Flangia cartongesso solo EDLS: in posa è stuccata a filo, tinta
       // intonaco RAL9016. EDFL invariata (niente ricolorazione Gypsum*).
       if (gypsumPlaster && material.name.startsWith("Gypsum")) object.material = new THREE.MeshStandardMaterial({ color: RAL9016, metalness: 0, roughness: 0.92 });

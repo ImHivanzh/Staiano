@@ -27,9 +27,11 @@ export type RadiatorDetail = {
 };
 
 /**
- * Backing nero di una feritoia slot-only. A parete resta 27 mm dietro la faccia
- * e grande quanto il foro. A soffitto la linea di vista inclinata mancherebbe
- * un backing così arretrato (parallasse > foro): faccia a 4 mm dal piano e
+ * Backing nero di una feritoia slot-only. A parete: faccia 15 mm dietro la
+ * faccia del corpo (oltre la lastra frontale 12,5 mm: ombra di gola) e
+ * allargato 15 mm per lato, così in obliquo la parallasse non esce dal backing.
+ * A soffitto: faccia 8,5 mm dietro la faccia del corpo, cioè 10 mm sotto il
+ * piano del controsoffitto con l'offset di posa da 1,5 mm (DeviceMeshes), e
  * +30 mm per lato in lunghezza e larghezza, così il foro resta pieno di nero.
  */
 export function slotOnlyBacking(
@@ -37,8 +39,8 @@ export function slotOnlyBacking(
   bodyDepthM: number,
   ceiling: boolean,
 ): DetailPart {
-  const frontFace = bodyDepthM / 2 - (ceiling ? 0.004 : 0.027);
-  const grow = ceiling ? 0.06 : 0;
+  const frontFace = bodyDepthM / 2 - (ceiling ? 0.0085 : 0.015);
+  const grow = ceiling ? 0.06 : 0.03;
   return {
     position: [slot.position[0], slot.position[1], frontFace - 0.01],
     scale: [slot.scale[0] + grow, slot.scale[1] + grow, 0.02],

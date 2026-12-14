@@ -1,3 +1,5 @@
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
+
 /** Ecoclima terminals that have a Blender model (scripts/blender/ecoclima-diffusers.py, ecoclima-grilles.py). */
 const families = {
   "edrc-round": ["EDRC", "EDRCS", "EDRCS THERM"],
@@ -91,8 +93,37 @@ export const ecoclimaGrilleFamilies = [
   "EDMP-P", "EDMP-C", "EDMF-S", "EDLH", "EDLSV", "EBP", "EBP-T",
   "EMV-S", "EMV-J", "EMV-350", "EAMV-V", "EDFLB-FL",
 ];
-export const ecoclimaGrilleUrl = (familyCode: string, productId: string) =>
-  ecoclimaGrilleFamilies.includes(familyCode) ? `/models/ecoclima/${familyCode.toLowerCase()}/${productId}.glb` : null;
+const grilleDims = (id: string) => {
+  const match = /-(\d+)x(\d+)$/.exec(id);
+  return match ? [Number(match[1]), Number(match[2])] as const : null;
+};
+
+export const ecoclimaGrilleUrl = (familyCode: string, productId: string) => {
+  if (!ecoclimaGrilleFamilies.includes(familyCode)) return null;
+  const url = (id: string) => `/models/ecoclima/${familyCode.toLowerCase()}/${id}.glb`;
+  // Varianti del catalogo corrente: il GLB esiste (terminal-models-coverage).
+  const known = airTerminalCatalog.families
+    .find((family) => family.familyCode === familyCode)?.variants.map((variant) => variant.id) ?? [];
+  if (known.includes(productId)) return url(productId);
+  // Progetto salvato con una variante di un catalogo vecchio (es. EGA6 560x560,
+  // mai generata): il viewer scala il GLB sulla faccia esatta, quindi il vicino
+  // della stessa famiglia è visivamente equivalente. Scelta per area+aspect
+  // (score log) tra i candidati entro il gate di anisotropia 1.15 dei diffusori;
+  // senza misura target o candidati entro il gate: null, il caller cade sul
+  // parametrico invece di un URL inventato che farebbe 404.
+  const target = grilleDims(productId);
+  if (!target) return null;
+  const targetArea = target[0] * target[1];
+  const targetAspect = target[0] / target[1];
+  const score = (dims: readonly [number, number]) =>
+    Math.abs(Math.log(targetArea / (dims[0] * dims[1]))) +
+    Math.abs(Math.log(targetAspect / (dims[0] / dims[1])));
+  const nearest = known
+    .map((id) => ({ id, dims: grilleDims(id) }))
+    .filter((entry) => entry.dims && ecoclimaDiffuserAnisotropy(target[0], target[1], entry.dims[0], entry.dims[1]) <= 1.15)
+    .sort((a, b) => score(a.dims!) - score(b.dims!))[0];
+  return nearest ? url(nearest.id) : null;
+};
 
 /** EAMV-V: the hood protrudes L1 (catalog originalDimensionsMm) beyond the frame plane; the viewer
  * shifts the model so the frame plane stays on the wall. Every other terminal: no offset. */

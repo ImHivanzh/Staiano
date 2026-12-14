@@ -78,6 +78,7 @@ import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
 import { XrayController } from "./XrayController";
+import { ComponentColorController } from "./ComponentColorController";
 import { brandPhoto } from "./photo-brand";
 import { NavigationHint, CompassProbe } from "./NavigationHint";
 import { viewerMode, type ViewerMode } from "./navigation-help";
@@ -1447,6 +1448,7 @@ export default function Viewer3D({
   }, [clearDenoiseDataset, resetPhotoProgress]);
   /** Render → anteprima: smonta il tracer, look e camera restano. */
   const backToPreview = useCallback(() => {
+    grillePressRef.current = null;
     resetPhotoProgress();
     photoStageRef.current = "preview";
     setPhotoStage("preview");
@@ -1487,6 +1489,7 @@ export default function Viewer3D({
       return;
     }
     if (photoStageRef.current === "preview") {
+      grillePressRef.current = null;
       resetPhotoProgress();
       photoStageRef.current = "render";
       setPhotoStage("render");
@@ -2784,6 +2787,7 @@ export default function Viewer3D({
                     // Click griglia PUSH in F4 come le ante: aziona senza
                     // selezionare. Solo F4 interattivo, mai Vista Cliente.
                     photoMode={photoMode && !readOnly}
+                    photoRender={photoMounted && !readOnly}
                     grillePressRef={photoMode && !readOnly ? grillePressRef : undefined}
                     onWallControlToggle={
                       photoMode && !readOnly ? toggleWallControlDevice : undefined
@@ -2957,6 +2961,7 @@ export default function Viewer3D({
                   interiorRoom={interiorRoom}
                   frame={focusFrame}
                   preserveView={editFlexible}
+                  holdFit={photoMode}
                   top={top}
                   fitKey={`${activeFloorId}|${editFlexible ? "" : (isolatedRoomId ?? "")}|${readOnly && tour ? (selectedId ?? "") : ""}|${editFlexible}|${fitNonce}`}
                   walls={walls}
@@ -3015,6 +3020,7 @@ export default function Viewer3D({
                     />
                   </Suspense>
                 )}
+                <ComponentColorController colors={sceneProject?.componentColors} />
                 <XrayController
                   active={xray}
                   reducedMotion={reducedMotion}

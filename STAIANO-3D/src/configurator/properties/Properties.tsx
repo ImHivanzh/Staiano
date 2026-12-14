@@ -16,6 +16,7 @@ import { calculateBetaRoomLoad } from "@/domain/thermal/beta";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { useState } from "react";
 import { DeviceProperties } from "./DeviceProperties";
+import { ComponentColorField } from "./ComponentColorField";
 import { WallOpenings } from "./WallOpenings";
 import { DrywallProperties } from "./DrywallProperties";
 import { followWallTransforms } from "@/domain/geometry/follow-walls";
@@ -225,6 +226,12 @@ export function Properties() {
           </label>
         )}
       </div>
+      {deviceId && (
+        <ComponentColorField
+          id={deviceId}
+          locked={selectedObject?.locked || p.ducts?.find((duct) => duct.id === deviceId)?.locked}
+        />
+      )}
       {deviceId && <DeviceProperties project={p} id={deviceId} />}
       {!r && !w && !deviceId && (
         <div className="pannello-vuoto guida-inspector">

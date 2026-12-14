@@ -1,8 +1,14 @@
 import { Box3, Ray, ShapeUtils, Triangle, Vector2, Vector3 } from "three";
 import type { Point, Project } from "@/schemas/project";
 import { ceilingBandPolygon } from "../geometry/ceilings";
-import { ceilingOpenings } from "../geometry/ceiling-openings";
-import { ceilingShellPositions } from "../geometry/ceiling-shell";
+import {
+  ceilingOpenings,
+  measuredCeilingOpenings,
+} from "../geometry/ceiling-openings";
+import {
+  ceilingShellPositions,
+  clipOpeningToPolygon,
+} from "../geometry/ceiling-shell";
 import { roomNetPolygon } from "../geometry/drywall";
 import {
   clipToConvex,
@@ -11,7 +17,7 @@ import {
   pillarFootprint,
   pillarSpanM,
 } from "../geometry/pillars";
-import { signedArea } from "../geometry/primitives";
+import { area, signedArea } from "../geometry/primitives";
 import { segmentDistance } from "./duct-bodies";
 
 export type CeilingSurface = {
@@ -61,7 +67,12 @@ export function ceilingSurfaces(
     for (const facet of triangles) bounds.union(facet.bounds);
     result.push({ deviceId, floorId, label, bounds, triangles });
   };
-  const flat = (polygon: Point[], height: number, withOpenings = false) => {
+  const flat = (
+    polygon: Point[],
+    height: number,
+    withOpenings = false,
+    extraHoles: Point[][] = [],
+  ) => {
     const contour = polygon.map((p) => new Vector2(p.x, p.y));
     // La falsa trave e il finto pilastro interrompono il controsoffitto: la
     // pista passa dal loro vano. Il foro è l'intersezione con la stanza,
@@ -96,6 +107,25 @@ export function ceilingSurfaces(
             ];
           })
       : [];
+    // Fori del piano misurato come nel render (CeilingReference): ritagliati
+    // sul poligono con lo stesso clip; quelli che intersecano un'impronta
+    // pilastro già forata escono, due fori sovrapposti romperebbero il piano.
+    const holedFootprints = withOpenings
+      ? openings
+          .filter((opening) => opening.top >= height - 1e-6)
+          .map((opening) => opening.footprint)
+      : [];
+    for (const hole of extraHoles) {
+      if (
+        holedFootprints.some(
+          (footprint) => area(clipToConvex(hole, footprint)) > 1e-8,
+        )
+      )
+        continue;
+      const cut = clipOpeningToPolygon(hole, polygon);
+      if (!cut) continue;
+      holes.push(signedArea(cut) * signedArea(polygon) > 0 ? cut.reverse() : cut);
+    }
     const points = [...polygon, ...holes.flat()];
     return ShapeUtils.triangulateShape(
       contour,
@@ -108,16 +138,27 @@ export function ceilingSurfaces(
     );
   };
   for (const room of project.rooms.filter((room) => room.floorId === floorId)) {
+    // Stessi fori del render: tetto senza misura forato per falda, solaio
+    // pieno con controsoffitto misurato senza fori nel top, piano misurato
+    // con le impronte fascia dei fori di `measuredCeilingOpenings`.
     add(
       `roof:${room.id}`,
       `soffitto ${room.name}`,
-      ceilingShellPositions(project, room, room.polygon),
+      ceilingShellPositions(project, room, room.polygon, undefined, undefined,
+        room.roof
+          ? room.ceilingHeightM === null
+            ? ceilingOpenings(project, room)
+            : []
+          : measuredCeilingOpenings(project, room),
+      ),
     );
     if (room.ceilingHeightM !== null)
       add(
         `ceiling:${room.id}`,
         `controsoffitto ${room.name}`,
-        flat(roomNetPolygon(project, room), room.ceilingHeightM, true),
+        flat(roomNetPolygon(project, room), room.ceilingHeightM, true,
+          measuredCeilingOpenings(project, room),
+        ),
       );
     for (const band of room.ceilingBands ?? [])
       add(

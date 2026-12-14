@@ -188,7 +188,7 @@ export function HydronicMeshes({
             <group key={s.id}>
               <group
                 name={`PompaDiCalore_${m?.model ? `${m.model.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}_` : ""}${systemIndex + 1}`}
-                userData={{ sketchupGroup: true, sketchupId: u.id }}
+                userData={{ sketchupGroup: true, sketchupId: u.id, componentColorDisabled: selected }}
                 position={[u.position.x, u.elevationM, u.position.y]}
                 rotation={[0, -u.rotation, 0]}
                 onClick={(e) => {

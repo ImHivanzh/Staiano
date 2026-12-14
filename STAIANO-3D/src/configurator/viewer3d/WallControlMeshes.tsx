@@ -119,7 +119,7 @@ export function WallControlMeshes({
             key={item.id}
             position={[item.position.x, item.elevationM, item.position.y]}
             rotation={[0, -item.rotation, 0]}
-            userData={{ skipExport: true, sketchupId: item.id }}
+            userData={{ skipExport: true, sketchupId: item.id, componentColorDisabled: selectedIds.has(item.id) }}
             onPointerDown={(event) => {
               pressAt.current = {
                 id: item.id,

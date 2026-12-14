@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./browser-test";
 import {
   chooseFanCoilModel,
   dragPlanDevice,
+  ega6WallProject,
   openDisclosure,
 } from "./ui-helpers";
 import { projectSchema } from "../src/schemas/project";
@@ -160,60 +160,6 @@ test("pencil draws a hollow fake pillar and a hollow fake beam", async ({
   await page.keyboard.press("l");
   await expect(plan.getByLabel("Elemento da disegnare")).toHaveValue("wall");
 });
-
-// Due EGA6 1000×300 a parete alta sul lato sud: fixture della cassa da bocchetta.
-function ega6WallProject() {
-  return projectSchema.parse(
-    JSON.parse(
-      execFileSync(
-        process.execPath,
-        [
-          "--import",
-          "tsx",
-          "--input-type=module",
-          "-e",
-          `
-    import { guidedProjectFixture } from './tests/guided-fixture.ts';
-    import { placeMachineOnPlan } from './src/domain/ducted/graphic-installation.ts';
-    import { airTerminalCatalog } from './src/domain/catalogs/air-terminals.ts';
-    import { addOperatorTerminal } from './src/domain/air-terminals/operator.ts';
-    import { movePlacedDevice } from './src/domain/geometry/move-device.ts';
-    let p = guidedProjectFixture();
-    p = { ...p, rooms: p.rooms.map((room) => ({ ...room, heightM: 3.5, ceilingHeightM: 2.5 })) };
-    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 2, y: 2 });
-    const variant = airTerminalCatalog.families
-      .find((f) => f.familyCode === "EGA6")
-      .variants.find((v) => v.widthMm === 1000 && v.heightMm === 300);
-    if (!variant) throw new Error("EGA6 1000x300 non trovato");
-    const operatingPointIndex = variant.operatingPoints.findIndex(
-      (op) => op.quality === "valid" && (!op.use || op.use === "return"),
-    );
-    for (const x of [2.5, 5.5]) {
-      p = addOperatorTerminal(p, {
-        familyCode: "EGA6",
-        variantId: variant.id,
-        operatingPointIndex,
-        roomId: p.rooms[0].id,
-        systemId: p.hvacSystems[0].id,
-        use: "return",
-        mounting: "wall",
-        wallLevel: "high",
-        lengthMm: 1000,
-      });
-      const id = p.airTerminals.at(-1).id;
-      p = movePlacedDevice(p, id, { x, y: 0.2 }, {
-        enabled: true, grid: false, stepM: 0.1, toleranceM: 0.12,
-        orthogonal: false, angle45: false, parallel: false,
-      });
-    }
-    process.stdout.write(JSON.stringify(p) + String.fromCharCode(10));
-  `,
-        ],
-        { encoding: "utf8" },
-      ),
-    ),
-  );
-}
 
 test("pencil click on a wall terminal creates the sized casing and fake beam", async ({
   page,

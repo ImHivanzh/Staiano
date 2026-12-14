@@ -17,8 +17,10 @@ import { addTerminalCasing } from "./terminal-casing";
 import {
   beamCasingPanels,
   casingPanels,
+  frontOpeningForCasing,
   pillarFootprint,
   pillarSpanM,
+  type CasingFrontOpening,
 } from "./pillars";
 import { bounds, pointInPolygon } from "./primitives";
 import { movePlacedDevice } from "./move-device";
@@ -386,5 +388,111 @@ describe("finto pilastro da bocchetta", () => {
       /non configurata/,
     );
     expect(p).toEqual(snapshot);
+  });
+});
+
+describe("foro del collo nei pannelli della cassa", () => {
+  /** Nessun pezzo frontale copre il rettangolo foro (u×v del pannello). */
+  function expectFrontHoleClear(
+    panels: ReturnType<typeof casingPanels>,
+    opening: CasingFrontOpening,
+    low: number,
+    high: number,
+  ) {
+    const front = panels.filter(
+      (panel) =>
+        Math.abs((panel.rotation ?? 0) - (opening.panelRotation ?? 0)) <
+          1e-9 &&
+        Math.abs(
+          (panel.x - opening.panelX) *
+            -Math.sin(opening.panelRotation ?? 0) +
+            (panel.y - opening.panelY) *
+              Math.cos(opening.panelRotation ?? 0),
+        ) < 1e-6,
+    );
+    expect(front).toHaveLength(4);
+    const dir = {
+      x: Math.cos(opening.panelRotation ?? 0),
+      y: Math.sin(opening.panelRotation ?? 0),
+    };
+    const holeLeft = opening.u - opening.widthM / 2,
+      holeRight = opening.u + opening.widthM / 2,
+      holeBottom = opening.v - opening.heightM / 2,
+      holeTop = opening.v + opening.heightM / 2;
+    for (const piece of front) {
+      const centerU =
+        (piece.x - opening.panelX) * dir.x +
+        (piece.y - opening.panelY) * dir.y;
+      const u1 = centerU - piece.widthM / 2,
+        u2 = centerU + piece.widthM / 2,
+        v1 = piece.lowM ?? low,
+        v2 = piece.highM ?? high;
+      const overlapsU = u1 < holeRight - 1e-9 && u2 > holeLeft + 1e-9;
+      const overlapsV = v1 < holeTop - 1e-9 && v2 > holeBottom + 1e-9;
+      expect(overlapsU && overlapsV, JSON.stringify(piece)).toBe(false);
+    }
+    return front;
+  }
+
+  it("EGA6 casing: foro 976×276, fronte in 4 pezzi, totale 6 pannelli", () => {
+    const { project: p, terminalId } = ega6WallFixture();
+    const result = addTerminalCasing(p, terminalId);
+    const next = result.project;
+    const casing = next.pillars!.find((c) => c.id === result.casingId)!;
+    // Senza opening il comportamento resta quello storico: 3 pannelli.
+    expect(casingPanels(casing, next.walls)).toHaveLength(3);
+
+    const opening = frontOpeningForCasing(next, casing);
+    expect(opening).not.toBeNull();
+    // Clamp del collo: min(plenum 1000−24, faccia 1000−12) × min(300−24, 300−12).
+    expect(opening!.widthM).toBeCloseTo(0.976, 9);
+    expect(opening!.heightM).toBeCloseTo(0.276, 9);
+    expect(opening!.u).toBeCloseTo(0, 6);
+    expect(opening!.v).toBeCloseTo(2.2, 9);
+
+    const panels = casingPanels(casing, next.walls, opening);
+    expect(panels).toHaveLength(6);
+    const front = expectFrontHoleClear(panels, opening!, 0, casing.heightMm / 1000);
+    // Sopra/sotto a tutta larghezza, sinistra/destra solo nella banda del foro.
+    const band = front.filter(
+      (piece) =>
+        Math.abs((piece.lowM ?? 0) - 2.062) < 1e-9 &&
+        Math.abs((piece.highM ?? 0) - 2.338) < 1e-9,
+    );
+    expect(band).toHaveLength(2);
+    for (const piece of band) expect(piece.widthM).toBeCloseTo(0.09325, 6);
+  });
+
+  it("EGA6 beam: foro 976×276, un fianco in 4 pezzi, totale 5 pannelli", () => {
+    const { project: p, terminalId } = ega6WallFixture();
+    const result = addTerminalCasing(p, terminalId, "beam");
+    const next = result.project;
+    const beam = next.pillars!.find((c) => c.id === result.casingId)!;
+    const [low, high] = pillarSpanM(next, beam);
+    expect(beamCasingPanels(beam, low, high)).toHaveLength(2);
+
+    const opening = frontOpeningForCasing(next, beam);
+    expect(opening).not.toBeNull();
+    expect(opening!.widthM).toBeCloseTo(0.976, 9);
+    expect(opening!.heightM).toBeCloseTo(0.276, 9);
+
+    const panels = beamCasingPanels(beam, low, high, [], opening);
+    expect(panels).toHaveLength(5);
+    const front = expectFrontHoleClear(panels, opening!, low, high);
+    // Il fianco di schiena resta intero.
+    const back = panels.filter((panel) => !front.includes(panel));
+    expect(back).toHaveLength(1);
+    expect(back[0].widthM).toBeCloseTo(beam.widthMm / 1000, 9);
+    expect(back[0].lowM).toBeCloseTo(low, 9);
+    expect(back[0].highM).toBeCloseTo(high, 9);
+  });
+
+  it("senza plenum recessed agganciato il foro è nullo", () => {
+    const { project: p, terminalId } = ega6WallFixture();
+    const result = addTerminalCasing(p, terminalId);
+    const next = result.project;
+    const casing = next.pillars!.find((c) => c.id === result.casingId)!;
+    // Stessa cassa, plenum non più recessed: nessun collo, nessun foro.
+    expect(frontOpeningForCasing({ ...next, plenums: [] }, casing)).toBeNull();
   });
 });

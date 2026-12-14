@@ -637,8 +637,8 @@ const TerminalMesh = memo(function TerminalMesh({
     [w, h, z, family, variant, item.shape],
   );
   // A scomparsa (solo lineari a feritoie): incassati a parete o a filo
-  // controsoffitto si vede soltanto il nero scavato (parete: 27 mm dietro il
-  // filo; soffitto: 4 mm dal piano e backing allargato, v. slotOnlyBacking).
+  // controsoffitto si vede soltanto il nero scavato (parete: 15 mm dietro il
+  // filo; soffitto: ~10 mm dal piano e backing allargato, v. slotOnlyBacking).
   // Primo ramo del dispatch: intercetta anche i GLB lineari
   // (EDLS/EDFL/EDFLB-FL) quando la condizione è vera.
   if (slotOnlyTerminal && variant?.slotCount && d > 0) {
@@ -790,6 +790,8 @@ export type DeviceMeshesProps = {
    *  aziona senza selezionare, come le ante. Distinto da realistic, che
    *  vale anche negli export non interattivi. */
   photoMode?: boolean;
+  /** Solo la fase render di F4 (tracer montato): il doppio click non apre. */
+  photoRender?: boolean;
   /** Scudo gesto F4-render, come doorPressRef delle ante in Viewer3D. */
   grillePressRef?: { current: { id: string; at: number } | null };
   /** Click F4 sul comando a parete: accende/spegne il dispositivo salvato. */
@@ -813,6 +815,7 @@ export function DeviceMeshes({
   ghostBeams = false,
   realistic = false,
   photoMode = false,
+  photoRender = false,
   grillePressRef,
   onWallControlToggle,
   wallControlPressRef,
@@ -941,7 +944,7 @@ export function DeviceMeshes({
         <group
           key={item.id}
           name={radiatorNames.get(item.id)}
-          userData={{ sketchupGroup: true, sketchupId: item.id }}
+          userData={{ sketchupGroup: true, sketchupId: item.id, componentColorDisabled: selected(item.id) }}
           position={[
             item.position.x,
             0.1 + item.heightMm / 2000,
@@ -963,7 +966,7 @@ export function DeviceMeshes({
               <group
                 key={item.id}
                 name={splitNames.get(item.id)}
-                userData={{ sketchupGroup: true, sketchupId: item.id }}
+                userData={{ sketchupGroup: true, sketchupId: item.id, componentColorDisabled: selected(item.id) }}
                 position={[
                   item.position.x,
                   splitCenterElevationM(room, item, project),
@@ -1014,6 +1017,7 @@ export function DeviceMeshes({
       ].map((item) => (
         <group
           key={item.id}
+          userData={{ sketchupId: item.id }}
           position={[
             item.position.x,
             item.kind === "heatPump"
@@ -1063,7 +1067,7 @@ export function DeviceMeshes({
           <group
             key={item.id}
             name={terminalNames.get(item.id)}
-            userData={{ sketchupGroup: true, sketchupId: item.id }}
+            userData={{ sketchupGroup: true, sketchupId: item.id, componentColorDisabled: selected(item.id) }}
             position={[
               item.position.x,
               item.elevationM! +
@@ -1085,8 +1089,10 @@ export function DeviceMeshes({
                 x: event.nativeEvent.clientX,
                 y: event.nativeEvent.clientY,
               };
-              // In F4 il press sulla griglia non è un gesto di uscita dal render.
-              if (photoMode && grilleOpens(item) && grillePressRef)
+              // Solo in render il press su QUALSIASI terminale scrive lo
+              // scudo per leave() (anche EGA non apribili): in anteprima
+              // leave() non è registrato e lo scudo andrebbe stale.
+              if (photoRender && grillePressRef)
                 grillePressRef.current = { id: item.id, at: Date.now() };
             }}
             onClick={(event) => {
@@ -1113,6 +1119,16 @@ export function DeviceMeshes({
                 onGrilleToggle?.(item.id);
                 return;
               }
+              // F4 su terminale non apribile: il click non seleziona né esce
+              // dal render (il doppio click in anteprima resta libero: ha
+              // handler proprio e qui il secondo click è solo assorbito).
+              if (photoMode) {
+                event.stopPropagation();
+                pressAt.current = null;
+                if (grillePressRef?.current?.id === item.id)
+                  grillePressRef.current = null;
+                return;
+              }
               choose(item.id)(event);
               if (!grilleOpens(item)) return;
               // Secondo clic del doppio: apre la configurazione, non richiude l'anta.
@@ -1132,8 +1148,10 @@ export function DeviceMeshes({
               onGrilleToggle?.(item.id);
             }}
             onDoubleClick={(event) => {
-              // F4: il doppio clic non apre la configurazione.
-              if (photoMode && grilleOpens(item)) {
+              // F4 render: il doppio clic non apre la configurazione (né
+              // seleziona). In anteprima apre, come prima, tranne sulle
+              // griglie apribili dove il secondo click non richiude l'anta.
+              if (photoRender || (photoMode && grilleOpens(item))) {
                 event.stopPropagation();
                 pressAt.current = null;
                 if (grillePressRef?.current?.id === item.id)

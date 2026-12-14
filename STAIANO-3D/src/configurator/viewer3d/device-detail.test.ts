@@ -318,7 +318,7 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       ).toBeCloseTo(variant.heightMm / 1000, 6);
     }
   });
-  it("slot-only backing: ceiling enlarged and close to the plane, wall unchanged", () => {
+  it("slot-only backing: ceiling enlarged and recessed, wall grown and closer", () => {
     const slots = linearTerminalSlots(
       { slotCount: 2, slotWidthMm: 30 },
       1.0,
@@ -333,14 +333,17 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       // +60 mm in lunghezza e larghezza rispetto al foro.
       expect(ceiling.scale[0] - slot.scale[0]).toBeCloseTo(0.06, 9);
       expect(ceiling.scale[1] - slot.scale[1]).toBeCloseTo(0.06, 9);
-      // Faccia del backing entro 5 mm dal piano della faccia.
+      // Faccia 8,5 mm dietro la faccia del corpo: con l'offset di posa da
+      // 1,5 mm (DeviceMeshes) sono 10 mm sotto il piano del controsoffitto.
       const ceilingFace = ceiling.position[2] + ceiling.scale[2] / 2;
-      expect(Math.abs(faceM - ceilingFace)).toBeLessThanOrEqual(0.005);
+      expect(faceM - ceilingFace).toBeCloseTo(0.0085, 9);
       const wall = slotOnlyBacking(slot, depthM, false);
-      expect(wall.scale[0]).toBe(slot.scale[0]);
-      expect(wall.scale[1]).toBe(slot.scale[1]);
+      // Parete: +30 mm totali (15 mm per lato) oltre il foro, faccia 15 mm
+      // dietro la faccia del corpo (oltre la lastra frontale da 12,5 mm).
+      expect(wall.scale[0] - slot.scale[0]).toBeCloseTo(0.03, 9);
+      expect(wall.scale[1] - slot.scale[1]).toBeCloseTo(0.03, 9);
       const wallFace = wall.position[2] + wall.scale[2] / 2;
-      expect(faceM - wallFace).toBeCloseTo(0.027, 9);
+      expect(faceM - wallFace).toBeCloseTo(0.015, 9);
     }
   });
   it("groups Cordivari Naike/Anna/Lucy bars in bands and draws Samira as flat slats, as in the photos", () => {

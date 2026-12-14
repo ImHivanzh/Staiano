@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { collect } from "./XrayController";
 import {
   XRAY_STEP_MS,
+  XRAY_TAG,
   XRAY_TARGET,
   easeOutCubic,
   staggerDelayMs,
@@ -68,6 +71,32 @@ describe("xrayOpacity", () => {
   it("regge progressi fuori intervallo", () => {
     expect(xrayOpacity(1, 0.14, -1)).toBe(1);
     expect(xrayOpacity(1, 0.14, 2)).toBeCloseTo(0.14);
+  });
+});
+
+describe("collect", () => {
+  it("il tag più interno vince: pannelli cassa 'ceiling' dentro il gruppo impianto", () => {
+    const scene = new THREE.Scene();
+    const system = new THREE.Group();
+    system.userData[XRAY_TAG] = "system";
+    const ceiling = new THREE.Group();
+    ceiling.userData[XRAY_TAG] = "ceiling";
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial(),
+    );
+    const plenum = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.5, 0.5),
+      new THREE.MeshStandardMaterial(),
+    );
+    ceiling.add(panel);
+    system.add(ceiling, plenum);
+    scene.add(system);
+
+    const entries = collect(scene);
+    expect(entries).toHaveLength(2);
+    expect(entries.find((e) => e.mesh === panel)?.kind).toBe("ceiling");
+    expect(entries.find((e) => e.mesh === plenum)?.kind).toBe("system");
   });
 });
 

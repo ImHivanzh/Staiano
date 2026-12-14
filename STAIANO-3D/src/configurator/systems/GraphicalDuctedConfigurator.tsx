@@ -15,8 +15,6 @@ import {
   Cursor,
   ArrowsOutCardinal,
   LinkSimple,
-  ArrowDown,
-  ArrowUp,
   DotsThree,
   ArrowClockwise,
   ArrowCounterClockwise,
@@ -50,6 +48,7 @@ import {
 } from "@/domain/hydronic/apply";
 import { TerminalCommercialOptions } from "./TerminalCommercialOptions";
 import { TerminalEditForm } from "../properties/TerminalEditForm";
+import { ComponentColorField } from "../properties/ComponentColorField";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import {
   useProjectStore,
@@ -267,7 +266,6 @@ export function GraphicalDuctedConfigurator({
   const mode = useProjectStore((state) => state.planPlacementTool);
   const setMode = (planPlacementTool: PlanPlacementTool) =>
     useProjectStore.setState({ planPlacementTool });
-  const [use, setUse] = useState<"supply" | "return">("supply");
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
   // Lo strumento Muovi sposta gli apparecchi; le stanze si muovono solo dopo
   // aver premuto questo tasto, per non trascinare l'ambiente per sbaglio.
@@ -605,17 +603,37 @@ export function GraphicalDuctedConfigurator({
       }),
     [],
   );
+  // Reset locali condivisi tra start() (tastiera/barra GDC) e l'armamento
+  // da palette CFG, che imposta planPlacementTool senza passare da start().
+  function resetPlacementSelection(clearSelected = true) {
+    setNotice("");
+    setCursor(null);
+    setDuctAnchor(null);
+    setCopySourceId(null);
+    if (clearSelected) setSelectedId(null);
+  }
+  // Solo al passaggio di planPlacementTool ai mode da bocchetta (stesso
+  // pattern subscribe del disarmo su tool qui sotto): i setter locali non
+  // cambiano lo store, niente loop ne' interferenza con Escape/disarmo.
+  useEffect(
+    () =>
+      useProjectStore.subscribe((state, previous) => {
+        if (
+          state.planPlacementTool !== previous.planPlacementTool &&
+          (state.planPlacementTool === "terminalBeam" ||
+            state.planPlacementTool === "terminalCasing")
+        )
+          resetPlacementSelection();
+      }),
+    [],
+  );
   function start(next: typeof mode) {
     useProjectStore.getState().setTool("select");
     if (mainPlan && next !== "move" && next !== "connect")
       useProjectStore.getState().select(null);
     setMode(next);
-    setNotice("");
-    setCursor(null);
-    setDuctAnchor(null);
-    setCopySourceId(null);
+    resetPlacementSelection(next !== "move" && next !== "connect");
     useProjectStore.getState().setError(null);
-    if (next !== "move" && next !== "connect") setSelectedId(null);
   }
   function prepareInstallation(current: Project, roomId: string) {
     const next = installation.id
@@ -1224,7 +1242,6 @@ export function GraphicalDuctedConfigurator({
           targetRoom.id,
           point,
           "terminal",
-          use,
         );
       });
       if (!useProjectStore.getState().error) {
@@ -1553,24 +1570,6 @@ export function GraphicalDuctedConfigurator({
             >
               <EquipmentIcon type="plenum" />
             </button>
-            <button
-              className={`bottone chiara ${styles.iconButton}`}
-              aria-label="Finto pilastro da bocchetta"
-              title="Finto pilastro da bocchetta: crea la cassa sulla bocchetta a parete (resta attivo, Escape disarma)"
-              aria-pressed={mode === "terminalCasing"}
-              onClick={() => start("terminalCasing")}
-            >
-              <EquipmentIcon type="drywall" />
-            </button>
-            <button
-              className={`bottone chiara ${styles.iconButton}`}
-              aria-label="Falsa trave da bocchetta"
-              title="Falsa trave da bocchetta: crea la trave cava sulla bocchetta a parete alta (resta attivo, Escape disarma)"
-              aria-pressed={mode === "terminalBeam"}
-              onClick={() => start("terminalBeam")}
-            >
-              <EquipmentIcon type="beam" />
-            </button>
             <span className={styles.toolSeparator} aria-hidden="true" />
             <button
               className={`bottone chiara ${styles.iconButton}`}
@@ -1582,36 +1581,6 @@ export function GraphicalDuctedConfigurator({
             >
               <EquipmentIcon type="terminal" />
             </button>
-            <div
-              className={styles.terminalUse}
-              role="group"
-              aria-label="Funzione bocchetta"
-            >
-              <button
-                type="button"
-                className={`bottone piccolo ${styles.iconButton}`}
-                aria-label="Mandata"
-                title="Mandata · immissione aria"
-                data-use="supply"
-                aria-pressed={use === "supply"}
-                onClick={() => setUse("supply")}
-              >
-                <ArrowDown size={20} aria-hidden="true" />
-                <span className={styles.useLabel}>Mandata</span>
-              </button>
-              <button
-                type="button"
-                className={`bottone piccolo ${styles.iconButton}`}
-                aria-label="Ripresa"
-                title="Ripresa · aspirazione aria"
-                data-use="return"
-                aria-pressed={use === "return"}
-                onClick={() => setUse("return")}
-              >
-                <ArrowUp size={20} aria-hidden="true" />
-                <span className={styles.useLabel}>Ripresa</span>
-              </button>
-            </div>
             <span className={styles.toolSeparator} aria-hidden="true" />
             <button
               className={`bottone chiara ${styles.iconButton}`}
@@ -1689,6 +1658,12 @@ export function GraphicalDuctedConfigurator({
                   <DotsThree size={22} aria-hidden="true" />
                 </summary>
                 <div className={styles.actionMenu}>
+                  {selectedId && (selectedEquipment || selectedMachine || selectedTerminal || selectedHydronic) && (
+                    <ComponentColorField
+                      id={selectedId}
+                      locked={selectedEquipment?.locked || selectedMachine?.locked || selectedTerminal?.locked || selectedHydronic?.outdoorUnit.locked}
+                    />
+                  )}
                   {copyCategory(project, selectedId) &&
                     !(
                       selectedTerminal &&

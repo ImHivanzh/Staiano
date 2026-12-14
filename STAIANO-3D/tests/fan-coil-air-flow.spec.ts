@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "./browser-test";
 import { projectSchema } from "../src/schemas/project";
-import { openDisclosure, pickPlanPoint } from "./ui-helpers";
+import {
+  configurePlanTerminal,
+  openDisclosure,
+  pickPlanPoint,
+} from "./ui-helpers";
 
 async function saved(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("save-status")).toHaveText("Salvato");
@@ -66,11 +70,9 @@ test("la FCZ collega una bocchetta non ancora configurata e mostra la portata", 
   await expect(plan.getByTestId("pending-connection")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
-  // Anche la ripresa si collega alla stessa unità, come a una macchina canalizzata.
-  await plan
-    .getByRole("group", { name: "Funzione bocchetta" })
-    .getByRole("button", { name: "Ripresa", exact: true })
-    .click();
+  // Anche la ripresa si collega alla stessa unità, come a una macchina
+  // canalizzata. Le bozze nascono mandata: la ripresa si imposta nella
+  // scheda della bocchetta, configurandola (il popup salva solo col modello).
   await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
   await pickPlanPoint(plan, 6, 4);
   await expect(plan.getByTestId("draft-terminal")).toHaveCount(2);
@@ -78,6 +80,8 @@ test("la FCZ collega una bocchetta non ancora configurata e mostra la portata", 
   await plan.getByTestId("fan-coil-2d").locator("rect").first().click();
   await expect(plan.getByTestId("pending-connection")).toHaveCount(2);
   await page.keyboard.press("Escape");
+  await plan.getByTestId("draft-terminal").last().dblclick();
+  await configurePlanTerminal(page, "EGQ", [], "return");
 
   // La distribuzione aeraulica esiste: portata visibile nella scheda dell'apparecchio.
   await plan.getByTestId("fan-coil-2d").locator("rect").first().dblclick();
@@ -92,7 +96,12 @@ test("la FCZ collega una bocchetta non ancora configurata e mostra la portata", 
   expect(air!.airflowM3h).toBeGreaterThan(0);
   const drafts =
     result.ductedDrafts?.filter((item) => item.kind === "terminal") ?? [];
-  expect(drafts).toHaveLength(2);
+  // Resta bozza non configurata solo la mandata; la ripresa è configurata
+  // nella sua scheda e vive in airTerminals, collegata alla stessa unità.
+  expect(drafts).toHaveLength(1);
   expect(drafts.every((item) => item.machineId === air!.id)).toBe(true);
-  expect(drafts.map((item) => item.use).sort()).toEqual(["return", "supply"]);
+  expect(drafts.map((item) => item.use)).toEqual(["supply"]);
+  const returns = result.airTerminals.filter((item) => item.use === "return");
+  expect(returns).toHaveLength(1);
+  expect(returns[0].systemId).toBe(air!.id);
 });

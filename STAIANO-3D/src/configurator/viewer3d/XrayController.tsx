@@ -48,7 +48,7 @@ function isKind(value: unknown): value is XrayKind {
   return value === "wall" || value === "ceiling" || value === "system";
 }
 
-function collect(scene: THREE.Scene): Entry[] {
+export function collect(scene: THREE.Scene): Entry[] {
   scene.updateMatrixWorld();
   // Un materiale usato da più mesh (corpi macchina condivisi a livello di
   // modulo) non ha uno snapshot per istanza: resta fuori dalla radiografia.
@@ -68,7 +68,9 @@ function collect(scene: THREE.Scene): Entry[] {
   const box = new THREE.Box3();
   const seen = new Set<THREE.Mesh>();
   const entries: Entry[] = [];
-  for (const { object, kind } of tagged) {
+  // Al contrario (i tag più interni prima): un tag annidato (pannelli cassa
+  // "ceiling" dentro il gruppo impianto "system") vince sul contenitore.
+  for (const { object, kind } of tagged.toReversed()) {
     object.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh || seen.has(mesh)) return;

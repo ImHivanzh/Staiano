@@ -39,7 +39,7 @@ export function AirOutdoorMeshes({
             <group key={system.id}>
               <group
                 name={`Unita_esterna_${system.productId.replace(/[^a-zA-Z0-9àèéìòù]+/g, "_").replace(/^_+|_+$/g, "")}_${systemIndex + 1}`}
-                userData={{ sketchupGroup: true, sketchupId: unit.id }}
+                userData={{ sketchupGroup: true, sketchupId: unit.id, componentColorDisabled: selected }}
                 position={[unit.position.x, unit.elevationM, unit.position.y]}
                 rotation={[0, -unit.rotation, 0]}
                 onClick={(event) => {

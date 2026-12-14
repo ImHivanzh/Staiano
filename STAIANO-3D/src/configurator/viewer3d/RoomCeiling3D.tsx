@@ -8,7 +8,10 @@ import { roomNetPolygon } from "@/domain/geometry/drywall";
 import { ceilingShellPositions } from "@/domain/geometry/ceiling-shell";
 import { SuspendedCeiling } from "./CeilingReference";
 import { XRAY_TAG } from "./xray";
-import { ceilingOpenings } from "@/domain/geometry/ceiling-openings";
+import {
+  ceilingOpenings,
+  measuredCeilingOpenings,
+} from "@/domain/geometry/ceiling-openings";
 import { roomCeilingHeightM } from "@/domain/air-conditioning/elevation";
 import { RAL9016 } from "./use-surface-materials";
 import type { Point } from "@/schemas/project";
@@ -23,6 +26,7 @@ function CeilingShell({
   bandIndex = 0,
   transparent,
   openings = [],
+  topHoles = false,
 }: {
   project: Project;
   room: Room;
@@ -32,6 +36,8 @@ function CeilingShell({
   transparent: boolean;
   /** Fori della faccia inferiore di fascia: il collo passa nella bocca della bocchetta. */
   openings?: Point[][];
+  /** Piano piatto senza misure: gli stessi fori tagliano l'unica faccia. */
+  topHoles?: boolean;
 }) {
   // Nome gruppo SketchUp: prefisso Fascia/Tetto/Soffitto (tag Soffitti),
   // token di banda utente sanificati, stanza con ordinale 1-based stabile.
@@ -52,14 +58,14 @@ function CeilingShell({
           band ? ceilingBandPolygon(project, room, band) : room.polygon,
           band?.elevationM,
           band?.id,
-          band ? openings : [],
+          band || topHoles ? openings : [],
         ),
         3,
       ),
     );
     geometry.computeVertexNormals();
     return geometry;
-  }, [project, room, band, openings]);
+  }, [project, room, band, openings, topHoles]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh
@@ -108,11 +114,18 @@ export function RoomCeiling3D({
     () => ceilingOpenings(project, room),
     [project, room],
   );
+  // B2: impronte fascia ritagliate dal piano misurato (vedi
+  // measuredCeilingOpenings): niente doppio piano complanare sul top fascia.
+  const measuredOpenings = useMemo(
+    () => measuredCeilingOpenings(project, room),
+    [project, room],
+  );
   const hasCeilingPlant =
     project.airTerminals.some(
       (t) =>
         t.roomId === room.id &&
-        t.mounting === "ceiling" &&
+        (t.mounting === "ceiling" ||
+          project.plenums.some((pl) => pl.directTerminalId === t.id)) &&
         !t.legacyUnverified,
     ) ||
     project.plenums.some(
@@ -139,7 +152,13 @@ export function RoomCeiling3D({
   return (
     <group userData={{ [XRAY_TAG]: "ceiling" }}>
       {shellOutside && (
-        <CeilingShell project={project} room={room} transparent={transparent} />
+        <CeilingShell
+          project={project}
+          room={room}
+          transparent={transparent}
+          openings={room.roof ? openings : measuredOpenings}
+          topHoles={flatCeiling || (!!room.roof && room.ceilingHeightM === null)}
+        />
       )}
       {showCeiling && (
         <>
@@ -148,6 +167,8 @@ export function RoomCeiling3D({
               project={project}
               room={room}
               transparent={transparent}
+              openings={measuredOpenings}
+              topHoles
             />
           )}
           {room.ceilingHeightM !== null && (
@@ -155,7 +176,7 @@ export function RoomCeiling3D({
               room={room}
               polygon={net}
               transparent={transparent}
-              openings={openings}
+              openings={measuredOpenings}
               serial={roomOrdinal > 0 ? roomOrdinal : undefined}
             />
           )}

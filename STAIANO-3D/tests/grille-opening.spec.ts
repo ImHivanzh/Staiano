@@ -183,6 +183,19 @@ test("click on the EGA6 PUSH grille in 3D opens and closes the door", async ({
   const pointF4 = await grillePoint();
   await page.mouse.click(pointF4.x, pointF4.y);
   await expect(closed).toHaveCount(1);
+  // Anche in fase render il click sulla PUSH toggla senza uscire dalla foto.
+  await page.keyboard.press("F4");
+  await expect(hud).toContainText("Path tracing", { timeout: 30000 });
+  const pointRender = await grillePoint();
+  await page.mouse.click(pointRender.x, pointRender.y);
+  await expect(opened).toHaveCount(1);
+  await expect(hud).toContainText(/Path tracing|campioni|denoise/);
+  const pointRender2 = await grillePoint();
+  await page.mouse.click(pointRender2.x, pointRender2.y);
+  await expect(closed).toHaveCount(1);
+  await expect(hud).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(hud).toContainText("Anteprima render");
   await page.keyboard.press("Escape");
   await expect(hud).toHaveCount(0, { timeout: 10000 });
 });

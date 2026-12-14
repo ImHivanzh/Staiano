@@ -26,6 +26,7 @@ import { DuctedMachineBody } from "./DuctedMachineBody";
 import {
   beamCasingPanels,
   casingPanels,
+  frontOpeningForCasing,
   isHollowBeam,
   isPanelled,
   pillarInRoom,
@@ -36,6 +37,7 @@ import { directPlenumTerminal } from "@/domain/ducted/attached-plenums";
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
+  directPlenumRectSize,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
   type PlenumOpening,
@@ -574,30 +576,22 @@ function PlenumMesh({
       const radius = Math.min(nominal / 2000, faceWidth / 2, faceHeight / 2);
       return radius > 0.005 ? { side: directSide, opening: { radius } } : null;
     }
-    // A parete in verticale gli assi della faccia si scambiano (solo front:
-    // il caso bottom usa la profondità del corpo e resta com'è).
+    // A parete in verticale gli assi della faccia si scambiano (solo front).
+    // Bottom usa la stessa faccia: dalla depthMm (null sulle EGA) il foro
+    // collassava a una fessura da 20 mm coperta dalla lamiera.
     const faceMm = plenumOpeningFaceMm({
       side: directSide,
       faceWidthMm: airTerminalFaceWidthMm(directTerminal),
       faceHeightMm: directTerminal.heightMm,
       wallVertical: directTerminal.wallVertical,
     });
-    const width = Math.min(
-      Math.max(0.02, faceMm.widthMm / 1000 - 0.012),
-      faceWidth,
-    );
-    const height = Math.min(
-      Math.max(
-        0.02,
-        (directSide === "bottom" ? (directTerminal.depthMm ?? 0) : faceMm.heightMm) /
-          1000 -
-          0.012,
-      ),
-      faceHeight,
-    );
-    return width > 0.005 && height > 0.005
-      ? { side: directSide, opening: { width, height } }
-      : null;
+    const size = directPlenumRectSize({
+      faceWidthMm: faceMm.widthMm,
+      faceHeightMm: faceMm.heightMm,
+      boundWidthM: faceWidth,
+      boundHeightM: faceHeight,
+    });
+    return size ? { side: directSide, opening: size } : null;
   }, [
     directTerminal,
     directSide,
@@ -884,15 +878,29 @@ export function SystemMeshes({
         .map((c) => {
           const [low, high] = pillarSpanM(project, c);
           const hollow = isHollowBeam(c);
+          const opening = frontOpeningForCasing(project, c);
           const panels = hollow
-            ? beamCasingPanels(c, low, high)
-            : casingPanels(c, project.walls);
+            ? beamCasingPanels(
+                c,
+                low,
+                high,
+                (project.pillars ?? []).filter(
+                  (peer) => peer.chainId && peer.chainId === c.chainId,
+                ),
+                opening,
+              )
+            : casingPanels(c, project.walls, opening);
           // Elemento cavo a pannelli: l'interno resta libero.
           return (
             <group
               key={c.id}
               name={serialNames.pillars.get(c.id)}
-              userData={{ sketchupGroup: true, sketchupId: c.id }}
+              userData={{
+                sketchupGroup: true,
+                sketchupId: c.id,
+                componentColorDisabled: chosen(c.id),
+                [XRAY_TAG]: "ceiling",
+              }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
               onClick={(e) => {
@@ -932,9 +940,14 @@ export function SystemMeshes({
                     <boxGeometry
                       args={[panel.widthM, panelHigh - panelLow, panel.depthM]}
                     />
+                    {/* polygonOffset solo depth: schiena complanare col muro e
+                        sommità col soffitto non sfarfalla; il fronte resta in posa. */}
                     <meshStandardMaterial
                       color={chosen(c.id) ? "#8fbbc4" : "#e8e1d1"}
                       roughness={0.91}
+                      polygonOffset
+                      polygonOffsetFactor={-2}
+                      polygonOffsetUnits={-2}
                     />
                   </mesh>
                 );
@@ -957,7 +970,7 @@ export function SystemMeshes({
             <mesh
               key={c.id}
               name={serialNames.pillars.get(c.id)}
-              userData={{ sketchupGroup: true, sketchupId: c.id }}
+              userData={{ sketchupGroup: true, sketchupId: c.id, componentColorDisabled: chosen(c.id) }}
               position={[c.position.x, (low + high) / 2, c.position.y]}
               rotation={[0, -c.rotation, 0]}
               onClick={(e) => {
@@ -1001,7 +1014,7 @@ export function SystemMeshes({
                 <group
                   key={u.id}
                   name={serialNames.units.get(u.id)}
-                  userData={{ sketchupGroup: true, sketchupId: u.id }}
+                  userData={{ sketchupGroup: true, sketchupId: u.id, componentColorDisabled: chosen(u.id) }}
                   position={[
                     u.position.x,
                     ductedMachineElevationM(project, s, u),
@@ -1069,7 +1082,7 @@ export function SystemMeshes({
             <group
               key={pl.id}
               name={serialNames.plenumsById.get(pl.id)}
-              userData={{ sketchupGroup: true, sketchupId: pl.id }}
+              userData={{ sketchupGroup: true, sketchupId: pl.id, componentColorDisabled: chosen(pl.id) || chosen(ownerId ?? "") }}
               position={[
                 position.x,
                 pose?.elevationM ?? pl.elevationM ?? 2,

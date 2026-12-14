@@ -500,6 +500,8 @@ export const projectSchema = z
     /** Progetto temporaneo: si cancella dall'archivio alla chiusura. */
     temporary: z.boolean().optional(),
     floorFinish: z.enum(["oak", "stone"]).optional(),
+    /** Aspetto personalizzato per ID componente, indipendente dalle finiture di catalogo. */
+    componentColors: z.record(id, z.string().regex(/^#[0-9a-fA-F]{6}$/)).optional(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     floors: z.array(floorSchema).min(1).max(30),

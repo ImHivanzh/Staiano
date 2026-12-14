@@ -1,5 +1,62 @@
+import { execFileSync } from "node:child_process";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { projectSchema } from "../src/schemas/project";
+
+// Due EGA6 1000×300 a parete alta sul lato sud: fixture della cassa da bocchetta
+// (matita-da-bocchetta.spec.ts, ducted-plan-flow.spec.ts).
+export function ega6WallProject() {
+  return projectSchema.parse(
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "--input-type=module",
+          "-e",
+          `
+    import { guidedProjectFixture } from './tests/guided-fixture.ts';
+    import { placeMachineOnPlan } from './src/domain/ducted/graphic-installation.ts';
+    import { airTerminalCatalog } from './src/domain/catalogs/air-terminals.ts';
+    import { addOperatorTerminal } from './src/domain/air-terminals/operator.ts';
+    import { movePlacedDevice } from './src/domain/geometry/move-device.ts';
+    let p = guidedProjectFixture();
+    p = { ...p, rooms: p.rooms.map((room) => ({ ...room, heightM: 3.5, ceilingHeightM: 2.5 })) };
+    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 2, y: 2 });
+    const variant = airTerminalCatalog.families
+      .find((f) => f.familyCode === "EGA6")
+      .variants.find((v) => v.widthMm === 1000 && v.heightMm === 300);
+    if (!variant) throw new Error("EGA6 1000x300 non trovato");
+    const operatingPointIndex = variant.operatingPoints.findIndex(
+      (op) => op.quality === "valid" && (!op.use || op.use === "return"),
+    );
+    for (const x of [2.5, 5.5]) {
+      p = addOperatorTerminal(p, {
+        familyCode: "EGA6",
+        variantId: variant.id,
+        operatingPointIndex,
+        roomId: p.rooms[0].id,
+        systemId: p.hvacSystems[0].id,
+        use: "return",
+        mounting: "wall",
+        wallLevel: "high",
+        lengthMm: 1000,
+      });
+      const id = p.airTerminals.at(-1).id;
+      p = movePlacedDevice(p, id, { x, y: 0.2 }, {
+        enabled: true, grid: false, stepM: 0.1, toleranceM: 0.12,
+        orthogonal: false, angle45: false, parallel: false,
+      });
+    }
+    process.stdout.write(JSON.stringify(p) + String.fromCharCode(10));
+  `,
+        ],
+        { encoding: "utf8" },
+      ),
+    ),
+  );
+}
 
 export function terminalLengthButton(
   scope: Page | Locator,
@@ -110,13 +167,6 @@ export async function addPlanTerminal(
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });
-  await plan
-    .getByRole("group", { name: "Funzione bocchetta", exact: true })
-    .getByRole("button", {
-      name: use === "supply" ? "Mandata" : "Ripresa",
-      exact: true,
-    })
-    .click();
   await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
   await pickPlanPoint(plan, x, y);
   await plan.getByRole("button", { name: "Collega", exact: true }).click();
@@ -129,7 +179,7 @@ export async function addPlanTerminal(
     .click();
   await page.keyboard.press("Escape");
   await plan.getByTestId("draft-terminal").last().dblclick();
-  await configurePlanTerminal(page, code, lengths);
+  await configurePlanTerminal(page, code, lengths, use);
   return plan;
 }
 
@@ -138,10 +188,17 @@ export async function configurePlanTerminal(
   page: Page,
   code: string,
   lengths: number[] = [],
+  use: "supply" | "return" = "supply",
 ) {
   const popup = page.getByRole("dialog", {
     name: "Scegli bocchetta sul punto",
   });
+  // Le bozze nascono mandata: la ripresa si imposta qui, nella scheda.
+  if (use === "return")
+    await popup
+      .getByRole("group", { name: "Funzione delle bocchette" })
+      .getByRole("button", { name: "Ripresa", exact: true })
+      .click();
   await chooseTerminalModel(popup, code);
   const ceiling = popup
     .getByRole("group", { name: "Montaggio terminale" })

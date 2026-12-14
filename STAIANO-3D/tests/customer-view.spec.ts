@@ -263,10 +263,6 @@ test("guided return offers EGA 6 Push and all sizes, disabling supply-only famil
   const plan = page.getByRole("region", {
     name: "Configurazione grafica canalizzato",
   });
-  await plan
-    .getByRole("group", { name: "Funzione bocchetta", exact: true })
-    .getByRole("button", { name: "Ripresa", exact: true })
-    .click();
   await plan.getByRole("button", { name: "Bocchetta", exact: true }).click();
   await pickPlanPoint(plan, 2, 2);
   await plan.getByRole("button", { name: "Collega", exact: true }).click();

@@ -94,6 +94,23 @@ export function attachedPlenumInlet(input: {
   };
 }
 
+/**
+ * Foro rettangolare della bocchetta diretta sul corpo, per entrambi i lati
+ * (`bottom` e `front`): dimensioni dalla faccia della bocchetta (assegni già
+ * risolti da `plenumOpeningFaceMm`), clampate sul corpo. Mai dalla
+ * `depthMm` del terminale: le EGA non ce l'hanno e il foro collassava a 20 mm.
+ */
+export function directPlenumRectSize(input: {
+  faceWidthMm: number;
+  faceHeightMm: number;
+  boundWidthM: number;
+  boundHeightM: number;
+}): { width: number; height: number } | null {
+  const width = Math.min(Math.max(0.02, input.faceWidthMm / 1000 - 0.012), input.boundWidthM);
+  const height = Math.min(Math.max(0.02, input.faceHeightMm / 1000 - 0.012), input.boundHeightM);
+  return width > 0.005 && height > 0.005 ? { width, height } : null;
+}
+
 /** Six inward-thickened sheets; the terminal opening is distinct from the duct ports. */
 export function attachedPlenumFaces(w: number, h: number, d: number, ports: readonly PlenumShellPort[], inlet: PlenumOpening | null) {
   return (["front", "rear", "top", "bottom", "left", "right"] as const).map((side) => {

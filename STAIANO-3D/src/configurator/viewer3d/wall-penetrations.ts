@@ -93,8 +93,8 @@ export function recessedTerminalOpenings(project: Project, wall: Wall, roomId: s
     if (terminal.shape === "circle") {
       // I pannelli sono rettangolari: piccole fasce interne approssimano il foro
       // ellittico senza aprire gli angoli oltre il bordo della bocchetta.
-      return Array.from({ length: 24 }, (_, i) => {
-        const low = -1 + i * 2 / 24, high = -1 + (i + 1) * 2 / 24;
+      return Array.from({ length: 48 }, (_, i) => {
+        const low = -1 + i * 2 / 48, high = -1 + (i + 1) * 2 / 48;
         const halfChord = halfWidth * Math.sqrt(Math.max(0, 1 - Math.max(Math.abs(low), Math.abs(high)) ** 2));
         return { left: along - halfChord, right: along + halfChord, bottom: terminal.elevationM! + low * halfHeight, top: terminal.elevationM! + high * halfHeight };
       }).filter((hole) => hole.right > hole.left);

@@ -1,6 +1,7 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { UpdateControl } from "./UpdateControl";
+import { useSketchupSync } from "./useSketchupSync";
 import { NotificationToast } from "./NotificationToast";
 import { FullscreenDialog } from "./FullscreenDialog";
 import { SidebarSelect } from "./SidebarSelect";
@@ -17,6 +18,7 @@ import {
 import { estimateContoTermico } from "@/domain/contotermico/estimate";
 import { terminalPlenum } from "@/domain/ducted/attached-plenums";
 import { CustomerViewButton } from "./CustomerViewButton";
+import { useCustomerView } from "./viewer3d/customer-view-state";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { deviceCodes } from "@/services/export/device-codes";
@@ -139,6 +141,7 @@ import type { ImportedPlan } from "@/services/import/plan-types";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { THERMAL_COEFFICIENT_W_M3 } from "@/domain/thermal/calculate";
 import { Editor2D } from "./editor2d/Editor2D";
+import { EquipmentIcon } from "./EquipmentIcon";
 import { GraphicalDuctedConfigurator } from "./systems/GraphicalDuctedConfigurator";
 import { EasyfattXmlExport } from "./systems/EasyfattXmlExport";
 import { ArModes } from "./systems/ArModes";
@@ -245,6 +248,7 @@ export function Configurator() {
         load: state.load,
         loadStored: state.loadStored,
         past: state.past,
+        planPlacementTool: state.planPlacementTool,
         presentation: state.presentation,
         project: state.project,
         readOnly: state.readOnly,
@@ -269,6 +273,7 @@ export function Configurator() {
       })),
     ),
     p = s.project;
+  const sketchupSync = useSketchupSync();
   const [arOpen, setArOpen] = useState(false);
   const [arMounted, setArMounted] = useState(false);
   const exportGate = useExportGate();
@@ -603,6 +608,9 @@ export function Configurator() {
         return;
       }
       if (e.key === "Escape") {
+        // In F4 l'Esc guida solo gli stadi (Viewer3D): azzerare qui la
+        // selezione farebbe rifittare la camera sul globale all'uscita.
+        if (useCustomerView.getState().photo) return;
         store.setTool("select");
         useProjectStore.setState({ planPlacementTool: "select" });
         store.select(null);
@@ -1515,6 +1523,52 @@ export function Configurator() {
         <Columns size={18} aria-hidden="true" />
         <span>Falso pilastro</span>
       </button>
+      {rooms.length > 0 && (
+        <>
+      <button
+        type="button"
+        className="bottone"
+        aria-label="Falsa trave da bocchetta"
+        title="Falsa trave da bocchetta: crea la trave cava sulla bocchetta a parete alta (resta attivo, Escape disarma)"
+        aria-pressed={s.planPlacementTool === "terminalBeam"}
+        onClick={(event) => {
+          s.setTool("select");
+          if (rooms.length) s.select(null);
+          s.setError(null);
+          // Riarmo stesso mode: transizione select -> terminalBeam fa scattare
+          // la subscribe di reset in GDC (niente frame disarmato: stesso handler).
+          if (s.planPlacementTool === "terminalBeam")
+            useProjectStore.setState({ planPlacementTool: "select" });
+          useProjectStore.setState({ planPlacementTool: "terminalBeam" });
+          closeMenu(event);
+        }}
+      >
+        <EquipmentIcon type="beam" />
+        <span>Falsa trave da bocchetta</span>
+      </button>
+      <button
+        type="button"
+        className="bottone"
+        aria-label="Finto pilastro da bocchetta"
+        title="Finto pilastro da bocchetta: crea la cassa sulla bocchetta a parete (resta attivo, Escape disarma)"
+        aria-pressed={s.planPlacementTool === "terminalCasing"}
+        onClick={(event) => {
+          s.setTool("select");
+          if (rooms.length) s.select(null);
+          s.setError(null);
+          // Riarmo stesso mode: transizione select -> terminalCasing fa scattare
+          // la subscribe di reset in GDC (niente frame disarmato: stesso handler).
+          if (s.planPlacementTool === "terminalCasing")
+            useProjectStore.setState({ planPlacementTool: "select" });
+          useProjectStore.setState({ planPlacementTool: "terminalCasing" });
+          closeMenu(event);
+        }}
+      >
+        <EquipmentIcon type="drywall" />
+        <span>Finto pilastro da bocchetta</span>
+      </button>
+        </>
+      )}
       <span className="divisore-strumenti" aria-hidden="true" />
       {visibleTools
         .filter((tool) => ["measure", "pan"].includes(tool.id))
@@ -2322,6 +2376,14 @@ export function Configurator() {
                         Materiali per Danea Easyfatt · Excel
                       </button>
                       <EasyfattXmlExport project={p} disabled={pdfBusy} />
+                      <button
+                        className="bottone"
+                        onClick={() => sketchupSync.connected ? sketchupSync.stop() : sketchupSync.connect()}
+                      >
+                        <Cube aria-hidden="true" />
+                        {sketchupSync.connected ? "Interrompi Live Sync SketchUp" : "Live Sync SketchUp · sperimentale"}
+                      </button>
+                      <p role="status">{sketchupSync.status}</p>
                       <button
                         className="bottone"
                         disabled={skpBusy}

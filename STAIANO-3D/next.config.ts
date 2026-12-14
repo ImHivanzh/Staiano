@@ -43,7 +43,7 @@ const csp = [
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  `connect-src 'self' blob: https://licenses.ivanbuonocore.dev${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' blob: http://127.0.0.1:28484 https://licenses.ivanbuonocore.dev${isDev ? " ws: wss:" : ""}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

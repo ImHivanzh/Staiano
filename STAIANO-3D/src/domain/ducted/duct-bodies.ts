@@ -11,6 +11,7 @@ import {
   beamRecessedIds,
   casingPanelCenter,
   casingPanels,
+  frontOpeningForCasing,
   isBeam,
   isHollowBeam,
   isPanelled,
@@ -195,9 +196,18 @@ export function bodies(
     const before = result.length;
     if (isPanelled(p)) {
       // Elemento cavo: soltanto i pannelli sono ostacolo, il centro resta libero.
+      const opening = frontOpeningForCasing(project, p);
       const panels = isHollowBeam(p)
-        ? beamCasingPanels(p, low, high)
-        : casingPanels(p, project.walls);
+        ? beamCasingPanels(
+            p,
+            low,
+            high,
+            (project.pillars ?? []).filter(
+              (peer) => peer.chainId && peer.chainId === p.chainId,
+            ),
+            opening,
+          )
+        : casingPanels(p, project.walls, opening);
       if (panels.length) {
         for (const panel of panels)
           add(
