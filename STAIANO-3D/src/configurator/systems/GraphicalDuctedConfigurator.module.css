@@ -115,9 +115,16 @@
   border-radius: 8px;
   background: var(--carta);
   box-shadow: 0 8px 24px #18324920;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
 }
 .actionMenu button {
   justify-content: flex-start;
+}
+.actionMenu :global(.campo:has(> span > input[type="checkbox"])) > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .operating .toolbar .iconButton[aria-pressed="true"] {
   background: var(--tinta);

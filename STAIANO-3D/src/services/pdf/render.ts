@@ -1,3 +1,4 @@
+import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import {
   PDFDocument,
   StandardFonts,
@@ -924,7 +925,14 @@ export async function renderDossierPdf(
       });
       plaque.forEach(([label, value], index) => {
         tracked(label.toUpperCase(), left + 10, y - 16 - index * 26, 5.8, bold, faint, 0.8);
-        txt(value, left + 10, y - 30 - index * 26, 10.5, bold, navy);
+        let fitted = value;
+        let size = 10.5;
+        while (size > 7 && bold.widthOfTextAtSize(safe(fitted), size) > plaqueWidth - 20) size -= 0.5;
+        if (bold.widthOfTextAtSize(safe(fitted), size) > plaqueWidth - 20) {
+          while (fitted && bold.widthOfTextAtSize(safe(fitted + "..."), size) > plaqueWidth - 20) fitted = fitted.slice(0, -1);
+          fitted += "...";
+        }
+        txt(fitted, left + 10, y - 30 - index * 26, size, bold, navy);
       });
     }
     y -= blockHeight + 12;
@@ -1923,7 +1931,7 @@ export async function renderDossierPdf(
           value: String(plenumRows.length),
           note: `${supplyCount} mandata · ${returnCount} ripresa`,
         },
-        { label: "Stacchi totali", value: String(branchCount) },
+        { label: "Stacchi totali", value: String(branchCount), note: plenumRows.some((sheet) => sheet.directTerminal) ? `${plenumRows.filter((sheet) => sheet.directTerminal).length} ${plenumRows.filter((sheet) => sheet.directTerminal).length === 1 ? "bocchetta diretta" : "bocchette dirette"}` : undefined },
         { label: "Codice progetto", value: p.code },
       ],
       4,
@@ -1956,7 +1964,7 @@ export async function renderDossierPdf(
       y -= 6;
       drawTechnical(
         hero,
-        300,
+        235,
         `${plenumRows[0].manufacturer} ${plenumRows[0].machineModel}`,
         frame,
       );
@@ -2010,7 +2018,7 @@ export async function renderDossierPdf(
         "Macchina di riferimento",
         "Lato",
         "Corpo L × H × P mm",
-        "Stacchi",
+        "Uscite",
         "Quota m",
       ],
       plenumRows.map((sheet) => [
@@ -2019,7 +2027,7 @@ export async function renderDossierPdf(
         sheet.body
           ? `${n(sheet.body.widthMm, 0)} × ${n(sheet.body.heightMm, 0)} × ${n(sheet.body.depthMm, 0)}`
           : "n.d.",
-        String(plenumPortCount(sheet)),
+        `${plenumPortCount(sheet)} collari${sheet.directTerminal ? " + sfilo" : ""}`,
         sheet.elevationM === null ? "n.d." : n(sheet.elevationM),
       ]),
       [0.34, 0.12, 0.26, 0.13, 0.15],
@@ -2048,7 +2056,7 @@ export async function renderDossierPdf(
         group.map((sheet) => ({
           label: sheet.use === "supply" ? "Mandata · mm" : "Ripresa · mm",
           value: bodyText(sheet),
-          note: `${plenumPortCount(sheet)} stacchi${
+          note: `${plenumPortCount(sheet)} stacchi${sheet.directTerminal ? " · bocchetta diretta" : ""}${
             sheet.elevationM === null ? "" : ` · quota ${n(sheet.elevationM)} m`
           }`,
         })),
@@ -2079,6 +2087,9 @@ export async function renderDossierPdf(
             { label: "Macchina", color: rgb(0.93, 0.94, 0.945) },
             { label: "Plenum mandata", color: rgb(0.737, 0.847, 0.902) },
             { label: "Plenum ripresa", color: rgb(0.898, 0.824, 0.722) },
+            ...(group.some((sheet) => sheet.directTerminal)
+              ? [{ label: "Bocchetta diretta · sfilo", color: rgb(0.275, 0.337, 0.376) }]
+              : []),
           ],
           [
             ["stacchi di mandata", "M"],
@@ -2110,7 +2121,7 @@ export async function renderDossierPdf(
         );
         statCards([
           { label: "Corpo L × H × P mm", value: bodyText(sheet) },
-          { label: "Stacchi", value: String(plenumPortCount(sheet)) },
+          { label: "Stacchi", value: String(plenumPortCount(sheet)), note: sheet.directTerminal ? "più bocchetta diretta" : undefined },
           {
             label: "Quota",
             value:
@@ -2167,6 +2178,22 @@ export async function renderDossierPdf(
             heading("Vista dall'alto · stacchi laterali");
             drawTechnical(fromAbove, 210, machineName);
           }
+        }
+        if (sheet.directTerminal) {
+          const terminal = sheet.directTerminal;
+          const terminalCode = data.codes.get(terminal.id) ?? terminal.family;
+          heading("Bocchetta diretta · sfilo");
+          table(
+            ["Bocchetta", "Posa", "Fronte L × P mm", "Collegamento"],
+            [[
+              `${terminalCode} · ${terminal.family}`,
+              "Faccia inferiore del plenum",
+              `${n(airTerminalFaceWidthMm(terminal), 0)} × ${n(terminal.heightMm, 0)}`,
+              "Diretto · senza flessibile",
+            ]],
+            [0.26, 0.26, 0.21, 0.27],
+          );
+          caption("Lo sfilo è applicato al corpo: non viene conteggiato come stacco circolare.");
         }
         const ports = geometry?.ports ?? [];
         if (ports.length) {
@@ -2233,7 +2260,9 @@ export async function renderDossierPdf(
           );
         } else
           caption(
-            "Nessuno stacco calcolato per questo lato: il corpo si quota sul solo raccordo macchina.",
+            sheet.directTerminal
+              ? "Nessuno stacco circolare: la bocchetta è applicata direttamente al corpo."
+              : "Nessuno stacco calcolato per questo lato: il corpo si quota sul solo raccordo macchina.",
           );
         caption(
           [

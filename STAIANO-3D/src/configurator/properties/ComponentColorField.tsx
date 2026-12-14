@@ -29,9 +29,9 @@ export function ColorEditor({ id, saved, disabled, commit }: {
 }) {
   const [color, setColor] = useState(saved ?? "#dcdcd7");
   return (
-    <div className="campo" data-testid="component-color-field">
-      <label>
-        Colore personalizzato
+    <div className="campo campo-colore" data-testid="component-color-field">
+      <label className="campo">
+        <span>Colore personalizzato</span>
         <input
           type="color"
           aria-label="Colore personalizzato"
@@ -39,8 +39,8 @@ export function ColorEditor({ id, saved, disabled, commit }: {
           disabled={disabled}
           onChange={(event) => setColor(event.target.value)}
         />
+        <small>Il colore si vede nel 3D dopo la deselezione.</small>
       </label>
-      <small>Il colore si vede nel 3D dopo la deselezione.</small>
       <div>
         <button
           type="button"

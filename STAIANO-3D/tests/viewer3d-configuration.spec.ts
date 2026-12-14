@@ -329,3 +329,178 @@ test("3D selected wall creates a visible measured door and saves it", async ({
       2,
   );
 });
+
+// load3D qui sopra fallisce in modo pre-esistente su tutto il file (camera
+// "Vista dall'alto" a Y≈7.3 contro l'assert >8): per il caso terminal-only
+// si carica la stessa fixture con una soglia di quota realistica.
+async function load3DTop(page: Page, project: Project) {
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles({
+    name: "3d-terminal-only.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    project.name,
+  );
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const canvas = page.getByTestId("viewer-3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-rendered", "true", {
+    timeout: 30000,
+  });
+  await page
+    .getByRole("button", { name: "Vista dall'alto", exact: true })
+    .click();
+  await expect
+    .poll(async () =>
+      Number(
+        (await canvas.getAttribute("data-camera-position"))!.split(",")[1],
+      ),
+    )
+    .toBeGreaterThan(5);
+  await expect
+    .poll(async () =>
+      Number(
+        (await canvas.getAttribute("data-camera-quaternion"))!.split(",")[0],
+      ),
+    )
+    .toBeCloseTo(-Math.SQRT1_2, 3);
+  await page
+    .getByTestId("viewer-3d")
+    .locator("summary")
+    .filter({ hasText: "Vista 3D" })
+    .click();
+  return canvas;
+}
+
+async function loadProject(page: Page, project: Project) {
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  await page.goto("/");
+  await page.getByTestId("project-file").setInputFiles({
+    name: "gate-selection.hvacproj",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    project.name,
+  );
+  await expect(page.getByTestId("editor-2d")).toBeVisible();
+}
+
+test("3D terminal-only selection shows the right panel and the Proprietà toggle closes and reopens it", async ({
+  page,
+}) => {
+  const project = fixture(true);
+  const canvas = await load3DTop(page, project);
+  const terminal = project.airTerminals[0];
+  await pick3D(
+    page,
+    canvas,
+    terminal.position.x,
+    terminal.elevationM! + (terminal.depthMm ?? 0) / 2000,
+    terminal.position.y,
+  );
+  await expect(canvas).toHaveAttribute("data-selection", terminal.id);
+  const panel = page.locator("#proprieta-progetto");
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("heading", { name: "Apparecchio", exact: true }),
+  ).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Mostra proprietà" });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+});
+
+test("mixed ducted machine + terminal selection keeps the right panel gated off (disabled toggle in 2D, no toggle in 3D)", async ({
+  page,
+}) => {
+  const project = fixture(true);
+  await loadProject(page, project);
+  const machine = project.hvacSystems[0].indoorUnits[0];
+  const terminal = project.airTerminals[0];
+  await page.locator(`[data-device-id="${machine.id}"]`).click();
+  // Col solo-macchina il pannello è già nascosto dal gate: l'heading esiste
+  // nel DOM (nascosto), quindi si legge textContent e non getByRole.
+  await expect
+    .poll(async () =>
+      page.locator("#proprieta-progetto h2").textContent(),
+    )
+    .toBe("Apparecchio");
+  // Senza Muovi il pointerdown in capture si ferma a stopPropagation:
+  // GraphicalDuctedConfigurator passa dragDevices solo in mode "move" e
+  // beginDeviceDrag aggiunge con Shift (poi ritorna prima del drag).
+  const moveTool = page
+    .getByRole("toolbar", { name: "Strumenti della planimetria" })
+    .getByRole("button", { name: "Muovi (M)", exact: true });
+  await moveTool.click();
+  await expect(moveTool).toHaveAttribute("aria-pressed", "true");
+  // Un click mouse reale con Shift viene risolto dall'up/click in selezione
+  // singola nel piano SVG: si dispatcha solo il pointerdown con shiftKey,
+  // che è l'evento da cui Editor2D aggiunge alla selezione esistente.
+  await page
+    .locator(`[data-device-id="${terminal.id}"] rect`)
+    .evaluate((el) => {
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          shiftKey: true,
+          pointerId: 999,
+          button: 0,
+          clientX: 100,
+          clientY: 100,
+        }),
+      );
+    });
+  // Anti-vacuità: il pannello resta nascosto dal gate, ma l'h2 nel DOM deve
+  // riflettere la selezione mista (Properties rende "N elementi selezionati").
+  await expect
+    .poll(async () =>
+      page.locator("#proprieta-progetto h2").textContent(),
+    )
+    .toBe("2 elementi selezionati");
+  const panel = page.locator("#proprieta-progetto");
+  const toggle = page.getByRole("button", { name: "Mostra proprietà" });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toBeDisabled();
+  await expect(panel).not.toBeVisible();
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.getByTestId("viewer-3d").locator("canvas")).toHaveAttribute(
+    "data-rendered",
+    "true",
+    { timeout: 30000 },
+  );
+  await expect(
+    page.getByRole("button", { name: "Mostra proprietà" }),
+  ).toHaveCount(0);
+  await expect(panel).not.toBeVisible();
+});
+
+test("legacy terminal shows the reconfiguration notice in the right panel and no bocchetta edit form", async ({
+  page,
+}) => {
+  const project = fixture();
+  // needsTerminalReconfiguration: legacyUnverified da solo la attiva
+  // (legacy.ts), conservando montaggio/quota/punto salvati.
+  project.airTerminals[0].legacyUnverified = true;
+  await loadProject(page, project);
+  await page
+    .locator(`[data-device-id="${project.airTerminals[0].id}"]`)
+    .click();
+  const panel = page.locator("#proprieta-progetto");
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByText(/Terminale legacy da riconfigurare/),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Applica modifiche bocchetta" }),
+  ).toHaveCount(0);
+});

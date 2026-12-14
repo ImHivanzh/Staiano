@@ -17,6 +17,7 @@ import { formatNumber, numberFromForm } from "@/utils/format";
 import { useState } from "react";
 import { DeviceProperties } from "./DeviceProperties";
 import { ComponentColorField } from "./ComponentColorField";
+import { withElementLocked } from "./elementLock";
 import { WallOpenings } from "./WallOpenings";
 import { DrywallProperties } from "./DrywallProperties";
 import { followWallTransforms } from "@/domain/geometry/follow-walls";
@@ -178,47 +179,7 @@ export function Properties() {
                 checked={selectedObject.locked}
                 onChange={(e) => {
                   const locked = e.target.checked;
-                  commit((p) => ({
-                    ...p,
-                    walls: p.walls.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    radiators: p.radiators.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    fanCoils: p.fanCoils?.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    wallControls: p.wallControls?.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    hydronicSystems: p.hydronicSystems?.map((s) => ({
-                      ...s,
-                      outdoorUnit:
-                        s.outdoorUnit.id === selectedObject.id
-                          ? { ...s.outdoorUnit, locked }
-                          : s.outdoorUnit,
-                    })),
-                    airTerminals: p.airTerminals.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    plenums: p.plenums.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    pillars: p.pillars?.map((o) =>
-                      o.id === selectedObject.id ? { ...o, locked } : o,
-                    ),
-                    hvacSystems: p.hvacSystems.map((s) => ({
-                      ...s,
-                      outdoorUnit:
-                        s.outdoorUnit?.id === selectedObject.id
-                          ? { ...s.outdoorUnit, locked }
-                          : s.outdoorUnit,
-                      indoorUnits: s.indoorUnits.map((o) =>
-                        o.id === selectedObject.id ? { ...o, locked } : o,
-                      ),
-                    })),
-                  }));
+                  commit((p) => withElementLocked(p, selectedObject.id, locked));
                 }}
               />{" "}
               Blocca elemento

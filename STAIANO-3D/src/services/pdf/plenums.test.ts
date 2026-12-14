@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { pdfQaFixture } from "../../../scripts/verification/pdf-fixture";
-import { machineAssemblyDrawing } from "@/domain/ducted/technical-view";
+import { guidedProjectFixture, addGuidedTerminal } from "../../../tests/guided-fixture";
+import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
+import { placeSupplyPlenum } from "@/domain/ducted/placement";
+import { attachDirectTerminal } from "@/domain/ducted/attached-plenums";
+import { drawingGeometry, machineAssemblyDrawing, plenumTechnicalDrawing } from "@/domain/ducted/technical-view";
 import { plenumSheets } from "./plenums";
 import { renderDossierPdf } from "./render";
 
@@ -35,6 +39,68 @@ describe("Plenum macchina PDF", () => {
       expect.arrayContaining(["MACCHINA", "PLENUM MANDATA", "PLENUM RIPRESA"]),
     );
     expect(labels.some((label) => /^M\d+ · Ø \d+ mm$/.test(label))).toBe(true);
+  });
+
+  it("documenta lo sfilo applicato al corpo senza inventare stacchi", async () => {
+    let project = guidedProjectFixture();
+    const systemId = project.hvacSystems[0].id;
+    project = placeMachineOnPlan(project, systemId, project.rooms[0].id, { x: 3, y: 3 });
+    project = addGuidedTerminal(project, 1000);
+    project = placeSupplyPlenum(project, systemId);
+    const plenum = project.plenums.find((item) => item.systemId === systemId && item.use === "supply")!;
+    project = attachDirectTerminal(project, plenum.id, project.airTerminals[0].id);
+    const sheet = plenumSheets(project).find((item) => item.systemId === systemId && item.use === "supply")!;
+    expect(sheet.directTerminal?.id).toBe(project.airTerminals[0].id);
+    expect(project.ducts?.some((duct) => duct.terminalId === sheet.directTerminal?.id)).toBe(false);
+    expect(sheet.geometry?.ports ?? []).toHaveLength(0);
+    // Se uno sfilo coesiste con collari, ogni collare deve restare sulla
+    // faccia del corpo salvato, anche quando il calcolo usa misure minori.
+    const syntheticPort = { number: 1, diameterMm: 100, collarLengthMm: 60,
+      centerMm: [350, 0, 180] as [number, number, number], face: "right" as const,
+      branch: sheet.result.branches[0] };
+    const withPorts = { ...sheet.geometry!, ports: [syntheticPort, { ...syntheticPort, face: "front" as const }] };
+    const adjusted = drawingGeometry(withPorts, project.plenums.find((item) => item.id === plenum.id)!)!;
+    // Corpo salvato 1040×200×360, transition 0, r = 50: laterale x = 1040/2,
+    // y = clamp(0, -100+50, 100-50) = 0, z = clamp(180, 50, 360-50) = 180;
+    // frontale x = clamp(350, -520+50, 520-50) = 350, y = 0, z = 360.
+    expect(adjusted.ports[0].centerMm).toEqual([520, 0, 180]);
+    expect(adjusted.ports[1].centerMm).toEqual([350, 0, 360]);
+    // Saturazione: Ø 500 > boxDepth 360 (e > altezza 200), r = 250. Dove min > max
+    // il centro è il punto medio: y ((-100+250)+(100-250))/2 = 0,
+    // z laterale ((0+250)+(360-250))/2 = 180; x frontale resta al cap 520-250 = 270.
+    const saturatedPort = { ...syntheticPort, diameterMm: 500, centerMm: [350, 40, 90] as [number, number, number] };
+    const saturated = drawingGeometry({ ...sheet.geometry!, ports: [saturatedPort, { ...saturatedPort, face: "front" as const }] }, project.plenums.find((item) => item.id === plenum.id)!)!;
+    expect(saturated.ports[0].centerMm).toEqual([520, 0, 180]);
+    expect(saturated.ports[1].centerMm).toEqual([270, 0, 360]);
+    const drawing = plenumTechnicalDrawing(project, systemId, "front")!;
+    expect(drawing.portCount).toBe(0);
+    const widthOf = (color: string) => {
+      const points = drawing.polygons.filter((part) => part.color === color).flatMap((part) => part.points);
+      return Math.max(...points.map(([x]) => x)) - Math.min(...points.map(([x]) => x));
+    };
+    // Il corpo salvato da 1040 mm è più largo della bocchetta di 1000 mm:
+    // non usare il corpo minimo calcolato (700 mm) nel disegno.
+    expect(widthOf("#bcd8e6")).toBe(sheet.body!.widthMm);
+    expect(widthOf("#465660")).toBe(sheet.directTerminal!.widthMm);
+    expect(drawing.labels.map((label) => label.text)).toContain("BOCCHETTA DIRETTA · SFILO");
+    expect(machineAssemblyDrawing(project, systemId)!.labels.map((label) => label.text)).toContain("BOCCHETTA DIRETTA · SFILO");
+    // La bocchetta originariamente a parete resta applicata sotto al corpo.
+    const wallProject = { ...project, airTerminals: project.airTerminals.map((terminal) => ({ ...terminal, mounting: "wall" as const })) };
+    const wallDrawing = plenumTechnicalDrawing(wallProject, systemId, "front")!;
+    const directPoints = wallDrawing.polygons.filter((part) => part.color === "#465660").flatMap((part) => part.points);
+    expect(Math.max(...directPoints.map(([, y]) => y))).toBeCloseTo(-sheet.body!.heightMm / 2);
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const task = pdfjs.getDocument({ data: await renderDossierPdf(project, { variant: "plenums" }) });
+    const pdf = await task.promise;
+    try {
+      const text = (await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) =>
+        (await (await pdf.getPage(i + 1)).getTextContent()).items.map((item) => "str" in item ? item.str : "").join(" "),
+      ))).join(" ");
+      expect(text).toContain("Bocchetta diretta");
+      expect(text).toContain("senza flessibile");
+      expect(text).toContain("non viene conteggiato come stacco circolare");
+      expect(text).not.toContain("il corpo si quota sul solo raccordo macchina");
+    } finally { await task.destroy(); }
   });
 
   it("scrive un PDF dedicato con macchina, lati e stacchi", async () => {

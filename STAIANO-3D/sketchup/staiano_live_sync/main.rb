@@ -73,13 +73,24 @@ module StaianoLiveSync
     client.close rescue nil
   end
 
+  # Origine valida: solo schema://host[:porta], senza path ne' trailing
+  # slash, porta entro 1..65535. Host: hostname/IPv4 (underscore incluso,
+  # come si copia dalla barra indirizzi) o IPv6 letterale tra [].
+  # Pure: testabile senza avviare il bridge.
+  def self.valid_origin?(origin)
+    return false unless origin.is_a?(String)
+    match = origin.match(/\Ahttps?:\/\/(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.\-_]+)(?::([1-9][0-9]{0,4}))?\z/)
+    return false unless match
+    match[2].nil? || match[2].to_i <= 65535
+  end
+
   def self.start
     return UI.messagebox('Live Sync è già attivo.') if @server
     @token = SecureRandom.hex(24)
-    result = UI.inputbox(["Copia il codice in Staiano (geometria schematica):", "Origine locale di Staiano:"], [@token, ORIGIN], "Staiano Live Sync sperimentale")
+    result = UI.inputbox(["Copia il codice in Staiano (geometria schematica):", "Origine di Staiano:"], [@token, ORIGIN], "Staiano Live Sync sperimentale")
     return unless result
     @origin = result[1]
-    raise 'Indirizzo locale non valido.' unless @origin.is_a?(String) && @origin.match?(/\Ahttp:\/\/127\.0\.0\.1:(?:[1-9][0-9]{0,4})\z/) && @origin.split(':').last.to_i <= 65535
+    raise 'Origine non valida.' unless valid_origin?(@origin)
     @server = TCPServer.new('127.0.0.1', PORT)
     server = @server
     @thread = Thread.new do

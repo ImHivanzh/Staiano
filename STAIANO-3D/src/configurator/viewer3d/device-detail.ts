@@ -38,13 +38,36 @@ export function slotOnlyBacking(
   slot: DetailPart,
   bodyDepthM: number,
   ceiling: boolean,
+  ceilingRecessM = 0.007,
 ): DetailPart {
-  const frontFace = bodyDepthM / 2 - (ceiling ? 0.0085 : 0.015);
+  const frontFace = bodyDepthM / 2 - (ceiling ? 0.0015 + ceilingRecessM : 0.015);
   const grow = ceiling ? 0.06 : 0.03;
   return {
     position: [slot.position[0], slot.position[1], frontFace - 0.01],
     scale: [slot.scale[0] + grow, slot.scale[1] + grow, 0.02],
   };
+}
+
+/** Quattro spallette della gola EDLS: dall'apertura nel soffitto al fondo incassato. */
+export function slotOnlyCeilingWalls(slot: DetailPart, bodyDepthM: number, recessM = 0.007): DetailPart[] {
+  const thickness = 0.001;
+  // Il gruppo della bocchetta è traslato di -1,5 mm rispetto al piano.
+  const ceiling = bodyDepthM / 2 - 0.0015;
+  const backingFace = slotOnlyBacking(slot, bodyDepthM, true, recessM).position[2] + 0.01;
+  // Piccola sovrapposizione col fondo e con il bordo del foro, senza facce
+  // complanari al piano orizzontale del cartongesso.
+  const back = backingFace - 0.001;
+  const front = ceiling + 0.0005;
+  const z = (back + front) / 2;
+  const depth = front - back;
+  const [x, y] = slot.position;
+  const [width, height] = slot.scale;
+  return [
+    { position: [x, y - height / 2 - thickness / 2, z], scale: [width + thickness * 2, thickness, depth] },
+    { position: [x, y + height / 2 + thickness / 2, z], scale: [width + thickness * 2, thickness, depth] },
+    { position: [x - width / 2 - thickness / 2, y, z], scale: [thickness, height, depth] },
+    { position: [x + width / 2 + thickness / 2, y, z], scale: [thickness, height, depth] },
+  ];
 }
 
 /** Garda's reversible collector pair is shown on the right in its standard installation. */

@@ -21,6 +21,7 @@ export type PlenumSheet = {
   rotationDeg: number;
   geometry: MachinePlenumGeometry | null;
   result: SupplyPlenum;
+  directTerminal: Project["airTerminals"][number] | null;
 };
 
 /**
@@ -69,6 +70,9 @@ export function plenumSheets(project: Project): PlenumSheet[] {
         rotationDeg: effective ? (effective.rotation * 180) / Math.PI : 0,
         geometry,
         result,
+        directTerminal: placed?.directTerminalId
+          ? project.airTerminals.find((terminal) => terminal.id === placed.directTerminalId) ?? null
+          : null,
       });
     }
   }

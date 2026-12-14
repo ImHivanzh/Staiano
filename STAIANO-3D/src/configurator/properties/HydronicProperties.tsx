@@ -45,7 +45,8 @@ export function HydronicProperties({
           {system.installationId && (
             <button
               type="button"
-              className="bottone chiara"
+              className="bottone piccolo chiara"
+              style={{ height: 30 }}
               onClick={() => {
                 const before = new Set(
                   (useProjectStore.getState().project?.wallControls ?? []).map(

@@ -16,7 +16,8 @@ import {
   roomCeilingHeightM,
 } from "@/domain/air-conditioning/elevation";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
-import { linearTerminalSlots, radiatorDetail, slotOnlyBacking, type DetailPart } from "./device-detail";
+import { linearTerminalSlots, radiatorDetail, slotOnlyBacking, slotOnlyCeilingWalls, type DetailPart } from "./device-detail";
+import { EdlsWhiteCavity, edlsWhiteCavityFinish } from "./EdlsWhiteCavity";
 import { isSlotOnlyTerminal } from "./wall-penetrations";
 import {
   airTerminalFaceWidthMm,
@@ -120,6 +121,11 @@ const slotRecess = new THREE.MeshStandardMaterial({
   roughness: 0.9,
   metalness: 0,
 });
+// Come la cavità bianca a soffitto: stessa finitura (tinta inclusa), altrimenti
+// la gola bianca si appiattisce in una striscia chiara senza ombra portata.
+// vertexColors spenti: il ramo a parete usa box senza attributo color.
+const whiteSlotRecess = edlsWhiteCavityFinish.clone();
+whiteSlotRecess.vertexColors = false;
 const accent = new THREE.MeshStandardMaterial({
   color: "#627578",
   roughness: 0.38,
@@ -643,19 +649,21 @@ const TerminalMesh = memo(function TerminalMesh({
   // (EDLS/EDFL/EDFLB-FL) quando la condizione è vera.
   if (slotOnlyTerminal && variant?.slotCount && d > 0) {
     const ceiling = item.mounting === "ceiling";
+    const whiteEdls = item.family === "EDLS" && (item.color === "RAL9016" || /^#fff(?:fff)?$/i.test(item.color) || (!item.color && /^EDLSB/i.test(item.commercialOptions?.profileCode ?? "")));
+    const material = whiteEdls ? whiteSlotRecess : slotRecess;
+    const recess = whiteEdls && ceiling ? Math.max(0.001, Math.min(0.02, d - 0.003)) : 0.007;
     return (
       <>
         {linearTerminalSlots(variant, w, h, 0).map((slot, i) => {
-          const backing = slotOnlyBacking(slot, d, ceiling);
+          if (whiteEdls && ceiling) return <EdlsWhiteCavity key={i} slot={slot} depth={d} recess={recess} />;
+          const backing = slotOnlyBacking(slot, d, ceiling, recess);
           return (
-            <mesh
-              key={i}
-              geometry={box}
-              material={slotRecess}
-              position={backing.position}
-              scale={backing.scale}
-              receiveShadow
-            />
+            <group key={i}>
+              <mesh geometry={box} material={material} position={backing.position} scale={backing.scale} receiveShadow />
+              {ceiling && item.family === "EDLS" && slotOnlyCeilingWalls(slot, d, recess).map((wall, index) => (
+                <mesh key={index} geometry={box} material={material} position={wall.position} scale={wall.scale} castShadow receiveShadow />
+              ))}
+            </group>
           );
         })}
         {selected && <SelectionOutline dimensions={[w, h, d]} />}
@@ -776,6 +784,8 @@ export type DeviceMeshesProps = {
   isolatedRoomId?: string;
   onSelect: (selection: Selection, activate?: boolean) => void;
   showHydronicPipes?: boolean;
+  /** Linee frigorifere di split e VRV, indipendenti dai tubi acqua. */
+  showRefrigerantPipes?: boolean;
   /** Impianto acceso: ventole esterne in rotazione e acqua in circolo nei tubi. */
   systemRunning?: boolean;
   hideDuctedMachines?: boolean;
@@ -808,6 +818,7 @@ export function DeviceMeshes({
   isolatedRoomId,
   onSelect,
   showHydronicPipes = false,
+  showRefrigerantPipes = showHydronicPipes,
   systemRunning = false,
   hideDuctedMachines = false,
   openGrilleIds,
@@ -925,7 +936,7 @@ export function DeviceMeshes({
       <AirOutdoorMeshes
         project={project}
         floorId={activeFloorId}
-        showPipes={showHydronicPipes && !isolatedRoomId}
+        showPipes={showRefrigerantPipes && !isolatedRoomId}
         running={systemRunning}
         selection={selection}
         onSelect={onSelect}

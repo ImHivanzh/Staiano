@@ -45,6 +45,7 @@ import {
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { XRAY_TAG } from "./xray";
+import { isSlotOnlyTerminal } from "./wall-penetrations";
 
 /** Lamiera zincata del render: anche il plenum isolato è zincato, mai verde. */
 const INSULATED_GREEN = "#c6cbcc";
@@ -673,6 +674,9 @@ function PlenumMesh({
         // EDSC incassata: il suo collo riempie già il distacco plenum-faccia;
         // il cilindro del plenum lo duplica e il tappo copre la piastra recessed.
         terminal.family === "EDSC-C" ||
+        // Slot-only a soffitto: il tappo inferiore del collo sta al piano del
+        // controsoffitto e copre backing e gola (in F4 la lastra è opaca).
+        isSlotOnlyTerminal(project, terminal) ||
         usesTrapezoidalShell(plenum, terminal)
       )
         return null;

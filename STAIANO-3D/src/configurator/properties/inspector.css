@@ -232,6 +232,31 @@
   ) {
   height: var(--h-bottone);
 }
+/* Il campo colore non è tra gli input del sistema (sistema.css esclude
+   input[type=color]): stessa cornice degli altri campi, in entrambi i
+   contesti d'uso (pannello proprietà e menu azioni dei sistemi grafici). */
+.campo-colore input[type="color"] {
+  width: 100%;
+  height: var(--h-bottone);
+  padding: 0;
+  border: 1px solid var(--bordo-forte);
+  border-radius: var(--r-p);
+  background: var(--carta);
+}
+.campo-colore input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.campo-colore input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--r-p) - 1px);
+}
+.campo-colore small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--testo-tenue);
+}
 .proprieta input[type="number"] {
   padding-right: 24px; /* spazio alle frecce del campo, il numero resta a destra */
   text-align: right;

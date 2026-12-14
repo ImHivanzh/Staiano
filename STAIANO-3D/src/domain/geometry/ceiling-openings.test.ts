@@ -4,6 +4,7 @@ import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { addRectangle, createProject } from "@/domain/project";
 import { ceilingBandPolygon } from "./ceilings";
 import { ceilingOpenings, measuredCeilingOpenings } from "./ceiling-openings";
+import { isSlotOnlyAtCeiling } from "./slot-ceiling";
 import { roomWallSpan } from "./placement";
 import { ShapeUtils, Vector2 } from "three";
 import { clipToConvex } from "./pillars";
@@ -129,6 +130,45 @@ describe("fori nel controsoffitto", () => {
     expect(holes).toHaveLength(1);
     expect(extent(holes[0], "y")).toBeCloseTo(0.02, 6);
     expect(extent(holes[0], "x")).toBeCloseTo(1.984, 6);
+  });
+
+  it("fora solo la feritoia EDLS a filo della fascia e del soffitto piatto", () => {
+    const { base, bandRoom, bandPolygon } = bandedRoom();
+    const onBand = terminal({ catalogVersion, roomId: bandRoom.id, position: centroidOf(bandPolygon), elevationM: 2.4, widthMm: 300 });
+    const bandProject = { ...base, airTerminals: [onBand] };
+    const [bandHole] = ceilingOpenings(bandProject, bandRoom);
+    expect(Math.min(extent(bandHole, "x"), extent(bandHole, "y"))).toBeCloseTo(0.03, 6);
+    const flatRoom = { ...bandRoom, ceilingHeightM: null, ceilingBands: [] };
+    const flatTerminal = { ...onBand, elevationM: flatRoom.heightM };
+    const [flatHole] = ceilingOpenings({ ...base, rooms: [flatRoom], airTerminals: [flatTerminal] }, flatRoom);
+    expect(Math.min(extent(flatHole, "x"), extent(flatHole, "y"))).toBeCloseTo(0.03, 6);
+  });
+
+  it("mantiene il foro del telaio su una falda inclinata senza controsoffitto", () => {
+    const { base, bandRoom } = bandedRoom();
+    const roofRoom = { ...bandRoom, ceilingHeightM: null, ceilingBands: [], roof: { ridgeWallId: bandRoom.wallIds[0], ridgeHeightM: 4 } } as Project["rooms"][number];
+    const item = terminal({ catalogVersion, roomId: roofRoom.id, position: { x: 1, y: 1 }, elevationM: roofRoom.heightM, widthMm: 300 });
+    const [hole] = ceilingOpenings({ ...base, rooms: [roofRoom], airTerminals: [item] }, roofRoom);
+    expect(Math.min(extent(hole, "x"), extent(hole, "y"))).toBeCloseTo(0.07, 6);
+  });
+
+  it("non usa il fondo slot-only quando la feritoia attraversa il bordo della fascia", () => {
+    const { base, bandRoom, bandPolygon } = bandedRoom();
+    const a = bandPolygon[2], b = bandPolygon[3];
+    const position = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const normal = { x: bandPolygon[3].x - bandPolygon[0].x, y: bandPolygon[3].y - bandPolygon[0].y };
+    const item = terminal({ catalogVersion, roomId: bandRoom.id, position, rotation: Math.atan2(normal.y, normal.x), elevationM: 2.4, widthMm: 300 });
+    expect(isSlotOnlyAtCeiling(base, bandRoom, item)).toBe(false);
+    const [hole] = ceilingOpenings({ ...base, airTerminals: [item] }, bandRoom);
+    expect(Math.min(extent(hole, "x"), extent(hole, "y"))).toBeCloseTo(0.07, 6);
+  });
+
+  it("non usa slot-only se due feritoie intere sono a quote diverse sui due lati della fascia", () => {
+    const { base, bandRoom, bandPolygon } = bandedRoom();
+    const a = bandPolygon[2], b = bandPolygon[3];
+    const item = terminal({ catalogVersion, productId: "ecoclima-edls-2f-20", roomId: bandRoom.id, position: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, rotation: Math.atan2(b.y - a.y, b.x - a.x), elevationM: 2.4, widthMm: 300, heightMm: 120 });
+    expect(isSlotOnlyAtCeiling(base, bandRoom, item)).toBe(false);
+    expect(ceilingOpenings({ ...base, airTerminals: [item] }, bandRoom)).toHaveLength(1);
   });
 
   it("a filo controsoffitto EDFL 3F fora tre feritoie da 20 mm (slotWidthMm null a catalogo → default 20)", () => {

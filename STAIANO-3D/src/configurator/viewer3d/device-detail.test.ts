@@ -9,8 +9,10 @@ import {
   radiatorDetail,
   radiatorHardwareStubs,
   slotOnlyBacking,
+  slotOnlyCeilingWalls,
   type DetailPart,
 } from "./device-detail";
+import { edlsWhiteCavityFinish } from "./EdlsWhiteCavity";
 
 const geometries = {
   tubes: new THREE.CylinderGeometry(1, 1, 1, 12),
@@ -344,6 +346,41 @@ describe("mesh dei radiatori e ingombri di catalogo", () => {
       expect(wall.scale[1] - slot.scale[1]).toBeCloseTo(0.03, 9);
       const wallFace = wall.position[2] + wall.scale[2] / 2;
       expect(faceM - wallFace).toBeCloseTo(0.015, 9);
+    }
+  });
+  it("le quattro spallette EDLS collegano il bordo del foro al fondo incassato", () => {
+    const [slot] = linearTerminalSlots({ slotCount: 1, slotWidthMm: 30 }, 1, 0.09, 0);
+    const depth = 0.06;
+    const walls = slotOnlyCeilingWalls(slot, depth);
+    expect(walls).toHaveLength(4);
+    const ceiling = depth / 2 - 0.0015;
+    const backing = slotOnlyBacking(slot, depth, true);
+    const backingFace = backing.position[2] + backing.scale[2] / 2;
+    for (const wall of walls) {
+      expect(wall.position[2] + wall.scale[2] / 2).toBeGreaterThan(ceiling);
+      expect(wall.position[2] - wall.scale[2] / 2).toBeLessThan(backingFace);
+    }
+    expect(walls[0].position[1] + walls[0].scale[1] / 2).toBeCloseTo(slot.position[1] - slot.scale[1] / 2);
+    expect(walls[1].position[1] - walls[1].scale[1] / 2).toBeCloseTo(slot.position[1] + slot.scale[1] / 2);
+    expect(walls[2].position[0] + walls[2].scale[0] / 2).toBeCloseTo(slot.position[0] - slot.scale[0] / 2);
+    expect(walls[3].position[0] - walls[3].scale[0] / 2).toBeCloseTo(slot.position[0] + slot.scale[0] / 2);
+  });
+  it("la cavità bianca EDLS è opaca con env ridotta, così la gola legge in ombra", () => {
+    expect(edlsWhiteCavityFinish.roughness).toBeGreaterThanOrEqual(0.9);
+    expect(edlsWhiteCavityFinish.metalness).toBe(0);
+    expect(edlsWhiteCavityFinish.envMapIntensity).toBeLessThanOrEqual(0.4);
+    expect(edlsWhiteCavityFinish.envMapIntensity).toBeGreaterThan(0);
+  });
+  it("la feritoia bianca mantiene pareti e fondo collegati con 20 mm di profondità", () => {
+    const [slot] = linearTerminalSlots({ slotCount: 1, slotWidthMm: 20 }, 1, 0.08, 0);
+    const depth = 0.06;
+    const recess = 0.02;
+    const backing = slotOnlyBacking(slot, depth, true, recess);
+    const backingFace = backing.position[2] + backing.scale[2] / 2;
+    expect(depth / 2 - 0.0015 - backingFace).toBeCloseTo(recess);
+    for (const wall of slotOnlyCeilingWalls(slot, depth, recess)) {
+      expect(wall.position[2] - wall.scale[2] / 2).toBeLessThan(backingFace);
+      expect(wall.position[2] + wall.scale[2] / 2).toBeGreaterThan(depth / 2 - 0.0015);
     }
   });
   it("groups Cordivari Naike/Anna/Lucy bars in bands and draws Samira as flat slats, as in the photos", () => {

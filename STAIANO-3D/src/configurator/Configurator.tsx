@@ -1437,21 +1437,32 @@ export function Configurator() {
           )),
     );
   const propertySelection = p ? selectionWithProperties(p, s.selection) : [];
-  const inspectorAvailable = propertySelection.length > 0 && !ductedSelection;
+  const terminalOnlySelected =
+    s.selection.length > 0 &&
+    s.selection.every(
+      (item) =>
+        item.kind === "device" &&
+        p?.airTerminals.some((terminal) => terminal.id === item.id),
+    );
+  const inspectorAvailable =
+    propertySelection.length > 0 && (!ductedSelection || terminalOnlySelected);
   const pillarSelected = !!p?.pillars?.some((pillar) =>
     s.selection.some((item) => item.id === pillar.id),
   );
   useEffect(() => {
     // Falsa trave/pilastro: il clic apre subito la scheda dove si cambia lo
-    // spessore, anche dalla vista 3D.
-    if (pillarSelected) setInspectorOpen(true);
-  }, [pillarSelected]);
+    // spessore, anche dalla vista 3D. Stesso per la bocchetta, le cui
+    // proprietà vivono nel pannello destro anche in 3D.
+    if (pillarSelected || terminalOnlySelected) setInspectorOpen(true);
+  }, [pillarSelected, terminalOnlySelected]);
   const closeFlexible = () => {
     setFlexibleOpen(false);
     s.select(null);
   };
   const showInspector =
-    inspectorOpen && (s.view !== "3d" || pillarSelected) && inspectorAvailable;
+    inspectorOpen &&
+    (s.view !== "3d" || pillarSelected || terminalOnlySelected) &&
+    inspectorAvailable;
   const ActiveDrawingIcon =
     tools.find((tool) => tool.id === s.tool && tool.id !== "select")?.icon ??
     PencilSimple;
@@ -2383,6 +2394,14 @@ export function Configurator() {
                         <Cube aria-hidden="true" />
                         {sketchupSync.connected ? "Interrompi Live Sync SketchUp" : "Live Sync SketchUp · sperimentale"}
                       </button>
+                      <a
+                        className="bottone"
+                        href="/sketchup/staiano-live-sync.rbz"
+                        download
+                      >
+                        <Cube aria-hidden="true" />
+                        Scarica plugin SketchUp (.rbz)
+                      </a>
                       <p role="status">{sketchupSync.status}</p>
                       <button
                         className="bottone"
@@ -3409,7 +3428,7 @@ export function Configurator() {
                         <span className="etichetta-comando">Trasparenza</span>
                       </button>
                     )}
-                    {s.view !== "3d" && (
+                    {(s.view !== "3d" || terminalOnlySelected) && (
                       <button
                         className={`bottone piccolo comando-proprieta ${showInspector ? "chiara" : "tenue"}`}
                         aria-label="Mostra proprietà"

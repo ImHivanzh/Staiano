@@ -46,9 +46,7 @@ import {
   placeHeatPumpDraft,
   removeHydronicSystem,
 } from "@/domain/hydronic/apply";
-import { TerminalCommercialOptions } from "./TerminalCommercialOptions";
-import { TerminalEditForm } from "../properties/TerminalEditForm";
-import { ComponentColorField } from "../properties/ComponentColorField";
+import { DeviceQuickPanel } from "../properties/DeviceQuickPanel";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import {
   useProjectStore,
@@ -1659,10 +1657,7 @@ export function GraphicalDuctedConfigurator({
                 </summary>
                 <div className={styles.actionMenu}>
                   {selectedId && (selectedEquipment || selectedMachine || selectedTerminal || selectedHydronic) && (
-                    <ComponentColorField
-                      id={selectedId}
-                      locked={selectedEquipment?.locked || selectedMachine?.locked || selectedTerminal?.locked || selectedHydronic?.outdoorUnit.locked}
-                    />
+                    <DeviceQuickPanel project={project} id={selectedId} />
                   )}
                   {copyCategory(project, selectedId) &&
                     !(
@@ -1749,29 +1744,6 @@ export function GraphicalDuctedConfigurator({
                 </details>
               )}
           </div>
-          {!configurationOnly &&
-            selectedTerminal &&
-            !terminalOpen &&
-            !configurationBlock(project, selectedTerminal.id) &&
-            !needsTerminalReconfiguration(selectedTerminal) && (
-              <details
-                key={selectedTerminal.id}
-                className="riquadro-apribile"
-                open
-              >
-                <summary>
-                  Posizione e accessori della bocchetta selezionata
-                </summary>
-                <TerminalEditForm
-                  project={project}
-                  id={selectedTerminal.id}
-                />
-                <TerminalCommercialOptions
-                  project={project}
-                  terminalId={selectedTerminal.id}
-                />
-              </details>
-            )}
           {system && balance && returnBalance && (
             <div className={styles.balance} role="status">
               <div className={styles.balanceIdentity}>
@@ -2587,7 +2559,8 @@ export function GraphicalDuctedConfigurator({
         project.installations.some((item) => item.id === installation.id) && (
           <button
             type="button"
-            className="bottone chiara"
+            className="bottone piccolo chiara"
+            style={{ justifySelf: "start", alignSelf: "flex-start" }}
             onClick={() => {
               const before = new Set(
                 (useProjectStore.getState().project?.wallControls ?? []).map(

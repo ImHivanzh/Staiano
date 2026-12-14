@@ -38,18 +38,13 @@ export function useSketchupSync() {
   );
 
   const connect = useCallback(() => {
-    if (location.protocol !== "http:" || location.hostname !== "127.0.0.1") {
-      setStatus(
-        "Apri Staiano su http://127.0.0.1 e imposta la stessa origine in SketchUp.",
-      );
-      return;
-    }
+    setStatus(`Imposta in SketchUp la stessa origine: ${location.origin}`);
     const token = window.prompt(
-      "Codice mostrato in SketchUp (Estensioni → Staiano Live Sync → Avvia):",
+      `Codice mostrato in SketchUp (Estensioni → Staiano Live Sync → Avvia); in SketchUp imposta come origine: ${location.origin}`,
     );
     if (!token) return;
     if (!/^[a-f0-9]{48}$/.test(token)) {
-      setStatus("Codice non valido.");
+      setStatus(`Codice non valido. Origine da impostare in SketchUp: ${location.origin}`);
       return;
     }
     const initial = useProjectStore.getState();
@@ -79,7 +74,7 @@ export function useSketchupSync() {
           signal: AbortSignal.timeout(5000),
         });
         if (!response.ok)
-          throw Error("Collegamento SketchUp rifiutato: controlla il codice.");
+          throw Error(`Collegamento SketchUp rifiutato: controlla il codice e che in SketchUp l'origine sia ${location.origin}.`);
         const bridge: BridgeState = await response.json();
         if (run !== generation.current) return;
         if (bridge.projectId && bridge.projectId !== projectId)
@@ -110,7 +105,7 @@ export function useSketchupSync() {
           body,
           signal: AbortSignal.timeout(5000),
         });
-        if (!sent.ok) throw Error("Invio a SketchUp non riuscito.");
+        if (!sent.ok) throw Error(`Invio a SketchUp non riuscito: controlla che in SketchUp l'origine sia ${location.origin}.`);
         if (run !== generation.current) return;
         setStatus("Connesso · componenti e canali schematici; posa secondo vincoli");
         setTimeout(() => {
@@ -119,7 +114,11 @@ export function useSketchupSync() {
       } catch (error) {
         if (run === generation.current)
           stop(
-            error instanceof Error ? error.message : "Collegamento interrotto.",
+            error instanceof TypeError
+              ? `Bridge SketchUp non raggiungibile: controlla che sia avviato e che l'origine impostata in SketchUp sia ${location.origin}.`
+              : error instanceof Error
+                ? error.message
+                : "Collegamento interrotto.",
           );
       }
     };

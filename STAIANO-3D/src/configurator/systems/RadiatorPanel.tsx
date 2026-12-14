@@ -140,10 +140,11 @@ export function RadiatorPanel({
     ],
   );
   const roomSignature = `${room.id}|${room.designLoadW}|${room.heightM}|${room.geometryStatus}|${room.ceilingHeightM}|${room.roof?.ridgeHeightM}|${pointCount}|${existingDeviceId ?? ""}|${existingDraftId ?? ""}`;
-  const automaticPointLoad = Math.max(
-    1,
-    Math.ceil(room.designLoadW / pointCount),
-  );
+  // Un fabbisogno non calcolato non equivale a 1 W: usare 1 come ripiego
+  // produce margini enormi e soluzioni apparentemente dimensionate.
+  const automaticPointLoad = room.designLoadW > 0
+    ? String(Math.ceil(room.designLoadW / pointCount))
+    : "";
   const pointLoadState = useRef({ roomId: room.id, dirty: false });
   useEffect(() => {
     const input = formRef.current?.elements.namedItem("pointLoad");
@@ -151,7 +152,7 @@ export function RadiatorPanel({
       pointLoadState.current = { roomId: room.id, dirty: false };
     }
     if (input instanceof HTMLInputElement && !pointLoadState.current.dirty) {
-      input.value = String(automaticPointLoad);
+      input.value = automaticPointLoad;
     }
   }, [room.id, automaticPointLoad]);
   const visibleSolutions =
@@ -259,6 +260,10 @@ export function RadiatorPanel({
     if (!useProjectStore.getState().error) setSolutions(null);
   }
   async function runSearch(form: HTMLFormElement) {
+    if (!onPlace && !(room.designLoadW > 0)) {
+      setError("Fabbisogno della stanza non disponibile: completa i dati della stanza prima del dimensionamento.");
+      return;
+    }
     // La ricerca automatica non passa per la validazione nativa del submit.
     // Non calcolare né consentire l'applicazione con criteri non validi.
     if (!form.checkValidity()) {
@@ -329,7 +334,7 @@ export function RadiatorPanel({
     const form = formRef.current;
     if (!form) return;
     const timer = setTimeout(() => {
-      void runSearch(form);
+      if (form.checkValidity() && (onPlace || room.designLoadW > 0)) void runSearch(form);
     }, 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -682,16 +687,15 @@ export function RadiatorPanel({
                     onChange={(event) => {
                       pointLoadState.current.dirty =
                         event.currentTarget.value !==
-                        String(automaticPointLoad);
+                        automaticPointLoad;
                     }}
-                    defaultValue={Math.max(
-                      1,
-                      Math.ceil(room.designLoadW / pointCount),
-                    )}
+                    defaultValue={automaticPointLoad}
                     required
                   />
                   <small className="nota">
-                    {pointCount > 1
+                    {!automaticPointLoad
+                      ? "Fabbisogno della stanza non disponibile: inserisci la potenza da coprire."
+                      : pointCount > 1
                       ? `Quota iniziale modificabile: 1/${pointCount} del fabbisogno della stanza.`
                       : "Quota iniziale modificabile del fabbisogno della stanza."}
                   </small>
@@ -833,6 +837,11 @@ export function RadiatorPanel({
           aria-label="Soluzioni radiatori"
         >
           <h4>Soluzioni compatibili</h4>
+          {!onPlace && !(room.designLoadW > 0) && (
+            <p className="avviso attenzione">
+              Fabbisogno della stanza non disponibile: completa i dati della stanza prima del dimensionamento.
+            </p>
+          )}
           {saveButtonRef && !!visibleSolutions?.length && (
             <p className="nota">Salva applicherà la soluzione selezionata.</p>
           )}

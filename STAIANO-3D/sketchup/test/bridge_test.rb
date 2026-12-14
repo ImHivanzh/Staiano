@@ -38,6 +38,37 @@ class BridgeTest < Minitest::Test
     assert_includes request('GET', headers.sub('b' * 36, 'c' * 36)), '409 Conflict'
   end
 
+  def test_accepts_configured_https_origin
+    StaianoLiveSync.instance_variable_set(:@origin, 'https://hvac.internal.staianopoint.com')
+    headers = "Origin: https://hvac.internal.staianopoint.com\r\nAuthorization: Bearer #{'a' * 48}\r\nX-Staiano-Client: #{'d' * 36}\r\n"
+    assert_includes request('GET', headers), '200 OK'
+    assert_includes request('GET', headers.sub('https://hvac.internal.staianopoint.com', 'http://127.0.0.1:3015')), '403 Forbidden'
+  ensure
+    StaianoLiveSync.instance_variable_set(:@origin, nil)
+  end
+
+  def test_valid_origin_accepts_plain_origins
+    assert StaianoLiveSync.valid_origin?('https://hvac.internal.staianopoint.com')
+    assert StaianoLiveSync.valid_origin?('https://hvac.internal.staianopoint.com:8443')
+    assert StaianoLiveSync.valid_origin?('http://127.0.0.1:3015')
+  end
+
+  def test_valid_origin_rejects_malformed_origins
+    refute StaianoLiveSync.valid_origin?('https://hvac.internal.staianopoint.com:65536')
+    refute StaianoLiveSync.valid_origin?('https://hvac.internal.staianopoint.com/')
+    refute StaianoLiveSync.valid_origin?('http://127.0.0.1:3015/x')
+    refute StaianoLiveSync.valid_origin?('javascript://alert(1)')
+    refute StaianoLiveSync.valid_origin?('')
+    refute StaianoLiveSync.valid_origin?(nil)
+  end
+
+  def test_valid_origin_accepts_ipv6_and_underscore_hosts
+    assert StaianoLiveSync.valid_origin?('http://[::1]:3015')
+    assert StaianoLiveSync.valid_origin?('http://[::1]')
+    assert StaianoLiveSync.valid_origin?('https://staiano_internal.example.com')
+    refute StaianoLiveSync.valid_origin?('http://[::1]:99999')
+  end
+
   def test_rotation_wrap_is_equivalent
     a = { 'x' => 1, 'y' => 2, 'z' => 3, 'rotation' => 0 }
     assert StaianoLiveSync.same(a, a.merge('rotation' => 2 * Math::PI))

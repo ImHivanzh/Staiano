@@ -102,6 +102,7 @@ import styles from "./Viewer3D.module.css";
 import type { Project, Selection } from "@/schemas/project";
 import { GraphicalDuctedConfigurator } from "../systems/GraphicalDuctedConfigurator";
 import { Properties } from "../properties/Properties";
+import { DeviceQuickPanel } from "../properties/DeviceQuickPanel";
 import { WallOpenings } from "../properties/WallOpenings";
 import { connectTerminalOnPlan } from "@/domain/ducted/graphic-installation";
 import { connectionSelection } from "./connection-selection";
@@ -332,7 +333,7 @@ export default function Viewer3D({
     offsets: SectionOffsets;
   }>({ on: false, offsets: ZERO_SECTION_OFFSETS });
   // Luci d'ambiente dei locali: tasto L, senza spegnere il sole della scena.
-  const [interiorLights, setInteriorLights] = useState(true);
+  const [interiorLights, setInteriorLights] = useState(false);
   const [labels, setLabels] = useState(true);
   // Vista ibrida: quote, codici e portate della pianta sopra il 3D.
   const [planLayer, setPlanLayer] = useState(true);
@@ -377,6 +378,8 @@ export default function Viewer3D({
   );
   // I canali fanno parte del risultato: visibili subito, disattivabili.
   const [channelView, setChannelView] = useState(true);
+  // La visibilità dei tubi acqua è indipendente dai canali aria.
+  const [showHydronicPipes, setShowHydronicPipes] = useState(false);
   const [channelPanel, setChannelPanel] = useState(false);
   // F4: path tracing progressivo sull'inquadratura corrente (stile D5).
   const photoMode = useCustomerView((state) => state.photo);
@@ -1878,6 +1881,17 @@ export default function Viewer3D({
                       Vista Canale
                     </button>
                     <button
+                      aria-pressed={showHydronicPipes}
+                      onClick={() => setShowHydronicPipes((value) => !value)}
+                    >
+                      {showHydronicPipes ? (
+                        <Eye size={16} aria-hidden="true" />
+                      ) : (
+                        <EyeSlash size={16} aria-hidden="true" />
+                      )}
+                      Tubi acqua
+                    </button>
+                    <button
                       aria-pressed={systemOn}
                       onClick={() =>
                         useCustomerView.setState({ systemOn: !systemOn })
@@ -2394,7 +2408,8 @@ export default function Viewer3D({
             </div>
           )}
           {!readOnly && !presentation && chosenDevice && (
-            <div className={styles.transformBar}>
+            <div className={`${styles.transformBar} ${styles.transformStack}`}>
+              <div className={styles.transformRow}>
               {(["translate", "rotate", "scale"] as const).map((mode) => (
                 <button
                   key={mode}
@@ -2469,6 +2484,18 @@ export default function Viewer3D({
                 />
                 Snap
               </label>
+              </div>
+              <details className={styles.quickPanel}>
+                <summary>Parametri</summary>
+                <div className={styles.quickPanelBody}>
+                  {p && (
+                    <DeviceQuickPanel project={p} id={chosenDevice.id} />
+                  )}
+                  <button type="button" onClick={() => setPropertiesOpen(true)}>
+                    Tutte le proprietà
+                  </button>
+                </div>
+              </details>
             </div>
           )}
           {!readOnly && !presentation && editFlexible && !selectedDuct && (
@@ -2778,7 +2805,8 @@ export default function Viewer3D({
                     onSelect={(target, activate) =>
                       pickDevice(target, false, activate)
                     }
-                    showHydronicPipes={channelView || systemOn || xray}
+                    showHydronicPipes={showHydronicPipes}
+                    showRefrigerantPipes={channelView || systemOn || xray}
                     systemRunning={systemOn}
                     openGrilleIds={openGrilleIds}
                     onGrilleToggle={toggleGrille}
@@ -3004,7 +3032,7 @@ export default function Viewer3D({
                   <Suspense fallback={null}>
                     <PhotoMode
                       active={photoMounted}
-                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
+                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|tubi-acqua:${showHydronicPipes ? "1" : "0"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
                       frame={frame}
                       target={photoTarget}
                       floorSamples={Math.min(64, photoTarget)}
@@ -3032,7 +3060,7 @@ export default function Viewer3D({
                   planes={
                     sectionPlanes.on && !photoMode ? builtSectionPlanes : null
                   }
-                  revision={`${activeFloorId}|${channelView}|${editFlexible}|${!!selectedDuct}|${photoMode}|${isolatedRoomId ?? ""}|${suspendedCeiling}|${p?.updatedAt ?? ""}|${p?.radiators.length ?? 0}|${p?.airTerminals.length ?? 0}|${p?.installations?.length ?? 0}|piani-nascosti:${[...hiddenFloorIds].sort().join(",")}|porte:${doorsVisible ? "1" : "0"}|xray:${xray ? "1" : "0"}|soffitti:${ceilingTransparentBucket}`}
+                  revision={`${activeFloorId}|${channelView}|tubi-acqua:${showHydronicPipes ? "1" : "0"}|${editFlexible}|${!!selectedDuct}|${photoMode}|${isolatedRoomId ?? ""}|${suspendedCeiling}|${p?.updatedAt ?? ""}|${p?.radiators.length ?? 0}|${p?.airTerminals.length ?? 0}|${p?.installations?.length ?? 0}|piani-nascosti:${[...hiddenFloorIds].sort().join(",")}|porte:${doorsVisible ? "1" : "0"}|xray:${xray ? "1" : "0"}|soffitti:${ceilingTransparentBucket}`}
                 />
                 {sectionPlanes.on && !photoMode && sectionBounds && (
                   <SectionPlaneGuides

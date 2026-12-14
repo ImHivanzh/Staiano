@@ -1,4 +1,5 @@
 import type { Project } from "@/schemas/project";
+import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { calculatePlenum, calculateSupplyPlenum } from "./plenum";
 import { machinePlenum, placedPlenumGeometry } from "./placement";
@@ -58,14 +59,14 @@ function createBuilder(view: "isometric" | "top" | "front") {
       [1, 1, 1],
       [-1, 1, 1],
     ].map(([x, y, z]) => vertex((x * w) / 2, (y * h) / 2, (z * d) / 2));
-    for (const face of [
-      [4, 5, 6, 7],
-      [1, 2, 6, 5],
-      [3, 7, 6, 2],
-    ])
+    for (const [face, factor] of [
+      [[4, 5, 6, 7], 1],
+      [[1, 2, 6, 5], 0.9],
+      [[3, 7, 6, 2], 1.07],
+    ] as const)
       polygon(
         face.map((i) => corners[i]),
-        color,
+        factor === 1 ? color : shade(color, factor),
       );
   };
   const shade = (hex: string, factor: number) => {
@@ -85,7 +86,7 @@ function createBuilder(view: "isometric" | "top" | "front") {
     geometry: MachinePlenumGeometry,
     origin: Vertex,
     rotation: number,
-    options: { label?: string; portPrefix?: string; color?: string } = {},
+    options: { label?: string; portPrefix?: string; color?: string; directTerminal?: Project["airTerminals"][number] | null } = {},
   ) => {
     const face = options.color ?? "#b8ccd5";
     const place = (p: Vertex): Vertex => {
@@ -182,6 +183,21 @@ function createBuilder(view: "isometric" | "top" | "front") {
         text: `${options.portPrefix ?? ""}${port.number} · Ø ${port.diameterMm} mm`,
       });
     }
+    // La bocchetta diretta (sfilo) chiude la faccia inferiore del corpo:
+    // è un collegamento distinto dagli stacchi circolari, senza flessibile.
+    if (options.directTerminal) {
+      const terminal = options.directTerminal;
+      const terminalWidth = airTerminalFaceWidthMm(terminal);
+      const terminalDepth = terminal.heightMm;
+      // Lo sfilo montato direttamente è sempre sulla faccia inferiore,
+      // anche se la bocchetta conserva la posa originaria a parete.
+      const center: Vertex = [0, -h / 2 - 4, transition + depth / 2];
+      box(terminalWidth, 8, terminalDepth, place(center), rotation, "#465660");
+      const start = projectVertex(place([0, -h / 2, transition + depth / 2]));
+      const target = freePoint([start[0], start[1] - 95]);
+      lines.push([start, target]);
+      labels.push({ point: target, text: "BOCCHETTA DIRETTA · SFILO" });
+    }
     ports += geometry.ports.length;
   };
   const finish = (): TechnicalDrawing => {
@@ -206,6 +222,34 @@ function createBuilder(view: "isometric" | "top" | "front") {
   return { projectVertex, polygon, box, addPlenum, labels, finish };
 }
 
+/** La posa diretta usa il corpo salvato, come nella scena 3D, anziché il corpo minimo calcolato. */
+export function drawingGeometry(
+  geometry: MachinePlenumGeometry | null | undefined,
+  saved: Project["plenums"][number] | null | undefined,
+): MachinePlenumGeometry | null | undefined {
+  if (!geometry || !saved?.directTerminalId) return geometry;
+  const total = saved.depthMm;
+  const transition = Math.min(geometry.transitionDepthMm ?? 0, Math.max(20, total - 150));
+  // Con min > max (Ø oltre faccia/box) il centro è il punto medio: Math.max(min, …) usciva dal corpo.
+  const clamp = (value: number, min: number, max: number) =>
+    min > max ? (min + max) / 2 : Math.max(min, Math.min(max, value));
+  const ports = geometry.ports.map((port) => {
+    const radius = port.diameterMm / 2;
+    const [x, y, z] = port.centerMm;
+    const side = port.face === "left" || port.face === "right";
+    return {
+      ...port,
+      centerMm: [
+        side ? (port.face === "left" ? -saved.widthMm / 2 : saved.widthMm / 2) : clamp(x, -saved.widthMm / 2 + radius, saved.widthMm / 2 - radius),
+        clamp(y, -saved.heightMm / 2 + radius, saved.heightMm / 2 - radius),
+        side ? clamp(z, transition + radius, total - radius) : total,
+      ] as [number, number, number],
+    };
+  });
+  return { ...geometry, bodyWidthMm: saved.widthMm, bodyHeightMm: saved.heightMm,
+    totalDepthMm: total, transitionDepthMm: transition, boxDepthMm: Math.max(20, total - transition), ports };
+}
+
 /** Orthographic projection of the actual dimensioned 3D assembly, printable vectors. */
 export function plenumTechnicalDrawing(
   project: Project,
@@ -226,9 +270,10 @@ export function plenumTechnicalDrawing(
       (pl.attachmentId == null ||
         system?.indoorUnits.some((unit) => unit.id === pl.attachmentId)),
   );
-  const geometry = saved
+  const calculatedGeometry = saved
     ? placedPlenumGeometry(project, saved)
     : result.machineGeometry;
+  const geometry = drawingGeometry(calculatedGeometry, saved);
   if (
     !geometry?.bodyWidthMm ||
     !geometry.bodyHeightMm ||
@@ -282,6 +327,7 @@ export function plenumTechnicalDrawing(
     // Blu per la mandata, sabbia per la ripresa: stessa convenzione della vista
     // d'insieme, così i due lati non si confondono fra le pagine.
     color: use === "supply" ? "#bcd8e6" : "#e5d2b8",
+    directTerminal: saved?.directTerminalId ? project.airTerminals.find((terminal) => terminal.id === saved.directTerminalId) : null,
   });
   return builder.finish();
 }
@@ -321,17 +367,18 @@ export function machineAssemblyDrawing(
         (pl.attachmentId == null ||
           system.indoorUnits.some((unit) => unit.id === pl.attachmentId)),
     );
-    const geometry = saved
+    const calculatedGeometry = saved
       ? placedPlenumGeometry(project, saved)
       : result.machineGeometry;
+    const geometry = drawingGeometry(calculatedGeometry, saved);
     return geometry?.bodyWidthMm &&
       geometry.bodyHeightMm &&
       geometry.totalDepthMm &&
       geometry.inlet
-      ? [{ use, geometry }]
+      ? [{ use, geometry, directTerminal: saved?.directTerminalId ? project.airTerminals.find((terminal) => terminal.id === saved.directTerminalId) : null }]
       : [];
   });
-  const addPlenum = ({ use, geometry }: (typeof parts)[number]) =>
+  const addPlenum = ({ use, geometry, directTerminal }: (typeof parts)[number]) =>
     builder.addPlenum(
       geometry,
       [0, 0, (use === "supply" ? 1 : -1) * (halfDepth + explodeMm)],
@@ -339,6 +386,7 @@ export function machineAssemblyDrawing(
       {
         label: use === "supply" ? "PLENUM MANDATA" : "PLENUM RIPRESA",
         portPrefix: use === "supply" ? "M" : "R",
+        directTerminal,
         // Mandata e ripresa restano distinguibili anche in stampa grigia.
         color: use === "supply" ? "#bcd8e6" : "#e5d2b8",
       },

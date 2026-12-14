@@ -32,6 +32,29 @@ async function openHouse(page: Page) {
   return canvas;
 }
 
+test("luci e tubi acqua partono spenti e si possono attivare", async ({ page }) => {
+  test.setTimeout(90000);
+  await openHouse(page);
+  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
+  const pipes = page.getByRole("button", { name: "Tubi acqua", exact: true });
+  const ducts = page.getByRole("button", { name: "Vista Canale", exact: true });
+  await expect(pipes).toHaveAttribute("aria-pressed", "false");
+  await expect(ducts).toHaveAttribute("aria-pressed", "true");
+  await pipes.click();
+  await expect(pipes).toHaveAttribute("aria-pressed", "true");
+  await expect(ducts).toHaveAttribute("aria-pressed", "true");
+  await pipes.click();
+  await expect(pipes).toHaveAttribute("aria-pressed", "false");
+
+  await openAppearance(page);
+  const lights = page.getByRole("checkbox", { name: "Luci interne (L)" });
+  await expect(lights).not.toBeChecked();
+  await lights.check();
+  await expect(lights).toBeChecked();
+  await lights.uncheck();
+  await expect(lights).not.toBeChecked();
+});
+
 test("radiografia e sole: pareti trasparenti, ora e stagione dalla scena", async ({
   page,
 }, info) => {

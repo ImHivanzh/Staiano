@@ -2,11 +2,12 @@ import type { Project, Wall } from "@/schemas/project";
 import { distance, projection } from "@/domain/geometry/primitives";
 import { roomWallSpan } from "@/domain/geometry/placement";
 import { drywallSideForRoom } from "@/domain/geometry/drywall-sides";
-import { airTerminalFaceWidthMm, isSlotOnlyCeilingTerminal, linearTerminalSlots } from "@/domain/air-terminals/geometry";
+import { airTerminalFaceWidthMm, linearTerminalSlots } from "@/domain/air-terminals/geometry";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { ductScenePaths } from "@/domain/ducted/collisions";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
+import { isSlotOnlyAtCeiling } from "@/domain/geometry/slot-ceiling";
 
 /** Foro quadrato in coordinate locali del muro: `left/right` da `wall.start`, `bottom/top` in quota. */
 export type WallPenetration = {
@@ -57,7 +58,9 @@ export function isSlotOnlyTerminal(
   if (isRecessedWallTerminal(project, terminal)) return true;
   if (needsTerminalReconfiguration(terminal)) return false;
   const room = project.rooms.find((item) => item.id === terminal.roomId);
-  return !!room && isSlotOnlyCeilingTerminal(room, terminal);
+  const direct = project.plenums?.some((plenum) => plenum.directTerminalId === terminal.id);
+  const ceilingTerminal = direct ? { ...terminal, mounting: "ceiling" as const } : terminal;
+  return !!room && isSlotOnlyAtCeiling(project, room, ceilingTerminal);
 }
 
 /** Aperture della sola lastra frontale: lasciano visibile la cavità delle bocchette incassate. */

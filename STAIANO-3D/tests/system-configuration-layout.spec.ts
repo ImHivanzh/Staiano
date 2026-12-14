@@ -81,6 +81,18 @@ for (const viewport of [
         await expect(
           dialog.getByRole("button", { name: "Selezionata", exact: true }),
         ).toBeEnabled();
+        const cards = dialog.locator(".soluzione-radiatore");
+        await expect(cards.nth(1)).toBeVisible();
+        // Le regole generiche dei risultati non devono azzerare il padding
+        // orizzontale delle alternative rispetto alla soluzione consigliata.
+        const paddings = await cards.evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const style = getComputedStyle(node);
+            return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+          }),
+        );
+        expect(paddings[0]).toEqual(["16px", "16px", "16px", "16px"]);
+        expect(paddings[1]).toEqual(paddings[0]);
       }
       await dialog.screenshot({ path: info.outputPath("configuration.png") });
       await page.keyboard.press("Escape");

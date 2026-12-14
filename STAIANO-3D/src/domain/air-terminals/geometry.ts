@@ -78,14 +78,16 @@ export function isSlotOnlyCeilingTerminal(
     | "ceilingBandId"
     | "elevationM"
   >,
+  surfaceHeightM?: number | null,
 ): boolean {
+  const height = surfaceHeightM ?? room.ceilingHeightM;
   return (
     terminal.mounting === "ceiling" &&
     terminal.shape !== "circle" &&
     !terminal.ceilingBandId &&
-    room.ceilingHeightM != null &&
+    height != null &&
     terminal.elevationM != null &&
-    Math.abs(terminal.elevationM - room.ceilingHeightM) < 0.01 &&
+    Math.abs(terminal.elevationM - height) < 0.01 &&
     !!airTerminalVariant(terminal)?.slotCount
   );
 }

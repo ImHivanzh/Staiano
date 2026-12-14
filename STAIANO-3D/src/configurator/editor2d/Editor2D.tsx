@@ -501,6 +501,48 @@ export function Editor2D({
       : savedSelection;
   const placing = useRef(false);
   const draggedClick = useRef(false);
+  // La selezione può aprire l'ispettore e ridimensionare la pianta fra i due
+  // clic: il secondo evento cade sullo sfondo pur avendo lo stesso schermo.
+  const firstDeviceClick = useRef<{
+    deviceId?: string;
+    draftId?: string;
+    x: number;
+    y: number;
+    point: Point;
+    time: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!configuration || configuration.captureAll || tool !== "select") return;
+    // Il secondo clic può cadere anche sul nuovo ispettore, fuori dall'SVG.
+    // Lo intercettiamo prima dell'azione predefinita (ad esempio l'apertura
+    // di un selettore colore), ricordando l'oggetto colpito prima del resize.
+    const matchesFirst = (event: MouseEvent) => {
+      const first = firstDeviceClick.current;
+      return !!first && event.timeStamp - first.time <= 1000 &&
+        Math.hypot(event.clientX - first.x, event.clientY - first.y) <= 4;
+    };
+    const activate = (event: MouseEvent) => {
+      const first = firstDeviceClick.current;
+      if (event.detail !== 2 || !matchesFirst(event)) return;
+      firstDeviceClick.current = null;
+      event.preventDefault();
+      event.stopPropagation();
+      configuration.onPick(first!.point, first!.deviceId, first!.draftId, true);
+    };
+    // Anche il secondo press va fermato al capture: sull'input colore già
+    // solo il pointerdown prende il focus (e apre il percorso del selettore).
+    const press = (event: PointerEvent) => {
+      if (!matchesFirst(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener("click", activate, true);
+    window.addEventListener("pointerdown", press, true);
+    return () => {
+      window.removeEventListener("click", activate, true);
+      window.removeEventListener("pointerdown", press, true);
+    };
+  }, [configuration, tool]);
   // Clic consumato dalla matita sulla bocchetta: onClickCapture lo spegne,
   // così non riparte anche il pick del configuratore.
   const pencilCasingClick = useRef(false);
@@ -2319,6 +2361,14 @@ export function Editor2D({
                   event.stopPropagation();
                   return;
                 }
+                const hit = (event.target as Element).closest(
+                  "[data-device-id],[data-point-id]",
+                );
+                const deviceId = hit?.getAttribute("data-device-id") ?? undefined;
+                const draftId = hit?.getAttribute("data-point-id") ?? undefined;
+                firstDeviceClick.current = event.detail === 1 && !configuration.captureAll && tool === "select" && (deviceId || draftId) && captures(event.target)
+                  ? { deviceId, draftId, x: event.clientX, y: event.clientY, point: world(event.clientX, event.clientY), time: event.timeStamp }
+                  : null;
                 if (!captures(event.target)) {
                   if (tool === "select")
                     configuration.onPick(
@@ -2330,13 +2380,10 @@ export function Editor2D({
                   return;
                 }
                 event.stopPropagation();
-                const hit = (event.target as Element).closest(
-                  "[data-device-id],[data-point-id]",
-                );
                 configuration.onPick(
                   world(event.clientX, event.clientY),
-                  hit?.getAttribute("data-device-id") ?? undefined,
-                  hit?.getAttribute("data-point-id") ?? undefined,
+                  deviceId,
+                  draftId,
                   event.detail === 2,
                 );
               }

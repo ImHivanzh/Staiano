@@ -11,8 +11,8 @@ Il colore RGB assegnato **all'intero gruppo** può essere sincronizzato come pre
 ## Installazione e uso
 
 1. In SketchUp aprire **Gestione estensioni → Installa estensione**, selezionare `staiano-live-sync.rbz`, poi aprire e salvare una copia di un modello dedicato alla prova.
-2. Aprire Staiano sullo stesso PC all'indirizzo `http://127.0.0.1:3015` e caricare un progetto modificabile. Per un server di prova su altra porta usare l'indirizzo corrispondente anche al punto seguente.
-3. In SketchUp scegliere **Estensioni → Staiano Live Sync → Avvia**. La finestra mostra il codice temporaneo e l'origine locale di Staiano; cambiarla solo se il server usa una porta diversa. Copiare il codice.
+2. Aprire Staiano sullo stesso PC (ad es. `https://hvac.internal.staianopoint.com` sul dominio interno, oppure `http://127.0.0.1:3015` in locale) e caricare un progetto modificabile. L'origine da usare in SketchUp è quella che vedi nella barra degli indirizzi del browser quando apri Staiano (es. `https://hvac.internal.staianopoint.com`).
+3. In SketchUp scegliere **Estensioni → Staiano Live Sync → Avvia**. La finestra mostra il codice temporaneo e l'origine di Staiano predefinita (`http://127.0.0.1:3015`): sostituirla con l'origine esatta vista al punto 2 (in alternativa, quella mostrata dallo stato in Staiano dopo aver cliccato Live Sync). Copiare il codice.
 4. In Staiano aprire **File → Per altri programmi → Live Sync SketchUp · sperimentale** e incollare il codice. Usare una sola scheda browser per sessione e mantenere entrambi i programmi aperti. Il servizio ascolta solo su `127.0.0.1:28484`.
 5. Per interrompere usare il pulsante in Staiano e **Estensioni → Staiano Live Sync → Arresta** in SketchUp. Per ricollegarsi arrestare e riavviare l'estensione e usare il nuovo codice.
 
