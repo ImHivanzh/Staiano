@@ -13,12 +13,14 @@ import {
   ceilingBandPolygon,
   ceilingFrontPose,
   ceilingHeightAt,
+  minimumCeilingHeightM,
   roofHeightAt,
   roofPlanes,
   syncCeilingTerminals,
   validateCeilingBand,
   calculateRoomThermal,
 } from "./ceilings";
+import type { Project } from "@/schemas/project";
 import { duplicateSelection, translateSelection } from "./selection";
 import { projectSchema } from "@/schemas/project";
 import { roomWallSpan } from "./placement";
@@ -50,6 +52,32 @@ function fixture() {
   ];
   return project;
 }
+
+it("minimumCeilingHeightM senza pareti nel progetto parziale: quota del controsoffitto", () => {
+  // I fixture parziali dei fori soffitto non hanno `walls`: roofAxis non deve
+  // lanciare e il minimo è il controsoffitto misurato.
+  const room = {
+    id: "room",
+    name: "Sala",
+    polygon: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 3 },
+      { x: 0, y: 3 },
+    ],
+    heightM: 3,
+    ceilingHeightM: 2.4,
+  } as Project["rooms"][number];
+  const partial = { rooms: [room] } as unknown as Project;
+  expect(
+    minimumCeilingHeightM(partial, room, [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 2, y: 2 },
+      { x: 1, y: 2 },
+    ]),
+  ).toBeCloseTo(2.4, 6);
+});
 
 it("creates the two real roof slopes with a central ridge and both eaves at wall height", () => {
   const project = fixture(),

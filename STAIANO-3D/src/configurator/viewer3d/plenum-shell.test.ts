@@ -4,7 +4,6 @@ import {
   attachedPlenumFaces,
   attachedPlenumInlet,
   directPlenumOpening,
-  directPlenumRectSize,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
 } from "./plenum-shell";
@@ -247,17 +246,23 @@ it("clamps a vertical wall EDLS inlet on the short side, height untouched", () =
 it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6)", () => {
   // La posa diretta sta sotto il corpo per ogni montaggio: con il foro sulla
   // faccia frontale il fondo restava pieno e copriva la griglia (incassata
-  // dietro la lamiera in F4).
+  // dietro la lamiera in F4). L'altezza segue la faccia (400 meno cornice):
+  // dalla depthMm assente delle EGA il foro collassava a 20 mm.
   const ega = directPlenumOpening({
     shape: "rectangle",
     faceWidthMm: 600,
     faceHeightMm: 400,
     plenumWidthMm: 700,
     boxDepthM: 0.56,
+    transitionM: 0,
   });
   expect(ega).not.toBeNull();
   expect(ega!.side).toBe("bottom");
-  expect(ega!.opening).toEqual({ width: 0.588, height: 0.388 });
+  expect(ega!.opening).toEqual({
+    width: 0.588,
+    height: 0.388,
+    center: { x: 0, y: 0 },
+  });
   // Faccia più grande del corpo: il rettangolo si clampa a plenum e box.
   const clamped = directPlenumOpening({
     shape: "rectangle",
@@ -265,8 +270,34 @@ it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6
     faceHeightMm: 400,
     plenumWidthMm: 500,
     boxDepthM: 0.3,
+    transitionM: 0,
   });
-  expect(clamped!.opening).toEqual({ width: 0.49, height: 0.29 });
+  expect(clamped!.opening).toEqual({
+    width: 0.49,
+    height: 0.29,
+    center: { x: 0, y: 0 },
+  });
+  // Transizione: il box è sfalsato verso il fronte rispetto al centro del
+  // plenum (dove sta la griglia); il foro segue l'intersezione impronta ∩
+  // fondo box, centrato sulla parte di griglia che il foglio copre davvero.
+  const shifted = directPlenumOpening({
+    shape: "rectangle",
+    faceWidthMm: 600,
+    faceHeightMm: 400,
+    plenumWidthMm: 700,
+    boxDepthM: 0.36,
+    transitionM: 0.2,
+  });
+  expect(shifted).not.toBeNull();
+  const shiftedOpening = shifted!.opening as {
+    width: number;
+    height: number;
+    center: { x: number; y: number };
+  };
+  expect(shiftedOpening.width).toBeCloseTo(0.588);
+  expect(shiftedOpening.height).toBeCloseTo(0.269);
+  expect(shiftedOpening.center.x).toBeCloseTo(0);
+  expect(shiftedOpening.center.y).toBeCloseTo(-0.0405);
   // Circolare a parete: raggio sul fondo, clampato su faccia (meno cornice).
   const round = directPlenumOpening({
     shape: "circle",
@@ -275,10 +306,11 @@ it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6
     faceHeightMm: 300,
     plenumWidthMm: 400,
     boxDepthM: 0.3,
+    transitionM: 0,
   });
   expect(round).not.toBeNull();
   expect(round!.side).toBe("bottom");
-  expect(round!.opening).toEqual({ radius: 0.144 });
+  expect(round!.opening).toEqual({ radius: 0.144, center: { x: 0, y: 0 } });
   // Nominale contenuto nella faccia: il raggio resta quello del collo.
   const neck = directPlenumOpening({
     shape: "circle",
@@ -287,8 +319,9 @@ it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6
     faceHeightMm: 300,
     plenumWidthMm: 400,
     boxDepthM: 0.56,
+    transitionM: 0,
   });
-  expect(neck!.opening).toEqual({ radius: 0.1 });
+  expect(neck!.opening).toEqual({ radius: 0.1, center: { x: 0, y: 0 } });
   // Senza nominale: collo dalla faccia, mai un rettangolo sotto una tonda.
   const unnamed = directPlenumOpening({
     shape: "circle",
@@ -296,32 +329,27 @@ it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6
     faceHeightMm: 250,
     plenumWidthMm: 400,
     boxDepthM: 0.4,
+    transitionM: 0,
   });
   expect(unnamed!.side).toBe("bottom");
-  expect(unnamed!.opening).toEqual({ radius: 0.119 });
-});
-
-it("foro diretto bottom EGA: usa l'altezza di faccia, non la depthMm assente (era 20 mm)", () => {
-  // Bocchetta EGA 600x400: depthMm null a catalogo. Il foro bottom deve
-  // seguire la faccia (400 mm meno 12 mm di cornice), clampato sul corpo.
-  const size = directPlenumRectSize({
-    faceWidthMm: 600,
-    faceHeightMm: 400,
-    boundWidthM: 0.89,
-    boundHeightM: 0.55,
+  expect(unnamed!.opening).toEqual({ radius: 0.119, center: { x: 0, y: 0 } });
+  // Circolare con transizione: centro sul collo della griglia (sfalsato nel
+  // piano del foglio), raggio clampato ai bordi del fondo box.
+  const shiftedRound = directPlenumOpening({
+    shape: "circle",
+    faceWidthMm: 250,
+    faceHeightMm: 250,
+    plenumWidthMm: 400,
+    boxDepthM: 0.36,
+    transitionM: 0.2,
   });
-  expect(size).not.toBeNull();
-  expect(size!.width).toBeCloseTo(0.588);
-  expect(size!.height).toBeCloseTo(0.388);
-  expect(size!.height).toBeGreaterThan(0.02);
-  // Con corpo più basso della faccia il clamp resta sul corpo.
-  const clamped = directPlenumRectSize({
-    faceWidthMm: 600,
-    faceHeightMm: 400,
-    boundWidthM: 0.89,
-    boundHeightM: 0.3,
-  });
-  expect(clamped!.height).toBeCloseTo(0.3);
+  expect(shiftedRound).not.toBeNull();
+  const shiftedRoundOpening = shiftedRound!.opening as {
+    radius: number;
+    center: { x: number; y: number };
+  };
+  expect(shiftedRoundOpening.radius).toBeCloseTo(0.075);
+  expect(shiftedRoundOpening.center.y).toBeCloseTo(-0.1);
 });
 
 it("returns no circular inlet without a nominal diameter", () => {

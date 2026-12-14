@@ -33,7 +33,7 @@ import {
   pillarSpanM,
 } from "@/domain/geometry/pillars";
 import { plenumMaterial } from "@/domain/ducted/plenum-material";
-import { directPlenumTerminal } from "@/domain/ducted/attached-plenums";
+import { directCeilingElevationM, directPlenumTerminal } from "@/domain/ducted/attached-plenums";
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
@@ -44,7 +44,7 @@ import {
   type PlenumOpening,
 } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
-import { airTerminalFaceWidthMm } from "@/domain/air-terminals/geometry";
+import { airTerminalFaceWidthMm, airTerminalRenderDepthMm } from "@/domain/air-terminals/geometry";
 import { XRAY_TAG } from "./xray";
 import { isSlotOnlyTerminal } from "./wall-penetrations";
 
@@ -221,12 +221,6 @@ export function MachinePlenumShell({
   const [w, h] = layout.body;
   const depth = layout.boxDepthM;
   // Apertura circolare o rettangolare della bocchetta diretta.
-  const directRadius =
-    direct && "radius" in direct.opening ? direct.opening.radius : 0;
-  const directWidth =
-    direct && "width" in direct.opening ? direct.opening.width : 0;
-  const directHeight =
-    direct && "width" in direct.opening ? direct.opening.height : 0;
   const face = useMemo(
     () =>
       plenumFaceGeometry(
@@ -270,21 +264,33 @@ export function MachinePlenumShell({
     [face, walls],
   );
   // Fondo con foro per la bocchetta: la lamiera si interrompe sul collo.
+  // Il centro del foro segue quello dell'apertura diretta (sfalsato dal
+  // centro del box quando c'è transizione).
   const bottom = useMemo(
     () =>
       direct
         ? plenumFaceGeometry(
             w,
             depth,
-            directRadius > 0
-              ? [{ x: 0, y: 0, radius: directRadius }]
+            "radius" in direct.opening
+              ? [
+                  {
+                    x: direct.opening.center.x,
+                    y: direct.opening.center.y,
+                    radius: direct.opening.radius,
+                  },
+                ]
               : [],
-            directWidth > 0 && directHeight > 0
-              ? { width: directWidth, height: directHeight }
+            "width" in direct.opening
+              ? {
+                  width: direct.opening.width,
+                  height: direct.opening.height,
+                  center: direct.opening.center,
+                }
               : undefined,
           )
         : null,
-    [w, depth, direct, directRadius, directWidth, directHeight],
+    [w, depth, direct],
   );
   useEffect(() => () => bottom?.dispose(), [bottom]);
   const color =
@@ -548,6 +554,7 @@ function PlenumMesh({
       faceHeightMm: directTerminal.heightMm,
       plenumWidthMm: plenum.widthMm,
       boxDepthM: directLayout?.boxDepthM ?? plenum.depthMm / 1000,
+      transitionM: directLayout?.transitionDepthM ?? 0,
     });
   }, [directTerminal, directLayout, plenum.widthMm, plenum.depthMm]);
   if (plenum.attachmentId !== undefined && !geometry && !directTerminal) {
@@ -695,6 +702,46 @@ function PlenumMesh({
       </group>
     );
   }
+  // Collo fino alla griglia diretta: fondo del plenum sopra il
+  // controsoffitto, griglia appesa alla quota del soffitto (posa in
+  // syncAttachedPlenums). Senza questo pezzo fra fondo e griglia si vede il
+  // vuoto e in F4 la griglia resta incassata dietro il foro del cartongesso.
+  const directNeck = (() => {
+    if (!direct || !directTerminal || !directLayout) return null;
+    // Bloccati e proposed mai sincronizzati: posa salvata, niente collo
+    // (il drop in DeviceMeshes ha gli stessi gate).
+    if (plenum.locked || directTerminal.locked || plenum.status === "proposed")
+      return null;
+    // Slot-only: il tappo del collo coprirebbe backing e gola (come nel
+    // collo attached). EDSC-C: il collo proprio basta finché il distacco
+    // non supera la sua profondità resa; oltre, tubo cavo senza tappo.
+    if (isSlotOnlyTerminal(project, directTerminal)) return null;
+    const bottom = (plenum.elevationM ?? 0) - plenum.heightMm / 2000;
+    // Quota effettiva della griglia: al soffitto se il fondo è sopra il
+    // controsoffitto, anche prima che il sync congeli la quota salvata.
+    const ceilingM = directCeilingElevationM(project, directTerminal);
+    const face =
+      directTerminal.elevationM == null
+        ? null
+        : ceilingM !== null
+          ? Math.min(directTerminal.elevationM, ceilingM)
+          : directTerminal.elevationM;
+    if (face === null) return null;
+    const length = bottom - face;
+    if (!(length > 0.005)) return null;
+    const edsc = directTerminal.family === "EDSC-C";
+    if (
+      edsc &&
+      length <= airTerminalRenderDepthMm(directTerminal) / 1000
+    )
+      return null;
+    const cz =
+      directLayout.transitionDepthM +
+      directLayout.boxDepthM / 2 +
+      direct.opening.center.y -
+      plenum.depthMm / 2000;
+    return { length, cz, opening: direct.opening, hollow: edsc };
+  })();
   return (
     <group position={[0, 0, -plenum.depthMm / 2000]}>
       {directLayout ? (
@@ -727,6 +774,52 @@ function PlenumMesh({
             wireframe={!realistic}
             metalness={realistic ? 0.62 : 0}
             roughness={realistic ? 0.38 : 1}
+          />
+        </mesh>
+      )}
+      {directNeck && (
+        <mesh
+          position={[
+            0,
+            -plenum.heightMm / 2000 - directNeck.length / 2,
+            directNeck.cz,
+          ]}
+          castShadow
+          receiveShadow
+        >
+          {"radius" in directNeck.opening ? (
+            <cylinderGeometry
+              args={[
+                directNeck.opening.radius,
+                directNeck.opening.radius,
+                directNeck.length,
+                32,
+                1,
+                directNeck.hollow,
+              ]}
+            />
+          ) : (
+            <boxGeometry
+              args={[
+                directNeck.opening.width,
+                directNeck.length,
+                directNeck.opening.height,
+              ]}
+            />
+          )}
+          <meshStandardMaterial
+            color={
+              realistic
+                ? plenumMaterial(plenum) === "insulated"
+                  ? INSULATED_GREEN
+                  : "#c6cbcc"
+                : selected
+                  ? "#67c8de"
+                  : "#aebbbd"
+            }
+            metalness={realistic ? 0.62 : 0.65}
+            roughness={realistic ? 0.38 : 0.4}
+            side={THREE.DoubleSide}
           />
         </mesh>
       )}
@@ -1011,8 +1104,11 @@ export function SystemMeshes({
         .map((pl) => {
           // La posa salvata può essere stantia: i plenum macchina "proposed"
           // seguono la geometria calcolata, gli altri restano come sono.
+          // Dirette escluse: collo e foro usano posa/quota salvate in
+          // PlenumMesh; con la pose ricalcolata risulterebbero sfalsati.
           const pose =
             pl.status === "proposed" &&
+            !pl.directTerminalId &&
             pl.systemId !== null &&
             !project.airTerminals.some(
               (terminal) => terminal.id === pl.attachmentId,

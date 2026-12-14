@@ -8,6 +8,7 @@ import { ductScenePaths } from "@/domain/ducted/collisions";
 import { hydronicPipeRoute } from "@/domain/hydronic/routes";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { isSlotOnlyAtCeiling } from "@/domain/geometry/slot-ceiling";
+import { directEffectiveElevationM } from "@/domain/ducted/attached-plenums";
 
 /** Foro quadrato in coordinate locali del muro: `left/right` da `wall.start`, `bottom/top` in quota. */
 export type WallPenetration = {
@@ -59,7 +60,16 @@ export function isSlotOnlyTerminal(
   if (needsTerminalReconfiguration(terminal)) return false;
   const room = project.rooms.find((item) => item.id === terminal.roomId);
   const direct = project.plenums?.some((plenum) => plenum.directTerminalId === terminal.id);
-  const ceilingTerminal = direct ? { ...terminal, mounting: "ceiling" as const } : terminal;
+  // Quota effettiva: la diretta sul fondo sopra il controsoffitto scende al
+  // piano del soffitto (clamp di syncAttachedPlenums) anche prima del sync
+  // che congela la quota salvata — il predicato la valuta già lì.
+  const ceilingTerminal = direct
+    ? {
+        ...terminal,
+        mounting: "ceiling" as const,
+        elevationM: directEffectiveElevationM(project, terminal),
+      }
+    : terminal;
   return !!room && isSlotOnlyAtCeiling(project, room, ceilingTerminal);
 }
 

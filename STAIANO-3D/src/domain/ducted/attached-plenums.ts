@@ -2,7 +2,7 @@ import type { Plenum, Point, Project } from "@/schemas/project";
 import { linearRunMembers } from "../air-terminals/linear-run";
 import { newId } from "../project";
 import { roomCeilingHeightM } from "../air-conditioning/elevation";
-import { roofHeightAt } from "../geometry/ceilings";
+import { roofHeightAt, directCeilingElevationM } from "../geometry/ceilings";
 import {
   defaultTerminalPlenumSpecification,
   resolveTerminalAccessorySpecification,
@@ -254,6 +254,11 @@ export function connectPlenum(
   };
   return syncAttachedPlenums(next);
 }
+
+export {
+  directCeilingElevationM,
+  directEffectiveElevationM,
+} from "../geometry/ceilings";
 
 /** Bocchetta montata direttamente sul corpo del plenum, senza flessibile. */
 export function directPlenumTerminal(
@@ -1159,6 +1164,9 @@ export function syncAttachedPlenums(
       if (terminal?.plenumId === plenum.id) terminal.plenumId = null;
       continue;
     }
+    // Bloccati: la posa salvata resta com'è (come gli altri loop di sync);
+    // il riallineamento del locked avviene solo sbloccandolo.
+    if (plenum.locked || terminal.locked) continue;
     const rotation = unit.rotation + (terminal.use === "return" ? Math.PI : 0);
     const gap = (unit.depthMm + plenum.depthMm) / 2000;
     const elevationM = ductedMachineElevationM(project, system, unit);
@@ -1175,6 +1183,11 @@ export function syncAttachedPlenums(
     terminal.roomId = unit.roomId;
     terminal.floorId = unit.floorId;
     terminal.rotation = rotation;
+    // Posa sul fondo del plenum, non su fascia/parete: via i legami che
+    // riposerebbero la bocchetta altrove a ogni syncCeilingTerminals.
+    terminal.ceilingBandId = undefined;
+    terminal.ceilingEdge = undefined;
+    terminal.wallId = null;
     // Bocchetta applicata sempre sulla faccia sotto del plenum (lato
     // stanza), anche se catalogata a parete: il corpo sta sotto la faccia
     // di fondo, centrato sul plenum in pianta, griglia verso il basso.
@@ -1184,9 +1197,16 @@ export function syncAttachedPlenums(
     const bodyDepth = airTerminalRenderDepthMm(terminal) / 1000;
     const engagement = terminal.family === "EDSC-C" ? 0.02 : 0.001;
     terminal.position = { x: plenum.position.x, y: plenum.position.y };
+    const onBody =
+      elevationM - plenum.heightMm / 2000 - bodyDepth + engagement;
+    // Fondo del corpo sopra il controsoffitto: la griglia scende al piano
+    // del soffitto sotto la sua impronta (il vuoto fra fondo e griglia lo
+    // chiude il collo nel rendering), altrimenti in F4 resta incassata nel
+    // foro del cartongesso, dietro il fondo del plenum.
+    const ceilingM = directCeilingElevationM(project, terminal);
     terminal.elevationM = Math.max(
       0.05,
-      elevationM - plenum.heightMm / 2000 - bodyDepth + engagement,
+      ceilingM !== null ? Math.min(onBody, ceilingM) : onBody,
     );
   }
   // Prima il riallineamento assiale (fronte a filo della bocchetta), poi la

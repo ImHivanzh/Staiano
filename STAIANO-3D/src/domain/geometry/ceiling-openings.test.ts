@@ -122,6 +122,26 @@ describe("fori nel controsoffitto", () => {
     expect(extent(holes[0], "x")).toBeCloseTo(1.982, 6);
   });
 
+  it("EDLS diretta con quota salvata sopra il controsoffitto: foro feritoia, non telaio", () => {
+    // Progetto salvato prima della clamp in sync: elevationM è ancora sul
+    // fondo del plenum (~150 mm sopra il pannello). La quota effettiva è il
+    // piano del soffitto: il foro resta quello della sola feritoia.
+    const t = terminal({
+      catalogVersion,
+      mounting: "wall",
+      elevationM: 2.55,
+    });
+    const roomWithHeight = { ...roomWithCeiling, heightM: 3.5 } as Project["rooms"][number];
+    const holes = ceilingOpenings(
+      project([t], roomWithHeight, [
+        { id: "direct-plenum", directTerminalId: t.id } as unknown as Project["plenums"][number],
+      ]),
+      roomWithHeight,
+    );
+    expect(holes).toHaveLength(1);
+    expect(extent(holes[0], "y")).toBeCloseTo(0.03, 6);
+  });
+
   it("a filo controsoffitto EDLS 1F-20 fora una feritoia da 20 mm", () => {
     const holes = ceilingOpenings(
       project([terminal({ catalogVersion, productId: "ecoclima-edls-1f-20", heightMm: 80 })], roomWithCeiling),

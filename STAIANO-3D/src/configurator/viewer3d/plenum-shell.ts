@@ -5,7 +5,7 @@ export type PlenumOpening = { side: PlenumConnectionSide } & ({ radius: number }
 export type PlenumShellPort = { side: PlenumConnectionSide; x: number; y: number; z: number; radius: number };
 
 /** Sheet-metal face with round openings; coordinates are centred on the face. */
-export function plenumFaceGeometry(width: number, height: number, holes: readonly { x: number; y: number; radius: number }[], opening?: { width: number; height: number }) {
+export function plenumFaceGeometry(width: number, height: number, holes: readonly { x: number; y: number; radius: number }[], opening?: { width: number; height: number; center?: { x: number; y: number } }) {
   const shape = new THREE.Shape();
   shape.moveTo(-width / 2, -height / 2);
   shape.lineTo(width / 2, -height / 2);
@@ -18,11 +18,14 @@ export function plenumFaceGeometry(width: number, height: number, holes: readonl
     hole.absarc(x, y, radius, 0, Math.PI * 2, true);
     shape.holes.push(hole);
   }
-  if (opening && opening.width > 0 && opening.height > 0 && opening.width < width && opening.height < height) {
-    const x = opening.width / 2, y = opening.height / 2;
-    const hole = new THREE.Path();
-    hole.moveTo(-x, -y); hole.lineTo(-x, y); hole.lineTo(x, y); hole.lineTo(x, -y); hole.closePath();
-    shape.holes.push(hole);
+  if (opening && opening.width > 0 && opening.height > 0) {
+    const cx = opening.center?.x ?? 0, cy = opening.center?.y ?? 0;
+    if (Math.abs(cx) + opening.width / 2 < width / 2 && Math.abs(cy) + opening.height / 2 < height / 2) {
+      const x = opening.width / 2, y = opening.height / 2;
+      const hole = new THREE.Path();
+      hole.moveTo(cx - x, cy - y); hole.lineTo(cx - x, cy + y); hole.lineTo(cx + x, cy + y); hole.lineTo(cx + x, cy - y); hole.closePath();
+      shape.holes.push(hole);
+    }
   }
   // Thickness grows inward so the saved enclosure dimensions remain the outside dimensions.
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: .0015, bevelEnabled: false, curveSegments: 40, steps: 1 });
@@ -94,36 +97,26 @@ export function attachedPlenumInlet(input: {
   };
 }
 
-/**
- * Foro rettangolare della bocchetta diretta, solo sul fondo del corpo
- * (`directPlenumOpening`): dimensioni dalla faccia della bocchetta,
- * clampate sul corpo. Mai dalla `depthMm` del terminale: le EGA non ce
- * l'hanno e il foro collassava a 20 mm.
- */
-export function directPlenumRectSize(input: {
-  faceWidthMm: number;
-  faceHeightMm: number;
-  boundWidthM: number;
-  boundHeightM: number;
-}): { width: number; height: number } | null {
-  const width = Math.min(Math.max(0.02, input.faceWidthMm / 1000 - 0.012), input.boundWidthM);
-  const height = Math.min(Math.max(0.02, input.faceHeightMm / 1000 - 0.012), input.boundHeightM);
-  return width > 0.005 && height > 0.005 ? { width, height } : null;
-}
-
 export type DirectPlenumOpening = {
   /** Sempre il fondo: è la posa di `syncAttachedPlenums`, anche per le
    * bocchette catalogate a parete (es. EGA6). Con il foro sulla faccia
    * frontale il fondo restava pieno e copriva la griglia (vista F4: griglia
    * incassata dietro la lamiera). */
   side: "bottom";
-  opening: { radius: number } | { width: number; height: number };
+  /** Centro nel piano del foglio di fondo (origine al centro del box): con
+   * transizione il box è sfalsato rispetto al centro del plenum — dove sta
+   * la griglia — e un foro centrato sul box lascia una fascia di griglia
+   * coperta dal foglio. */
+  opening:
+    | { radius: number; center: { x: number; y: number } }
+    | { width: number; height: number; center: { x: number; y: number } };
 };
 
 /**
- * Apertura della bocchetta diretta sul corpo, sul fondo: dimensioni dalla
- * faccia della bocchetta, clampate sul corpo (larghezza del plenum e
- * profondità del box lungo l'asse della faccia). Mai dalla `depthMm` del
+ * Apertura della bocchetta diretta sul corpo, sul fondo: il foro è
+ * l'intersezione tra l'impronta della griglia (faccia meno cornice, centrata
+ * sul plenum) e il foglio di fondo del box (sfalsato dalla transizione), così
+ * il foglio non copre mai una fascia di griglia. Mai dalla `depthMm` del
  * terminale: le EGA non ce l'hanno e il foro collassava a 20 mm.
  */
 export function directPlenumOpening(input: {
@@ -134,11 +127,15 @@ export function directPlenumOpening(input: {
   plenumWidthMm: number;
   /** Profondità del box lungo l'asse di altezza della faccia, m. */
   boxDepthM: number;
+  /** Profondità della transizione macchina→box, m (0 di norma). */
+  transitionM: number;
 }): DirectPlenumOpening | null {
-  // Il foro non può superare la faccia: un cambio misura della bocchetta non
-  // deve far sparire l'apertura in silenzio.
-  const boundWidthM = Math.max(0.01, input.plenumWidthMm / 1000 - 0.01);
-  const boundHeightM = Math.max(0.01, input.boxDepthM - 0.01);
+  const B = input.boxDepthM, T = input.transitionM;
+  // Span del box lungo l'asse della faccia, in coordinate del centro plenum:
+  // centro del box a +T/2 (transizione sul lato macchina).
+  const boxZ0 = (T - B) / 2 + 0.005, boxZ1 = (B + T) / 2 - 0.005;
+  // Dal centro plenum al centro nel piano del foglio (origine al centro box).
+  const toShapeY = (zPlenum: number) => zPlenum - T / 2;
   if (input.shape === "circle") {
     // Senza diametro nominale il collo si ricava dalla faccia (diametro
     // minore meno cornice): mai un foro rettangolare sotto una bocchetta
@@ -146,22 +143,32 @@ export function directPlenumOpening(input: {
     const diameterMm =
       input.nominalDiameterMm ??
       Math.min(input.faceWidthMm, input.faceHeightMm);
+    const centerY = toShapeY(0);
     const radius = Math.min(
       diameterMm / 2000,
       (input.faceWidthMm - 12) / 2000,
       (input.faceHeightMm - 12) / 2000,
-      boundWidthM / 2,
-      boundHeightM / 2,
+      input.plenumWidthMm / 2000 - 0.005,
+      B / 2 - 0.005 - Math.abs(centerY),
     );
-    return radius > 0.005 ? { side: "bottom", opening: { radius } } : null;
+    return radius > 0.005
+      ? { side: "bottom", opening: { radius, center: { x: 0, y: centerY } } }
+      : null;
   }
-  const size = directPlenumRectSize({
-    faceWidthMm: input.faceWidthMm,
-    faceHeightMm: input.faceHeightMm,
-    boundWidthM,
-    boundHeightM,
-  });
-  return size ? { side: "bottom", opening: size } : null;
+  const targetW = Math.max(0.02, input.faceWidthMm / 1000 - 0.012);
+  const targetH = Math.max(0.02, input.faceHeightMm / 1000 - 0.012);
+  const width = Math.min(targetW, Math.max(0.01, input.plenumWidthMm / 1000 - 0.01));
+  const lo = Math.max(boxZ0, -targetH / 2), hi = Math.min(boxZ1, targetH / 2);
+  const height = hi - lo;
+  if (!(width > 0.005 && height > 0.005)) return null;
+  return {
+    side: "bottom",
+    opening: {
+      width,
+      height,
+      center: { x: 0, y: toShapeY((lo + hi) / 2) },
+    },
+  };
 }
 
 /** Six inward-thickened sheets; the terminal opening is distinct from the duct ports. */

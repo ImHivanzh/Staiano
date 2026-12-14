@@ -53,6 +53,8 @@ import { cassetteDetail, roundCassetteGrille } from "./cassette-detail";
 import { terminalFaceDetail } from "./terminal-detail";
 import { Html, Line, MeshReflectorMaterial } from "@react-three/drei";
 import { pendingConnections } from "@/domain/ducted/plan-connections";
+import { directCeilingElevationM } from "@/domain/ducted/attached-plenums";
+import { placedPlenumGeometry } from "@/domain/ducted/placement";
 import { XRAY_TAG } from "./xray";
 import { NO_PATH_SHADOW } from "@/services/render3d/path-scene";
 
@@ -900,6 +902,32 @@ export function DeviceMeshes({
       plenum.directTerminalId ? [plenum.directTerminalId] : [],
     ),
   );
+  // Fondo del plenum sopra il controsoffitto: la griglia diretta scende al
+  // piano del soffitto anche prima del primo sync che congela la quota
+  // (stessa clamp di syncAttachedPlenums). Bloccati e dirette senza layout
+  // (guscio wireframe senza foro né collo) restano alla quota salvata: la
+  // griglia non deve fluttuare scollegata dal corpo.
+  const directRenderElevationM = new Map<string, number>();
+  const directPlenumByTerminal = new Map(
+    project.plenums.flatMap((plenum) =>
+      plenum.directTerminalId ? [[plenum.directTerminalId, plenum] as const] : [],
+    ),
+  );
+  for (const item of project.airTerminals) {
+    if (!directTerminalIds.has(item.id) || item.elevationM == null) continue;
+    const plenum = directPlenumByTerminal.get(item.id);
+    if (
+      !plenum ||
+      plenum.locked ||
+      item.locked ||
+      plenum.status === "proposed"
+    )
+      continue;
+    if (!placedPlenumGeometry(project, plenum)) continue;
+    const ceilingM = directCeilingElevationM(project, item);
+    if (ceilingM !== null)
+      directRenderElevationM.set(item.id, Math.min(item.elevationM, ceilingM));
+  }
   return (
     <group
       dispose={null}
@@ -1081,7 +1109,7 @@ export function DeviceMeshes({
             userData={{ sketchupGroup: true, sketchupId: item.id, componentColorDisabled: selected(item.id) }}
             position={[
               item.position.x,
-              item.elevationM! +
+              (directRenderElevationM.get(item.id) ?? item.elevationM!) +
                 (item.mounting === "ceiling" || directTerminalIds.has(item.id)
                   ? // 1,5 mm sotto il controsoffitto: a filo piano la faccia della
                     // bocchetta e il soffitto combattono nello z-buffer.

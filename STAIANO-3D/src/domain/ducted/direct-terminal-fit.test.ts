@@ -7,7 +7,10 @@ import {
   addPlenumOnMachine,
   attachDirectTerminal,
   detachDirectTerminal,
+  directCeilingElevationM,
+  syncAttachedPlenums,
 } from "./attached-plenums";
+import { syncCeilingTerminals } from "../geometry/ceilings";
 import { deviceEnvelope } from "../geometry/device-envelope";
 import { terminalMachineCollision } from "./graphic-installation";
 import { placeMachineOnPlan } from "./graphic-installation";
@@ -161,6 +164,140 @@ it.each(
     expect(terminal.elevationM!).toBeLessThan(machineElevation(project));
   },
 );
+
+it("fondo plenum sopra il controsoffitto: la diretta scende al piano del soffitto", () => {
+  // Salone reale: macchina nel vuoto, fondo plenum ~100 mm sopra il
+  // controsoffitto misurato. Senza clamp la griglia resta incassata nel foro
+  // del cartongesso in F4 (a filo del fondo, troppo in alto).
+  let project = guidedProjectFixture();
+  project = {
+    ...project,
+    rooms: project.rooms.map((room) =>
+      room.id === project.rooms[0].id
+        ? { ...room, ceilingHeightM: 2.2 }
+        : room,
+    ),
+  };
+  project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 3, y: 3 });
+  project = addGuidedTerminal(project, 1000, "EDLS", "wall");
+  project = addPlenumOnMachine(project, project.hvacSystems[0].indoorUnits[0].id);
+  project = attachDirectTerminal(
+    project,
+    project.plenums.at(-1)!.id,
+    project.airTerminals[0].id,
+  );
+  const terminal = project.airTerminals[0];
+  const plenum = project.plenums.at(-1)!;
+  const plenumBottom = plenum.elevationM! - plenum.heightMm / 2000;
+  expect(plenumBottom).toBeGreaterThan(2.2); // precondizione: vuoto sopra il pannello
+  expect(terminal.elevationM!).toBeCloseTo(2.2, 6);
+  // Stabile al re-sync (apertura del progetto salvato).
+  const again = syncAttachedPlenums(project);
+  expect(again.airTerminals[0].elevationM!).toBeCloseTo(2.2, 6);
+});
+
+it("soffitto: senza controsoffitto misurato la quota di riferimento è il solaio", () => {
+  let project = guidedProjectFixture();
+  project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 3, y: 3 });
+  project = addGuidedTerminal(project, 1000, "EDLS", "ceiling");
+  // ceilingHeightM null nel fixture: il piano è il solaio a heightM (2,7).
+  expect(directCeilingElevationM(project, project.airTerminals[0])).toBeCloseTo(2.7, 6);
+});
+
+it("EDSC-C diretta con fondo sopra il controsoffitto: clamp al piano soffitto", () => {
+  let project = guidedProjectFixture();
+  project = {
+    ...project,
+    rooms: project.rooms.map((room) =>
+      room.id === project.rooms[0].id ? { ...room, ceilingHeightM: 2.2 } : room,
+    ),
+  };
+  project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 3, y: 3 });
+  project = addGuidedTerminal(project, 500, "EDSC-C", "ceiling");
+  project = addPlenumOnMachine(project, project.hvacSystems[0].indoorUnits[0].id);
+  project = attachDirectTerminal(project, project.plenums.at(-1)!.id, project.airTerminals[0].id);
+  const plenum = project.plenums.at(-1)!;
+  const plenumBottom = plenum.elevationM! - plenum.heightMm / 2000;
+  expect(plenumBottom).toBeGreaterThan(2.2);
+  expect(project.airTerminals[0].elevationM!).toBeCloseTo(2.2, 6);
+});
+
+it("detach dopo clamp: la quota wall torna dal fondo plenum, non dal soffitto", () => {
+  let project = guidedProjectFixture();
+  project = {
+    ...project,
+    rooms: project.rooms.map((room) =>
+      room.id === project.rooms[0].id ? { ...room, ceilingHeightM: 2.2 } : room,
+    ),
+  };
+  project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 3, y: 3 });
+  project = addGuidedTerminal(project, 1000, "EDLS", "wall");
+  project = addPlenumOnMachine(project, project.hvacSystems[0].indoorUnits[0].id);
+  const plenumId = project.plenums.at(-1)!.id;
+  project = attachDirectTerminal(project, plenumId, project.airTerminals[0].id);
+  expect(project.airTerminals[0].elevationM!).toBeCloseTo(2.2, 6);
+  const detached = detachDirectTerminal(project, plenumId);
+  const terminal = detached.airTerminals[0];
+  const plenum = detached.plenums.find((p) => p.id === plenumId)!;
+  const plenumBottom = plenum.elevationM! - plenum.heightMm / 2000;
+  expect(terminal.elevationM!).toBeCloseTo(plenumBottom - terminal.heightMm / 2000, 6);
+});
+
+it("diretta bloccata: il sync non sposta né plenum né bocchetta", () => {
+  let project = guidedProjectFixture();
+  project = {
+    ...project,
+    rooms: project.rooms.map((room) =>
+      room.id === project.rooms[0].id ? { ...room, ceilingHeightM: 2.2 } : room,
+    ),
+  };
+  project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 3, y: 3 });
+  project = addGuidedTerminal(project, 1000, "EDLS", "wall");
+  project = addPlenumOnMachine(project, project.hvacSystems[0].indoorUnits[0].id);
+  const plenumId = project.plenums.at(-1)!.id;
+  const terminalId = project.airTerminals[0].id;
+  project = attachDirectTerminal(project, plenumId, terminalId);
+  const locked = structuredClone(project);
+  locked.plenums.find((p) => p.id === plenumId)!.locked = true;
+  locked.airTerminals.find((t) => t.id === terminalId)!.locked = true;
+  const unit = locked.hvacSystems[0].indoorUnits[0];
+  unit.elevationOverrideM = (unit.elevationOverrideM ?? 2.45) + 0.3;
+  const synced = syncAttachedPlenums(locked);
+  expect(synced.airTerminals.find((t) => t.id === terminalId)!.elevationM).toBeCloseTo(2.2, 6);
+  expect(synced.plenums.find((p) => p.id === plenumId)!.elevationM).toBeCloseTo(
+    project.plenums.find((p) => p.id === plenumId)!.elevationM!,
+    6,
+  );
+});
+
+it("pipeline syncCeiling+syncAttached: la diretta clampata resta al soffitto, anche da bloccata", () => {
+  let project = guidedProjectFixture();
+  project = {
+    ...project,
+    rooms: project.rooms.map((room) =>
+      room.id === project.rooms[0].id ? { ...room, ceilingHeightM: 2.2 } : room,
+    ),
+  };
+  project = placeMachineOnPlan(project, project.hvacSystems[0].id, project.rooms[0].id, { x: 3, y: 3 });
+  project = addGuidedTerminal(project, 1000, "EDLS", "wall");
+  project = addPlenumOnMachine(project, project.hvacSystems[0].indoorUnits[0].id);
+  const plenumId = project.plenums.at(-1)!.id;
+  const terminalId = project.airTerminals[0].id;
+  project = attachDirectTerminal(project, plenumId, terminalId);
+  expect(project.airTerminals[0].elevationM!).toBeCloseTo(2.2, 6);
+  // syncCeilingTerminals salta le dirette (le posa syncAttachedPlenums):
+  // senza skip ricapperebbe la wall a 2,2 - extent/2 - 5 cm.
+  const piped = syncAttachedPlenums(syncCeilingTerminals(project));
+  expect(piped.airTerminals[0].elevationM!).toBeCloseTo(2.2, 6);
+  // Da bloccata nessun dei due passaggi la sposta, anche con macchina mossa.
+  const locked = structuredClone(piped);
+  locked.plenums.find((p) => p.id === plenumId)!.locked = true;
+  locked.airTerminals.find((t) => t.id === terminalId)!.locked = true;
+  const unit = locked.hvacSystems[0].indoorUnits[0];
+  unit.elevationOverrideM = (unit.elevationOverrideM ?? 2.45) + 0.3;
+  const syncedLocked = syncAttachedPlenums(syncCeilingTerminals(locked));
+  expect(syncedLocked.airTerminals[0].elevationM!).toBeCloseTo(2.2, 6);
+});
 
 it("detach: la bocchetta wall torna a quota centro e l'envelope non collide più col plenum", () => {
   const project = directFixture("wall", 0, "EDLS");

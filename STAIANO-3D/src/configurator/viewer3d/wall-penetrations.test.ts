@@ -91,6 +91,16 @@ it("slot-only: lineare a soffitto solo con controsoffitto modellato; applique a 
   // fluttuano/scompaiono rispetto ai fori → si ricade sul telaio.
   const staleElevation = { ...ceiling, elevationM: 2.2 };
   expect(isSlotOnlyTerminal({ ...base, rooms: [withCeilingRoom], airTerminals: [staleElevation] }, staleElevation)).toBe(false);
+  // Diretta sul fondo sopra il controsoffitto: quota salvata stantia sul
+  // fondo plenum, ma la quota effettiva è il piano soffitto → slot-only.
+  const directStale = { ...ceiling, id: "direct-edls", mounting: "wall" as const, elevationM: 2.55 };
+  const directProject = {
+    ...base,
+    rooms: [withCeilingRoom],
+    airTerminals: [directStale],
+    plenums: [{ id: "direct-plenum", directTerminalId: directStale.id } as unknown as Project["plenums"][number]],
+  };
+  expect(isSlotOnlyTerminal(directProject as Project, directStale)).toBe(true);
   const noElevation = { ...ceiling, elevationM: null };
   expect(isSlotOnlyTerminal({ ...base, rooms: [withCeilingRoom], airTerminals: [noElevation] }, noElevation)).toBe(false);
   // Sulla fascia (ceilingBandId): fuori scope, regola della fascia.

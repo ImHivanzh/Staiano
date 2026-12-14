@@ -1,7 +1,7 @@
 import type { Point, Project, Room } from "@/schemas/project";
 import { airTerminalFaceWidthMm, airTerminalVariant, linearTerminalSlots } from "@/domain/air-terminals/geometry";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
-import { ceilingBandPolygon } from "./ceilings";
+import { ceilingBandPolygon, directEffectiveElevationM } from "./ceilings";
 import { isSlotOnlyAtCeiling } from "./slot-ceiling";
 import { clipToConvex, convexUnion } from "./pillars";
 import {
@@ -54,7 +54,16 @@ export function ceilingOpenings(project: Project, room: Room): Point[][] {
     };
     // Lineare a filo controsoffitto: un foro per feritoia, senza il rettangolo
     // del telaio (che in vista resta nascosto dal cartongesso).
-    const ceilingTerminal = directIds.has(terminal.id) ? { ...terminal, mounting: "ceiling" as const } : terminal;
+    // Diretta sul fondo sopra il controsoffitto: la quota effettiva è il
+    // piano del soffitto sotto l'impronta (clamp di syncAttachedPlenums),
+    // anche se quella salvata è ancora la posa vecchia sul fondo.
+    const ceilingTerminal = directIds.has(terminal.id)
+      ? {
+          ...terminal,
+          mounting: "ceiling" as const,
+          elevationM: directEffectiveElevationM(project, terminal),
+        }
+      : terminal;
     if (isSlotOnlyAtCeiling(project, room, ceilingTerminal)) {
       const variant = airTerminalVariant(terminal);
       if (!variant?.slotCount) continue;

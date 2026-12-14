@@ -7,7 +7,7 @@ import {
   projection,
   signedArea,
 } from "./primitives";
-import { convexFootprintsOverlap } from "./footprint";
+import { convexFootprintsOverlap, footprintCorners } from "./footprint";
 import { clipToConvex, outerPillars, pillarFootprint } from "./pillars";
 import { calculateThermal } from "../thermal/calculate";
 import { calculateBetaRoomLoad } from "../thermal/beta";
@@ -46,7 +46,9 @@ export function ceilingBandPolygon(
 }
 
 function roofAxis(project: Project, room: Room) {
-  const wall = project.walls.find((w) => w.id === room.roof?.ridgeWallId);
+  const roof = room.roof;
+  if (!roof) return null;
+  const wall = project.walls?.find((w) => w.id === roof.ridgeWallId);
   if (!wall) return null;
   const angle = Math.atan2(
     wall.end.y - wall.start.y,
@@ -127,6 +129,54 @@ export function minimumCeilingHeightM(
       height = Math.min(height, band.elevationM);
   }
   return height;
+}
+
+/**
+ * Quota del soffitto (controsoffitto, fascia o falda minima) sotto l'impronta
+ * della bocchetta diretta, o null se non risolvibile. Il rendering e i
+ * predicati a filo soffitto la usano anche prima del primo sync: un progetto
+ * salvato con la griglia sul fondo del plenum sopra il controsoffitto deve
+ * mostrarsi già coerente.
+ */
+export function directCeilingElevationM(
+  project: Project,
+  terminal: Project["airTerminals"][number],
+): number | null {
+  const room = project.rooms.find((r) => r.id === terminal.roomId);
+  if (!room) return null;
+  const ceilingM = minimumCeilingHeightM(
+    project,
+    room,
+    footprintCorners(
+      terminal.position,
+      airTerminalFaceWidthMm(terminal) / 1000,
+      terminal.heightMm / 1000,
+      terminal.rotation,
+    ),
+  );
+  return ceilingM > 0 && Number.isFinite(ceilingM) ? ceilingM : null;
+}
+
+/**
+ * Quota effettiva della diretta prima del primo sync: quella salvata,
+ * abbassata al soffitto quando il fondo del plenum sta sopra il
+ * controsoffitto. Bloccati (bocchetta o suo plenum diretto) restano alla
+ * quota salvata, come nel drop del rendering.
+ */
+export function directEffectiveElevationM(
+  project: Project,
+  terminal: Project["airTerminals"][number],
+): number | null {
+  if (terminal.elevationM == null) return null;
+  const directPlenum = project.plenums?.find(
+    (p) => p.directTerminalId === terminal.id,
+  );
+  if (!directPlenum) return terminal.elevationM;
+  if (directPlenum.locked || terminal.locked) return terminal.elevationM;
+  const ceilingM = directCeilingElevationM(project, terminal);
+  return ceilingM !== null
+    ? Math.min(terminal.elevationM, ceilingM)
+    : terminal.elevationM;
 }
 
 export function validateCeilingBand(
@@ -253,6 +303,9 @@ export function syncCeilingTerminals(project: Project): Project {
   return {
     ...project,
     airTerminals: project.airTerminals.map((t) => {
+      // Le dirette sul corpo le posa syncAttachedPlenums (fondo plenum,
+      // clamp al soffitto): qui restano intatte, fascia inclusa.
+      if (project.plenums?.some((p) => p.directTerminalId === t.id)) return t;
       if (t.ceilingBandId)
         return {
           ...t,
