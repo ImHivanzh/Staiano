@@ -3323,6 +3323,12 @@ export function computeDuctRoute(
 ): RoutePoint[] {
   const plenum = project.plenums.find((pl) => pl.id === duct.plenumId);
   if (!plenum) return [];
+  // Bocchetta montata sul corpo: collegamento diretto, nessun flessibile.
+  if (
+    duct.terminalId &&
+    project.plenums.some((pl) => pl.directTerminalId === duct.terminalId)
+  )
+    return [];
   const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
   const restrictRooms = (body: RoutePlenum | null | undefined) =>
     plenumRouteRooms(body);

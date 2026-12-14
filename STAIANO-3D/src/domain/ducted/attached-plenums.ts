@@ -1880,6 +1880,9 @@ function reopenRoutesOfMovedPlenums(
   if (!movedPlenumIds.size) return project.ducts;
   return (project.ducts ?? []).map((duct) =>
     movedPlenumIds.has(duct.plenumId) &&
+    // Bocchetta diretta sul corpo: nessun flessibile da riaprire.
+    !(duct.terminalId &&
+      project.plenums.some((p) => p.directTerminalId === duct.terminalId)) &&
     duct.kind === "flexible" &&
     duct.routing === "manual" &&
     duct.decisionOrigin === "calculated"
@@ -1989,9 +1992,12 @@ export function healProposedPlenums(project: Project): Project {
       // Quota vincolata a soffitto (posa fissa sopra la bocchetta, come in
       // syncAttachedPlenums) e sul trapezio a parete (la bocca è in alto);
       // il corpo dritto a parete conserva il distacco scelto dall'operatore.
+      // Solo la proposta segue la quota in heal: il manuale conserva quella
+      // salvata al load (la correzione resta in syncAttachedPlenums).
       const quotaMoved =
+        plenum.status === "proposed" &&
         Math.abs((expected?.elevationM ?? 0) - (plenum.elevationM ?? 0)) >
-        0.002;
+          0.002;
       return (
         !!expected &&
         (expected.widthMm !== plenum.widthMm ||

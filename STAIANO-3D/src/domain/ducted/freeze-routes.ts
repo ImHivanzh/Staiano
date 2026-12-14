@@ -33,6 +33,12 @@ export function freezeComputedRoutes(
  * l'avanzamento senza cambiare il risultato.
  */
 export function frozenDuct(project: Project, duct: Duct): Duct {
+  // Bocchetta montata sul corpo: collegamento diretto, nessun flessibile.
+  if (
+    duct.terminalId &&
+    project.plenums.some((p) => p.directTerminalId === duct.terminalId)
+  )
+    return duct;
   if (duct.kind !== "flexible" || duct.routing !== "orthogonal" || duct.locked)
     return duct;
   const route = ductRoute(project, duct);

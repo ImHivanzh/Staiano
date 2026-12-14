@@ -10,6 +10,7 @@ import {
 import {
   addTerminalPlenum,
   attachDirectTerminal,
+  healProposedPlenums,
   withCatalogueBody,
   detachDirectTerminal,
   directPlenumTerminal,
@@ -37,10 +38,12 @@ import { movePlacedDevice } from "../geometry/move-device";
 import { rotateDevice90, rotatePlenum180 } from "../geometry/rotate-device";
 import {
   airConnectionRoutes,
+  computeDuctRoute,
   ductRoute,
   plenumLocalToPlan,
   setDuctRoute,
 } from "./routes";
+import { frozenDuct } from "./freeze-routes";
 import { projectSchema } from "@/schemas/project";
 import { removeSelection } from "../geometry/selection";
 import { recordOperatorChanges } from "../project-commands";
@@ -157,6 +160,71 @@ it("applica una bocchetta direttamente al plenum macchina, senza flessibile", ()
   );
   expect(p.airTerminals.find((t) => t.id === terminal.id)!.plenumId).toBeNull();
   expect(p.ducts?.some((d) => d.terminalId === terminal.id)).toBe(false);
+});
+
+it("bocchetta diretta sul corpo: niente route flessibile, freeze né riapertura", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const machine = p.hvacSystems[0].indoorUnits[0];
+  const plenum = p.plenums.find(
+    (pl) =>
+      pl.systemId === p.hvacSystems[0].id &&
+      pl.use === "supply" &&
+      (pl.attachmentId === undefined || pl.attachmentId === machine.id),
+  )!;
+  const terminal = p.airTerminals[0];
+  p = attachDirectTerminal(p, plenum.id, terminal.id);
+  const attached = p.plenums.find((pl) => pl.id === plenum.id)!;
+  // Un flessibile stantio per la bocchetta diretta (salvato prima del diretto):
+  // nessun percorso va calcolato, congelato o riaperto per lui.
+  const base = {
+    id: "direct-duct",
+    systemId: p.hvacSystems[0].id,
+    plenumId: plenum.id,
+    terminalId: terminal.id,
+    branchId: `${plenum.id}:0`,
+    kind: "flexible" as const,
+    shape: "circle" as const,
+    diameterMm: 160,
+    widthMm: null,
+    heightMm: null,
+    routing: "orthogonal" as const,
+    waypoints: [],
+    decisionOrigin: "suggested" as const,
+    locked: false,
+  };
+  const withDuct = { ...p, ducts: [base] };
+  expect(computeDuctRoute(withDuct, base)).toEqual([]);
+  expect(frozenDuct(withDuct, base)).toBe(base);
+  const frozen = {
+    ...base,
+    routing: "manual" as const,
+    decisionOrigin: "calculated" as const,
+    waypoints: [{ x: 1, y: 1, elevationM: 2.5 }],
+  };
+  const moved = {
+    ...p,
+    plenums: p.plenums.map((item) =>
+      item.id === plenum.id
+        ? {
+            ...item,
+            attachmentId: machine.id,
+            position: { x: item.position.x + 0.1, y: item.position.y },
+          }
+        : item,
+    ),
+    ducts: [frozen],
+  };
+  const healed = healProposedPlenums(moved);
+  expect(
+    healed.plenums.find((item) => item.id === plenum.id)!.position.x,
+  ).toBeCloseTo(attached.position.x, 6);
+  const kept = healed.ducts!.find((item) => item.id === base.id)!;
+  expect(kept.routing).toBe("manual");
+  expect(kept.decisionOrigin).toBe("calculated");
+  expect(kept.waypoints).toEqual(frozen.waypoints);
 });
 
 it("retains machine geometry and saved hoses when the historic attachment is null", () => {

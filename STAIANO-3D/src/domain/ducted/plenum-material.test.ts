@@ -197,6 +197,33 @@ it("l'heal a soffitto corregge la quota salvata sbagliata anche con x/y giusti",
   expectReopened(healed, ductId);
 });
 
+it("l'heal non sposta la quota del plenum a soffitto manuale né riapre il suo percorso calcolato", () => {
+  let p = fixture();
+  p = addTerminalPlenum(p, p.airTerminals[0].id);
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const terminal = p.airTerminals[0];
+  const plenum = p.plenums.find((item) => item.attachmentId === terminal.id)!;
+  p = freezeCalculated(p, plenum.id);
+  const ductId = (p.ducts ?? []).find((item) => item.plenumId === plenum.id)!.id;
+  const savedElevation = plenum.elevationM! + 0.1;
+  const manualWrongQuota = {
+    ...p,
+    plenums: p.plenums.map((item) =>
+      item.id === plenum.id
+        ? { ...item, status: "manual" as const, elevationM: savedElevation }
+        : item,
+    ),
+  };
+  const healed = healProposedPlenums(manualWrongQuota);
+  const healedPlenum = healed.plenums.find((item) => item.id === plenum.id)!;
+  // La quota salvata del manuale resta intatta al load (come a parete/macchina).
+  expect(healedPlenum.elevationM).toBeCloseTo(savedElevation, 9);
+  const kept = healed.ducts!.find((item) => item.id === ductId)!;
+  expect(kept.routing).toBe("manual");
+  expect(kept.decisionOrigin).toBe("calculated");
+  expect(kept.waypoints).toEqual([{ x: 1, y: 1, elevationM: 2.5 }]);
+});
+
 it("l'heal del plenum macchina manuale riallinea x/y e conserva lo scostamento di quota scelto", () => {
   let p = fixture();
   p = placeSupplyPlenum(p, p.hvacSystems[0].id);
