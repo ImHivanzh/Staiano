@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
+  directPlenumOpening,
   directPlenumRectSize,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
@@ -241,6 +242,63 @@ it("clamps a vertical wall EDLS inlet on the short side, height untouched", () =
   expect(inlet.width).toBeCloseTo(0.078);
   expect(inlet.height * 1000).toBeLessThanOrEqual(2050 - 12);
   expect(inlet.height).toBeCloseTo(0.216);
+});
+
+it("bocchetta diretta sul corpo: apertura sempre sul fondo, anche a parete (EGA6)", () => {
+  // La posa diretta sta sotto il corpo per ogni montaggio: con il foro sulla
+  // faccia frontale il fondo restava pieno e copriva la griglia (incassata
+  // dietro la lamiera in F4).
+  const ega = directPlenumOpening({
+    shape: "rectangle",
+    faceWidthMm: 600,
+    faceHeightMm: 400,
+    plenumWidthMm: 700,
+    boxDepthM: 0.56,
+  });
+  expect(ega).not.toBeNull();
+  expect(ega!.side).toBe("bottom");
+  expect(ega!.opening).toEqual({ width: 0.588, height: 0.388 });
+  // Faccia più grande del corpo: il rettangolo si clampa a plenum e box.
+  const clamped = directPlenumOpening({
+    shape: "rectangle",
+    faceWidthMm: 600,
+    faceHeightMm: 400,
+    plenumWidthMm: 500,
+    boxDepthM: 0.3,
+  });
+  expect(clamped!.opening).toEqual({ width: 0.49, height: 0.29 });
+  // Circolare a parete: raggio sul fondo, clampato su faccia (meno cornice).
+  const round = directPlenumOpening({
+    shape: "circle",
+    nominalDiameterMm: 500,
+    faceWidthMm: 300,
+    faceHeightMm: 300,
+    plenumWidthMm: 400,
+    boxDepthM: 0.3,
+  });
+  expect(round).not.toBeNull();
+  expect(round!.side).toBe("bottom");
+  expect(round!.opening).toEqual({ radius: 0.144 });
+  // Nominale contenuto nella faccia: il raggio resta quello del collo.
+  const neck = directPlenumOpening({
+    shape: "circle",
+    nominalDiameterMm: 200,
+    faceWidthMm: 300,
+    faceHeightMm: 300,
+    plenumWidthMm: 400,
+    boxDepthM: 0.56,
+  });
+  expect(neck!.opening).toEqual({ radius: 0.1 });
+  // Senza nominale: collo dalla faccia, mai un rettangolo sotto una tonda.
+  const unnamed = directPlenumOpening({
+    shape: "circle",
+    faceWidthMm: 250,
+    faceHeightMm: 250,
+    plenumWidthMm: 400,
+    boxDepthM: 0.4,
+  });
+  expect(unnamed!.side).toBe("bottom");
+  expect(unnamed!.opening).toEqual({ radius: 0.119 });
 });
 
 it("foro diretto bottom EGA: usa l'altezza di faccia, non la depthMm assente (era 20 mm)", () => {

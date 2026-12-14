@@ -37,9 +37,10 @@ import { directPlenumTerminal } from "@/domain/ducted/attached-plenums";
 import {
   attachedPlenumFaces,
   attachedPlenumInlet,
-  directPlenumRectSize,
+  directPlenumOpening,
   plenumFaceGeometry,
   plenumOpeningFaceMm,
+  type DirectPlenumOpening,
   type PlenumOpening,
 } from "./plenum-shell";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
@@ -214,46 +215,32 @@ export function MachinePlenumShell({
   realistic?: boolean;
   /** Corpo isolato: zincato come la lamiera, anche in F4. */
   insulated?: boolean;
-  /** Bocchetta applicata direttamente: apertura sul fondo o sulla faccia frontale. */
-  direct?: {
-    side: "bottom" | "front";
-    opening: { radius: number } | { width: number; height: number };
-  } | null;
+  /** Bocchetta applicata direttamente: apertura sul fondo del corpo. */
+  direct?: DirectPlenumOpening | null;
 }) {
   const [w, h] = layout.body;
   const depth = layout.boxDepthM;
   // Apertura circolare o rettangolare della bocchetta diretta.
-  const directSide = direct?.side;
   const directRadius =
     direct && "radius" in direct.opening ? direct.opening.radius : 0;
   const directWidth =
     direct && "width" in direct.opening ? direct.opening.width : 0;
   const directHeight =
     direct && "width" in direct.opening ? direct.opening.height : 0;
-  const directHole =
-    directRadius > 0 ? { x: 0, y: 0, radius: directRadius } : null;
-  const directRect =
-    directWidth > 0 && directHeight > 0
-      ? { width: directWidth, height: directHeight }
-      : null;
   const face = useMemo(
     () =>
       plenumFaceGeometry(
         w,
         h,
-        [
-          ...layout.ports
-            .filter((port) => port.face === "front")
-            .map((port) => ({
-              x: port.position[0],
-              y: port.position[1],
-              radius: port.diameterM / 2,
-            })),
-          ...(directSide === "front" && directHole ? [directHole] : []),
-        ],
-        directSide === "front" ? (directRect ?? undefined) : undefined,
+        layout.ports
+          .filter((port) => port.face === "front")
+          .map((port) => ({
+            x: port.position[0],
+            y: port.position[1],
+            radius: port.diameterM / 2,
+          })),
       ),
-    [w, h, layout.ports, directSide, directRadius, directWidth, directHeight],
+    [w, h, layout.ports],
   );
   // Side walls: rotated ±90° about Y, so wall-local x runs along the box depth.
   const walls = useMemo(
@@ -285,15 +272,19 @@ export function MachinePlenumShell({
   // Fondo con foro per la bocchetta: la lamiera si interrompe sul collo.
   const bottom = useMemo(
     () =>
-      directSide === "bottom"
+      direct
         ? plenumFaceGeometry(
             w,
             depth,
-            directHole ? [directHole] : [],
-            directRect ?? undefined,
+            directRadius > 0
+              ? [{ x: 0, y: 0, radius: directRadius }]
+              : [],
+            directWidth > 0 && directHeight > 0
+              ? { width: directWidth, height: directHeight }
+              : undefined,
           )
         : null,
-    [w, depth, directSide, directRadius, directWidth, directHeight],
+    [w, depth, direct, directRadius, directWidth, directHeight],
   );
   useEffect(() => () => bottom?.dispose(), [bottom]);
   const color =
@@ -425,11 +416,8 @@ export function PlenumBody({
   realistic?: boolean;
   /** Corpo isolato: zincato come la lamiera, anche in F4. */
   insulated?: boolean;
-  /** Bocchetta applicata direttamente: apertura sul corpo. */
-  direct?: {
-    side: "bottom" | "front";
-    opening: { radius: number } | { width: number; height: number };
-  } | null;
+  /** Bocchetta applicata direttamente: apertura sul fondo del corpo. */
+  direct?: DirectPlenumOpening | null;
 }) {
   const [width, height] = layout.body;
   const transition = useMemo(
@@ -494,11 +482,6 @@ export function PlenumBody({
   );
 }
 
-type DirectPlenumOpening = {
-  side: "bottom" | "front";
-  opening: { radius: number } | { width: number; height: number };
-};
-
 function PlenumMesh({
   project,
   plenum: saved,
@@ -526,11 +509,6 @@ function PlenumMesh({
     () => directPlenumTerminal(project, plenum),
     [project, plenum],
   );
-  const directSide = directTerminal
-    ? directTerminal.mounting === "ceiling"
-      ? ("bottom" as const)
-      : ("front" as const)
-    : undefined;
   const directLayout = useMemo(() => {
     if (!directTerminal || !layout) return layout;
     const total = Math.max(0.2, plenum.depthMm / 1000);
@@ -553,7 +531,7 @@ function PlenumMesh({
     };
   }, [directTerminal, layout, plenum.widthMm, plenum.heightMm, plenum.depthMm]);
   const direct = useMemo<DirectPlenumOpening | null>(() => {
-    if (!directTerminal || !directSide) return null;
+    if (!directTerminal) return null;
     const family = airTerminalFamilyAtVersion(
       directTerminal.family,
       directTerminal.catalogVersion,
@@ -561,46 +539,17 @@ function PlenumMesh({
     const variant = family?.variants.find(
       (item) => item.id === directTerminal.productId,
     );
-    const nominal =
-      variant?.nominalDiameterMm ??
-      directTerminal.commercialOptions?.mountingDuctDiameterMm;
-    // Il foro non può superare la faccia: un cambio misura della bocchetta non
-    // deve far sparire l'apertura in silenzio.
-    const faceWidth = Math.max(0.01, plenum.widthMm / 1000 - 0.01);
-    const faceHeight = Math.max(
-      0.01,
-      (directSide === "bottom"
-        ? (directLayout?.boxDepthM ?? plenum.depthMm / 1000)
-        : plenum.heightMm / 1000) - 0.01,
-    );
-    if (directTerminal.shape === "circle" && nominal) {
-      const radius = Math.min(nominal / 2000, faceWidth / 2, faceHeight / 2);
-      return radius > 0.005 ? { side: directSide, opening: { radius } } : null;
-    }
-    // A parete in verticale gli assi della faccia si scambiano (solo front).
-    // Bottom usa la stessa faccia: dalla depthMm (null sulle EGA) il foro
-    // collassava a una fessura da 20 mm coperta dalla lamiera.
-    const faceMm = plenumOpeningFaceMm({
-      side: directSide,
+    return directPlenumOpening({
+      shape: directTerminal.shape,
+      nominalDiameterMm:
+        variant?.nominalDiameterMm ??
+        directTerminal.commercialOptions?.mountingDuctDiameterMm,
       faceWidthMm: airTerminalFaceWidthMm(directTerminal),
       faceHeightMm: directTerminal.heightMm,
-      wallVertical: directTerminal.wallVertical,
+      plenumWidthMm: plenum.widthMm,
+      boxDepthM: directLayout?.boxDepthM ?? plenum.depthMm / 1000,
     });
-    const size = directPlenumRectSize({
-      faceWidthMm: faceMm.widthMm,
-      faceHeightMm: faceMm.heightMm,
-      boundWidthM: faceWidth,
-      boundHeightM: faceHeight,
-    });
-    return size ? { side: directSide, opening: size } : null;
-  }, [
-    directTerminal,
-    directSide,
-    directLayout,
-    plenum.widthMm,
-    plenum.heightMm,
-    plenum.depthMm,
-  ]);
+  }, [directTerminal, directLayout, plenum.widthMm, plenum.depthMm]);
   if (plenum.attachmentId !== undefined && !geometry && !directTerminal) {
     const count = plenum.portCount ?? 1;
     const radius = (plenum.portDiameterMm ?? 160) / 2000;

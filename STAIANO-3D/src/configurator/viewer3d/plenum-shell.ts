@@ -95,10 +95,10 @@ export function attachedPlenumInlet(input: {
 }
 
 /**
- * Foro rettangolare della bocchetta diretta sul corpo, per entrambi i lati
- * (`bottom` e `front`): dimensioni dalla faccia della bocchetta (assegni già
- * risolti da `plenumOpeningFaceMm`), clampate sul corpo. Mai dalla
- * `depthMm` del terminale: le EGA non ce l'hanno e il foro collassava a 20 mm.
+ * Foro rettangolare della bocchetta diretta, solo sul fondo del corpo
+ * (`directPlenumOpening`): dimensioni dalla faccia della bocchetta,
+ * clampate sul corpo. Mai dalla `depthMm` del terminale: le EGA non ce
+ * l'hanno e il foro collassava a 20 mm.
  */
 export function directPlenumRectSize(input: {
   faceWidthMm: number;
@@ -109,6 +109,59 @@ export function directPlenumRectSize(input: {
   const width = Math.min(Math.max(0.02, input.faceWidthMm / 1000 - 0.012), input.boundWidthM);
   const height = Math.min(Math.max(0.02, input.faceHeightMm / 1000 - 0.012), input.boundHeightM);
   return width > 0.005 && height > 0.005 ? { width, height } : null;
+}
+
+export type DirectPlenumOpening = {
+  /** Sempre il fondo: è la posa di `syncAttachedPlenums`, anche per le
+   * bocchette catalogate a parete (es. EGA6). Con il foro sulla faccia
+   * frontale il fondo restava pieno e copriva la griglia (vista F4: griglia
+   * incassata dietro la lamiera). */
+  side: "bottom";
+  opening: { radius: number } | { width: number; height: number };
+};
+
+/**
+ * Apertura della bocchetta diretta sul corpo, sul fondo: dimensioni dalla
+ * faccia della bocchetta, clampate sul corpo (larghezza del plenum e
+ * profondità del box lungo l'asse della faccia). Mai dalla `depthMm` del
+ * terminale: le EGA non ce l'hanno e il foro collassava a 20 mm.
+ */
+export function directPlenumOpening(input: {
+  shape: string;
+  nominalDiameterMm?: number | null;
+  faceWidthMm: number;
+  faceHeightMm: number;
+  plenumWidthMm: number;
+  /** Profondità del box lungo l'asse di altezza della faccia, m. */
+  boxDepthM: number;
+}): DirectPlenumOpening | null {
+  // Il foro non può superare la faccia: un cambio misura della bocchetta non
+  // deve far sparire l'apertura in silenzio.
+  const boundWidthM = Math.max(0.01, input.plenumWidthMm / 1000 - 0.01);
+  const boundHeightM = Math.max(0.01, input.boxDepthM - 0.01);
+  if (input.shape === "circle") {
+    // Senza diametro nominale il collo si ricava dalla faccia (diametro
+    // minore meno cornice): mai un foro rettangolare sotto una bocchetta
+    // tonda, né nessun foro a coprirla del tutto.
+    const diameterMm =
+      input.nominalDiameterMm ??
+      Math.min(input.faceWidthMm, input.faceHeightMm);
+    const radius = Math.min(
+      diameterMm / 2000,
+      (input.faceWidthMm - 12) / 2000,
+      (input.faceHeightMm - 12) / 2000,
+      boundWidthM / 2,
+      boundHeightM / 2,
+    );
+    return radius > 0.005 ? { side: "bottom", opening: { radius } } : null;
+  }
+  const size = directPlenumRectSize({
+    faceWidthMm: input.faceWidthMm,
+    faceHeightMm: input.faceHeightMm,
+    boundWidthM,
+    boundHeightM,
+  });
+  return size ? { side: "bottom", opening: size } : null;
 }
 
 /** Six inward-thickened sheets; the terminal opening is distinct from the duct ports. */
