@@ -742,6 +742,24 @@ function PlenumMesh({
       plenum.depthMm / 2000;
     return { length, cz, opening: direct.opening, hollow: edsc };
   })();
+  const neckRect =
+    directNeck && "width" in directNeck.opening ? directNeck.opening : null;
+  const neckMaterial = (
+    <meshStandardMaterial
+      color={
+        realistic
+          ? plenumMaterial(plenum) === "insulated"
+            ? INSULATED_GREEN
+            : "#c6cbcc"
+          : selected
+            ? "#67c8de"
+            : "#aebbbd"
+      }
+      metalness={realistic ? 0.62 : 0.65}
+      roughness={realistic ? 0.38 : 0.4}
+      side={THREE.DoubleSide}
+    />
+  );
   return (
     <group position={[0, 0, -plenum.depthMm / 2000]}>
       {directLayout ? (
@@ -777,17 +795,21 @@ function PlenumMesh({
           />
         </mesh>
       )}
-      {directNeck && (
-        <mesh
-          position={[
-            0,
-            -plenum.heightMm / 2000 - directNeck.length / 2,
-            directNeck.cz,
-          ]}
-          castShadow
-          receiveShadow
-        >
-          {"radius" in directNeck.opening ? (
+      {/* Collo cavo (niente tappo pieno): il tappo a filo soffitto dietro le
+          lamelle, da angolazione radente, si proietta sfalsato oltre la
+          griglia e la copre come un componente disallineato. Il tubo aperto
+          lascia vedere l'interno del plenum attraverso le feritoie. */}
+      {directNeck &&
+        ("radius" in directNeck.opening ? (
+          <mesh
+            position={[
+              0,
+              -plenum.heightMm / 2000 - directNeck.length / 2,
+              directNeck.cz,
+            ]}
+            castShadow
+            receiveShadow
+          >
             <cylinderGeometry
               args={[
                 directNeck.opening.radius,
@@ -795,34 +817,51 @@ function PlenumMesh({
                 directNeck.length,
                 32,
                 1,
-                directNeck.hollow,
+                true,
               ]}
             />
-          ) : (
-            <boxGeometry
-              args={[
-                directNeck.opening.width,
-                directNeck.length,
-                directNeck.opening.height,
-              ]}
-            />
-          )}
-          <meshStandardMaterial
-            color={
-              realistic
-                ? plenumMaterial(plenum) === "insulated"
-                  ? INSULATED_GREEN
-                  : "#c6cbcc"
-                : selected
-                  ? "#67c8de"
-                  : "#aebbbd"
-            }
-            metalness={realistic ? 0.62 : 0.65}
-            roughness={realistic ? 0.38 : 0.4}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
+            {neckMaterial}
+          </mesh>
+        ) : (
+          neckRect && (
+            <>
+              {([-1, 1] as const).map((side) => (
+                <mesh
+                  key={`x${side}`}
+                  position={[
+                    side * (neckRect.width / 2 - 0.001),
+                    -plenum.heightMm / 2000 - directNeck.length / 2,
+                    directNeck.cz,
+                  ]}
+                  castShadow
+                  receiveShadow
+                >
+                  <boxGeometry
+                    args={[0.002, directNeck.length, neckRect.height]}
+                  />
+                  {neckMaterial}
+                </mesh>
+              ))}
+              {([-1, 1] as const).map((side) => (
+                <mesh
+                  key={`z${side}`}
+                  position={[
+                    0,
+                    -plenum.heightMm / 2000 - directNeck.length / 2,
+                    directNeck.cz + side * (neckRect.height / 2 - 0.001),
+                  ]}
+                  castShadow
+                  receiveShadow
+                >
+                  <boxGeometry
+                    args={[neckRect.width, directNeck.length, 0.002]}
+                  />
+                  {neckMaterial}
+                </mesh>
+              ))}
+            </>
+          ))
+        )}
     </group>
   );
 }
