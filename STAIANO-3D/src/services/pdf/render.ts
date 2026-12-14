@@ -1870,6 +1870,28 @@ export async function renderDossierPdf(
   const plenumRows = isPlenums ? plenumSheets(p) : [];
   const plenumPortCount = (sheet: (typeof plenumRows)[number]) =>
     sheet.geometry?.ports.length ?? sheet.result.branches.length;
+  // Sfilo: gli stacchi sono i branch reali (calculatePlenum esclude già la
+  // diretta); niente default Ø/conteggio inventato per questi corpi.
+  const directPlenumPortsText = (pl: Project["plenums"][number]) => {
+    const result = pl.systemId
+      ? calculatePlenum(p, pl.systemId, pl.use)
+      : null;
+    if (result?.status === "unavailable")
+      return "sfilo · stacchi da verificare";
+    const branches = result?.branches ?? [];
+    if (!branches.length) return "sfilo · bocchetta diretta";
+    const diameters = branches
+      .map((b) => b.diameterMm)
+      .filter((d): d is number => d != null);
+    if (!diameters.length)
+      return `${branches.length} stacchi · Ø da verificare + sfilo`;
+    const grouped = new Map<number, number>();
+    for (const d of diameters) grouped.set(d, (grouped.get(d) ?? 0) + 1);
+    const parts = [...grouped].map(([d, c]) => `${c} × Ø ${n(d, 0)} mm`);
+    const nullCount = branches.length - diameters.length;
+    if (nullCount) parts.push(`${nullCount} Ø da verificare`);
+    return `${parts.join(", ")} + sfilo`;
+  };
   /** Copertina dedicata: la macchina e i due lati, non il progetto intero. */
   const drawPlenumsCover = () => {
     coverPage = doc.addPage([width, height]);
@@ -2519,7 +2541,9 @@ export async function renderDossierPdf(
         separate.map((pl) => [
           `${data.codes.get(pl.id)} - ${pl.use === "supply" ? "mandata" : "ripresa"}; ${pl.attachmentId ? (data.codes.get(pl.attachmentId) ?? "elemento") : "da collegare"}`,
           `${n(pl.widthMm)} x ${n(pl.heightMm)} x ${n(pl.depthMm)} mm`,
-          `${pl.portCount ?? 1} x diam. ${pl.portDiameterMm ?? 160} mm; ${n(pl.elevationM ?? 0)} m`,
+          pl.directTerminalId
+            ? `${directPlenumPortsText(pl)}; ${n(pl.elevationM ?? 0)} m`
+            : `${pl.portCount ?? 1} x diam. ${pl.portDiameterMm ?? 160} mm; ${n(pl.elevationM ?? 0)} m`,
         ]),
         [0.38, 0.34, 0.28],
         undefined,
@@ -3306,7 +3330,9 @@ ${m.sku}` : ""}`,
           `${data.codes.get(pl.id)} - ${pl.model ?? "Plenum"}`,
           `${pl.use === "supply" ? "Mandata" : "Ripresa"}; ${pl.attachmentId ? (data.codes.get(pl.attachmentId) ?? "elemento") : "da collegare"}`,
           `${n(pl.widthMm)} x ${n(pl.heightMm)} x ${n(pl.depthMm)}`,
-          `${pl.portCount ?? 1} x diam. ${pl.portDiameterMm ?? 160} mm; quota ${n(pl.elevationM ?? 0)} m`,
+          pl.directTerminalId
+            ? `${directPlenumPortsText(pl)}; quota ${n(pl.elevationM ?? 0)} m`
+            : `${pl.portCount ?? 1} x diam. ${pl.portDiameterMm ?? 160} mm; quota ${n(pl.elevationM ?? 0)} m`,
         ]),
         [0.25, 0.25, 0.25, 0.25],
       );

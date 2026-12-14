@@ -1,11 +1,15 @@
 import { expect, it } from "vitest";
-import { guidedProjectFixture } from "../../../tests/guided-fixture";
+import {
+  guidedProjectFixture,
+  addGuidedTerminal,
+} from "../../../tests/guided-fixture";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { hvacCatalog } from "@/domain/catalogs/hvac";
 import { addOperatorTerminal } from "@/domain/air-terminals/operator";
 import {
   addPlenumOnMachine,
   addTerminalPlenum,
+  attachDirectTerminal,
   connectPlenum,
   syncAttachedPlenums,
 } from "./attached-plenums";
@@ -647,4 +651,19 @@ it("plenum terminale a parete dal lato sbagliato: sync lo riposa a parità di di
       saved.position.y - syncedTerminal.position.y,
     ),
   ).toBeCloseTo(distance, 1);
+});
+
+it("solo-sfilo su macchina generica senza raccordo: nessun porto provvisorio", () => {
+  let p = guidedProjectFixture();
+  const systemId = p.hvacSystems[0].id;
+  p = placeMachineOnPlan(p, systemId, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = placeSupplyPlenum(p, systemId);
+  delete p.hvacSystems[0].genericMachine!.dischargeConnection;
+  const plenum = p.plenums.find(
+    (item) => item.systemId === systemId && item.use === "supply",
+  )!;
+  p = attachDirectTerminal(p, plenum.id, p.airTerminals[0].id);
+  const saved = p.plenums.find((item) => item.id === plenum.id)!;
+  expect(placedPlenumGeometry(p, saved)?.ports).toHaveLength(0);
 });

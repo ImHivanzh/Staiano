@@ -162,6 +162,25 @@ it("applica una bocchetta direttamente al plenum macchina, senza flessibile", ()
   expect(p.ducts?.some((d) => d.terminalId === terminal.id)).toBe(false);
 });
 
+it("sfilo: lo stacco salvato esclude la diretta e la riconta allo stacco", () => {
+  let p = guidedProjectFixture();
+  p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });
+  p = addGuidedTerminal(p, 1000);
+  p = addGuidedTerminal(p, 1000);
+  const [direct, other] = p.airTerminals;
+  p = placeSupplyPlenum(p, p.hvacSystems[0].id);
+  const machinePlenum = p.plenums.find(
+    (pl) => pl.systemId === p.hvacSystems[0].id && pl.use === "supply",
+  )!;
+  p = addTerminalPlenum(p, direct.id);
+  p = addTerminalPlenum(p, other.id);
+  expect(p.plenums.find((pl) => pl.id === machinePlenum.id)?.portCount).toBe(2);
+  p = attachDirectTerminal(p, machinePlenum.id, direct.id);
+  expect(p.plenums.find((pl) => pl.id === machinePlenum.id)?.portCount).toBe(1);
+  p = detachDirectTerminal(p, machinePlenum.id);
+  expect(p.plenums.find((pl) => pl.id === machinePlenum.id)?.portCount).toBe(2);
+});
+
 it("bocchetta diretta sul corpo: niente route flessibile, freeze né riapertura", () => {
   let p = guidedProjectFixture();
   p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 3, y: 3 });

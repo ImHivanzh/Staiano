@@ -6,6 +6,7 @@ import type {
 } from "@/schemas/project";
 import { newId } from "@/domain/project";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
+import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 import { calculatePlenum } from "./plenum";
 import {
@@ -237,7 +238,9 @@ function provisionalMachineGeometry(
   );
   const machineUnit = system ? plenumMachineUnit(project, plenum) : undefined;
   if (!system || !machineUnit) return null;
-  const count = Math.max(1, plenum.portCount ?? 1);
+  const count = plenum.directTerminalId
+    ? Math.max(0, plenum.portCount ?? 1)
+    : Math.max(1, plenum.portCount ?? 1);
   const diameterMm = plenum.portDiameterMm ?? 160;
   // Un numero di stacchi per indice: i rami veri del calcolo portano gli id dei
   // terminali ai percorsi, quelli che mancano restano col diametro dichiarato.
@@ -391,6 +394,43 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   // Il calcolo copre gli stacchi salvati? Con meno rami di quelli dichiarati
   // (terminali non ancora configurati) si quota sui portCount del plenum.
   const declared = Math.max(1, plenum.portCount ?? 1);
+  // Sfilo: la diretta non è uno stacco. Un progetto salvato prima della
+  // correzione può avere `portCount` stantio che la include: si sottrae qui,
+  // con pavimento ai branch reali (idempotente rispetto ad attachDirectTerminal).
+  let declaredEff = declared;
+  if (plenum.directTerminalId && declared > result.branches.length) {
+    const withoutDirect = {
+      ...project,
+      plenums: project.plenums.map((p) =>
+        p.id === plenum.id ? { ...p, directTerminalId: null } : p,
+      ),
+    };
+    let nDirect = calculatePlenum(
+      withoutDirect,
+      plenum.systemId,
+      plenum.use,
+    ).branches.filter((b) =>
+      b.terminalIds.includes(plenum.directTerminalId!),
+    ).length;
+    if (!nDirect) {
+      // Clone "unavailable" (branches vuoti per early-return): i porti della
+      // diretta si ricavano dalla famiglia di catalogo come in calculatePlenum.
+      const direct = project.airTerminals.find(
+        (t) => t.id === plenum.directTerminalId,
+      );
+      if (direct) {
+        const variant = airTerminalFamilyAtVersion(
+          direct.family,
+          direct.catalogVersion,
+        )?.variants.find((v) => v.id === direct.productId);
+        nDirect = variant?.connectionDiametersMm?.length || 1;
+      }
+    }
+    declaredEff = Math.max(result.branches.length, declared - nDirect);
+  }
+  const effectivePlenum = plenum.directTerminalId
+    ? { ...plenum, portCount: declaredEff }
+    : plenum;
   // La lunghezza copre ogni indice di ramo: `machinePlenumGeometry` legge la
   // faccia da `sides[branchIndex]`, e i rami invalidi tengono il loro indice
   // anche se non producono un porto in `complete.ports`.
@@ -406,8 +446,8 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
   const completeCovers =
     !!complete &&
     (complete.ports.length
-      ? complete.ports.length >= declared
-      : declared === 1);
+      ? complete.ports.length >= declaredEff
+      : declaredEff <= 1);
   // La geometria completa si ricalcola sulle facce chieste: gli stacchi laterali
   // si impacchettano lungo la profondità, non restano tutti sullo stesso punto.
   const system = project.hvacSystems.find(
@@ -430,13 +470,13 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
             sides,
           )
       : // Senza stacchi calcolati la scatola si quota su quelli dichiarati.
-        provisionalMachineGeometry(project, plenum, sides, result.branches);
+        provisionalMachineGeometry(project, effectivePlenum, sides, result.branches);
   // Macchina senza raccordo dichiarato e un solo stacco: il ricalcolo non ha
   // bocca d'ingresso, quindi vale il corpo salvato come ingresso (stessa via
   // dei plenum con più stacchi dichiarati) invece del box solo in filo.
   const withBody = calculated?.bodyWidthMm
     ? calculated
-    : provisionalMachineGeometry(project, plenum, sides, result.branches, true);
+    : provisionalMachineGeometry(project, effectivePlenum, sides, result.branches, true);
   if (
     !withBody?.inlet ||
     !withBody.bodyWidthMm ||

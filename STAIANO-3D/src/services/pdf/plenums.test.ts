@@ -3,7 +3,10 @@ import { pdfQaFixture } from "../../../scripts/verification/pdf-fixture";
 import { guidedProjectFixture, addGuidedTerminal } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
 import { placeSupplyPlenum } from "@/domain/ducted/placement";
-import { attachDirectTerminal } from "@/domain/ducted/attached-plenums";
+import {
+  addTerminalPlenum,
+  attachDirectTerminal,
+} from "@/domain/ducted/attached-plenums";
 import { drawingGeometry, machineAssemblyDrawing, plenumTechnicalDrawing } from "@/domain/ducted/technical-view";
 import { plenumSheets } from "./plenums";
 import { renderDossierPdf } from "./render";
@@ -90,17 +93,66 @@ describe("Plenum macchina PDF", () => {
     const directPoints = wallDrawing.polygons.filter((part) => part.color === "#465660").flatMap((part) => part.points);
     expect(Math.max(...directPoints.map(([, y]) => y))).toBeCloseTo(-sheet.body!.heightMm / 2);
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const task = pdfjs.getDocument({ data: await renderDossierPdf(project, { variant: "plenums" }) });
-    const pdf = await task.promise;
-    try {
-      const text = (await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) =>
-        (await (await pdf.getPage(i + 1)).getTextContent()).items.map((item) => "str" in item ? item.str : "").join(" "),
-      ))).join(" ");
-      expect(text).toContain("Bocchetta diretta");
-      expect(text).toContain("senza flessibile");
-      expect(text).toContain("non viene conteggiato come stacco circolare");
-      expect(text).not.toContain("il corpo si quota sul solo raccordo macchina");
-    } finally { await task.destroy(); }
+    const textOf = async (variant: "plenums" | "summary" | "complete") => {
+      const task = pdfjs.getDocument({ data: await renderDossierPdf(project, { variant }) });
+      const pdf = await task.promise;
+      try {
+        return (await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) =>
+          (await (await pdf.getPage(i + 1)).getTextContent()).items.map((item) => "str" in item ? item.str : "").join(" "),
+        ))).join(" ");
+      } finally { await task.destroy(); }
+    };
+    const plenumsText = await textOf("plenums");
+    expect(plenumsText).toContain("Bocchetta diretta");
+    expect(plenumsText).toContain("senza flessibile");
+    expect(plenumsText).toContain("non viene conteggiato come stacco circolare");
+    expect(plenumsText).not.toContain("il corpo si quota sul solo raccordo macchina");
+    for (const variant of ["summary", "complete"] as const) {
+      const text = await textOf(variant);
+      expect(text).toContain("sfilo · bocchetta diretta");
+      expect(text).not.toContain("x diam. 160");
+    }
+  });
+
+  it("B2: sfilo con un altro stacco vero non inventa un secondo collare", async () => {
+    let project = guidedProjectFixture();
+    const systemId = project.hvacSystems[0].id;
+    project = placeMachineOnPlan(project, systemId, project.rooms[0].id, { x: 3, y: 3 });
+    project = addGuidedTerminal(project, 1000);
+    project = addGuidedTerminal(project, 1000);
+    const [direct, other] = project.airTerminals;
+    project = placeSupplyPlenum(project, systemId);
+    const machinePlenum = project.plenums.find((item) => item.systemId === systemId && item.use === "supply")!;
+    project = addTerminalPlenum(project, direct.id);
+    project = addTerminalPlenum(project, other.id);
+    // Precondizione B2: il plenum macchina ha contato entrambi i terminali.
+    expect(project.plenums.find((item) => item.id === machinePlenum.id)?.portCount).toBe(2);
+    project = attachDirectTerminal(project, machinePlenum.id, direct.id);
+    expect(project.plenums.find((item) => item.id === machinePlenum.id)?.portCount).toBe(1);
+    const sheet = plenumSheets(project).find((item) => item.systemId === systemId && item.use === "supply")!;
+    expect(sheet.directTerminal?.id).toBe(direct.id);
+    expect(sheet.geometry?.ports).toHaveLength(1);
+    expect(sheet.geometry!.ports[0].branch.terminalIds).toEqual([other.id]);
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const textOf = async (variant: "plenums" | "summary" | "complete") => {
+      const task = pdfjs.getDocument({ data: await renderDossierPdf(project, { variant }) });
+      const pdf = await task.promise;
+      try {
+        return (await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) =>
+          (await (await pdf.getPage(i + 1)).getTextContent()).items.map((item) => "str" in item ? item.str : "").join(" "),
+        ))).join(" ");
+      } finally { await task.destroy(); }
+    };
+    const plenumsText = await textOf("plenums");
+    expect(plenumsText).toContain("1 collari + sfilo");
+    expect(plenumsText).not.toContain("2 collari");
+    const expectedRow = `1 × Ø ${sheet.result.branches[0].diameterMm} mm + sfilo`;
+    for (const variant of ["summary", "complete"] as const) {
+      const text = await textOf(variant);
+      expect(text).toContain(expectedRow);
+      expect(text).not.toContain("x diam. 160");
+      expect(text).toContain("sfilo");
+    }
   });
 
   it("scrive un PDF dedicato con macchina, lati e stacchi", async () => {

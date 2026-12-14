@@ -340,6 +340,19 @@ export function attachDirectTerminal(
       .filter((t) => t.id !== terminal.id && t.plenumId === plenumId)
       .map((t) => t.id),
   );
+  // La diretta esce dai branches: lo stacco salvato non deve contarla più,
+  // altrimenti resta un collare fantasma (Ø di riserva) nel riepilogo.
+  const branchesBefore = plenum.systemId
+    ? calculatePlenum(project, plenum.systemId, plenum.use).branches
+    : [];
+  const nDirect = branchesBefore.filter((b) =>
+    b.terminalIds.includes(terminal.id),
+  ).length;
+  const branchesAfterCount = branchesBefore.length - nDirect;
+  const directPortCount =
+    plenum.portCount != null
+      ? Math.max(branchesAfterCount, plenum.portCount - nDirect)
+      : null;
   const next: Project = {
     ...project,
     // Il plenum dedicato della bocchetta non serve più: il corpo è uno solo.
@@ -355,6 +368,11 @@ export function attachDirectTerminal(
             heightMm: height,
             depthMm: depth,
             status: "manual" as const,
+            ...(directPortCount != null
+              ? directPortCount === 0
+                ? { portCount: undefined, portDiameterMm: undefined }
+                : { portCount: directPortCount }
+              : {}),
           };
         if (p.directTerminalId === terminal.id)
           return { ...p, directTerminalId: null };
@@ -383,37 +401,67 @@ export function detachDirectTerminal(
   const plenum = project.plenums.find((p) => p.id === plenumId);
   if (!plenum?.directTerminalId) return project;
   const terminalId = plenum.directTerminalId;
-  return syncAttachedPlenums(
-    {
-      ...project,
-      plenums: project.plenums.map((p) =>
-        p.id === plenumId ? { ...p, directTerminalId: null } : p,
-      ),
-      airTerminals: project.airTerminals.map((t) => {
-        if (t.id !== terminalId || t.plenumId !== plenumId) return t;
-        // Da diretta la quota wall era "faccia sotto il plenum": da libera
-        // diventa centro wall (envelope ±altezza/2) con la sommità a filo
-        // della faccia inferiore del plenum. Il solo +=profondità/2 lascerebbe
-        // ~1 cm d'overlap quando altezza di faccia > profondità resa
-        // (EDLS: 80 contro 60 mm), falsa collisione col plenum staccato.
-        const plenumBottom =
-          plenum.elevationM != null
-            ? plenum.elevationM - plenum.heightMm / 2000
-            : null;
-        return {
-          ...t,
-          plenumId: null,
-          elevationM:
-            t.mounting === "wall" && t.elevationM != null
-              ? plenumBottom != null
-                ? plenumBottom - t.heightMm / 2000
-                : t.elevationM + airTerminalRenderDepthMm(t) / 2000
-              : t.elevationM,
-        };
-      }),
-    },
-    project,
-  );
+  const intermediate: Project = {
+    ...project,
+    plenums: project.plenums.map((p) =>
+      p.id === plenumId ? { ...p, directTerminalId: null } : p,
+    ),
+    airTerminals: project.airTerminals.map((t) => {
+      if (t.id !== terminalId || t.plenumId !== plenumId) return t;
+      // Da diretta la quota wall era "faccia sotto il plenum": da libera
+      // diventa centro wall (envelope ±altezza/2) con la sommità a filo
+      // della faccia inferiore del plenum. Il solo +=profondità/2 lascerebbe
+      // ~1 cm d'overlap quando altezza di faccia > profondità resa
+      // (EDLS: 80 contro 60 mm), falsa collisione col plenum staccato.
+      const plenumBottom =
+        plenum.elevationM != null
+          ? plenum.elevationM - plenum.heightMm / 2000
+          : null;
+      return {
+        ...t,
+        plenumId: null,
+        elevationM:
+          t.mounting === "wall" && t.elevationM != null
+            ? plenumBottom != null
+              ? plenumBottom - t.heightMm / 2000
+              : t.elevationM + airTerminalRenderDepthMm(t) / 2000
+            : t.elevationM,
+      };
+    }),
+  };
+  // Da libera la bocchetta torna branch: lo stacco salvato la riconta.
+  // Anche il solo-sfilo (portCount azzerato all'attach) va ricalcolato:
+  // saltare il passaggio lascerebbe il riepilogo al default inventato.
+  if (plenum.systemId) {
+    const branches = calculatePlenum(
+      intermediate,
+      plenum.systemId,
+      plenum.use,
+    ).branches;
+    if (branches.length || plenum.portCount != null) {
+      const count = Math.max(branches.length, plenum.portCount ?? 0);
+      const diameters = branches.map((b) => b.diameterMm);
+      const uniqueDiameters = new Set(diameters);
+      const portDiameterMm =
+        count === 0
+          ? undefined
+          : branches.length &&
+              diameters.every((d) => d != null) &&
+              uniqueDiameters.size === 1
+            ? diameters[0]!
+            : plenum.portDiameterMm;
+      intermediate.plenums = intermediate.plenums.map((p) =>
+        p.id === plenumId
+          ? {
+              ...p,
+              portCount: count === 0 ? undefined : count,
+              portDiameterMm,
+            }
+          : p,
+      );
+    }
+  }
+  return syncAttachedPlenums(intermediate, project);
 }
 
 type AttachmentOwner = {
