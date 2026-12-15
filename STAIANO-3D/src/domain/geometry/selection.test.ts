@@ -15,6 +15,44 @@ import {
 import { validateProject } from "@/domain/validation";
 import { decodeProject, encodeProject } from "@/services/project/format";
 import { createInstallation } from "../installations";
+import { applyDuctedSystem } from "@/domain/ducted/apply";
+import {
+  addWallControl,
+  connectWallControlToSystem,
+} from "@/domain/wall-controls/apply";
+import { applyHydronicSystem } from "@/domain/hydronic/apply";
+import { heatPumpCatalog } from "@/domain/catalogs/heat-pumps";
+import { placeMachineOnPlan } from "@/domain/ducted/graphic-installation";
+
+/** Impianto canalizzato su due stanze con comando a parete collegabile. */
+function wallControlFixture() {
+  let p = createProject();
+  p = addRectangle(p, p.floors[0].id, {
+    width: 4,
+    length: 4,
+    height: 2.7,
+    name: "Camera",
+    origin: { x: 0, y: 0 },
+  });
+  p = addRectangle(p, p.floors[0].id, {
+    width: 6,
+    length: 5,
+    height: 2.7,
+    name: "Soggiorno",
+    origin: { x: 8, y: 0 },
+  });
+  p = createInstallation(p, "ducted", p.rooms[0].id);
+  const installationId = p.installations.at(-1)!.id;
+  p = {
+    ...p,
+    installations: p.installations.map((item) =>
+      item.id === installationId
+        ? { ...item, roomIds: p.rooms.map((r) => r.id) }
+        : item,
+    ),
+  };
+  return { project: p, installationId };
+}
 
 function fixture() {
   let p = createProject();
@@ -178,5 +216,61 @@ describe("selection geometry and data preservation", () => {
       next.radiators.find((d) => d.id === p.radiators[0].id),
     ).toMatchObject(p.radiators[0]);
     expect(new Set(next.radiators.map((d) => d.id)).size).toBe(3);
+  });
+
+  it("removeSelection: macchina HVAC collegata eliminata → systemIds filtrati, l'altra resta", () => {
+    const { project, installationId } = wallControlFixture();
+    let p = applyDuctedSystem(
+      project,
+      project.rooms.map((r) => r.id),
+      "Daikin",
+      null,
+      null,
+      installationId,
+    );
+    p = placeMachineOnPlan(p, p.hvacSystems[0].id, p.rooms[0].id, { x: 2, y: 2 });
+    const firstSystem = p.hvacSystems[0];
+    p = applyDuctedSystem(
+      p,
+      [p.rooms[0].id],
+      "Daikin",
+      null,
+      null,
+      installationId,
+    );
+    const secondSystem = p.hvacSystems.at(-1)!;
+    p = addWallControl(p, installationId);
+    const control = p.wallControls[0];
+    p = connectWallControlToSystem(p, control.id, firstSystem.id);
+    p = connectWallControlToSystem(p, control.id, secondSystem.id);
+    expect(p.wallControls[0].systemIds).toEqual([
+      firstSystem.id,
+      secondSystem.id,
+    ]);
+    const next = removeSelection(p, [
+      { kind: "device", id: firstSystem.indoorUnits[0].id },
+    ]);
+    expect(next.wallControls).toHaveLength(1);
+    expect(next.wallControls[0].systemIds).toEqual([secondSystem.id]);
+  });
+
+  it("removeSelection: pompa idronica collegata eliminata → id rimosso da systemIds", () => {
+    const { project, installationId } = wallControlFixture();
+    let p = addWallControl(project, installationId);
+    const control = p.wallControls[0];
+    p = applyHydronicSystem(p, {
+      productId: heatPumpCatalog.products[0].id,
+      roomIds: [p.rooms[0].id],
+      fanCoilIds: [],
+      operatingPointIndex: 0,
+    });
+    const hydronic = p.hydronicSystems![0];
+    p = connectWallControlToSystem(p, control.id, hydronic.id);
+    expect(p.wallControls[0].systemIds).toEqual([hydronic.id]);
+    const next = removeSelection(p, [
+      { kind: "device", id: hydronic.outdoorUnit.id },
+    ]);
+    expect(next.wallControls).toHaveLength(1);
+    expect(next.wallControls[0].systemIds).toEqual([]);
   });
 });

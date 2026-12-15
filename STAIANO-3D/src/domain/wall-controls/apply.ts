@@ -61,21 +61,22 @@ function assertInstallationType(project: Project, installationId: string) {
   return installation;
 }
 
-function assertSystemBelongs(
+function assertSystemsBelong(
   project: Project,
-  systemId: string | null,
+  systemIds: readonly string[],
   installationId: string,
 ) {
-  if (!systemId) return;
-  const system = systemOf(project, systemId);
-  if (
-    !system ||
-    (system.installationId !== undefined &&
-      system.installationId !== installationId)
-  )
-    throw new Error(
-      "Il sistema specifico non appartiene all’impianto collegato.",
-    );
+  for (const systemId of systemIds) {
+    const system = systemOf(project, systemId);
+    if (
+      !system ||
+      (system.installationId !== undefined &&
+        system.installationId !== installationId)
+    )
+      throw new Error(
+        "Il sistema specifico non appartiene all’impianto collegato.",
+      );
+  }
 }
 
 type ServableRoom = Pick<Room, "id" | "floorId">;
@@ -180,7 +181,7 @@ function buildWallControl(
     // Eredita prima lo scenario dell'impianto comandato.
     scenarioId: installation.scenarioId ?? inheritableScenarioId(project),
     installationId: installation.id,
-    systemId: null,
+    systemIds: [],
     roomId: room.id,
     floorId: room.floorId,
     wallId: placement.wall.id,
@@ -398,7 +399,7 @@ export function addWallControlAt(
 export type WallControlPatch = Partial<
   Pick<
     WallControl,
-    "on" | "mode" | "setpointC" | "name" | "systemId" | "installationId" | "elevationM"
+    "on" | "mode" | "setpointC" | "name" | "systemIds" | "installationId" | "elevationM"
   >
 >;
 
@@ -419,15 +420,19 @@ export function updateWallControl(
     throw new Error(
       "Il comando è in una stanza non servita dal nuovo impianto: spostalo prima o scegli un altro impianto.",
     );
-  // Cambiando impianto, il sistema specifico precedente non è più valido.
-  const systemId =
-    patch.systemId !== undefined
-      ? patch.systemId
-      : patch.installationId !== undefined &&
-          patch.installationId !== current.installationId
-        ? null
-        : current.systemId;
-  assertSystemBelongs(project, systemId, installationId);
+  // Cambiando impianto, i sistemi specifici precedenti non sono più validi.
+  const systemIds = [
+    ...new Set(
+      patch.systemIds ??
+        (patch.installationId !== undefined &&
+        patch.installationId !== current.installationId
+          ? []
+          : (current.systemIds ?? [])),
+    ),
+  ];
+  if (systemIds.length > 100)
+    throw new Error("Troppe macchine collegate al comando a parete (massimo 100).");
+  assertSystemsBelong(project, systemIds, installationId);
   if (
     patch.setpointC !== undefined &&
     (!Number.isFinite(patch.setpointC) ||
@@ -453,7 +458,7 @@ export function updateWallControl(
     ...current,
     ...patch,
     installationId,
-    systemId,
+    systemIds,
     name: patch.name !== undefined ? patch.name.trim() : current.name,
   };
   return {
@@ -464,11 +469,62 @@ export function updateWallControl(
   };
 }
 
+/** Collega (additivo e idempotente) una macchina al comando. */
+export function connectWallControlToSystem(
+  project: Project,
+  controlId: string,
+  systemId: string,
+): Project {
+  const current = (project.wallControls ?? []).find((c) => c.id === controlId);
+  if (!current) throw new Error("Comando a parete inesistente.");
+  const systemIds = (current.systemIds ?? []).includes(systemId)
+    ? [...(current.systemIds ?? [])]
+    : [...(current.systemIds ?? []), systemId];
+  return updateWallControl(project, controlId, { systemIds });
+}
+
+/** Scollega una macchina dal comando (le altre restano). */
+export function disconnectWallControlFromSystem(
+  project: Project,
+  controlId: string,
+  systemId: string,
+): Project {
+  const current = (project.wallControls ?? []).find((c) => c.id === controlId);
+  if (!current) throw new Error("Comando a parete inesistente.");
+  return updateWallControl(project, controlId, {
+    systemIds: (current.systemIds ?? []).filter((id) => id !== systemId),
+  });
+}
+
 /** Toggle salvato per il click in preview F4. */
 export function toggleWallControl(project: Project, controlId: string): Project {
   const current = (project.wallControls ?? []).find((c) => c.id === controlId);
   if (!current) throw new Error("Comando a parete inesistente.");
   return updateWallControl(project, controlId, { on: !current.on });
+}
+
+export type WallControlAction = "power" | "mode" | "cooler" | "warmer";
+
+/** Azione da click grafico sul display 3D/F4: aggiorna lo stato salvato. */
+export function applyWallControlAction(
+  project: Project,
+  controlId: string,
+  action: WallControlAction,
+): Project {
+  if (action === "power") return toggleWallControl(project, controlId);
+  const current = (project.wallControls ?? []).find((c) => c.id === controlId);
+  if (!current) throw new Error("Comando a parete inesistente.");
+  if (action === "mode") {
+    const nextMode =
+      current.mode === "heat" ? "cool" : current.mode === "cool" ? "auto" : "heat";
+    return updateWallControl(project, controlId, { mode: nextMode });
+  }
+  const delta = action === "warmer" ? 0.5 : -0.5;
+  const setpointC = Math.min(
+    40,
+    Math.max(5, Math.round((current.setpointC + delta) * 2) / 2),
+  );
+  return updateWallControl(project, controlId, { setpointC });
 }
 
 export function removeWallControl(project: Project, controlId: string): Project {

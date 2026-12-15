@@ -342,7 +342,9 @@ def build(code):
             prism(c, "Profile_piastra", square(240), 10, 2, PROFILE)
         else:
             revolve(c, "Profile_anello", torus_ring(100, 150, 14), PROFILE)
-            revolve(c, "Profile_piastra", disc(100, 10), PROFILE)
+            # Closed solid, front face traversed inward: normal faces the room, so
+            # single-sided export (iOS USDZ drops DoubleSide) does not cull it.
+            revolve(c, "Profile_piastra", [(0, 12), (100, 12), (100, 10), (0, 10)], PROFILE)
         revolve(c, "Interno", disc(40, 13), DARK)
         revolve(c, "Collare", [(60, 12), (60, 60)], NECK)
     elif code == "eadd-square":

@@ -142,7 +142,11 @@ export function refreshVrvBindings(project: Project): Project {
             : room.systemType === "vrv" || room.systemType === "split"
               ? project.radiators.some((item) => item.roomId === room.id)
                 ? "radiator"
-                : project.fanCoils?.some((item) => item.roomId === room.id)
+                : (project.floorHeatingSystems ?? []).some(
+                    (row) => row.roomId === room.id,
+                  )
+                  ? "floorHeating"
+                  : project.fanCoils?.some((item) => item.roomId === room.id)
                   ? "fanCoil"
                   : "none"
               : room.systemType,

@@ -172,7 +172,11 @@ export function applySplitSystem(
                 ? r.systemType
                 : project.radiators.some((d) => d.roomId === r.id)
                   ? "radiator"
-                  : "none",
+                  : (project.floorHeatingSystems ?? []).some(
+                      (row) => row.roomId === r.id,
+                    )
+                    ? "floorHeating"
+                    : "none",
           }
         : r,
     ),

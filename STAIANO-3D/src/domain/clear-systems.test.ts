@@ -11,6 +11,7 @@ import { placeSupplyPlenum } from "./ducted/placement";
 import { generateDuctRoutes } from "./ducted/routes";
 import { applyFanCoil } from "./fan-coils/apply";
 import { applyHydronicSystem } from "./hydronic/apply";
+import { upsertFloorHeatingSystem } from "./floor-heating/apply";
 import { heatPumpCatalog } from "./catalogs/heat-pumps";
 
 function fixture() {
@@ -71,6 +72,7 @@ function fixture() {
     "radiators",
     "fanCoils",
     "hydronicSystems",
+    "floorHeatingSystems",
     "airTerminals",
     "plenums",
     "ducts",
@@ -80,7 +82,10 @@ function fixture() {
       [key]: [...(home[key] ?? []), ...(guided[key] ?? [])],
     });
   }
-  return projectSchema.parse(home);
+  const withFloor = upsertFloorHeatingSystem(home, {
+    roomId: home.rooms[0].id,
+  });
+  return projectSchema.parse(withFloor);
 }
 
 describe("clear project systems", () => {
@@ -101,6 +106,7 @@ describe("clear project systems", () => {
       "hydronicSystems",
       "radiators",
       "fanCoils",
+      "floorHeatingSystems",
       "airTerminals",
       "plenums",
       "ducts",

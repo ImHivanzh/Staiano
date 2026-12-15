@@ -22,6 +22,7 @@ const INITIAL: Hud = {
   rooms: [],
   guideRoom: "",
   toast: "",
+  walking: false,
 };
 
 const subscribe = () => () => {};
@@ -66,6 +67,7 @@ export function VrView({
   const snapLeft = () => api.current?.snap(-1);
   const snapRight = () => api.current?.snap(1);
   const toggleMode = () => api.current?.toggleMode();
+  const toggleWalk = () => api.current?.toggleWalk();
   const recenter = () => api.current?.recenter();
   const toggleGrid = () => api.current?.toggleGrid();
   const teleportToCenter = () => api.current?.teleportToCenter();
@@ -111,7 +113,11 @@ export function VrView({
         </div>
         <p className={styles.caption}>
           <span>Anteprima 3D</span>
-          <span>Trascina per orbitare</span>
+          <span>
+            {hud.walking
+              ? "WASD per muoverti · ESC per uscire"
+              : "Trascina per orbitare"}
+          </span>
         </p>
       </div>
 
@@ -219,7 +225,7 @@ export function VrView({
         {hud.inSession && !hud.handsfree && (
           <ul className={styles.hints}>
             <li>Grilletto destro su un punto a terra: teletrasporto.</li>
-            <li>Levetta analogica: rotazione a scatti di 30°.</li>
+            <li>Levetta avanti per camminare, sinistra/destra per ruotare a scatti di 30°.</li>
             <li>B / Y: menù da polso del controller connesso.</li>
             <li>Il computer può portarti in una stanza della casa.</li>
           </ul>
@@ -368,6 +374,15 @@ export function VrView({
                 {hud.mode === "table" ? "Scala 1:1" : "Tavolo"}
               </button>
             )}
+            <button
+              type="button"
+              className={styles.chip}
+              aria-pressed={hud.walking}
+              disabled={hud.status !== "ready"}
+              onClick={toggleWalk}
+            >
+              {hud.walking ? "Esci da Cammina (ESC)" : "Cammina (WASD)"}
+            </button>
             <button type="button" className={styles.chip} onClick={recenter}>
               Ricentra
             </button>
@@ -414,8 +429,19 @@ export function VrView({
             </div>
           )}
           <p className={styles.note}>
-            Clic sulla scena: teletrasporto nel punto indicato. Trascina per
-            orbitare.
+            {hud.walking ? (
+              <>
+                In cammino: WASD o frecce per muoverti, mouse per guardare,
+                ESC per uscire.
+              </>
+            ) : (
+              <>
+                «Cammina»: dentro la casa a quota occhi (WASD/frecce muovi,
+                mouse guarda, ESC esci). In alternativa: clic sulla scena
+                per teletrasportarti nel punto indicato, trascina per
+                orbitare.
+              </>
+            )}
           </p>
         </section>
       )}

@@ -19,6 +19,7 @@ import { applyFanCoil, removeFanCoil } from "./fan-coils/apply";
 import { applyHydronicSystem } from "./hydronic/apply";
 import { validateProject } from "./validation";
 import { applyRadiatorSolution } from "./radiators/apply";
+import { upsertFloorHeatingSystem } from "./floor-heating/apply";
 import { sizeRadiators } from "./radiators/size";
 import { radiatorProducts } from "./catalogs/radiators";
 
@@ -378,6 +379,19 @@ it("deletes only the selected radiator installation and resets the room when the
   expect(empty.radiators).toHaveLength(0);
   expect(empty.rooms[0].systemType).toBe("none");
   expect(decodeProject(encodeProject(empty)).installations).toHaveLength(0);
+});
+
+it("create+remove floor heating: cascata riga e systemType della stanza", () => {
+  let project = fixture();
+  const room = project.rooms[0];
+  project = upsertFloorHeatingSystem(project, { roomId: room.id });
+  expect(project.installations[0].type).toBe("floorHeating");
+  expect(project.rooms[0].systemType).toBe("floorHeating");
+  const removed = removeInstallation(project, project.installations[0].id);
+  expect(removed.floorHeatingSystems).toEqual([]);
+  expect(removed.installations).toHaveLength(0);
+  expect(removed.rooms[0].systemType).toBe("none");
+  expect(() => projectSchema.parse(removed)).not.toThrow();
 });
 
 it("adds separate radiator points covering part of the room load without replacing the first point", () => {

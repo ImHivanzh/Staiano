@@ -98,6 +98,7 @@ import {
 } from "./ducted/wall-cavity";
 import { ductScenePaths, findDuctCollisions } from "./ducted/collisions";
 import { validateHydronicSystem } from "./hydronic/validation";
+import { designRadiantFloor } from "./thermal/radiant-floor";
 import { scenarioProject } from "./scenarios";
 import {
   fanCoilDefaultPanelType,
@@ -422,16 +423,18 @@ function collectChecks(p: Project): Check[] {
           "Comando a parete acceso ma senza impianto collegato: associa un impianto con stanze servite.",
       });
     if (
-      control.systemId &&
-      !p.hvacSystems.some((s) => s.id === control.systemId) &&
-      !p.hydronicSystems?.some((s) => s.id === control.systemId)
+      (control.systemIds ?? []).some(
+        (systemId) =>
+          !p.hvacSystems.some((s) => s.id === systemId) &&
+          !p.hydronicSystems?.some((s) => s.id === systemId),
+      )
     )
       checks.push({
         code: "wallControl",
         status: "warning",
         entityId: control.id,
         message:
-          "Comando a parete: il sistema specifico collegato non esiste più. Scegli un sistema o l’intero impianto.",
+          "Comando a parete: una macchina collegata non esiste più. Ricontrolla i collegamenti del comando.",
       });
   }
   for (const unit of p.fanCoils ?? []) {
@@ -618,25 +621,27 @@ function collectChecks(p: Project): Check[] {
       });
     const radiators = p.radiators.filter((d) => d.roomId === r.id);
     const configured =
-      r.systemType === "radiator"
-        ? radiators.length > 0
-        : r.systemType === "fanCoil"
-          ? !!p.fanCoils?.some((unit) => unit.roomId === r.id) ||
-            // Stanza servita dalla rete aeraulica di un ventilconvettore canalizzato posto altrove.
-            p.hvacSystems.some(
-              (system) =>
-                system.type === "ducted" &&
-                system.roomIds.includes(r.id) &&
-                system.indoorUnits.length > 0,
-            )
-          : p.hvacSystems.some(
-              (system) =>
-                system.type === r.systemType &&
-                system.roomIds.includes(r.id) &&
-                system.indoorUnits.some(
-                  (unit) => system.type === "ducted" || unit.roomId === r.id,
-                ),
-            );
+      r.systemType === "floorHeating"
+        ? (p.floorHeatingSystems ?? []).some((row) => row.roomId === r.id)
+        : r.systemType === "radiator"
+          ? radiators.length > 0
+          : r.systemType === "fanCoil"
+            ? !!p.fanCoils?.some((unit) => unit.roomId === r.id) ||
+              // Stanza servita dalla rete aeraulica di un ventilconvettore canalizzato posto altrove.
+              p.hvacSystems.some(
+                (system) =>
+                  system.type === "ducted" &&
+                  system.roomIds.includes(r.id) &&
+                  system.indoorUnits.length > 0,
+              )
+            : p.hvacSystems.some(
+                (system) =>
+                  system.type === r.systemType &&
+                  system.roomIds.includes(r.id) &&
+                  system.indoorUnits.some(
+                    (unit) => system.type === "ducted" || unit.roomId === r.id,
+                  ),
+              );
     checks.push({
       code: "systemConfiguration",
       status: configured || r.conditioningExclusion ? "valid" : "warning",
@@ -649,6 +654,7 @@ function collectChecks(p: Project): Check[] {
         p.airTerminals.some((unit) => unit.roomId === r.id) ||
         p.fanCoils?.some((unit) => unit.roomId === r.id) ||
         p.hvacSystems.some((system) => system.roomIds.includes(r.id)) ||
+        (p.floorHeatingSystems ?? []).some((row) => row.roomId === r.id) ||
         p.hydronicSystems?.some((system) => system.roomIds.includes(r.id)))
     )
       checks.push({
@@ -680,6 +686,41 @@ function collectChecks(p: Project): Check[] {
         entityId: r.id,
       });
     }
+    if (r.netAreaM2 > 0 && r.designLoadW > 0 && !r.conditioningExclusion)
+      for (const row of (p.floorHeatingSystems ?? []).filter(
+        (item) => item.roomId === r.id,
+      )) {
+        try {
+          const design = designRadiantFloor({
+            areaM2: r.netAreaM2,
+            requiredPowerW: r.designLoadW,
+            supplyTempC: row.supplyTempC,
+            returnTempC: row.returnTempC,
+            indoorTempC: row.indoorTempC,
+            pipeToSurfaceResistanceM2KperW:
+              row.pipeToSurfaceResistanceM2KperW,
+            activeAreaFraction: row.activeAreaFraction,
+            pipeSpacingMm: row.pipeSpacingMm,
+            maxCircuitLengthM: row.maxCircuitLengthM,
+            connectionLengthPerCircuitM: row.connectionLengthPerCircuitM,
+            maxSurfaceTempC: row.maxSurfaceTempC,
+          });
+          if (!design.feasible)
+            checks.push({
+              code: "floorHeating",
+              status: "warning",
+              entityId: r.id,
+              message: `${r.name}: pavimento radiante non fattibile alle temperature impostate: ${design.warnings.join(" ")}`,
+            });
+        } catch (error) {
+          checks.push({
+            code: "floorHeating",
+            status: "invalid",
+            entityId: r.id,
+            message: `${r.name}: pavimento radiante con parametri non validi: ${error instanceof Error ? error.message : "valori fuori intervallo supportato"}`,
+          });
+        }
+      }
   }
   let overlap = 0;
   for (const opening of p.openings) {

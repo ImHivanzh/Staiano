@@ -225,6 +225,24 @@ function machineStarts(
   );
 }
 
+/** L'inversione è sicura solo quando entrambi gli stacchi appartengono alla coppia. */
+export function canReverseMachinePorts(project: Project, systemId: string, terminalId: string): boolean {
+  const terminal = project.airTerminals.find((item) => item.id === terminalId);
+  const machine = terminal && machinePlenum(project, systemId, terminal.use);
+  if (!terminal || !machine || machineStarts(project, systemId, terminalId).length !== 2) return false;
+  const geometry = placedPlenumGeometry(project, machine);
+  if (geometry) {
+    const assigned = geometry.ports.filter((port) => port.branch.terminalIds.includes(terminalId));
+    return assigned.length === 2 && assigned.every((port) => port.branch.terminalIds.length === 1);
+  }
+  const ends = project.airTerminals.filter((item) => item.systemId === systemId && item.use === terminal.use)
+    .flatMap((item) => {
+      const body = terminalPlenum(project, item);
+      return body ? attachedPlenumPorts(project, body).map(() => item.id) : [];
+    });
+  return ends.length === 2 && ends.every((id) => id === terminalId);
+}
+
 /**
  * Più bocchette sulla stessa macchina: ogni ramo parte dal proprio stacco del
  * plenum macchina (abbinamento per posizione, senza incroci) invece di
@@ -236,6 +254,7 @@ function sharedMachineStart(
   terminal: Project["airTerminals"][number],
   portIndex: number,
   starts: RoutePoint[],
+  reverseMachinePorts = false,
 ): RoutePoint | undefined {
   const plenum = machinePlenum(project, systemId, terminal.use);
   if (
@@ -262,7 +281,8 @@ function sharedMachineStart(
   const exit =
     Math.hypot(direction.x, direction.y) > 0.5 ? direction : undefined;
   const paired = uncrossedPairs(starts, ends, exit).indexOf(index);
-  return starts[paired >= 0 ? paired : index % starts.length];
+  const selected = paired >= 0 ? paired : index % starts.length;
+  return starts[reverseMachinePorts && starts.length === 2 ? 1 - selected : selected];
 }
 
 /**
@@ -275,12 +295,13 @@ function machineDuctStart(
   systemId: string,
   terminalId: string,
   portIndex = 0,
+  reverseMachinePorts = false,
 ): RoutePoint | null {
   const starts = machineStarts(project, systemId, terminalId);
   const terminal = project.airTerminals.find((t) => t.id === terminalId);
   const shared =
     terminal &&
-    sharedMachineStart(project, systemId, terminal, portIndex, starts);
+    sharedMachineStart(project, systemId, terminal, portIndex, starts, reverseMachinePorts);
   if (shared) return shared;
   const body = terminal && terminalPlenum(project, terminal);
   const source = terminal && machinePlenum(project, systemId, terminal.use);
@@ -299,7 +320,8 @@ function machineDuctStart(
     body ? attachedPlenumPorts(project, body) : [],
     exit,
   ).indexOf(portIndex);
-  return starts[paired >= 0 ? paired : portIndex] ?? null;
+  const index = paired >= 0 ? paired : portIndex;
+  return starts[reverseMachinePorts && starts.length === 2 ? 1 - index : index] ?? null;
 }
 
 function collarLead(
@@ -3041,6 +3063,7 @@ function routeKey(project: Project, duct: Duct) {
       : null;
   return JSON.stringify([
     duct.id,
+    duct.reverseMachinePorts,
     duct.kind,
     duct.diameterMm,
     duct.routing,
@@ -3382,7 +3405,7 @@ export function computeDuctRoute(
     const index = Number(duct.branchId?.split(":").at(-1) ?? 0);
     const end = attachedPlenumPorts(project, plenum)[index];
     if (!end) return [];
-    const start = machineDuctStart(project, duct.systemId, terminal.id, index);
+    const start = machineDuctStart(project, duct.systemId, terminal.id, index, duct.reverseMachinePorts);
     if (!start) return [];
     if (duct.routing === "manual") {
       // Percorso congelato: i waypoint sono già il percorso esatto, raccordi di
@@ -4142,7 +4165,7 @@ export function createDuctFromEndpoints(
     // Un percorso già tracciato dall'operatore non viene riscritto.
     if (duct.routing === "manual" && duct.waypoints.length) return duct;
     const index = Number(duct.branchId?.split(":").at(-1) ?? 0);
-    const start = machineDuctStart(next, system.id, current.id, index);
+    const start = machineDuctStart(next, system.id, current.id, index, duct.reverseMachinePorts);
     const end = ports[index];
     if (!start || !end)
       throw new Error(

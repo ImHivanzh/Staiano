@@ -2,24 +2,80 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import type { Room } from "@/schemas/project";
-import { roomLabelPoint } from "@/domain/geometry/room-label";
+import type { Point, Room } from "@/schemas/project";
+import {
+  roomLabelPoint,
+  roomLabelPointAvoiding,
+  type LabelObstacle,
+} from "@/domain/geometry/room-label";
+import { pointInPolygon } from "@/domain/geometry/primitives";
+
+/** Quota di proiezione: metà altezza stanza, clampata fra 0,6 e 1,2 m dal pavimento (piano attivo a y=0). */
+export function roomLabelElevationM(heightM?: number | null): number {
+  const h =
+    heightM != null && Number.isFinite(heightM) && heightM > 0 ? heightM : 2.7;
+  return Math.min(1.2, Math.max(0.6, 0.45 * h));
+}
+
+/**
+ * Come `roomLabelPointAvoiding`, ma se la griglia non trova candidati
+ * (e la funzione ripiega sulla base, ancora sul device) ritenta con
+ * impronta dimezzata, fino a ~0,15 m per semiasse. La verifica usa la
+ * stessa semantica del dominio: il punto colpisce un ostacolo se
+ * |dx| < halfWidth + radius e |dy| < halfHeight + radius.
+ */
+export function roomLabelPointAvoidingWithRetry(
+  polygon: Point[],
+  obstacles: readonly LabelObstacle[],
+): Point {
+  let halfWidth = 0.65,
+    halfHeight = 0.4;
+  for (;;) {
+    const point = roomLabelPointAvoiding(polygon, obstacles, halfWidth, halfHeight);
+    const hits = obstacles.some(
+      (o) =>
+        Math.abs(o.x - point.x) < halfWidth + o.radius &&
+        Math.abs(o.y - point.y) < halfHeight + o.radius,
+    );
+    if (!hits) return point;
+    if (halfWidth <= 0.15 + 1e-9 && halfHeight <= 0.15 + 1e-9) return point;
+    halfWidth = Math.max(0.15, halfWidth / 2);
+    halfHeight = Math.max(0.15, halfHeight / 2);
+  }
+}
 
 /** Labels stay in the application React root; the scene only projects coordinates. */
 export function RoomLabelProjection({
   rooms,
   elements,
+  obstacles,
 }: {
   rooms: readonly Room[];
   elements: RefObject<Map<string, HTMLButtonElement>>;
+  /** Ostacoli per stanza (device): l'ancora li evita come in 2D/PDF. */
+  obstacles?: ReadonlyMap<string, readonly LabelObstacle[]>;
 }) {
   const anchors = useMemo(
     () =>
-      rooms.map((room) => ({
-        id: room.id,
-        point: roomLabelPoint(room.polygon),
-      })),
-    [rooms],
+      rooms.map((room) => {
+        const roomObstacles = obstacles?.get(room.id) ?? [];
+        return {
+          id: room.id,
+          point: roomObstacles.length
+            ? roomLabelPointAvoidingWithRetry(room.polygon, roomObstacles)
+            : roomLabelPoint(room.polygon),
+          elevation: roomLabelElevationM(room.heightM),
+          polygon: room.polygon,
+          obstacles: roomObstacles,
+        };
+      }),
+    [rooms, obstacles],
+  );
+  // Tier-2: una pill fuori dal proprio poligono non deve finire su un device
+  // di una stanza adiacente, quindi serve l'elenco piatto di tutti gli ostacoli.
+  const allObstacles = useMemo(
+    () => (obstacles ? [...obstacles.values()].flat() : []),
+    [obstacles],
   );
   const projection = useRef({
     previous: new THREE.Matrix4(),
@@ -61,11 +117,16 @@ export function RoomLabelProjection({
       halfH: number;
       inView: boolean;
       pinned: boolean;
+      polygon: Point[] | null;
+      obstacles: readonly LabelObstacle[];
+      elevation: number;
     }[] = [];
     for (const room of anchors) {
       const label = elements.current.get(room.id);
       if (!label) continue;
-      projected.set(room.point.x, 0.03, room.point.y).project(camera);
+      projected
+        .set(room.point.x, room.elevation, room.point.y)
+        .project(camera);
       const rawX = ((projected.x + 1) / 2) * size.width,
         rawY = ((1 - projected.y) / 2) * size.height,
         // Misure lette prima di scrivere gli stili: un solo calcolo di layout.
@@ -103,22 +164,113 @@ export function RoomLabelProjection({
               Math.abs(projected.x) <= 1.15 &&
               Math.abs(projected.y) <= 1.15),
         pinned,
+        polygon: room.polygon?.length >= 3 ? room.polygon : null,
+        obstacles: room.obstacles,
+        elevation: room.elevation,
       });
     }
+    // Proiezione mondo (plan x,y a quota elevation) -> schermo, per i
+    // controlli sugli offset verticali (poligono stanza e cerchi device).
+    const toScreen = (x: number, y: number, elevation: number) => {
+      projected.set(x, elevation, y).project(camera);
+      return {
+        x: ((projected.x + 1) / 2) * size.width,
+        y: ((1 - projected.y) / 2) * size.height,
+      };
+    };
     // Più vicine alla camera e selezionata per prime: le altre cedono il posto.
     items.sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.z - b.z);
     for (const item of items) {
-      const box = { x: item.x, y: item.y, halfW: item.halfW, halfH: item.halfH };
-      const clear =
-        item.inView &&
-        (item.pinned ||
-          !placed.some((other) => labelsOverlap(box, other)));
-      if (clear) placed.push(box);
-      item.label.style.transform = `translate(${item.x}px,${item.y}px) translate(-50%,-50%)`;
+      let y = item.y;
+      let clear = false;
+      if (item.inView && item.pinned) {
+        clear = true;
+      } else if (item.inView) {
+        // Prima la posizione naturale, poi piccoli spostamenti verticali
+        // (passo = altezza pill + 4 px, fino a 3 tentativi su/giù).
+        // Tier-1: gli offset (dy != 0) restano dentro la propria stanza
+        // proiettata e fuori dai cerchi dei device proiettati; la posizione
+        // naturale (dy = 0) è accettata com'è, per non nascondere label
+        // esistenti. Tier-2 (solo se nessun Tier-1): stesso ordine, ma il
+        // controllo poligono cade — fuori device, in canvas e senza overlap
+        // bastano: un'etichetta spostata appena fuori dal bordo si legge,
+        // nascosta no. Il controllo device resta duro in entrambi i tier,
+        // ma in Tier-2 vale su TUTTI i device (anche di stanze adiacenti).
+        const step = item.halfH * 2 + 4;
+        const polygonScreen = item.polygon
+          ? item.polygon.map((p) => toScreen(p.x, p.y, item.elevation))
+          : null;
+        const toObstacleScreen = (list: readonly LabelObstacle[]) =>
+          list.map((o) => {
+            const center = toScreen(o.x, o.y, item.elevation);
+            const edge = toScreen(o.x + o.radius, o.y, item.elevation);
+            return {
+              ...center,
+              r: Math.hypot(edge.x - center.x, edge.y - center.y),
+            };
+          });
+        const obstacleScreen = toObstacleScreen(item.obstacles);
+        const allObstacleScreen = toObstacleScreen(allObstacles);
+        let tier2Y: number | null = null;
+        for (const dy of [0, step, -step, step * 2, -step * 2, step * 3, -step * 3]) {
+          const candidate = clampAxisY(item.y + dy, item.halfH, size.height);
+          const box = {
+            x: item.x,
+            y: candidate,
+            halfW: item.halfW,
+            halfH: item.halfH,
+          };
+          const fitsCanvas =
+            size.height <= item.halfH * 2 ||
+            (candidate - item.halfH >= 0 &&
+              candidate + item.halfH <= size.height);
+          const insideRoom =
+            dy === 0 ||
+            !polygonScreen ||
+            pointInPolygon({ x: item.x, y: candidate }, polygonScreen);
+          const offDevices =
+            dy === 0 ||
+            !obstacleScreen.some(
+              (o) => Math.hypot(item.x - o.x, candidate - o.y) < o.r,
+            );
+          const offAllDevices =
+            dy === 0 ||
+            !allObstacleScreen.some(
+              (o) => Math.hypot(item.x - o.x, candidate - o.y) < o.r,
+            );
+          const noOverlap = !placed.some((other) =>
+            labelsOverlap(box, other),
+          );
+          if (fitsCanvas && insideRoom && offDevices && noOverlap) {
+            y = candidate;
+            clear = true;
+            break;
+          }
+          if (
+            tier2Y === null &&
+            fitsCanvas &&
+            offAllDevices &&
+            noOverlap
+          )
+            tier2Y = candidate;
+        }
+        if (!clear && tier2Y !== null) {
+          y = tier2Y;
+          clear = true;
+        }
+      }
+      if (clear)
+        placed.push({ x: item.x, y, halfW: item.halfW, halfH: item.halfH });
+      item.label.style.transform = `translate(${item.x}px,${y}px) translate(-50%,-50%)`;
       item.label.style.visibility = clear ? "visible" : "hidden";
     }
   });
   return null;
+}
+
+/** Centro clampato nel canvas su un asse (stessa regola del posizionamento base). */
+function clampAxisY(v: number, half: number, dim: number) {
+  return dim > half * 2 ? Math.min(Math.max(v, half), dim - half) : v;
 }
 
 interface LabelBox {

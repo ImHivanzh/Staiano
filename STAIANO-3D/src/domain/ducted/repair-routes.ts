@@ -5,7 +5,7 @@ import {
   type DuctCollision,
   type DuctScenePath,
 } from "./collisions";
-import { computeDuctRoute, ductPathHits } from "./routes";
+import { canReverseMachinePorts, computeDuctRoute, ductPathHits, ductRoute } from "./routes";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { casingAt } from "../geometry/pillars";
 
@@ -15,6 +15,42 @@ import { casingAt } from "../geometry/pillars";
  * dell'operatore (`manual`) e i canali bloccati non si toccano.
  */
 const MAX_ROUNDS = 2;
+
+/** Prova insieme due rami gemelli, scambiando solo gli stacchi macchina. */
+function repairTwinPairs(project: Project, onProgress?: () => void): Project {
+  let current = project;
+  const visited = new Set<string>();
+  for (const id of collidingDuctIds(project)) {
+    onProgress?.();
+    const duct = current.ducts?.find((item) => item.id === id);
+    if (!duct?.terminalId || visited.has(duct.terminalId)) continue;
+    visited.add(duct.terminalId);
+    if (!canReverseMachinePorts(current, duct.systemId, duct.terminalId)) continue;
+    const twins = (current.ducts ?? []).filter((item) =>
+      item.terminalId === duct.terminalId && item.plenumId === duct.plenumId && item.kind === "flexible",
+    );
+    if (twins.length !== 2 || twins.some((item) => item.locked || item.decisionOrigin === "manual" || item.reverseMachinePorts)) continue;
+    const ids = new Set(twins.map((item) => item.id));
+    const auto: Project = { ...current, ducts: (current.ducts ?? []).map((item) => ids.has(item.id)
+      ? { ...item, reverseMachinePorts: true, routing: "orthogonal", waypoints: [], decisionOrigin: "suggested" }
+      : item) };
+    const calculated = twins.map((item) => {
+      const next = auto.ducts!.find((candidate) => candidate.id === item.id)!;
+      const route = ductRoute(auto, next);
+      return { item, route };
+    });
+    if (calculated.some(({ item, route }) => route.length < 3 || route.length > 102 || !flexibleDuctCurve(route, item.diameterMm ?? 160, item.flexibleProductId))) continue;
+    const candidate: Project = { ...auto, ducts: auto.ducts!.map((item) => {
+      const entry = calculated.find(({ item: original }) => original.id === item.id);
+      return entry ? { ...entry.item, reverseMachinePorts: true, routing: "manual", waypoints: entry.route.slice(1, -1), decisionOrigin: "calculated" } : item;
+    }) };
+    const paths = ductScenePaths(candidate);
+    const collisions = findDuctCollisions(candidate, paths);
+    if (twins.some((item) => collisions.has(item.id) || ductPathHits(candidate, candidate.ducts!.find((d) => d.id === item.id)!))) continue;
+    current = candidate;
+  }
+  return current;
+}
 
 /**
  * Il tubo serve un plenum dentro un finto pilastro: il suo percorso congelato
@@ -107,7 +143,16 @@ function repaired(
       item.id === duct.id ? frozen : item,
     ),
   };
-  return ductPathHits(candidate, frozen) ? null : candidate;
+  if (ductPathHits(candidate, frozen)) return null;
+  // Il controllo degli ostacoli del router non sostituisce la verifica sulla
+  // curva effettivamente disegnata: le raccordature possono invadere un tubo
+  // vicino anche quando la spezzata di progetto è libera.
+  const paths = ductScenePaths(candidate);
+  const pathIds = new Set(paths.map((path) => path.id));
+  const collision = findDuctCollisions(candidate, paths).get(duct.id);
+  if (collision?.withIds.some((id) => id !== duct.id && pathIds.has(id)))
+    return null;
+  return candidate;
 }
 
 /** Un giro di riparazione. `strict` prova prima la corsia rigida. */
@@ -179,6 +224,7 @@ export function repairCollidingRoutes(
   /** Chiamato prima di ogni canale: tiene vivo il watchdog dell'import. */
   onProgress?: () => void,
 ): Project {
+  project = repairTwinPairs(project, onProgress);
   // La corsia rigida è quella che risolve più casi reali, ma su un ventaglio
   // fitto ripiega il ramo attorno ai vicini: se lascia ancora incroci si
   // riprova senza corsia e si tiene il giro con meno canali in collisione.

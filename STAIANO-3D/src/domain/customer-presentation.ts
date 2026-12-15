@@ -21,6 +21,8 @@ const explanations: Record<Project["installations"][number]["type"], string> = {
   vrv: "Una sola unità esterna serve più unità interne, una per ambiente. La potenza si distribuisce dove serve, con consumi contenuti e regolazione stanza per stanza.",
   fanCoil:
     "I ventilconvettori sono alimentati ad acqua dalla pompa di calore: una ventola spinge l’aria sulla batteria calda o fredda. Ogni apparecchio si regola da solo, anche in silenzio.",
+  floorHeating:
+    "Sotto il pavimento scorrono tubi che distribuiscono acqua calda a bassa temperatura: il calore sale in modo uniforme da tutta la superficie, senza apparecchi a parete e con una sensazione di comfort molto gradevole.",
 };
 
 const kw = (watts: number) =>

@@ -35,6 +35,7 @@ const TOP_LEVEL_ARRAY_CAPS = {
   radiators: 2000,
   fanCoils: 2000,
   wallControls: 2000,
+  floorHeatingSystems: 2000,
   airTerminals: 2000,
   sourceFilesMetadata: 100,
 } as const;
@@ -241,6 +242,7 @@ export function migrateProject(data: unknown): unknown {
   }
   if (version === 15) {
     // v16 aggiunge i comandi a parete con display: nessun comando nei file vecchi.
+    // v18 generalizza systemId→systemIds: normalizzato alla sezione finale.
     const old = data as Record<string, unknown>;
     return migrateProject({
       ...old,
@@ -248,21 +250,58 @@ export function migrateProject(data: unknown): unknown {
       wallControls: Array.isArray(old.wallControls) ? old.wallControls : [],
     });
   }
+  if (version === 16) {
+    // v17 aggiunge i sistemi a pavimento radiante: nessun sistema nei file vecchi.
+    const old = data as Record<string, unknown>;
+    return migrateProject({
+      ...old,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      floorHeatingSystems: Array.isArray(old.floorHeatingSystems)
+        ? old.floorHeatingSystems
+        : [],
+    });
+  }
+  if (version === 17) {
+    // v18: comando a parete da systemId singolo a systemIds (sezione finale).
+    return migrateProject({
+      ...(data as Record<string, unknown>),
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+    });
+  }
   if (version !== CURRENT_SCHEMA_VERSION)
     throw new Error("Migration mancante per questa versione progetto.");
   const old = data as Record<string, unknown>;
-  if (!Array.isArray(old.plenums) || !Array.isArray(old.airTerminals))
-    return data;
-  const terminals = old.airTerminals;
+  // v18: systemId legacy → systemIds (una sola volta, tutti i cammini).
+  const normalized: Record<string, unknown> = Array.isArray(old.wallControls)
+    ? {
+        ...old,
+        wallControls: old.wallControls.map((item) => {
+          if (!item || typeof item !== "object") return item;
+          const c = item as Record<string, unknown>;
+          const { systemId, ...rest } = c;
+          return {
+            ...rest,
+            systemIds: Array.isArray(c.systemIds)
+              ? c.systemIds
+              : typeof systemId === "string" && systemId
+                ? [systemId]
+                : [],
+          };
+        }),
+      }
+    : old;
+  if (!Array.isArray(normalized.plenums) || !Array.isArray(normalized.airTerminals))
+    return normalized;
+  const terminals = normalized.airTerminals as Record<string, unknown>[];
   return {
-    ...old,
+    ...normalized,
     // Le scelte storiche passano al corpo già salvato; nessun plenum implicito.
-    plenums: old.plenums.map((plenum) => {
+    plenums: (normalized.plenums as Record<string, unknown>[]).map((plenum) => {
       if (!plenum || typeof plenum !== "object" || !plenum.attachmentId)
         return plenum;
       const options = terminals.find(
         (terminal) => terminal?.id === plenum.attachmentId,
-      )?.commercialOptions;
+      )?.commercialOptions as Record<string, string | undefined> | undefined;
       if (!options || typeof options !== "object") return plenum;
       return {
         ...plenum,

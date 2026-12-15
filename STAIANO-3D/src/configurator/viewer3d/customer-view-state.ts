@@ -48,6 +48,8 @@ export const customerViewSchema = z.object({
    * comportamento odierno (tracer subito).
    */
   photoStage: z.enum(["preview", "render"]).default("render"),
+  /** Luci interne dei locali (tasto L): condivise PC↔TV come il sole. */
+  interiorLights: z.boolean().default(false),
 });
 export type CustomerViewValues = z.infer<typeof customerViewSchema>;
 /** `social` (orbita automatica in 9:16) e `recording` (registrazione del video) valgono solo sulla TV: non passano al PC. */
@@ -69,13 +71,33 @@ export const useCustomerView = create<CustomerViewState>(() => ({
   light: null,
   photo: false,
   photoStage: "render",
+  interiorLights: false,
   social: false,
   recording: false,
   captions: true,
   progress: 0,
 }));
 export const customerViewValues = (): CustomerViewValues => {
-  const { systemOn, comfort, tour, explain, xray, light, photo, photoStage } =
-    useCustomerView.getState();
-  return { systemOn, comfort, tour, explain, xray, light, photo, photoStage };
+  const {
+    systemOn,
+    comfort,
+    tour,
+    explain,
+    xray,
+    light,
+    photo,
+    photoStage,
+    interiorLights,
+  } = useCustomerView.getState();
+  return {
+    systemOn,
+    comfort,
+    tour,
+    explain,
+    xray,
+    light,
+    photo,
+    photoStage,
+    interiorLights,
+  };
 };

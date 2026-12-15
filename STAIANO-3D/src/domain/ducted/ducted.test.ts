@@ -23,6 +23,7 @@ import { validateProject } from "@/domain/validation";
 import { hvacProductAtVersion } from "@/domain/catalogs/hvac";
 import { hvacOutdoorDimensions } from "@/domain/air-conditioning/outdoor";
 import { pointInPolygon } from "@/domain/geometry/primitives";
+import { upsertFloorHeatingSystem } from "@/domain/floor-heating/apply";
 describe("canalizzato, portate e terminali persistenti", () => {
   it("new systems, geometry refresh and legacy reload always use maximum flow", () => {
     let p = createProject();
@@ -220,6 +221,21 @@ describe("canalizzato, portate e terminali persistenti", () => {
     expect(ductedRoomAllocation(removed, night.id)?.airflowM3h).toBe(
       second.airflowM3h,
     );
+  });
+  it("removeHvacSystem: stanza con riga radiante torna floorHeating", () => {
+    let p = createProject();
+    p = addRectangle(p, p.floors[0].id, {
+      width: 4.2,
+      length: 3.8,
+      height: 2.7,
+      name: "Camera",
+    });
+    const room = p.rooms[0];
+    p = applyDuctedSystem(p, [room.id], "Mitsubishi Electric", null);
+    p = upsertFloorHeatingSystem(p, { roomId: room.id });
+    const removed = removeHvacSystem(p, p.hvacSystems[0].id);
+    expect(removed.floorHeatingSystems).toHaveLength(1);
+    expect(removed.rooms[0].systemType).toBe("floorHeating");
   });
   it("Daikin FBA71–140: merged cells from official PDF p.90", () => {
     const machine = selectDuctedMachine(

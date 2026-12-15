@@ -12,6 +12,9 @@ export type PlanConnection = {
   hydronic?: true;
   /** Collegamento aeraulico: ventilconvettore canalizzabile e bocchetta. */
   fanCoilId?: string;
+  /** Collegamento comando a parete ↔ macchina. */
+  wallControlId?: string;
+  wallControlSystemId?: string;
 } | null;
 
 /** Same machine/terminal pair regardless of click order. */
@@ -25,6 +28,42 @@ export function connectionSelection(
   const owner = project.airTerminals.find((t) => t.use === "supply" && ids.includes(t.id))
     ?? project.fanCoils?.find((unit) => ids.includes(unit.id) && isDuctedFanCoil(fanCoilProductAtVersion(unit.productId, unit.catalogVersion)))
     ?? ids.map((id) => id ? ductedMachineForDevice(project, id)?.unit : undefined).find(Boolean);
+  const wallControl = (project.wallControls ?? []).find((c) =>
+    ids.includes(c.id),
+  );
+  if (wallControl) {
+    const other = ids.find((id) => id && id !== wallControl.id);
+    const belongs = (installationId?: string) =>
+      installationId === undefined ||
+      installationId === wallControl.installationId;
+    const hvac =
+      other &&
+      project.hvacSystems.find(
+        (s) =>
+          belongs(s.installationId) &&
+          (s.id === other ||
+            s.indoorUnits.some((u) => u.id === other) ||
+            s.outdoorUnit?.id === other ||
+            s.fanCoilId === other),
+      );
+    const hydronic =
+      !hvac &&
+      other &&
+      project.hydronicSystems?.find(
+        (s) =>
+          belongs(s.installationId) &&
+          (s.id === other || s.outdoorUnit.id === other),
+      );
+    const system = hvac ?? hydronic;
+    if (!system) return null;
+    return {
+      systemId: system.id,
+      machineId: system.id,
+      terminalId: system.id,
+      wallControlId: wallControl.id,
+      wallControlSystemId: system.id,
+    };
+  }
   if (plenum && owner)
     return {
       plenumId: plenum.id,

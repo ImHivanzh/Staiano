@@ -55,6 +55,7 @@ import { Html, Line, MeshReflectorMaterial } from "@react-three/drei";
 import { pendingConnections } from "@/domain/ducted/plan-connections";
 import { directCeilingElevationM } from "@/domain/ducted/attached-plenums";
 import { placedPlenumGeometry } from "@/domain/ducted/placement";
+import type { WallControlAction } from "@/domain/wall-controls/apply";
 import { XRAY_TAG } from "./xray";
 import { NO_PATH_SHADOW } from "@/services/render3d/path-scene";
 
@@ -806,8 +807,8 @@ export type DeviceMeshesProps = {
   photoRender?: boolean;
   /** Scudo gesto F4-render, come doorPressRef delle ante in Viewer3D. */
   grillePressRef?: { current: { id: string; at: number } | null };
-  /** Click F4 sul comando a parete: accende/spegne il dispositivo salvato. */
-  onWallControlToggle?: (id: string) => void;
+  /** Click grafico sul display del comando (3D/F4): aggiorna lo stato salvato. */
+  onWallControlAction?: (id: string, action: WallControlAction) => void;
   /** Scudo gesto F4-render per il comando a parete, come le griglie. */
   wallControlPressRef?: { current: { id: string; at: number } | null };
 };
@@ -830,7 +831,7 @@ export function DeviceMeshes({
   photoMode = false,
   photoRender = false,
   grillePressRef,
-  onWallControlToggle,
+  onWallControlAction,
   wallControlPressRef,
 }: DeviceMeshesProps) {
   const visible = (item: { floorId: string; roomId: string }) =>
@@ -976,7 +977,7 @@ export function DeviceMeshes({
         selectedIds={selectedIds}
         onSelect={onSelect}
         photoMode={photoMode}
-        onPhotoToggle={onWallControlToggle}
+        onAction={onWallControlAction}
         pressRef={wallControlPressRef}
       />
       {project.radiators.filter(visible).map((item) => (

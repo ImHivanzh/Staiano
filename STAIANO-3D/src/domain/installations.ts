@@ -8,6 +8,7 @@ export const installationLabels: Record<Installation["type"], string> = {
   split: "Split",
   vrv: "VRV/VRF",
   fanCoil: "Ventilconvettori",
+  floorHeating: "Pavimento radiante",
 };
 
 export function installationRoom(
@@ -86,6 +87,19 @@ export function ensureInstallations(project: Project): Project {
         [device.roomId],
       ),
     })),
+    floorHeatingSystems: (project.floorHeatingSystems ?? [])
+      .filter((row) =>
+        project.rooms.some((room) => room.id === row.roomId),
+      )
+      .map((row) => ({
+        ...row,
+        installationId: assign(
+          row.installationId,
+          `floor-heating-${row.roomId}`,
+          "floorHeating",
+          [row.roomId],
+        ),
+      })),
   };
 }
 
@@ -149,6 +163,9 @@ export function removeInstallation(
     ),
     wallControls: project.wallControls?.filter(
       (device) => device.installationId !== installationId,
+    ),
+    floorHeatingSystems: (project.floorHeatingSystems ?? []).filter(
+      (row) => row.installationId !== installationId,
     ),
     airTerminals: project.airTerminals.filter(
       (device) =>
@@ -232,11 +249,15 @@ export function removeInstallation(
               )?.type ??
               (next.radiators.some((device) => device.roomId === room.id)
                 ? "radiator"
-                : next.fanCoils?.some((device) => device.roomId === room.id)
-                  ? "fanCoil"
-                  : (next.installations.find((item) =>
-                      item.roomIds.includes(room.id),
-                    )?.type ?? "none")),
+                : next.floorHeatingSystems.some(
+                    (row) => row.roomId === room.id,
+                  )
+                  ? "floorHeating"
+                  : next.fanCoils?.some((device) => device.roomId === room.id)
+                    ? "fanCoil"
+                    : (next.installations.find((item) =>
+                        item.roomIds.includes(room.id),
+                      )?.type ?? "none")),
           }
         : room,
     ),
@@ -280,6 +301,7 @@ export function removeEmptiedInstallations(
         ...value.radiators,
         ...(value.fanCoils ?? []),
         ...(value.wallControls ?? []),
+        ...(value.floorHeatingSystems ?? []),
         ...value.hvacSystems,
         ...value.airTerminals,
         ...(value.ductedDrafts ?? []),

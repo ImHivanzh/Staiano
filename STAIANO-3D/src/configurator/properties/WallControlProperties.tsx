@@ -28,15 +28,15 @@ export function WallControlProperties({
       item.type === "fanCoil" ||
       item.type === "radiator",
   );
+  const belongs = (installationId?: string) =>
+    installationId === control.installationId || installationId === undefined;
   const systems = [
-    ...project.hvacSystems
-      .filter((s) => s.installationId === control.installationId)
-      .map((s) => ({
-        id: s.id,
-        label: s.name || `Sistema ${s.type} · ${s.productId}`,
-      })),
+    ...project.hvacSystems.filter((s) => belongs(s.installationId)).map((s) => ({
+      id: s.id,
+      label: s.name || `Sistema ${s.type} · ${s.productId}`,
+    })),
     ...(project.hydronicSystems ?? [])
-      .filter((s) => s.installationId === control.installationId)
+      .filter((s) => belongs(s.installationId))
       .map((s) => ({ id: s.id, label: s.name || s.productId })),
   ];
   const apply = (patch: Parameters<typeof updateWallControl>[2]) =>
@@ -145,25 +145,46 @@ export function WallControlProperties({
           ))}
         </select>
       </label>
-      <label className="campo">
-        <span>Sistema specifico</span>
-        <select
-          value={control.systemId ?? ""}
-          onChange={(e) =>
-            apply({ systemId: e.target.value || null })
-          }
-        >
-          <option value="">Intero impianto</option>
-          {systems.map((s) => (
-            <option key={s.id} value={s.id}>
+      <div className="campo">
+        <span>Macchine collegate</span>
+        {systems.length === 0 ? (
+          <span className="nota">Intero impianto</span>
+        ) : (
+          systems.map((s) => (
+            <label key={s.id}>
+              <input
+                type="checkbox"
+                checked={(control.systemIds ?? []).includes(s.id)}
+                onChange={(e) => {
+                  const next = new Set(control.systemIds ?? []);
+                  if (e.target.checked) next.add(s.id);
+                  else next.delete(s.id);
+                  const listed = systems.map((item) => item.id);
+                  apply({
+                    systemIds: [
+                      ...listed.filter((id) => next.has(id)),
+                      ...(control.systemIds ?? []).filter(
+                        (id) => !listed.includes(id) && next.has(id),
+                      ),
+                    ],
+                  });
+                }}
+              />{" "}
               {s.label}
-            </option>
-          ))}
-        </select>
-      </label>
+            </label>
+          ))
+        )}
+        <span className="nota">
+          Nessuna macchina collegata = comanda l’intero impianto. Con lo
+          strumento Collega puoi collegare il comando a più macchine dalla
+          pianta o dal 3D.
+        </span>
+      </div>
       <p className="nota">
-        Il comando è salvato nel progetto: in anteprima F4 un clic sul display
-        lo accende o lo spegne.
+        Il comando è salvato nel progetto: nel 3D e in anteprima F4 il display
+        è interattivo — accensione, modo e setpoint si comandano con un clic
+        diretto sui pulsanti del display. Con Collega (tasto C) colleghi il
+        comando a una o più macchine, in pianta e in 3D.
       </p>
     </div>
   );

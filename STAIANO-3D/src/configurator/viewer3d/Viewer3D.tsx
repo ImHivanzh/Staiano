@@ -42,7 +42,11 @@ import {
   Stack,
 } from "@phosphor-icons/react";
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
-import { toggleWallControl } from "@/domain/wall-controls/apply";
+import {
+  applyWallControlAction,
+  connectWallControlToSystem,
+  type WallControlAction,
+} from "@/domain/wall-controls/apply";
 import { needsTerminalReconfiguration } from "@/domain/air-terminals/legacy";
 import { SketchScene } from "../sketch/SketchScene";
 import { SketchToolbar } from "../sketch/SketchToolbar";
@@ -90,6 +94,7 @@ import {
   type SunSettings,
 } from "./sun";
 import { RoomLabelProjection } from "./RoomLabels";
+import type { LabelObstacle } from "@/domain/geometry/room-label";
 import { roomTonePalette } from "@/domain/room-tone";
 import { RoomCeiling3D } from "./RoomCeiling3D";
 import { CeilingReference } from "./CeilingReference";
@@ -220,6 +225,18 @@ export type PhotoPose = {
   fov: number;
 };
 
+/** Barra campioni: a render chiuso (anche a tempo, con campioni frazionari
+ * sotto target) è piena; altrimenti campioni interi tappati al target. */
+export function photoProgressValue(
+  photoSamples: number,
+  photoTarget: number,
+  photoComplete: boolean,
+) {
+  return photoComplete
+    ? photoTarget
+    : Math.min(Math.floor(photoSamples), photoTarget);
+}
+
 /** Altezza della camera: serve a non mostrare il vuoto del controsoffitto da sotto. */
 function CameraHeight({ onHeight }: { onHeight: (y: number) => void }) {
   const camera = useThree((state) => state.camera);
@@ -331,8 +348,7 @@ export default function Viewer3D({
     on: boolean;
     offsets: SectionOffsets;
   }>({ on: false, offsets: ZERO_SECTION_OFFSETS });
-  // Luci d'ambiente dei locali: tasto L, senza spegnere il sole della scena.
-  const [interiorLights, setInteriorLights] = useState(false);
+  // Luci d'ambiente dei locali: tasto L, stato condiviso PC↔TV (vedi sotto).
   const [labels, setLabels] = useState(true);
   // Vista ibrida: quote, codici e portate della pianta sopra il 3D.
   const [planLayer, setPlanLayer] = useState(true);
@@ -485,23 +501,26 @@ export default function Viewer3D({
   const grillePressRef = useRef<{ id: string; at: number } | null>(null);
   // Stesso scudo per il comando a parete in F4-render: il press non esce dalla foto.
   const wallControlPressRef = useRef<{ id: string; at: number } | null>(null);
-  // F4: click sul comando a parete = on/off salvato + riflesso immediato su
-  // systemOn (globale in v1: con più impianti comanda l'ultimo azionato).
-  const toggleWallControlDevice = useCallback((id: string) => {
-    const before = useProjectStore
-      .getState()
-      .project?.wallControls?.find((c) => c.id === id);
-    if (!before) return;
-    useProjectStore
-      .getState()
-      .commit((proj) => toggleWallControl(proj, id));
-    // Solo se il commit è passato e lo stato committato è cambiato davvero.
-    const after = useProjectStore
-      .getState()
-      .project?.wallControls?.find((c) => c.id === id);
-    if (after && after.on !== before.on)
-      useCustomerView.setState({ systemOn: after.on });
-  }, []);
+  // Click grafico sul display del comando (3D normale e F4): aggiorna lo
+  // stato salvato; se cambia on/off, riflesso immediato su systemOn
+  // (globale in v1: con più impianti comanda l'ultimo azionato).
+  const changeWallControlDevice = useCallback(
+    (id: string, action: WallControlAction) => {
+      const before = useProjectStore
+        .getState()
+        .project?.wallControls?.find((c) => c.id === id);
+      if (!before) return;
+      useProjectStore
+        .getState()
+        .commit((proj) => applyWallControlAction(proj, id, action));
+      const after = useProjectStore
+        .getState()
+        .project?.wallControls?.find((c) => c.id === id);
+      if (after && after.on !== before.on)
+        useCustomerView.setState({ systemOn: after.on });
+    },
+    [],
+  );
   const toggleDoor = useCallback(
     (id: string) =>
       setClosedDoorIds((current) => {
@@ -524,6 +543,14 @@ export default function Viewer3D({
   const social = useCustomerView((state) => state.social);
   const xray = useCustomerView((state) => state.xray);
   const light = useCustomerView((state) => state.light);
+  // Luci interne nello store condiviso (come il sole): PC e TV leggono lo
+  // stesso valore, il BroadcastChannel della Vista Cliente lo propaga.
+  const interiorLights = useCustomerView((state) => state.interiorLights);
+  const toggleInteriorLights = useCallback(() => {
+    useCustomerView.setState({
+      interiorLights: !useCustomerView.getState().interiorLights,
+    });
+  }, []);
   // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
   const setLight = (patch: Partial<SunSettings>) =>
     useCustomerView.setState({
@@ -648,10 +675,16 @@ export default function Viewer3D({
         useProjectStore
           .getState()
           .commit((project) =>
-            pair.plenumId
-              ? connectPlenum(project, pair.plenumId, pair.machineId)
-              : pair.fanCoilId
-                ? connectFanCoilAirOnPlan(
+            pair.wallControlId && pair.wallControlSystemId
+              ? connectWallControlToSystem(
+                  project,
+                  pair.wallControlId,
+                  pair.wallControlSystemId,
+                )
+              : pair.plenumId
+                ? connectPlenum(project, pair.plenumId, pair.machineId)
+                : pair.fanCoilId
+                  ? connectFanCoilAirOnPlan(
                     project,
                     pair.terminalId,
                     pair.fanCoilId,
@@ -678,9 +711,13 @@ export default function Viewer3D({
                       ),
           );
         if (!useProjectStore.getState().error) {
-          select({ kind: "device", id: pair.machineId });
+          select({
+            kind: "device",
+            id: pair.wallControlId ?? pair.machineId,
+          });
         }
       } else if (
+        p.wallControls?.some((item) => item.id === target.id) ||
         p.plenums.some((item) => item.id === target.id) ||
         p.ductedDrafts?.some((item) => item.id === target.id) ||
         p.heatPumpDrafts?.some((item) => item.id === target.id) ||
@@ -692,7 +729,8 @@ export default function Viewer3D({
           (item) =>
             item.type === "ducted" &&
             item.indoorUnits.some((unit) => unit.id === target.id),
-        )
+        ) ||
+        p.hvacSystems.some((item) => item.outdoorUnit?.id === target.id)
       ) {
         select(target);
         setError(null);
@@ -847,6 +885,51 @@ export default function Viewer3D({
     [p?.rooms, activeFloorId, isolatedRoomId],
   );
   const roomColors = useMemo(() => roomTonePalette(rooms), [rooms]);
+  // Ostacoli delle pill stanza in 3D: stessi device della 2D (Editor2D),
+  // raggio = mezza diagonale dell'ingombro in pianta (come LabelObstacle).
+  const roomLabelObstacles = useMemo(() => {
+    const source = sceneProject ?? p;
+    const byRoom = new Map<string, LabelObstacle[]>();
+    if (!source) return byRoom;
+    const add = (roomId: string, x: number, y: number, radius: number) => {
+      const list = byRoom.get(roomId) ?? [];
+      list.push({ x, y, radius });
+      byRoom.set(roomId, list);
+    };
+    const devices = [
+      ...(source.radiators ?? []),
+      ...(source.airTerminals ?? []),
+      ...(source.fanCoils ?? []),
+      ...(source.wallControls ?? []),
+      ...(source.plenums ?? []),
+      ...(source.hvacSystems.flatMap((system) => system.indoorUnits) ?? []),
+    ];
+    for (const item of devices) {
+      if (!item.roomId) continue;
+      const radius = Math.hypot(item.widthMm ?? 0, item.depthMm ?? 0) / 2000;
+      add(item.roomId, item.position.x, item.position.y, radius);
+    }
+    // I pilastri non hanno roomId: piano attivo, stanza che contiene il
+    // centro; raggio = distanza massima centro-vertice dell'impronta
+    // reale (include profile e rotazione, = mezza diagonale se rettangolare).
+    for (const pillar of source.pillars ?? []) {
+      if (pillar.floorId !== activeFloorId) continue;
+      const room = source.rooms.find(
+        (r) =>
+          r.floorId === activeFloorId &&
+          pointInPolygon(pillar.position, r.polygon),
+      );
+      if (!room) continue;
+      const radius = Math.max(
+        0,
+        ...pillarFootprint(pillar).map((point) =>
+          distance(point, pillar.position),
+        ),
+      );
+      add(room.id, pillar.position.x, pillar.position.y, radius);
+    }
+    return byRoom;
+  }, [sceneProject, p, activeFloorId]);
   useEffect(() => {
     currentRoomId.current = selectedRoom?.id ?? rooms[0]?.id ?? null;
   }, [selectedRoom, rooms]);
@@ -1429,6 +1512,22 @@ export default function Viewer3D({
     setPhotoDenoise({ ready: false, method: "pending" });
     setPhotoError("");
   }, []);
+  // Luci toggolate durante il render: sceneKey cambia e PhotoMode rifà
+  // setScene azzerando l'accumulo; qui riparte pulito anche il progresso HUD,
+  // che altrimenti resterebbe fermo ai valori vecchi fino al primo campione.
+  const prevInteriorLights = useRef(interiorLights);
+  useEffect(() => {
+    if (prevInteriorLights.current === interiorLights) return;
+    prevInteriorLights.current = interiorLights;
+    if (resolvePhotoMounted(photoMode, effectivePhotoStage, readOnly))
+      resetPhotoProgress();
+  }, [
+    interiorLights,
+    photoMode,
+    effectivePhotoStage,
+    readOnly,
+    resetPhotoProgress,
+  ]);
   /** Propaga la fase F4 alla TV solo su cambio reale (niente eco a vuoto). */
   const syncPhotoStage = useCallback((stage: PhotoStage) => {
     if (useCustomerView.getState().photoStage !== stage)
@@ -1618,9 +1717,15 @@ export default function Viewer3D({
       if (event.code === "KeyL") {
         if (event.repeat) return;
         event.preventDefault();
-        setInteriorLights((on) => !on);
+        toggleInteriorLights();
         return;
       }
+      // In foto (F4) 1/2/3 non devono accodare un refit che scatterebbe
+      // all'uscita: la camera resta quella dell'inquadratura renderizzata.
+      // L resta attivo in anteprima e in render (il leave-effect sotto lo
+      // esclude): il cambio di sceneKey fa ripartire l'accumulo; non tocca
+      // fitKey/poseKey.
+      if (photoMode) return;
       const next =
         event.key === "1"
           ? "perspective"
@@ -1635,7 +1740,7 @@ export default function Viewer3D({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readOnly, chooseViewMode]);
+  }, [readOnly, chooseViewMode, photoMode, toggleInteriorLights]);
   // Col tracer montato qualsiasi gesto sulla scena chiude la foto e
   // riporta il 3D vivo. In anteprima i gesti sono liberi: servono a
   // inquadrare. La condizione segue lo stage effettivo: sulla TV è quello
@@ -1649,6 +1754,9 @@ export default function Viewer3D({
         (event.isComposing ||
           event.key === "F4" ||
           event.key === "Escape" ||
+          // L toggla le luci interne anche in render: il cambio di sceneKey
+          // fa ripartire l'accumulo, non è un gesto di uscita.
+          event.code === "KeyL" ||
           // Modificatori puri, Tab e tasti di composizione/IME non sono
           // gesti sulla scena (Dead = accenti morti).
           event.key === "Shift" ||
@@ -2106,6 +2214,10 @@ export default function Viewer3D({
                         onChange={(e) => {
                           setIsolated(e.target.checked);
                           setFocused(false);
+                          // Refit intenzionale solo all'attivazione: la chiave
+                          // isolata non è più in fitKey, la deselezione (ESC)
+                          // non rifitta.
+                          setFitNonce((n) => n + 1);
                         }}
                       />
                       Isola selezione
@@ -2247,7 +2359,11 @@ export default function Viewer3D({
                         type="checkbox"
                         checked={interiorLights}
                         aria-keyshortcuts="L"
-                        onChange={(e) => setInteriorLights(e.target.checked)}
+                        onChange={(e) =>
+                          useCustomerView.setState({
+                            interiorLights: e.target.checked,
+                          })
+                        }
                       />
                       Luci interne (L)
                     </label>
@@ -2631,7 +2747,8 @@ export default function Viewer3D({
           )}
           {!readOnly && !presentation && planPlacementTool === "connect" && (
             <p className="nota" role="status">
-              Collega: clicca macchina e bocchetta, in qualsiasi ordine. Escape
+              Collega: seleziona una macchina e una bocchetta (o un comando a
+              parete e una macchina) da collegare, in qualsiasi ordine. Escape
               termina.
             </p>
           )}
@@ -2808,8 +2925,16 @@ export default function Viewer3D({
                     photoMode={photoMode && !readOnly}
                     photoRender={photoMounted && !readOnly}
                     grillePressRef={photoMode && !readOnly ? grillePressRef : undefined}
-                    onWallControlToggle={
-                      photoMode && !readOnly ? toggleWallControlDevice : undefined
+                    onWallControlAction={
+                      photoMode && !readOnly
+                        ? changeWallControlDevice
+                        : !readOnly &&
+                            !presentation &&
+                            !editFlexible &&
+                            planPlacementTool === "select" &&
+                            (!sketchActive || sketchTool === "select")
+                          ? changeWallControlDevice
+                          : undefined
                     }
                     wallControlPressRef={
                       photoMode && !readOnly ? wallControlPressRef : undefined
@@ -2869,7 +2994,11 @@ export default function Viewer3D({
                     onGuide={setDragGuide}
                   />
                 )}
-                <RoomLabelProjection rooms={rooms} elements={labelElements} />
+                <RoomLabelProjection
+                  rooms={rooms}
+                  elements={labelElements}
+                  obstacles={roomLabelObstacles}
+                />
                 {annotations.length > 0 && (
                   <PlanAnnotations3D
                     items={annotations}
@@ -2982,7 +3111,7 @@ export default function Viewer3D({
                   preserveView={editFlexible}
                   holdFit={photoMode}
                   top={top}
-                  fitKey={`${activeFloorId}|${editFlexible ? "" : (isolatedRoomId ?? "")}|${readOnly && tour ? (selectedId ?? "") : ""}|${editFlexible}|${fitNonce}`}
+                  fitKey={`${activeFloorId}|${readOnly && tour ? (selectedId ?? "") : ""}|${editFlexible}|${fitNonce}`}
                   walls={walls}
                   rooms={rooms}
                   cutaway={cutaway}
@@ -3097,6 +3226,15 @@ export default function Viewer3D({
                       >
                         Salva immagine
                       </button>
+                      <button
+                        type="button"
+                        aria-pressed={interiorLights}
+                        aria-keyshortcuts="L"
+                        disabled={readOnly}
+                        onClick={toggleInteriorLights}
+                      >
+                        Luci interne
+                      </button>
                       <button type="button" onClick={exitPhoto}>
                         Torna al 3D
                       </button>
@@ -3119,9 +3257,10 @@ export default function Viewer3D({
                       <small>luce radente</small>
                       <progress
                         aria-label="Campioni accumulati"
-                        value={Math.min(
-                          Math.floor(photoSamples),
+                        value={photoProgressValue(
+                          photoSamples,
                           photoTarget,
+                          photoComplete,
                         )}
                         max={photoTarget}
                       />
@@ -3149,6 +3288,15 @@ export default function Viewer3D({
                         }
                       >
                         Salva immagine
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={interiorLights}
+                        aria-keyshortcuts="L"
+                        disabled={readOnly}
+                        onClick={toggleInteriorLights}
+                      >
+                        Luci interne
                       </button>
                       <button type="button" onClick={exitPhoto}>
                         Torna al 3D

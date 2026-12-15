@@ -89,7 +89,11 @@ test("nome e dimensioni del corridoio a L restano nel locale in 2D e 3D", async 
       );
       camera.updateMatrixWorld();
       const anchor = roomLabelPoint(corridor.polygon),
-        expected = new Vector3(anchor.x, 0.03, anchor.y).project(camera);
+        elevation = Math.min(
+          1.2,
+          Math.max(0.6, 0.45 * corridor.heightM),
+        ),
+        expected = new Vector3(anchor.x, elevation, anchor.y).project(camera);
       return Math.hypot(
         tag.x + tag.width / 2 - (box.x + ((expected.x + 1) * box.width) / 2),
         tag.y + tag.height / 2 - (box.y + ((1 - expected.y) * box.height) / 2),

@@ -69,6 +69,7 @@ import {
   ClockCounterClockwise,
   Coins,
   Wind,
+  Waves,
   Snowflake,
   Users,
   ArrowRight,
@@ -1928,6 +1929,8 @@ export function Configurator() {
                       <Drop weight="bold" size={17} aria-hidden="true" />
                     ) : r.systemType === "ducted" ? (
                       <Wind weight="bold" size={17} aria-hidden="true" />
+                    ) : r.systemType === "floorHeating" ? (
+                      <Waves weight="bold" size={17} aria-hidden="true" />
                     ) : r.systemType === "split" || r.systemType === "vrv" ? (
                       <Snowflake weight="bold" size={17} aria-hidden="true" />
                     ) : (

@@ -361,7 +361,11 @@ export function refreshDuctedBindings(project: Project): Project {
                     (radiator) => radiator.roomId === room.id,
                   )
                 ? ("radiator" as const)
-                : project.fanCoils?.some((unit) => unit.roomId === room.id)
+                : (project.floorHeatingSystems ?? []).some(
+                      (row) => row.roomId === room.id,
+                    )
+                  ? ("floorHeating" as const)
+                  : project.fanCoils?.some((unit) => unit.roomId === room.id)
                   ? ("fanCoil" as const)
                   : ("none" as const),
           }

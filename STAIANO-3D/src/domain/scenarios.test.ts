@@ -428,6 +428,54 @@ it("ricalcola systemType dai soli impianti tenuti", () => {
   expect(viewB.rooms.find((r) => r.id === r2.id)?.systemType).toBe("split");
 });
 
+it("filtra le righe a pavimento radiante per scenario e ricalcola systemType", () => {
+  let project = createProject("Scenari radiante");
+  project = addRectangle(project, project.floors[0].id, {
+    width: 4,
+    length: 3,
+    height: 2.7,
+    name: "Sala",
+  });
+  const [r1] = project.rooms;
+  project = {
+    ...project,
+    scenarios: [
+      { id: "scen-a", label: "Scenario A" },
+      { id: "scen-b", label: "Scenario B" },
+    ],
+    activeScenarioId: "scen-a",
+    installations: [
+      {
+        id: "inst-floor-a",
+        scenarioId: "scen-a",
+        name: "Pavimento radiante A",
+        type: "floorHeating",
+        roomIds: [r1.id],
+      },
+    ],
+    floorHeatingSystems: [
+      {
+        id: "fh-a",
+        installationId: "inst-floor-a",
+        roomId: r1.id,
+        supplyTempC: 35,
+        returnTempC: 30,
+      },
+    ],
+  };
+  const viewA = scenarioProject(project, "scen-a");
+  expect(viewA.floorHeatingSystems.map((row) => row.id)).toEqual(["fh-a"]);
+  expect(viewA.rooms.find((r) => r.id === r1.id)?.systemType).toBe(
+    "floorHeating",
+  );
+  const viewB = scenarioProject(project, "scen-b");
+  expect(viewB.floorHeatingSystems).toEqual([]);
+  expect(viewB.installations).toEqual([]);
+  expect(viewB.rooms.find((r) => r.id === r1.id)?.systemType).toBe("none");
+  // Il filtro è solo in lettura: l'originale resta intatto.
+  expect(project.floorHeatingSystems).toHaveLength(1);
+});
+
 it("non muta mai l'originale e null/ignoto restituisce lo stesso progetto", () => {
   const project = fixture();
   const snapshot = JSON.stringify(project);

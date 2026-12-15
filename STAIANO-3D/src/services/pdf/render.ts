@@ -2695,7 +2695,7 @@ export async function renderDossierPdf(
           "error",
         );
       caption(
-        `Piano ${p.floors.find((f) => f.id === r.floorId)?.name} · impianto ${{ none: "da definire", radiator: "radiatori", ducted: "canalizzato", split: "split", vrv: "VRV/VRF", fanCoil: "ventilconvettori" }[r.systemType]}`,
+        `Piano ${p.floors.find((f) => f.id === r.floorId)?.name} · impianto ${{ none: "da definire", radiator: "radiatori", ducted: "canalizzato", split: "split", vrv: "VRV/VRF", fanCoil: "ventilconvettori", floorHeating: "pavimento radiante" }[r.systemType]}`,
                 8.4,
       );
       if (r.conditioningExclusion)

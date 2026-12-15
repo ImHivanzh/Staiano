@@ -241,7 +241,7 @@ export function PhotoMode({
     sourceHeight: number,
     destination: THREE.WebGLRenderTarget | null = null,
   ) => {
-    if (!quad.current) quad.current = createDenoiseQuad();
+    if (!quad.current) quad.current = createDenoiseQuad(8);
     const material = quad.current.material as THREE.ShaderMaterial;
     const uniforms = material.uniforms;
     const previous = gl.autoClear;

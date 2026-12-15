@@ -87,6 +87,12 @@ test("F4: anteprima libera, render al secondo F4, Esc torna indietro", async ({
   });
   await expect(save).toBeEnabled({ timeout: 120000 });
   await expect(hud).toContainText(/denoise OIDN|denoise bilaterale/);
+  // Il render si chiude a tempo con campioni frazionari < target: a denoise
+  // pronto la barra deve comunque risultare piena (photoComplete).
+  const progress = hud.getByLabel("Campioni accumulati");
+  expect(
+    await progress.evaluate((el: HTMLProgressElement) => el.value),
+  ).toBe(await progress.evaluate((el: HTMLProgressElement) => el.max));
 
   // Esporta il PNG denoisato a schermo senza chiudere il render.
   const download = page.waitForEvent("download");
@@ -116,10 +122,11 @@ test("F4: anteprima libera, render al secondo F4, Esc torna indietro", async ({
   await page.keyboard.press("Escape");
   await expect(hud).toHaveCount(0, { timeout: 10000 });
 
-  // Nel render Shift da solo non chiude; un tasto azione (L) sì, e il suo
-  // listener spegne comunque le luci interne. WASD non è usabile qui:
-  // CameraRig lo intercetta in capture con stopPropagation (preesistente),
-  // quindi non raggiunge mai il listener gesti in bubble.
+  // Nel render Shift da solo non chiude; L toggla le luci interne e resta
+  // in F4 (niente uscita): stage ancora render, pulsante HUD premuto e
+  // salvataggio di nuovo bloccato perché il progresso è ripartito. WASD non
+  // è usabile qui: CameraRig lo intercetta in capture con stopPropagation
+  // (preesistente), quindi non raggiunge mai il listener gesti in bubble.
   await page.keyboard.press("F4");
   await page.keyboard.press("F4");
   await expect(hud).toContainText("Path tracing");
@@ -127,7 +134,38 @@ test("F4: anteprima libera, render al secondo F4, Esc torna indietro", async ({
   await page.waitForTimeout(500);
   await expect(hud).toHaveCount(1);
   await expect(hud).toContainText("Path tracing");
+  const lightsButton = hud.getByRole("button", {
+    name: "Luci interne",
+    exact: true,
+  });
+  await expect(lightsButton).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("l");
+  await expect(hud).toHaveCount(1);
+  await expect(hud).toContainText("Path tracing");
+  await expect(lightsButton).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    hud.getByRole("button", { name: "Salva immagine", exact: true }),
+  ).toBeDisabled();
+  // Secondo L: si rispegne e si resta nel render.
+  await page.keyboard.press("l");
+  await expect(lightsButton).toHaveAttribute("aria-pressed", "false");
+  await expect(hud).toContainText("Path tracing");
+  // Click sul pulsante HUD in render: stesso giro di L — stato premuto,
+  // niente uscita da F4 e progresso ripartito (Salva immagine bloccato).
+  await lightsButton.click();
+  await expect(hud).toHaveCount(1);
+  await expect(hud).toContainText("Path tracing");
+  await expect(lightsButton).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    hud.getByRole("button", { name: "Salva immagine", exact: true }),
+  ).toBeDisabled();
+  // Secondo click: si rispegne e si resta nel render.
+  await lightsButton.click();
+  await expect(lightsButton).toHaveAttribute("aria-pressed", "false");
+  await expect(hud).toContainText("Path tracing");
+  // Chiusura completa per gli scenari seguenti (stato invariato rispetto a
+  // quando L chiudeva: da qui F4/F4 rientra in anteprima poi render).
+  await page.keyboard.press("F4");
   await expect(hud).toHaveCount(0, { timeout: 10000 });
 
   // Scudo summary: da render con menu chiuso, aprire "Vista 3D" non esce

@@ -162,7 +162,11 @@ export function applyVrvSystem(
                 ? room.systemType
                 : project.radiators.some((item) => item.roomId === room.id)
                   ? "radiator"
-                  : project.fanCoils?.some((item) => item.roomId === room.id)
+                  : (project.floorHeatingSystems ?? []).some(
+                      (row) => row.roomId === room.id,
+                    )
+                    ? "floorHeating"
+                    : project.fanCoils?.some((item) => item.roomId === room.id)
                     ? "fanCoil"
                     : "none",
           }

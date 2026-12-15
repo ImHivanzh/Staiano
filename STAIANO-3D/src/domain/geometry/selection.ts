@@ -490,19 +490,14 @@ export function removeSelection(
         fanCoils: project.fanCoils?.filter(keepDevice),
         wallControls: project.wallControls?.filter(keepDevice).map((device) => ({
           ...device,
-          // Sistema specifico eliminato: il comando resta, tutto l'impianto.
-          systemId:
-            device.systemId &&
-            systemIds.has(device.systemId)
-              ? device.systemId
-              : device.systemId &&
-                  project.hydronicSystems?.some(
-                    (s) =>
-                      s.id === device.systemId &&
-                      !deviceIds.has(s.outdoorUnit.id),
-                  )
-                ? device.systemId
-                : null,
+          // Macchine collegate eliminate: il comando resta, tutto l'impianto.
+          systemIds: (device.systemIds ?? []).filter(
+            (systemId) =>
+              systemIds.has(systemId) ||
+              project.hydronicSystems?.some(
+                (s) => s.id === systemId && !deviceIds.has(s.outdoorUnit.id),
+              ),
+          ),
         })),
         airTerminals: project.airTerminals.filter(keepDevice).map((device) => ({
           ...device,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, PDFDict, PDFName, PDFRawStream } from "pdf-lib";
 import { readFile } from "node:fs/promises";
-import { createProject } from "@/domain/project";
+import { addRectangle, createProject, updateRoom } from "@/domain/project";
+import { upsertFloorHeatingSystem } from "@/domain/floor-heating/apply";
+import { designRadiantFloor } from "@/domain/thermal/radiant-floor";
 import { buildDossier, TECHNICAL_NOTE } from "./dossier";
 import { renderDossierPdf } from "./render";
 import { renderMaterialsPdf } from "./materials";
@@ -159,7 +161,7 @@ describe("Dossier tecnico locale", () => {
     const control = (id: string, installationId: string, systemId: string) => ({
       id,
       installationId,
-      systemId,
+      systemIds: systemId ? [systemId] : [],
       roomId: controlRoom.id,
       floorId: controlRoom.floorId,
       wallId: null,
@@ -741,6 +743,59 @@ describe("Dossier tecnico locale", () => {
       (await PDFDocument.load(bytes)).getPageCount(),
     ).toBeGreaterThanOrEqual(6);
   });
+  it("pavimento radiante: righe circuiti e tubo con quantita da designRadiantFloor", () => {
+    let project = createProject("Radiante");
+    project = addRectangle(project, project.floors[0].id, {
+      width: 5,
+      length: 4,
+      height: 2.7,
+      name: "Soggiorno",
+    });
+    const room = project.rooms[0];
+    project = upsertFloorHeatingSystem(project, { roomId: room.id });
+    const row = project.floorHeatingSystems[0];
+    const design = designRadiantFloor({
+      areaM2: room.netAreaM2,
+      requiredPowerW: room.designLoadW,
+    });
+    const dossier = buildDossier(project);
+    expect(dossier.codes.get(row.id)).toBe("SF1");
+    const circuits = dossier.materials.find(
+      (item) => item.mappingKey === `floor-heating:${room.id}:circuits`,
+    )!;
+    expect(circuits.quantity).toBe(design.circuits);
+    expect(circuits.description).toBe("Circuiti pavimento radiante");
+    expect(circuits.codes).toContain("SF1");
+    expect(circuits.locales).toContain("Soggiorno");
+    const pipe = dossier.materials.find(
+      (item) => item.mappingKey === `floor-heating:${room.id}:pipe`,
+    )!;
+    expect(pipe.quantity).toBe(design.totalPipeLengthM);
+    expect(pipe.description).toBe("Tubo pavimento radiante");
+    expect(pipe.codes).toContain("SF1");
+  });
+
+  it("pavimento radiante: stanza esclusa senza righe in distinta", () => {
+    let project = createProject("Radiante escluso");
+    project = addRectangle(project, project.floors[0].id, {
+      width: 5,
+      length: 4,
+      height: 2.7,
+      name: "Soggiorno",
+    });
+    const room = project.rooms[0];
+    project = upsertFloorHeatingSystem(project, { roomId: room.id });
+    project = updateRoom(project, room.id, {
+      conditioningExclusion: { reason: "Ambiente non climatizzato" },
+    });
+    const dossier = buildDossier(project);
+    expect(
+      dossier.materials.filter((item) =>
+        item.mappingKey.startsWith("floor-heating:"),
+      ),
+    ).toEqual([]);
+  });
+
   it("nomi estesi e liste materiali lunghe attraversano più pagine", async () => {
     const p = dossierFixture();
     p.rooms[0].name = "Ambiente principale molto lungo ".repeat(3);

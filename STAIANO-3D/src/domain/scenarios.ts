@@ -53,6 +53,9 @@ export function scenarioProject(
   const fanCoils = project.fanCoils?.filter(
     (d) => !d.installationId || keptInstallationIds.has(d.installationId),
   );
+  const floorHeatingSystems = (project.floorHeatingSystems ?? []).filter(
+    (row) => keptInstallationIds.has(row.installationId),
+  );
   const keptDeviceIds = new Set([
     ...radiators.map((d) => d.id),
     ...(fanCoils ?? []).map((d) => d.id),
@@ -132,6 +135,7 @@ export function scenarioProject(
     hvacSystems,
     radiators,
     fanCoils,
+    floorHeatingSystems,
     wallControls,
     airTerminals,
     hydronicSystems,
@@ -148,8 +152,10 @@ export function scenarioProject(
         hvacSystems.find((s) => s.roomIds.includes(room.id))?.type ??
         (radiators.some((d) => d.roomId === room.id)
           ? "radiator"
-          : (fanCoils ?? []).some((d) => d.roomId === room.id)
-            ? "fanCoil"
+          : floorHeatingSystems.some((row) => row.roomId === room.id)
+            ? "floorHeating"
+            : (fanCoils ?? []).some((d) => d.roomId === room.id)
+              ? "fanCoil"
             : (installations.find((i) => i.roomIds.includes(room.id))?.type ??
               "none")),
     })),

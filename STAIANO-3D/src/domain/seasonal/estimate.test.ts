@@ -57,6 +57,89 @@ it("radiatori senza generatore: solo termico, elettrico non determinabile", () =
   expect(radiator.efficiencyNote).toContain("non determinabile");
 });
 
+it("pavimento radiante con PdC collegata: termico/elettrico/costo dal ramo PdC", () => {
+  const project = fixture();
+  const [r1] = project.rooms;
+  const productId = "chaffoteaux-arianext-lite-35-m-r32";
+  const product = heatPumpCatalog.products.find((p) => p.id === productId)!;
+  project.installations = [
+    {
+      id: "inst-floor",
+      name: "Pavimento radiante",
+      type: "floorHeating",
+      roomIds: [r1.id],
+    },
+  ];
+  project.floorHeatingSystems = [
+    { id: "fh-1", installationId: "inst-floor", roomId: r1.id },
+  ];
+  project.hydronicSystems = [
+    {
+      id: "hydro-floor",
+      installationId: "inst-floor",
+      name: "PdC",
+      productId,
+      catalogVersion: heatPumpCatalog.version,
+      roomIds: [r1.id],
+      fanCoilIds: [],
+      operatingPointIndex: 1,
+      outdoorUnit: {
+        id: "hp-out-floor",
+        floorId: project.floors[0].id,
+        position: { x: 0, y: 0 },
+        rotation: 0,
+        widthMm: product.widthMm,
+        heightMm: product.heightMm,
+        depthMm: product.depthMm,
+        elevationM: 0,
+        locked: false,
+      },
+    },
+  ];
+  const estimate = estimateSeasonal(project, assumptions);
+  const floor = estimate.installations.find(
+    (i) => i.installationId === "inst-floor",
+  )!;
+  expect(floor.roomIds).toEqual([r1.id]);
+  expect(floor.designLoadW).toBe(r1.designLoadW);
+  expect(floor.thermalHeatingKwh).toBeGreaterThan(0);
+  expect(floor.cop).toBe(product.seasonal?.scopMediumTempW55);
+  expect(floor.electricHeatingKwh).toBeCloseTo(
+    floor.thermalHeatingKwh / floor.cop!,
+  );
+  expect(floor.electricTotalKwh).not.toBeNull();
+  expect(floor.costEuro).toBeCloseTo(
+    floor.electricTotalKwh! * assumptions.energyPriceEuroPerKwh,
+  );
+});
+
+it("pavimento radiante senza generatore: solo termico, elettrico null", () => {
+  const project = fixture();
+  const [r1] = project.rooms;
+  project.installations = [
+    {
+      id: "inst-floor",
+      name: "Pavimento radiante",
+      type: "floorHeating",
+      roomIds: [r1.id],
+    },
+  ];
+  project.floorHeatingSystems = [
+    { id: "fh-1", installationId: "inst-floor", roomId: r1.id },
+  ];
+  project.hydronicSystems = [];
+  const estimate = estimateSeasonal(project, assumptions);
+  const floor = estimate.installations.find(
+    (i) => i.installationId === "inst-floor",
+  )!;
+  expect(floor.roomIds).toEqual([r1.id]);
+  expect(floor.thermalHeatingKwh).toBeGreaterThan(0);
+  expect(floor.electricHeatingKwh).toBeNull();
+  expect(floor.electricTotalKwh).toBeNull();
+  expect(floor.costEuro).toBeNull();
+  expect(floor.efficiencyNote).toContain("non determinabile");
+});
+
 it("la stanza coperta da due impianti è conteggiata una volta sola", () => {
   const project = fixture();
   const estimate = estimateSeasonal(project, assumptions);

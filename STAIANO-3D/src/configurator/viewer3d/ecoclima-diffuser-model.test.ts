@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { Box3, Material, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from "three";
+import { Box3, DoubleSide, Material, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import { terminalFaceDimensions } from "@/domain/air-terminals/geometry";
@@ -331,6 +331,67 @@ it("keeps the EDRC quotas of the catalog sheet: face 393 mm, depth 205 mm", asyn
   );
   expect(size.x * 1000).toBeCloseTo(393, 0);
   expect(size.z * 1000).toBeCloseTo(205, 0);
+});
+
+// iOS Quick Look scarta il DoubleSide in USDZ e usa il winding per il culling:
+// la faccia frontale della piastra EDSC-C deve puntare verso +Z glTF (la
+// stanza), non solo avere normali attributo verso +Z.
+it("EDSC-C: piastra solida front-facing a winding, 2 mm arretrata, materiali calibrati", async () => {
+  const { meshes, named, box, size } = await load(
+    "public/models/ecoclima/diffusers/edsc-round.glb",
+  );
+  const piastra = meshes.find((m) => m.name.startsWith("Profile_piastra"))!;
+  expect(piastra).toBeTruthy();
+  piastra.updateWorldMatrix(true, false);
+  const plateBox = new Box3().setFromObject(piastra);
+  // Profilo [(0,12),(100,12),(100,10),(0,10)]: solido da 2 mm con fronte a
+  // -10 mm e retro a -12 mm dal piano frontale del modello (box.max.z = 0).
+  expect((plateBox.max.z - plateBox.min.z) * 1000).toBeCloseTo(2, 0);
+  expect((box.max.z - plateBox.max.z) * 1000).toBeCloseTo(10, 0);
+  expect((box.max.z - plateBox.min.z) * 1000).toBeCloseTo(12, 0);
+  // Winding: normale geometrica (cross dei bordi dalle terne di indici) delle
+  // facce sulla faccia frontale della piastra (z = suo max.z).
+  const pos = piastra.geometry.getAttribute("position");
+  const index = piastra.geometry.getIndex()!;
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  let frontTris = 0;
+  let frontFacing = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    a.fromBufferAttribute(pos, index.getX(i)).applyMatrix4(piastra.matrixWorld);
+    b.fromBufferAttribute(pos, index.getX(i + 1)).applyMatrix4(piastra.matrixWorld);
+    c.fromBufferAttribute(pos, index.getX(i + 2)).applyMatrix4(piastra.matrixWorld);
+    if (
+      Math.abs(a.z - plateBox.max.z) > 1e-6 ||
+      Math.abs(b.z - plateBox.max.z) > 1e-6 ||
+      Math.abs(c.z - plateBox.max.z) > 1e-6
+    )
+      continue;
+    const normal = new Vector3()
+      .subVectors(b, a)
+      .cross(new Vector3().subVectors(c, a));
+    if (normal.lengthSq() < 1e-18) continue; // degeneri al centro del disco
+    frontTris++;
+    if (normal.z / normal.length() > 0.99) frontFacing++;
+  }
+  expect(frontTris).toBeGreaterThan(0);
+  expect(frontFacing).toBe(frontTris);
+  // Materiali così come esportati nel GLB: sidedness e PBR calibrati.
+  const collare = named("Collare")[0].material as MeshStandardMaterial;
+  expect(collare.metalness).toBeCloseTo(0.95, 2);
+  expect(collare.roughness).toBeCloseTo(0.36, 2);
+  expect(collare.side).toBe(DoubleSide);
+  const interno = named("Interno")[0].material as MeshStandardMaterial;
+  expect(interno.metalness).toBeCloseTo(0, 2);
+  expect(interno.roughness).toBeCloseTo(0.85, 2);
+  expect(interno.side).toBe(DoubleSide);
+  const profile = piastra.material as MeshStandardMaterial;
+  expect(profile.metalness).toBeCloseTo(0, 2);
+  expect(profile.roughness).toBeCloseTo(0.4, 2);
+  expect(profile.side).toBe(DoubleSide);
+  expect(size.x * 1000).toBeCloseTo(300, 0);
+  expect(size.z * 1000).toBeCloseTo(60, 0);
 });
 
 // Collare Ø misurato sulla sezione posteriore dritta del collo (materiale "Collare zincato"):

@@ -24,6 +24,7 @@ describe("customerViewSchema", () => {
       photo: false,
       // Payload legacy senza fase F4: default render (comportamento odierno).
       photoStage: "render",
+      interiorLights: false,
     });
   });
 
@@ -89,12 +90,13 @@ describe("customerViewSchema", () => {
 });
 
 describe("customerViewValues", () => {
-  it("trasmette radiografia, sole e render F4 con la sua fase", () => {
+  it("trasmette radiografia, sole, luci interne e render F4 con la sua fase", () => {
     useCustomerView.setState({
       systemOn: true,
       xray: true,
       photo: true,
       photoStage: "preview",
+      interiorLights: true,
       light: { hour: 9, dayOfYear: 355, latitude: 41.9, northDeg: 45 },
     });
     expect(customerViewValues()).toMatchObject({
@@ -102,13 +104,25 @@ describe("customerViewValues", () => {
       xray: true,
       photo: true,
       photoStage: "preview",
+      interiorLights: true,
       light: { hour: 9, dayOfYear: 355 },
     });
+    // Un payload esplicito con luci accese viene preservato dal parse.
+    expect(
+      customerViewSchema.parse({
+        systemOn: false,
+        comfort: "cool",
+        tour: false,
+        explain: false,
+        interiorLights: true,
+      }).interiorLights,
+    ).toBe(true);
     useCustomerView.setState({
       systemOn: false,
       xray: false,
       photo: false,
       photoStage: "render",
+      interiorLights: false,
       light: null,
     });
   });

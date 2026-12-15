@@ -51,6 +51,52 @@ export function teleport(pose: Pose, feet: Point, hit: Point): Pose {
   };
 }
 
+/**
+ * Passo continuo del giocatore: `(dx, dz)` è lo spostamento dei piedi in
+ * coordinate mondo (metri di scena), il mondo si sposta dell'opposto —
+ * stessa convenzione di `teleport`, senza toccare quota e yaw. In scala
+ * reale i metri di scena sono metri veri, quindi il passo resta 1:1.
+ */
+export function stepMove(pose: Pose, dx: number, dz: number): Pose {
+  return { x: pose.x - dx, y: pose.y, z: pose.z - dz, yaw: pose.yaw };
+}
+
+/**
+ * Direzione di moto desktop dal yaw di sguardo: `forward` +1 = W/freccia su,
+ * `strafe` +1 = D/freccia destra. Vettore unitario (zero se entrambi nulli):
+ * avanti = (-sin yaw, -cos yaw), destra = (cos yaw, -sin yaw).
+ */
+export function desktopMoveVector(
+  yaw: number,
+  forward: number,
+  strafe: number,
+): { x: number; z: number } {
+  const len = Math.hypot(forward, strafe);
+  if (!len) return { x: 0, z: 0 };
+  const fx = -Math.sin(yaw),
+    fz = -Math.cos(yaw);
+  return {
+    x: (fx * forward - fz * strafe) / len,
+    z: (fz * forward + fx * strafe) / len,
+  };
+}
+
+/**
+ * Direzione stick XR: `stickY` grezzo dal gamepad (avanti = valore negativo,
+ * come da convenzione WebXR). Risultato scalato dalla deflessione, non
+ * normalizzato: la deadzone la applica il chiamante.
+ */
+export function stickMoveVector(
+  headingYaw: number,
+  stickY: number,
+): { x: number; z: number } {
+  const amount = -stickY;
+  return {
+    x: -Math.sin(headingYaw) * amount,
+    z: -Math.cos(headingYaw) * amount,
+  };
+}
+
 /** Modello centrato davanti al giocatore, con lo sguardo del visore come "avanti". */
 export function recenter(feet: Point, yaw: number, distance: number): Pose {
   return {

@@ -155,6 +155,8 @@ export function estimateSeasonal(
       if (d.installationId === installation.id) rooms.add(d.roomId);
     for (const d of project.fanCoils ?? [])
       if (d.installationId === installation.id) rooms.add(d.roomId);
+    for (const row of project.floorHeatingSystems ?? [])
+      if (row.installationId === installation.id) rooms.add(row.roomId);
     for (const system of project.hvacSystems)
       if (resolvedInstallationId(system) === installation.id) {
         for (const roomId of system.roomIds) rooms.add(roomId);

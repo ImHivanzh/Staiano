@@ -6,12 +6,13 @@ import {
   guidedProjectFixture,
 } from "../../../tests/guided-fixture";
 import { placeMachineOnPlan } from "./graphic-installation";
-import { connectPlenum, insertPlenum } from "./attached-plenums";
+import { attachedPlenumPorts, connectPlenum, insertPlenum } from "./attached-plenums";
 import { placeSupplyPlenum } from "./placement";
 import { movePlacedDevice } from "../geometry/move-device";
 import { freezeComputedRoutes } from "./freeze-routes";
 import { ductScenePaths, findDuctCollisions } from "./collisions";
-import { ductPathHits, ductRoute } from "./routes";
+import { canReverseMachinePorts, ductPathHits, ductRoute } from "./routes";
+import { machinePlenum, placedPlenumGeometry } from "./placement";
 import { flexibleDuctCurve } from "./flexible-curve";
 import { repairCollidingRoutes } from "./repair-routes";
 import {
@@ -88,6 +89,18 @@ function tubeCollisions(project: Project) {
       collision.withIds.some((id) => id !== key && ids.has(id)),
   );
 }
+
+it("non inverte stacchi condivisi da terminali diversi nel fallback senza geometria", () => {
+  const { project } = crossingFixture();
+  const systemId = project.hvacSystems[0].id;
+  const terminal = project.airTerminals[0];
+  const machine = machinePlenum(project, systemId, terminal.use)!;
+  const fallback = { ...project, plenums: project.plenums.map((p) => p.id === machine.id ? { ...p, portCount: 2, connectionPosition: "upper" as const, connectionPositions: ["upper" as const] } : p) };
+  expect(placedPlenumGeometry(fallback, fallback.plenums.find((p) => p.id === machine.id)!)).toBeNull();
+  expect(attachedPlenumPorts(fallback, machinePlenum(fallback, systemId, terminal.use)!).length).toBe(2);
+  expect(fallback.airTerminals.filter((item) => item.systemId === systemId && item.use === terminal.use)).toHaveLength(2);
+  expect(canReverseMachinePorts(fallback, systemId, terminal.id)).toBe(false);
+});
 
 it("rifà il flessibile che ne attraversa un altro, restando sui collari", () => {
   const { project, firstId, secondId } = crossingFixture();
@@ -218,6 +231,25 @@ it("encode e decode mantengono la riparazione", () => {
  * comunque ripulirli. La fixture è locale e gitignored: in CI il test si salta.
  */
 const file = "tmp/edil/project2.hvacproj";
+
+const spFile = "C:/Users/Hivan/Downloads/S.P..hvacproj";
+it.skipIf(!existsSync(spFile))("riassegna e ripara insieme i gemelli del progetto S.P.", () => {
+  const project = parseProject(JSON.parse(readFileSync(spFile, "utf8")));
+  const ids = ["b2089c25-adc9-47c0-b00c-01634ce285be", "45bee760-68ff-4133-82f8-6423e9785c49"];
+  expect(findDuctCollisions(project, ductScenePaths(project)).get(ids[0])?.withIds).toContain(ids[1]);
+  const fixed = repairCollidingRoutes(project);
+  for (const other of project.ducts!.filter((d) => !ids.includes(d.id))) {
+    const after = fixed.ducts!.find((d) => d.id === other.id)!;
+    expect(ductRoute(fixed, after)).toEqual(ductRoute(project, other));
+  }
+  expect(ids.every((id) => fixed.ducts!.find((d) => d.id === id)?.reverseMachinePorts)).toBe(true);
+  const reopened = parseProject(JSON.parse(JSON.stringify(fixed)));
+  const collisions = findDuctCollisions(reopened, ductScenePaths(reopened));
+  for (const id of ids) {
+    expect(collisions.has(id)).toBe(false);
+    expect(ductRoute(reopened, reopened.ducts!.find((d) => d.id === id)!)).toEqual(ductRoute(fixed, fixed.ducts!.find((d) => d.id === id)!));
+  }
+}, 300_000);
 
 it.skipIf(!existsSync(file))(
   "il progetto EDIL non lascia incroci tubo-tubo dopo la riparazione",

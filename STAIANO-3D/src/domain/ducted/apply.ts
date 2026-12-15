@@ -147,7 +147,11 @@ export function applyDuctedSystem(
               ...r,
               systemType: project.radiators.some((d) => d.roomId === r.id)
                 ? "radiator"
-                : "none",
+                : (project.floorHeatingSystems ?? []).some(
+                    (row) => row.roomId === r.id,
+                  )
+                  ? "floorHeating"
+                  : "none",
             }
           : r,
     ),
@@ -290,7 +294,11 @@ export function applyManualDuctedSystem(
               ...r,
               systemType: project.radiators.some((d) => d.roomId === r.id)
                 ? "radiator"
-                : "none",
+                : (project.floorHeatingSystems ?? []).some(
+                    (row) => row.roomId === r.id,
+                  )
+                  ? "floorHeating"
+                  : "none",
             }
           : r,
     ),
@@ -315,7 +323,11 @@ export function removeHvacSystem(project: Project, id: string): Project {
           ? "split"
           : project.radiators.some((d) => d.roomId === r.id)
             ? "radiator"
-            : "none",
+            : (project.floorHeatingSystems ?? []).some(
+                (row) => row.roomId === r.id,
+              )
+              ? "floorHeating"
+              : "none",
     })),
   };
 }

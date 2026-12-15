@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
 
-export const CURRENT_SCHEMA_VERSION = 16;
+export const CURRENT_SCHEMA_VERSION = 18;
 const finite = z.number().finite();
 /** Parametri del metodo termico beta UNI 12831 (dimensionamento preliminare). */
 export const DEFAULT_THERMAL_BETA = {
@@ -238,7 +238,15 @@ export const roomSchema = z.object({
     .optional(),
   volumeM3: finite.nonnegative(),
   designLoadW: finite.nonnegative(),
-  systemType: z.enum(["none", "split", "vrv", "ducted", "radiator", "fanCoil"]),
+  systemType: z.enum([
+    "none",
+    "split",
+    "vrv",
+    "ducted",
+    "radiator",
+    "fanCoil",
+    "floorHeating",
+  ]),
   supplyPoints: z.number().int().min(1).max(100),
   returnPoints: z.number().int().min(1).max(100),
   usage: z.string().max(100).default(""),
@@ -267,14 +275,14 @@ const placement = z.object({
 /**
  * Comando a parete con display: dispositivo salvato generico (niente catalogo),
  * montato a parete e associato a un impianto (installationId obbligatorio).
- * `systemId: null` comanda l'intero impianto; altrimenti la macchina indicata.
+ * `systemIds` vuoto comanda l'intero impianto; altrimenti le macchine elencate.
  */
 export const wallControlSchema = z.object({
   id,
   scenarioId: id.nullable().optional(),
   scenarioExclusions: z.array(id).max(20).optional(),
   installationId: id,
-  systemId: id.nullable().default(null),
+  systemIds: z.array(id).max(100).default([]),
   roomId: id,
   floorId: id,
   wallId: id.nullable().default(null),
@@ -470,6 +478,7 @@ export const ductSchema = z.object({
   plenumId: id,
   terminalId: id.nullable(),
   branchId: z.string().max(250).nullable(),
+  reverseMachinePorts: z.boolean().optional(),
   /** Flessibile = tubo corrugato verso il terminale, non condotto rigido. */
   kind: z.enum(["rigid", "flexible"]).default("rigid"),
   flexibleProductId: z.literal("ecoclima-etf10").optional(),
@@ -556,7 +565,14 @@ export const projectSchema = z
           scenarioId: id.nullable().optional(),
           scenarioExclusions: z.array(id).max(20).optional(),
           name: z.string().trim().min(1).max(100),
-          type: z.enum(["radiator", "ducted", "split", "vrv", "fanCoil"]),
+          type: z.enum([
+            "radiator",
+            "ducted",
+            "split",
+            "vrv",
+            "fanCoil",
+            "floorHeating",
+          ]),
           radiatorDeltaTK: finite.min(1).max(100).optional(),
           roomAirPoints: z
             .record(
@@ -766,6 +782,46 @@ export const projectSchema = z
       .max(2000)
       .optional(),
     wallControls: z.array(wallControlSchema).max(2000).default([]),
+    floorHeatingSystems: z
+      .array(
+        z
+          .object({
+            id,
+            installationId: id,
+            roomId: id,
+            supplyTempC: finite.optional(),
+            returnTempC: finite.optional(),
+            indoorTempC: finite.optional(),
+            pipeToSurfaceResistanceM2KperW: finite.optional(),
+            activeAreaFraction: finite.optional(),
+            pipeSpacingMm: finite.optional(),
+            maxCircuitLengthM: finite.optional(),
+            connectionLengthPerCircuitM: finite.optional(),
+            maxSurfaceTempC: finite.optional(),
+          })
+          .refine(
+            (value) =>
+              value.supplyTempC === undefined ||
+              value.returnTempC === undefined ||
+              value.supplyTempC > value.returnTempC,
+            {
+              message:
+                "La temperatura di mandata deve essere maggiore del ritorno.",
+            },
+          )
+          .refine(
+            (value) =>
+              value.indoorTempC === undefined ||
+              value.supplyTempC === undefined ||
+              value.indoorTempC < value.supplyTempC,
+            {
+              message:
+                "La temperatura interna deve essere minore della mandata.",
+            },
+          ),
+      )
+      .max(2000)
+      .default([]),
     airTerminals: z
       .array(
         placement.extend({
@@ -871,6 +927,7 @@ export const projectSchema = z
       p.radiators,
       p.fanCoils ?? [],
       p.wallControls ?? [],
+      p.floorHeatingSystems ?? [],
       p.airTerminals,
       p.plenums,
       p.pillars ?? [],
@@ -995,11 +1052,16 @@ export const projectSchema = z
     for (const control of p.wallControls ?? []) {
       const installation = installations.get(control.installationId);
       const room = rooms.get(control.roomId);
-      const system =
-        control.systemId !== null
-          ? (p.hvacSystems.find((s) => s.id === control.systemId) ??
-            p.hydronicSystems?.find((s) => s.id === control.systemId))
-          : undefined;
+      const systemsValid = control.systemIds.every((systemId) => {
+        const system =
+          p.hvacSystems.find((s) => s.id === systemId) ??
+          p.hydronicSystems?.find((s) => s.id === systemId);
+        return (
+          system &&
+          (system.installationId === undefined ||
+            system.installationId === control.installationId)
+        );
+      });
       if (
         !installation ||
         !["ducted", "fanCoil", "radiator"].includes(installation.type) ||
@@ -1007,10 +1069,8 @@ export const projectSchema = z
         room.floorId !== control.floorId ||
         !installation.roomIds.includes(control.roomId) ||
         (control.wallId !== null && !room.wallIds.includes(control.wallId)) ||
-        (control.systemId !== null &&
-          (!system ||
-            (system.installationId !== undefined &&
-              system.installationId !== control.installationId)))
+        !systemsValid ||
+        new Set(control.systemIds).size !== control.systemIds.length
       )
         ctx.addIssue({
           code: "custom",
@@ -1020,6 +1080,21 @@ export const projectSchema = z
         ctx.addIssue({
           code: "custom",
           message: "Comando a parete senza muro coerente",
+        });
+    }
+    // Pavimento radiante: impianto dedicato che serve la stanza della riga.
+    for (const row of p.floorHeatingSystems ?? []) {
+      const installation = installations.get(row.installationId);
+      const room = rooms.get(row.roomId);
+      if (
+        !installation ||
+        installation.type !== "floorHeating" ||
+        !room ||
+        !installation.roomIds.includes(row.roomId)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Pavimento radiante associato a un impianto incoerente",
         });
     }
     for (const draft of [

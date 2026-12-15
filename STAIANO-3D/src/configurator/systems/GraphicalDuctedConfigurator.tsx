@@ -86,8 +86,8 @@ import {
   copyDeviceProperties,
 } from "@/domain/copy-properties";
 import {
-  addWallControl,
   addWallControlAt,
+  connectWallControlToSystem,
   resolveWallControlTarget,
 } from "@/domain/wall-controls/apply";
 import { removeSelection } from "@/domain/geometry/selection";
@@ -411,6 +411,7 @@ export function GraphicalDuctedConfigurator({
         ),
         radiators: [],
         fanCoils: [],
+        floorHeatingSystems: [],
         hydronicSystems: [],
         equipmentDrafts: [],
       };
@@ -1010,6 +1011,22 @@ export function GraphicalDuctedConfigurator({
         draftId ?? deviceId ?? "",
       );
       if (pair) {
+        if (pair.wallControlId && pair.wallControlSystemId) {
+          commit((current) =>
+            connectWallControlToSystem(
+              current,
+              pair.wallControlId!,
+              pair.wallControlSystemId!,
+            ),
+          );
+          if (!useProjectStore.getState().error) {
+            setSelectedId(pair.wallControlId);
+            setNotice(
+              "Macchina collegata al comando a parete. Collega altre macchine o premi Escape per finire.",
+            );
+          }
+          return;
+        }
         commit((current) =>
           pair.plenumId
             ? connectPlenum(current, pair.plenumId, pair.machineId)
@@ -1049,7 +1066,10 @@ export function GraphicalDuctedConfigurator({
       if (deviceId || draftId) {
         setSelectedId(draftId ?? deviceId!);
         setNotice("");
-      } else setNotice("Seleziona una macchina e un terminale.");
+      } else
+        setNotice(
+          "Seleziona una macchina e un terminale (o un comando a parete e una macchina).",
+        );
       return;
     }
     if (mode === "move") {
@@ -2307,6 +2327,10 @@ export function GraphicalDuctedConfigurator({
         {equipmentTarget &&
           equipmentRoom &&
           (() => {
+            // Il pavimento radiante non ha un pannello posizionale: si
+            // configura solo dall'inspector di stanza (Properties), mai qui.
+            if (equipmentTarget.installation.type === "floorHeating")
+              return null;
             const Panel =
               equipmentTarget.installation.type === "radiator"
                 ? RadiatorPanel
@@ -2624,35 +2648,6 @@ export function GraphicalDuctedConfigurator({
           <DuctPanel project={project} systemId={selectedMachineSystem.id} />
         </details>
       )}
-      {!configurationOnly &&
-        installation.id &&
-        project.installations.some((item) => item.id === installation.id) && (
-          <button
-            type="button"
-            className="bottone piccolo chiara"
-            style={{ justifySelf: "start", alignSelf: "flex-start" }}
-            onClick={() => {
-              const before = new Set(
-                (useProjectStore.getState().project?.wallControls ?? []).map(
-                  (c) => c.id,
-                ),
-              );
-              commit((current) => addWallControl(current, installation.id));
-              const added = (
-                useProjectStore.getState().project?.wallControls ?? []
-              ).find((c) => !before.has(c.id));
-              if (added) {
-                setSelectedId(added.id);
-                if (mainPlan)
-                  useProjectStore
-                    .getState()
-                    .select({ kind: "device", id: added.id });
-              }
-            }}
-          >
-            Aggiungi comando a parete
-          </button>
-        )}
     </section>
   );
 }

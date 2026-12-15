@@ -2,7 +2,7 @@
 import { rotateDevice90 } from "@/domain/geometry/rotate-device";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
-import type { Project, Selection } from "@/schemas/project";
+import type { Project, Room, Selection } from "@/schemas/project";
 import {
   addAdjacentRoom,
   mergeRooms,
@@ -31,6 +31,8 @@ import {
 } from "@phosphor-icons/react";
 import "./inspector.css";
 import { LengthInput } from "../LengthInput";
+import { FullscreenDialog } from "../FullscreenDialog";
+import { RadiantFloorPanel } from "../systems/RadiantFloorPanel";
 import { CeilingDesign, CeilingToggle } from "./CeilingDesign";
 import { RoomConditioning } from "./RoomConditioning";
 import { roomRectSides } from "@/domain/geometry/dimensions";
@@ -89,6 +91,41 @@ function WallTypeField({ type: initialType }: { type: "INTERNO" | "ESTERNO" }) {
       </div>
       <input type="hidden" name="type" value={type} />
     </div>
+  );
+}
+
+/**
+ * Entry pavimento radiante dall'inspector di stanza (fuori dal flusso
+ * posizionale equipmentDraft/onPlace): il pannello è montato solo a dialog
+ * aperto, così a ogni apertura si reinizializza dalla riga salvata.
+ */
+function RadiantFloorEntry({
+  project,
+  room,
+}: {
+  project: Project;
+  room: Room;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="bottone" onClick={() => setOpen(true)}>
+        Pavimento radiante
+      </button>
+      <FullscreenDialog
+        open={open}
+        title={`Pavimento radiante — ${room.name || "Stanza"}`}
+        onClose={() => setOpen(false)}
+      >
+        {open && (
+          <RadiantFloorPanel
+            project={project}
+            room={room}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </FullscreenDialog>
+    </>
   );
 }
 
@@ -280,6 +317,8 @@ export function Properties() {
                   ? "Impianto da configurare"
                   : r.systemType === "radiator"
                     ? `${p.radiators.filter((d) => d.roomId === r.id).length} radiatori nella stanza`
+                    : r.systemType === "floorHeating"
+                      ? "Pavimento radiante"
                     : p.hvacSystems.find(
                         (s) =>
                           s.type === r.systemType && s.roomIds.includes(r.id),
@@ -288,6 +327,7 @@ export function Properties() {
                         ? "Impianto canalizzato"
                         : "Climatizzazione split")}
           </p>
+          <RadiantFloorEntry project={p} room={r} />
           <details className="azione-inspector">
             <summary>
               <Ruler size={20} aria-hidden="true" />

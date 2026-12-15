@@ -202,7 +202,11 @@ export function refreshSplitBindings(project: Project): Project {
           : room.systemType === "split"
             ? project.radiators.some((d) => d.roomId === room.id)
               ? "radiator"
-              : "none"
+              : (project.floorHeatingSystems ?? []).some(
+                  (row) => row.roomId === room.id,
+                )
+                ? "floorHeating"
+                : "none"
             : room.systemType,
     })),
   };

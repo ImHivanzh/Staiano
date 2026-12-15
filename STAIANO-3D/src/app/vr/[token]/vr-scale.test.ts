@@ -3,12 +3,15 @@ import {
   EYE_M,
   SNAP_RAD,
   clamp,
+  desktopMoveVector,
   ratioLabel,
   realScale,
   realScaleFromSpan,
   recenter,
   roomWorldTarget,
   snapTurn,
+  stepMove,
+  stickMoveVector,
   teleport,
   wrapAngle,
   type Pose,
@@ -74,6 +77,88 @@ describe("teletrasporto", () => {
     const low = { x: 0, y: -EYE_M, z: 0 };
     const moved = teleport(pose(0, 0, -EYE_M), low, { x: 0, y: -EYE_M, z: 0 });
     expect(moved.y).toBeCloseTo(-EYE_M);
+  });
+});
+
+describe("passo continuo (stepMove)", () => {
+  it("passo avanti: il giocatore va verso -z, il mondo si sposta dell'opposto", () => {
+    const start = pose(0, -2);
+    const moved = stepMove(start, 0, -1);
+    expect(moved.x).toBeCloseTo(0);
+    expect(moved.z).toBeCloseTo(-1);
+    // Invariante teleport: il punto davanti al giocatore si avvicina dei piedi.
+    expect(-2.5 + (moved.z - start.z)).toBeCloseTo(-1.5);
+  });
+
+  it("passo indietro e laterale sono l'opposto del passo avanti", () => {
+    expect(stepMove(pose(0, 0), 0, 1).z).toBeCloseTo(-1);
+    expect(stepMove(pose(0, 0), 1, 0).x).toBeCloseTo(-1);
+    expect(stepMove(pose(0, 0), -1, 0).x).toBeCloseTo(1);
+  });
+
+  it("non tocca quota né yaw e due passi uguali si sommano", () => {
+    const start = pose(1, 2, -1.6, 0.7);
+    const once = stepMove(start, 0.3, -0.4);
+    expect(once.y).toBeCloseTo(-1.6);
+    expect(once.yaw).toBeCloseTo(0.7);
+    const twice = stepMove(once, 0.3, -0.4);
+    expect(twice.x).toBeCloseTo(start.x - 0.6);
+    expect(twice.z).toBeCloseTo(start.z + 0.8);
+  });
+
+  it("compone con yaw e scala: lo yaw del mondo resta, i metri sono quelli di scena", () => {
+    // Mondo ruotato/scalato: stepMove è traslazione pura del gruppo mondo,
+    // lo spostamento orizzontale del giocatore è già in coordinate mondo.
+    const start = pose(0, 0, 0, Math.PI / 3);
+    const moved = stepMove(start, 2, 0);
+    expect(moved.x).toBeCloseTo(-2);
+    expect(moved.z).toBeCloseTo(0);
+    expect(moved.yaw).toBeCloseTo(Math.PI / 3);
+  });
+});
+
+describe("direzioni di moto (desktop WASD / stick XR)", () => {
+  it("desktop: avanti/indietro/destra/sinistra a yaw 0", () => {
+    const near = (v: { x: number; z: number }, x: number, z: number) => {
+      expect(v.x).toBeCloseTo(x);
+      expect(v.z).toBeCloseTo(z);
+    };
+    near(desktopMoveVector(0, 1, 0), 0, -1);
+    near(desktopMoveVector(0, -1, 0), 0, 1);
+    near(desktopMoveVector(0, 0, 1), 1, 0);
+    near(desktopMoveVector(0, 0, -1), -1, 0);
+    near(desktopMoveVector(0, 0, 0), 0, 0);
+  });
+
+  it("desktop: diagonale normalizzata e rotazione con lo yaw", () => {
+    const near = (v: { x: number; z: number }, x: number, z: number) => {
+      expect(v.x).toBeCloseTo(x);
+      expect(v.z).toBeCloseTo(z);
+    };
+    const diag = desktopMoveVector(0, 1, 1);
+    expect(Math.hypot(diag.x, diag.z)).toBeCloseTo(1);
+    expect(diag.x).toBeCloseTo(Math.SQRT1_2);
+    expect(diag.z).toBeCloseTo(-Math.SQRT1_2);
+    const turned = desktopMoveVector(Math.PI / 2, 1, 0);
+    expect(turned.x).toBeCloseTo(-1);
+    expect(turned.z).toBeCloseTo(0);
+    // Strafe destra ruotata: forward=(-sin, -cos)=(-1, 0) ⇒ destra=(-fz, fx)=(0, -1).
+    near(desktopMoveVector(Math.PI / 2, 0, 1), 0, -1);
+    near(desktopMoveVector(Math.PI / 2, 0, -1), 0, 1);
+  });
+
+  it("stick XR: spinta in su (negativa) = avanti, giù = indietro, scala con la deflessione", () => {
+    const near = (v: { x: number; z: number }, x: number, z: number) => {
+      expect(v.x).toBeCloseTo(x);
+      expect(v.z).toBeCloseTo(z);
+    };
+    near(stickMoveVector(0, -1), 0, -1);
+    near(stickMoveVector(0, 1), 0, 1);
+    near(stickMoveVector(0, -0.5), 0, -0.5);
+    near(stickMoveVector(Math.PI / 2, -1), -1, 0);
+    // Indietro ruotato: stickY>0 a heading π/2 ⇒ opposto dell'avanti (-1, 0) = (1, 0).
+    near(stickMoveVector(Math.PI / 2, 1), 1, 0);
+    near(stickMoveVector(0, 0), 0, 0);
   });
 });
 

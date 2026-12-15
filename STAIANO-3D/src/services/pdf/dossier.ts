@@ -50,6 +50,7 @@ import {
   calculateEcoclimaBom,
   terminalDimensionsText,
 } from "@/domain/air-terminals/commercial-bom";
+import { designRadiantFloor } from "@/domain/thermal/radiant-floor";
 
 export const TECHNICAL_NOTE =
   "Dimensionamento convenzionale preliminare: Q = volume netto x coefficiente termico scelto nel progetto (W/m³). Non sostituisce un calcolo delle dispersioni dell'edificio o un progetto esecutivo. Il fabbisogno indicato deve essere verificato da un tecnico qualificato prima dell’esecuzione dell’impianto. Il coefficiente scelto non determina automaticamente clima, involucro, ricambi d'aria, apporti solari e condizioni di esercizio. Potenze e portate provengono dai cataloghi indicati; verificare condizioni nominali, installazione e disponibilità commerciale prima dell'ordine. I prezzi di listino Ecoclima, quando riportati, sono separati dal dimensionamento tecnico.";
@@ -131,6 +132,8 @@ export function buildDossier(
   }
   for (const system of p.hydronicSystems ?? [])
     assignRooms(system.id, system.roomIds);
+  for (const row of p.floorHeatingSystems ?? [])
+    assignRooms(row.id, [row.roomId]);
   for (const device of [
     ...p.radiators,
     ...p.airTerminals,
@@ -620,6 +623,49 @@ export function buildDossier(
         details: `${point && capacity ? `${display(capacity.heatingW)} W caldo / ${display(capacity.coolingW)} W freddo; potenze ${capacity.basis}; ${point.label}` : "punto operativo non verificabile"}; ventilconvettori ${system.fanCoilIds.map((id) => codes.get(id) ?? id).join(", ") || "nessuno collegato"}`,
       },
       codes.get(system.id)!,
+    );
+  }
+  for (const row of p.floorHeatingSystems ?? []) {
+    const room = p.rooms.find((item) => item.id === row.roomId);
+    if (!room || room.netAreaM2 <= 0 || room.designLoadW <= 0) continue;
+    let design;
+    try {
+      design = designRadiantFloor({
+        areaM2: room.netAreaM2,
+        requiredPowerW: room.designLoadW,
+        supplyTempC: row.supplyTempC,
+        returnTempC: row.returnTempC,
+        indoorTempC: row.indoorTempC,
+        pipeToSurfaceResistanceM2KperW: row.pipeToSurfaceResistanceM2KperW,
+        activeAreaFraction: row.activeAreaFraction,
+        pipeSpacingMm: row.pipeSpacingMm,
+        maxCircuitLengthM: row.maxCircuitLengthM,
+        connectionLengthPerCircuitM: row.connectionLengthPerCircuitM,
+        maxSurfaceTempC: row.maxSurfaceTempC,
+      });
+    } catch {
+      continue;
+    }
+    const code = codes.get(row.id)!;
+    material(
+      `floor-heating:${row.roomId}:circuits`,
+      {
+        description: "Circuiti pavimento radiante",
+        unit: "circuiti",
+        details: `${room.name}: passo tubi ${display(design.pipeSpacingMm)} mm; lunghezza circuito ${display(design.circuitLengthM)} m`,
+      },
+      code,
+      design.circuits,
+    );
+    material(
+      `floor-heating:${row.roomId}:pipe`,
+      {
+        description: "Tubo pavimento radiante",
+        unit: "metri",
+        details: `${room.name}: passo tubi ${display(design.pipeSpacingMm)} mm; portata totale ${display(design.totalFlowLmin)} l/min; ${row.connectionLengthPerCircuitM ? `collegamenti al collettore ${display(row.connectionLengthPerCircuitM)} m per circuito` : "collegamenti al collettore non stimati"}`,
+      },
+      code,
+      design.totalPipeLengthM,
     );
   }
   const openingIds = new Set(p.openings.map((opening) => opening.id));

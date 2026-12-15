@@ -40,5 +40,8 @@ export function deviceCodes(project: Project): Map<string, string> {
     codes.set(s.id, `IDR${i + 1}`);
     codes.set(s.outdoorUnit.id, `PDC${i + 1}`);
   });
+  project.floorHeatingSystems?.forEach((row, i) =>
+    codes.set(row.id, `SF${i + 1}`),
+  );
   return codes;
 }

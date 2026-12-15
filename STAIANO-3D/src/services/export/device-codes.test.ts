@@ -48,7 +48,7 @@ describe("deviceCodes", () => {
     ): Project["wallControls"][number] => ({
       id,
       installationId: "impianto",
-      systemId: null,
+      systemIds: [],
       roomId: project.rooms[0].id,
       floorId: project.floors[0].id,
       wallId: null,

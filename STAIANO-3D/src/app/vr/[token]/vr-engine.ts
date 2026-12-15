@@ -5,12 +5,15 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import {
   EYE_M,
   clamp,
+  desktopMoveVector,
   ratioLabel,
   realScale,
   realScaleFromSpan,
   recenter,
   roomWorldTarget,
   snapTurn,
+  stepMove,
+  stickMoveVector,
   teleport,
   type GuideRoom,
   type Pose,
@@ -49,6 +52,8 @@ export type Hud = {
   rooms: HudRoom[];
   guideRoom: string;
   toast: string;
+  /** Desktop in prima persona (pointer lock + WASD): OrbitControls spenti. */
+  walking: boolean;
 };
 
 export type VrApi = {
@@ -61,6 +66,7 @@ export type VrApi = {
   toggleGroup(kind: GroupKind): void;
   recenter(): void;
   snap(direction: 1 | -1): void;
+  toggleWalk(): void;
   teleportToCenter(): void;
   toggleGuide(): void;
   dispose(): void;
@@ -68,9 +74,13 @@ export type VrApi = {
 
 const PEDESTAL_M = 0.72;
 const TABLE_DISTANCE_M = 0.95;
-const REAL_MARGIN_M = 1.6;
 const MAX_TELEPORT_M = 7;
 const ROOM_M = 16;
+/** Locomozione continua (levetta XR / WASD desktop): velocità, raggio, quota raggio muri. */
+const WALK_SPEED_M_S = 2;
+const PLAYER_RADIUS_M = 0.25;
+const WALL_RAY_Y_M = 1.1;
+const STICK_DEADZONE = 0.15;
 
 const ARC_SPEED = 5;
 const ARC_TIME = 1.2;
@@ -229,6 +239,7 @@ const STUB: VrApi = {
   toggleGroup: () => {},
   recenter: () => {},
   snap: () => {},
+  toggleWalk: () => {},
   teleportToCenter: () => {},
   toggleGuide: () => {},
   dispose: () => {},
@@ -253,6 +264,7 @@ function initialHud(room = false): Hud {
     rooms: [],
     guideRoom: "",
     toast: "",
+    walking: false,
   };
 }
 
@@ -440,17 +452,25 @@ function buildScene(
   };
 
   const recenterNow = () => {
+    if (hud.walking) exitWalk();
     if (room) {
       // Dentro la stanza: il pavimento del modello sta sotto i piedi.
       applyPose({ x: 0, y: floorY(), z: 0, yaw: 0 });
       placeWorldMenu();
       return;
     }
+    if (hud.mode === "real") {
+      // 1:1: si ricentra dentro la prima stanza, non più davanti alla casa.
+      spawnInside();
+      return;
+    }
     const head = activeCamera().getWorldPosition(tmpA);
-    const distance =
-      hud.mode === "table" ? tableDistance() : modelRadius + REAL_MARGIN_M;
     applyPose(
-      recenter({ x: head.x, y: floorY(), z: head.z }, heading(), distance),
+      recenter(
+        { x: head.x, y: floorY(), z: head.z },
+        heading(),
+        tableDistance(),
+      ),
     );
     placeWorldMenu();
   };
@@ -462,6 +482,7 @@ function buildScene(
   };
 
   const toggleMode = () => {
+    if (hud.walking) exitWalk();
     if (room) return;
     hud.mode = hud.mode === "table" ? "real" : "table";
     applyMode();
@@ -499,6 +520,57 @@ function buildScene(
     flash(0.55, 220);
     const head = activeCamera().getWorldPosition(tmpA);
     applyPose(snapTurn(pose, { x: head.x, y: floorY(), z: head.z }, direction));
+  };
+
+  // ---- Locomozione continua (XR levetta Y / desktop WASD) ------------------
+
+  const collisionRay = new THREE.Raycaster();
+  /**
+   * Un muro entro passo + raggio giocatore nella direzione del moto?
+   * Tre raggi (centro + laterali perpendicolari a ±0,85·raggio): il solo
+   * centrale lascerebbe incastrare il corpo a spigoli e muri laterali.
+   * Effetto voluto: il "corpo" occupa ~0,43 m, i passaggi più stretti
+   * restano chiusi come col raggio pieno.
+   */
+  function axisBlocked(dx: number, dz: number): boolean {
+    const len = Math.hypot(dx, dz);
+    if (!len) return false;
+    const walls = groups.get("walls");
+    if (!walls?.length) return false;
+    // Il gruppo mondo si è appena mosso (asse precedente): riallinea le matrici.
+    world.updateMatrixWorld(true);
+    const head = activeCamera().getWorldPosition(tmpA);
+    const ux = dx / len,
+      uz = dz / len;
+    collisionRay.far = len + PLAYER_RADIUS_M;
+    for (const off of [0, -PLAYER_RADIUS_M * 0.85, PLAYER_RADIUS_M * 0.85]) {
+      collisionRay.set(
+        new THREE.Vector3(
+          head.x - uz * off,
+          floorY() + WALL_RAY_Y_M,
+          head.z + ux * off,
+        ),
+        tmpB.set(ux, 0, uz),
+      );
+      if (
+        collisionRay
+          .intersectObjects(walls, true)
+          .some((hit) => shownInScene(hit.object))
+      )
+        return true;
+    }
+    return false;
+  }
+
+  /**
+   * Muove il giocatore di (dx, dz) metri di scena, un asse alla volta così
+   * si scorre lungo i muri. Solo 1:1/stanza: sul plastico il passo non ha
+   * senso. Gruppo muri vuoto = nessun blocco.
+   */
+  const tryMove = (dx: number, dz: number) => {
+    if (hud.mode === "table" && !room) return;
+    if (dx && !axisBlocked(dx, 0)) applyPose(stepMove(pose, dx, 0));
+    if (dz && !axisBlocked(0, dz)) applyPose(stepMove(pose, 0, dz));
   };
 
   // ---- Guida remota: il PC sceglie la stanza, il visore la raggiunge -------
@@ -543,30 +615,39 @@ function buildScene(
     showToast("Link scaduto");
   }
 
-  /** Porta la stanza richiesta sotto i piedi (1:1) o davanti al plastico (tavolo).
-   *  `true` = applicata subito; `false` = solo accodata, da applicare in onLoad. */
-  function focusRoom(room: GuideRoom, label: string) {
-    const name = label || room.name;
-    if (hud.status !== "ready") {
-      pendingRoom = room.id;
-      pendingLabel = name;
-      return false;
-    }
-    flash(0.95, 420);
+  /** Punto (x/z in coordinate GLB) in coordinate mondo scena, stessa
+   *  convenzione di `focusRoom`: GLB sotto `normalised` (p → k·p + shift)
+   *  e `modelPivot` (scala + quota), poi il gruppo mondo. */
+  function roomWorldPoint(room: { x: number; z: number }) {
     const scale = hud.mode === "table" ? 1 : floorScale;
     const pivotY = hud.mode === "table" ? PEDESTAL_M : 0;
-    // Il GLB sta sotto `normalised` (p → k·p + shift) e `modelPivot` (scala+h).
     const shift = normalShift
       .clone()
       .multiplyScalar(scale)
       .add(new THREE.Vector3(0, pivotY, 0))
       .applyAxisAngle(UP, pose.yaw);
-    const target = roomWorldTarget(
+    return roomWorldTarget(
       room,
       { x: pose.x + shift.x, y: pose.y + shift.y, z: pose.z + shift.z },
       scale * normalK,
       pose.yaw,
     );
+  }
+
+  /** Porta la stanza richiesta sotto i piedi (1:1) o davanti al plastico (tavolo).
+   *  `true` = applicata subito; `false` = solo accodata, da applicare in onLoad.
+   *  Con `announce=false` (spawn locale) niente toast, `guideRoom` o accodamento. */
+  function focusRoom(room: GuideRoom, label: string, announce = true) {
+    const name = label || room.name;
+    if (hud.status !== "ready") {
+      if (announce) {
+        pendingRoom = room.id;
+        pendingLabel = name;
+      }
+      return false;
+    }
+    flash(0.95, 420);
+    const target = roomWorldPoint(room);
     const head = activeCamera().getWorldPosition(new THREE.Vector3());
     if (hud.mode === "table") {
       // Il piano del plastico resta alla sua quota: si sposta solo in orizzontale.
@@ -597,9 +678,34 @@ function buildScene(
         : createDwellState();
     setGazeProgress(0);
     placeWorldMenu();
-    hud.guideRoom = name;
-    showToast(`Ti porto in ${name}`);
+    if (announce) {
+      hud.guideRoom = name;
+      showToast(`Ti porto in ${name}`);
+    }
     return true;
+  }
+
+  /**
+   * Spawn «dentro»: prima stanza nota dalle guide/info (quota: piano terra,
+   * il contratto `/info` non porta la y della stanza). Senza stanze note
+   * ripiega sul centro del bbox del modello a terra. Usato da walk desktop
+   * e dal ricentro in 1:1; tavolo e link stanza restano invariati.
+   */
+  function spawnInside() {
+    const first = guideRooms[0];
+    if (first) {
+      focusRoom(first, first.name, false);
+      return;
+    }
+    const target = roomWorldPoint({
+      x: (roomBounds.minX + roomBounds.maxX) / 2,
+      z: (roomBounds.minZ + roomBounds.maxZ) / 2,
+    });
+    const head = activeCamera().getWorldPosition(new THREE.Vector3());
+    applyPose(
+      teleport(pose, { x: head.x, y: floorY(), z: head.z }, target),
+    );
+    placeWorldMenu();
   }
 
   /**
@@ -1584,10 +1690,15 @@ function buildScene(
     return renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
   }
 
+  let lastHeading = 0;
   function heading(): number {
     activeCamera().getWorldQuaternion(tmpQ);
     tmpB.set(0, 0, -1).applyQuaternion(tmpQ);
-    return Math.atan2(-tmpB.x, -tmpB.z);
+    // Sguardo quasi verticale: la componente orizzontale svanisce e
+    // atan2(0,0) darebbe uno yaw arbitrario — tieni l'ultimo valido.
+    if (tmpB.x * tmpB.x + tmpB.z * tmpB.z < 1e-4) return lastHeading;
+    lastHeading = Math.atan2(-tmpB.x, -tmpB.z);
+    return lastHeading;
   }
 
   // ---- Modello ------------------------------------------------------------
@@ -1760,6 +1871,7 @@ function buildScene(
         type = "local";
         space = await created.requestReferenceSpace("local");
       }
+      if (hud.walking) exitWalk(false);
       // setSession richiede il tipo: lo spazio personalizzato si passa dopo.
       renderer.xr.setReferenceSpaceType(type);
       await renderer.xr.setSession(created);
@@ -1787,6 +1899,9 @@ function buildScene(
   renderer.xr.addEventListener("sessionend", () => {
     session = null;
     referenceFloorY = null;
+    hud.walking = false;
+    walkKeys.clear();
+    walkRestore = null;
     hud.inSession = false;
     controls.enabled = true;
     camera.position.set(0, 1.6, 0);
@@ -1816,7 +1931,7 @@ function buildScene(
     downY = event.clientY;
   };
   const onPointerUp = (event: PointerEvent) => {
-    if (renderer.xr.isPresenting || event.button !== 0) return;
+    if (hud.walking || renderer.xr.isPresenting || event.button !== 0) return;
     if (Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     raycaster.setFromCamera(
@@ -1835,20 +1950,183 @@ function buildScene(
   renderer.domElement.addEventListener("pointerdown", onPointerDown);
   renderer.domElement.addEventListener("pointerup", onPointerUp);
 
+  // ---- Desktop in prima persona («Cammina»): pointer lock + WASD ----------
+  // La camera desktop è fissa a (0,1.6,0) con yaw/pitch propri; il mondo si
+  // muove sotto i piedi come in XR. ESC (uscita dal lock) chiude il walk e
+  // OrbitControls riprende dallo stato corrente del mondo.
+
+  let walkYaw = 0;
+  let walkPitch = 0;
+  const walkKeys = new Set<string>();
+  /** Stato pre-walk da ripristinare se il pointer lock viene negato. */
+  let walkRestore: {
+    mode: VrMode;
+    pose: Pose;
+    cameraPos: THREE.Vector3;
+    target: THREE.Vector3;
+  } | null = null;
+
+  const exitWalk = (resync = true) => {
+    if (!hud.walking) return;
+    hud.walking = false;
+    walkRestore = null;
+    walkKeys.clear();
+    if (document.pointerLockElement === renderer.domElement)
+      document.exitPointerLock();
+    controls.enabled = true;
+    if (resync) {
+      // Come nel rientro da sessione: camera e target riallineati al mondo.
+      if (room) {
+        camera.position.set(pose.x + 3.4, pose.y + 6, pose.z + 3.4);
+        controls.target.set(pose.x, pose.y + 0.8, pose.z);
+      } else {
+        camera.position.set(0, 1.6, 0);
+        applyPose({ x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
+      }
+      controls.update();
+    }
+    notify();
+  };
+
+  const failWalk = () => {
+    const restore = walkRestore;
+    walkRestore = null;
+    // Doppio segnale (pointerlockerror + reject promise): il primo fallimento
+    // consuma lo snapshot; il secondo non deve ripetere toast/effetti.
+    if (!restore && !hud.walking) return;
+    if (!restore) {
+      exitWalk(false);
+      controls.enabled = true;
+    } else {
+      hud.walking = false;
+      walkKeys.clear();
+      if (document.pointerLockElement === renderer.domElement)
+        document.exitPointerLock();
+      hud.mode = restore.mode;
+      applyMode();
+      rebuildMenu();
+      applyPose(restore.pose);
+      camera.position.copy(restore.cameraPos);
+      controls.target.copy(restore.target);
+      controls.enabled = true;
+      controls.update();
+    }
+    showToast("Cammina non disponibile in questo browser");
+  };
+
+  const toggleWalk = () => {
+    if (hud.walking) {
+      exitWalk();
+      return;
+    }
+    if (hud.status !== "ready" || renderer.xr.isPresenting) return;
+    walkRestore = {
+      mode: hud.mode,
+      pose: { ...pose },
+      cameraPos: camera.position.clone(),
+      target: controls.target.clone(),
+    };
+    const canvas = renderer.domElement;
+    if (typeof canvas.requestPointerLock !== "function") {
+      failWalk();
+      return;
+    }
+    if (!room && hud.mode === "table") {
+      hud.mode = "real";
+      applyMode();
+      rebuildMenu();
+    }
+    walkYaw = heading();
+    walkPitch = 0;
+    // Prima lo spawn: i piedi del walk sono l'origine, non la camera orbitale.
+    camera.position.set(0, 1.6, 0);
+    spawnInside();
+    walkKeys.clear();
+    hud.walking = true;
+    controls.enabled = false;
+    notify();
+    try {
+      const request = canvas.requestPointerLock() as unknown as
+        | Promise<void>
+        | undefined;
+      request?.catch(() => failWalk());
+    } catch {
+      failWalk();
+    }
+  };
+
+  const onWalkMouseMove = (event: MouseEvent) => {
+    if (!hud.walking || document.pointerLockElement !== renderer.domElement)
+      return;
+    walkYaw -= event.movementX * 0.0022;
+    walkPitch = clamp(
+      walkPitch - event.movementY * 0.0022,
+      -1.484,
+      1.484,
+    );
+  };
+  const onWalkKey = (event: KeyboardEvent, down: boolean) => {
+    if (!hud.walking) return;
+    if (down) walkKeys.add(event.code);
+    else walkKeys.delete(event.code);
+    if (event.code.startsWith("Arrow")) event.preventDefault();
+  };
+  const onKeyDown = (event: KeyboardEvent) => onWalkKey(event, true);
+  const onKeyUp = (event: KeyboardEvent) => onWalkKey(event, false);
+  const onPointerLockChange = () => {
+    if (document.pointerLockElement === renderer.domElement)
+      walkRestore = null; // Lock concesso: lo snapshot non serve più.
+    else if (hud.walking) exitWalk();
+  };
+  const onPointerLockError = () => {
+    if (hud.walking) failWalk();
+  };
+  document.addEventListener("mousemove", onWalkMouseMove);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  document.addEventListener("pointerlockchange", onPointerLockChange);
+  document.addEventListener("pointerlockerror", onPointerLockError);
+
+  /** Camera desktop del walk + WASD/frecce del frame (chiamata nel loop). */
+  function updateDesktopWalk(dt: number) {
+    if (!hud.walking || renderer.xr.isPresenting) return;
+    camera.quaternion.setFromEuler(
+      new THREE.Euler(walkPitch, walkYaw, 0, "YXZ"),
+    );
+    camera.position.set(0, 1.6, 0);
+    const forward =
+      (walkKeys.has("KeyW") || walkKeys.has("ArrowUp") ? 1 : 0) -
+      (walkKeys.has("KeyS") || walkKeys.has("ArrowDown") ? 1 : 0);
+    const strafe =
+      (walkKeys.has("KeyD") || walkKeys.has("ArrowRight") ? 1 : 0) -
+      (walkKeys.has("KeyA") || walkKeys.has("ArrowLeft") ? 1 : 0);
+    const move = desktopMoveVector(walkYaw, forward, strafe);
+    if (!move.x && !move.z) return;
+    const dist = WALK_SPEED_M_S * dt;
+    tryMove(move.x * dist, move.z * dist);
+  }
+
   // ---- Loop ---------------------------------------------------------------
 
   let looping = false;
+  let lastNow: number | null = null;
   function frame(now: number) {
+    const dt =
+      lastNow === null ? 0 : clamp((now - lastNow) / 1000, 0, 0.05);
+    lastNow = now;
     if (session && referenceFloorY === null) {
       const head = renderer.xr.getCamera().getWorldPosition(tmpA);
       referenceFloorY = localFloor ? 0 : head.y - EYE_M;
       recenterNow();
     }
     scene.updateMatrixWorld();
-    if (!renderer.xr.isPresenting) controls.update();
+    // In walk OrbitControls.update() ri-orienterebbe comunque la camera.
+    if (!renderer.xr.isPresenting && !hud.walking) controls.update();
+    updateDesktopWalk(dt);
 
     refreshHandsfree();
     let showingMarker = false;
+    let walkStickY = 0;
     for (const hand of hands) {
       if (!hand.input) continue;
       const pad = hand.input.gamepad;
@@ -1865,6 +2143,12 @@ function buildScene(
         hand.turnHeld = false;
       }
 
+      // Levetta Y: raccolta per mano, applicata una volta sola dopo il loop
+      // (con due stick deflessi la locomozione non deve raddoppiare).
+      const stickY = pad?.axes?.[3] ?? pad?.axes?.[1];
+      if (stickY != null && Math.abs(stickY) > Math.abs(walkStickY))
+        walkStickY = stickY;
+
       const menuHit = updateMenuHover(hand);
       const aim = updateAim(hand);
       updatePointer(hand, menuHit);
@@ -1875,6 +2159,10 @@ function buildScene(
         (marker.material as THREE.MeshBasicMaterial).color.set(COLORS.accent);
         showingMarker = true;
       }
+    }
+    if (Math.abs(walkStickY) > STICK_DEADZONE) {
+      const move = stickMoveVector(heading(), walkStickY);
+      tryMove(move.x * WALK_SPEED_M_S * dt, move.z * WALK_SPEED_M_S * dt);
     }
     if (!showingMarker) marker.visible = false;
 
@@ -1934,6 +2222,7 @@ function buildScene(
   // Solo la finestra rifà l'inquadratura; i riflussi della scheda non spostano la camera.
   const onWindowResize = () => {
     resize();
+    if (hud.walking) return;
     if (hud.status === "ready" && !renderer.xr.isPresenting) recenterNow();
   };
   window.addEventListener("resize", onWindowResize);
@@ -1986,6 +2275,7 @@ function buildScene(
     toggleGroup,
     recenter: recenterNow,
     snap,
+    toggleWalk,
     teleportToCenter,
     toggleGuide,
     dispose() {
@@ -1998,6 +2288,13 @@ function buildScene(
       document.removeEventListener("visibilitychange", onVisibility);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      document.removeEventListener("mousemove", onWalkMouseMove);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      document.removeEventListener("pointerlockchange", onPointerLockChange);
+      document.removeEventListener("pointerlockerror", onPointerLockError);
+      if (document.pointerLockElement === renderer.domElement)
+        document.exitPointerLock();
       void renderer.xr
         .getSession()
         ?.end()

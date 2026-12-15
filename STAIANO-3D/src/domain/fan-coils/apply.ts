@@ -240,7 +240,11 @@ export function removeFanCoil(project: Project, id: string): Project {
                   ?.type ??
                 (project.radiators.some((u) => u.roomId === r.id)
                   ? "radiator"
-                  : "none"),
+                  : (project.floorHeatingSystems ?? []).some(
+                      (row) => row.roomId === r.id,
+                    )
+                    ? "floorHeating"
+                    : "none"),
             }
           : r,
       ),

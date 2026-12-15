@@ -13,6 +13,7 @@ const FRAGMENT = /* glsl */ `
   uniform float threshold;
   uniform float exposure;
   uniform float uInputLdr;
+  uniform float uHdrClamp;
   uniform float uFilter;
   uniform float uSharpen;
   uniform vec2 uAspect;
@@ -38,7 +39,7 @@ const FRAGMENT = /* glsl */ `
 
   vec3 tone( vec3 color ) {
     if ( !finiteColor( color ) ) return vec3( 0.0 );
-    color = min( max( color, vec3( 0.0 ) ), vec3( 2.0 ) );
+    color = min( max( color, vec3( 0.0 ) ), vec3( uHdrClamp ) );
     return aces( color * exposure );
   }
 
@@ -140,7 +141,7 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-export function createDenoiseQuad() {
+export function createDenoiseQuad(hdrClamp = 8) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       map: { value: null },
@@ -150,6 +151,9 @@ export function createDenoiseQuad() {
       // 30% in LDR: media il rumore dei pannelli sui muri, tiene i bordi.
       threshold: { value: 0.3 },
       uInputLdr: { value: 0 },
+      // Clamp HDR del tonemap: 8 nella vista F4 (luci interne), 2 nel
+      // dossier (path-capture), come prima dell'aumento F4.
+      uHdrClamp: { value: hdrClamp },
       // 1 = filtro bilaterale, 0 = frame OIDN già denoisato.
       uFilter: { value: 1 },
       // 0 durante l'accumulo: si accende solo sul frame fermo.

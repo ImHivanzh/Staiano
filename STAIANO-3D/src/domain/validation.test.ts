@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addRectangle, createProject } from "./project";
+import { addRectangle, createProject, updateRoom } from "./project";
+import { upsertFloorHeatingSystem } from "./floor-heating/apply";
 import {
   projectProgress,
   resolveCheckTarget,
@@ -85,6 +86,86 @@ describe("project completeness", () => {
         status: "warning",
       }),
     );
+  });
+
+  it("stanza a pavimento radiante configurata: niente warning da completare", () => {
+    const base = roomProject();
+    const project = upsertFloorHeatingSystem(base, {
+      roomId: base.rooms[0].id,
+      options: { supplyTempC: 45, returnTempC: 40, maxSurfaceTempC: 35 },
+    });
+    const checks = validateProject(project).filter(
+      (c) =>
+        c.code === "systemConfiguration" &&
+        c.entityId === project.rooms[0].id,
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0].status).toBe("valid");
+    // Dimensionamento fattibile alle temperature di default: nessun check radiante.
+    expect(
+      validateProject(project).filter((c) => c.code === "floorHeating"),
+    ).toEqual([]);
+  });
+
+  it("stanza esclusa con riga radiante: equipment escluso segnalato, nessun check di design", () => {
+    const base = roomProject();
+    let project = upsertFloorHeatingSystem(base, {
+      roomId: base.rooms[0].id,
+    });
+    project = updateRoom(project, project.rooms[0].id, {
+      conditioningExclusion: { reason: "Ambiente non climatizzato" },
+    });
+    expect(project.rooms[0].designLoadW).toBe(0);
+    const checks = validateProject(project);
+    expect(checks).toContainEqual(
+      expect.objectContaining({
+        code: "excludedRoomEquipment",
+        status: "warning",
+        entityId: project.rooms[0].id,
+      }),
+    );
+    expect(checks.filter((c) => c.code === "floorHeating")).toEqual([]);
+  });
+
+  it("pavimento radiante infattibile (carico enorme): issue presente", () => {
+    const base = roomProject();
+    const project = upsertFloorHeatingSystem(base, {
+      roomId: base.rooms[0].id,
+    });
+    project.rooms[0].designLoadW = 500_000;
+    const checks = validateProject(project).filter(
+      (c) => c.code === "floorHeating",
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0].status).toBe("warning");
+    expect(checks[0].message).toContain("temperatura superficiale");
+  });
+
+  it("pavimento radiante con parametri fuori intervallo: issue invalid invece di crash", () => {
+    const base = roomProject();
+    const project = upsertFloorHeatingSystem(base, {
+      roomId: base.rooms[0].id,
+      options: { supplyTempC: 35, returnTempC: 30, activeAreaFraction: 2 },
+    });
+    const checks = validateProject(project).filter(
+      (c) => c.code === "floorHeating",
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0].status).toBe("invalid");
+    expect(checks[0].message).toContain("parametri non validi");
+  });
+
+  it("designLoadW = 0 con riga radiante: nessun crash e nessun check di design", () => {
+    const base = roomProject();
+    const project = upsertFloorHeatingSystem(base, {
+      roomId: base.rooms[0].id,
+    });
+    project.rooms[0].designLoadW = 0;
+    let checks: ReturnType<typeof validateProject> = [];
+    expect(() => {
+      checks = validateProject(project);
+    }).not.toThrow();
+    expect(checks.filter((c) => c.code === "floorHeating")).toEqual([]);
   });
 
   it("does not mark an empty project or an uncalibrated floor as ready", () => {

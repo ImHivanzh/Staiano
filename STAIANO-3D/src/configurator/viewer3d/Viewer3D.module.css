@@ -511,14 +511,15 @@
 }
 .roomLabel strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 .roomLabel span {
   display: block;
-  font-size: 12px;
-  color: var(--testo-tenue);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--testo);
   font-variant-numeric: tabular-nums;
 }
 .roomLabel[aria-pressed="true"] {
@@ -858,6 +859,12 @@
 .presentation .roomLabel {
   padding: 12px 17px;
   font-size: clamp(13px, 1vw, 20px);
+}
+.presentation .roomLabel strong {
+  font-size: clamp(13px, 1vw, 20px);
+}
+.presentation .roomLabel span {
+  font-size: clamp(12px, 0.92vw, 18px);
 }
 /* Tablet e finestre strette: bersagli da tocco, mai sotto i 40 px. */
 @media (max-width: 1100px) {

@@ -268,3 +268,254 @@ test("F4 con 'Avvicina selezione' attivo: nessun rifit né in anteprima/render n
   expect(distance(await cameraPosition(), focusedPose)).toBeLessThan(0.01);
   await canvas.screenshot({ path: "tmp/preview/f4-focused-exit.png" });
 });
+
+test("Escape con 'Avvicina selezione' attivo: deseleziona senza muovere la camera", async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  await placeSimpleGrille(page);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const canvas = page.getByTestId("viewer-3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-rendered", "true", {
+    timeout: 30000,
+  });
+  await page.waitForTimeout(1500);
+  const grillePoint = async () => {
+    const area = (await canvas.boundingBox())!;
+    const camera = new PerspectiveCamera(
+      Number(await canvas.getAttribute("data-camera-fov")),
+      area.width / area.height,
+      0.02,
+      2000,
+    );
+    camera.position.fromArray(
+      (await canvas.getAttribute("data-camera-position"))!
+        .split(",")
+        .map(Number),
+    );
+    camera.quaternion.fromArray(
+      (await canvas.getAttribute("data-camera-quaternion"))!
+        .split(",")
+        .map(Number),
+    );
+    camera.updateMatrixWorld();
+    const point = new Vector3(4, 2.65, 2).project(camera);
+    return {
+      x: area.x + ((point.x + 1) * area.width) / 2,
+      y: area.y + ((1 - point.y) * area.height) / 2,
+    };
+  };
+  const cameraPosition = async () =>
+    (await canvas.getAttribute("data-camera-position"))!.split(",").map(Number);
+  const distance = (a: number[], b: number[]) =>
+    Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  // Inquadra la griglia e selezionala, poi "Avvicina selezione":
+  // focused=true rifitta sulla bocchetta (stesse manovre del test F4 sopra).
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 420, {
+    steps: 20,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+  const start = await grillePoint();
+  await page.mouse.move(start.x, start.y);
+  for (let step = 0; step < 14; step++) {
+    await page.mouse.wheel(0, -800);
+    await page.waitForTimeout(250);
+  }
+  await page.waitForTimeout(800);
+  const point = await grillePoint();
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(800);
+  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
+  const avvicina = page.getByRole("button", {
+    name: "Avvicina selezione",
+    exact: true,
+  });
+  await expect(avvicina).toBeEnabled();
+  await avvicina.click();
+  await page.waitForTimeout(1500);
+  const focusedPose = await cameraPosition();
+
+  // Muovi la camera con WASD: CameraRig applica lo spostamento a ogni
+  // frame e a tasto rilasciato non resta inerzia. Un drag orbitale invece,
+  // a frameloop demand, congela il tail di damping che poi si scaricherebbe
+  // al resize da ESC falsando la misura.
+  await page.keyboard.down("w");
+  await page.waitForTimeout(900);
+  await page.keyboard.up("w");
+  await page.waitForTimeout(400);
+  // A FPS headless pochi frame cadono tra un poll e l'altro: servono tre
+  // letture consecutive ferme perché l'inerzia OrbitControls sia davvero
+  // esaurita prima di fissare il riferimento.
+  const settledPose = async () => {
+    let prev = await cameraPosition();
+    let stable = 0;
+    for (let i = 0; i < 40 && stable < 3; i++) {
+      await page.waitForTimeout(1000);
+      const next = await cameraPosition();
+      stable = distance(next, prev) < 0.01 ? stable + 1 : 0;
+      prev = next;
+    }
+    return prev;
+  };
+  const movedPose = await settledPose();
+  expect(distance(movedPose, focusedPose)).toBeGreaterThan(0.01);
+
+  // Escape: la selezione si azzera (Avvicina si spegne) ma la camera resta
+  // esattamente dove l'ha portata il movimento, nessun rifit sul globale.
+  // Il menu "Vista 3D" va chiuso prima: da aperto, ESC lo chiude e basta
+  // (Configurator), senza deselezionare.
+  await page
+    .locator("summary")
+    .filter({ hasText: "Vista 3D" })
+    .first()
+    .click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1200);
+  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
+  await expect(avvicina).toBeDisabled();
+  expect(distance(await settledPose(), movedPose)).toBeLessThan(0.01);
+  await canvas.screenshot({ path: "tmp/preview/esc-no-camera-reset.png" });
+});
+
+test("Escape: tasto 2 in F4 e 'Isola selezione' attivo non rifittano la camera", async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  await placeSimpleGrille(page);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const canvas = page.getByTestId("viewer-3d").locator("canvas");
+  await expect(canvas).toHaveAttribute("data-rendered", "true", {
+    timeout: 30000,
+  });
+  await page.waitForTimeout(1500);
+  const grillePoint = async () => {
+    const area = (await canvas.boundingBox())!;
+    const camera = new PerspectiveCamera(
+      Number(await canvas.getAttribute("data-camera-fov")),
+      area.width / area.height,
+      0.02,
+      2000,
+    );
+    camera.position.fromArray(
+      (await canvas.getAttribute("data-camera-position"))!
+        .split(",")
+        .map(Number),
+    );
+    camera.quaternion.fromArray(
+      (await canvas.getAttribute("data-camera-quaternion"))!
+        .split(",")
+        .map(Number),
+    );
+    camera.updateMatrixWorld();
+    const point = new Vector3(4, 2.65, 2).project(camera);
+    return {
+      x: area.x + ((point.x + 1) * area.width) / 2,
+      y: area.y + ((1 - point.y) * area.height) / 2,
+    };
+  };
+  const cameraPosition = async () =>
+    (await canvas.getAttribute("data-camera-position"))!.split(",").map(Number);
+  const distance = (a: number[], b: number[]) =>
+    Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // Come nel test ESC sopra: tre letture consecutive ferme prima di fissare
+  // una posa, così l'inerzia OrbitControls è davvero esaurita.
+  const settledPose = async () => {
+    let prev = await cameraPosition();
+    let stable = 0;
+    for (let i = 0; i < 40 && stable < 3; i++) {
+      await page.waitForTimeout(1000);
+      const next = await cameraPosition();
+      stable = distance(next, prev) < 0.01 ? stable + 1 : 0;
+      prev = next;
+    }
+    return prev;
+  };
+  const hud = page.locator('div[data-photo="on"]');
+
+  // Stesse manovre dei test sopra: inquadra la griglia e selezionala.
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 420, {
+    steps: 20,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+  const start = await grillePoint();
+  await page.mouse.move(start.x, start.y);
+  for (let step = 0; step < 14; step++) {
+    await page.mouse.wheel(0, -800);
+    await page.waitForTimeout(250);
+  }
+  await page.waitForTimeout(800);
+  const point = await grillePoint();
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(800);
+
+  // (b) In anteprima F4 un tasto modo (2) non deve accodare refit: né subito
+  // né all'uscita con ESC la camera si muove.
+  await page.keyboard.press("F4");
+  await expect(hud).toContainText("Anteprima render");
+  const previewPose = await settledPose();
+  await page.keyboard.press("2");
+  await page.waitForTimeout(1200);
+  expect(distance(await cameraPosition(), previewPose)).toBeLessThan(0.01);
+  await page.keyboard.press("Escape");
+  await expect(hud).toHaveCount(0, { timeout: 10000 });
+  await page.waitForTimeout(1200);
+  expect(distance(await settledPose(), previewPose)).toBeLessThan(0.01);
+
+  // (a) Con 'Isola selezione' attivo, muovi la camera (WASD) e poi ESC: la
+  // selezione si azzera (riapri i menu: Avvicina e Isola spenti/disabilitati)
+  // ma la camera resta dove l'ha portata il movimento, nessun rifit.
+  // 'Isola selezione' sta nel menu "Aspetto", non in "Vista 3D".
+  await openDisclosure(page.getByTestId("viewer-3d"), "Aspetto");
+  const isola = page
+    .getByTestId("viewer-3d")
+    .getByLabel("Isola selezione");
+  await expect(isola).toBeEnabled();
+  // Input nascosto stilizzato: il click va sulla label, come per l'utente.
+  await page
+    .getByTestId("viewer-3d")
+    .locator("label", { hasText: "Isola selezione" })
+    .click();
+  await expect(isola).toBeChecked();
+  await page.waitForTimeout(1500);
+  const isolatedPose = await settledPose();
+  // Il click sulla label lascia il focus sull'input: da lì WASD varrebbe
+  // digitazione e CameraRig lo ignorerebbe.
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+  await page.keyboard.down("w");
+  await page.waitForTimeout(900);
+  await page.keyboard.up("w");
+  await page.waitForTimeout(400);
+  const movedPose = await settledPose();
+  expect(distance(movedPose, isolatedPose)).toBeGreaterThan(0.01);
+
+  // Il menu va chiuso prima: da aperto, ESC lo chiude e basta
+  // (Configurator), senza deselezionare.
+  await page
+    .locator("summary")
+    .filter({ hasText: "Aspetto" })
+    .first()
+    .click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1200);
+  await openDisclosure(page.getByTestId("viewer-3d"), "Vista 3D");
+  const avvicina = page.getByRole("button", {
+    name: "Avvicina selezione",
+    exact: true,
+  });
+  await expect(avvicina).toBeDisabled();
+  await openDisclosure(page.getByTestId("viewer-3d"), "Aspetto");
+  await expect(isola).toBeDisabled();
+  expect(distance(await settledPose(), movedPose)).toBeLessThan(0.01);
+  await canvas.screenshot({ path: "tmp/preview/esc-isolated-no-camera-reset.png" });
+});

@@ -1,4 +1,5 @@
-import { signedArea } from "@/domain/geometry/primitives";
+import { pointInPolygon, signedArea } from "@/domain/geometry/primitives";
+import { roomLabelPoint } from "@/domain/geometry/room-label";
 import type { Point, Room } from "@/schemas/project";
 
 /** Un punto luce del perimetro, in coordinate di pianta. */
@@ -38,16 +39,34 @@ function perimeterPoints(room: Room, count: number): Point[] {
         0.25,
     ),
   );
-  return edges.map(({ a, b, length }) => {
+  let labelPoint: Point | undefined;
+  const points = edges.map(({ a, b, length }) => {
     const dx = (b.x - a.x) / length;
     const dy = (b.y - a.y) / length;
     // Normale rivolta verso l'interno: a sinistra per un contorno antiorario.
     const nx = counterClockwise ? -dy : dy;
     const ny = counterClockwise ? dx : -dx;
-    return {
+    const point = {
       x: (a.x + b.x) / 2 + nx * inset,
       y: (a.y + b.y) / 2 + ny * inset,
     };
+    if (pointInPolygon(point, polygon)) return point;
+    // Piante concave/strette: l'arretramento può scavallare il braccio ed
+    // uscire dalla stanza. Prima il centroide; se anche lui è fuori (è il
+    // centroide areale, che in una pianta concava può cadere nella
+    // rientranza), il punto etichetta, garantito dentro il poligono.
+    if (pointInPolygon(room.centroid, polygon)) return room.centroid;
+    labelPoint ??= roomLabelPoint(polygon);
+    return labelPoint;
+  });
+  // Più fallback nella stessa stanza collasserebbero sullo stesso punto:
+  // luci sovrapposte. Tieni il primo, scarta i duplicati esatti.
+  const seen = new Set<string>();
+  return points.filter((point) => {
+    const key = `${point.x}|${point.y}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 

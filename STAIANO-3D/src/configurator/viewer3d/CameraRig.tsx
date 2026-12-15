@@ -88,6 +88,17 @@ export function CameraRig({
   const lastBroadcast = useRef("");
   /** Inquadratura richiesta dalla scena attuale: la vista salvata vale solo per lei. */
   const fitRequest = useRef("");
+  /** Chiave-posa: solo gli input che devono rifittare; size e angolazione da
+   * selezione (viewRotation/underside) non la toccano, così ESC e resize
+   * ritrovano la posa corrente invece di rifittare sul globale. */
+  const poseRequest = useRef("");
+  /** Ultima chiave-posa per cui si è già inquadrato: se non cambia, la camera
+   * non si tocca (ESC/resize cambiano solo chiave-richiesta e angolazione). */
+  const appliedPoseKey = useRef("");
+  /** Underside della posa applicata: il limite polare segue questa, non la
+   * prop del momento. A ESC la prop cade ma la posa resta sotto il target:
+   * se il limite tornasse subito a π/2, il clamp sposterebbe la camera. */
+  const appliedUnderside = useRef(false);
   const follow = sync?.follow ?? false;
   const director = useRef<{
     home: SocialHome;
@@ -212,12 +223,20 @@ export function CameraRig({
       ? ""
       : `${viewRotation ?? ""}|${underside ?? false}|${interiorRoom?.id ?? ""}`;
     const request = `${sync?.projectId ?? ""}|${fitKey}|${top}|${selectedView}|${size.width}|${size.height}`;
+    // Chiave-posa: progetto, fitKey, top e stanza interna esplicita (il refit
+    // all'uscita dalla Vista interna resta: la chiave cambia). Niente size né
+    // selectedView: come da chiave-richiesta solo per il guard qui sopra.
+    const poseKey = `${sync?.projectId ?? ""}|${fitKey}|${top}|${interiorRoom?.id ?? ""}`;
     if (initialized.current && lastFitRequest.current === request) return;
     lastFitRequest.current = request;
     fitRequest.current = request;
+    poseRequest.current = poseKey;
+    if (initialized.current && appliedPoseKey.current === poseKey) return;
+    appliedPoseKey.current = poseKey;
+    appliedUnderside.current = !!underside;
     // Passando da 3D a 2D la vista 3D viene smontata: qui si riprende dal punto in
     // cui la si era lasciata invece di rifare l'inquadratura d'insieme.
-    const saved = viewerCameraPose(request);
+    const saved = viewerCameraPose(poseKey);
     if (saved) {
       initialized.current = true;
       camera.position.fromArray(saved.position);
@@ -589,7 +608,7 @@ export function CameraRig({
       // La vista 3D sopravvive al passaggio in 2D e torna esattamente com'era.
       if (!follow)
         rememberViewerCameraPose({
-          key: fitRequest.current,
+          key: poseRequest.current,
           position,
           target,
           fov: camera.fov,
@@ -652,7 +671,9 @@ export function CameraRig({
       minDistance={0.2}
       maxDistance={2000}
       maxPolarAngle={
-        interiorRoom || underside || orbit ? Math.PI * 0.85 : Math.PI / 2 - 0.03
+        interiorRoom || underside || appliedUnderside.current || orbit
+          ? Math.PI * 0.85
+          : Math.PI / 2 - 0.03
       }
       screenSpacePanning
       mouseButtons={

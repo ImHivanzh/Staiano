@@ -97,7 +97,7 @@ export function PathCapture({
     if (disposed.current) return;
     const width = gl.domElement.width;
     const height = gl.domElement.height;
-    if (!quad.current) quad.current = createDenoiseQuad();
+    if (!quad.current) quad.current = createDenoiseQuad(2);
     if (
       !capture.current ||
       capture.current.width !== width ||

@@ -112,6 +112,7 @@ export function createProject(
     equipmentDrafts: [],
     fanCoils: [],
     wallControls: [],
+    floorHeatingSystems: [],
     hydronicSystems: [],
     radiators: [],
     airTerminals: [],
@@ -163,6 +164,7 @@ export function clearProjectSystems(
       radiators: [],
       fanCoils: [],
       wallControls: [],
+      floorHeatingSystems: [],
       airTerminals: [],
       plenums: [],
       ducts: [],
@@ -282,13 +284,18 @@ export function clearProjectSystems(
       const fanCoil = result.fanCoils?.find(
         (device) => device.roomId === room.id,
       );
+      const floorHeating = (result.floorHeatingSystems ?? []).find(
+        (row) => row.roomId === room.id,
+      );
       const systemType =
         hvac?.type ??
         (radiator
           ? "radiator"
-          : fanCoil
-            ? "fanCoil"
-            : installation.type);
+          : floorHeating
+            ? "floorHeating"
+            : fanCoil
+              ? "fanCoil"
+              : installation.type);
       const withPoints = installationRoom(
         result,
         room,
@@ -672,6 +679,9 @@ export function recomputeProject(project: Project): Project {
       ),
     }))
     .filter((s) => s.roomIds.length > 0);
+  p.floorHeatingSystems = (p.floorHeatingSystems ?? []).filter((row) =>
+    p.rooms.some((room) => room.id === row.roomId),
+  );
   p.rooms = p.rooms.map((room) => ({
     ...room,
     systemType: p.hvacSystems.some(
@@ -688,9 +698,13 @@ export function recomputeProject(project: Project): Project {
           ? "split"
           : p.radiators.some((r) => r.roomId === room.id)
             ? "radiator"
-            : p.fanCoils?.some((u) => u.roomId === room.id)
-              ? "fanCoil"
-              : room.systemType,
+            : (p.floorHeatingSystems ?? []).some(
+                (row) => row.roomId === room.id,
+              )
+              ? "floorHeating"
+              : p.fanCoils?.some((u) => u.roomId === room.id)
+                ? "fanCoil"
+                : room.systemType,
   }));
   return ensureInstallations(p);
 }

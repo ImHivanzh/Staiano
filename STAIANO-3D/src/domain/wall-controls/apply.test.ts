@@ -9,6 +9,9 @@ import { applyDuctedSystem } from "@/domain/ducted/apply";
 import {
   addWallControl,
   addWallControlAt,
+  applyWallControlAction,
+  connectWallControlToSystem,
+  disconnectWallControlFromSystem,
   removeWallControl,
   resolveWallControlTarget,
   toggleWallControl,
@@ -244,17 +247,22 @@ describe("comando a parete", () => {
     const updated = updateWallControl(project, controlId, {
       mode: "heat",
       setpointC: 22.5,
-      systemId: ownSystemId,
+      systemIds: [ownSystemId, ownSystemId],
       name: "Soggiorno",
     });
     expect(updated.wallControls[0]).toMatchObject({
       mode: "heat",
       setpointC: 22.5,
-      systemId: ownSystemId,
+      systemIds: [ownSystemId],
       name: "Soggiorno",
     });
     expect(() =>
-      updateWallControl(project, controlId, { systemId: otherSystemId }),
+      updateWallControl(project, controlId, { systemIds: [otherSystemId] }),
+    ).toThrow(/non appartiene/);
+    expect(() =>
+      updateWallControl(project, controlId, {
+        systemIds: [ownSystemId, otherSystemId],
+      }),
     ).toThrow(/non appartiene/);
     expect(() =>
       updateWallControl(project, controlId, { setpointC: 45 }),
@@ -282,6 +290,32 @@ describe("comando a parete", () => {
     ).not.toThrow();
   });
 
+  it("updateWallControl: cambio impianto valido azzera i systemIds collegati", () => {
+    let project = fixture();
+    const firstInstallation = project.installations[0].id;
+    project = applyDuctedSystem(
+      project,
+      project.rooms.map((r) => r.id),
+      "Daikin",
+      null,
+      null,
+      firstInstallation,
+    );
+    const systemId = project.hvacSystems[0].id;
+    project = addWallControl(project, firstInstallation);
+    const controlId = project.wallControls[0].id;
+    project = connectWallControlToSystem(project, controlId, systemId);
+    expect(project.wallControls[0].systemIds).toEqual([systemId]);
+    const controlRoom = project.wallControls[0].roomId;
+    project = createInstallation(project, "ducted", controlRoom);
+    const nextInstallation = project.installations.at(-1)!.id;
+    const updated = updateWallControl(project, controlId, {
+      installationId: nextInstallation,
+    });
+    expect(updated.wallControls[0].installationId).toBe(nextInstallation);
+    expect(updated.wallControls[0].systemIds).toEqual([]);
+  });
+
   it("toggleWallControl inverte on; removeWallControl elimina", () => {
     const base = fixture();
     let project = addWallControl(base, base.installations[0].id);
@@ -292,6 +326,51 @@ describe("comando a parete", () => {
     expect(project.wallControls[0].on).toBe(true);
     project = removeWallControl(project, id);
     expect(project.wallControls).toHaveLength(0);
+  });
+
+  it("applyWallControlAction: power inverte on, mode cicla heat→cool→auto→heat", () => {
+    const base = fixture();
+    let project = addWallControl(base, base.installations[0].id);
+    const id = project.wallControls[0].id;
+    // Power.
+    project = applyWallControlAction(project, id, "power");
+    expect(project.wallControls[0].on).toBe(false);
+    project = applyWallControlAction(project, id, "power");
+    expect(project.wallControls[0].on).toBe(true);
+    // Mode: parte da auto (default buildWallControl) → heat → cool → auto → heat.
+    expect(project.wallControls[0].mode).toBe("auto");
+    project = applyWallControlAction(project, id, "mode");
+    expect(project.wallControls[0].mode).toBe("heat");
+    project = applyWallControlAction(project, id, "mode");
+    expect(project.wallControls[0].mode).toBe("cool");
+    project = applyWallControlAction(project, id, "mode");
+    expect(project.wallControls[0].mode).toBe("auto");
+    project = applyWallControlAction(project, id, "mode");
+    expect(project.wallControls[0].mode).toBe("heat");
+  });
+
+  it("applyWallControlAction: warmer/cooler ±0,5 con clamp 5..40", () => {
+    const base = fixture();
+    let project = addWallControl(base, base.installations[0].id);
+    const id = project.wallControls[0].id;
+    expect(project.wallControls[0].setpointC).toBe(21);
+    project = applyWallControlAction(project, id, "warmer");
+    expect(project.wallControls[0].setpointC).toBe(21.5);
+    project = applyWallControlAction(project, id, "cooler");
+    expect(project.wallControls[0].setpointC).toBe(21);
+    project = applyWallControlAction(project, id, "cooler");
+    expect(project.wallControls[0].setpointC).toBe(20.5);
+    // Clamp alto: 40 resta 40.
+    project = updateWallControl(project, id, { setpointC: 40 });
+    project = applyWallControlAction(project, id, "warmer");
+    expect(project.wallControls[0].setpointC).toBe(40);
+    // Clamp basso: 5 resta 5.
+    project = updateWallControl(project, id, { setpointC: 5 });
+    project = applyWallControlAction(project, id, "cooler");
+    expect(project.wallControls[0].setpointC).toBe(5);
+    expect(() => applyWallControlAction(project, "inesistente", "power")).toThrow(
+      /inesistente/,
+    );
   });
 
   it("movePlacedDevice sposta il comando su un'altra parete della stanza", () => {
@@ -354,7 +433,7 @@ describe("comando a parete", () => {
     const control = project.wallControls[0];
     project = {
       ...project,
-      wallControls: [{ ...control, systemId: crypto.randomUUID() }],
+      wallControls: [{ ...control, systemIds: [crypto.randomUUID()] }],
     };
     const checks = validateProject(project).filter(
       (c) => c.code === "wallControl",
@@ -444,17 +523,110 @@ describe("comando a parete", () => {
     expect(() => projectSchema.parse(project)).toThrow(/Comando a parete/);
   });
 
-  it("schema: systemId inesistente non supera la coerenza", () => {
+  it("schema: systemIds inesistente non supera la coerenza", () => {
     const base = fixture();
     let project = addWallControl(base, base.installations[0].id);
     project = {
       ...project,
       wallControls: project.wallControls.map((c) => ({
         ...c,
-        systemId: crypto.randomUUID(),
+        systemIds: [crypto.randomUUID()],
       })),
     };
     expect(() => projectSchema.parse(project)).toThrow(/Comando a parete/);
+  });
+
+  it("connect/disconnect: additivo, idempotente, altro impianto rifiutato", () => {
+    let project = fixture();
+    const installationId = project.installations[0].id;
+    project = applyDuctedSystem(
+      project,
+      project.rooms.map((r) => r.id),
+      "Daikin",
+      null,
+      null,
+      installationId,
+    );
+    const firstSystemId = project.hvacSystems[0].id;
+    project = applyDuctedSystem(
+      project,
+      [project.rooms[0].id],
+      "Daikin",
+      null,
+      null,
+      installationId,
+    );
+    const secondSystemId = project.hvacSystems.at(-1)!.id;
+    project = createInstallation(project, "ducted", project.rooms[0].id);
+    const otherInstallationId = project.installations.at(-1)!.id;
+    project = applyDuctedSystem(
+      project,
+      [project.rooms[0].id],
+      "Daikin",
+      null,
+      null,
+      otherInstallationId,
+    );
+    const otherSystemId = project.hvacSystems.at(-1)!.id;
+    project = addWallControl(project, installationId);
+    const controlId = project.wallControls[0].id;
+    let next = connectWallControlToSystem(project, controlId, firstSystemId);
+    next = connectWallControlToSystem(next, controlId, secondSystemId);
+    expect(next.wallControls[0].systemIds).toEqual([
+      firstSystemId,
+      secondSystemId,
+    ]);
+    const again = connectWallControlToSystem(next, controlId, firstSystemId);
+    expect(again.wallControls[0].systemIds).toEqual([
+      firstSystemId,
+      secondSystemId,
+    ]);
+    expect(() =>
+      connectWallControlToSystem(next, controlId, otherSystemId),
+    ).toThrow(/non appartiene/);
+    const disconnected = disconnectWallControlFromSystem(
+      next,
+      controlId,
+      firstSystemId,
+    );
+    expect(disconnected.wallControls[0].systemIds).toEqual([secondSystemId]);
+    expect(() => projectSchema.parse(next)).not.toThrow();
+  });
+
+  it("migrazione v17: systemId → systemIds, null → []", () => {
+    let project = fixture();
+    const installationId = project.installations[0].id;
+    project = applyDuctedSystem(
+      project,
+      project.rooms.map((r) => r.id),
+      "Daikin",
+      null,
+      null,
+      installationId,
+    );
+    const systemId = project.hvacSystems[0].id;
+    project = addWallControl(project, installationId);
+    const raw = JSON.parse(JSON.stringify(project)) as Record<
+      string,
+      unknown
+    >;
+    raw.schemaVersion = 17;
+    const controls = raw.wallControls as Record<string, unknown>[];
+    controls[0].systemId = systemId;
+    delete controls[0].systemIds;
+    const parsed = parseProject(raw);
+    expect(parsed.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(parsed.wallControls[0].systemIds).toEqual([systemId]);
+    expect("systemId" in parsed.wallControls[0]).toBe(false);
+    const rawNull = JSON.parse(JSON.stringify(project)) as Record<
+      string,
+      unknown
+    >;
+    rawNull.schemaVersion = 17;
+    const nullControls = rawNull.wallControls as Record<string, unknown>[];
+    nullControls[0].systemId = null;
+    delete nullControls[0].systemIds;
+    expect(parseProject(rawNull).wallControls[0].systemIds).toEqual([]);
   });
 
   it("addWallControlAt: click sulla mezzeria → muro e lato stanza giusti, defaults invariati", () => {
@@ -491,7 +663,7 @@ describe("comando a parete", () => {
       mode: "auto",
       setpointC: 21,
       elevationM: 1.4,
-      systemId: null,
+      systemIds: [],
     });
     expect(() => projectSchema.parse(next)).not.toThrow();
   });
