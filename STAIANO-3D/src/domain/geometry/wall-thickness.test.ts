@@ -14,6 +14,7 @@ import { area, bounds, distance } from "./primitives";
 import {
   applyWallThicknessPreservingInterior,
   growWallThickness,
+  setWallsThickness,
   WALL_THICKNESS_STEP_M,
 } from "./wall-thickness";
 import { splitWall } from "./wall-commands";
@@ -376,3 +377,35 @@ describe("spessore scelto mentre si traccia il muro", () => {
   });
 });
 
+
+describe("spessore di un solo muro", () => {
+  it("cresce verso l'esterno: la stanza resta uguale", () => {
+    const project = rectangle();
+    const wall = project.walls[0];
+    const next = setWallsThickness(project, new Set([wall.id]), 0.5);
+    expect(next.walls.find((w) => w.id === wall.id)!.thickness).toBe(0.5);
+    expect(next.walls.filter((w) => w.thickness === 0.3)).toHaveLength(3);
+    expect(next.rooms[0].netAreaM2).toBeCloseTo(project.rooms[0].netAreaM2, 6);
+    const before = axisBox(project.walls),
+      after = axisBox(next.walls);
+    // Un solo lato si sposta, di mezzo incremento, verso fuori.
+    expect(
+      before.minX - after.minX + (after.maxX - before.maxX) +
+        (before.minY - after.minY) + (after.maxY - before.maxY),
+    ).toBeCloseTo(0.1, 6);
+    expect(project.projectSettings.externalWallThicknessM).toBe(
+      next.projectSettings.externalWallThicknessM,
+    );
+  });
+
+  it("un tratto di un lato diviso: cresce tutto il lato", () => {
+    const project = rectangle();
+    const split = splitWall(project, project.walls[0].id, 2.65);
+    const half = split.walls.find(
+      (w) => !project.walls.some((o) => o.id === w.id),
+    )!;
+    const next = setWallsThickness(split, new Set([half.id]), 0.5);
+    expect(next.walls.filter((w) => w.thickness === 0.5)).toHaveLength(2);
+    expect(next.rooms[0].netAreaM2).toBeCloseTo(split.rooms[0].netAreaM2, 6);
+  });
+});

@@ -1,6 +1,7 @@
 import type { Point, Project, Room, Wall } from "@/schemas/project";
 import { recomputeProject } from "@/domain/project";
 import { followWallTransforms } from "./follow-walls";
+import { wallRun } from "./wall-runs";
 import {
   add,
   area,
@@ -44,16 +45,6 @@ const average = (points: Point[]): Point => ({
   x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
   y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
 });
-const targetThickness = (
-  wall: Wall,
-  preset: WallThicknessPreset,
-  onlyType?: Wall["type"],
-) =>
-  onlyType && wall.type !== onlyType
-    ? wall.thickness
-    : wall.type === "ESTERNO"
-      ? preset.externalWallThicknessM
-      : preset.internalWallThicknessM;
 
 /**
  * Lato della stanza rispetto all'asse del muro: +1 a sinistra della direzione,
@@ -180,6 +171,12 @@ export function applyWallThicknessPreservingInterior(
 ): Project {
   const { internalWallThicknessM: internal, externalWallThicknessM: external } =
     preset;
+  const targetThickness = (wall: Wall) =>
+    onlyType && wall.type !== onlyType
+      ? wall.thickness
+      : wall.type === "ESTERNO"
+        ? external
+        : internal;
   if (
     ![internal, external].every(
       (value) => Number.isFinite(value) && value >= 0.01 && value <= 2,
@@ -187,6 +184,42 @@ export function applyWallThicknessPreservingInterior(
   )
     throw new Error("Spessore muri da 10 a 2000 mm.");
 
+  return {
+    ...reshapeWalls(project, targetThickness),
+    projectSettings: {
+      ...project.projectSettings,
+      internalWallThicknessM: internal,
+      externalWallThicknessM: external,
+    },
+  };
+}
+
+/**
+ * Spessore dei muri indicati, con la stessa regola: cresce verso fuori. Vale per
+ * tutto il lato rettilineo: un solo tratto più spesso farebbe un gradino dentro.
+ */
+export function setWallsThickness(
+  project: Project,
+  wallIds: ReadonlySet<string>,
+  thicknessM: number,
+): Project {
+  if (!Number.isFinite(thicknessM) || thicknessM < 0.01 || thicknessM > 2)
+    throw new Error("Spessore muri da 10 a 2000 mm.");
+  const ids = new Set(
+    [...wallIds].flatMap(
+      (id) => wallRun(project, id)?.walls.map((wall) => wall.id) ?? [id],
+    ),
+  );
+  return reshapeWalls(project, (wall) =>
+    ids.has(wall.id) ? thicknessM : wall.thickness,
+  );
+}
+
+/** Sposta gli assi per i nuovi spessori conservando le quote interne. */
+function reshapeWalls(
+  project: Project,
+  targetThickness: (wall: Wall) => number,
+): Project {
   const shifts = new Map<string, Point>();
   for (const room of project.rooms)
     if (room.geometryStatus === "closed") shifts.set(room.id, { x: 0, y: 0 });
@@ -229,7 +262,7 @@ export function applyWallThicknessPreservingInterior(
         plus: plus.room.id,
         minus: minus.room.id,
         normal: leftNormal(direction),
-        delta: targetThickness(wall, preset, onlyType) - wall.thickness,
+        delta: targetThickness(wall) - wall.thickness,
       },
     ];
   });
@@ -254,7 +287,7 @@ export function applyWallThicknessPreservingInterior(
     const direction = unit(wall.start, wall.end);
     if (!direction) continue;
     const sides = roomSides.get(wall.id) ?? [];
-    const half = (targetThickness(wall, preset, onlyType) - wall.thickness) / 2;
+    const half = (targetThickness(wall) - wall.thickness) / 2;
     const adjustments = sides.map(({ room, side }) => {
       const shift = shifts.get(room.id)!;
       return {
@@ -300,7 +333,7 @@ export function applyWallThicknessPreservingInterior(
     }
   }
   const walls = project.walls.map((wall) => {
-    const thickness = targetThickness(wall, preset, onlyType),
+    const thickness = targetThickness(wall),
       lane = lines.get(wall.id),
       ends = endpoints.get(wall.id);
     if (!lane || !ends?.start || !ends?.end) return { ...wall, thickness };
@@ -333,7 +366,7 @@ export function applyWallThicknessPreservingInterior(
     })
   )
     throw new Error(
-      "Sbloccare i muri bloccati prima di cambiare lo spessore a tutti i muri.",
+      "Sbloccare i muri bloccati prima di cambiare lo spessore.",
     );
   const byId = new Map(walls.map((wall) => [wall.id, wall]));
   const openings = project.openings.map((opening) => {
@@ -360,11 +393,6 @@ export function applyWallThicknessPreservingInterior(
   const next = recomputeProject({
     ...followWallTransforms(project, walls),
     openings,
-    projectSettings: {
-      ...project.projectSettings,
-      internalWallThicknessM: internal,
-      externalWallThicknessM: external,
-    },
   });
   // La promessa è la quota interna: se la planimetria non la conserva, il
   // comando si annulla invece di restituire stanze diverse.

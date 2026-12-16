@@ -21,6 +21,7 @@ import { withElementLocked } from "./elementLock";
 import { WallOpenings } from "./WallOpenings";
 import { DrywallProperties } from "./DrywallProperties";
 import { followWallTransforms } from "@/domain/geometry/follow-walls";
+import { setWallsThickness } from "@/domain/geometry/wall-thickness";
 import {
   CursorClick,
   GearSix,
@@ -551,14 +552,21 @@ export function Properties() {
                       )
                     : p;
                 const ids = new Set(walls.map((w) => w.id));
-                return recomputeProject(
+                const typed = recomputeProject(
                   followWallTransforms(
                     resized,
                     resized.walls.map((v) =>
-                      ids.has(v.id) ? { ...v, thickness, type } : v,
+                      ids.has(v.id) ? { ...v, type } : v,
                     ),
                   ),
                 );
+                // Senza modifica non si ricalcolano le giunzioni.
+                return typed.walls.some(
+                  (v) =>
+                    ids.has(v.id) && Math.abs(v.thickness - thickness) > 1e-9,
+                )
+                  ? setWallsThickness(typed, ids, thickness)
+                  : typed;
               });
             }}
           >

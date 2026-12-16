@@ -95,6 +95,8 @@ type Drag = {
   waypointIndex?: number;
   delta: Point;
   selection?: Selection[];
+  /** Asse bloccato con le frecce: vive col gesto, il successivo parte libero. */
+  axis?: "x" | "y";
   /** Ultimo puntatore del gesto: le frecce riapplicano l'asse bloccato subito. */
   lastClient?: { clientX: number; clientY: number };
 };
@@ -603,10 +605,6 @@ export function Editor2D({
     [exact, setExact] = useState("");
   const exactInput = useRef<HTMLInputElement>(null);
   const [wallDirection, setWallDirection] = useState<Point | null>(null);
-  // Con un muro trascinato le frecce bloccano l'asse (la stessa freccia sblocca):
-  // il gesto resta solo orizzontale o verticale, senza inclinazioni involontarie.
-  const [axisLocked, setAxisLocked] = useState<"x" | "y" | null>(null);
-  const axisLock = useRef<"x" | "y" | null>(null);
   // Lo strumento muro disegna anche travi, pilastri e cavi: stesso segmento, stesso snap.
   // Il tipo scelto vive nello store così menu e selettore in basso restano allineati.
   const drawKindChoice = useProjectStore((state) => state.drawKind);
@@ -1631,11 +1629,8 @@ export function Editor2D({
         const wallDrag =
           d.type === "wall" ||
           (d.type === "group" && !!d.selection?.some((s) => s.kind === "wall"));
-        if (axisLock.current && wallDrag)
-          v =
-            axisLock.current === "x"
-              ? { x: v.x, y: 0 }
-              : { x: 0, y: v.y };
+        if (d.axis && wallDrag)
+          v = d.axis === "x" ? { x: v.x, y: 0 } : { x: 0, y: v.y };
         d.delta = step
           ? {
               x: Math.round(v.x / step) * step,
@@ -1792,8 +1787,6 @@ export function Editor2D({
       commit((p) => moveWall(p, d.wallId!, d.delta));
     if (!deferred) {
       drag.current = null;
-      axisLock.current = null;
-      setAxisLocked(null);
       setDelta(null);
       setTerminalPose(null);
       setRunPreview([]);
@@ -2050,8 +2043,8 @@ export function Editor2D({
     if (!d?.lastClient) return;
     applyMove({ ...d.lastClient, movementX: 0, movementY: 0 });
   });
+  // Sempre in ascolto: la freccia vale anche premuta prima di muovere il mouse.
   useEffect(() => {
-    if (!dragging) return;
     const onKey = (event: KeyboardEvent) => {
       const d = drag.current;
       if (!d) return;
@@ -2069,14 +2062,12 @@ export function Editor2D({
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
-      const next = axisLock.current === axis ? null : axis;
-      axisLock.current = next;
-      setAxisLocked(next);
+      d.axis = d.axis === axis ? undefined : axis;
       reapplyMove();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [dragging]);
+  }, []);
   const previewPoint = (p: Point) =>
     delta &&
     ((selectedWall &&
@@ -2754,7 +2745,7 @@ export function Editor2D({
               className={
                 [
                   movingWall(w.id) ? "trascinamento" : "",
-                  axisLocked && dragging ? "asse-bloccato" : "",
+                  drag.current?.axis && dragging ? "asse-bloccato" : "",
                 ]
                   .filter(Boolean)
                   .join(" ") || undefined
