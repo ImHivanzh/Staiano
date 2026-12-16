@@ -64,6 +64,7 @@ import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
 import {
   placeMachineOnPlan,
   configureMachineOnPlan,
+  MACHINE_OUTSIDE_ROOM,
   connectTerminalOnPlan,
   moveDuctedDraft,
   placeDuctedDraft,
@@ -139,6 +140,23 @@ function ductProblems(
         check.status !== "valid" && ductIds.includes(check.entityId ?? ""),
     ),
   };
+}
+
+/** La macchina che sporge dalla stanza si inserisce solo se confermata. */
+function confirmOutsideRoom<T>(place: (force: boolean) => T): T {
+  try {
+    return place(false);
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== MACHINE_OUTSIDE_ROOM ||
+      !window.confirm(
+        "La macchina non entra per intero nella stanza. Inserirla comunque?",
+      )
+    )
+      throw error;
+    return place(true);
+  }
 }
 
 export function GraphicalDuctedConfigurator({
@@ -1284,7 +1302,15 @@ export function GraphicalDuctedConfigurator({
       );
       if (unplaced) {
         commit((current) =>
-          placeMachineOnPlan(current, unplaced.id, targetRoom.id, point),
+          confirmOutsideRoom((force) =>
+            placeMachineOnPlan(
+              current,
+              unplaced.id,
+              targetRoom.id,
+              point,
+              force,
+            ),
+          ),
         );
         if (!useProjectStore.getState().error) {
           placedId = useProjectStore
@@ -2619,12 +2645,15 @@ export function GraphicalDuctedConfigurator({
                 throw new Error(
                   "Inserisci prima la macchina sulla planimetria.",
                 );
-              return configureMachineOnPlan(
-                next,
-                configured.id,
-                selectedRoom.id,
-                position,
-                selectedDraft?.id,
+              return confirmOutsideRoom((force) =>
+                configureMachineOnPlan(
+                  next,
+                  configured.id,
+                  selectedRoom.id,
+                  position,
+                  selectedDraft?.id,
+                  force,
+                ),
               );
             });
             if (!useProjectStore.getState().error) {

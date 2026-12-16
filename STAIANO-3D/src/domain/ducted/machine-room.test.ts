@@ -42,3 +42,17 @@ it("la macchina può stare in una stanza non servita, anche esclusa dalla climat
   expect(both.plenums.every((pl) => pl.roomId === technical.id)).toBe(true);
   expect(projectSchema.safeParse(both).success).toBe(true);
 });
+
+it("a cavallo del muro si inserisce solo forzando", () => {
+  const p = twoRooms();
+  const [served, technical] = p.rooms;
+  const system = p.hvacSystems[0];
+  const outside = { x: technical.polygon[0].x, y: technical.polygon[0].y };
+  expect(() =>
+    placeMachineOnPlan(p, system.id, technical.id, outside),
+  ).toThrow("rientrare nella stanza");
+  const forced = placeMachineOnPlan(p, system.id, technical.id, outside, true);
+  expect(forced.hvacSystems[0].indoorUnits[0].position).toEqual(outside);
+  expect(forced.hvacSystems[0].roomIds).toEqual([served.id]);
+  expect(projectSchema.safeParse(forced).success).toBe(true);
+});

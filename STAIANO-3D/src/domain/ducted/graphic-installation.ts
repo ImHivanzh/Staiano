@@ -219,17 +219,23 @@ export function moveDuctedDraft(
   };
 }
 
+export const MACHINE_OUTSIDE_ROOM =
+  "La macchina deve rientrare nella stanza scelta.";
+
 export function placeMachineOnPlan(
   project: Project,
   systemId: string,
   roomId: string,
   point: Point,
+  /** Scelta esplicita dell'operatore: l'ingombro può uscire dalla stanza. */
+  allowOutside = false,
 ) {
   const next = placeDuctedMachine(project, systemId, roomId);
   const unit = next.hvacSystems.find((system) => system.id === systemId)!
     .indoorUnits[0];
   const room = project.rooms.find((room) => room.id === roomId)!;
   if (
+    !allowOutside &&
     !footprintInsideRoom(
       room,
       point,
@@ -238,7 +244,7 @@ export function placeMachineOnPlan(
       unit.rotation,
     )
   )
-    throw new Error("La macchina deve rientrare nella stanza scelta.");
+    throw new Error(MACHINE_OUTSIDE_ROOM);
   return movePlacedDevice(next, unit.id, point);
 }
 
@@ -248,6 +254,7 @@ export function configureMachineOnPlan(
   roomId: string,
   point: Point,
   draftId?: string,
+  allowOutside = false,
 ): Project {
   const prepared = {
     ...project,
@@ -262,7 +269,13 @@ export function configureMachineOnPlan(
         : draft,
     ),
   };
-  let placed = placeMachineOnPlan(prepared, systemId, roomId, point);
+  let placed = placeMachineOnPlan(
+    prepared,
+    systemId,
+    roomId,
+    point,
+    allowOutside,
+  );
   for (const terminal of project.airTerminals.filter(
     (t) =>
       draftId &&
