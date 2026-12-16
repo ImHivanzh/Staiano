@@ -5,7 +5,12 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SceneFrame } from "./scene-layout";
 import type { Room } from "@/schemas/project";
-import { InteriorLights, PHOTO_INTERIOR_INTENSITY } from "./InteriorLights";
+import {
+  INTERIOR_LEVELS,
+  InteriorLights,
+  PHOTO_INTERIOR_INTENSITY,
+  type InteriorLevel,
+} from "./InteriorLights";
 import { SiteContext } from "./SiteContext";
 import { HORIZON_COLOR, SkyDome, SkyGlow } from "./SkyDome";
 import type { GroundKind } from "./site-geometry";
@@ -25,11 +30,12 @@ export function SceneLighting({
   printMode = false,
   ground = "paved",
   sun = null,
-  shadowMapSize = 2048,
+  shadowMapSize = 4096,
   dome = true,
   shadowFrozen = false,
   stage = "site",
   interiorLights = true,
+  interiorLevel = "normal",
   interiorLightIntensity,
   photoLight = false,
   planting = false,
@@ -52,6 +58,7 @@ export function SceneLighting({
   stage?: "site" | "studio";
   /** Luci d'ambiente dei locali: il tasto L le spegne. */
   interiorLights?: boolean;
+  interiorLevel?: InteriorLevel;
   /**
    * Intensità dei faretti interni. Default: 2.2, oppure
    * PHOTO_INTERIOR_INTENSITY quando `photoLight` è attivo (F4). Il dossier
@@ -192,8 +199,9 @@ export function SceneLighting({
         rooms={rooms}
         enabled={interiorLights}
         intensity={
-          interiorLightIntensity ??
-          (photoLight ? PHOTO_INTERIOR_INTENSITY : undefined)
+          (interiorLightIntensity ??
+            (photoLight ? PHOTO_INTERIOR_INTENSITY : 2.2)) *
+          INTERIOR_LEVELS.find((level) => level.id === interiorLevel)!.factor
         }
       />
       <primitive object={target} />

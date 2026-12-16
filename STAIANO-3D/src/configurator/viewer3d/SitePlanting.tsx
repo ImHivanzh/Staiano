@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Room } from "@/schemas/project";
 
 type Resources = {
   trunk: THREE.CylinderGeometry;
-  leaf: THREE.SphereGeometry;
-  cone: THREE.ConeGeometry;
+  leaf: THREE.BufferGeometry;
   trunkMaterial: THREE.MeshStandardMaterial;
   leafMaterials: THREE.MeshStandardMaterial[];
 };
@@ -20,20 +20,28 @@ type Spot = {
 };
 
 function createLeaf() {
-  const leaf = new THREE.SphereGeometry(1, 14, 10);
-  const position = leaf.getAttribute("position") as THREE.BufferAttribute;
-  const point = new THREE.Vector3();
-  for (let i = 0; i < position.count; i++) {
-    point.fromBufferAttribute(position, i);
-    const warp =
-      1 +
-      Math.sin(point.x * 6.8 + point.y * 4.9) * 0.03 +
-      Math.sin(point.z * 7.3 - point.y * 5.7) * 0.025;
-    point.multiplyScalar(warp);
-    position.setXYZ(i, point.x, point.y, point.z);
-  }
-  position.needsUpdate = true;
-  leaf.computeVertexNormals();
+  // Chioma di raggio 1 fatta di ciuffi: un profilo frastagliato e ombre fra le
+  // foglie invece di una palla liscia. Sequenza fissa, stessa chioma ogni volta.
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const tufts = Array.from({ length: 260 }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / 260;
+    const angle = i * 2.39996;
+    const ring = Math.sqrt(1 - y * y);
+    const depth = 0.66 + random() * 0.34;
+    const tuft = new THREE.TetrahedronGeometry(0.1 + random() * 0.09);
+    tuft.rotateX(random() * 6.28);
+    tuft.rotateY(random() * 6.28);
+    tuft.translate(
+      Math.cos(angle) * ring * depth,
+      y * depth,
+      Math.sin(angle) * ring * depth,
+    );
+    return tuft;
+  });
+  tufts.push(new THREE.IcosahedronGeometry(0.62, 1));
+  const leaf = mergeGeometries(tufts);
+  for (const tuft of tufts) tuft.dispose();
   return leaf;
 }
 
@@ -42,7 +50,6 @@ function useResources() {
     () => ({
       trunk: new THREE.CylinderGeometry(0.34, 0.5, 1, 8),
       leaf: createLeaf(),
-      cone: new THREE.ConeGeometry(1, 1, 10),
       trunkMaterial: new THREE.MeshStandardMaterial({
         color: "#7a644e",
         roughness: 1,
@@ -54,6 +61,7 @@ function useResources() {
             color,
             roughness: 1,
             metalness: 0,
+            flatShading: true,
           }),
       ),
     }),
@@ -63,7 +71,6 @@ function useResources() {
     () => () => {
       resources.trunk.dispose();
       resources.leaf.dispose();
-      resources.cone.dispose();
       resources.trunkMaterial.dispose();
       for (const material of resources.leafMaterials) material.dispose();
     },
@@ -125,17 +132,10 @@ function cypress(spot: Spot, baseY: number, res: Resources) {
         castShadow
       />
       <mesh
-        geometry={res.cone}
+        geometry={res.leaf}
         material={res.leafMaterials[spot.tone % res.leafMaterials.length]}
-        position={[0, trunkHeight + 1.15 * s, 0]}
-        scale={[0.34 * s, 2.3 * s, 0.34 * s]}
-        castShadow
-      />
-      <mesh
-        geometry={res.cone}
-        material={res.leafMaterials[(spot.tone + 1) % res.leafMaterials.length]}
-        position={[0, trunkHeight + 2.35 * s, 0]}
-        scale={[0.2 * s, 1.1 * s, 0.2 * s]}
+        position={[0, trunkHeight + 1.45 * s, 0]}
+        scale={[0.4 * s, 1.75 * s, 0.4 * s]}
         castShadow
       />
     </group>

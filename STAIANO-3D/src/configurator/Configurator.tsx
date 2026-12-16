@@ -316,7 +316,7 @@ export function Configurator() {
   const [dossierMonochrome, setDossierMonochrome] = useState(false);
   const [dossierPrices, setDossierPrices] = useState(false);
   const [dossierEngine, setDossierEngine] = useState<"photo" | "path" | "fast">(
-    "photo",
+    "path",
   );
   const [dossierScenarioChoice, setDossierScenarioChoice] =
     useState<string>("auto");
@@ -2276,7 +2276,7 @@ export function Configurator() {
                           }
                         >
                           <option value="photo">Fotografico</option>
-                          <option value="path">Path tracing (lento)</option>
+                          <option value="path">Path tracing (migliore)</option>
                           <option value="fast">Veloce</option>
                         </select>
                       </label>

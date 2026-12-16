@@ -11,7 +11,7 @@ import {
   sizeSplitSystems,
   type SplitSolution,
 } from "@/domain/air-conditioning/size";
-import { wattsToBtuh } from "@/domain/thermal/calculate";
+import { btuSize, wattsToBtuh } from "@/domain/thermal/calculate";
 import { removeHvacSystem } from "@/domain/ducted/apply";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber } from "@/utils/format";
@@ -102,7 +102,11 @@ export function SplitPanel({
     .map((s) => ({
       key: s.combination.id,
       title: s.assignments.map((a) => a.indoor.model).join(" + "),
-      detail: `${s.combination.outdoorModel} · ${formatNumber((s.combination.maxCoolingCapacityW ?? s.combination.coolingCapacityW) / 1000)} kW freddo`,
+      detail: `${s.assignments
+        .map((a) =>
+          btuSize(a.indoor.nominalCoolingW ?? s.combination.coolingCapacityW),
+        )
+        .join(" + ")} BTU · ${s.combination.outdoorModel} · ${formatNumber((s.combination.maxCoolingCapacityW ?? s.combination.coolingCapacityW) / 1000)} kW freddo`,
       warning: s.meetsLoad ? undefined : "Potenza insufficiente",
       recommended: s.combination.id === familyRecommended?.combination.id,
     }));

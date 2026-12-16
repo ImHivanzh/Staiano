@@ -15,6 +15,7 @@ import { MachinePlenumDetails } from "./MachinePlenumDetails";
 import { ManualMachineForm } from "./ManualMachineForm";
 import { BrandModelSize } from "./BrandModelSize";
 import { lastAvailableManufacturer } from "./manufacturer-preference";
+import { btuSize } from "@/domain/thermal/calculate";
 import styles from "./DuctedMachinePicker.module.css";
 
 /** Marca proposta quando l'impianto non ha ancora una macchina canalizzata. */
@@ -379,7 +380,7 @@ export function DuctedMachinePicker({
                           maximumAirflowOption(selected)!.airflowM3h,
                         )}{" "}
                         m³/h · {formatNumber(selected.coolingCapacityW / 1000)}{" "}
-                        kW freddo
+                        kW freddo · {btuSize(selected.coolingCapacityW)} BTU
                       </p>
                     </div>
                   )}
@@ -515,6 +516,7 @@ export function DuctedMachinePicker({
                         )}
                       </span>
                       <span>
+                        {btuSize(product.coolingCapacityW)} BTU ·{" "}
                         {formatNumber(product.coolingCapacityW / 1000)} kW freddo
                         ·{" "}
                         {formatNumber((product.heatingCapacityW ?? 0) / 1000)} kW

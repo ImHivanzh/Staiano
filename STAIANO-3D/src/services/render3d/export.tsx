@@ -65,9 +65,9 @@ export const PHOTO_HEIGHT = 1440;
 export const PHOTO_SAMPLES = 64;
 export const FAST_WIDTH = 1600;
 export const FAST_HEIGHT = 900;
-export const PATH_WIDTH = 1920;
-export const PATH_HEIGHT = 1080;
-export const PATH_SAMPLES = 96;
+export const PATH_WIDTH = 2560;
+export const PATH_HEIGHT = 1440;
+export const PATH_SAMPLES = 64;
 
 /** Oltre questa dimensione il costo di readPixels per campione non è più accettabile. */
 const MAX_PIXELS = 4096 * 2304;
@@ -96,6 +96,55 @@ function renderSettings(options: PanoramaOptions): RenderSettings {
     height: Math.max(1, Math.floor(options.height ?? preset.height)),
     samples: Math.max(1, Math.floor(options.samples ?? preset.samples)),
   };
+}
+
+/** Spigoli dell'ambiente a pavimento, soffitto e angoli, sopra ogni ostacolo. */
+function RoomHighlight({ room, traced }: { room: Room; traced: boolean }) {
+  const top = room.heightM;
+  const edge = (
+    key: string,
+    position: [number, number, number],
+    size: [number, number, number],
+    angle = 0,
+  ) => (
+    <mesh key={key} position={position} rotation={[0, angle, 0]} renderOrder={10}>
+      <boxGeometry args={size} />
+      {/* Il path tracer non disegna sovrapposizioni: la striscia emette luce. */}
+      {traced ? (
+        <meshStandardMaterial
+          color="#000000"
+          emissive="#0090d0"
+          emissiveIntensity={1.2}
+        />
+      ) : (
+        <meshBasicMaterial
+          color="#0090d0"
+          toneMapped={false}
+          transparent
+          depthTest={false}
+        />
+      )}
+    </mesh>
+  );
+  return room.polygon.flatMap((start, i) => {
+    const end = room.polygon[(i + 1) % room.polygon.length];
+    const dx = end.x - start.x,
+      dz = end.y - start.y;
+    const middle = (y: number) =>
+      [(start.x + end.x) / 2, y, (start.y + end.y) / 2] as [
+        number,
+        number,
+        number,
+      ];
+    const thick = 0.045;
+    const along: [number, number, number] = [Math.hypot(dx, dz), thick, thick];
+    const angle = -Math.atan2(dz, dx);
+    return [
+      edge(`f${i}`, middle(0.04), along, angle),
+      edge(`c${i}`, middle(top), along, angle),
+      edge(`v${i}`, [start.x, top / 2, start.y], [0.045, top, 0.045]),
+    ];
+  });
 }
 
 const noSelection = () => undefined;
@@ -352,31 +401,25 @@ function PanoramaScene({
   onSample?: (done: number, total: number) => void;
   onError: (error: Error) => void;
 }) {
-  const rooms = project.rooms.filter(
-    (r) => r.floorId === floorId && (!room || r.id === room.id),
-  );
-  const walls = project.walls.filter(
-    (w) => w.floorId === floorId && (!room || room.wallIds.includes(w.id)),
-  );
+  // La vista d'ambiente disegna tutto il piano e stringe l'inquadratura sulla
+  // stanza: isolandola, i flessibili finivano mozzi nel vuoto e i plenum
+  // restavano senza tubi.
+  const rooms = project.rooms.filter((r) => r.floorId === floorId);
+  const walls = project.walls.filter((w) => w.floorId === floorId);
   const fullFrame = sceneFrame(
     walls,
     rooms,
     project.projectSettings.defaultHeightM,
-    room
-      ? []
-      : projectOutdoorUnits(project).filter((unit) => unit.floorId === floorId),
+    projectOutdoorUnits(project).filter((unit) => unit.floorId === floorId),
   );
-  const roomPadding = Math.max(0.1, ...walls.map((wall) => wall.thickness));
+  const margin = 0.6;
   const frame = room
     ? {
-        minX: Math.min(...room.polygon.map((point) => point.x)) - roomPadding,
-        maxX: Math.max(...room.polygon.map((point) => point.x)) + roomPadding,
-        minZ: Math.min(...room.polygon.map((point) => point.y)) - roomPadding,
-        maxZ: Math.max(...room.polygon.map((point) => point.y)) + roomPadding,
-        height: Math.max(
-          room.heightM,
-          ...walls.map((wall) => wall.height ?? 0),
-        ),
+        minX: Math.min(...room.polygon.map((point) => point.x)) - margin,
+        maxX: Math.max(...room.polygon.map((point) => point.x)) + margin,
+        minZ: Math.min(...room.polygon.map((point) => point.y)) - margin,
+        maxZ: Math.max(...room.polygon.map((point) => point.y)) + margin,
+        height: room.heightM,
       }
     : fullFrame;
   // Solo radiatori: il render mostra il calore, altrimenti l'aria trattata.
@@ -399,7 +442,8 @@ function PanoramaScene({
         alpha: true,
         preserveDrawingBuffer: true,
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.05,
+        // Il path tracer somma i rimbalzi: stessa esposizione brucerebbe i bianchi.
+        toneMappingExposure: quality === "path" ? 0.85 : 1.05,
       }}
       camera={{ fov: 38, near: 0.02, far: 10000 }}
       frameloop="always"
@@ -407,7 +451,7 @@ function PanoramaScene({
     >
       <Suspense fallback={null}>
         <SceneLighting
-          frame={frame}
+          frame={fullFrame}
           rooms={rooms}
           shadowKey={`${[...cutWallIds].sort().join(",")}|${materialsReady ? "pronto" : "carica"}`}
           ground={ground}
@@ -431,7 +475,6 @@ function PanoramaScene({
           cutWallIds={cutWallIds}
           realistic
           cutKeepM={wallMachineTops(project, floorId)}
-          isolatedRoom={room}
           floorFinish={floorFinish}
           onReady={onArchitectureReady}
         />
@@ -439,7 +482,6 @@ function PanoramaScene({
           project={project}
           activeFloorId={floorId}
           selection={[]}
-          isolatedRoomId={room?.id}
           onSelect={noSelection}
           ghostBeams
           realistic
@@ -448,11 +490,12 @@ function PanoramaScene({
         <DuctMeshes
           project={project}
           activeFloorId={floorId}
-          roomId={room?.id}
           editable={false}
           flowMode={flowMode}
           realistic
         />
+        {/* Volume dell'ambiente, sempre in primo piano: dice quale si guarda. */}
+        {room ? <RoomHighlight room={room} traced={pathMode} /> : null}
         {/* Il path tracer non gestisce gli shader dei flussi né i contorni:
             meglio niente sovrapposizioni finte che macchie nere. */}
         {pathMode ? null : (
@@ -577,7 +620,7 @@ async function renderView(
         settings.quality === "fast"
           ? 30000
           : settings.quality === "path"
-            ? 240000
+            ? 600000
             : Math.min(180000, Math.max(30000, settings.samples * 900));
       timeout = setTimeout(
         () =>

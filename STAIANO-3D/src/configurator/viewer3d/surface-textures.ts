@@ -43,7 +43,7 @@ export function createSurfaceTextures() {
     result.minFilter = THREE.LinearMipmapLinearFilter;
     result.generateMipmaps = true;
     result.colorSpace = THREE.SRGBColorSpace;
-    result.anisotropy = 4;
+    result.anisotropy = 16;
     result.needsUpdate = true;
     return result;
   };

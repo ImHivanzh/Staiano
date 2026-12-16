@@ -14,6 +14,13 @@ import { interiorLightPositions } from "./interior-lights";
 export const PHOTO_INTERIOR_INTENSITY = 4;
 export const PATH_INTERIOR_INTENSITY = 10;
 
+export const INTERIOR_LEVELS = [
+  { id: "soft", label: "Soffuse", factor: 0.5 },
+  { id: "normal", label: "Normali", factor: 1 },
+  { id: "bright", label: "Intense", factor: 1.5 },
+] as const;
+export type InteriorLevel = (typeof INTERIOR_LEVELS)[number]["id"];
+
 /**
  * Luci interne dei locali: i faretti del perimetro accesi, senza geometria
  * visibile. Le vecchie strisce LED erano solo un segno luminoso sul soffitto e

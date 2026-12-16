@@ -1,3 +1,4 @@
+import { btuSize } from "./calculate";
 import { expect, it } from "vitest";
 import { calculateThermal } from "./calculate";
 import {
@@ -111,4 +112,10 @@ it("ricalcola dal pannello impostazioni, supporta annulla e conserva le esclusio
   expect(
     validateProject(excluded).find((check) => check.code === "thermal")?.status,
   ).toBe("valid");
+});
+
+it("maps cooling watts to the commercial BTU size", () => {
+  expect([2500, 3500, 5000, 7100, 10000].map(btuSize)).toEqual([
+    9000, 12000, 18000, 24000, 36000,
+  ]);
 });

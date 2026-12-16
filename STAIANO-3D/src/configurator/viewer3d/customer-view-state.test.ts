@@ -24,7 +24,8 @@ describe("customerViewSchema", () => {
       photo: false,
       // Payload legacy senza fase F4: default render (comportamento odierno).
       photoStage: "render",
-      interiorLights: false,
+      interiorLights: true,
+      interiorLevel: "normal",
     });
   });
 

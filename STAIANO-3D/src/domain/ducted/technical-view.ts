@@ -100,6 +100,44 @@ function createBuilder(view: "isometric" | "top" | "front") {
       depth = geometry.boxDepthMm ?? 0;
     const inletW = geometry.inlet!.connectionWidthMm,
       inletH = geometry.inlet!.connectionHeightMm;
+    // Assonometria vista da +x +y +z: gli stacchi girati dall'altra parte
+    // stanno dietro il corpo e si disegnano prima, così il corpo li copre.
+    const facing = (port: (typeof geometry.ports)[number]) => {
+      const axis = portAxis(port),
+        a = place(axis as Vertex),
+        o = place([0, 0, 0]);
+      return a[0] - o[0] + a[2] - o[2];
+    };
+    const nearness = (port: (typeof geometry.ports)[number]) => {
+      const c = place(port.centerMm as Vertex);
+      return c[0] + c[2];
+    };
+    const ordered = [...geometry.ports].sort((a, b) => nearness(a) - nearness(b));
+    const hidden =
+      view === "isometric" ? ordered.filter((port) => facing(port) < -1e-6) : [];
+    const collar = (port: (typeof geometry.ports)[number], behind: boolean) => {
+      const y = port.centerMm[1],
+        axis = portAxis(port);
+      // Ring in the face plane, offset `along` the collar axis.
+      const ring = (along: number) =>
+        Array.from({ length: 33 }, (_, i): Vertex => {
+          const u = (Math.cos((i * Math.PI) / 16) * port.diameterMm) / 2,
+            v = (Math.sin((i * Math.PI) / 16) * port.diameterMm) / 2;
+          return place([
+            port.centerMm[0] + axis[0] * along + (axis[0] ? 0 : u),
+            y + v,
+            port.centerMm[2] + axis[2] * along + (axis[0] ? u : 0),
+          ]);
+        });
+      const back = ring(0),
+        front = ring(port.collarLengthMm);
+      for (let i = 0; i < 32; i += 4)
+        polygon([back[i], back[i + 4], front[i + 4], front[i]], "#dce8ec");
+      polygon(front, "#eef5f7");
+      // Le linee stanno sopra tutti i poligoni: solo per gli stacchi in vista.
+      if (!behind) lines.push(front.map(projectVertex));
+    };
+    for (const port of hidden) collar(port, true);
     if (transition > 0) {
       polygon(
         [
@@ -122,7 +160,7 @@ function createBuilder(view: "isometric" | "top" | "front") {
     }
     box(w, h, depth, place([0, 0, transition + depth / 2]), rotation, face);
     labels.push({
-      point: projectVertex(place([0, h / 2 + 60, transition + depth / 2])),
+      point: projectVertex(place([0, h / 2 + 140, transition + depth / 2])),
       text: options.label ?? "PLENUM",
     });
     const portRows = [
@@ -143,39 +181,32 @@ function createBuilder(view: "isometric" | "top" | "front") {
       taken.push(candidate);
       return candidate;
     };
+    for (const port of ordered)
+      if (!hidden.includes(port)) collar(port, false);
     for (const port of geometry.ports) {
-      const y = port.centerMm[1];
-      const axis = portAxis(port),
+      const y = port.centerMm[1],
+        axis = portAxis(port),
         mouthLocal = portMouthMm(port);
-      // Ring in the face plane, offset `along` the collar axis.
-      const ring = (along: number) =>
-        Array.from({ length: 33 }, (_, i): Vertex => {
-          const u = (Math.cos((i * Math.PI) / 16) * port.diameterMm) / 2,
-            v = (Math.sin((i * Math.PI) / 16) * port.diameterMm) / 2;
-          return place([
-            port.centerMm[0] + axis[0] * along + (axis[0] ? 0 : u),
-            y + v,
-            port.centerMm[2] + axis[2] * along + (axis[0] ? u : 0),
-          ]);
-        });
-      const back = ring(0),
-        front = ring(port.collarLengthMm);
-      const mouth = place(mouthLocal);
-      for (let i = 0; i < 32; i += 4)
-        polygon([back[i], back[i + 4], front[i + 4], front[i]], "#dce8ec");
-      polygon(front, "#eef5f7");
-      lines.push(back.map(projectVertex), front.map(projectVertex));
-      const outlet = projectVertex(mouth);
+      const outlet = projectVertex(place(mouthLocal));
       // Top projection collapses vertical rows; front labels sit below the
-      // collars so their white callouts do not cover the openings. The
-      // isometric labels also sit below each outlet, with a leader line.
+      // collars so their white callouts do not cover the openings. In
+      // isometric each label moves outwards along its own collar.
+      const row = portRows.indexOf(y) * 45,
+        radius = port.diameterMm / 2;
+      const outward = projectVertex(
+        place([
+          mouthLocal[0] + axis[0] * 170,
+          // Lo stacco nascosto ha l'etichetta sopra il corpo, gli altri sotto.
+          mouthLocal[1] + (hidden.includes(port) ? radius + 170 : -radius - 60),
+          mouthLocal[2] + axis[2] * 170,
+        ]),
+      );
       const callout: XY =
         view === "top"
-          ? [outlet[0], outlet[1] - 55 - portRows.indexOf(y) * 45]
-          : [
-              outlet[0],
-              outlet[1] - port.diameterMm / 2 - 28 - portRows.indexOf(y) * 45,
-            ];
+          ? [outlet[0], outlet[1] - 55 - row]
+          : view === "front"
+            ? [outlet[0], outlet[1] - radius - 28 - row]
+            : [outward[0], outward[1] - row];
       const labelPoint = freePoint(callout);
       lines.push([outlet, labelPoint]);
       labels.push({
@@ -255,7 +286,7 @@ export function plenumTechnicalDrawing(
   project: Project,
   systemId: string,
   view: "isometric" | "top" | "front" = "isometric",
-  options: { use?: PlenumSide; label?: string } = {},
+  options: { use?: PlenumSide; label?: string; machine?: boolean } = {},
 ): TechnicalDrawing | null {
   const use = options.use ?? "supply";
   const result =
@@ -288,7 +319,7 @@ export function plenumTechnicalDrawing(
     (system
       ? hvacProductAtVersion(system.productId, system.catalogVersion)
       : null);
-  if (view !== "front" && dims?.widthMm && dims.heightMm && dims.depthMm) {
+  if (view !== "front" && options.machine !== false && dims?.widthMm && dims.heightMm && dims.depthMm) {
     let center: Vertex = [0, 0, -dims.depthMm / 2];
     const anchor =
       saved ?? (system ? machinePlenum(project, systemId, use) : null);

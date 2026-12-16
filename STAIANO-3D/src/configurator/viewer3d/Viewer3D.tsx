@@ -82,6 +82,7 @@ import { DeviceMeshes } from "./DeviceMeshes";
 import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
+import { INTERIOR_LEVELS } from "./InteriorLights";
 import { XrayController } from "./XrayController";
 import { ComponentColorController } from "./ComponentColorController";
 import { brandPhoto } from "./photo-brand";
@@ -547,6 +548,7 @@ export default function Viewer3D({
   // Luci interne nello store condiviso (come il sole): PC e TV leggono lo
   // stesso valore, il BroadcastChannel della Vista Cliente lo propaga.
   const interiorLights = useCustomerView((state) => state.interiorLights);
+  const interiorLevel = useCustomerView((state) => state.interiorLevel);
   const toggleInteriorLights = useCallback(() => {
     useCustomerView.setState({
       interiorLights: !useCustomerView.getState().interiorLights,
@@ -2806,7 +2808,7 @@ export default function Viewer3D({
             <WebGLError>
               <Canvas
                 shadows={{ type: THREE.PCFShadowMap }}
-                dpr={[1, 1.75]}
+                dpr={[1, 2]}
                 gl={{
                   antialias: true,
                   alpha: true,
@@ -2857,6 +2859,7 @@ export default function Viewer3D({
                   sun={light}
                   photoLight={photoMode}
                   interiorLights={interiorLights}
+                  interiorLevel={interiorLevel}
                 />
                 <group userData={{ [SECTION_TARGET_TAG]: true }}>
                 <ArchitectureMeshes
@@ -3158,7 +3161,7 @@ export default function Viewer3D({
                   <Suspense fallback={null}>
                     <PhotoMode
                       active={photoMounted}
-                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? "luci" : "buio"}|tubi-acqua:${showHydronicPipes ? "1" : "0"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
+                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? interiorLevel : "buio"}|tubi-acqua:${showHydronicPipes ? "1" : "0"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
                       frame={frame}
                       target={photoTarget}
                       floorSamples={Math.min(64, photoTarget)}
@@ -3218,6 +3221,62 @@ export default function Viewer3D({
             </WebGLError>
             {photoMode && (
               <div className={styles.photoHud} role="status" data-photo="on">
+                <div
+                  className={styles.photoHudRow}
+                  role="group"
+                  aria-label="Luci del render"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={interiorLights}
+                    aria-keyshortcuts="L"
+                    disabled={readOnly}
+                    onClick={toggleInteriorLights}
+                  >
+                    Luci interne
+                  </button>
+                  {INTERIOR_LEVELS.map((level) => (
+                    <button
+                      key={level.id}
+                      type="button"
+                      aria-pressed={
+                        interiorLights && interiorLevel === level.id
+                      }
+                      disabled={readOnly}
+                      onClick={() =>
+                        useCustomerView.setState({
+                          interiorLights: true,
+                          interiorLevel: level.id,
+                        })
+                      }
+                    >
+                      {level.label}
+                    </button>
+                  ))}
+                  <span aria-hidden="true">·</span>
+                  {[
+                    { label: "Studio", hour: null },
+                    { label: "Giorno", hour: 12 },
+                    { label: "Tramonto", hour: 18.5 },
+                    { label: "Sera", hour: 21 },
+                  ].map(({ label, hour }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={
+                        hour === null ? light === null : light?.hour === hour
+                      }
+                      disabled={readOnly}
+                      onClick={() =>
+                        hour === null
+                          ? useCustomerView.setState({ light: null })
+                          : setLight({ hour })
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 {effectivePhotoStage === "preview" ? (
                   <>
                     <div className={styles.photoHudRow}>
@@ -3231,15 +3290,6 @@ export default function Viewer3D({
                         title="Disponibile nel render completo"
                       >
                         Salva immagine
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={interiorLights}
-                        aria-keyshortcuts="L"
-                        disabled={readOnly}
-                        onClick={toggleInteriorLights}
-                      >
-                        Luci interne
                       </button>
                       <button type="button" onClick={exitPhoto}>
                         Torna al 3D
@@ -3294,15 +3344,6 @@ export default function Viewer3D({
                         }
                       >
                         Salva immagine
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={interiorLights}
-                        aria-keyshortcuts="L"
-                        disabled={readOnly}
-                        onClick={toggleInteriorLights}
-                      >
-                        Luci interne
                       </button>
                       <button type="button" onClick={exitPhoto}>
                         Torna al 3D

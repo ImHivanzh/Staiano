@@ -46,7 +46,7 @@ import {
   heatPumpProductAtVersion,
   heatPumpCapacity,
 } from "@/domain/catalogs/heat-pumps";
-import { wattsToBtuh } from "@/domain/thermal/calculate";
+import { btuSize, wattsToBtuh } from "@/domain/thermal/calculate";
 import { roomLabelPointAvoiding } from "@/domain/geometry/room-label";
 import { pointInPolygon } from "@/domain/geometry/primitives";
 
@@ -331,28 +331,21 @@ export async function renderDossierPdf(
   const newPage = (title: string) => {
     page = doc.addPage([width, height]);
     sectionTitle = title;
-    tracked("AURIS", margin, height - 37, 6.8, bold, blue, 1.1);
-    tracked(
-      variantLabel.toUpperCase(),
-      width - margin - trackedWidth(variantLabel.toUpperCase(), 6.8, bold, 1.1),
-      height - 37,
-      6.8,
-      bold,
+    txt("AURIS", margin, height - 34, 8, bold, blue);
+    txt(
+      variantLabel,
+      width - margin - font.widthOfTextAtSize(safe(variantLabel), 8),
+      height - 34,
+      8,
+      font,
       muted,
-      1.1,
     );
-    page.drawLine({
-      start: { x: margin, y: height - 48 },
-      end: { x: width - margin, y: height - 48 },
-      color: line,
-      thickness: 0.6,
-    });
-    y = height - 81;
-    for (const line of wrap(title, usable, 19, bold)) {
-      txt(line, margin, y, 19, bold, navy);
-      y -= 23;
+    y = height - 86;
+    for (const line of wrap(title, usable, 24, bold)) {
+      txt(line, margin, y, 24, bold, navy);
+      y -= 28;
     }
-    y -= 9;
+    y -= 8;
   };
   const ensure = (needed: number, title = continuationTitle()) => {
     if (y - needed < 68) newPage(title);
@@ -368,26 +361,12 @@ export async function renderDossierPdf(
   };
   const heading = (s: string) => {
     ensure(52);
-    y -= 18;
-    const lines = wrap(s, usable, 12.5, bold);
+    y -= 20;
+    const lines = wrap(s, usable, 13, bold);
     lines.forEach((line, index) =>
-      txt(line, margin, y - index * 15.5, 12.5, bold, navy),
+      txt(line, margin, y - index * 16, 13, bold, navy),
     );
-    y -= (lines.length - 1) * 15.5;
-    const ruleY = y - 7;
-    page.drawLine({
-      start: { x: margin, y: ruleY },
-      end: { x: width - margin, y: ruleY },
-      color: line,
-      thickness: 0.6,
-    });
-    page.drawLine({
-      start: { x: margin, y: ruleY },
-      end: { x: margin + 42, y: ruleY },
-      color: cyan,
-      thickness: 1.8,
-    });
-    y = ruleY - 17;
+    y -= (lines.length - 1) * 16 + 20;
   };
   const table = (
     headers: string[],
@@ -426,13 +405,6 @@ export async function renderDossierPdf(
           hh + rowLines * lead + padding * 2 + (withTitle && title ? 52 : 0),
         );
         if (withTitle && title) heading(title);
-        page.drawRectangle({
-          x: margin,
-          y: y - hh,
-          width: usable,
-          height: hh,
-          color: pale,
-        });
         let x = margin;
         headerLines.forEach((lines, i) => {
           const ascent = bold.heightAtSize(headerSize, { descender: false });
@@ -450,7 +422,7 @@ export async function renderDossierPdf(
                 baseline - k * 11.5,
                 headerSize,
                 bold,
-                blue,
+                navy,
               );
             else
               txt(
@@ -459,7 +431,7 @@ export async function renderDossierPdf(
                 baseline - k * 11.5,
                 headerSize,
                 bold,
-                blue,
+                navy,
               );
           });
           x += col[i];
@@ -467,8 +439,8 @@ export async function renderDossierPdf(
         page.drawLine({
           start: { x: margin, y: y - hh },
           end: { x: margin + usable, y: y - hh },
-          color: blue,
-          thickness: 0.8,
+          color: navy,
+          thickness: 1.1,
         });
         y -= hh;
       };
@@ -501,14 +473,6 @@ export async function renderDossierPdf(
         }
         const take = Math.min(count - offset, available),
           hh = take * lead + padding * 2;
-        if (rowIndex % 2 === 1)
-          page.drawRectangle({
-            x: margin,
-            y: y - hh,
-            width: usable,
-            height: hh,
-            color: paper2,
-          });
         let x = margin;
         lines.forEach((ll, i) => {
           const visible = ll.slice(offset, offset + take);
@@ -591,6 +555,7 @@ export async function renderDossierPdf(
   };
   const statusStrip = (invalid: number, warnings: number) => {
     ensure(56);
+    y -= 6;
     const items: [string, number, ReturnType<typeof rgb>][] = [
       ["Errori", invalid, invalid ? red : green],
       ["Avvisi", warnings, warnings ? amber : green],
@@ -608,16 +573,7 @@ export async function renderDossierPdf(
           thickness: 0.5,
         });
       centered(String(value), x + cell / 2, top - 4, 17, bold, color);
-      const caption = label.toUpperCase();
-      tracked(
-        caption,
-        x + (cell - trackedWidth(caption, 6.6, bold, 1)) / 2,
-        top - 23,
-        6.6,
-        bold,
-        faint,
-        1,
-      );
+      centered(label, x + cell / 2, top - 23, 8, font, muted);
     });
     y = top - 38;
   };
@@ -636,22 +592,21 @@ export async function renderDossierPdf(
       const row = items.slice(start, start + columns),
         cellWidth = (frame.width - gap * (row.length - 1)) / row.length;
       ensure(boxHeight + 14);
+      page.drawLine({
+        start: { x: frame.x, y: y + 8 },
+        end: { x: frame.x + frame.width, y: y + 8 },
+        color: navy,
+        thickness: 1.1,
+      });
       row.forEach((item, index) => {
         const x = frame.x + (cellWidth + gap) * index;
-        page.drawRectangle({
-          x,
-          y: y - boxHeight + 8,
-          width: cellWidth,
-          height: boxHeight,
-          color: paper2,
-        });
-        page.drawRectangle({
-          x,
-          y: y - boxHeight + 8,
-          width: 2.6,
-          height: boxHeight,
-          color: cyan,
-        });
+        if (index)
+          page.drawLine({
+            start: { x: x - gap / 2, y },
+            end: { x: x - gap / 2, y: y - boxHeight + 10 },
+            color: line,
+            thickness: 0.6,
+          });
         const fit = (text: string, maxWidth: number, size: number, f: PDFFont) => {
             let fitted = safe(text);
             if (f.widthOfTextAtSize(fitted, size) <= maxWidth) return fitted;
@@ -662,10 +617,11 @@ export async function renderDossierPdf(
               fitted = fitted.slice(0, -1);
             return `${fitted}...`;
           },
-          inner = cellWidth - 20;
+          inner = cellWidth - 12,
+          left = index ? x + 6 : x;
         // Il numero resta grande finché ci sta: poi scende di corpo.
-        let valueSize = 17;
-        for (const size of [17, 13, 10.5, 9])
+        let valueSize = 22;
+        for (const size of [22, 17, 13, 10.5, 9])
           if (
             bold.widthOfTextAtSize(safe(item.value), size) <= inner ||
             size === 9
@@ -675,29 +631,28 @@ export async function renderDossierPdf(
           }
         txt(
           fit(item.value, inner, valueSize, bold),
-          x + 11,
+          left,
           y - 20,
           valueSize,
           bold,
           navy,
         );
-        tracked(
-          fit(item.label.toUpperCase(), inner, 6.1, bold),
-          x + 11,
-          y - 35,
-          6.1,
-          bold,
-          faint,
-          0.9,
+        txt(
+          fit(item.label, inner, 8, font),
+          left,
+          y - 34,
+          8,
+          font,
+          muted,
         );
         if (item.note)
           txt(
             fit(item.note, inner, 7.2, font),
-            x + 11,
-            y - 47,
+            left,
+            y - 45,
             7.2,
             font,
-            muted,
+            faint,
           );
       });
       y -= boxHeight + 12;
@@ -792,7 +747,11 @@ export async function renderDossierPdf(
     blockHeight: number,
     machineName: string,
     frame = { x: margin, width: usable },
-    marks: { plaque?: [string, string][] } = {},
+    marks: {
+      plaque?: [string, string][];
+      /** Quote del corpo in mm: orizzontale e verticale della vista. */
+      dims?: { color: string; horizontal: number; vertical: number };
+    } = {},
   ) => {
     const plaque = marks.plaque ?? [],
       plaqueWidth = plaque.length ? 104 : 0,
@@ -805,9 +764,13 @@ export async function renderDossierPdf(
           ? rgb(0.93, 0.94, 0.945)
           : rgb(channel(1), channel(3), channel(5));
       },
+      // Con le quote resta spazio a sinistra e sotto per linee e misure.
+      gutter = marks.dims ? 34 : 0,
       scale = Math.min(
-        (drawingWidth - 20) / (drawing.bounds.maxX - drawing.bounds.minX),
-        (blockHeight - 14) / (drawing.bounds.maxY - drawing.bounds.minY),
+        (drawingWidth - 20 - gutter * 2) /
+          (drawing.bounds.maxX - drawing.bounds.minX),
+        (blockHeight - 14 - gutter * 2) /
+          (drawing.bounds.maxY - drawing.bounds.minY),
       ),
       spanX = (drawing.bounds.maxX - drawing.bounds.minX) * scale,
       spanY = (drawing.bounds.maxY - drawing.bounds.minY) * scale,
@@ -845,6 +808,54 @@ export async function renderDossierPdf(
           thickness: 0.6,
         });
       }
+    if (marks.dims) {
+      const body = drawing.polygons
+        .filter((polygon) => polygon.color === marks.dims!.color)
+        .flatMap((polygon) => polygon.points.map(map));
+      if (body.length) {
+        const xs = body.map((point) => point[0]),
+          ys = body.map((point) => point[1]),
+          left = Math.min(...xs),
+          right = Math.max(...xs),
+          low = Math.min(...ys),
+          high = Math.max(...ys),
+          lowest = map([0, drawing.bounds.minY])[1],
+          leftmost = map([drawing.bounds.minX, 0])[0],
+          dimY = lowest - 20,
+          dimX = leftmost - 16,
+          stroke = (a: [number, number], b: [number, number]) =>
+            page.drawLine({
+              start: { x: a[0], y: a[1] },
+              end: { x: b[0], y: b[1] },
+              color: muted,
+              thickness: 0.5,
+            });
+        stroke([left, low - 3], [left, dimY - 4]);
+        stroke([right, low - 3], [right, dimY - 4]);
+        stroke([left, dimY], [right, dimY]);
+        stroke([left - 3, low], [dimX - 4, low]);
+        stroke([left - 3, high], [dimX - 4, high]);
+        stroke([dimX, low], [dimX, high]);
+        for (const x of [left, right]) stroke([x - 3, dimY - 3], [x + 3, dimY + 3]);
+        for (const at of [low, high]) stroke([dimX - 3, at - 3], [dimX + 3, at + 3]);
+        centered(
+          `${n(marks.dims.horizontal, 0)} mm`,
+          (left + right) / 2,
+          dimY - 11,
+          8,
+          bold,
+        );
+        const vertical = `${n(marks.dims.vertical, 0)} mm`;
+        page.drawText(vertical, {
+          x: dimX - 5,
+          y: (low + high) / 2 - bold.widthOfTextAtSize(vertical, 8) / 2,
+          size: 8,
+          font: bold,
+          color: ink,
+          rotate: degrees(90),
+        });
+      }
+    }
     // Le etichette non devono coprirsi a vicenda: si spostano in verticale
     // finché la loro scatola non è libera.
     const placed: { x: number; y: number; w: number; h: number }[] = [],
@@ -909,30 +920,22 @@ export async function renderDossierPdf(
     if (plaque.length) {
       const left = frame.x + drawingWidth + 12,
         plateHeight = plaque.length * 26 + 14;
-      page.drawRectangle({
-        x: left,
-        y: y - 12 - plateHeight,
-        width: plaqueWidth,
-        height: plateHeight,
-        color: paper2,
-      });
-      page.drawRectangle({
-        x: left,
-        y: y - 12 - plateHeight,
-        width: 2.2,
-        height: plateHeight,
-        color: cyan,
+      page.drawLine({
+        start: { x: left, y: y - 12 },
+        end: { x: left + plaqueWidth, y: y - 12 },
+        color: navy,
+        thickness: 1.1,
       });
       plaque.forEach(([label, value], index) => {
-        tracked(label.toUpperCase(), left + 10, y - 16 - index * 26, 5.8, bold, faint, 0.8);
+        txt(label, left, y - 23 - index * 26, 7, font, muted);
         let fitted = value;
         let size = 10.5;
-        while (size > 7 && bold.widthOfTextAtSize(safe(fitted), size) > plaqueWidth - 20) size -= 0.5;
-        if (bold.widthOfTextAtSize(safe(fitted), size) > plaqueWidth - 20) {
-          while (fitted && bold.widthOfTextAtSize(safe(fitted + "..."), size) > plaqueWidth - 20) fitted = fitted.slice(0, -1);
+        while (size > 7 && bold.widthOfTextAtSize(safe(fitted), size) > plaqueWidth) size -= 0.5;
+        if (bold.widthOfTextAtSize(safe(fitted), size) > plaqueWidth) {
+          while (fitted && bold.widthOfTextAtSize(safe(fitted + "..."), size) > plaqueWidth) fitted = fitted.slice(0, -1);
           fitted += "...";
         }
-        txt(fitted, left + 10, y - 30 - index * 26, size, bold, navy);
+        txt(fitted, left, y - 35 - index * 26, size, bold, navy);
       });
     }
     y -= blockHeight + 12;
@@ -1665,23 +1668,14 @@ export async function renderDossierPdf(
   const drawCover = () => {
     coverPage = doc.addPage([width, height]);
     page = coverPage;
-    page.drawRectangle({
-      x: 0,
-      y: height - 26,
-      width,
-      height: 26,
-      color: band,
-    });
-    tracked("STAIANO POINT", 56, height - 17, 6.8, bold, bandText, 1.5);
-    const bandRight = variantLabel.toUpperCase();
-    tracked(
-      bandRight,
-      width - 56 - trackedWidth(bandRight, 6.8, bold, 1.5),
-      height - 17,
-      6.8,
-      bold,
-      navText,
-      1.5,
+    txt("Staiano Point", 56, height - 40, 9, bold, navy);
+    txt(
+      variantLabel,
+      width - 56 - font.widthOfTextAtSize(safe(variantLabel), 9),
+      height - 40,
+      9,
+      font,
+      muted,
     );
     const qrSize = 124,
       qrX = width - 56 - qrSize,
@@ -1725,13 +1719,13 @@ export async function renderDossierPdf(
       font,
       muted,
     );
-    let cy = height - 238;
-    let titleSize = 29;
+    let titleSize = 30;
     while (
       titleSize > 14 &&
-      wrap(p.name, width - 112, titleSize, bold).length * titleSize * 1.2 > 110
+      wrap(p.name, width - 112, titleSize, bold).length * titleSize * 1.2 > 96
     )
       titleSize--;
+    let cy = height - 260;
     for (const line of wrap(p.name, width - 112, titleSize, bold)) {
       txt(line, 56, cy, titleSize, bold, navy);
       cy -= titleSize * 1.2;
@@ -1745,13 +1739,7 @@ export async function renderDossierPdf(
       font,
       muted,
     );
-    cy -= 25;
-    page.drawLine({
-      start: { x: 56, y: cy },
-      end: { x: width - 56, y: cy },
-      color: lineStrong,
-      thickness: 0.8,
-    });
+    cy = height - 396;
     const updated = new Date(p.updatedAt),
       meta: [string, string, string, string][] = [
         [
@@ -1776,9 +1764,9 @@ export async function renderDossierPdf(
       metaTop = cy - 30;
     meta.forEach(([leftLabel, leftValue, rightLabel, rightValue], index) => {
       const rowY = metaTop - index * 42;
-      tracked(leftLabel, 56, rowY, 6.6, bold, faint, 1);
+      txt(leftLabel.charAt(0) + leftLabel.slice(1).toLowerCase(), 56, rowY, 7.5, font, muted);
       txt(leftValue, 56, rowY - 14, 9.5, font, ink);
-      tracked(rightLabel, 306, rowY, 6.6, bold, faint, 1);
+      txt(rightLabel.charAt(0) + rightLabel.slice(1).toLowerCase(), 306, rowY, 7.5, font, muted);
       const tone =
         rightLabel === "CONTROLLI"
           ? invalid
@@ -1805,30 +1793,30 @@ export async function renderDossierPdf(
       thickness: 0.8,
     });
     const metrics: [string, string][] = [
-      ["AMBIENTI", String(p.rooms.length)],
-      ["SUPERFICIE NETTA · M²", n(data.totals.areaM2)],
-      ["VOLUME NETTO · M³", n(data.totals.volumeM3)],
-      ["FABBISOGNO · KW", n(data.totals.loadW / 1000, 3)],
+      ["Ambienti", String(p.rooms.length)],
+      ["Superficie netta · m²", n(data.totals.areaM2)],
+      ["Volume netto · m³", n(data.totals.volumeM3)],
+      ["Fabbisogno · kW", n(data.totals.loadW / 1000, 3)],
     ];
     metrics.forEach(([label, value], index) => {
       const cell = (width - 112) / metrics.length,
         centerX = 56 + cell * (index + 0.5);
-      centered(value, centerX, stripTop - 12, 20, bold, navy);
+      centered(value, centerX, stripTop - 12, 24, bold, navy);
       tracked(
         label,
-        centerX - trackedWidth(label, 6.4, bold, 1) / 2,
+        centerX - trackedWidth(label, 8, font, 0) / 2,
         stripTop - 31,
-        6.4,
-        bold,
-        faint,
-        1,
+        8,
+        font,
+        muted,
+        0,
       );
     });
     const scope =
       options.variant === "summary"
         ? "Ambienti · apparecchi scelti · distinta materiali · render 3D"
         : "Planimetrie A3 · schede ambiente · impianti e plenum · distinta materiali · controlli · provenienze";
-    tracked("CONTENUTO", 56, stripTop - 80, 6.4, bold, faint, 0.8);
+    txt("Contenuto", 56, stripTop - 80, 8, bold, navy);
     txt(scope, 56, stripTop - 96, 8.5, font, muted);
     page.drawRectangle({
       x: 56,
@@ -1843,7 +1831,7 @@ export async function renderDossierPdf(
       color: navy,
       thickness: 1.4,
     });
-    tracked("NOTA", 72, 94, 5.8, bold, faint, 0.8);
+    txt("Nota", 72, 94, 8, bold, navy);
     (isSummary
       ? [
           "Configurazione degli ambienti e degli impianti scelti.",
@@ -1856,17 +1844,25 @@ export async function renderDossierPdf(
           "delle dispersioni completo né il progetto esecutivo. Verificare dati, fonti e disponibilità commerciale prima dell'ordine.",
         ]
     ).forEach((line, index) => txt(line, 72, 80 - index * 12, 8, font, ink));
-    page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
-    tracked(
-      "GENERATO DAL CONFIGURATORE AURIS",
-      56,
-      12,
-      6.4,
-      bold,
-      navText,
-      1.2,
+    txt("Generato dal configuratore Auris", 56, 24, 7, font, faint);
+  };
+  const btuLabel = (watts: number | null | undefined) =>
+    watts ? ` · ${n(btuSize(watts), 0)} BTU` : "";
+  /** Taglia della macchina canalizzata: catalogo, altrimenti quella salvata. */
+  const machineSize = (systemId: string) => {
+    const s = p.hvacSystems.find((system) => system.id === systemId);
+    return btuLabel(
+      s &&
+        (hvacProductAtVersion(s.productId, s.catalogVersion)
+          ?.coolingCapacityW ??
+          s.capacityW),
     );
   };
+  const unitSize = (d: { productId: string; catalogVersion: string }) =>
+    btuLabel(
+      hvacProductAtVersion(d.productId, d.catalogVersion)?.coolingCapacityW ??
+        splitIndoorAtVersion(d.productId, d.catalogVersion)?.nominalCoolingW,
+    );
   const plenumRows = isPlenums ? plenumSheets(p) : [];
   const plenumPortCount = (sheet: (typeof plenumRows)[number]) =>
     sheet.geometry?.ports.length ?? sheet.result.branches.length;
@@ -1897,31 +1893,22 @@ export async function renderDossierPdf(
     coverPage = doc.addPage([width, height]);
     page = coverPage;
     const frame = { x: 56, width: width - 112 };
-    page.drawRectangle({
-      x: 0,
-      y: height - 26,
-      width,
-      height: 26,
-      color: band,
-    });
-    tracked("AURIS", 56, height - 17, 6.8, bold, bandText, 1.5);
-    const right = "PLENUM MANDATA E RIPRESA";
-    tracked(
-      right,
-      width - 56 - trackedWidth(right, 6.8, bold, 1.5),
-      height - 17,
-      6.8,
-      bold,
-      navText,
-      1.5,
+    txt("AURIS", 56, height - 40, 9, bold, navy);
+    txt(
+      "Plenum mandata e ripresa",
+      width - 56 - font.widthOfTextAtSize("Plenum mandata e ripresa", 9),
+      height - 40,
+      9,
+      font,
+      muted,
     );
     if (options.logoSvg)
       drawBrandLogo(page, options.logoSvg, 56, height - 62, 112);
-    let cy = height - 238;
-    let titleSize = 29;
+    let cy = height - 228;
+    let titleSize = 30;
     while (
       titleSize > 14 &&
-      wrap(p.name, frame.width, titleSize, bold).length * titleSize * 1.2 > 120
+      wrap(p.name, frame.width, titleSize, bold).length * titleSize * 1.2 > 72
     )
       titleSize--;
     for (const line of wrap(p.name, frame.width, titleSize, bold)) {
@@ -1930,13 +1917,7 @@ export async function renderDossierPdf(
     }
     cy -= 4;
     txt("Plenum di mandata e ripresa su misura", 56, cy, 10.5, font, muted);
-    cy -= 26;
-    page.drawLine({
-      start: { x: 56, y: cy },
-      end: { x: width - 56, y: cy },
-      color: lineStrong,
-      thickness: 0.8,
-    });
+    cy = height - 324;
     const machineCount = new Set(plenumRows.map((sheet) => sheet.systemId)).size,
       supplyCount = plenumRows.filter((sheet) => sheet.use === "supply").length,
       returnCount = plenumRows.filter((sheet) => sheet.use === "return").length,
@@ -1944,7 +1925,7 @@ export async function renderDossierPdf(
         (sum, sheet) => sum + plenumPortCount(sheet),
         0,
       );
-    y = cy - 26;
+    y = cy - 40;
     statCards(
       [
         { label: "Macchine canalizzate", value: String(machineCount) },
@@ -2004,7 +1985,7 @@ export async function renderDossierPdf(
       color: navy,
       thickness: 1.4,
     });
-    tracked("NOTA", 72, 84, 5.8, bold, faint, 0.8);
+    txt("Nota", 72, 84, 8, bold, navy);
     txt(
       "Quote di fabbricazione preliminari: verificare lamiera, isolamento e flangia prima della produzione.",
       72,
@@ -2013,16 +1994,7 @@ export async function renderDossierPdf(
       font,
       ink,
     );
-    page.drawRectangle({ x: 0, y: 0, width, height: 30, color: band });
-    tracked(
-      "GENERATO DAL CONFIGURATORE AURIS",
-      56,
-      12,
-      6.4,
-      bold,
-      navText,
-      1.2,
-    );
+    txt("Generato dal configuratore Auris", 56, 24, 7, font, faint);
   };
   /** Documento di fabbricazione: solo plenum macchina, lati distinti e stacchi. */
   const drawPlenums = () => {
@@ -2071,7 +2043,7 @@ export async function renderDossierPdf(
         uses = group.map((sheet) => sheet.use);
       newPage(`Macchina di riferimento · ${code} ${machineName}`);
       caption(
-        `${first.machineKind === "fanCoil" ? "Ventilconvettore canalizzabile" : "Macchina canalizzata"} · codice ${code}`,
+        `${first.machineKind === "fanCoil" ? "Ventilconvettore canalizzabile" : "Macchina canalizzata"} · codice ${code}${machineSize(first.systemId)}`,
         8.4,
       );
       statCards(
@@ -2175,6 +2147,13 @@ export async function renderDossierPdf(
                 ["Corpo", bodyText(sheet)],
                 ["Stacchi", String(front.portCount)],
               ],
+              dims: geometry?.bodyWidthMm && geometry.bodyHeightMm
+                ? {
+                    color: isSupply ? "#bcd8e6" : "#e5d2b8",
+                    horizontal: geometry.bodyWidthMm,
+                    vertical: geometry.bodyHeightMm,
+                  }
+                : undefined,
             },
           );
           legend([
@@ -2191,14 +2170,30 @@ export async function renderDossierPdf(
             "Vista frontale non disponibile: mancano corpo, raccordo macchina o stacchi quotati.",
           );
         if (lateral) {
+          // Senza macchina: il plenum occupa il foglio e le misure si leggono.
           const fromAbove = plenumTechnicalDrawing(p, systemId, "top", {
             use: sheet.use,
             label: `PLENUM ${label}`,
+            machine: false,
           });
           if (fromAbove) {
             ensure(250);
             heading("Vista dall'alto · stacchi laterali");
-            drawTechnical(fromAbove, 210, machineName);
+            drawTechnical(
+              fromAbove,
+              230,
+              machineName,
+              { x: margin, width: usable },
+              {
+                dims: geometry?.bodyWidthMm && geometry.totalDepthMm
+                  ? {
+                      color: isSupply ? "#bcd8e6" : "#e5d2b8",
+                      horizontal: geometry.bodyWidthMm,
+                      vertical: geometry.totalDepthMm,
+                    }
+                  : undefined,
+              },
+            );
           }
         }
         if (sheet.directTerminal) {
@@ -2243,9 +2238,9 @@ export async function renderDossierPdf(
                       ? "lato sx"
                       : port.face === "front"
                         ? "fronte"
-                        : (port.face ?? "n.d.");
+                        : (port.face ?? "");
               return [
-                `${port.number} · ${face}`,
+                face ? `${port.number} · ${face}` : String(port.number),
                 branch.terminalIds.length
                   ? `${branch.roomName || "Ambiente"}; ${branch.terminalIds.map((id) => data.codes.get(id) ?? id).join(", ")}`
                   : "nessuna bocchetta collegata",
@@ -2256,7 +2251,7 @@ export async function renderDossierPdf(
                   : `${n(velocity)} m/s; ${velocity > sheet.result.settings.maxBranchVelocityMs ? "oltre criterio" : "entro criterio"}`,
               ];
             }),
-            [0.15, 0.4, 0.17, 0.12, 0.16],
+            [0.14, 0.34, 0.17, 0.12, 0.23],
           );
         } else if (sheet.result.branches.length) {
           table(
@@ -2359,11 +2354,11 @@ export async function renderDossierPdf(
       const count = `${pages.length} pagine`;
       txt(
         count,
-        width - 56 - bold.widthOfTextAtSize(count, 6.4),
-        12,
-        6.4,
+        width - 56 - bold.widthOfTextAtSize(count, 7),
+        24,
+        7,
         bold,
-        navText,
+        navy,
       );
     }
     return doc.save() as Promise<Uint8Array<ArrayBuffer>>;
@@ -2404,7 +2399,7 @@ export async function renderDossierPdf(
       "error",
     );
   if (!isSummary) {
-    tracked("STATO DEI CONTROLLI", margin, y - 4, 6.4, bold, faint, 1);
+    txt("Stato dei controlli", margin, y - 4, 9, bold, navy);
     y -= 16;
     statusStrip(invalid, warnings);
     caption(
@@ -2795,9 +2790,9 @@ export async function renderDossierPdf(
           ["Codice / sistema", "Modello", "L x H x P mm", "Compatibilità"],
           units.map(({ s, d }) => [
             `${data.codes.get(d.id)} / ${data.codes.get(s.id)}`,
-            hvacProductAtVersion(d.productId, d.catalogVersion)?.indoorModel ??
+            (hvacProductAtVersion(d.productId, d.catalogVersion)?.indoorModel ??
               splitIndoorAtVersion(d.productId, d.catalogVersion)?.model ??
-              d.productId,
+              d.productId) + unitSize(d),
             `${n(d.widthMm)} x ${n(d.heightMm)} x ${n(d.depthMm)}`,
             s.compatibilityStatus === "verified"
               ? "verificata"
@@ -3398,7 +3393,10 @@ ${m.sku}` : ""}`,
         );
       }
       for (const view of ["isometric", "top", "front"] as const) {
-        const drawing = plenumTechnicalDrawing(p, system.id, view);
+        const drawing = plenumTechnicalDrawing(p, system.id, view, {
+          // Dall'alto la macchina schiaccia il plenum: resta solo il corpo.
+          machine: view !== "top",
+        });
         if (!drawing) {
           if (view === "isometric")
             paragraph(
