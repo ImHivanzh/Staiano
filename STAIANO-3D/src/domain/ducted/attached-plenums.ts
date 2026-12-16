@@ -1171,6 +1171,8 @@ export function syncAttachedPlenums(
         JSON.stringify(plenum.connectionPositions) ||
       old.connectionPosition !== plenum.connectionPosition ||
       old.connectionMirrored !== plenum.connectionMirrored ||
+      JSON.stringify(old.portPositions) !==
+        JSON.stringify(plenum.portPositions) ||
       // Cambiare forma sposta la faccia degli stacchi (trapezio a parete),
       // anche se il lato salvato resta lo stesso.
       old.shape !== plenum.shape ||
@@ -1468,6 +1470,8 @@ export function plenumPortLocal(
   // solo con true gli stacchi laterali si impilano in quota (z). Senza flag
   // — nessuna bocchetta risolvibile — resta l'euristica dimensionale storica.
   wallVertical?: boolean,
+  /** Posizione scelta nel configuratore: vince sulla fila automatica. */
+  at?: { u: number; v: number } | null,
 ) {
   const fraction = total > 1 ? (ordinal + 0.5) / total - 0.5 : 0;
   const halfWidth = plenum.widthMm / 2000;
@@ -1476,6 +1480,24 @@ export function plenumPortLocal(
   const vertical =
     wallVertical ??
     (plenum.heightMm > plenum.widthMm && plenum.heightMm > plenum.depthMm);
+  if (at) {
+    const out = (half: number) => half + lead;
+    const x = (at.u * plenum.widthMm) / 1000,
+      z = (at.v * plenum.heightMm) / 1000;
+    return side === "top" || side === "bottom"
+      ? {
+          x,
+          y: (at.v * plenum.depthMm) / 1000,
+          z: (side === "top" ? 1 : -1) * out(halfHeight),
+        }
+      : side === "left" || side === "right"
+        ? {
+            x: (side === "right" ? 1 : -1) * out(halfWidth),
+            y: (at.u * plenum.depthMm) / 1000,
+            z,
+          }
+        : { x, y: (side === "front" ? 1 : -1) * out(halfDepth), z };
+  }
   return side === "top"
     ? { x: fraction * (plenum.widthMm / 1000), y: 0, z: halfHeight + lead }
     : side === "bottom"
@@ -1778,7 +1800,7 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
   const totals: Record<string, number> = {};
   for (const side of sides) totals[side] = (totals[side] ?? 0) + 1;
   const seen: Record<string, number> = {};
-  return sides.map((side) => {
+  return sides.map((side, index) => {
     const ordinal = seen[side] ?? 0;
     seen[side] = ordinal + 1;
     const local = plenumPortLocal(
@@ -1788,6 +1810,7 @@ export function attachedPlenumPorts(project: Project, plenum: Plenum) {
       totals[side],
       ATTACHED_PLENUM_COLLAR_LENGTH_M,
       wallVertical,
+      plenum.portPositions?.[index],
     );
     return {
       x:

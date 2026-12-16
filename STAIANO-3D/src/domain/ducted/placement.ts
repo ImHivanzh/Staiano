@@ -484,7 +484,32 @@ export function placedPlenumGeometry(project: Project, plenum: Plenum) {
     !withBody.totalDepthMm
   )
     return null;
-  return withBody;
+  return placePorts(withBody, plenum.portPositions);
+}
+
+/** Posizioni scelte dall'operatore: spostano il collare sulla sua faccia. */
+function placePorts(
+  geometry: MachinePlenumGeometry,
+  positions: Plenum["portPositions"],
+): MachinePlenumGeometry {
+  if (!positions?.some(Boolean)) return geometry;
+  const width = geometry.bodyWidthMm!,
+    height = geometry.bodyHeightMm!,
+    depth = geometry.boxDepthMm!,
+    transition = geometry.transitionDepthMm!;
+  return {
+    ...geometry,
+    ports: geometry.ports.map((port) => {
+      const at = positions[port.number - 1];
+      if (!at) return port;
+      return {
+        ...port,
+        centerMm: port.face && port.face !== "front"
+          ? [port.centerMm[0], at.v * height, transition + (at.u + 0.5) * depth]
+          : [at.u * width, at.v * height, port.centerMm[2]],
+      };
+    }),
+  };
 }
 
 /**

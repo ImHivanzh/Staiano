@@ -2,6 +2,7 @@ import type { AirTerminalSolution } from "./size";
 import type { Project } from "@/schemas/project";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { ecoclimaPriceCatalog } from "@/domain/catalogs/ecoclima-prices";
+import { airTerminalCatalog } from "@/domain/catalogs/air-terminals";
 import officialArticles from "../../../catalog-data/generated/ecoclima-articles.json" with { type: "json" };
 import { terminalFinishPrice, terminalFinishLabel, terminalFinishSpecification } from "./finishes";
 import { compactTerminalDescription } from "./article-description";
@@ -330,6 +331,7 @@ export function terminalPointStacchi(
     AirTerminalSolution,
     "variant" | "moduleLengthsMm" | "quantityPerPoint"
   >,
+  mounting: InstalledTerminal["mounting"] = "wall",
 ) {
   const pieces: (number | null)[] =
     solution.moduleLengthsMm ??
@@ -337,11 +339,15 @@ export function terminalPointStacchi(
   let count = 0;
   const diameters = new Set<number>();
   for (const lengthMm of pieces) {
-    const plenum = terminalPlenumSpecification(
+    // Stessa scelta della posa (anche plenum ruotato o a più attacchi), così
+    // l'etichetta coincide con il plenum che verrà montato.
+    const plenum = defaultTerminalPlenumSpecification({
       family,
-      solution.variant,
-      lengthMm,
-    );
+      productId: solution.variant.id,
+      catalogVersion: airTerminalCatalog.version,
+      mounting,
+      widthMm: lengthMm ?? solution.variant.lengthMm ?? solution.variant.widthMm,
+    } as InstalledTerminal);
     if (!plenum) return null;
     count += plenum.portCount;
     diameters.add(plenum.portDiameterMm);

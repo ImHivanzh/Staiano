@@ -692,6 +692,7 @@ export function RoomAirTerminals({
                       linear={family.isLinearPerMeter}
                       circular={family.shape === "circle"}
                       familyCode={family.familyCode}
+                      mounting={mounting}
                       noise={activeNoise}
                       onNoiseChange={setNoise}
                     />

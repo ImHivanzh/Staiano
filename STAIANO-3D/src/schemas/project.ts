@@ -381,8 +381,25 @@ export const plenumSchema = z.object({
     .optional(),
   /** Faccia lunga opposta: stessi stacchi sulla stessa linea d'asse. */
   connectionMirrored: z.boolean().optional(),
+  /**
+   * Posizione di ogni stacco sulla sua faccia, frazioni dal centro (-0,5 … 0,5),
+   * scelta nel configuratore grafico; null o assente = disposizione automatica.
+   */
+  portPositions: z
+    .array(
+      z
+        .object({
+          u: finite.min(-0.5).max(0.5),
+          v: finite.min(-0.5).max(0.5),
+        })
+        .nullable(),
+    )
+    .max(24)
+    .optional(),
   /** Ordine scelto degli stacchi (id dei terminali): vince sulla posizione. */
   portOrder: z.array(id).max(24).optional(),
+  /** Ordine spostato a mano dal pannello: la scelta automatica non lo cambia. */
+  portOrderManual: z.boolean().optional(),
   connectionNote: z.string().max(200).optional(),
   shape: z.enum(["rectangular", "trapezoidal"]).optional(),
   /** Un plenum di ripresa, uno di mandata: raccolgono bocchette di quel lato. */
@@ -416,6 +433,7 @@ export const plenumSchema = z.object({
       minimumBoxDepthMm: finite.positive(),
       expansionHalfAngleDeg: finite.positive(),
       faceWidthMm: finite.positive().nullable(),
+      faceHeightMm: finite.positive().nullable().optional(),
     })
     .nullable()
     .default(null),

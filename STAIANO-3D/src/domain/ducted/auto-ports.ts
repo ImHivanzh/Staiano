@@ -2,10 +2,21 @@ import type { Project } from "@/schemas/project";
 import { placedPlenumGeometry } from "./placement";
 import { calculatePlenum } from "./plenum";
 import type { RoutePoint } from "./routes";
+import { portAxis, portMouthMm } from "./machine-plenum";
+import { attachedPlenumPorts } from "./attached-plenums";
 
-/** Oltre questo numero di stacchi l'ordine si regola a mano dal pannello. */
-const MAX_AUTO_PORTS = 8;
+/** Fino a qui si provano tutti gli ordini; oltre, solo scambi migliorativi. */
+const MAX_EXHAUSTIVE = 8;
+const MAX_PORTS = 16;
 const MAX_PASSES = 4;
+/** Tratto dritto che il flessibile fa uscendo dal collare. */
+const LEAD_M = 0.25;
+/** Metri equivalenti per radiante di curva, per l'inversione e per un incrocio. */
+const BEND_M = 0.35;
+const U_TURN_M = 1;
+const CROSSING_M = 3;
+/** Sotto questo guadagno gli stacchi restano dove sono. */
+const MIN_GAIN_M = 0.15;
 
 function uniqueTerminals(branches: { terminalIds: string[] }[]): string[] {
   return [
@@ -55,51 +66,152 @@ type PlanSegment = {
   b: RoutePoint;
   minZ: number;
   maxZ: number;
+  /** Metri equivalenti del tratto: lunghezza più fatica delle curve. */
+  cost?: number;
 };
 
-function plenumSegments(
+type Slot = { mouth: RoutePoint; dir: { x: number; y: number } };
+
+/**
+ * Stima del flessibile da uno stacco a una bocchetta: esce dritto dal collare,
+ * piega verso l'arrivo e, se si sa da che parte guarda l'attacco di arrivo, vi
+ * entra dritto. Uno stacco girato dalla parte opposta costa.
+ */
+export function portCost(
+  slot: Slot,
+  end: RoutePoint,
+  inlet?: { x: number; y: number },
+) {
+  const lead = (point: RoutePoint, dir: { x: number; y: number }) => ({
+    x: point.x + dir.x * LEAD_M,
+    y: point.y + dir.y * LEAD_M,
+    elevationM: point.elevationM,
+  });
+  const knee = lead(slot.mouth, slot.dir);
+  const target = inlet ? lead(end, inlet) : end;
+  const dx = target.x - knee.x,
+    dy = target.y - knee.y,
+    run = Math.hypot(dx, dy);
+  const bend = (x: number, y: number) => {
+    if (run < 1e-6) return 0;
+    const turn = Math.acos(Math.max(-1, Math.min(1, (dx * x + dy * y) / run)));
+    return BEND_M * turn + (turn > (2 * Math.PI) / 3 ? U_TURN_M : 0);
+  };
+  return {
+    knee,
+    target,
+    cost:
+      LEAD_M * (inlet ? 2 : 1) +
+      Math.hypot(run, target.elevationM - knee.elevationM) +
+      bend(slot.dir.x, slot.dir.y) +
+      // Nell'attacco si entra controverso rispetto al suo asse.
+      (inlet ? bend(-inlet.x, -inlet.y) : 0),
+  };
+}
+
+function segment(
   project: Project,
-  plenum: Project["plenums"][number],
-): PlanSegment[] {
+  terminalId: string,
+  slot: Slot,
+): PlanSegment | null {
+  const terminal = project.airTerminals.find((item) => item.id === terminalId);
+  if (
+    !terminal ||
+    project.plenums.some((item) => item.directTerminalId === terminalId)
+  )
+    return null;
+  // Il tubo arriva agli stacchi del plenum della bocchetta, se ne ha uno.
+  const body = project.plenums.find((item) => item.attachmentId === terminalId);
+  const ports = body ? attachedPlenumPorts(project, body) : [];
+  const mean = (key: "x" | "y" | "elevationM") =>
+    ports.reduce((sum, port) => sum + port[key], 0) / ports.length;
+  const end: RoutePoint = ports.length
+    ? { x: mean("x"), y: mean("y"), elevationM: mean("elevationM") }
+    : {
+        x: terminal.position.x,
+        y: terminal.position.y,
+        elevationM: terminal.elevationM ?? slot.mouth.elevationM,
+      };
+  let inlet: { x: number; y: number } | undefined;
+  if (body && ports.length) {
+    const dx = end.x - body.position.x,
+      dy = end.y - body.position.y,
+      length = Math.hypot(dx, dy);
+    if (length > 0.01) inlet = { x: dx / length, y: dy / length };
+  }
+  const { knee, target, cost } = portCost(slot, end, inlet);
+  return {
+    key: terminalId,
+    a: knee,
+    b: target,
+    minZ: Math.min(knee.elevationM, target.elevationM),
+    maxZ: Math.max(knee.elevationM, target.elevationM),
+    cost,
+  };
+}
+
+/** Stacchi del plenum macchina in coordinate di pianta, nell'ordine dei numeri. */
+function plenumSlots(project: Project, plenum: Project["plenums"][number]) {
   const geometry = placedPlenumGeometry(project, plenum);
   if (!geometry) return [];
   const cos = Math.cos(plenum.rotation);
   const sin = Math.sin(plenum.rotation);
   const shift = -plenum.depthMm / 2000;
   const elevation = plenum.elevationM ?? 0;
-  const segments: PlanSegment[] = [];
-  for (const port of geometry.ports) {
-    for (const terminalId of port.branch.terminalIds) {
-      const terminal = project.airTerminals.find(
-        (item) => item.id === terminalId,
-      );
-      if (
-        !terminal ||
-        project.plenums.some((item) => item.directTerminalId === terminalId)
-      )
-        continue;
-      const localX = port.centerMm[0] / 1000;
-      const localZ = port.centerMm[2] / 1000 + shift;
-      const start: RoutePoint = {
+  return geometry.ports.map((port) => {
+    const mouth = portMouthMm(port);
+    const axis = portAxis(port);
+    const localX = mouth[0] / 1000;
+    const localZ = mouth[2] / 1000 + shift;
+    return {
+      mouth: {
         x: plenum.position.x + localX * cos - localZ * sin,
         y: plenum.position.y + localX * sin + localZ * cos,
-        elevationM: elevation + port.centerMm[1] / 1000,
-      };
-      const end: RoutePoint = {
-        x: terminal.position.x,
-        y: terminal.position.y,
-        elevationM: terminal.elevationM ?? elevation,
-      };
-      segments.push({
-        key: terminalId,
-        a: start,
-        b: end,
-        minZ: Math.min(start.elevationM, end.elevationM),
-        maxZ: Math.max(start.elevationM, end.elevationM),
-      });
+        elevationM: elevation + mouth[1] / 1000,
+      },
+      dir: {
+        x: axis[0] * cos - axis[2] * sin,
+        y: axis[0] * sin + axis[2] * cos,
+      },
+      diameterMm: port.diameterMm,
+      terminalIds: port.branch.terminalIds,
+    };
+  });
+}
+
+function plenumSegments(
+  project: Project,
+  plenum: Project["plenums"][number],
+): PlanSegment[] {
+  return plenumSlots(project, plenum).flatMap((slot) =>
+    slot.terminalIds.flatMap(
+      (terminalId) => segment(project, terminalId, slot) ?? [],
+    ),
+  );
+}
+
+/** Tutti gli ordini possibili, per scegliere il migliore e non uno buono. */
+function bestPermutation(
+  order: readonly string[],
+  score: (order: readonly string[]) => number,
+): string[] {
+  let best = [...order],
+    bestScore = score(best);
+  const walk = (head: string[], rest: string[]) => {
+    if (!rest.length) {
+      const value = score(head);
+      if (value < bestScore) {
+        best = head;
+        bestScore = value;
+      }
+      return;
     }
-  }
-  return segments;
+    rest.forEach((id, i) =>
+      walk([...head, id], [...rest.slice(0, i), ...rest.slice(i + 1)]),
+    );
+  };
+  walk([], [...order]);
+  return best;
 }
 
 function crosses(a: RoutePoint, b: RoutePoint, c: RoutePoint, d: RoutePoint) {
@@ -139,15 +251,16 @@ export function crossingPairs(
 }
 
 /**
- * Prova a risolvere gli incroci cambiando l'ordine degli stacchi del plenum.
- * Il confronto è sulla proiezione in pianta dei percorsi: è veloce e sceglie
- * solo l'ordine; la verifica 3D definitiva resta quella della scena.
+ * Assegna a ogni bocchetta lo stacco migliore: flessibile più corto, curve
+ * fattibili, nessun incrocio. È una stima in pianta: veloce, sceglie solo
+ * l'ordine; la verifica 3D definitiva resta quella della scena.
  */
 export function optimizePlenumPortOrders(project: Project): Project {
   if (!project.ducts?.length) return project;
   let current = project;
   const machinePlenums = project.plenums.filter((plenum) => {
-    if (plenum.locked || !plenum.systemId) return false;
+    if (plenum.locked || !plenum.systemId || plenum.portOrderManual)
+      return false;
     const system = project.hvacSystems.find(
       (item) => item.id === plenum.systemId && item.type === "ducted",
     );
@@ -161,16 +274,10 @@ export function optimizePlenumPortOrders(project: Project): Project {
   for (const plenum of machinePlenums)
     cache.set(plenum.id, plenumSegments(current, plenum));
   let all = [...cache.values()].flat();
-  const allKeys = new Set(all.map((segment) => segment.key));
-  const initial = crossingPairs(all, allKeys);
-  if (!initial.size) return project;
-  const involved = new Set<string>();
-  for (const pair of initial) for (const key of pair.split("|")) involved.add(key);
   for (const plenum of machinePlenums) {
     const own = cache.get(plenum.id) ?? [];
     const affected = new Set(own.map((segment) => segment.key));
     if (affected.size < 2) continue;
-    if (![...affected].some((key) => involved.has(key))) continue;
     // Un percorso tracciato a mano o un canale bloccato è una scelta: non
     // cambiargli lo stacco sotto.
     const plenumDucts = (current.ducts ?? []).filter((duct) => {
@@ -193,33 +300,74 @@ export function optimizePlenumPortOrders(project: Project): Project {
       plenum.use,
     ).branches;
     const order = uniqueTerminals(branches);
-    if (order.length < 2 || order.length > MAX_AUTO_PORTS) continue;
+    if (order.length < 2 || order.length > MAX_PORTS) continue;
     const other = all.filter((segment) => !affected.has(segment.key));
-    const evaluate = (candidateOrder: readonly string[]) => {
-      const candidate: Project = {
-        ...current,
-        plenums: current.plenums.map((item) =>
-          item.id === plenum.id
-            ? { ...item, portOrder: [...candidateOrder] }
-            : item,
-        ),
-      };
-      return crossingPairs(
-        [...plenumSegments(candidate, plenum), ...other],
-        affected,
-      ).size;
-    };
-    const nextOrder = optimizeOrder(order, evaluate);
-    if (nextOrder.join("|") === order.join("|")) continue;
-    current = {
+    const withOrder = (candidateOrder: readonly string[]) => ({
       ...current,
       plenums: current.plenums.map((item) =>
         item.id === plenum.id
-          ? { ...item, portOrder: [...nextOrder] }
+          ? { ...item, portOrder: [...candidateOrder] }
           : item,
       ),
+    });
+    const total = (segments: PlanSegment[]) =>
+      segments.reduce((sum, item) => sum + (item.cost ?? 0), 0) +
+      CROSSING_M * crossingPairs([...segments, ...other], affected).size;
+    // Stacchi di uguale diametro: le bocche non si muovono cambiando ordine,
+    // quindi si valutano senza ricalcolare il plenum.
+    const slots = plenumSlots(withOrder(order), plenum);
+    // Meno stacchi che richieste: riordinare lascerebbe senza attacco un altro
+    // flessibile, quindi si tiene l'ordine attuale.
+    if (slots.length < branches.length) continue;
+    const fixedSlots =
+      slots.length > 0 && new Set(slots.map((s) => s.diameterMm)).size === 1;
+    const evaluate = (candidateOrder: readonly string[]) => {
+      if (!fixedSlots) {
+        const candidate = withOrder(candidateOrder);
+        return total(
+          plenumSegments(
+            candidate,
+            candidate.plenums.find((item) => item.id === plenum.id)!,
+          ),
+        );
+      }
+      let next = 0;
+      return total(
+        candidateOrder.flatMap((terminalId) =>
+          branches
+            .filter((branch) => branch.terminalIds[0] === terminalId)
+            .flatMap(() => {
+              const slot = slots[next++];
+              return (slot && segment(current, terminalId, slot)) || [];
+            }),
+        ),
+      );
     };
-    cache.set(plenum.id, plenumSegments(current, plenum));
+    // Partenza in più: bocchette ordinate da sinistra a destra del plenum.
+    const bearing = (id: string) => {
+      const at = current.airTerminals.find((item) => item.id === id)!.position;
+      const dx = at.x - plenum.position.x,
+        dy = at.y - plenum.position.y;
+      const cos = Math.cos(plenum.rotation),
+        sin = Math.sin(plenum.rotation);
+      return Math.atan2(dx * cos + dy * sin, -dx * sin + dy * cos);
+    };
+    const sorted = order.toSorted((a, b) => bearing(a) - bearing(b));
+    const nextOrder =
+      fixedSlots && order.length <= MAX_EXHAUSTIVE
+        ? bestPermutation(order, evaluate)
+        : [order, sorted]
+            .map((start) => optimizeOrder(start, evaluate))
+            .toSorted((a, b) => evaluate(a) - evaluate(b))[0];
+    if (evaluate(nextOrder) > evaluate(order) - MIN_GAIN_M) continue;
+    current = withOrder(nextOrder);
+    cache.set(
+      plenum.id,
+      plenumSegments(
+        current,
+        current.plenums.find((item) => item.id === plenum.id)!,
+      ),
+    );
     all = [...cache.values()].flat();
   }
   return current;

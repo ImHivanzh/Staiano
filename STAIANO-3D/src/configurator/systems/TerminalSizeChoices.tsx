@@ -13,6 +13,7 @@ export function SizeButtons({
   onChange,
   recommended,
   unit = "mm",
+  note,
 }: {
   label: string;
   values: number[];
@@ -20,6 +21,8 @@ export function SizeButtons({
   onChange: (value: number) => void;
   recommended?: number | null;
   unit?: "mm" | "feritoie";
+  /** Riga piccola sotto la misura, es. gli stacchi del plenum. */
+  note?: (value: number) => string | undefined;
 }) {
   return (
     <div className={styles.sizeChoices} role="group" aria-label={label}>
@@ -27,16 +30,18 @@ export function SizeButtons({
       <div className={styles.sizeButtons}>
         {values.map((size) => {
           const text = `${size} ${unit === "feritoie" && size === 1 ? "feritoia" : unit}`;
+          const extra = note?.(size);
           return (
             <button
               key={size}
               type="button"
-              aria-label={text}
+              aria-label={extra ? `${text} · ${extra}` : text}
               aria-pressed={value === size}
               data-recommended={recommended === size ? "true" : undefined}
               onClick={() => onChange(size)}
             >
               {text}
+              {extra && <small className={styles.sizeFlow}>{extra}</small>}
               {recommended === size && (
                 <span className={styles.sizeBadge}>Consigliata</span>
               )}
@@ -108,6 +113,7 @@ export function TerminalSolutionChoices({
   linear,
   circular = false,
   familyCode,
+  mounting,
   noise,
   onNoiseChange,
 }: {
@@ -119,6 +125,8 @@ export function TerminalSolutionChoices({
   circular?: boolean;
   /** Famiglia del catalogo: decide il rumore predefinito (EDSC 30, EDLS 37). */
   familyCode?: string;
+  /** Posa scelta: il plenum a parete e a soffitto può avere altri stacchi. */
+  mounting?: "wall" | "ceiling";
   /** Rumore scelto dal pannello: i consigli e le misure seguono questo valore. */
   noise?: number | null;
   onNoiseChange?: (value: number) => void;
@@ -186,7 +194,7 @@ export function TerminalSolutionChoices({
       ? item === recommended
       : item.variant.id === recommended?.variant.id;
     const stacchi = familyCode
-      ? terminalPointStacchi(familyCode, shown)?.label
+      ? terminalPointStacchi(familyCode, shown, mounting)?.label
       : undefined;
     return (
       <button

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import type { Project } from "@/schemas/project";
 import { PlenumSketch, type PlenumPortSide } from "./SectionSketches";
+import { PlenumConfigurator } from "./PlenumConfigurator";
 import { useProjectStore } from "@/stores/project-store";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
@@ -38,6 +39,7 @@ export function PlenumProperties({
 }) {
   const plenum = project.plenums.find((p) => p.id === id)!;
   const commit = useProjectStore((state) => state.commit);
+  const [configuring, setConfiguring] = useState<string | null>(null);
   const codes = deviceCodes(project);
   const terminal = project.airTerminals.find(
     (t) => t.id === plenum.attachmentId,
@@ -167,7 +169,9 @@ export function PlenumProperties({
     commit((p) => ({
       ...p,
       plenums: p.plenums.map((item) =>
-        item.id === id ? { ...item, portOrder: next } : item,
+        item.id === id
+          ? { ...item, portOrder: next, portOrderManual: true }
+          : item,
       ),
     }));
   };
@@ -354,6 +358,23 @@ export function PlenumProperties({
             {plenum.heightMm ? ` · h ${plenum.heightMm} mm` : ""}
           </p>
           {bodySummary && <p className="quota-schema">{bodySummary}</p>}
+          {plenum.shape !== "trapezoidal" && (
+            <button
+              type="button"
+              className="bottone"
+              disabled={plenum.locked}
+              onClick={() => setConfiguring(id)}
+            >
+              Configura graficamente
+            </button>
+          )}
+          {configuring === id && (
+            <PlenumConfigurator
+              project={project}
+              plenum={plenum}
+              onClose={() => setConfiguring(null)}
+            />
+          )}
         </div>
       </div>
       {machineAttached && (

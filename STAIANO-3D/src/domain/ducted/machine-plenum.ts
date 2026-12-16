@@ -19,6 +19,8 @@ export type MachinePlenumDesignSettings = {
   minimumBoxDepthMm: number;
   expansionHalfAngleDeg: number;
   faceWidthMm: number | null;
+  /** Altezza scelta nel configuratore; assente = calcolata sugli stacchi. */
+  faceHeightMm?: number | null;
 };
 export const DEFAULT_MACHINE_PLENUM_DESIGN: MachinePlenumDesignSettings = {
   edgeClearanceMm: 25,
@@ -309,9 +311,10 @@ export function machinePlenumGeometry(
   );
   const envelopeHeight = machine?.heightMm ?? manual?.heightMm;
   const height =
-    minimumHeight === inlet.connectionHeightMm
+    settings.faceHeightMm ??
+    (minimumHeight === inlet.connectionHeightMm
       ? inlet.connectionHeightMm
-      : fitting(minimumHeight, envelopeHeight);
+      : fitting(minimumHeight, envelopeHeight));
   // Tolleranza di lamiera: 3-7 mm di arrotondamento su un corpo vecchio non
   // meritano un avviso, un collare fuori misura sì.
   const excess = (value: number, limit: number | undefined) =>

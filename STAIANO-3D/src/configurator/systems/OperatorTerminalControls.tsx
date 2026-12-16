@@ -152,6 +152,12 @@ export function OperatorTerminalControls({
   const recommendedStacchi = recommendedSolution
     ? terminalPointStacchi(family.familyCode, recommendedSolution)
     : null;
+  const lengthStacchi = (lengthMm: number) =>
+    terminalPointStacchi(family.familyCode, {
+      variant: solution.variant,
+      moduleLengthsMm: [lengthMm],
+      quantityPerPoint: 1,
+    }, mounting)?.label;
   const [length, setLength] = useState(
     (originalSize ? members[0]?.widthMm.toString() : undefined) ??
       recommendedLength?.toString() ??
@@ -420,6 +426,7 @@ export function OperatorTerminalControls({
                 ]}
                 value={customLength ? null : numberFromForm(length) || null}
                 recommended={recommendedLength}
+                note={lengthStacchi}
                 onChange={(value) => {
                   setCustomLength(false);
                   setLength(String(value));
@@ -455,6 +462,7 @@ export function OperatorTerminalControls({
                   values={commercialModules}
                   value={numberFromForm(value) || null}
                   recommended={recommendedModules?.[index + 1] ?? null}
+                  note={lengthStacchi}
                   onChange={(length) =>
                     setModuleLengths((current) =>
                       current.map((item, i) =>

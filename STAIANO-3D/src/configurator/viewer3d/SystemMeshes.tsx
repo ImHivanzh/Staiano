@@ -586,6 +586,7 @@ function PlenumMesh({
         // Stessa regola di attachedPlenumPorts: flag reale della bocchetta,
         // euristica dimensionale solo senza bocchetta risolvibile.
         terminal ? !!terminal.wallVertical : undefined,
+        plenum.portPositions?.[i],
       ),
       radius,
     }));
