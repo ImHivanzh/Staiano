@@ -97,9 +97,19 @@ Write-Host "revisione $($head.Substring(0, 12)) allineata"
 Write-Step 'Manifest dei documenti tecnici'
 Invoke-Native $node @('scripts/catalog-sources.mjs', 'check')
 
-# 4. Dipendenze: reinstallazione incondizionata (lockfile sempre applicato).
+# 4. Dipendenze: `npm ci` solo se il lockfile è cambiato o node_modules è stato toccato dopo.
 Write-Step 'Installazione delle dipendenze'
-Invoke-Native $npm @('ci')
+$lockStamp = 'node_modules/.staiano-lock'
+$installed = 'node_modules/.package-lock.json'
+$lockHash = (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash
+if ((Test-Path $lockStamp) -and (Test-Path $installed) -and
+    ((Get-Content $lockStamp -Raw).Trim() -eq $lockHash) -and
+    ((Get-Item $installed).LastWriteTimeUtc -le (Get-Item $lockStamp).LastWriteTimeUtc)) {
+  Write-Host 'lockfile invariato: npm ci saltato'
+} else {
+  Invoke-Native $npm @('ci')
+  Set-Content -LiteralPath $lockStamp -Value $lockHash
+}
 
 # 5. Test.
 if ($skipTests) {
@@ -107,7 +117,29 @@ if ($skipTests) {
   Write-Host 'saltati (notest)'
 } else {
   Write-Step 'Test'
-  Invoke-Native $npm @('test')
+  # I test di routing sui progetti reali da soli durano circa 6 minuti: si rieseguono
+  # solo se, dall'ultima revisione collaudata, è cambiato codice da cui dipendono.
+  $testStamp = '.cache/release-tests-ok'
+  $routingPaths = @('src/domain', 'src/schemas', 'src/utils', 'src/stores', 'src/services',
+    'src/configurator/viewer3d', 'catalog-data', 'public/models', 'tests',
+    'package-lock.json', 'vitest.config.ts')
+  $skipRouting = $false
+  if (Test-Path $testStamp) {
+    & $git diff --quiet (Get-Content $testStamp -Raw).Trim() HEAD -- @routingPaths
+    $skipRouting = $LASTEXITCODE -eq 0
+  }
+  if ($skipRouting) {
+    Write-Host 'routing invariato: saltati i test sui progetti reali'
+    Invoke-Native $npm @('test', '--',
+      '--exclude', '**/route-real-project.test.ts',
+      '--exclude', '**/route-edil-project.test.ts',
+      '--exclude', '**/route-walls-fixture.test.ts',
+      '--exclude', '**/stress-office-project.test.ts')
+  } else {
+    Invoke-Native $npm @('test')
+  }
+  New-Item -ItemType Directory -Path '.cache' -Force | Out-Null
+  Set-Content -LiteralPath $testStamp -Value $head
 }
 
 # 6. Compilazione del pacchetto.
