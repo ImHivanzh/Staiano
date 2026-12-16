@@ -20,6 +20,7 @@ import { formatNumber } from "@/utils/format";
 import styles from "./RoomAirTerminals.module.css";
 import { TerminalFamilyPicker } from "./TerminalFamilyPicker";
 import { installationRoom } from "@/domain/installations";
+import { terminalPointStacchi } from "@/domain/air-terminals/commercial-bom";
 import {
   SizeButtons,
   TerminalSolutionChoices,
@@ -173,6 +174,8 @@ export function RoomAirTerminals({
   const declaredPoints =
     use === "supply" ? room.supplyPoints : room.returnPoints;
   const points = sizingCtx ? sizingCtx.totalPoints : declaredPoints;
+  // La ripresa conta i punti della macchina: il carico resta sulla stanza.
+  const loadPoints = Math.max(1, use === "supply" ? points : declaredPoints);
   // sizeAirTerminal lancia oltre 100 punti: il dimensionamento return è
   // machine-wide e può superarli, quindi il divisore va clampato qui.
   const sizingPoints = Math.min(
@@ -251,12 +254,12 @@ export function RoomAirTerminals({
     : undefined;
   const recommendedModules = recommendedSolution?.moduleLengthsMm;
   const recommendedCompositionLabel = recommendedModules?.length
-    ? `${recommendedModules.length} ${recommendedModules.length === 1 ? "modulo" : "moduli"} · ${recommendedModules.join(" + ")} mm per punto${
-        recommendedModules.length > 1 && recommendedSolution?.stacchi != null
-          ? ` · ${recommendedSolution.stacchi} stacchi`
-          : ""
-      }`
+    ? `${recommendedModules.length} ${recommendedModules.length === 1 ? "modulo" : "moduli"} · ${recommendedModules.join(" + ")} mm per punto`
     : null;
+  const recommendedStacchi =
+    family && recommendedSolution
+      ? terminalPointStacchi(family.familyCode, recommendedSolution)
+      : null;
   const solution =
     existingSolution ??
     (choice !== null ? solutions[choice] : undefined) ??
@@ -492,7 +495,7 @@ export function RoomAirTerminals({
                         <dt>Carico / punto</dt>
                         <dd>
                           {formatNumber(
-                            room.designLoadW / 1000 / Math.max(1, declaredPoints),
+                            room.designLoadW / 1000 / loadPoints,
                             2,
                           )}{" "}
                           <small>kW</small>
@@ -508,6 +511,12 @@ export function RoomAirTerminals({
                           <small>m³/h</small>
                         </dd>
                       </div>
+                      {recommendedStacchi && (
+                        <div>
+                          <dt>Stacchi / punto</dt>
+                          <dd>{recommendedStacchi.label}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt>Rumore</dt>
                         <dd>
@@ -520,8 +529,8 @@ export function RoomAirTerminals({
                       Stanza {formatNumber(room.netAreaM2)} m² ·{" "}
                       {formatNumber(room.volumeM3, 1)} m³ · fabbisogno{" "}
                       {formatNumber(room.designLoadW / 1000, 2)} kW su{" "}
-                      {declaredPoints}{" "}
-                      {declaredPoints === 1 ? "punto" : "punti"}. Il carico per punto è
+                      {loadPoints}{" "}
+                      {loadPoints === 1 ? "punto" : "punti"}. Il carico per punto è
                       il fabbisogno della stanza diviso per i punti: segue il
                       volume, non un valore fisso.
                     </p>

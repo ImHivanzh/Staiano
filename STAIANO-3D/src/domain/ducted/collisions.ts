@@ -30,7 +30,10 @@ import {
   type CeilingSurface,
 } from "./ceiling-surfaces";
 import type { Body } from "./duct-bodies";
-import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
+import {
+  flexibleDuctOuterRadiusM,
+  flexibleDuctSquashedRadiusM,
+} from "@/domain/catalogs/flexible-ducts";
 import { deviceCodes } from "@/services/export/device-codes";
 
 export type DuctScenePath = {
@@ -301,6 +304,57 @@ export function casingCeilingHint(
   return `Il flessibile sfiora il bordo del foro del controsoffitto sul ${label}: allarga il ${noun} di circa ${need} mm verso ${side} (o sposta il plenum di altrettanto).`;
 }
 
+/** Punto in cui il flessibile si ovalizza contro un ostacolo (coordinate scena). */
+export type DuctSqueeze = {
+  x: number;
+  y: number;
+  z: number;
+  /** Verso dall'asse all'ostacolo. */
+  nx: number;
+  ny: number;
+  nz: number;
+  /** Rientro della parete, in metri. */
+  depth: number;
+};
+const squeezesByResult = new WeakMap<
+  Map<string, DuctCollision>,
+  Map<string, DuctSqueeze[]>
+>();
+
+/** Ovalizzazioni dei flessibili della scena, per id percorso. */
+export function findDuctSqueezes(
+  project: Project,
+  paths: DuctScenePath[],
+): Map<string, DuctSqueeze[]> {
+  return (
+    squeezesByResult.get(findDuctCollisions(project, paths)) ?? new Map()
+  );
+}
+
+/** Vettore dall'asse verso il punto più vicino dell'ostacolo, con la distanza. */
+function towardsBody(p: Vector3, body: Body | CeilingSurface) {
+  const towards = new Vector3();
+  if ("triangles" in body) {
+    const near = new Vector3();
+    let best = Infinity;
+    for (const { triangle } of body.triangles) {
+      const distance = p.distanceTo(triangle.closestPointToPoint(p, near));
+      if (distance >= best) continue;
+      best = distance;
+      towards.copy(near).sub(p);
+    }
+    return { towards: towards.normalize(), distance: best };
+  }
+  const at = (q: Vector3) => Math.sqrt(segmentBodyDistance(q, q, body));
+  const distance = at(p),
+    q = new Vector3();
+  for (const axis of ["x", "y", "z"] as const) {
+    q.copy(p)[axis] += 1e-4;
+    towards[axis] = distance - at(q);
+  }
+  return { towards: towards.normalize(), distance };
+}
+
 // OPT-RT-8: stessa scena (array restituito da ductScenePaths, stessa identità)
 // + stesso progetto → stesso esito. La firma sui percorsi intercetta le
 // mutazioni sul posto dei punti; il progetto è trattato come immutabile
@@ -343,11 +397,18 @@ export function findDuctCollisions(
   const signature = collisionSignature(paths);
   let byProject = collisionCache.get(paths);
   const cached = byProject?.get(project);
-  if (cached?.signature === signature) return new Map(cached.result);
+  if (cached?.signature === signature) return copyOf(cached.result);
   const result = computeDuctCollisions(project, paths);
   if (!byProject) collisionCache.set(paths, (byProject = new WeakMap()));
   byProject.set(project, { signature, result });
-  return new Map(result);
+  return copyOf(result);
+}
+
+/** La copia difensiva porta con sé le ovalizzazioni calcolate. */
+function copyOf(result: Map<string, DuctCollision>) {
+  const copy = new Map(result);
+  squeezesByResult.set(copy, squeezesByResult.get(result) ?? new Map());
+  return copy;
 }
 
 function computeDuctCollisions(
@@ -355,6 +416,7 @@ function computeDuctCollisions(
   paths: DuctScenePath[],
 ): Map<string, DuctCollision> {
   if (!paths.some((path) => path.flexible)) return new Map();
+  const squeezes = new Map<string, DuctSqueeze[]>();
   const result = new Map<string, DuctCollision>(),
     labels = new Map(deviceCodesFor(project));
   const floors = new Set(paths.map((p) => p.floorId));
@@ -488,6 +550,26 @@ function computeDuctCollisions(
     (t) => t.path.flexible,
   )) {
     const radius = path.radiusM,
+      // Contro gli ostacoli conta il semiasse minore: il tubo si ovalizza.
+      tight = flexibleDuctSquashedRadiusM(
+        path.diameterMm,
+        path.duct?.flexibleProductId,
+      ),
+      squeeze = (p: Vector3, towards: Vector3, distance: number) => {
+        const depth = Math.min(radius - distance, radius - tight);
+        if (depth < 0.002) return;
+        let list = squeezes.get(path.id);
+        if (!list) squeezes.set(path.id, (list = []));
+        list.push({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          nx: towards.x,
+          ny: towards.y,
+          nz: towards.z,
+          depth,
+        });
+      },
       total = lengths.at(-1)!,
       startIds = new Set(path.startIds),
       endIds = new Set(path.endIds),
@@ -528,28 +610,35 @@ function computeDuctCollisions(
           points[i],
           span ? (hi - lengths[i - 1]) / span : 1,
         );
-        if (
+        const hits = (r: number) =>
           "triangles" in body
-            ? segmentHitsCeilingSurface(a, b, radius, body)
+            ? segmentHitsCeilingSurface(a, b, r, body)
             : segmentBodyDistance(a, b, body) <
-              (radius - 1e-5 - (soften ? SOFT_HOSE_CONTACT_M : 0)) ** 2
-        ) {
+              (r - 1e-5 - (soften ? SOFT_HOSE_CONTACT_M : 0)) ** 2;
+        if (!hits(radius)) continue;
+        if (hits(tight)) {
           hit(path, body.deviceId, a, body.label);
           break;
         }
+        const { towards, distance } = towardsBody(a, body);
+        squeeze(a, towards, distance);
       }
     }
     for (const point of points) {
-      if (point.y < radius - 1e-5)
+      if (point.y < tight - 1e-5)
         hit(path, `floor:${path.floorId}`, point, "pavimento");
+      else if (point.y < radius)
+        squeeze(point, new Vector3(0, -1, 0), point.y);
       for (const room of roomsOn(path.floorId)) {
         if (!pointInPolygon({ x: point.x, y: point.z }, room.polygon)) continue;
         // Senza tetto inclinato la quota è quella della stanza: niente ricerca del muro di colmo.
         const roof = room.roof
           ? roofHeightAt(project, room, { x: point.x, y: point.z })
           : room.heightM;
-        if (point.y + radius > roof + 1e-5)
+        if (point.y + tight > roof + 1e-5)
           hit(path, `roof:${room.id}`, point, `soffitto ${room.name}`);
+        else if (point.y + radius > roof)
+          squeeze(point, new Vector3(0, 1, 0), roof - point.y);
       }
     }
   }
@@ -602,11 +691,17 @@ function computeDuctCollisions(
     ];
     // Tubo che tocca il controsoffitto: il percorso da solo non lo risolve.
     const path = pathByEntity.get(value.entityId);
+    const tightRadiusM = path
+      ? flexibleDuctSquashedRadiusM(
+          path.diameterMm,
+          path.duct?.flexibleProductId,
+        )
+      : 0;
     const hitIds = new Set(value.withIds);
     const room = project.rooms.find((r) => hitIds.has(`ceiling:${r.id}`));
     const clearance =
       path && room && room.ceilingHeightM !== null
-        ? value.point.elevationM - path.radiusM - room.ceilingHeightM
+        ? value.point.elevationM - tightRadiusM - room.ceilingHeightM
         : 0;
     const terminal = path?.terminalId
       ? project.airTerminals.find((t) => t.id === path.terminalId)
@@ -647,7 +742,7 @@ function computeDuctCollisions(
     const deficit = Math.max(1, Math.round(-clearance * 1000));
     const hint =
       path && room && room.ceilingHeightM !== null && clearance < 0
-        ? `Il flessibile (ingombro ${Math.round(path.radiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(3)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(3)} m: mancano ${deficit} mm (asse minimo ${(room.ceilingHeightM + path.radiusM).toFixed(3)} m). ${
+        ? `Il flessibile (ingombro schiacciato ${Math.round(tightRadiusM * 2000)} mm) ha l'asse a ${value.point.elevationM.toFixed(3)} m ma il controsoffitto è a ${room.ceilingHeightM.toFixed(3)} m: mancano ${deficit} mm (asse minimo ${(room.ceilingHeightM + tightRadiusM).toFixed(3)} m). ${
             inCasing
               ? "Il tubo esce dal cavedio del finto pilastro: allunga il plenum nel cavedio o scegli un tubo più piccolo."
               : terminal?.mounting === "wall"
@@ -664,12 +759,13 @@ function computeDuctCollisions(
               project,
               casing,
               casingRoom,
-              path.radiusM,
+              tightRadiusM,
               casingHitPoint,
               deviceCodesFor(project).get(casing.id) ?? "",
             ) ?? "Sposta il percorso.")
           : "Sposta il percorso.";
     value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
   }
+  squeezesByResult.set(result, squeezes);
   return result;
 }

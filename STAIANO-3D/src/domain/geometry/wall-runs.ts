@@ -154,3 +154,24 @@ export function wallRunMeasuredLengthFromRun(
   const sign = mode === "internal" ? -1 : 1;
   return Math.max(0.01, axis + sign * delta);
 }
+
+/**
+ * Di quanto il corpo del muro supera l'estremo per chiudere la giunzione: la
+ * faccia esterna del muro che arriva lì, non il proprio mezzo spessore. Così un
+ * muro spesso non sbuca oltre una parete sottile e non si allunga crescendo.
+ */
+export function wallJointExtensionM(
+  wall: Wall,
+  walls: readonly Wall[],
+  point: Point,
+): number {
+  let extension = 0;
+  for (const other of walls) {
+    if (other.id === wall.id || other.floorId !== wall.floorId) continue;
+    if (!samePoint(other.start, point) && !samePoint(other.end, point)) continue;
+    // shortcut: giunzioni circa perpendicolari; all'angolo obliquo servirebbe
+    // thickness/2/sin, come nella misura esterna dei muri.
+    extension = Math.max(extension, other.thickness / 2);
+  }
+  return extension;
+}

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import type { Project } from "@/schemas/project";
 import { PlenumSketch, type PlenumPortSide } from "./SectionSketches";
 import { useProjectStore } from "@/stores/project-store";
-import { numberFromForm } from "@/utils/format";
+import { formatNumber, numberFromForm } from "@/utils/format";
 import { removeSelection } from "@/domain/geometry/selection";
 import { deviceCodes } from "@/services/export/device-codes";
 import {
@@ -133,6 +133,32 @@ export function PlenumProperties({
       ),
     ];
   }, [machineAttached, plenum.systemId, plenum.use, project]);
+  // Sotto le quote del corpo: quanti stacchi, di che diametro e con che portata.
+  // È ciò che serve per ordinare il plenum, senza aprire il riepilogo impianto.
+  const bodySummary = useMemo(() => {
+    if (machineAttached && plenum.systemId) {
+      const result = calculatePlenum(project, plenum.systemId, plenum.use);
+      if (!result.branches.length) return null;
+      const diameters = result.groupedDiameters
+        .map((group) => `${group.quantity}× Ø ${group.diameterMm} mm`)
+        .join(" · ");
+      const airflow =
+        plenum.use === "supply"
+          ? result.supplyAirflowM3h
+          : result.returnAirflowM3h;
+      return `${result.branches.length} ${result.branches.length === 1 ? "stacco" : "stacchi"} · ${diameters || "diametri da verificare"} · portata ${formatNumber(airflow, 1)} m³/h`;
+    }
+    return plenum.portCount && plenum.portDiameterMm
+      ? `${plenum.portCount} ${plenum.portCount === 1 ? "stacco" : "stacchi"} · Ø ${plenum.portDiameterMm} mm`
+      : null;
+  }, [
+    machineAttached,
+    plenum.systemId,
+    plenum.use,
+    plenum.portCount,
+    plenum.portDiameterMm,
+    project,
+  ]);
   const movePort = (index: number, delta: number) => {
     const target = index + delta;
     if (target < 0 || target >= orderedPortTerminals.length) return;
@@ -327,6 +353,7 @@ export function PlenumProperties({
             {plenum.widthMm} × {plenum.depthMm} mm
             {plenum.heightMm ? ` · h ${plenum.heightMm} mm` : ""}
           </p>
+          {bodySummary && <p className="quota-schema">{bodySummary}</p>}
         </div>
       </div>
       {machineAttached && (

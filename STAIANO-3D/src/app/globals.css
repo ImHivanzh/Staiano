@@ -1145,7 +1145,9 @@ input[type="checkbox"] {
 }
 .muro-pianta {
   stroke: #36495c;
-  stroke-linecap: square;
+  /* Il corpo finisce sull'estremo: l'allungo della giunzione lo dà la geometria
+     (wallJointExtensionM), così lo spessore non allunga il muro. */
+  stroke-linecap: butt;
   cursor: pointer;
 }
 .pianta.strumento-muovi .presa-muro,
@@ -1154,6 +1156,9 @@ input[type="checkbox"] {
 }
 .muro-pianta.scelto {
   stroke: var(--tinta);
+}
+.muro-pianta.asse-bloccato {
+  stroke: var(--tinta-scura);
 }
 .quota-pianta {
   fill: var(--testo-tenue);

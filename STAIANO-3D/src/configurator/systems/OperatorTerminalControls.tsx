@@ -19,7 +19,10 @@ import styles from "./RoomAirTerminals.module.css";
 import visual from "./OperatorTerminalControls.module.css";
 import { SizeButtons } from "./TerminalSizeChoices";
 import { systemLinearBalances } from "@/domain/air-terminals/linear-meters";
-import { continuityModuleLengths } from "@/domain/air-terminals/commercial-bom";
+import {
+  continuityModuleLengths,
+  terminalPointStacchi,
+} from "@/domain/air-terminals/commercial-bom";
 import { formatNumber, numberFromForm } from "@/utils/format";
 import { RoomMeterDistribution } from "./TerminalDistribution";
 import {
@@ -146,6 +149,9 @@ export function OperatorTerminalControls({
       ? [Math.round(recommendedSolution.commercialLengthM * 1000)]
       : null;
   const recommendedLength = recommendedModules?.[0] ?? null;
+  const recommendedStacchi = recommendedSolution
+    ? terminalPointStacchi(family.familyCode, recommendedSolution)
+    : null;
   const [length, setLength] = useState(
     (originalSize ? members[0]?.widthMm.toString() : undefined) ??
       recommendedLength?.toString() ??
@@ -373,10 +379,7 @@ export function OperatorTerminalControls({
                       Usa composizione consigliata{" "}
                       <small>
                         {recommendedModules.join(" + ")} mm
-                        {recommendedModules.length > 1 &&
-                        recommendedSolution?.stacchi != null
-                          ? ` · ${recommendedSolution.stacchi} stacchi`
-                          : ""}
+                        {recommendedStacchi ? ` · ${recommendedStacchi.label}` : ""}
                       </small>
                     </span>
                   </button>

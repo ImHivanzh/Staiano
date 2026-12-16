@@ -69,7 +69,10 @@ export function CeilingDesign({
             "length",
             "Lunghezza fascia (m)",
             band?.lengthM ??
-              Math.min(3, roomWallSpan(room, walls[0])?.lengthM ?? 3),
+              Math.min(
+                3,
+                (walls[0] && roomWallSpan(room, walls[0])?.lengthM) ?? 3,
+              ),
             0.05,
           ],
           [

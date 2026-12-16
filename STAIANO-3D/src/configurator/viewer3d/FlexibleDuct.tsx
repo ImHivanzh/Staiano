@@ -5,7 +5,7 @@ import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import type { RoutePoint } from "@/domain/ducted/routes";
 import { flexibleDuctCurve } from "@/domain/ducted/flexible-curve";
-import type { DuctCollision } from "@/domain/ducted/collisions";
+import type { DuctCollision, DuctSqueeze } from "@/domain/ducted/collisions";
 import { flexibleDuctInsulationMm } from "@/domain/catalogs/flexible-ducts";
 import {
   coverCollarEnds,
@@ -37,6 +37,7 @@ export function FlexibleDuct({
   color,
   fallbackPoint,
   collision,
+  squeezes,
   warnings = true,
   simplified = false,
   realistic = false,
@@ -47,6 +48,8 @@ export function FlexibleDuct({
   color: string;
   fallbackPoint?: RoutePoint;
   collision?: DuctCollision;
+  /** Punti in cui il tubo si ovalizza contro un ostacolo. */
+  squeezes?: DuctSqueeze[];
   /** Avvisi di collisione e percorso: solo in modifica, mai in Vista Cliente. */
   warnings?: boolean;
   /** Export SketchUp: mesh grossolana. */
@@ -59,6 +62,9 @@ export function FlexibleDuct({
   // deve ricostruire la mesh (una TubeGeometry costa decine di ms).
   const routeKey = points
     .map((point) => `${point.x},${point.y},${point.elevationM}`)
+    .join("|");
+  const squeezeKey = squeezes
+    ?.map((s) => `${s.x.toFixed(3)},${s.y.toFixed(3)},${s.z.toFixed(3)},${s.depth.toFixed(3)}`)
     .join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shape = useMemo(() => {
@@ -74,11 +80,12 @@ export function FlexibleDuct({
       diameterMm,
       flexibleDuctInsulationMm(flexibleProductId),
       simplified,
+      squeezes,
     );
     const texture = foilHeight.clone();
     texture.repeat.set(geometry.length / .2, Math.PI * 2 * geometry.outerRadius / .2);
     return { ...geometry, texture };
-  }, [routeKey, diameterMm, flexibleProductId, simplified]);
+  }, [routeKey, squeezeKey, diameterMm, flexibleProductId, simplified]);
   useEffect(
     () => () => {
       shape?.foil.dispose();

@@ -1167,9 +1167,20 @@ export function SystemMeshes({
                 ? project.hvacSystems.find((s) => s.id === pl.systemId)
                     ?.indoorUnits[0]?.id
                 : undefined;
+          // EDLS a parete: il plenum sta dietro la griglia, dentro la parete.
+          // Si mostra solo scegliendo proprio lui (serve per modificarlo).
+          const behindGrille =
+            !chosen(pl.id) &&
+            project.airTerminals.some(
+              (t) =>
+                t.id === pl.attachmentId &&
+                t.mounting === "wall" &&
+                t.family === "EDLS",
+            );
           return (
             <group
               key={pl.id}
+              visible={!behindGrille}
               name={serialNames.plenumsById.get(pl.id)}
               userData={{ sketchupGroup: true, sketchupId: pl.id, componentColorDisabled: chosen(pl.id) || chosen(ownerId ?? "") }}
               position={[

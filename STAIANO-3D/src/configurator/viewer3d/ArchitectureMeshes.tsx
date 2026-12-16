@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Project, Room, Selection, Wall } from "@/schemas/project";
 import { distance } from "@/domain/geometry/primitives";
+import { wallJointExtensionM } from "@/domain/geometry/wall-runs";
 import {
   architecturalWallHeight,
   liningHeight,
@@ -532,21 +533,16 @@ function ArchitecturalWall({
   const ghost = keep !== undefined && keep > cutHeightM;
   const length = distance(wall.start, wall.end);
   const span = roomWallSpan(wall, isolatedRoom);
-  const extension = useMemo(() => {
-    const joined = (point: { x: number; y: number }) =>
-      walls.some(
-        (other) =>
-          other.id !== wall.id &&
-          other.floorId === wall.floorId &&
-          (distance(other.start, point) < 1e-6 ||
-            distance(other.end, point) < 1e-6),
-      );
-    return {
-      startM: joined(wall.start) ? wall.thickness / 2 : 0,
-      endM: joined(wall.end) ? wall.thickness / 2 : 0,
+  // La giunzione si chiude con la faccia esterna del muro che arriva: crescere
+  // di spessore non allunga questo oltre la parete su cui è innestato.
+  const extension = useMemo(
+    () => ({
+      startM: wallJointExtensionM(wall, walls, wall.start),
+      endM: wallJointExtensionM(wall, walls, wall.end),
       lengthM: length,
-    };
-  }, [walls, wall, length]);
+    }),
+    [walls, wall, length],
+  );
   const apertures = useMemo(
     () =>
       measuredOpenings(wall, openings, height).flatMap((o) => {

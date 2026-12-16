@@ -26,7 +26,10 @@ import {
   segmentInsideFloor,
 } from "@/domain/geometry/indoor-route";
 import { flexibleDuctCurve } from "./flexible-curve";
-import { flexibleDuctOuterRadiusM } from "@/domain/catalogs/flexible-ducts";
+import {
+  flexibleDuctOuterRadiusM,
+  flexibleDuctSquashedRadiusM,
+} from "@/domain/catalogs/flexible-ducts";
 import { wallCavityGeometry, wallCavityPolygons } from "./wall-cavity";
 import { layeredPath } from "../geometry/grid-router";
 import { roofHeightAt } from "../geometry/ceilings";
@@ -1134,6 +1137,9 @@ function flexibleConnectionChoice(
   if (restrictedFallback?.points.length) return restrictedFallback.points;
   // Se nessuno dei due è pulito resta il percorso stretto senza corpi: non si
   // scavalcano i muri soltanto per evitare un tubo.
+  // Ultima risorsa prima di un tubo dentro un corpo: passare ovalizzati.
+  const squeezed = strict.squeezed ?? relaxed?.squeezed;
+  if (!strict.bodyClear && !relaxed?.bodyClear && squeezed) return squeezed;
   return strict.bodyClear
     ? strict.points
     : relaxed?.bodyClear
@@ -1160,7 +1166,14 @@ function flexibleRouteTier(
   routeRoomIds?: string[],
   /** Ventaglio: i rami escono dritti e si distanziano invece di convergere. */
   fanRouting = false,
-): { points: RoutePoint[]; clean: boolean; bodyClear: boolean; cost: number } {
+): {
+  points: RoutePoint[];
+  clean: boolean;
+  bodyClear: boolean;
+  cost: number;
+  /** Il migliore che passa solo ovalizzandosi: si usa se non c'è di pulito. */
+  squeezed?: RoutePoint[];
+} {
   // Plenum a parete senza intercapedine: resta dietro il muro e il flessibile
   // non può attraversarlo. Prima la geometria mancante mascherava il caso con
   // un percorso vuoto; ora il percorso non esiste finché non si dichiara il
@@ -1226,6 +1239,10 @@ function flexibleRouteTier(
     { points: RoutePoint[]; length: number; cost: number } | undefined;
   // Corpo sfiorato ma nessun altro tubo incrociato: meglio del percorso più corto.
   let fallbackHoseFree:
+    { points: RoutePoint[]; length: number; cost: number } | undefined;
+  // Passa solo ovalizzandosi contro un ostacolo: meglio di ogni percorso che
+  // lo attraversa, peggio di uno che passa a sezione tonda.
+  let squeezedClean:
     { points: RoutePoint[]; length: number; cost: number } | undefined;
   // Libero da corpi ma a contatto con un altro tubo: meglio di un percorso che attraversa un muro.
   let hoseTouching:
@@ -1667,6 +1684,9 @@ function flexibleRouteTier(
           ...restProfiles,
           ...(casingLevel != null || twin || prior.length ? ["bump"] : []),
           ...casingProfiles,
+          // Quota piatta sopra il pannello fino al cavedio, poi discesa verticale:
+          // resta disponibile anche quando nel vuoto non c'è spazio per salire.
+          ...(casingLevel != null ? [`rest:${casingLevel}`] : []),
           ...(wallDrop ? [`rest:${from.elevationM}`] : ["late"]),
           "linear",
         ]
@@ -2364,6 +2384,23 @@ function flexibleRouteTier(
       else if (loopHit || relaxedHit) registerRelaxed();
       else {
         candidates.push(candidate);
+        // shortcut: solo per i plenum in un finto pilastro, dove il vuoto non
+        // basta al tubo tondo; altrove cambierebbe percorsi che oggi vanno bene.
+        if (
+          casingLevel != null &&
+          bodyHit &&
+          !hoseHit &&
+          !roofHit &&
+          (!squeezedClean || candidate.cost < squeezedClean.cost) &&
+          !crossesBody(
+            trace,
+            flexibleDuctSquashedRadiusM(diameterMm, flexibleProductId),
+            volumes,
+            startIds,
+            endIds,
+          )
+        )
+          squeezedClean = candidate;
         if (!effectiveBodyHit) {
           if (!hoseHit) {
             if (!clean.length || score < clean[0].score) clean.unshift(candidate);
@@ -2747,6 +2784,7 @@ function flexibleRouteTier(
     clean: false,
     bodyClear: chosen === hoseTouching,
     cost: chosen?.cost ?? Infinity,
+    squeezed: squeezedClean?.points,
   };
 }
 
@@ -3285,7 +3323,16 @@ export function ductPathHits(
   const trace = rounded.curve.getSpacedPoints(
     Math.min(4096, Math.max(2, Math.ceil(length / Math.max(0.04, radius / 2)))),
   );
-  if (crossesBody(trace, radius, volumes, startIds, endIds)) return true;
+  if (
+    crossesBody(
+      trace,
+      flexibleDuctSquashedRadiusM(diameterMm, duct.flexibleProductId),
+      volumes,
+      startIds,
+      endIds,
+    )
+  )
+    return true;
   return crossesHoses(
     rounded.curve.getSpacedPoints(Math.max(8, Math.ceil(length / 0.06))),
     radius,

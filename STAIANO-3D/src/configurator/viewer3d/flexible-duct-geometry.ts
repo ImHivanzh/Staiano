@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { RoutePoint } from "@/domain/ducted/routes";
+import type { DuctSqueeze } from "@/domain/ducted/collisions";
 
 /**
  * Il flessibile entra nel collare incassato: la curva visibile si allunga di
@@ -35,6 +36,54 @@ export function coverCollarEnds(points: RoutePoint[]): RoutePoint[] {
   ];
 }
 
+/**
+ * Ovalizza la tubazione dove tocca un ostacolo: la parete rientra verso l'asse
+ * e la sezione si allarga di lato. I vertici sono in anelli da `radial + 1`.
+ */
+export function squashTube(
+  geometry: THREE.TubeGeometry,
+  curve: THREE.Curve<THREE.Vector3>,
+  radius: number,
+  squeezes: readonly DuctSqueeze[],
+) {
+  if (!squeezes.length) return;
+  const { tubularSegments, radialSegments } = geometry.parameters;
+  const positions = geometry.getAttribute("position");
+  const reach = radius * 3;
+  const center = new THREE.Vector3(),
+    tangent = new THREE.Vector3(),
+    normal = new THREE.Vector3(),
+    side = new THREE.Vector3(),
+    offset = new THREE.Vector3();
+  for (let row = 0; row <= tubularSegments; row++) {
+    curve.getPointAt(row / tubularSegments, center);
+    let depth = 0;
+    for (const s of squeezes) {
+      const distance = Math.hypot(center.x - s.x, center.y - s.y, center.z - s.z);
+      // Raccordo morbido: pieno entro un raggio, nullo a tre raggi.
+      const blend = Math.min(1, (reach - distance) / (reach - radius));
+      if (blend <= 0 || s.depth * blend <= depth) continue;
+      depth = s.depth * blend;
+      normal.set(s.nx, s.ny, s.nz);
+    }
+    if (!depth) continue;
+    curve.getTangentAt(row / tubularSegments, tangent);
+    normal.addScaledVector(tangent, -normal.dot(tangent)).normalize();
+    side.crossVectors(tangent, normal);
+    const limit = radius - depth,
+      widen = 1 + (0.45 * depth) / radius;
+    for (let col = 0; col <= radialSegments; col++) {
+      const index = row * (radialSegments + 1) + col;
+      offset.fromBufferAttribute(positions, index).sub(center);
+      const towards = offset.dot(normal);
+      if (towards > limit) offset.addScaledVector(normal, limit - towards);
+      offset.addScaledVector(side, offset.dot(side) * (widen - 1)).add(center);
+      positions.setXYZ(index, offset.x, offset.y, offset.z);
+    }
+  }
+  geometry.computeVertexNormals();
+}
+
 /** Open hose layers. End circles remain exactly on the supplied collar mouths. */
 export function flexibleDuctGeometry(
   curve: THREE.Curve<THREE.Vector3>,
@@ -42,6 +91,7 @@ export function flexibleDuctGeometry(
   insulationMm: number,
   /** Export SketchUp: mesh grossolana, senza corrugazione né controfodera. */
   simplified = false,
+  squeezes: readonly DuctSqueeze[] = [],
 ) {
   const length = curve.getLength();
   if (![length, diameterMm].every((value) => Number.isFinite(value) && value > 0) || !Number.isFinite(insulationMm) || insulationMm < 0) {
@@ -96,6 +146,10 @@ export function flexibleDuctGeometry(
       else liner.addGroup(row * radial * 6, radial * 6, Number(band));
     }
   }
+  squashTube(foil, foilCurve, outerRadius, squeezes);
+  if (liner)
+    // Stesso rientro sulla controfodera, misurato dal suo raggio.
+    squashTube(liner, curve, innerRadius, squeezes);
   const ends = insulationMm > 0 ? [cutback / length, 1 - cutback / length].map((t, index) => {
     const geometry = new THREE.RingGeometry(innerRadius, outerRadius, radial);
     const direction = curve.getTangentAt(t).multiplyScalar(index === 0 ? -1 : 1).normalize();

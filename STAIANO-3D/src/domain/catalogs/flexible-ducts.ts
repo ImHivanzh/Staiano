@@ -12,6 +12,18 @@ export function flexibleDuctOuterRadiusM(diameterMm: number, productId?: string 
   return diameterMm / 2000 + flexibleDuctInsulationMm(productId) / 1000;
 }
 
+/**
+ * Il flessibile si può ovalizzare contro un ostacolo: l'altezza cala al massimo
+ * del 20% del diametro nominale (specifica UK per condotti flessibili, ADC
+ * sconsiglia di più) e la sezione si allarga di lato. L'area resta circa 95%.
+ */
+export const FLEXIBLE_MAX_SQUASH = 0.2;
+
+/** Semiasse minore dell'ellisse alla massima ovalizzazione ammessa. */
+export function flexibleDuctSquashedRadiusM(diameterMm: number, productId?: string | null) {
+  return flexibleDuctOuterRadiusM(diameterMm, productId) - (diameterMm * FLEXIBLE_MAX_SQUASH) / 2000;
+}
+
 export function flexibleDuctMinimumRadiusFactor(
   productId: string | null | undefined,
   diameterMm: number | null | undefined,

@@ -97,7 +97,20 @@ export function terminalSizingFlow(input: {
     0,
   );
   const remainingAirflowM3h = Math.max(0, totalAirflowM3h - installedExcl);
-  const sizingPoints = Math.max(1, plannedPoints - placedPoints);
+  // Punti già messi in pianta ma non configurati: dividono la portata anche se
+  // la stanza ne dichiara meno. In modifica il punto corrente è uno in più.
+  const drafts = (project.ductedDrafts ?? []).filter(
+    (draft) =>
+      draft.kind === "terminal" &&
+      draft.use === use &&
+      draft.installationId === system?.installationId &&
+      scopeIds.includes(draft.roomId),
+  ).length;
+  const sizingPoints = Math.max(
+    1,
+    plannedPoints - placedPoints,
+    drafts + (currentKey === null ? 0 : 1),
+  );
   return {
     totalAirflowM3h,
     remainingAirflowM3h,

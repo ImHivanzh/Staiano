@@ -21,6 +21,7 @@ import {
   ductPathsForRoom,
   ductScenePaths,
   findDuctCollisions,
+  findDuctSqueezes,
 } from "@/domain/ducted/collisions";
 import { XRAY_TAG } from "./xray";
 import { NO_PATH_SHADOW } from "@/services/render3d/path-scene";
@@ -231,6 +232,10 @@ export function DuctMeshes({
     () => (holdPaths ? new Map() : findDuctCollisions(project, visiblePaths)),
     [project, visiblePaths, holdPaths],
   );
+  const squeezes = useMemo(
+    () => (holdPaths ? new Map() : findDuctSqueezes(project, visiblePaths)),
+    [project, visiblePaths, holdPaths],
+  );
   const connections = visiblePaths.filter((path) => !path.duct);
   const ducts = visiblePaths.flatMap((path) =>
     path.duct ? [{ duct: path.duct, points: path.points }] : [],
@@ -331,6 +336,7 @@ export function DuctMeshes({
                     )
               }
               collision={collisions.get(id)}
+              squeezes={squeezes.get(id)}
               warnings={editable && !realistic}
               fallbackPoint={fallbackPoint}
               simplified={simplified}
@@ -401,6 +407,7 @@ export function DuctMeshes({
                 flexibleProductId={duct.flexibleProductId}
                 color={color}
                 collision={collisions.get(duct.id)}
+                squeezes={squeezes.get(duct.id)}
                 warnings={editable && !realistic}
                 simplified={simplified}
                 realistic={realistic}

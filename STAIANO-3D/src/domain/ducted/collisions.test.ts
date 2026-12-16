@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { addRectangle, createProject } from "../project";
 import {
   findDuctCollisions,
+  findDuctSqueezes,
   ductScenePaths,
   type DuctScenePath,
 } from "./collisions";
@@ -657,11 +658,18 @@ it("reports a pillar that cannot clear the new insulated hose envelope", () => {
   ];
   const paths = ductScenePaths(p);
   expect(paths).toHaveLength(1);
-  // The former bare hose fitted; 25 mm insulation now makes this exact collar approach too tight.
+  // Il pilastro sfiora il tubo di poco: ovalizzandosi passa. Il plenum PL1
+  // resta attraversato, quindi il percorso è comunque segnalato.
   expect(paths[0].radiusM).toBeCloseTo(paths[0].diameterMm / 2000 + 0.025);
-  expect([...findDuctCollisions(p, paths).values()][0]?.withIds).toContain(
-    "obstacle",
-  );
+  const hit = (project: Project) =>
+    [...findDuctCollisions(project, ductScenePaths(project)).values()][0]
+      ?.withIds ?? [];
+  expect(hit(p)).not.toContain("obstacle");
+  expect(findDuctSqueezes(p, paths).get(paths[0].id)!.length).toBeGreaterThan(0);
+  // Oltre l'ovalizzazione ammessa il pilastro resta un ostacolo.
+  expect(
+    hit({ ...p, pillars: [{ ...p.pillars![0], widthMm: 200, depthMm: 200 }] }),
+  ).toContain("obstacle");
 });
 
 it("keeps the ceiling terminal plenum in the void above a suspended ceiling", () => {

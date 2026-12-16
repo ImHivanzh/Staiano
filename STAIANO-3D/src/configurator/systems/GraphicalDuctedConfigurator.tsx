@@ -1572,7 +1572,7 @@ export function GraphicalDuctedConfigurator({
               <button
                 className="bottone chiara"
                 aria-label="Muovi anche le stanze"
-                title="Muovi anche le stanze: senza, trascini solo gli apparecchi"
+                title="Muovi anche le stanze: senza, trascini apparecchi e muri, non le stanze intere"
                 aria-pressed={moveRooms}
                 onClick={() => setMoveRooms((value) => !value)}
               >

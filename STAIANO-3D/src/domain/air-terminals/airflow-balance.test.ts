@@ -8,6 +8,7 @@ import { terminalAirflowBalance, terminalSizingFlow } from "./airflow-balance";
 import { ductedRoomAllocation } from "../ducted/apply";
 import { ductedMaximumAirflow } from "../ducted/machine";
 import { sizeAirTerminal } from "./size";
+import { terminalPointStacchi } from "./commercial-bom";
 import { addOperatorTerminal } from "./operator";
 import { airTerminalCatalog } from "../catalogs/air-terminals";
 import type { Project } from "@/schemas/project";
@@ -424,5 +425,42 @@ it("required salvato alla seconda posa return multi-stanza: (flow − available 
   // 3 stanze × 1 ripresa dichiarata, una già piazzata: restano 2 punti.
   expect(second.requiredAirflowM3h).toBeCloseTo(
     Math.max(0, flow - first.availableAirflowM3h) / 2,
+  );
+});
+
+it("punti in pianta non ancora configurati dividono la portata", () => {
+  const project = threeRoomTerminalFixture();
+  const system = project.hvacSystems[0];
+  const roomId = project.rooms[0].id;
+  const draft = {
+    installationId: system.installationId!,
+    roomId,
+    floorId: project.rooms[0].floorId,
+    position: { x: 1, y: 1 },
+    kind: "terminal" as const,
+    use: "supply" as const,
+  };
+  project.ductedDrafts = [
+    { ...draft, id: "d1" },
+    { ...draft, id: "d2" },
+    { ...draft, id: "d3" },
+  ];
+  const flow = terminalSizingFlow({
+    project,
+    systemId: system.id,
+    use: "supply",
+    roomId,
+    totalAirflowM3h: 900,
+  });
+  expect(flow.sizingPoints).toBe(3);
+});
+
+it("stacchi per punto: numero e diametro dalla scheda plenum", () => {
+  const family = airTerminalCatalog.families.find(
+    (item) => item.familyCode === "EDLS",
+  )!;
+  const solution = sizeAirTerminal(300, 1, family, "supply")[0]!;
+  expect(terminalPointStacchi("EDLS", solution)?.label).toMatch(
+    /^\d+ stacch[io] Ø [\d/]+ mm$/,
   );
 });

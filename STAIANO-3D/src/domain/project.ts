@@ -1,4 +1,5 @@
 import { weldWalls } from "./geometry/weld-walls";
+import { followCeiling } from "./geometry/casing-follow";
 import type { Point, Project, Room, Wall } from "@/schemas/project";
 import {
   projectSchema,
@@ -1039,7 +1040,12 @@ export function updateRoom(
       : {
           ...next,
           plenums: next.plenums.map((pl) =>
-            pl.roomId === roomId && pl.elevationM !== undefined
+            pl.roomId === roomId &&
+            pl.elevationM !== undefined &&
+            // Il plenum di una bocchetta a parete segue lei, non il soffitto.
+            !next.airTerminals.some(
+              (t) => t.id === pl.attachmentId && t.mounting === "wall",
+            )
               ? { ...pl, elevationM: Math.max(0.1, pl.elevationM + delta) }
               : pl,
           ),
@@ -1059,7 +1065,7 @@ export function updateRoom(
               : unit,
           ),
         };
-  const refreshed = refreshDuctedBindings(shifted);
+  const refreshed = refreshDuctedBindings(followCeiling(p, shifted, roomId));
   return {
     ...refreshed,
     rooms: refreshed.rooms.map((room) =>

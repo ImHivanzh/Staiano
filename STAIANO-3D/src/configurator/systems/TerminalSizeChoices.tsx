@@ -3,6 +3,7 @@ import {
   acousticUpperBound,
   type AirTerminalSolution,
 } from "@/domain/air-terminals/size";
+import { terminalPointStacchi } from "@/domain/air-terminals/commercial-bom";
 import styles from "./RoomAirTerminals.module.css";
 
 export function SizeButtons({
@@ -184,14 +185,19 @@ export function TerminalSolutionChoices({
     const advised = linear
       ? item === recommended
       : item.variant.id === recommended?.variant.id;
+    const stacchi = familyCode
+      ? terminalPointStacchi(familyCode, shown)?.label
+      : undefined;
     return (
       <button
         type="button"
-        aria-label={
-          rectangular
-            ? `${text} · ${shown.operatingPoint.airflowM3h} m³/h`
-            : text
-        }
+        aria-label={[
+          text,
+          rectangular ? `${shown.operatingPoint.airflowM3h} m³/h` : null,
+          stacchi,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         aria-pressed={selected}
         data-recommended={advised ? "true" : undefined}
         onClick={() => onChange(solutions.indexOf(linear ? item : shown))}
@@ -202,6 +208,7 @@ export function TerminalSolutionChoices({
             {shown.operatingPoint.airflowM3h} m³/h
           </small>
         )}
+        {stacchi && <small className={styles.sizeFlow}>{stacchi}</small>}
         {advised && <span className={styles.sizeBadge}>Consigliata</span>}
       </button>
     );

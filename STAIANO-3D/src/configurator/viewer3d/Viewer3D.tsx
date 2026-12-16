@@ -1,4 +1,5 @@
 "use client";
+import { WallControlPad } from "./WallControlPad";
 import {
   addPlenumOnMachine,
   addTerminalPlenum,
@@ -766,6 +767,9 @@ export default function Viewer3D({
         nonce: (previous?.nonce ?? 0) + 1,
       }));
   };
+  const chosenWallControl = p?.wallControls?.find(
+    (item) => item.id === selectedId,
+  );
   const chosenDevice =
     p &&
     [
@@ -1353,6 +1357,8 @@ export default function Viewer3D({
         )
           return frame;
         elevation = Number(chosenDevice.elevationM);
+      } else if ("setpointC" in chosenDevice) {
+        elevation = chosenDevice.elevationM;
       } else if ("systemId" in chosenDevice) {
         elevation = chosenDevice.elevationM ?? 2;
       } else if (
@@ -3483,6 +3489,20 @@ export default function Viewer3D({
             </div>
             <NavigationHint mode={mode} needle={compassNeedle} />
           </div>
+          {chosenWallControl && !readOnly && !photoMode && (
+            <WallControlPad
+              control={chosenWallControl}
+              room={
+                p?.rooms.find((r) => r.id === chosenWallControl.roomId)?.name
+              }
+              onAction={changeWallControlDevice}
+              onZoom={() => {
+                setFocused(true);
+                setFitNonce((n) => n + 1);
+              }}
+              onClose={() => select(null)}
+            />
+          )}
         </>
       )}
     </div>

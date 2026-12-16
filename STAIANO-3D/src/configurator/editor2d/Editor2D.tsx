@@ -54,6 +54,7 @@ import {
 import { deviceCodes } from "@/services/export/device-codes";
 import { ArrowsOut, ArrowsClockwise, Minus, Plus } from "@phosphor-icons/react";
 import {
+  wallJointExtensionM,
   wallRun,
   wallRunMeasuredLength,
   wallRunMeasuredLengthFromRun,
@@ -94,6 +95,8 @@ type Drag = {
   waypointIndex?: number;
   delta: Point;
   selection?: Selection[];
+  /** Ultimo puntatore del gesto: le frecce riapplicano l'asse bloccato subito. */
+  lastClient?: { clientX: number; clientY: number };
 };
 /** Testo solidale all'elemento ma mai capovolto: a 180° torna leggibile. */
 function readableLabel(rotation: number, centerY: number) {
@@ -600,6 +603,10 @@ export function Editor2D({
     [exact, setExact] = useState("");
   const exactInput = useRef<HTMLInputElement>(null);
   const [wallDirection, setWallDirection] = useState<Point | null>(null);
+  // Con un muro trascinato le frecce bloccano l'asse (la stessa freccia sblocca):
+  // il gesto resta solo orizzontale o verticale, senza inclinazioni involontarie.
+  const [axisLocked, setAxisLocked] = useState<"x" | "y" | null>(null);
+  const axisLock = useRef<"x" | "y" | null>(null);
   // Lo strumento muro disegna anche travi, pilastri e cavi: stesso segmento, stesso snap.
   // Il tipo scelto vive nello store così menu e selettore in basso restano allineati.
   const drawKindChoice = useProjectStore((state) => state.drawKind);
@@ -1618,7 +1625,17 @@ export function Editor2D({
       } else {
         const raw = world(e.clientX, e.clientY),
           step = snap.enabled && snap.grid ? snap.stepM : 0;
-        const v = subtract(raw, d.anchor);
+        d.lastClient = { clientX: e.clientX, clientY: e.clientY };
+        let v = subtract(raw, d.anchor);
+        // Frecce: il muro (o il gruppo che lo contiene) scorre su un solo asse.
+        const wallDrag =
+          d.type === "wall" ||
+          (d.type === "group" && !!d.selection?.some((s) => s.kind === "wall"));
+        if (axisLock.current && wallDrag)
+          v =
+            axisLock.current === "x"
+              ? { x: v.x, y: 0 }
+              : { x: 0, y: v.y };
         d.delta = step
           ? {
               x: Math.round(v.x / step) * step,
@@ -1775,6 +1792,8 @@ export function Editor2D({
       commit((p) => moveWall(p, d.wallId!, d.delta));
     if (!deferred) {
       drag.current = null;
+      axisLock.current = null;
+      setAxisLocked(null);
       setDelta(null);
       setTerminalPose(null);
       setRunPreview([]);
@@ -2024,6 +2043,40 @@ export function Editor2D({
     dragging &&
     (drag.current?.wallId === wallId ||
       groupWalls.some((w) => w.id === wallId));
+  // Mentre si trascina un muro l'asse si blocca con le frecce: la stessa
+  // freccia lo sblocca, come nel tratto dello strumento muro.
+  const reapplyMove = useEffectEvent(() => {
+    const d = drag.current;
+    if (!d?.lastClient) return;
+    applyMove({ ...d.lastClient, movementX: 0, movementY: 0 });
+  });
+  useEffect(() => {
+    if (!dragging) return;
+    const onKey = (event: KeyboardEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      const wallDrag =
+        d.type === "wall" ||
+        (d.type === "group" && !!d.selection?.some((s) => s.kind === "wall"));
+      if (!wallDrag) return;
+      const axis =
+        event.key === "ArrowLeft" || event.key === "ArrowRight"
+          ? "x"
+          : event.key === "ArrowUp" || event.key === "ArrowDown"
+            ? "y"
+            : null;
+      if (!axis) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      const next = axisLock.current === axis ? null : axis;
+      axisLock.current = next;
+      setAxisLocked(next);
+      reapplyMove();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [dragging]);
   const previewPoint = (p: Point) =>
     delta &&
     ((selectedWall &&
@@ -2685,11 +2738,27 @@ export function Editor2D({
               };
             }
           }
+          // Il corpo si allunga solo verso la faccia del muro innestato: non
+          // sbuca oltre una parete sottile e non cresce quando lo spessore sale.
+          const capStart = wallJointExtensionM(w, walls, w.start),
+            capEnd = wallJointExtensionM(w, walls, w.end);
+          const axisLength = distance(a, b) || 1;
+          const ux = (b.x - a.x) / axisLength,
+            uy = (b.y - a.y) / axisLength;
+          const a2 = { x: a.x - ux * capStart, y: a.y - uy * capStart };
+          const b2 = { x: b.x + ux * capEnd, y: b.y + uy * capEnd };
           return (
             <g
               key={w.id}
               data-testid="wall"
-              className={movingWall(w.id) ? "trascinamento" : undefined}
+              className={
+                [
+                  movingWall(w.id) ? "trascinamento" : "",
+                  axisLocked && dragging ? "asse-bloccato" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               onPointerDown={(e) => {
                 if (tool !== "select") return;
                 e.stopPropagation();
@@ -2722,11 +2791,8 @@ export function Editor2D({
                   prior.some((s) => s.id === w.id);
                 if (!group) select({ kind: "wall", id: w.id }, e.shiftKey);
                 if (w.locked) return;
-                if (
-                  !e.shiftKey &&
-                  canMove &&
-                  (!configuration || configuration.dragRooms)
-                ) {
+                // Il muro si sposta da sé: non serve trascinare anche le stanze.
+                if (!e.shiftKey && canMove) {
                   svg.current?.setPointerCapture(e.pointerId);
                   drag.current = {
                     type: group ? "group" : "wall",
@@ -2742,29 +2808,29 @@ export function Editor2D({
               }}
             >
               <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
+                x1={a2.x}
+                y1={a2.y}
+                x2={b2.x}
+                y2={b2.y}
                 strokeWidth={Math.max(w.thickness, u * 7)}
                 className="presa-muro"
               />
               <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
+                x1={a2.x}
+                y1={a2.y}
+                x2={b2.x}
+                y2={b2.y}
                 strokeWidth={w.thickness}
                 className={chosen ? "muro-pianta scelto" : "muro-pianta"}
               />
               <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
+                x1={a2.x}
+                y1={a2.y}
+                x2={b2.x}
+                y2={b2.y}
                 strokeWidth={w.thickness}
                 stroke="url(#wall-hatch)"
-                strokeLinecap="square"
+                strokeLinecap="butt"
                 pointerEvents="none"
               />
               {movingWall(w.id) && (

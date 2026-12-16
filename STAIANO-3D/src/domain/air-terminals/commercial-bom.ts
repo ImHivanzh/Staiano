@@ -1,3 +1,4 @@
+import type { AirTerminalSolution } from "./size";
 import type { Project } from "@/schemas/project";
 import { airTerminalFamilyAtVersion } from "@/domain/catalogs/air-terminals";
 import { ecoclimaPriceCatalog } from "@/domain/catalogs/ecoclima-prices";
@@ -318,6 +319,38 @@ export function terminalPlenumSpecification(
     plenums.every((item) => JSON.stringify(item) === JSON.stringify(plenums[0]))
     ? plenums[0]
     : null;
+}
+/**
+ * Stacchi del plenum per un punto: numero e diametro dalla scheda di catalogo.
+ * Null se anche un solo pezzo non ha un plenum pubblicato.
+ */
+export function terminalPointStacchi(
+  family: string,
+  solution: Pick<
+    AirTerminalSolution,
+    "variant" | "moduleLengthsMm" | "quantityPerPoint"
+  >,
+) {
+  const pieces: (number | null)[] =
+    solution.moduleLengthsMm ??
+    Array.from({ length: solution.quantityPerPoint }, () => null);
+  let count = 0;
+  const diameters = new Set<number>();
+  for (const lengthMm of pieces) {
+    const plenum = terminalPlenumSpecification(
+      family,
+      solution.variant,
+      lengthMm,
+    );
+    if (!plenum) return null;
+    count += plenum.portCount;
+    diameters.add(plenum.portDiameterMm);
+  }
+  if (!count) return null;
+  return {
+    count,
+    label: `${count} ${count === 1 ? "stacco" : "stacchi"} Ø ${[...diameters].join("/")} mm`,
+  };
 }
 export function continuityModuleLengths(
   familyCode: string,

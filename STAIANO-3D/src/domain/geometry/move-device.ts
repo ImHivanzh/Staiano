@@ -40,6 +40,7 @@ import {
   layoutLinearRun,
   linearRunMembers,
 } from "@/domain/air-terminals/linear-run";
+import { moveTerminalWithCasing, terminalCasing } from "./casing-follow";
 
 /**
  * Posizione richiesta; se l'ingombro non entra, il centro della stessa stanza.
@@ -151,6 +152,13 @@ export function movePlacedDevice(
   const item = all.find((d) => d.id === deviceId);
   if (!item) return project;
   const terminal = project.airTerminals.find((t) => t.id === deviceId);
+  // Lo snap interno alla cassa (onlyPillarId) non sposta la cassa.
+  const casing =
+    terminal && !onlyPillarId ? terminalCasing(project, terminal) : undefined;
+  if (terminal && casing && !casing.locked && !terminal.locked) {
+    const together = moveTerminalWithCasing(project, deviceId, casing, target);
+    if (together) return together;
+  }
   const members = terminal ? linearRunMembers(project, terminal) : [];
   if (terminal && members.length > 1) {
     if (members.some((member) => member.locked))

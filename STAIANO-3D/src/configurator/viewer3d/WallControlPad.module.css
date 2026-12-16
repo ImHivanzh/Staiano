@@ -1,0 +1,78 @@
+/* Cornice chiara come la placca del comando in scena. */
+.pad {
+  position: absolute;
+  right: 16px;
+  bottom: 140px;
+  z-index: 6;
+  width: min(380px, calc(100% - 32px));
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 14px;
+  background: #eef0ee;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 28%);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.head strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1f3247;
+}
+.head button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #1f3247;
+  cursor: pointer;
+}
+.head button:hover {
+  background: #dfe3e0;
+}
+.display {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.display canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.display button {
+  position: absolute;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.display button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 10%);
+}
+.display button:active:not(:disabled) {
+  background: rgb(255 255 255 / 22%);
+}
+.display button:disabled {
+  cursor: default;
+}
+.head button:focus-visible,
+.display button:focus-visible {
+  outline: 3px solid #6ec3ff;
+  outline-offset: 2px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
