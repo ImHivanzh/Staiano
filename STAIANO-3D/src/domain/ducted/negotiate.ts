@@ -366,7 +366,14 @@ async function routed(router: Router, data: number[], jobs: number, bare?: boole
   const count = Math.min(pool.size, Math.floor(jobs / 4));
   if (count < 2) return runRouter(router.wasm, data);
   const groups = Array.from({ length: count }, (_, g) => Array.from({ length: jobs }, (_, i) => i).filter((i) => i % count === g));
-  const parts = await pool.run(groups.map((g) => Float64Array.from([...data, 1, g.length, ...g])));
+  let parts: Float64Array[];
+  try {
+    parts = await pool.run(groups.map((g) => Float64Array.from([...data, 1, g.length, ...g])));
+  } catch {
+    // Un worker caduto (memoria del browser, caricamento): stesso calcolo sul modulo locale.
+    router.pool = undefined;
+    return runRouter(router.wasm, data);
+  }
   const preset: number[][] = Array.from({ length: jobs }, () => [0]);
   for (const out of parts)
     for (let i = 1, n = 0; n < out[0]; n++) {

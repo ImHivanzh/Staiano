@@ -36,8 +36,9 @@ async function rustRoutes(project: Project, only?: Set<string>, phase?: string, 
   const wasm = await module;
   const total = only?.size ?? 0;
   const beat = phase ? setInterval(() => self.postMessage({ phase, progress: { done: 0, total } }), 5000) : undefined;
-  // Un worker per core, lasciandone uno libero per la pagina: le varianti dei tubi in parallelo.
-  const pool = routerPool(Math.min(8, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)));
+  // Varianti dei tubi in parallelo, un worker per core lasciandone uno alla pagina.
+  // Al massimo 4: ognuno tiene la sua scena (150-180 MB) e il browser ha un tetto di memoria.
+  const pool = routerPool(Math.min(4, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)));
   try {
     const result = await negotiate(project, wasm, only, pool, keepPlenums);
     if (phase) self.postMessage({ phase, progress: { done: total, total } });
