@@ -621,7 +621,7 @@ fn found(scene: &Scene, duct: &Duct, traffic: &Congestion, s: &mut Search) -> Re
                 if !free {
                     continue;
                 }
-                let step = flat * if diagonal { if duct.fan { 4.0 } else { 1.6 } } else { 1.0 } + 0.8 * dz.abs() as f64 * g.cell;
+                let step = flat * if diagonal { if duct.fan { 4.0 } else { 1.1 } } else { 1.0 } + 0.8 * dz.abs() as f64 * g.cell;
                 // Salire sopra i collari (scavalcare travi, plenum, finti pilastri) costa:
                 // a parità di pulizia vince chi resta basso più a lungo.
                 let lane = duct.from[2].max(duct.to[2]) + 0.02;
