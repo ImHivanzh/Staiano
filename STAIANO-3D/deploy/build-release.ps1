@@ -5,7 +5,7 @@
 #   compila.bat notest          salta la suite di test
 #   compila.bat nopublish       compila e collauda senza pubblicare
 #
-# Richiede: Node 24.14.0 su Windows x64, albero di lavoro pulito e HEAD uguale a
+# Richiede: Node 24.22.3 su Windows x64, albero di lavoro pulito e HEAD uguale a
 # origin/main su GitLab. I segreti GITLAB_TOKEN e
 # LICENSE_PUBLISH_TOKEN si leggono da .env.local (escluso dal repository).
 param(
@@ -24,7 +24,7 @@ Set-Location $root
 $install = $Flags -contains 'installa'
 $skipTests = $Flags -contains 'notest'
 $skipPublish = $Flags -contains 'nopublish'
-$expectedNode = 'v24.14.0'
+$expectedNode = 'v24.22.3'
 
 function Write-Step([string] $title) {
   Write-Host ''

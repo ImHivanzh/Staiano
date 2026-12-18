@@ -30,7 +30,7 @@ L'app usa la porta 3017: non tocca l'installazione normale sulla 3015.
 
 ## Come si rigenera
 
-Dalla versione corrente del repository, con Node 24.14.0 e Edge installato:
+Dalla versione corrente del repository, con Node 24.22.3 e Edge installato:
 
 ```powershell
 git pull                                     # porta l'albero all'ultima main

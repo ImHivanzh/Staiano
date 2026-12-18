@@ -6,7 +6,7 @@
 #
 # Non pubblica nulla e non tocca .next / .next-update: la build va in .next-demo,
 # così il server in esecuzione non viene disturbato.
-# Richiede: Node 24.14.0 su Windows x64 e Microsoft Edge sul PC di compilazione.
+# Richiede: Node 24.22.3 su Windows x64 e Microsoft Edge sul PC di compilazione.
 param(
   [string] $Project = 'tmp/celentano-live.hvacproj',
   [Parameter(ValueFromRemainingArguments = $true)]
@@ -21,7 +21,7 @@ Set-Location $root
 
 $skipProfile = ($Flags -contains 'senzaprofilo') -or ($Project -eq 'senzaprofilo')
 if ($Project -eq 'senzaprofilo') { $Project = 'tmp/celentano-live.hvacproj' }
-$expectedNode = 'v24.14.0'
+$expectedNode = 'v24.22.3'
 
 function Write-Step([string] $title) {
   Write-Host ''

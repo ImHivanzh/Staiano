@@ -24,10 +24,10 @@ import { executableIcon } from "./executable-icon.mjs";
 if (
   process.platform !== "win32" ||
   process.arch !== "x64" ||
-  process.version !== "v24.14.0"
+  process.version !== "v24.22.3"
 )
   throw new Error(
-    "La build richiede Node.js 24.14.0 su Windows x64 (anche un runner CI temporaneo).",
+    "La build richiede Node.js 24.22.3 su Windows x64 (anche un runner CI temporaneo).",
   );
 const root = process.cwd(),
   dist = process.env.STAIANO_BUILD_DIR || ".next";

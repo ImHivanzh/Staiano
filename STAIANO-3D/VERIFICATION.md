@@ -4,7 +4,7 @@ Archivio delle prove per data e build. Per l’audit corrente e i gate della wor
 
 Produzione: https://hvac.internal.staianopoint.com. Build `G6T81v8TT_frZV_5OSgpC`.
 Certificato wildcard Let's Encrypt, SAN `*.internal.staianopoint.com`; rinnovo Caddy DNS-01.
-Node 24.14, Next 16.3.8, React 19.3, TypeScript strict.
+Node 24.22, Next 16.3.8, React 19.3, TypeScript strict.
 
 ## Gate
 
