@@ -296,7 +296,10 @@ export function bodies(
           (value): value is number => value !== null && value !== undefined,
         );
       const top =
-        voidPartitions && ceilings.length >= 2 && falseCeilings.length
+        voidPartitions &&
+        wall.drillable !== false &&
+        ceilings.length >= 2 &&
+        falseCeilings.length
           ? Math.min(panel.top, ...falseCeilings)
           : panel.top;
       add(

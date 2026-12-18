@@ -15,13 +15,17 @@ import {
   segmentHitsCeilingSurface,
   type CeilingSurface,
 } from "./ceiling-surfaces";
+import { fewestWallRooms, routeWithFewestHoles } from "./fewest-holes";
+import { nudgeRoute } from "./route-nudge";
 import {
   machinePlenum,
   machinePlenums,
   placedPlenumGeometry,
 } from "./placement";
 import {
+  drillsSolidWall,
   floorRoutingPolygons,
+  withSolidWalls,
   indoorRoute,
   segmentInsideFloor,
 } from "@/domain/geometry/indoor-route";
@@ -228,6 +232,32 @@ function machineStarts(
   );
 }
 
+/**
+ * Stacco del plenum macchina da cui parte il tubo, e quali stacchi condivide:
+ * solo per il plenum agganciato senza geometria propria, dove qualunque stacco
+ * può servire qualunque ramo.
+ */
+export function machinePortOf(
+  project: Project,
+  duct: Duct,
+): { plenumId: string; index: number } | null {
+  const terminal = project.airTerminals.find((t) => t.id === duct.terminalId);
+  const plenum = terminal && machinePlenum(project, duct.systemId, terminal.use);
+  if (!plenum?.attachmentId || placedPlenumGeometry(project, plenum))
+    return null;
+  const from = ductRoute(project, duct)[0];
+  if (!from) return null;
+  const index = machineStarts(project, duct.systemId, duct.terminalId!).findIndex(
+    (start) =>
+      Math.hypot(
+        start.x - from.x,
+        start.y - from.y,
+        start.elevationM - from.elevationM,
+      ) < 0.01,
+  );
+  return index < 0 ? null : { plenumId: plenum.id, index };
+}
+
 /** L'inversione è sicura solo quando entrambi gli stacchi appartengono alla coppia. */
 export function canReverseMachinePorts(project: Project, systemId: string, terminalId: string): boolean {
   const terminal = project.airTerminals.find((item) => item.id === terminalId);
@@ -299,8 +329,12 @@ function machineDuctStart(
   terminalId: string,
   portIndex = 0,
   reverseMachinePorts = false,
+  machinePort?: number,
 ): RoutePoint | null {
   const starts = machineStarts(project, systemId, terminalId);
+  // Scelta salvata; se lo stacco non esiste più si torna all'abbinamento.
+  if (machinePort !== undefined && starts[machinePort])
+    return starts[machinePort];
   const terminal = project.airTerminals.find((t) => t.id === terminalId);
   const shared =
     terminal &&
@@ -932,7 +966,7 @@ export function routeRoomPolygons(
       wall.floorId === floorId &&
       rooms.some((room) => room.wallIds.includes(wall.id)),
   );
-  return [
+  return withSolidWalls(project, floorId, [
     ...rooms.flatMap((room) => [
       room.polygon,
       ...wallCavityPolygons(project, floorId, room.id),
@@ -940,7 +974,7 @@ export function routeRoomPolygons(
     ...walls.flatMap((wall) =>
       routeWallPolygons(project, floorId, wall, selected),
     ),
-  ];
+  ]);
 }
 
 /** Compatibilità: la preferenza «stessa stanza» è un percorso di una stanza. */
@@ -952,7 +986,16 @@ export function sameRoomRoutingPolygons(
   return routeRoomPolygons(project, floorId, [roomId]);
 }
 
+/** Nessun ripiego può bucare un muro che l'operatore ha dichiarato pieno. */
 function flexibleConnectionRoute(
+  ...args: Parameters<typeof unrestrictedConnectionRoute>
+): RoutePoint[] {
+  const [project, , terminal] = args,
+    points = unrestrictedConnectionRoute(...args);
+  return drillsSolidWall(project, terminal.floorId, points) ? [] : points;
+}
+
+function unrestrictedConnectionRoute(
   project: Project,
   systemId: string,
   terminal: Project["airTerminals"][number],
@@ -1297,10 +1340,12 @@ function flexibleRouteTier(
       ].filter((id): id is string => !!id),
     ),
   ];
-  const polygons = routePolygons ?? [
-    ...floorRoutingPolygons(project, terminal.floorId),
-    ...wallCavityPolygons(project, terminal.floorId, cavityRoomIds),
-  ];
+  const polygons =
+    routePolygons ??
+    withSolidWalls(project, terminal.floorId, [
+      ...floorRoutingPolygons(project, terminal.floorId),
+      ...wallCavityPolygons(project, terminal.floorId, cavityRoomIds),
+    ]);
   // Stanze che l'operatore non ha scelto: col ventaglio il flessibile non ci
   // entra nemmeno tagliandone l'angolo. Il plenum e la bocchetta sono sempre in
   // `routeRoomIds`, quindi qui restano solo gli ambienti di passaggio.
@@ -1725,6 +1770,8 @@ function flexibleRouteTier(
     // Coppia di punti più vicini fra ab e cd in pianta (t su ab, u su cd):
     // gli incroci mancati di poco (spigolo sfiorato entro l'ingombro) contano
     // come incrocio, la corsia deve salire anche lì.
+    // Punto più vicino senza oggetti né funzioni per chiamata: qui passa gran
+    // parte del tempo del router.
     const planClosest = (
       a: Point,
       b: Point,
@@ -1732,45 +1779,52 @@ function flexibleRouteTier(
       d: Point,
     ): { t: number; u: number; dist: number } => {
       const hit = planCross(a, b, c, d);
-      if (hit) return { ...hit, dist: 0 };
-      const proj = (p: Point, q1: Point, q2: Point) => {
-        const vx = q2.x - q1.x,
-          vy = q2.y - q1.y,
-          ll = vx * vx + vy * vy;
-        return ll > 1e-12
-          ? Math.max(
-              0,
-              Math.min(1, ((p.x - q1.x) * vx + (p.y - q1.y) * vy) / ll),
-            )
-          : 0;
+      if (hit) return { t: hit.t, u: hit.u, dist: 0 };
+      const abx = b.x - a.x,
+        aby = b.y - a.y,
+        cdx = d.x - c.x,
+        cdy = d.y - c.y,
+        ab = abx * abx + aby * aby,
+        cd = cdx * cdx + cdy * cdy;
+      let t = 0,
+        u = 0,
+        dist = Infinity;
+      const onAB = (p: Point, atU: number) => {
+        const k =
+          ab > 1e-12
+            ? Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / ab))
+            : 0;
+        const gap = Math.hypot(p.x - (a.x + abx * k), p.y - (a.y + aby * k));
+        if (gap < dist) {
+          t = k;
+          u = atU;
+          dist = gap;
+        }
       };
-      const at = (p: Point, q1: Point, q2: Point, t: number) => ({
-        x: q1.x + (q2.x - q1.x) * t,
-        y: q1.y + (q2.y - q1.y) * t,
-        d: Math.hypot(p.x - (q1.x + (q2.x - q1.x) * t), p.y - (q1.y + (q2.y - q1.y) * t)),
-      });
-      const candidates = [
-        (() => {
-          const t = proj(c, a, b);
-          return { t, u: 0, dist: at(c, a, b, t).d };
-        })(),
-        (() => {
-          const t = proj(d, a, b);
-          return { t, u: 1, dist: at(d, a, b, t).d };
-        })(),
-        (() => {
-          const u = proj(a, c, d);
-          return { t: 0, u, dist: at(a, c, d, u).d };
-        })(),
-        (() => {
-          const u = proj(b, c, d);
-          return { t: 1, u, dist: at(b, c, d, u).d };
-        })(),
-      ];
-      return candidates.reduce((best, item) =>
-        item.dist < best.dist ? item : best,
-      );
+      const onCD = (p: Point, atT: number) => {
+        const k =
+          cd > 1e-12
+            ? Math.max(0, Math.min(1, ((p.x - c.x) * cdx + (p.y - c.y) * cdy) / cd))
+            : 0;
+        const gap = Math.hypot(p.x - (c.x + cdx * k), p.y - (c.y + cdy * k));
+        if (gap < dist) {
+          t = atT;
+          u = k;
+          dist = gap;
+        }
+      };
+      onAB(c, 0);
+      onAB(d, 1);
+      onCD(a, 0);
+      onCD(b, 1);
+      return { t, u, dist };
     };
+    /** Riquadri più distanti di `reach`: la coppia non può interessare. */
+    const apart = (a: Point, b: Point, c: Point, d: Point, reach: number) =>
+      Math.max(a.x, b.x) + reach < Math.min(c.x, d.x) ||
+      Math.max(c.x, d.x) + reach < Math.min(a.x, b.x) ||
+      Math.max(a.y, b.y) + reach < Math.min(c.y, d.y) ||
+      Math.max(c.y, d.y) + reach < Math.min(a.y, b.y);
     /**
      * Corsia bassa con bump locali: quota di riposo ovunque, salita solo in
      * corrispondenza degli incroci planimetrici con tubi priori o corpi
@@ -1853,6 +1907,7 @@ function flexibleRouteTier(
               );
               continue;
             }
+            if (apart(a, b, c, d, hoseRadius + hose.radius + 0.02)) continue;
             const hit = planClosest(a, b, c, d);
             if (hit.dist > hoseRadius + hose.radius + 0.02) continue;
             const cross = Math.abs(
@@ -1894,6 +1949,8 @@ function flexibleRouteTier(
             b = shaped[i],
             ts = [0, 1];
           for (let e = 0; e < poly.length; e++) {
+            if (apart(a, b, poly[e], poly[(e + 1) % poly.length], hoseRadius + 0.02))
+              continue;
             const hit = planCross(a, b, poly[e], poly[(e + 1) % poly.length]);
             if (hit) ts.push(hit.t);
             // Sfioramento entro l'ingombro (spigolo mancato di pochi mm):
@@ -3094,6 +3151,7 @@ function routeKey(project: Project, duct: Duct) {
     body
       ? [
           body.fanRouting ?? null,
+          body.fewestHoles ?? null,
           body.routeRoomIds ?? null,
           body.preferSameRoom ?? null,
           body.roomId ?? null,
@@ -3102,6 +3160,7 @@ function routeKey(project: Project, duct: Duct) {
   return JSON.stringify([
     duct.id,
     duct.reverseMachinePorts,
+    duct.machinePort,
     duct.kind,
     duct.diameterMm,
     duct.routing,
@@ -3367,6 +3426,95 @@ type RoutePlenum = Pick<
   "routeRoomIds" | "preferSameRoom" | "roomId" | "fanRouting"
 >;
 
+export type DuctEndpoints = {
+  start: RoutePoint;
+  /** Fine del tratto dritto in uscita dal collare di partenza. */
+  from: RoutePoint;
+  to: RoutePoint;
+  end: RoutePoint;
+  startIds: string[];
+  endIds: string[];
+  /** Percorso salvato, per i canali che non si toccano. */
+  saved: RoutePoint[];
+};
+
+/** Collari e raccordi di un flessibile, con le stesse regole di `computeDuctRoute`. */
+export function ductEndpoints(project: Project, duct: Duct, lead = 1.1): DuctEndpoints | null {
+  const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+  const terminal = project.airTerminals.find((item) => item.id === duct.terminalId);
+  if (!plenum || !terminal) return null;
+  let start: RoutePoint | null | undefined, end: RoutePoint | null | undefined;
+  let index = 0;
+  if (plenum.attachmentId && project.airTerminals.some((t) => t.id === plenum.attachmentId)) {
+    index = Number(duct.branchId?.split(":").at(-1) ?? 0);
+    end = attachedPlenumPorts(project, plenum)[index];
+    start = machineDuctStart(project, duct.systemId, terminal.id, index, duct.reverseMachinePorts, duct.machinePort);
+  } else {
+    const port = placedPlenumGeometry(project, plenum)?.ports.find((p) => p.branch.id === duct.branchId);
+    const body = terminalPlenum(project, terminal);
+    if (!port || !body) return null;
+    index = port.branch.terminalPortIndex ?? 0;
+    start = plenumLocalToPlan(plenum, portMouthM(port));
+    end = attachedPlenumPorts(project, body)[index];
+  }
+  if (!start || !end) return null;
+  const diameterMm = duct.diameterMm ?? 160;
+  const leads = flexibleCollarLeads(project, duct.systemId, terminal, start, end, diameterMm, lead, index);
+  if (!leads) return null;
+  const point = (p: RoutePoint) => ({ x: p.x, y: p.y, elevationM: p.elevationM });
+  return {
+    start: point(start),
+    from: leads.from,
+    to: leads.to,
+    end: point(end),
+    startIds: [leads.source.id, ...(project.hvacSystems.find((s) => s.id === duct.systemId)?.indoorUnits.map((u) => u.id) ?? [])],
+    endIds: [leads.target.id, terminal.id, terminal.wallId, terminal.ceilingBandId].filter((id): id is string => !!id),
+    saved: duct.routing === "manual" ? ductRoute(project, duct) : [],
+  };
+}
+
+/**
+ * Stacco macchina occupato da un flessibile, se il router lo può scambiare: solo
+ * verso i plenum di bocchetta (lato macchina scelto da `machinePort`), e mai se
+ * l'operatore ha fissato l'ordine degli stacchi.
+ */
+export function ductMachinePort(project: Project, duct: Duct): number | null {
+  const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+  const terminal = project.airTerminals.find((item) => item.id === duct.terminalId);
+  if (!plenum?.attachmentId || !terminal) return null;
+  if (!project.airTerminals.some((t) => t.id === plenum.attachmentId)) return null;
+  if (machinePlenum(project, duct.systemId, terminal.use)?.portOrderManual) return null;
+  const start = ductEndpoints(project, duct)?.start;
+  if (!start) return null;
+  const index = machineStarts(project, duct.systemId, terminal.id).findIndex(
+    (p) => Math.hypot(p.x - start.x, p.y - start.y, p.elevationM - start.elevationM) < 1e-6,
+  );
+  return index < 0 ? null : index;
+}
+
+/** Catena di stanze con meno muri, se plenum o macchina chiedono «meno fori». */
+export function ductFewestHoleChain(project: Project, duct: Duct): string[] | null {
+  const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+  const terminal = project.airTerminals.find((item) => item.id === duct.terminalId);
+  if (!plenum || !terminal?.roomId || plenumRouteRooms(plenum).length) return null;
+  const body = machinePlenum(project, duct.systemId, terminal.use);
+  if (!(body?.fewestHoles || plenum.fewestHoles) || !body?.roomId) return null;
+  return fewestWallRooms(project, plenum.floorId, body.roomId, terminal.roomId);
+}
+
+/** Ventaglio chiesto dal plenum del ramo o dal plenum macchina che lo serve. */
+export function ductFanRouting(project: Project, duct: Duct): boolean {
+  const plenum = project.plenums.find((item) => item.id === duct.plenumId);
+  const terminal = project.airTerminals.find((item) => item.id === duct.terminalId);
+  if (!plenum || !terminal) return false;
+  return plenumFanRouting(machinePlenum(project, duct.systemId, terminal.use)) || plenumFanRouting(plenum);
+}
+
+/** Corpi e canali rigidi del piano: la scena che il router negoziato deve evitare. */
+export function ductObstacles(project: Project, floorId: string) {
+  return { boxes: [...routingBodies(project, floorId, true), ...rigidDuctVolumes(project, floorId)] };
+}
+
 /** Il corpo (o il plenum macchina che lo serve) chiede il percorso a ventaglio. */
 export function plenumFanRouting(plenum: RoutePlenum | null | undefined) {
   return !!plenum?.fanRouting;
@@ -3439,6 +3587,20 @@ export function computeDuctRoute(
   // Il ventaglio si imposta sul plenum macchina; vale anche per i rami che
   // finiscono nei plenum delle bocchette.
   const fanRouting = plenumFanRouting(machineBody) || plenumFanRouting(plenum);
+  // Meno fori: senza una scelta esplicita di stanze si mira alla catena con
+  // meno muri fra la macchina e la bocchetta.
+  const holeChain =
+    !routeRoomIds?.length &&
+    (machineBody?.fewestHoles || plenum.fewestHoles) &&
+    machineBody?.roomId &&
+    terminal?.roomId
+      ? fewestWallRooms(
+          project,
+          plenum.floorId,
+          machineBody.roomId,
+          terminal.roomId,
+        )
+      : null;
   if (duct.terminalId && (!terminal || !terminalPlenum(project, terminal)))
     return [];
   if (
@@ -3452,7 +3614,7 @@ export function computeDuctRoute(
     const index = Number(duct.branchId?.split(":").at(-1) ?? 0);
     const end = attachedPlenumPorts(project, plenum)[index];
     if (!end) return [];
-    const start = machineDuctStart(project, duct.systemId, terminal.id, index, duct.reverseMachinePorts);
+    const start = machineDuctStart(project, duct.systemId, terminal.id, index, duct.reverseMachinePorts, duct.machinePort);
     if (!start) return [];
     if (duct.routing === "manual") {
       // Percorso congelato: i waypoint sono già il percorso esatto, raccordi di
@@ -3472,7 +3634,8 @@ export function computeDuctRoute(
           ? [start, ...duct.waypoints, end]
           : [];
     }
-    return flexibleConnectionRoute(
+    return routeWithFewestHoles(project, plenum.floorId, holeChain, (chain) =>
+      flexibleConnectionRoute(
       project,
       duct.systemId,
       terminal,
@@ -3485,8 +3648,9 @@ export function computeDuctRoute(
       duct.id,
       false,
       strictLane,
-      routeRoomIds,
+      chain ?? routeRoomIds,
       fanRouting,
+      ),
     );
   }
   const geometry =
@@ -3529,7 +3693,8 @@ export function computeDuctRoute(
       );
     }
     if (duct.kind === "flexible" && duct.routing !== "manual")
-      return flexibleConnectionRoute(
+      return routeWithFewestHoles(project, plenum.floorId, holeChain, (chain) =>
+        flexibleConnectionRoute(
         project,
         duct.systemId,
         terminal,
@@ -3542,8 +3707,9 @@ export function computeDuctRoute(
         duct.id,
         false,
         strictLane,
-        routeRoomIds,
+        chain ?? routeRoomIds,
         fanRouting,
+        ),
       );
     const automatic =
       duct.routing === "manual"
@@ -3629,6 +3795,34 @@ function cacheRoute(project: Project, duct: Duct, route: RoutePoint[]) {
   let perDuct = routeCache.get(project);
   if (!perDuct) routeCache.set(project, (perDuct = new Map()));
   perDuct.set(routeKey(project, duct), route);
+}
+
+/**
+ * Tutti i flessibili del piano tranne quelli indicati, come ostacoli. A
+ * differenza di `priorHoses` non guarda le priorità. Solo lo stesso piano:
+ * quote di piani diversi non si compenetrano.
+ */
+export function hoseTraces(
+  project: Project,
+  floorId: string,
+  exclude: ReadonlySet<string>,
+): HoseTrace[] {
+  const list: HoseTrace[] = [];
+  for (const other of project.ducts ?? []) {
+    if (other.kind !== "flexible" || !other.terminalId || exclude.has(other.id))
+      continue;
+    if (
+      project.plenums.find((p) => p.id === other.plenumId)?.floorId !== floorId
+    )
+      continue;
+    const trace = hoseTrace(
+      ductRoute(project, other),
+      other.diameterMm ?? 160,
+      other.flexibleProductId,
+    );
+    if (trace) list.push(trace);
+  }
+  return list;
 }
 
 /** Un progetto si rivede una volta sola: la riparazione resta nella cache. */
@@ -3726,26 +3920,8 @@ export function reviewDuctRoutes(project: Project) {
   // con l'ostacolo nuovo (tutti gli altri tubi, non solo i priori); se uno
   // solo peggiora, tutto torna com'era. È la stessa regola della riparazione a
   // coppie: la modifica resta solo se il risultato è pulito.
-  // Come `priorHoses`, anche qui i tubi contano solo se sullo stesso piano:
-  // quote di piani diversi non si compenetrano e non sono ostacoli.
-  const allTraces = (floorId: string, exceptId: string): HoseTrace[] => {
-    const list: HoseTrace[] = [];
-    for (const other of ducts) {
-      if (other.id === exceptId) continue;
-      if (
-        project.plenums.find((p) => p.id === other.plenumId)?.floorId !==
-        floorId
-      )
-        continue;
-      const trace = hoseTrace(
-        ductRoute(project, other),
-        other.diameterMm ?? 160,
-        other.flexibleProductId,
-      );
-      if (trace) list.push(trace);
-    }
-    return list;
-  };
+  const allTraces = (floorId: string, exceptId: string) =>
+    hoseTraces(project, floorId, new Set([exceptId]));
   for (const duct of ducts) {
     if (duct.routing === "manual") continue;
     if (!ductPathHits(project, duct)) continue;
@@ -3814,6 +3990,29 @@ export function reviewDuctRoutes(project: Project) {
       for (const { duct: other, route } of touched)
         cacheRoute(project, other, route);
     }
+  }
+  // Ultima passata, tutti i tubi insieme: chi urta ancora si scosta di pochi
+  // centimetri rispetto a tutti gli altri. Due giri: un tubo spostato può
+  // liberare il posto a quello che non ne aveva.
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false;
+    for (const duct of ducts) {
+      if (duct.routing === "manual") continue;
+      const floorId = project.plenums.find(
+        (item) => item.id === duct.plenumId,
+      )?.floorId;
+      if (!floorId) continue;
+      const others = allTraces(floorId, duct.id);
+      if (!ductPathHits(project, duct, undefined, others)) continue;
+      const fixed = nudgeRoute(
+        ductRoute(project, duct),
+        (candidate) => !ductPathHits(project, duct, candidate, others),
+      );
+      if (!fixed) continue;
+      cacheRoute(project, duct, fixed);
+      moved = true;
+    }
+    if (!moved) break;
   }
 }
 
@@ -4212,7 +4411,7 @@ export function createDuctFromEndpoints(
     // Un percorso già tracciato dall'operatore non viene riscritto.
     if (duct.routing === "manual" && duct.waypoints.length) return duct;
     const index = Number(duct.branchId?.split(":").at(-1) ?? 0);
-    const start = machineDuctStart(next, system.id, current.id, index, duct.reverseMachinePorts);
+    const start = machineDuctStart(next, system.id, current.id, index, duct.reverseMachinePorts, duct.machinePort);
     const end = ports[index];
     if (!start || !end)
       throw new Error(

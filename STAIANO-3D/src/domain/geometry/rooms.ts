@@ -27,7 +27,25 @@ export type RoomFace = {
   centerPolygon: Point[];
   wallIds: string[];
 };
-const key = (p: Point) => `${Math.round(p.x * 1e5)},${Math.round(p.y * 1e5)}`;
+/**
+ * Un nome per ogni nodo. Il solo arrotondamento separerebbe due capi distanti
+ * un milionesimo di micron a cavallo del confine, aprendo la stanza.
+ */
+function nodeKeys() {
+  const nodes = new Map<string, string>();
+  return (p: Point) => {
+    const x = Math.round(p.x * 1e5),
+      y = Math.round(p.y * 1e5);
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        const found = nodes.get(`${x + dx},${y + dy}`);
+        if (found) return found;
+      }
+    const id = `${x},${y}`;
+    nodes.set(id, id);
+    return id;
+  };
+}
 
 /**
  * Build planar half-edge faces, splitting crossings and collinear T junctions.
@@ -39,6 +57,7 @@ export function detectRoomFaces(
   walls: Wall[],
   alreadySplit = false,
 ): RoomFace[] {
+  const key = nodeKeys();
   const edges: Edge[] = [];
   const valid = walls.filter(
     (w) => distance(w.start, w.end) > EPS && w.thickness > 0,
@@ -46,43 +65,43 @@ export function detectRoomFaces(
   if (alreadySplit) {
     for (const w of valid) edges.push({ a: w.start, b: w.end, wall: w });
   } else {
-  // Potatura bbox: coppie con bbox distanti oltre la tolleranza di onSegment
-  // (1e-5) non possono né incrociarsi né appoggiare un estremo sull'altro.
-  const boxes = valid.map((w) => ({
-    minX: Math.min(w.start.x, w.end.x),
-    minY: Math.min(w.start.y, w.end.y),
-    maxX: Math.max(w.start.x, w.end.x),
-    maxY: Math.max(w.start.y, w.end.y),
-  }));
-  for (let wi = 0; wi < valid.length; wi++) {
-    const w = valid[wi];
-    const wb = boxes[wi];
-    const cuts = [w.start, w.end];
-    for (let vi = 0; vi < valid.length; vi++) {
-      const v = valid[vi];
-      if (v.id === w.id) continue;
-      const vb = boxes[vi];
-      if (
-        Math.max(wb.minX, vb.minX) - Math.min(wb.maxX, vb.maxX) > 1e-5 ||
-        Math.max(wb.minY, vb.minY) - Math.min(wb.maxY, vb.maxY) > 1e-5
-      )
-        continue;
-      const hit = lineIntersection(w.start, w.end, v.start, v.end);
-      if (
-        hit &&
-        onSegment(hit, w.start, w.end) &&
-        onSegment(hit, v.start, v.end)
-      )
-        cuts.push(hit);
-      for (const p of [v.start, v.end])
-        if (onSegment(p, w.start, w.end)) cuts.push(p);
+    // Potatura bbox: coppie con bbox distanti oltre la tolleranza di onSegment
+    // (1e-5) non possono né incrociarsi né appoggiare un estremo sull'altro.
+    const boxes = valid.map((w) => ({
+      minX: Math.min(w.start.x, w.end.x),
+      minY: Math.min(w.start.y, w.end.y),
+      maxX: Math.max(w.start.x, w.end.x),
+      maxY: Math.max(w.start.y, w.end.y),
+    }));
+    for (let wi = 0; wi < valid.length; wi++) {
+      const w = valid[wi];
+      const wb = boxes[wi];
+      const cuts = [w.start, w.end];
+      for (let vi = 0; vi < valid.length; vi++) {
+        const v = valid[vi];
+        if (v.id === w.id) continue;
+        const vb = boxes[vi];
+        if (
+          Math.max(wb.minX, vb.minX) - Math.min(wb.maxX, vb.maxX) > 1e-5 ||
+          Math.max(wb.minY, vb.minY) - Math.min(wb.maxY, vb.maxY) > 1e-5
+        )
+          continue;
+        const hit = lineIntersection(w.start, w.end, v.start, v.end);
+        if (
+          hit &&
+          onSegment(hit, w.start, w.end) &&
+          onSegment(hit, v.start, v.end)
+        )
+          cuts.push(hit);
+        for (const p of [v.start, v.end])
+          if (onSegment(p, w.start, w.end)) cuts.push(p);
+      }
+      const unique = [
+        ...new Map(cuts.map((p) => [key(p), p])).values(),
+      ].toSorted((a, b) => distance(a, w.start) - distance(b, w.start));
+      for (let i = 0; i < unique.length - 1; i++)
+        edges.push({ a: unique[i], b: unique[i + 1], wall: w });
     }
-    const unique = [...new Map(cuts.map((p) => [key(p), p])).values()].toSorted(
-      (a, b) => distance(a, w.start) - distance(b, w.start),
-    );
-    for (let i = 0; i < unique.length - 1; i++)
-      edges.push({ a: unique[i], b: unique[i + 1], wall: w });
-  }
   }
   const uniqueEdges = [
     ...new Map(
@@ -141,6 +160,8 @@ export function detectRoomFaces(
       if (!closed || vertices.length < 3 || signedArea(vertices) <= EPS)
         continue;
       // Remove spurs retraced by dangling walls inside a closed face.
+      // I muri pendenti restano della stanza anche se escono dal contorno.
+      const bounding = faceEdges.map((w) => w.id);
       let changed = true;
       while (changed && vertices.length >= 3) {
         changed = false;
@@ -148,7 +169,8 @@ export function detectRoomFaces(
           const before = (i - 1 + vertices.length) % vertices.length,
             after = (i + 1) % vertices.length;
           if (samePoint(vertices[before], vertices[after])) {
-            const remove = [i, after].sort((a, b) => b - a);
+            // Resta `after`: è suo il lato che prosegue, non il muro pendente.
+            const remove = [before, i].sort((a, b) => b - a);
             for (const index of remove) {
               vertices.splice(index, 1);
               faceEdges.splice(index, 1);
@@ -175,6 +197,20 @@ export function detectRoomFaces(
         const previous =
             offsetLines[(i - 1 + vertices.length) % vertices.length],
           current = offsetLines[i];
+        // Lati in linea, anche storti di un soffio: l'incrocio delle due facce
+        // cadrebbe lontanissimo, quindi la faccia interna fa uno scalino.
+        const u = subtract(previous[1], previous[0]),
+          v = subtract(current[1], current[0]);
+        if (
+          Math.abs(cross(u, v)) <=
+            0.01 * Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) &&
+          u.x * v.x + u.y * v.y > 0
+        ) {
+          // Uno scalino sotto i 2 cm è rumore e ripiegherebbe il contorno.
+          if (distance(previous[1], current[0]) < 0.02) inset.push(current[0]);
+          else inset.push(previous[1], current[0]);
+          continue;
+        }
         const hit = lineIntersection(
           previous[0],
           previous[1],
@@ -200,7 +236,7 @@ export function detectRoomFaces(
       faces.push({
         polygon: inset,
         centerPolygon: vertices,
-        wallIds: [...new Set(faceEdges.map((w) => w.id))],
+        wallIds: [...new Set(bounding)],
       });
     }
   return faces;
@@ -220,85 +256,83 @@ export function reconcileRooms(
   return detectRoomFaces(
     walls.filter((w) => w.floorId === floorId),
     alreadySplit,
-  ).map(
-    (face, i) => {
-      const center = centroid(face.polygon);
-      const candidates = previous
-        .filter((r) => r.floorId === floorId && !used.has(r.id))
-        .map((r) => {
-          const shared = r.wallIds.filter((wid) =>
-            face.wallIds.includes(wid),
-          ).length;
-          const exact =
-            r.wallIds.length === face.wallIds.length &&
-            shared === face.wallIds.length;
-          return {
-            r,
-            eligible:
-              exact ||
-              shared >= 2 ||
-              pointInPolygon(r.centroid, face.centerPolygon) ||
-              pointInPolygon(center, r.polygon),
-            score:
-              (exact ? 1000 : 0) +
-              shared * 10 +
-              (pointInPolygon(r.centroid, face.centerPolygon) ? 100 : 0) +
-              (pointInPolygon(center, r.polygon) ? 50 : 0),
-          };
-        })
-        .filter((c) => c.eligible && c.score > 0)
-        .toSorted((a, b) => b.score - a.score);
-      const old = candidates[0]?.r;
-      if (old) used.add(old.id);
-      const parent =
-        old ??
-        previous.find(
-          (room) =>
-            room.floorId === floorId && pointInPolygon(center, room.polygon),
-        );
-      const netAreaM2 = area(face.polygon),
-        heightM = parent?.heightM ?? defaultHeightM,
-        inheritedCeilingM = parent
-          ? parent.ceilingHeightM
-          : defaultCeilingHeightM;
-      return {
-        id: old?.id ?? crypto.randomUUID(),
-        floorId,
-        name:
-          old?.name ??
-          (parent ? `${parent.name} — parte ${i + 1}` : `Ambiente ${i + 1}`),
-        geometryStatus: "closed",
-        polygon: face.polygon,
-        wallIds: face.wallIds,
-        netAreaM2,
-        perimeterM: perimeter(face.polygon),
-        centroid: center,
-        heightM,
-        ceilingHeightM:
-          inheritedCeilingM !== null && inheritedCeilingM < heightM
-            ? inheritedCeilingM
-            : null,
-        ceilingBands: parent?.ceilingBands?.filter((band) =>
-          face.wallIds.includes(band.wallId),
-        ),
-        roof:
-          parent?.roof && face.wallIds.includes(parent.roof.ridgeWallId)
-            ? parent.roof
-            : undefined,
-        ...calculateThermal(netAreaM2, heightM, coefficientWm3),
-        ...(parent?.conditioningExclusion
-          ? {
-              conditioningExclusion: parent.conditioningExclusion,
-              designLoadW: 0,
-            }
-          : {}),
-        systemType: parent?.systemType ?? "none",
-        supplyPoints: parent?.supplyPoints ?? 1,
-        returnPoints: parent?.returnPoints ?? 1,
-        usage: parent?.usage ?? "",
-      };
-    },
-  );
+  ).map((face, i) => {
+    const center = centroid(face.polygon);
+    const candidates = previous
+      .filter((r) => r.floorId === floorId && !used.has(r.id))
+      .map((r) => {
+        const shared = r.wallIds.filter((wid) =>
+          face.wallIds.includes(wid),
+        ).length;
+        const exact =
+          r.wallIds.length === face.wallIds.length &&
+          shared === face.wallIds.length;
+        return {
+          r,
+          eligible:
+            exact ||
+            shared >= 2 ||
+            pointInPolygon(r.centroid, face.centerPolygon) ||
+            pointInPolygon(center, r.polygon),
+          score:
+            (exact ? 1000 : 0) +
+            shared * 10 +
+            (pointInPolygon(r.centroid, face.centerPolygon) ? 100 : 0) +
+            (pointInPolygon(center, r.polygon) ? 50 : 0),
+        };
+      })
+      .filter((c) => c.eligible && c.score > 0)
+      .toSorted((a, b) => b.score - a.score);
+    const old = candidates[0]?.r;
+    if (old) used.add(old.id);
+    const parent =
+      old ??
+      previous.find(
+        (room) =>
+          room.floorId === floorId && pointInPolygon(center, room.polygon),
+      );
+    const netAreaM2 = area(face.polygon),
+      heightM = parent?.heightM ?? defaultHeightM,
+      inheritedCeilingM = parent
+        ? parent.ceilingHeightM
+        : defaultCeilingHeightM;
+    return {
+      id: old?.id ?? crypto.randomUUID(),
+      floorId,
+      name:
+        old?.name ??
+        (parent ? `${parent.name} — parte ${i + 1}` : `Ambiente ${i + 1}`),
+      geometryStatus: "closed",
+      polygon: face.polygon,
+      wallIds: face.wallIds,
+      netAreaM2,
+      perimeterM: perimeter(face.polygon),
+      centroid: center,
+      heightM,
+      ceilingHeightM:
+        inheritedCeilingM !== null && inheritedCeilingM < heightM
+          ? inheritedCeilingM
+          : null,
+      ceilingBands: parent?.ceilingBands?.filter((band) =>
+        face.wallIds.includes(band.wallId),
+      ),
+      roof:
+        parent?.roof && face.wallIds.includes(parent.roof.ridgeWallId)
+          ? parent.roof
+          : undefined,
+      ...calculateThermal(netAreaM2, heightM, coefficientWm3),
+      ...(parent?.conditioningExclusion
+        ? {
+            conditioningExclusion: parent.conditioningExclusion,
+            designLoadW: 0,
+          }
+        : {}),
+      systemType: parent?.systemType ?? "none",
+      supplyPoints: parent?.supplyPoints ?? 1,
+      returnPoints: parent?.returnPoints ?? 1,
+      usage: parent?.usage ?? "",
+    };
+  });
 }
 
 export function overlappingPolygons(a: Point[], b: Point[]) {

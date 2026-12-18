@@ -72,3 +72,6 @@ output/gree-bim/
 *.blend1
 *.blend.bak
 
+.next-verifica/
+public/workers/router.worker.js
+dossier-anteprima.pdf

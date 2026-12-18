@@ -26,8 +26,7 @@ function onSameAxis(a: Wall, b: Wall): boolean {
   const first = unitDirection(a.start, a.end),
     second = unitDirection(b.start, b.end);
   if (!first || !second) return false;
-  const sin =
-    first.x * second.y - first.y * second.x;
+  const sin = first.x * second.y - first.y * second.x;
   if (Math.abs(sin) > COLLINEAR_TOLERANCE) return false;
   // Distanza del secondo asse dalla retta del primo.
   const offset = subtract(b.start, a.start);
@@ -110,7 +109,8 @@ export function wallRunMeasuredLengthFromRun(
   run: WallRun,
   mode: DimensionMode = "internal",
 ): number {
-  if (run.walls.length === 1) return wallMeasuredLength(project, run.walls[0], mode);
+  if (run.walls.length === 1)
+    return wallMeasuredLength(project, run.walls[0], mode);
   const axis = distance(run.start, run.end);
   if (axis < 1e-9) return 0;
   if (mode === "axis") return axis;
@@ -168,7 +168,8 @@ export function wallJointExtensionM(
   let extension = 0;
   for (const other of walls) {
     if (other.id === wall.id || other.floorId !== wall.floorId) continue;
-    if (!samePoint(other.start, point) && !samePoint(other.end, point)) continue;
+    if (!samePoint(other.start, point) && !samePoint(other.end, point))
+      continue;
     // shortcut: giunzioni circa perpendicolari; all'angolo obliquo servirebbe
     // thickness/2/sin, come nella misura esterna dei muri.
     extension = Math.max(extension, other.thickness / 2);

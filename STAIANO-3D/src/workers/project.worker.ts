@@ -5,40 +5,59 @@ import {
   openProjectStaged,
   type ProjectOpenPhase,
 } from "@/services/project/format";
-import { frozenDuct, ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
-import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
+import { ductsNeedingRoute } from "@/domain/ducted/freeze-routes";
+import { ductScenePaths, findDuctCollisions } from "@/domain/ducted/collisions";
+import { routeStamp } from "@/domain/ducted/route-stamp";
 import { healProposedPlenums } from "@/domain/ducted/attached-plenums";
 import { healManualRoutes } from "@/domain/ducted/heal-routes";
+import { negotiate, negotiateImports, type NegotiateWasm } from "@/domain/ducted/negotiate";
 import { validateProject, type Check } from "@/domain/validation";
+import { routerPool } from "@/workers/router-pool";
 export type ProjectWorkerPhase = "lettura" | ProjectOpenPhase | "percorsi";
 /** Apertura del file, calcolo dei percorsi indicati, oppure controlli del progetto. */
 type Request =
   | { buffer: ArrayBuffer }
   | { kind: "percorsi"; project: Project; ids: string[] }
-  | { kind: "controlli"; project: Project };
-/** Un canale alla volta, così il chiamante vede l'avanzamento. */
-function withCalculatedRoutes(project: Project, ids: string[]): Project {
-  const ducts = [...(project.ducts ?? [])];
-  let done = 0;
-  for (const id of ids) {
-    const index = ducts.findIndex((duct) => duct.id === id);
-    if (index >= 0) {
-      // Un canale che non si riesce a fissare (catalogo storico assente, curva
-      // impossibile) non deve far cadere l'intero import.
-      try {
-        ducts[index] = frozenDuct(project, ducts[index]);
-      } catch {
-        /* resta da calcolare: la validazione lo segnala */
-      }
-    }
-    self.postMessage({
-      phase: "percorsi",
-      progress: { done: ++done, total: ids.length },
-    });
+  | { kind: "controlli"; project: Project }
+  | { kind: "ripara"; project: Project }
+  | { kind: "negozia"; project: Project };
+let module: Promise<NegotiateWasm> | null = null;
+
+/**
+ * Router Rust (`rust/src/negotiate.rs`) per tutti i percorsi calcolati: apertura,
+ * canali nuovi, riparazione e ricalcolo completo. `only`: i soli canali da
+ * rifare, gli altri restano dove sono e fanno da ostacolo. Durante il calcolo un
+ * segno di vita ogni 5 s tiene vivo il watchdog di chi aspetta.
+ */
+async function rustRoutes(project: Project, only?: Set<string>, phase?: string, keepPlenums = false) {
+  module ??= WebAssembly.instantiateStreaming(fetch("/wasm/staiano_geometry.wasm"), negotiateImports).then(
+    ({ instance }) => instance.exports as unknown as NegotiateWasm,
+  );
+  const wasm = await module;
+  const total = only?.size ?? 0;
+  const beat = phase ? setInterval(() => self.postMessage({ phase, progress: { done: 0, total } }), 5000) : undefined;
+  // Un worker per core, lasciandone uno libero per la pagina: le varianti dei tubi in parallelo.
+  const pool = routerPool(Math.min(8, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)));
+  try {
+    const result = await negotiate(project, wasm, only, pool, keepPlenums);
+    if (phase) self.postMessage({ phase, progress: { done: total, total } });
+    return result;
+  } finally {
+    clearInterval(beat);
+    pool.close();
   }
-  // Riparazione solo all'apertura, sui soli percorsi «calculated»: qui no.
-  return { ...project, ducts };
 }
+
+/** Percorsi calcolati che si urtano: solo questi si rifanno, mai quelli dell'operatore. */
+function collidingCalculated(project: Project) {
+  const hits = findDuctCollisions(project, ductScenePaths(project));
+  return new Set(
+    (project.ducts ?? [])
+      .filter((duct) => hits.has(duct.id) && !duct.locked && (duct.routing !== "manual" || duct.decisionOrigin === "calculated"))
+      .map((duct) => duct.id),
+  );
+}
+
 self.onmessage = async (event: MessageEvent<Request>) => {
   const data = event.data;
   try {
@@ -63,18 +82,25 @@ self.onmessage = async (event: MessageEvent<Request>) => {
       // impossibili da curvare) si rifanno: solo i percorsi «calculated», mai
       // quelli tracciati dall'operatore. Costo una volta sola, all'apertura.
       const ids = ductsNeedingRoute(opened);
-      const routed = ids.length ? withCalculatedRoutes(opened, ids) : opened;
+      const routed = ids.length ? (await rustRoutes(opened, new Set(ids), "percorsi")).project : opened;
       // La riparazione può durare secondi su un ventaglio fitto: ogni canale
       // prova a rimettere in carreggiata rinnova il watchdog dell'import.
-      self.postMessage({ phase: "percorsi" });
-      self.postMessage({
-        project: repairCollidingRoutes(routed, () =>
-          self.postMessage({ phase: "percorsi" }),
-        ),
-      });
+      // La riparazione (minuti sui casi difficili) non fa aspettare
+      // l'apertura: la pagina la chiede poi con "ripara".
+      self.postMessage({ project: routed });
       return;
     }
     await loadProjectCatalogs(data.project);
+    if (data.kind === "ripara") {
+      const colliding = collidingCalculated(data.project);
+      const repaired = colliding.size ? (await rustRoutes(data.project, colliding)).project : data.project;
+      self.postMessage({ kind: "riparazione", project: { ...repaired, routeStamp: routeStamp(repaired) } });
+      return;
+    }
+    if (data.kind === "negozia") {
+      self.postMessage({ kind: "negoziato", ...(await rustRoutes(data.project)) });
+      return;
+    }
     if (data.kind === "controlli") {
       const checks: Check[] = validateProject(data.project);
       self.postMessage({ kind: "controlli", checks });
@@ -82,7 +108,8 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     }
     self.postMessage({
       kind: "percorsi",
-      ducts: withCalculatedRoutes(data.project, data.ids).ducts ?? [],
+      // La pagina applica solo i canali: l'ordine degli stacchi non deve cambiare.
+      ducts: (await rustRoutes(data.project, new Set(data.ids), "percorsi", true)).project.ducts ?? [],
     });
   } catch (e) {
     self.postMessage({

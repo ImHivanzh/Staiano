@@ -10,6 +10,77 @@ import {
 } from "./primitives";
 import { planPath } from "./grid-router";
 
+/** Impronte dei muri non forabili, aperte solo sulle porte: di lì si passa senza bucare. */
+function solidWallPolygons(project: Project, floorId: string): Point[][] {
+  return project.walls
+    .filter((w) => w.floorId === floorId && w.drillable === false)
+    .flatMap((wall) => {
+      const length = distance(wall.start, wall.end);
+      if (length < 1e-6) return [];
+      const ux = (wall.end.x - wall.start.x) / length,
+        uy = (wall.end.y - wall.start.y) / length,
+        piece = (from: number, to: number) =>
+          footprintCorners(
+            {
+              x: wall.start.x + (ux * (from + to)) / 2,
+              y: wall.start.y + (uy * (from + to)) / 2,
+            },
+            to - from,
+            wall.thickness,
+            Math.atan2(uy, ux),
+          );
+      const result: Point[][] = [];
+      let from = 0;
+      for (const door of project.openings
+        .filter((o) => o.wallId === wall.id && o.type === "door")
+        .toSorted((a, b) => a.offsetM - b.offsetM)) {
+        if (door.offsetM > from) result.push(piece(from, door.offsetM));
+        from = Math.max(from, door.offsetM + door.widthM);
+      }
+      if (length > from) result.push(piece(from, length));
+      return result;
+    });
+}
+
+/** Ostacoli legati all'insieme di poligoni: griglia e tratte li leggono da qui. */
+const solidCache = new WeakMap<Point[][], Point[][]>();
+export const solidWalls = (polygons: Point[][]) =>
+  solidCache.get(polygons) ?? [];
+export function withSolidWalls(
+  project: Project,
+  floorId: string,
+  polygons: Point[][],
+) {
+  solidCache.set(polygons, solidWallPolygons(project, floorId));
+  return polygons;
+}
+
+function cutsAny(a: Point, b: Point, solid: Point[][]) {
+  return solid.some(
+    (polygon) =>
+      pointInPolygon(a, polygon) ||
+      pointInPolygon(b, polygon) ||
+      polygon.some((c, i) => {
+        const d = polygon[(i + 1) % polygon.length];
+        const hit = lineIntersection(a, b, c, d);
+        return !!hit && onSegment(hit, a, b) && onSegment(hit, c, d);
+      }),
+  );
+}
+
+/** La spezzata fora un muro dichiarato non forabile. */
+export function drillsSolidWall(
+  project: Project,
+  floorId: string,
+  points: readonly Point[],
+) {
+  const solid = solidWallPolygons(project, floorId);
+  return (
+    solid.length > 0 &&
+    points.some((p, i) => i > 0 && cutsAny(points[i - 1], p, solid))
+  );
+}
+
 /** Partition walls belong to the building; routing through the exterior does not. */
 const routingPolygonsCache = new WeakMap<Project, Map<string, Point[][]>>();
 export function floorRoutingPolygons(
@@ -38,7 +109,7 @@ export function floorRoutingPolygons(
   // L'array deve restare lo stesso oggetto: griglia e visibilità sono in cache
   // per identità, e ricostruirlo a ogni chiamata annullava il risparmio.
   perFloor.set(floorId, polygons);
-  return polygons;
+  return withSolidWalls(project, floorId, polygons);
 }
 
 export function nearestIndoorPoint(
@@ -52,7 +123,8 @@ export function nearestIndoorPoint(
       r.polygon.map((p, i) =>
         projection(point, p, r.polygon[(i + 1) % r.polygon.length]),
       ),
-    );
+    )
+    .filter((entry) => !drillsSolidWall(project, floorId, [point, entry]));
   return (
     candidates.toSorted((a, b) => distance(point, a) - distance(point, b))[0] ??
     null
@@ -238,14 +310,29 @@ function insideFloor(
   );
 }
 
+const insideSegments = new WeakMap<Point[][], Map<string, boolean>>();
 export function segmentInsideFloor(
   a: Point,
   b: Point,
   polygons: Point[][],
 ): boolean {
+  let known = insideSegments.get(polygons);
+  if (!known) insideSegments.set(polygons, (known = new Map()));
+  const key = `${a.x},${a.y},${b.x},${b.y}`;
+  let inside = known.get(key);
+  if (inside === undefined) {
+    // shortcut: svuotata quando è piena.
+    if (known.size >= 50000) known.clear();
+    known.set(key, (inside = segmentCovered(a, b, polygons)));
+  }
+  return inside;
+}
+
+function segmentCovered(a: Point, b: Point, polygons: Point[][]): boolean {
   const bounds = floorBounds(polygons);
   const contains = (p: Point) => insideFloor(p, polygons, bounds);
   if (!contains(a) || !contains(b)) return false;
+  if (cutsAny(a, b, solidWalls(polygons))) return false;
   const length = distance(a, b);
   if (length < 1e-7) return true;
   const cuts = [0, 1];
@@ -301,7 +388,7 @@ function roomRoutingPolygons(project: Project, room: Room): Point[][] {
       ),
   ];
   perRoom.set(room.id, polygons);
-  return polygons;
+  return withSolidWalls(project, room.floorId, polygons);
 }
 
 /** Try orthogonal elbows first; use a visibility path around concave boundaries. */
@@ -332,7 +419,13 @@ export function indoorRoute(
     ? roomRoutingPolygons(project, room)
     : floorRoutingPolygons(project, floorId);
   // Partially drawn plans leave no walkable polygon: keep devices connectable.
-  const direct = () => (samePoint(start, end) ? [start] : [start, end]);
+  // Con un muro non forabile in mezzo è meglio nessun percorso che un foro.
+  const direct = () =>
+    samePoint(start, end)
+      ? [start]
+      : drillsSolidWall(project, floorId, [start, end])
+        ? []
+        : [start, end];
   // Fuori piano il grafo di visibilità non può collegare nulla: stesso esito,
   // senza esplorare tutti i vertici (era il blocco su piante grandi).
   const bounds = floorBounds(polygons);

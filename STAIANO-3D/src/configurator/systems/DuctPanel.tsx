@@ -37,6 +37,9 @@ export function DuctPanel({
   // progetto bloccava la pagina per secondi a ogni spostamento della macchina.
   const checks = useProjectStore((state) => state.checks);
   const [fixNote, setFixNote] = useState<Record<string, string>>({});
+  const negotiateRoutes = useProjectStore((state) => state.negotiateRoutes);
+  const repairing = useProjectStore((state) => state.repairing);
+  const [rustNote, setRustNote] = useState("");
   const ducts = useMemo(
     () => project.ducts?.filter((d) => d.systemId === systemId) ?? [],
     [project, systemId],
@@ -74,6 +77,22 @@ export function DuctPanel({
       >
         Genera / aggiorna percorsi proposti
       </button>
+      <button
+        className="bottone piccolo tenue"
+        disabled={repairing}
+        title="Ricalcola insieme tutti i flessibili del progetto, esclusi quelli bloccati o tracciati a mano. Si può annullare."
+        onClick={() => {
+          setRustNote("Calcolo in corso…");
+          negotiateRoutes((message) =>
+            setRustNote(
+              [...codes].reduce((text, [id, code]) => text.replaceAll(id, code), message),
+            ),
+          );
+        }}
+      >
+        Ricalcola flessibili (Rust, sperimentale)
+      </button>
+      {rustNote && <small role="status">{rustNote}</small>}
       <p className="riepilogo-canali">
         <strong>
           {ducts.filter((d) => d.terminalId).length} rami collegati

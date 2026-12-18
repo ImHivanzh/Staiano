@@ -19,3 +19,16 @@ prima dell'inferenza per le scansioni sbiadite.
 
 Licenza del modello: MIT, Copyright (c) 2026 Tuukka Yildirim. Il testo completo
 è in `FLOORPLAN-UNET-LICENSE.txt`.
+
+# Rete dei muri
+
+`plan-walls.onnx` è una piccola U-Net addestrata qui con
+`scripts/verification/train_walls.py`, su planimetrie sintetiche e su
+[CubiCasa5K](https://zenodo.org/records/2613548).
+
+- Ingresso: `1x3xHxW` float32 RGB 0-1, lato lungo 1100 px, riempimento bianco
+  a multipli di 16. Uscita: logits, muro dove > 0.
+- CubiCasa5K è CC BY-NC-SA 4.0: **solo uso non commerciale**. Per un uso
+  commerciale la rete va riaddestrata senza quei dati.
+- Misura sulle 400 piante di test (`cubicasa-eval.ts`): muri trovati 76%,
+  corretti 79%.

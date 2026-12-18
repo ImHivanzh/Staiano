@@ -257,6 +257,7 @@ export function Configurator() {
         revision: state.revision,
         saveConflict: state.saveConflict,
         saveStatus: state.saveStatus,
+        repairing: state.repairing,
         select: state.select,
         selection: state.selection,
         setError: state.setError,
@@ -900,6 +901,7 @@ export function Configurator() {
       // Il progetto importato si apre così com'è: i valori sono già nel file.
       s.loadStored(imported);
       setPage("editor");
+      useProjectStore.getState().repairImported();
     } catch (e) {
       s.setError(e instanceof Error ? e.message : "Importazione fallita.");
     } finally {
@@ -2073,6 +2075,17 @@ export function Configurator() {
                   <FilePdf aria-hidden="true" />
                 </button>
               </div>
+            )}
+            {/* Fuori dallo stato di salvataggio: lì il secondo testo sparisce
+                nelle testate strette. */}
+            {s.repairing && (
+              <span
+                className="stato-salvataggio"
+                role="status"
+                title="Ottimizzo i percorsi dei flessibili"
+              >
+                Ottimizzo…
+              </span>
             )}
             <span
               className={`stato-salvataggio ${s.saveStatus === "error" ? "errore" : s.saveStatus === "saved" ? "salvato" : ""}`}

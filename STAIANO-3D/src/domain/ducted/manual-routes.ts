@@ -82,6 +82,7 @@ export function clearManualRoutesForMovedMachines(
         JSON.stringify(plenum.routeRoomIds ?? null) !==
           JSON.stringify(previous.routeRoomIds ?? null)) ||
       plenum.fanRouting !== previous.fanRouting ||
+      plenum.fewestHoles !== previous.fewestHoles ||
       plenum.preferSameRoom !== previous.preferSameRoom ||
       plenum.roomId !== previous.roomId
     )

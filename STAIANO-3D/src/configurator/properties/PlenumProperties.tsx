@@ -857,6 +857,27 @@ export function PlenumProperties({
             >
               {plenum.fanRouting ? "Ventaglio attivo" : "Percorso a ventaglio"}
             </button>
+            <button
+              type="button"
+              className="bottone chiara"
+              aria-pressed={!!plenum.fewestHoles}
+              onClick={() =>
+                commit((p) => ({
+                  ...p,
+                  plenums: p.plenums.map((item) =>
+                    modulePlenumIds.has(item.id)
+                      ? { ...item, fewestHoles: !plenum.fewestHoles || undefined }
+                      : item,
+                  ),
+                }))
+              }
+            >
+              {plenum.fewestHoles ? "Meno fori: attivo" : "Meno fori nei muri"}
+            </button>
+            <p className="nota">
+              Con «meno fori» i flessibili passano per la catena di stanze che
+              attraversa meno muri, anche se il giro è più lungo.
+            </p>
             <p className="nota">
               Con il ventaglio i flessibili escono dritti dal proprio stacco e
               si aprono distanziati: il ramo più esterno prende la corsia più

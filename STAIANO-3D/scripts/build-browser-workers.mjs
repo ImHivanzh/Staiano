@@ -3,6 +3,8 @@ import { createReadStream } from "node:fs";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { buildCatalogHistory, historyFiles } from "./build-catalog-history.mjs";
+import path from "node:path";
+import { rustSwap } from "../rust/swap.mjs";
 
 // SC-6: SHA-256 documentato in public/models/README.md (riga 11).
 const EXPECTED_MODEL_SHA256 =
@@ -13,6 +15,7 @@ const STAMP_FILE = ".cache/browser-workers-stamp.json";
 const WORKER_SOURCES = [
   "src/workers/plan.worker.ts",
   "src/workers/project.worker.ts",
+  "src/workers/router.worker.ts",
   "src/domain/radiators/size.worker.ts",
 ];
 const WASM_FILES = [
@@ -22,6 +25,7 @@ const WASM_FILES = [
 const OUTPUTS = [
   "public/workers/plan.worker.js",
   "public/workers/project.worker.js",
+  "public/workers/router.worker.js",
   "public/workers/size.worker.js",
   ...WASM_FILES.map((file) => `public/workers/${file}`),
 ];
@@ -50,11 +54,14 @@ async function computeStamp() {
   const inputs = new Set([
     "scripts/build-browser-workers.mjs",
     "scripts/build-catalog-history.mjs",
+    "rust/swap.mjs",
+    "public/wasm/staiano_geometry.wasm",
     ...WORKER_SOURCES,
     ...Object.values(historyFiles).map((file) => `catalog-data/generated/${file}`),
     "catalog-data/generated/catalog-history-index.json",
     ...WASM_FILES.map((file) => `node_modules/onnxruntime-web/dist/${file}`),
     MODEL_FILE,
+    "public/models/plan-walls.onnx",
   ]);
   try {
     const metafile = JSON.parse(await readFile(META_FILE, "utf8"));
@@ -131,6 +138,7 @@ const result = await build({
   entryPoints: {
     "plan.worker": "src/workers/plan.worker.ts",
     "project.worker": "src/workers/project.worker.ts",
+    "router.worker": "src/workers/router.worker.ts",
     "size.worker": "src/domain/radiators/size.worker.ts",
   },
   bundle: true,
@@ -140,6 +148,17 @@ const result = await build({
   target: "es2022",
   outdir: "public/workers",
   metafile: true,
+  // Curva, pavimento e ricerca a strati girano in Rust: stessi risultati.
+  loader: { ".wasm": "binary" },
+  plugins: [
+    rustSwap,
+    {
+      name: "wasm-nel-worker",
+      setup(b) {
+        b.onResolve({ filter: /^\.\/wasm$/ }, () => ({ path: path.resolve("rust/wasm.browser.ts") }));
+      },
+    },
+  ],
 });
 const projectWorker =
   result.metafile.outputs["public/workers/project.worker.js"];

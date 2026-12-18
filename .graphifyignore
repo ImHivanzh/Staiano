@@ -1,0 +1,8 @@
+.next*/
+node_modules/
+dist-*/
+target/
+public/wasm/
+public/models/
+*.onnx
+*.wasm

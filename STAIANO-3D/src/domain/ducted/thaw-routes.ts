@@ -185,6 +185,7 @@ const sameWall = (a: Wall, b: Wall) =>
   a.end.x === b.end.x &&
   a.end.y === b.end.y &&
   a.thickness === b.thickness &&
+  a.drillable === b.drillable &&
   JSON.stringify(a.drywall ?? null) === JSON.stringify(b.drywall ?? null);
 
 /** Impronta rettangolare più i poligoni cavità dei lati con controparete. */

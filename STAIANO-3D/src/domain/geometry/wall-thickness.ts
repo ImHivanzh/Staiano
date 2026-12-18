@@ -365,9 +365,7 @@ function reshapeWalls(
       );
     })
   )
-    throw new Error(
-      "Sbloccare i muri bloccati prima di cambiare lo spessore.",
-    );
+    throw new Error("Sbloccare i muri bloccati prima di cambiare lo spessore.");
   const byId = new Map(walls.map((wall) => [wall.id, wall]));
   const openings = project.openings.map((opening) => {
     const before = project.walls.find((wall) => wall.id === opening.wallId),

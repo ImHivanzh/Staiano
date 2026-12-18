@@ -6,6 +6,8 @@ import {
 import { optimizePlenumPortOrders } from "@/domain/ducted/auto-ports";
 import { clearManualRoutesForMovedMachines } from "@/domain/ducted/manual-routes";
 import { repairCollidingRoutes } from "@/domain/ducted/repair-routes";
+import { routeStamp, routesUpToDate } from "@/domain/ducted/route-stamp";
+import { repairInBackground } from "@/services/ducted/background-repair";
 import { thawStaleRoutes } from "@/domain/ducted/thaw-routes";
 import { syncCeilingTerminals } from "@/domain/geometry/ceilings";
 import { attachTerminalsToStructures } from "@/domain/geometry/move-device";
@@ -96,6 +98,11 @@ type State = {
   repairRoutes(): void;
   /** Percorsi calcolati fuori thread: il dato cambia, l'undo no. */
   applyCalculatedRoutes(ducts: Duct[]): void;
+  /** Riparazione percorsi in corso su un altro thread. */
+  repairing: boolean;
+  repairImported(): void;
+  /** Router Rust sperimentale: tutti i flessibili insieme, annullabile. */
+  negotiateRoutes(done: (message: string) => void): void;
   undo(): void;
   redo(): void;
   select(s: Selection | null, multiple?: boolean): void;
@@ -118,6 +125,7 @@ export const useProjectStore = create<State>((set, get) => ({
   future: [],
   revision: 0,
   dirty: false,
+  repairing: false,
   readOnly: false,
   saveStatus: "loading",
   saveConflict: false,
@@ -445,6 +453,64 @@ export const useProjectStore = create<State>((set, get) => ({
       revision: state.revision + 1,
       saveStatus: "saving",
     });
+  },
+  repairImported() {
+    const source = get().project;
+    if (!source || get().readOnly || routesUpToDate(source)) return;
+    set({ repairing: true });
+    repairInBackground(source, (repaired) => {
+      set({ repairing: false });
+      const state = get(),
+        current = state.project;
+      // Se nel frattempo geometria o percorsi sono cambiati, il risultato è
+      // di un altro disegno: si butta.
+      if (
+        !repaired?.routeStamp ||
+        state.readOnly ||
+        current?.id !== source.id ||
+        routeStamp(current) !== routeStamp(source)
+      )
+        return;
+      set({
+        project: {
+          ...current,
+          ducts: repaired.ducts,
+          plenums: repaired.plenums,
+          routeStamp: repaired.routeStamp,
+          updatedAt: new Date().toISOString(),
+        },
+        dirty: true,
+        revision: state.revision + 1,
+        saveStatus: "saving",
+      });
+    });
+  },
+  negotiateRoutes(done) {
+    const source = get().project;
+    if (!source || get().readOnly) return;
+    set({ repairing: true });
+    repairInBackground(
+      source,
+      (routed, warnings = []) => {
+        set({ repairing: false });
+        const state = get();
+        if (!routed) return done("Calcolo non riuscito.");
+        // Progetto cambiato nel frattempo: il risultato è di un altro disegno.
+        if (state.readOnly || state.project !== source)
+          return done("Progetto modificato durante il calcolo: riprova.");
+        // Niente `commit`: segnerebbe i percorsi calcolati come scelte dell'operatore.
+        set({
+          project: { ...routed, routeStamp: routeStamp(routed), updatedAt: new Date().toISOString() },
+          past: [...state.past.slice(-49), source],
+          future: [],
+          dirty: true,
+          revision: state.revision + 1,
+          saveStatus: "saving",
+        });
+        done(warnings.length ? `Fatto con ${warnings.length} avvisi: ${warnings.join(" ")}` : "Percorsi ricalcolati.");
+      },
+      "negozia",
+    );
   },
   applyCalculatedRoutes(ducts) {
     const state = get();

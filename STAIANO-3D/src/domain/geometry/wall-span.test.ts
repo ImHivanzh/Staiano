@@ -28,6 +28,10 @@ it("trova il lato stanza anche se l'angolo cade oltre la fine del muro", () => {
 });
 
 it("non prende un lato lontano dal muro", () => {
-  const far = { ...wall, start: { x: 8.2054, y: 12 }, end: { x: 4.7627, y: 12 } };
+  const far = {
+    ...wall,
+    start: { x: 8.2054, y: 12 },
+    end: { x: 4.7627, y: 12 },
+  };
   expect(roomWallSpan(room, far as Wall)).toBeNull();
 });

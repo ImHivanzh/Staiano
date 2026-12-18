@@ -48,8 +48,12 @@ describe("spessore di tutti i muri con quote interne invariate", () => {
       project.projectSettings.externalWallThicknessM,
       9,
     );
-    expect(growWallThickness(project, 10).projectSettings.externalWallThicknessM).toBe(2);
-    expect(growWallThickness(project, -10).projectSettings.externalWallThicknessM).toBe(0.01);
+    expect(
+      growWallThickness(project, 10).projectSettings.externalWallThicknessM,
+    ).toBe(2);
+    expect(
+      growWallThickness(project, -10).projectSettings.externalWallThicknessM,
+    ).toBe(0.01);
   });
 
   it("i muri esterni crescono verso l'esterno e la stanza non cambia", () => {
@@ -106,10 +110,13 @@ describe("spessore di tutti i muri con quote interne invariate", () => {
       const previous = internal.find((item) => item.id === wall.id)!;
       expect(wall.thickness).toBe(previous.thickness);
       expect(wall.start.x).toBeCloseTo(previous.start.x, 10);
-      expect(wall.start.y).toBeCloseTo(previous.start.y, 10);
+      // Il capo appoggiato segue l'asse del perimetrale, cresciuto in fuori.
+      expect(wall.start.y).toBeCloseTo(previous.start.y - 0.15, 10);
       expect(wall.end.x).toBeCloseTo(previous.end.x, 10);
       expect(wall.end.y).toBeCloseTo(previous.end.y, 10);
     }
+    // Il tramezzo non chiude il lato opposto: la stanza resta una sola.
+    expect(next.rooms).toHaveLength(1);
     for (const room of next.rooms)
       expect(area(room.polygon)).toBeCloseTo(roomAreas.get(room.id)!, 6);
   });
@@ -377,7 +384,6 @@ describe("spessore scelto mentre si traccia il muro", () => {
   });
 });
 
-
 describe("spessore di un solo muro", () => {
   it("cresce verso l'esterno: la stanza resta uguale", () => {
     const project = rectangle();
@@ -390,8 +396,11 @@ describe("spessore di un solo muro", () => {
       after = axisBox(next.walls);
     // Un solo lato si sposta, di mezzo incremento, verso fuori.
     expect(
-      before.minX - after.minX + (after.maxX - before.maxX) +
-        (before.minY - after.minY) + (after.maxY - before.maxY),
+      before.minX -
+        after.minX +
+        (after.maxX - before.maxX) +
+        (before.minY - after.minY) +
+        (after.maxY - before.maxY),
     ).toBeCloseTo(0.1, 6);
     expect(project.projectSettings.externalWallThicknessM).toBe(
       next.projectSettings.externalWallThicknessM,

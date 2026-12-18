@@ -98,8 +98,28 @@ class CircularBend extends Curve<Vector3> {
   }
 }
 
+type Fitted = { curve: CurvePath<Vector3>; minimumRadiusM: number } | null;
+// Il router prova e riprova gli stessi tracciati: la curva dipende solo da questi dati.
+const fitted = new Map<string, Fitted>();
+
 /** Circular fillets: prefer R=2D and respect the selected tube's published minimum. */
 export function flexibleDuctCurve(
+  points: RoutePoint[],
+  diameterMm: number,
+  productId?: string | null,
+): Fitted {
+  let key = `${diameterMm}|${productId ?? ""}`;
+  for (const p of points) key += `|${p.x},${p.y},${p.elevationM}`;
+  let result = fitted.get(key);
+  if (result === undefined) {
+    // shortcut: svuotata quando è piena; una LRU se i casi utili si perdono.
+    if (fitted.size >= 20000) fitted.clear();
+    fitted.set(key, (result = fit(points, diameterMm, productId)));
+  }
+  return result;
+}
+
+function fit(
   points: RoutePoint[],
   diameterMm: number,
   productId?: string | null,
@@ -227,9 +247,10 @@ function attempt(
     distance += length;
     return result;
   });
+  const outerDiameter = flexibleDuctOuterRadiusM(diameterMm, productId) * 2;
   for (let i = 0; i < segments.length; i++) {
     for (let j = i + 2; j < segments.length; j++)
-      if (selfSegmentsOverlap(segments[i], segments[j], flexibleDuctOuterRadiusM(diameterMm, productId) * 2, tolerance))
+      if (selfSegmentsOverlap(segments[i], segments[j], outerDiameter, tolerance))
         return null;
   }
   return { curve, minimumRadiusM: Math.min(...radii.filter((r) => r > 0)) };

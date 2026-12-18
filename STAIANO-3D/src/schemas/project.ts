@@ -137,6 +137,8 @@ export const wallSchema = z.object({
   locked: z.boolean().default(false),
   curveId: id.optional(),
   drywall: drywallSchema.optional(),
+  /** `false`: nessun percorso lo può forare. Assente = forabile. */
+  drillable: z.boolean().optional(),
   recognition: z
     .object({
       confidence: finite.min(0).max(1),
@@ -410,6 +412,8 @@ export const plenumSchema = z.object({
   preferSameRoom: z.boolean().optional(),
   /** Percorso a ventaglio: i rami escono dritti dallo stacco e si distanziano. */
   fanRouting: z.boolean().optional(),
+  /** Percorsi vincolati alla catena di stanze con meno muri da forare. */
+  fewestHoles: z.boolean().optional(),
   /** Stanze extra in cui deve passare il flessibile; le stanze degli estremi sono sempre incluse. */
   routeRoomIds: z.array(id).max(50).optional(),
   position: pointSchema,
@@ -497,6 +501,8 @@ export const ductSchema = z.object({
   terminalId: id.nullable(),
   branchId: z.string().max(250).nullable(),
   reverseMachinePorts: z.boolean().optional(),
+  /** Stacco del plenum macchina scelto dalla riparazione percorsi. */
+  machinePort: z.number().int().min(0).optional(),
   /** Flessibile = tubo corrugato verso il terminale, non condotto rigido. */
   kind: z.enum(["rigid", "flexible"]).default("rigid"),
   flexibleProductId: z.literal("ecoclima-etf10").optional(),
@@ -530,6 +536,8 @@ export const projectSchema = z
     /** Aspetto personalizzato per ID componente, indipendente dalle finiture di catalogo. */
     componentColors: z.record(id, z.string().regex(/^#[0-9a-fA-F]{6}$/)).optional(),
     createdAt: z.iso.datetime(),
+    /** Impronta dei percorsi già controllati (`route-stamp`). */
+    routeStamp: z.string().max(40).optional(),
     updatedAt: z.iso.datetime(),
     floors: z.array(floorSchema).min(1).max(30),
     walls: z.array(wallSchema).max(5000),

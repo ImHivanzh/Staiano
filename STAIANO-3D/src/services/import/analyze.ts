@@ -253,9 +253,12 @@ export async function analyzePlan(
   const paired = vector.walls.filter(
     (w) => w.kind === "paired-faces" && w.layer !== "Contorni da verificare",
   );
+  // Muri misurati come superfici: nessuna fusione con coppie di linee o modello.
+  const measured = raster!.walls.some((w) => w.kind === "raster-wall-region");
   // Exact PDF face pairs take priority; overlapping raster interpretations stay reviewable.
-  const combined =
-    paired.length >= 3
+  const combined = measured
+    ? raster!.walls
+    : paired.length >= 3
       ? consolidateWallCandidates([
           ...paired,
           ...raster!.walls
@@ -295,10 +298,12 @@ export async function analyzePlan(
   let result: PlanAnalysis = {
     ...raster!,
     walls: combined,
-    openings: [...vector.openings, ...raster!.openings],
+    openings: measured
+      ? raster!.openings
+      : [...vector.openings, ...raster!.openings],
     imageWalls: combined.filter((w) => w.layer !== "Contorni da verificare"),
     notes: [
-      ...(paired.length >= 3
+      ...(!measured && paired.length >= 3
         ? [
             "Assi PDF misurati dalle facce originali, integrati con le proposte dell’immagine.",
           ]
@@ -311,7 +316,7 @@ export async function analyzePlan(
   const hasReference = (result.imageWalls ?? result.walls).some(
     (w) => w.layer !== "Contorni da verificare",
   );
-  if (hasReference)
+  if (hasReference && !measured)
     try {
       const status = await fetch("/api/import/reconstruct", {
         signal: signal

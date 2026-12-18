@@ -149,6 +149,12 @@ export function ContoTermicoPage({
         <ArrowLeft size={18} aria-hidden="true" />
         Indietro
       </button>
+      <div>
+        <h1 className={styles.titolo}>Conto Termico 3.0</h1>
+        <p className="nota">
+          DM 7 agosto 2025 · intervento III.A, sostituzione con pompe di calore
+        </p>
+      </div>
       <header className={styles.contesto}>
         <p className={styles.contestoNome}>
           {activeScenario
@@ -232,6 +238,8 @@ export function ContoTermicoPage({
                     <th>Tecnologia / classe</th>
                     <th className="numero">Prated</th>
                     <th className="numero">SCOP usato</th>
+                    <th className="numero">kp</th>
+                    <th className="numero">Ci €/kWht</th>
                     <th className="numero">€/anno</th>
                   </tr>
                 </thead>
@@ -267,6 +275,10 @@ export function ContoTermicoPage({
                         )}
                       </td>
                       <td className="numero">
+                        {generator.kp > 0 ? formatNumber(generator.kp) : "—"}
+                      </td>
+                      <td className="numero">{generator.ci.toFixed(3).replace(".", ",")}</td>
+                      <td className="numero">
                         {generator.eligible
                           ? `${formatNumber(generator.iaEuroYear)} €`
                           : `Non ammesso — ${blockingReason(generator)}`}
@@ -276,6 +288,11 @@ export function ContoTermicoPage({
                 </tbody>
               </table>
             </div>
+            <p className="nota">
+              Incentivo annuo = Prated × Quf × (1 − 1/SCOP) × kp × Ci, con kp =
+              ηs / ηs minima Ecodesign. Annualità: 2 fino a 35 kW, 5 oltre.
+              Rata unica fino a 15.000 €.
+            </p>
             <p className="nota">
               Canalizzati valutati come split/VRF per potenza; la categoria
               fixed-double-duct (Ci 0,200) non è applicata in v1.
@@ -317,26 +334,79 @@ export function ContoTermicoPage({
         </>
       )}
 
+      <section className={styles.sezione} aria-label="Condizioni di accesso">
+        <h2 className={styles.titoloSezione}>Condizioni di accesso</h2>
+        <ul className={styles.checklist}>
+          <li>
+            <CircleDashed weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Solo sostituzione</strong> — generatore esistente e funzionante, stesse stanze servite, edificio non in categoria F. Niente nuove installazioni
+            </span>
+          </li>
+          <li>
+            <Stack weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Potenza</strong> — oltre +10% rispetto a prima serve dimostrare il generatore insufficiente; asseverazione non richiesta fino a 10 kW. Tetto 2.000 kW
+            </span>
+          </li>
+          <li>
+            <GearSix weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Impianto</strong> — equilibratura e valvole termostatiche o regolazione modulante (con le eccezioni delle Regole, §9.9.1)
+            </span>
+          </li>
+          <li>
+            <CalendarCheck weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Scadenza</strong> — richiesta sul Portaltermico entro 90 giorni dalla fine lavori
+            </span>
+          </li>
+        </ul>
+        {settings.subjectType.startsWith("impresa") && (
+          <p className={styles.alertConto} role="note">
+            Imprese: richiesta preliminare al GSE <strong>prima</strong> di
+            avviare i lavori o di fare il primo ordine, pena esclusione.
+          </p>
+        )}
+      </section>
+
       <section className={styles.sezione} aria-label="Checklist documentale">
         <h2 className={styles.titoloSezione}>Checklist documentale</h2>
         <ul className={styles.checklist}>
           <li>
             <Certificate weight="bold" aria-hidden="true" />
             <span>
-              <strong>≤ 35 kW</strong> — certificazione del produttore se
-              incentivo &gt; 3.500 €
+              <strong>Fino a 35 kW</strong> — certificazione del produttore se incentivo &gt; 3.500 € e macchina non a Catalogo GSE
             </span>
           </li>
           <li>
             <ClipboardText weight="bold" aria-hidden="true" />
             <span>
-              <strong>&gt; 35 kW</strong> — asseverazione di un tecnico
+              <strong>Oltre 35 kW</strong> — asseverazione di un tecnico, più certificazione del produttore se incentivo &gt; 3.500 €
             </span>
           </li>
           <li>
             <FileText weight="bold" aria-hidden="true" />
             <span>
-              <strong>≥ 200 kWt ante-operam</strong> — diagnosi + APE
+              <strong>Relazione tecnica</strong> — da allegare da 100 kWt o se la macchina fa anche ACS; da conservare da 35 kWt
+            </span>
+          </li>
+          <li>
+            <FileText weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Foto</strong> — targhe, vecchio e nuovo generatore, locale prima e dopo, valvole o regolazione
+            </span>
+          </li>
+          <li>
+            <ClipboardText weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Da conservare</strong> — certificato di smaltimento del vecchio generatore, conformità DM 37/08, libretto d’impianto
+            </span>
+          </li>
+          <li>
+            <WarningCircle weight="bold" aria-hidden="true" />
+            <span>
+              <strong>Edificio intero da 200 kWt</strong> — diagnosi energetica prima e APE dopo
             </span>
           </li>
         </ul>
@@ -350,7 +420,7 @@ export function ContoTermicoPage({
       </section>
       <p className="nota">
         Stima di preventivazione: importi non inseriti in distinta né nel
-        dossier.
+        dossier. Fonte: Regole Applicative GSE del Conto Termico 3.0.
       </p>
       <button
         type="button"

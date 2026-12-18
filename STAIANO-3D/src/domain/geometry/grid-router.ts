@@ -1,6 +1,6 @@
 import type { Point } from "@/schemas/project";
 import { distance, onSegment, pointInPolygon } from "./primitives";
-import { floorBounds } from "./indoor-route";
+import { floorBounds, solidWalls } from "./indoor-route";
 
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 const EPSILON = 1e-9;
@@ -106,6 +106,15 @@ export function planGrid(polygons: Point[][], cell = 0.15): PlanGrid {
           break;
         }
       }
+    }
+  const solid = solidWalls(polygons);
+  if (solid.length)
+    for (let at = 0; at < free.length; at++) {
+      const point = {
+        x: minX + ((at % cols) + 0.5) * cell,
+        y: minY + (Math.floor(at / cols) + 0.5) * cell,
+      };
+      if (solid.some((polygon) => pointInPolygon(point, polygon))) free[at] = 0;
     }
   const grid = { cell, minX, minY, cols, rows, free };
   perCell.set(cell, grid);

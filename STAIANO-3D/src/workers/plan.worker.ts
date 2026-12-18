@@ -11,6 +11,7 @@ import {
   suppressPlanAnnotations,
   planSegmentationTiles,
 } from "@/domain/geometry/plan-segmentation";
+import { detectWallRegions } from "@/domain/geometry/wall-regions";
 import type { ParsedPlan } from "@/services/import/plan-types";
 
 type AnalysisRequest = {
@@ -23,6 +24,9 @@ type AnalysisRequest = {
 
 const MODEL_SIZE = 512;
 const MODEL_URL = "/models/floorplan-unet.onnx";
+// Rete dei muri (scripts/verification/train_walls.py): lato lungo a 1100 pixel.
+const WALL_MODEL_URL = "/models/plan-walls.onnx";
+const WALL_SIDE = 1100;
 
 ort.env.logLevel = "error";
 ort.env.wasm.wasmPaths = "/workers/";
@@ -35,11 +39,12 @@ type LoadedModel = {
   provider: "WebGPU" | "CPU";
 };
 
-let modelPromise: Promise<LoadedModel> | undefined;
+const models = new Map<string, Promise<LoadedModel>>();
 
-function loadModel() {
-  modelPromise ??= (async () => {
-    const response = await fetch(MODEL_URL);
+function loadModel(url = MODEL_URL) {
+  let model = models.get(url);
+  model ??= (async () => {
+    const response = await fetch(url);
     if (!response.ok)
       throw new Error(`Modello AI non disponibile (${response.status}).`);
     const bytes = await response.arrayBuffer();
@@ -64,10 +69,57 @@ function loadModel() {
       provider: "CPU" as const,
     };
   })().catch((error) => {
-    modelPromise = undefined;
+    models.delete(url);
     throw error;
   });
-  return modelPromise;
+  models.set(url, model);
+  return model;
+}
+
+/** Muri visti dalla rete, pixel per pixel alla risoluzione del disegno. */
+async function findWallPixels(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+) {
+  const { session } = await loadModel(WALL_MODEL_URL);
+  const scale = WALL_SIDE / Math.max(width, height);
+  const w = Math.round(width * scale),
+    h = Math.round(height * scale);
+  const paddedW = Math.ceil(w / 16) * 16,
+    paddedH = Math.ceil(h / 16) * 16;
+  const bitmap = await createImageBitmap(
+    new ImageData(new Uint8ClampedArray(pixels), width, height),
+  );
+  const canvas = new OffscreenCanvas(paddedW, paddedH);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Anteprima AI non disponibile.");
+  context.fillStyle = "white";
+  context.fillRect(0, 0, paddedW, paddedH);
+  // La rete ha imparato su riduzioni con anti-alias: senza, i tratti sottili si rompono.
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  const data = context.getImageData(0, 0, paddedW, paddedH).data;
+  const size = paddedW * paddedH;
+  const input = new Float32Array(3 * size);
+  for (let i = 0; i < size; i++)
+    for (let c = 0; c < 3; c++) input[c * size + i] = data[i * 4 + c] / 255;
+  const output = await session.run({
+    image: new ort.Tensor("float32", input, [1, 3, paddedH, paddedW]),
+  });
+  const logits = output.walls.data as Float32Array;
+  const mask = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const row = Math.min(h - 1, Math.floor(((y + 0.5) * h) / height)) * paddedW;
+    for (let x = 0; x < width; x++)
+      mask[y * width + x] =
+        logits[row + Math.min(w - 1, Math.floor(((x + 0.5) * w) / width))] > 0
+          ? 1
+          : 0;
+  }
+  output.walls.dispose();
+  return mask;
 }
 
 /** Letterbox onto the training background and return a wall mask at source size. */
@@ -169,6 +221,53 @@ async function analyze(request: AnalysisRequest) {
   const { plan, pixels, width, height } = request;
   const vector = analyzeVectorPlan(plan);
   if (!pixels) return { ok: true, vector, raster: null };
+  const options = {
+    referenceSize: plan.analysisReferenceSize,
+    metersPerUnit: plan.analysisMetersPerUnit,
+  };
+  let wallMask: Uint8Array | undefined;
+  try {
+    wallMask = await findWallPixels(pixels, width, height);
+  } catch (error) {
+    console.warn("Rete dei muri non disponibile.", error);
+  }
+  // Muri misurati come superfici: quando ci sono, il riconoscitore a linee
+  // resta solo come alternativa e il secondo modello non serve.
+  let regions = detectWallRegions(pixels, width, height, {
+    ...options,
+    wallMask,
+  });
+  if (wallMask && regions.walls.length < 4)
+    regions = detectWallRegions(pixels, width, height, options);
+  if (regions.walls.length >= 4) {
+    const lines = analyzeRasterPixels(
+      pixels,
+      width,
+      height,
+      true,
+      undefined,
+      options,
+    );
+    return {
+      ok: true,
+      vector,
+      raster: {
+        walls: [
+          ...regions.walls,
+          ...lines.walls.map((w) => ({
+            ...w,
+            layer: "Contorni da verificare",
+            confidence: Math.min(0.5, w.confidence),
+          })),
+        ],
+        openings: regions.openings,
+        notes: [
+          `${regions.walls.length} muri misurati dalle fasce della planimetria (asse e spessore), con ${regions.openings.filter((o) => o.type === "door").length} porte e ${regions.openings.filter((o) => o.type === "window").length} finestre. Verificare le aperture.`,
+          "Le altre linee del disegno sono fra le alternative, non selezionate.",
+        ],
+      },
+    };
+  }
   let semanticMask: Uint8Array | undefined;
   let provider: string | undefined;
   try {
@@ -223,10 +322,7 @@ async function analyze(request: AnalysisRequest) {
     height,
     true,
     semanticMask,
-    {
-      referenceSize: plan.analysisReferenceSize,
-      metersPerUnit: plan.analysisMetersPerUnit,
-    },
+    options,
   );
   raster.notes.unshift(
     semanticMask

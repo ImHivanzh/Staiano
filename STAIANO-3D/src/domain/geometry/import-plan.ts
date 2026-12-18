@@ -255,16 +255,34 @@ export function applyPlanImport(
   };
   let computed = recomputeProject(next);
   for (const opening of plan.openings ?? []) {
-    const wall = importedWalls[opening.wallIndex];
+    const source = importedWalls[opening.wallIndex];
+    if (!source) continue;
+    // `recomputeProject` taglia i muri agli incroci: l'apertura va sul tratto
+    // che ne contiene il centro, misurata dall'inizio di quel tratto.
+    const length = distance(source.start, source.end),
+      along = (opening.offsetM + opening.widthM / 2) / length,
+      center = {
+        x: source.start.x + (source.end.x - source.start.x) * along,
+        y: source.start.y + (source.end.y - source.start.y) * along,
+      };
+    const wall = computed.walls.find(
+      (w) =>
+        w.floorId === floorId &&
+        distance(center, projection(center, w.start, w.end)) < 1e-3,
+    );
     if (!wall) continue;
+    const piece = distance(wall.start, wall.end),
+      middle = distance(wall.start, center),
+      offsetM = Math.max(0, middle - opening.widthM / 2),
+      widthM = Math.min(piece, middle + opening.widthM / 2) - offsetM;
     const height = computed.projectSettings.defaultHeightM;
     const sillHeightM =
       opening.type === "window" ? Math.min(0.9, height / 3) : 0;
     try {
       computed = saveOpening(computed, wall.id, {
         type: opening.type,
-        offsetM: opening.offsetM,
-        widthM: opening.widthM,
+        offsetM,
+        widthM,
         heightM: Math.min(
           opening.type === "door" ? 2.1 : 1.2,
           height - sillHeightM,

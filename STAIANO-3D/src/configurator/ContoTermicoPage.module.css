@@ -10,6 +10,13 @@
 .root > button {
   justify-self: start;
 }
+.titolo {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+.sezione .alertConto {
+  margin: 14px 0 0;
+}
 .contesto {
   display: flex;
   align-items: center;

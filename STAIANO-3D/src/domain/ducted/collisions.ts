@@ -29,6 +29,7 @@ import {
   segmentHitsCeilingSurface,
   type CeilingSurface,
 } from "./ceiling-surfaces";
+import { clearanceHint, collarClearance } from "./port-clearance";
 import type { Body } from "./duct-bodies";
 import {
   flexibleDuctOuterRadiusM,
@@ -681,6 +682,39 @@ function computeDuctCollisions(
           }
         }
     }
+  const portHint = (path: DuctScenePath, withIds: string[]) => {
+    if (!path.flexible) return null;
+    const needM = path.radiusM * 2;
+    const forward = path.points.map(
+      (p) => new Vector3(p.x, p.elevationM, p.y),
+    );
+    for (const [points, ids] of [
+      [forward, path.startIds],
+      [[...forward].reverse(), path.endIds],
+    ] as const) {
+      const found = collarClearance(
+        points,
+        needM,
+        volumes.filter(
+          (body) =>
+            body.floorId === path.floorId && body.deviceId !== path.id,
+        ),
+        new Set(ids),
+      );
+      if (found) return clearanceHint(found, needM, path.diameterMm);
+      for (const other of traces) {
+        if (!other.path.flexible || !withIds.includes(other.path.id)) continue;
+        const need = path.radiusM + other.path.radiusM - 0.005;
+        const gap = Math.min(
+          points[0].distanceTo(other.points[0]),
+          points[0].distanceTo(other.points.at(-1)!),
+        );
+        if (gap < need)
+          return `Due stacchi distano ${Math.round(gap * 100)} cm: per questi tubi ne servono ${Math.round(need * 100)}. Usa un plenum più largo o un diametro minore.`;
+      }
+    }
+    return null;
+  };
   const pathByEntity = new Map<string, DuctScenePath>();
   for (const path of paths)
     if (!pathByEntity.has(path.entityId)) pathByEntity.set(path.entityId, path);
@@ -764,7 +798,10 @@ function computeDuctCollisions(
               deviceCodesFor(project).get(casing.id) ?? "",
             ) ?? "Sposta il percorso.")
           : "Sposta il percorso.";
-    value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${hint}`;
+    // Uno stacco senza spazio davanti non lo risolve nessun percorso: viene
+    // prima di ogni altro consiglio.
+    const port = path ? portHint(path, value.withIds) : null;
+    value.message = `Collisione con ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` e altri ${names.length - 3} elementi` : ""}. ${port ?? hint}`;
   }
   squeezesByResult.set(result, squeezes);
   return result;

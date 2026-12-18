@@ -79,6 +79,8 @@ import {
   footprintCorners,
 } from "./geometry/footprint";
 import { ductRoute } from "./ducted/routes";
+import { refrigerantRoute } from "./air-conditioning/outdoor";
+import { hydronicPipeRoute } from "./hydronic/routes";
 import {
   attachedPlenumPorts,
   plenumConnectionSide,
@@ -208,6 +210,8 @@ function ductMissingRouteReason(
   const branch = Number(duct.branchId?.split(":").at(-1) ?? 0);
   if (source?.attachmentId && branch >= (source.portCount ?? 1))
     return `il plenum della macchina ha ${source.portCount ?? 1} stacchi ma il ramo ${branch + 1} ne richiede uno in più: aumenta il numero stacchi del plenum macchina.`;
+  if (p.walls.some((w) => w.floorId === plenum.floorId && w.drillable === false))
+    return "nessun passaggio senza forare un muro dichiarato non forabile: rendi forabile il muro sul tragitto, sposta il terminale o disegna il percorso a mano.";
   if (terminal?.mounting === "wall" && terminal.wallId) {
     const wall = p.walls.find(
       (w) => w.id === terminal.wallId && w.floorId === terminal.floorId,
@@ -409,6 +413,35 @@ function collectChecks(p: Project): Check[] {
         message: `${codes.get(system.id)}: ${message}`,
       })),
     );
+  }
+  // Un muro non forabile può lasciare una linea senza percorso: va detto.
+  if (p.walls.some((w) => w.drillable === false)) {
+    const lines = [
+      ...p.hvacSystems.flatMap((system) =>
+        system.outdoorUnit && system.type !== "ducted"
+          ? system.indoorUnits.map((unit) => ({
+              id: unit.id,
+              floorId: unit.floorId,
+              route: refrigerantRoute(p, system, unit.id),
+            }))
+          : [],
+      ),
+      ...(p.hydronicSystems ?? []).flatMap((system) =>
+        system.fanCoilIds.map((id) => ({
+          id,
+          floorId: system.outdoorUnit.floorId,
+          route: hydronicPipeRoute(p, system, id),
+        })),
+      ),
+    ];
+    for (const line of lines)
+      if (!line.route.length)
+        checks.push({
+          code: "solidWallRoute",
+          status: "warning",
+          entityId: line.id,
+          message: `${codes.get(line.id) ?? "Unità"}: nessun percorso delle linee senza forare un muro non forabile. Rendi forabile un muro sul tragitto o sposta le unità.`,
+        });
   }
   for (const control of p.wallControls ?? []) {
     const installation = p.installations.find(

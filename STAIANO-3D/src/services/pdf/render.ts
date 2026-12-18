@@ -360,7 +360,7 @@ export async function renderDossierPdf(
     y -= 9;
   };
   const heading = (s: string) => {
-    ensure(52);
+    ensure(120); // titolo + intestazione + prima riga: niente titolo orfano a fondo pagina
     y -= 20;
     const lines = wrap(s, usable, 13, bold);
     lines.forEach((line, index) =>
@@ -940,6 +940,53 @@ export async function renderDossierPdf(
     }
     y -= blockHeight + 12;
   };
+  const embedRender = async (panorama: ProjectPanorama) => {
+    if (panorama.mimeType !== "image/jpeg" || !panorama.bytes.byteLength)
+      throw new Error("Immagine render del dossier non valida.");
+    if (
+      !p.floors.some((floor) => floor.id === panorama.floorId) ||
+      (panorama.roomId &&
+        !p.rooms.some(
+          (room) =>
+            room.id === panorama.roomId && room.floorId === panorama.floorId,
+        ))
+    )
+      throw new Error(
+        "Il render non appartiene a un piano o ambiente del progetto.",
+      );
+    let imageBytes = panorama.bytes;
+    // Feature-check prima dell'uso: API assenti (Node/Safari) o filter non
+    // applicabile → fallback all'immagine originale, mai abortire il dossier.
+    if (
+      options.monochrome &&
+      typeof createImageBitmap === "function" &&
+      typeof OffscreenCanvas !== "undefined"
+    ) {
+      let bitmap: ImageBitmap | undefined;
+      try {
+        bitmap = await createImageBitmap(
+          new Blob([new Uint8Array(imageBytes)], { type: "image/jpeg" }),
+        );
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext("2d");
+        if (!context || typeof context.filter !== "string")
+          throw new Error("Filtro grayscale non applicabile.");
+        context.filter = "grayscale(1)";
+        context.drawImage(bitmap, 0, 0);
+        const blob = await canvas.convertToBlob({
+          type: "image/jpeg",
+          quality: 0.91,
+        });
+        imageBytes = new Uint8Array(await blob.arrayBuffer());
+      } catch {
+        // Fallback dichiarato: resta l'immagine a colori originale.
+      } finally {
+        bitmap?.close();
+      }
+    }
+    return doc.embedJpg(imageBytes);
+  };
+  const placedRenders = new Set<ProjectPanorama>();
   const drawFloorPlans = () => {
     for (const floor of p.floors) {
       page = doc.addPage([1190.55, 841.89]);
@@ -2732,6 +2779,133 @@ export async function renderDossierPdf(
             ? "Carico 0 W per esclusione esplicita dell'operatore."
             : `Q = ${n(r.volumeM3, 2)} m³ × ${n(p.projectSettings.coefficientWm3)} W/m³ = ${n(r.designLoadW, 2)} W`,
         );
+      {
+        // Planimetria della stanza e render sulla stessa pagina, senza pagine separate.
+        const bh = 150;
+        const render = (options.renderImages ?? []).find(
+          (item) => item.roomId === r.id,
+        );
+        const image = render ? await embedRender(render) : null;
+        if (render) placedRenders.add(render);
+        // Due righe: pianta a tutta larghezza, poi il render sotto.
+        const rh = image
+            ? Math.min(210, (usable * image.height) / image.width)
+            : 0,
+          rw = image ? (rh * image.width) / image.height : 0,
+          bw = usable,
+          total = bh + (image ? rh + 12 : 0);
+        ensure(total + 34);
+        const top = y;
+        heading("Planimetria e render");
+        const boxTop = y;
+        const floorWalls = p.walls.filter((w) => w.floorId === r.floorId),
+          floorRooms = p.rooms.filter((room) => room.floorId === r.floorId);
+        const half = (usable - 14) / 2;
+        for (const bx of [margin, margin + half + 14])
+          page.drawRectangle({
+            x: bx,
+            y: boxTop - bh,
+            width: half,
+            height: bh,
+            borderColor: lineStrong,
+            borderWidth: 0.5,
+          });
+        // Disegna muri e stanze dentro un riquadro; la stanza corrente è evidenziata.
+        const drawPlan = (
+          bx: number,
+          byTop: number,
+          w: number,
+          h: number,
+          pts: Point[],
+          pad: number,
+          rooms: typeof floorRooms,
+          lineScale: number,
+        ) => {
+          const x0 = Math.min(...pts.map((v) => v.x)) - pad,
+            x1 = Math.max(...pts.map((v) => v.x)) + pad,
+            y0 = Math.min(...pts.map((v) => v.y)) - pad,
+            y1 = Math.max(...pts.map((v) => v.y)) + pad,
+            sc = Math.min(w / (x1 - x0), h / (y1 - y0)),
+            ox = bx + (w - (x1 - x0) * sc) / 2,
+            oy = byTop - (h - (y1 - y0) * sc) / 2;
+          const at = (v: Point) => ({
+            x: ox + (v.x - x0) * sc,
+            y: oy - (v.y - y0) * sc,
+          });
+          for (const room of [...rooms].sort(
+            (u, v) => Number(u.id === r.id) - Number(v.id === r.id),
+          )) {
+            const outline =
+              room.polygon
+                .map((v, i) => {
+                  const q = at(v);
+                  return `${i ? "L" : "M"} ${q.x} ${841.89 - q.y}`;
+                })
+                .join(" ") + " Z";
+            page.drawSvgPath(outline, {
+              x: 0,
+              y: 841.89,
+              color: room.id === r.id ? rgb(0.78, 0.87, 0.97) : pale,
+              borderColor: room.id === r.id ? blue : lineStrong,
+              borderWidth: room.id === r.id ? 1.2 : 0.4,
+            });
+          }
+          for (const wall of floorWalls) {
+            // Taglia il muro al riquadro (Liang-Barsky): niente tratti fuori cornice.
+            const dx = wall.end.x - wall.start.x,
+              dy = wall.end.y - wall.start.y;
+            let t0 = 0,
+              t1 = 1;
+            for (const [pp, qq] of [
+              [-dx, wall.start.x - x0],
+              [dx, x1 - wall.start.x],
+              [-dy, wall.start.y - y0],
+              [dy, y1 - wall.start.y],
+            ] as const) {
+              if (pp === 0) {
+                if (qq < 0) t1 = -1;
+              } else if (pp < 0) t0 = Math.max(t0, qq / pp);
+              else t1 = Math.min(t1, qq / pp);
+            }
+            if (t0 >= t1) continue;
+            page.drawLine({
+              start: at({ x: wall.start.x + dx * t0, y: wall.start.y + dy * t0 }),
+              end: at({ x: wall.start.x + dx * t1, y: wall.start.y + dy * t1 }),
+              thickness: Math.min(lineScale * 2.5, Math.max(lineScale, wall.thickness * sc)),
+              color: ink,
+            });
+          }
+        };
+        // Due riquadri affiancati: pianta della stanza e posizione nel piano.
+        drawPlan(margin + 6, boxTop - 16, half - 12, bh - 22, r.polygon, 0.4, [r], 1);
+        drawPlan(
+          margin + half + 20,
+          boxTop - 16,
+          half - 12,
+          bh - 22,
+          [
+            ...floorWalls.flatMap((w) => [w.start, w.end]),
+            ...floorRooms.flatMap((room) => room.polygon),
+          ],
+          0.2,
+          floorRooms,
+          0.8,
+        );
+        txt("Ambiente", margin + 6, boxTop - 10, 6.5, font, muted);
+        txt("Posizione nel piano", margin + half + 20, boxTop - 10, 6.5, font, muted);
+        if (image)
+          page.drawImage(image, {
+            x: margin + (usable - rw) / 2,
+            y: boxTop - bh - 12 - rh,
+            width: rw,
+            height: rh,
+          });
+        y = Math.min(top, boxTop) - total - 12;
+        caption(
+          "Pianta dell'ambiente; a destra la posizione nel piano, con l'ambiente evidenziato in azzurro. Nero: muri. Render orientativo, finiture illustrative.",
+          7.5,
+        );
+      }
       const rad = p.radiators.filter((d) => d.roomId === r.id);
       if (rad.length) {
         heading("Radiatori");
@@ -3674,50 +3848,8 @@ ${m.sku}` : ""}`,
       );
   }
   for (const panorama of options.renderImages ?? []) {
-    if (panorama.mimeType !== "image/jpeg" || !panorama.bytes.byteLength)
-      throw new Error("Immagine render del dossier non valida.");
-    if (
-      !p.floors.some((floor) => floor.id === panorama.floorId) ||
-      (panorama.roomId &&
-        !p.rooms.some(
-          (room) =>
-            room.id === panorama.roomId && room.floorId === panorama.floorId,
-        ))
-    )
-      throw new Error(
-        "Il render non appartiene a un piano o ambiente del progetto.",
-      );
-    let imageBytes = panorama.bytes;
-    // Feature-check prima dell'uso: API assenti (Node/Safari) o filter non
-    // applicabile → fallback all'immagine originale, mai abortire il dossier.
-    if (
-      options.monochrome &&
-      typeof createImageBitmap === "function" &&
-      typeof OffscreenCanvas !== "undefined"
-    ) {
-      let bitmap: ImageBitmap | undefined;
-      try {
-        bitmap = await createImageBitmap(
-          new Blob([new Uint8Array(imageBytes)], { type: "image/jpeg" }),
-        );
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-        const context = canvas.getContext("2d");
-        if (!context || typeof context.filter !== "string")
-          throw new Error("Filtro grayscale non applicabile.");
-        context.filter = "grayscale(1)";
-        context.drawImage(bitmap, 0, 0);
-        const blob = await canvas.convertToBlob({
-          type: "image/jpeg",
-          quality: 0.91,
-        });
-        imageBytes = new Uint8Array(await blob.arrayBuffer());
-      } catch {
-        // Fallback dichiarato: resta l'immagine a colori originale.
-      } finally {
-        bitmap?.close();
-      }
-    }
-    const image = await doc.embedJpg(imageBytes);
+    if (placedRenders.has(panorama)) continue;
+    const image = await embedRender(panorama);
     const landscapeWidth = 841.89,
       landscapeHeight = 595.28;
     page = doc.addPage([landscapeWidth, landscapeHeight]);

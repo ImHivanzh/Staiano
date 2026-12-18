@@ -13,6 +13,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "bench:routes": "esbuild scripts/verification/route-bench.ts --bundle --platform=node --packages=external --log-level=warning --outfile=tmp/route-bench.cjs && node tmp/route-bench.cjs",
     "predev": "node scripts/build-browser-workers.mjs",
     "prebuild": "node scripts/build-browser-workers.mjs",
     "dev": "next dev --hostname 127.0.0.1 --port 3015",

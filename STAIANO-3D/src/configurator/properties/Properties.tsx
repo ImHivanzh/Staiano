@@ -606,6 +606,25 @@ export function Properties() {
             </button>
           </form>
 
+          <label className="campo">
+            <span>
+              <input
+                type="checkbox"
+                checked={walls.every((v) => v.drillable !== false)}
+                onChange={(e) => {
+                  const ids = new Set(walls.map((v) => v.id)),
+                    drillable = e.target.checked ? undefined : false;
+                  commit((p) => ({
+                    ...p,
+                    walls: p.walls.map((v) =>
+                      ids.has(v.id) ? { ...v, drillable } : v,
+                    ),
+                  }));
+                }}
+              />{" "}
+              Muro forabile dai percorsi
+            </span>
+          </label>
           {walls.length === 1 && (
             <WallOpenings key={`${w.id}-openings`} project={p} wall={w} />
           )}

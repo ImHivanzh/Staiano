@@ -20,6 +20,11 @@ import type { Point, Project, Selection } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { useShallow } from "zustand/react/shallow";
 import { addWall, moveWall } from "@/domain/project";
+import {
+  stretchPoint,
+  stretchWall,
+  type WallEnd,
+} from "@/domain/geometry/wall-stretch";
 import { scenarioProject } from "@/domain/scenarios";
 import {
   addPillarFromSegment,
@@ -86,7 +91,9 @@ import { splitIndoorAtVersion } from "@/domain/catalogs/splits";
 type View = { x: number; y: number; w: number; h: number };
 type Drag = {
   baseProject?: Project | null;
-  type: "pan" | "wall" | "device" | "group" | "duct-waypoint";
+  type: "pan" | "wall" | "wall-end" | "device" | "group" | "duct-waypoint";
+  /** Capo del muro trascinato per allungarlo. */
+  end?: WallEnd;
   pointerId: number;
   anchor: Point;
   view: View;
@@ -1637,6 +1644,19 @@ export function Editor2D({
               y: Math.round(v.y / step) * step,
             }
           : v;
+        const stretched =
+          d.type === "wall-end" &&
+          project?.walls.find((w) => w.id === d.wallId);
+        if (project && stretched && d.end)
+          d.delta = subtract(
+            stretchPoint(
+              project,
+              stretched.id,
+              d.end,
+              add(stretched[d.end], d.delta),
+            ),
+            stretched[d.end],
+          );
         if (d.type === "device" && d.deviceId && project) {
           const terminal = project.airTerminals.find(
             (t) => t.id === d.deviceId,
@@ -1785,6 +1805,16 @@ export function Editor2D({
       distance(d.delta, { x: 0, y: 0 }) > 0.001
     )
       commit((p) => moveWall(p, d.wallId!, d.delta));
+    if (
+      d?.type === "wall-end" &&
+      d.wallId &&
+      d.end &&
+      distance(d.delta, { x: 0, y: 0 }) > 0.001
+    )
+      commit((p) => {
+        const wall = p.walls.find((w) => w.id === d.wallId)!;
+        return stretchWall(p, wall.id, d.end!, add(wall[d.end!], d.delta));
+      });
     if (!deferred) {
       drag.current = null;
       setDelta(null);
@@ -1979,7 +2009,11 @@ export function Editor2D({
       delta: { x: 0, y: 0 },
     };
   }
-  const selectedWall = walls.find((w) => w.id === drag.current?.wallId);
+  // Allungando un capo gli altri muri collegati non si muovono.
+  const selectedWall =
+    drag.current?.type === "wall-end"
+      ? undefined
+      : walls.find((w) => w.id === drag.current?.wallId);
   const groupSelection =
     drag.current?.type === "group" ? (drag.current.selection ?? []) : [];
   const groupWalls = walls.filter(
@@ -2682,8 +2716,15 @@ export function Editor2D({
             )),
           )}
         {walls.map((w) => {
-          const a = previewPoint(w.start),
-            b = previewPoint(w.end),
+          const endPoint = (end: WallEnd) =>
+            delta &&
+            drag.current?.type === "wall-end" &&
+            drag.current.wallId === w.id &&
+            drag.current.end === end
+              ? add(w[end], delta)
+              : previewPoint(w[end]);
+          const a = endPoint("start"),
+            b = endPoint("end"),
             chosen = selection.some((s) => s.id === w.id);
           const x = (a.x + b.x) / 2,
             y = (a.y + b.y) / 2;
@@ -2841,10 +2882,29 @@ export function Editor2D({
                     key={i}
                     cx={v.x}
                     cy={v.y}
-                    r={u * 5}
-                    className="estremo-muro"
+                    r={u * 6}
+                    className={
+                      w.curveId ? "estremo-muro" : "estremo-muro allungabile"
+                    }
                     strokeWidth={u}
-                  />
+                    onPointerDown={(e) => {
+                      if (tool !== "select" || w.locked || w.curveId) return;
+                      e.stopPropagation();
+                      svg.current?.setPointerCapture(e.pointerId);
+                      drag.current = {
+                        type: "wall-end",
+                        end: i ? "end" : "start",
+                        baseProject: project ?? null,
+                        wallId: w.id,
+                        pointerId: e.pointerId,
+                        anchor: world(e.clientX, e.clientY),
+                        view,
+                        delta: { x: 0, y: 0 },
+                      };
+                    }}
+                  >
+                    <title>Trascina per allungare o accorciare il muro</title>
+                  </circle>
                 ))}
               {quota && (
                 <text

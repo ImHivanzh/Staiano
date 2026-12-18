@@ -1172,6 +1172,9 @@ input[type="checkbox"] {
   fill: var(--carta);
   stroke: var(--tinta);
 }
+.estremo-muro.allungabile {
+  cursor: grab;
+}
 .tratto-provvisorio {
   stroke: var(--tinta);
 }

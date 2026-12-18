@@ -1,5 +1,6 @@
 import type { Duct, Project } from "@/schemas/project";
 import { ductLength, ductPathHits, ductRoute, type RoutePoint } from "./routes";
+import { routesUpToDate } from "./route-stamp";
 
 const lengthOf = (points: RoutePoint[]) =>
   points
@@ -50,7 +51,7 @@ export function healManualRoutes(project: Project): Project {
       duct.routing === "manual" &&
       duct.waypoints.length > 0,
   );
-  if (!stale.length) return project;
+  if (!stale.length || routesUpToDate(project)) return project;
   let current = project;
   for (const duct of stale) {
     const hits = ductPathHits(current, duct);
@@ -67,6 +68,19 @@ export function healManualRoutes(project: Project): Project {
       ),
     };
     const manualRoute = ductRoute(current, duct);
+    // Un manuale che si disegna, non urta e non torna indietro resta comunque:
+    // l'automatico (secondi a tubo) non va nemmeno calcolato.
+    if (
+      !hits &&
+      !reversals(manualRoute) &&
+      manualRoute.length >= 2 &&
+      ductLength(
+        manualRoute,
+        duct.diameterMm ?? 160,
+        duct.flexibleProductId,
+      ) !== null
+    )
+      continue;
     const manualLength = lengthOf(manualRoute);
     const manualCurve =
       manualRoute.length >= 2 &&
