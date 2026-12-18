@@ -68,6 +68,8 @@ export async function negotiate(project: Project, wasm: NegotiateWasm, only?: Se
   const solve = async (input: Project) => fewerHoles(await swapPorts(await attempt(input, router, true, only), router, only), router, only);
   const result = await solve(project);
   if (!(project.ducts ?? []).some((duct) => ductFanRouting(project, duct))) return result;
+  // Ventaglio già pulito: il calcolo senza ventaglio non può fare meglio, si risparmia il doppio giro.
+  if (!result.unsolved && !hits(result.project).size) return result;
   // Come il calcolo di prima: il ventaglio cede se così i tubi si urtano di più.
   const plain = await solve({ ...project, plenums: project.plenums.map((p) => ({ ...p, fanRouting: undefined })) });
   return hits(plain.project).size < hits(result.project).size || plain.unsolved < result.unsolved

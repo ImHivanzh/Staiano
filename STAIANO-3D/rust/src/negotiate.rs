@@ -289,6 +289,16 @@ struct Search {
     cost: Vec<f32>,
     previous: Vec<u32>,
     touched: Vec<usize>,
+    /// Ovalizzazione per cella durante una ricerca (NaN = da calcolare, -1 = occupata):
+    /// le 8 direzioni ripassano sulle stesse celle, la si calcola una volta sola.
+    squeezed: Vec<f32>,
+    squeezed_touched: Vec<usize>,
+}
+
+impl Search {
+    fn new(limit: usize, cells: usize) -> Search {
+        Search { limit, cost: vec![f32::INFINITY; cells * 8 + 1], previous: vec![0; cells * 8 + 1], touched: Vec::new(), squeezed: vec![f32::NAN; cells], squeezed_touched: Vec::new() }
+    }
 }
 
 fn heading(d: V) -> usize {
@@ -492,6 +502,10 @@ fn found(scene: &Scene, duct: &Duct, traffic: &Congestion, s: &mut Search) -> Re
         s.cost[slot] = f32::INFINITY;
     }
     s.touched.clear();
+    for &cell in &s.squeezed_touched {
+        s.squeezed[cell] = f32::NAN;
+    }
+    s.squeezed_touched.clear();
     let start_cell = g.cell_of(duct.from);
     let goal = duct.to;
     let goal_cell = g.cell_of(goal);
@@ -589,10 +603,17 @@ fn found(scene: &Scene, duct: &Duct, traffic: &Congestion, s: &mut Search) -> Re
                         free = false;
                         break;
                     }
-                    let Some(squeeze) = scene.squeeze(duct, i, g.center(q)) else {
+                    let mut known = s.squeezed[i];
+                    if known.is_nan() {
+                        known = scene.squeeze(duct, i, g.center(q)).map_or(-1.0, |v| v as f32);
+                        s.squeezed[i] = known;
+                        s.squeezed_touched.push(i);
+                    }
+                    if known < 0.0 {
                         free = false;
                         break;
-                    };
+                    }
+                    let squeeze = known as f64;
                     // L'ovalizzazione si usa solo quando non c'è un percorso pulito.
                     factor += traffic.factor(i) * if squeeze > 0.0 { 6.0 } else { 1.0 };
                     next = i;
@@ -984,7 +1005,7 @@ fn ladder(ctx: &Ctx, base: &Duct, traffic: &Congestion, work: &mut Search) -> Ch
                 for (radius, points) in ctx.fixed {
                     stamp(&s2, &mut c2.occupancy, points, radius + ctx.widest - HOSE_SQUEEZE, 40);
                 }
-                let w2 = Search { limit: 150_000, cost: vec![f32::INFINITY; size2 * 8 + 1], previous: vec![0; size2 * 8 + 1], touched: Vec::new() };
+                let w2 = Search::new(150_000, size2);
                 (s2, w2, c2)
             };
             let mut probe = base.clone();
@@ -1082,7 +1103,7 @@ pub fn route(data: &[f64]) -> Vec<f64> {
     // Scena con i soli tubi fissi: chi fallisce nel traffico si riprova qui
     // prima di darlo per impossibile (il traffico blocca anche i raddrizzamenti).
     let clear = Congestion { occupancy: traffic.occupancy.clone(), history: vec![0.0; size], pressure: traffic.pressure };
-    let mut work = Search { limit: 200_000, cost: vec![f32::INFINITY; size * 8 + 1], previous: vec![0; size * 8 + 1], touched: Vec::new() };
+    let mut work = Search::new(200_000, size);
     let ctx = Ctx { scene: &scene, clear: &clear, fixed: &fixed, widest, reach, descend };
     // Coda facoltativa: 1 = solo le varianti dei tubi indicati (un worker di un
     // gruppo), 2 = varianti già scelte da altri worker, poi il negoziato.
@@ -1197,7 +1218,7 @@ pub fn route(data: &[f64]) -> Vec<f64> {
             stale = 0;
         }
         // Conflitti fermi da diversi giri: insistere costa secondi e non li scioglie.
-        if conflicts == 0 || stale >= 14 {
+        if conflicts == 0 || stale >= 7 {
             break;
         }
         traffic.pressure *= 1.6;
