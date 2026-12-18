@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crossingPairs, optimizeOrder, portCost } from "./auto-ports";
+import { bestSides, crossingPairs, optimizeOrder, portCost } from "./auto-ports";
 
 describe("ordine stacchi automatico", () => {
   it("trova l'ordine senza incroci", () => {
@@ -34,4 +34,12 @@ it("lo stacco girato verso la bocchetta costa meno di quello opposto", () => {
   const away = portCost({ mouth, dir: { x: -1, y: 0 } }, end).cost;
   expect(toward).toBeLessThan(sideways);
   expect(sideways).toBeLessThan(away);
+});
+
+it("gira ogni stacco verso la sua bocchetta, e lascia stare guadagni minimi", () => {
+  // Stacco 0 con la bocchetta a sinistra, stacco 1 a destra: il fronte costa un'inversione.
+  const want = ["left", "right"];
+  const cost = (sides: readonly string[]) => sides.reduce((sum, side, i) => sum + (side === want[i] ? 1 : side === "front" ? 2 : 3), 0);
+  expect(bestSides(["front", "front"], cost)).toEqual(["left", "right"]);
+  expect(bestSides(["front", "front"], (sides) => (sides[0] === "left" ? 0.95 : 1))).toBeNull();
 });

@@ -370,5 +370,109 @@ export function optimizePlenumPortOrders(project: Project): Project {
     );
     all = [...cache.values()].flat();
   }
+  // Poi il lato di ogni stacco. shortcut: solo plenum con almeno due bocchette;
+  // su quelli a una sola la stima in pianta ha lasciato tubi irrisolti nei
+  // progetti sp (bocchetta in un finto pilastro): estenderlo quando la stima
+  // conoscerà il cavedio.
+  for (const plenum of machinePlenums) {
+    const own = new Set((cache.get(plenum.id) ?? []).map((segment) => segment.key));
+    if (own.size < 2) continue;
+    const plenumDucts = (current.ducts ?? []).filter((duct) =>
+      own.has(duct.terminalId ?? ""),
+    );
+    if (plenumDucts.some((duct) => duct.locked || duct.decisionOrigin === "manual"))
+      continue;
+    const other = all.filter((segment) => !own.has(segment.key));
+    const total = (segments: PlanSegment[]) =>
+      segments.reduce((sum, item) => sum + (item.cost ?? 0), 0) +
+      CROSSING_M * crossingPairs([...segments, ...other], own).size;
+    const next = withBestSides(current, plenum.id, total);
+    if (next === current) continue;
+    current = next;
+    cache.set(
+      plenum.id,
+      plenumSegments(current, current.plenums.find((item) => item.id === plenum.id)!),
+    );
+    all = [...cache.values()].flat();
+  }
   return current;
+}
+
+const SIDES = ["front", "left", "right"] as const;
+
+/**
+ * Lato di ogni stacco, come lo sceglie l'installatore: verso la sua bocchetta,
+ * così il flessibile non esce dalla parte opposta per poi girarsi. Solo sui
+ * plenum proposti: un lato scelto nel configuratore (plenum «manual») resta.
+ * Un lato per volta, finché il costo stimato (lunghezza, curve, inversioni,
+ * incroci) scende di almeno MIN_GAIN_M.
+ */
+function withBestSides(
+  project: Project,
+  plenumId: string,
+  total: (segments: PlanSegment[]) => number,
+): Project {
+  const plenum = project.plenums.find((item) => item.id === plenumId)!;
+  if (plenum.status !== "proposed") return project;
+  const count = plenumSlots(project, plenum).length;
+  if (!count) return project;
+  const withSides = (sides: readonly (typeof SIDES)[number][]) => ({
+    ...project,
+    plenums: project.plenums.map((item) =>
+      item.id === plenumId
+        ? {
+            ...item,
+            connectionPositions: [...sides],
+            connectionPosition: sides.every((side) => side === sides[0])
+              ? sides[0]
+              : undefined,
+          }
+        : item,
+    ),
+  });
+  const cost = (sides: readonly (typeof SIDES)[number][]) => {
+    const candidate = withSides(sides);
+    const body = candidate.plenums.find((item) => item.id === plenumId)!;
+    // Faccia che il corpo non sa disporre (stacchi fuori o sovrapposti): scartata.
+    if (plenumSlots(candidate, body).length < count) return Infinity;
+    return total(plenumSegments(candidate, body));
+  };
+  const saved = Array.from({ length: count }, (_, index) => {
+    const side =
+      plenum.connectionPositions?.[index] ?? plenum.connectionPosition;
+    return SIDES.find((item) => item === side) ?? "front";
+  });
+  const best = bestSides(saved, cost);
+  return best ? withSides(best) : project;
+}
+
+type Side = (typeof SIDES)[number];
+
+/**
+ * Un lato per volta, finché il costo scende; `null` se il guadagno resta sotto
+ * MIN_GAIN_M (gli stacchi restano dove sono).
+ */
+export function bestSides(
+  saved: readonly Side[],
+  cost: (sides: readonly Side[]) => number,
+): Side[] | null {
+  let best = [...saved];
+  let bestCost = cost(best);
+  const start = bestCost;
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    let improved = false;
+    for (let index = 0; index < best.length; index++)
+      for (const side of SIDES) {
+        if (best[index] === side) continue;
+        const candidate = best.map((item, i) => (i === index ? side : item));
+        const value = cost(candidate);
+        if (value < bestCost - 1e-6) {
+          best = candidate;
+          bestCost = value;
+          improved = true;
+        }
+      }
+    if (!improved) break;
+  }
+  return bestCost <= start - MIN_GAIN_M ? best : null;
 }
