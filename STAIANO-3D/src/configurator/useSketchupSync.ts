@@ -40,7 +40,7 @@ export function useSketchupSync() {
   const connect = useCallback(() => {
     setStatus(`Imposta in SketchUp la stessa origine: ${location.origin}`);
     const token = window.prompt(
-      `Codice mostrato in SketchUp (Estensioni → Staiano Live Sync → Avvia); in SketchUp imposta come origine: ${location.origin}`,
+      `Codice mostrato in SketchUp (Estensioni → Auris 3D Utilities → Staiano Live Sync: avvia); in SketchUp imposta come origine: ${location.origin}`,
     );
     if (!token) return;
     if (!/^[a-f0-9]{48}$/.test(token)) {

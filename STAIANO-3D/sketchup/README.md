@@ -1,5 +1,7 @@
 # Staiano Live Sync per SketchUp — prototipo sperimentale
 
+Il Live Sync non è più un'estensione separata: fa parte di **Auris 3D Utilities** (sorgenti in `C:\local-software\pbr-bridge\sketchup\pbr_bridge_link\staiano_sync\`, test in `pbr-bridge\tuning\test_staiano_sync*.rb`). Se è installata la vecchia estensione «Staiano Live Sync (sperimentale)», disinstallarla.
+
 Il prototipo collega un progetto Staiano a un modello SketchUp sullo stesso PC. Le rappresentazioni sono **schematiche**: apparecchi e plenum sono parallelepipedi, i canali hanno sezioni schematiche. Non riproducono le geometrie dettagliate, texture o finiture multiple del visualizzatore Staiano. Gli apparecchi incompleti o senza una posa risolvibile possono essere esclusi.
 
 Sono rappresentate unità esterne HVAC e idroniche, unità interne, radiatori, ventilconvettori, terminali, comandi, plenum, percorsi aeraulici risolvibili, muri rettilinei e loro porte/finestre. Posizione, quota e rotazione delle unità esterne sono modificabili in entrambe le direzioni. Per gli altri apparecchi è supportato lo spostamento in pianta solo se il risultato esatto rispetta i vincoli di Staiano; quota e rotazione restano determinate dal progetto. I percorsi con punti intermedi salvati espongono maniglie modificabili in SketchUp, una alla volta: gli estremi restano collegati. I percorsi automatici senza punti salvati sono visibili, ma non modificabili da SketchUp. Le tubazioni idroniche non sono sincronizzate.
@@ -10,11 +12,11 @@ Il colore RGB assegnato **all'intero gruppo** può essere sincronizzato come pre
 
 ## Installazione e uso
 
-1. In SketchUp aprire **Gestione estensioni → Installa estensione**, selezionare `staiano-live-sync.rbz`, poi aprire e salvare una copia di un modello dedicato alla prova.
+1. Installare in SketchUp l'estensione **Auris 3D Utilities** (`pbr-bridge-sketchup.rbz`), poi aprire e salvare una copia di un modello dedicato alla prova.
 2. Aprire Staiano sullo stesso PC (ad es. `https://hvac.internal.staianopoint.com` sul dominio interno, oppure `http://127.0.0.1:3015` in locale) e caricare un progetto modificabile. L'origine da usare in SketchUp è quella che vedi nella barra degli indirizzi del browser quando apri Staiano (es. `https://hvac.internal.staianopoint.com`).
-3. In SketchUp scegliere **Estensioni → Staiano Live Sync → Avvia**. La finestra mostra il codice temporaneo e l'origine di Staiano predefinita (`http://127.0.0.1:3015`): sostituirla con l'origine esatta vista al punto 2 (in alternativa, quella mostrata dallo stato in Staiano dopo aver cliccato Live Sync). Copiare il codice.
+3. In SketchUp scegliere **Estensioni → Auris 3D Utilities → Staiano Live Sync: avvia**. La finestra mostra il codice temporaneo e l'origine di Staiano predefinita (`http://127.0.0.1:3015`): sostituirla con l'origine esatta vista al punto 2 (in alternativa, quella mostrata dallo stato in Staiano dopo aver cliccato Live Sync). Copiare il codice.
 4. In Staiano aprire **File → Per altri programmi → Live Sync SketchUp · sperimentale** e incollare il codice. Usare una sola scheda browser per sessione e mantenere entrambi i programmi aperti. Il servizio ascolta solo su `127.0.0.1:28484`.
-5. Per interrompere usare il pulsante in Staiano e **Estensioni → Staiano Live Sync → Arresta** in SketchUp. Per ricollegarsi arrestare e riavviare l'estensione e usare il nuovo codice.
+5. Per interrompere usare il pulsante in Staiano e **Estensioni → Auris 3D Utilities → Staiano Live Sync: arresta** in SketchUp. Per ricollegarsi arrestare e riavviare il Live Sync e usare il nuovo codice.
 
 Le alternative usano tag identificati dai loro ID. I componenti condivisi restano unici e hanno un tag per il loro insieme di appartenenze. All'avvio e al cambio dell'alternativa attiva in Staiano, vengono mostrati i tag che la comprendono. Regolare manualmente i tag in SketchUp non cambia l'alternativa attiva in Staiano.
 

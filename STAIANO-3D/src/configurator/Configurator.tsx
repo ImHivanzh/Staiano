@@ -2397,14 +2397,6 @@ export function Configurator() {
                         <Cube aria-hidden="true" />
                         {sketchupSync.connected ? "Interrompi Live Sync SketchUp" : "Live Sync SketchUp · sperimentale"}
                       </button>
-                      <a
-                        className="bottone"
-                        href="/sketchup/staiano-live-sync.rbz"
-                        download
-                      >
-                        <Cube aria-hidden="true" />
-                        Scarica plugin SketchUp (.rbz)
-                      </a>
                       <p role="status">{sketchupSync.status}</p>
                       <button
                         className="bottone"
