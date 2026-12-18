@@ -17,7 +17,7 @@ export type ProjectWorkerPhase = "lettura" | ProjectOpenPhase | "percorsi";
 /** Apertura del file, calcolo dei percorsi indicati, oppure controlli del progetto. */
 type Request =
   | { buffer: ArrayBuffer }
-  | { kind: "percorsi"; project: Project; ids: string[] }
+  | { kind: "percorsi"; project: Project; ids: string[]; hits?: boolean; quick?: boolean }
   | { kind: "controlli"; project: Project }
   | { kind: "ripara"; project: Project }
   | { kind: "negozia"; project: Project };
@@ -29,7 +29,7 @@ let module: Promise<NegotiateWasm> | null = null;
  * rifare, gli altri restano dove sono e fanno da ostacolo. Durante il calcolo un
  * segno di vita ogni 5 s tiene vivo il watchdog di chi aspetta.
  */
-async function rustRoutes(project: Project, only?: Set<string>, phase?: string, keepPlenums = false) {
+async function rustRoutes(project: Project, only?: Set<string>, phase?: string, keepPlenums = false, quick = false) {
   module ??= WebAssembly.instantiateStreaming(fetch("/wasm/staiano_geometry.wasm"), negotiateImports).then(
     ({ instance }) => instance.exports as unknown as NegotiateWasm,
   );
@@ -40,7 +40,7 @@ async function rustRoutes(project: Project, only?: Set<string>, phase?: string, 
   // Al massimo 4: ognuno tiene la sua scena (150-180 MB) e il browser ha un tetto di memoria.
   const pool = routerPool(Math.min(4, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)));
   try {
-    const result = await negotiate(project, wasm, only, pool, keepPlenums);
+    const result = await negotiate(project, wasm, only, pool, keepPlenums, quick);
     if (phase) self.postMessage({ phase, progress: { done: total, total } });
     return result;
   } finally {
@@ -107,10 +107,13 @@ self.onmessage = async (event: MessageEvent<Request>) => {
       self.postMessage({ kind: "controlli", checks });
       return;
     }
+    const routed = (await rustRoutes(data.project, new Set(data.ids), "percorsi", true, data.quick)).project;
     self.postMessage({
       kind: "percorsi",
       // La pagina applica solo i canali: l'ordine degli stacchi non deve cambiare.
-      ducts: (await rustRoutes(data.project, new Set(data.ids), "percorsi", true)).project.ducts ?? [],
+      ducts: routed.ducts ?? [],
+      // Anteprima del plenum: i tubi in urto si controllano qui, fuori dal thread della pagina.
+      collisions: data.hits && !data.quick ? [...findDuctCollisions(routed, ductScenePaths(routed)).keys()] : undefined,
     });
   } catch (e) {
     self.postMessage({

@@ -2508,6 +2508,26 @@ input[type="checkbox"] {
 .riquadro-apribile > :last-child {
   margin-bottom: 16px;
 }
+/* Il contenuto non allunga la pagina: si apre come pannello laterale. */
+.riquadro-apribile[open] > :not(summary) {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  bottom: 16px;
+  width: min(440px, calc(100vw - 32px));
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  z-index: 40;
+  background: #fff;
+  border: 1px solid var(--bordo);
+  border-radius: var(--r);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.riquadro-apribile[open] > summary {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
 .pannello-canali {
   display: flex;
   flex-direction: column;

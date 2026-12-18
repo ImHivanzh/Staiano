@@ -85,6 +85,9 @@ type State = {
   /** Plenum le cui stanze di percorso si scelgono cliccando la pianta. */
   routePickPlenumId: string | null;
   setRoutePickPlenumId(id: string | null): void;
+  /** Progetto in anteprima (plenum in modifica): la pianta lo disegna al posto del salvato, senza salvarlo. */
+  planPreview: Project | null;
+  setPlanPreview(project: Project | null): void;
   /** Include o esclude una stanza dal percorso del plenum scelto in pianta. */
   toggleRouteRoom(roomId: string): void;
   openInstallationPlan(id: string): void;
@@ -154,6 +157,10 @@ export const useProjectStore = create<State>((set, get) => ({
   installationPlanId: null,
   ductedInstallationId: null,
   routePickPlenumId: null,
+  planPreview: null,
+  setPlanPreview(project) {
+    set({ planPreview: project });
+  },
   setRoutePickPlenumId(id) {
     set({ routePickPlenumId: id });
   },

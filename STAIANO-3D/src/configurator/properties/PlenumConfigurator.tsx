@@ -1,7 +1,19 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  cancelPreviewRoutes,
+  previewRoutes,
+} from "@/services/ducted/preview-routes";
+import {
+  compareRoutes,
+  idsToRoute,
+  projectWithPlenum,
+  type RouteChange,
+} from "@/domain/ducted/plenum-preview";
 import type { Plenum, Project } from "@/schemas/project";
-import { FullscreenDialog } from "@/configurator/FullscreenDialog";
+import { PlenumView3D } from "./PlenumView3D";
+import { createPortal } from "react-dom";
+import { X } from "@phosphor-icons/react";
 import { useProjectStore } from "@/stores/project-store";
 import { releaseFlexibleRoutes } from "@/domain/ducted/manual-routes";
 import { calculatePlenum, PLENUM_DIAMETERS_MM } from "@/domain/ducted/plenum";
@@ -218,6 +230,92 @@ export function PlenumConfigurator({
     );
   };
 
+  // Anteprima in tempo reale: a ogni modifica ricalcola ottimizzazioni e
+  // percorsi come farebbe «Applica», senza toccare il progetto.
+  const [effect, setEffect] = useState<{
+    busy: boolean;
+    rows: RouteChange[];
+  } | null>(null);
+  const bodyDepth =
+    draft.portPositions && layout.machine ? layout.totalDepthMm : undefined;
+  useEffect(() => {
+    const systemId = draft.systemId;
+    if (!systemId || draft === plenum) {
+      setEffect(null);
+      useProjectStore.getState().setPlanPreview(null);
+      return;
+    }
+    let stale = false;
+    setEffect((old) => ({ busy: true, rows: old?.rows ?? [] }));
+    const timer = window.setTimeout(async () => {
+      try {
+        const after = projectWithPlenum(
+          project,
+          bodyDepth ? { ...draft, depthMm: bodyDepth } : draft,
+        );
+        // Subito il corpo nuovo con i percorsi di prima; i nuovi arrivano dal router.
+        useProjectStore
+          .getState()
+          .setPlanPreview({ ...after, ducts: project.ducts });
+        const ids = idsToRoute(after, systemId);
+        const result = ids.length
+          ? await previewRoutes(after, ids, (quick) => {
+              if (stale) return;
+              const merged = (after.ducts ?? []).map((d) => quick.find((x) => x.id === d.id) ?? d);
+              useProjectStore.getState().setPlanPreview({ ...after, ducts: merged });
+            })
+          : null;
+        const colliding = result?.colliding ?? new Set<string>();
+        const ducts = result?.ducts ?? [];
+        if (stale) return;
+        // Sostituito da una modifica più recente, o calcolo fallito: resta l'anteprima di prima.
+        if (ids.length && !result) {
+          setEffect((old) => (old ? { ...old, busy: false } : old));
+          return;
+        }
+        const routed = ducts.length
+          ? {
+              ...after,
+              ducts: (after.ducts ?? []).map(
+                (d) => ducts.find((x) => x.id === d.id) ?? d,
+              ),
+            }
+          : after;
+        // La pianta disegna subito il corpo nuovo e i percorsi appena calcolati.
+        useProjectStore.getState().setPlanPreview(routed);
+        const rows = compareRoutes(project, routed, systemId, colliding);
+        setEffect({
+          busy: false,
+          rows,
+        });
+      } catch {
+        if (!stale) setEffect({ busy: false, rows: [] });
+      }
+    }, 250);
+    return () => {
+      stale = true;
+      cancelPreviewRoutes();
+      window.clearTimeout(timer);
+    };
+  }, [draft, plenum, project, bodyDepth]);
+  // Chiusa la scheda la pianta torna al progetto salvato.
+  useEffect(() => () => useProjectStore.getState().setPlanPreview(null), []);
+  const footprint = (l: PlenumLayout) =>
+    `${Math.round(l.widthMm)} × ${Math.round(l.totalDepthMm)} mm in pianta, h ${Math.round(l.heightMm)} mm`;
+  const before = plenumLayout(project, plenum);
+  const grown =
+    Math.round(layout.totalDepthMm) !== Math.round(before.totalDepthMm) ||
+    Math.round(layout.widthMm) !== Math.round(before.widthMm) ||
+    Math.round(layout.heightMm) !== Math.round(before.heightMm);
+  const changed = (effect?.rows ?? []).filter(
+    (r) =>
+      r.hits ||
+      r.beforeM === null ||
+      r.afterM === null ||
+      Math.abs(r.afterM - r.beforeM) > 0.02,
+  );
+  const hitCount = (effect?.rows ?? []).filter((r) => r.hits).length;
+
   const apply = () => {
     commit((p) =>
       releaseFlexibleRoutes(
@@ -238,6 +336,18 @@ export function PlenumConfigurator({
     if (!useProjectStore.getState().error) onClose();
   };
 
+  // Ordine degli stacchi per bocchetta: trascinare una riga sposta quel ramo su un altro stacco.
+  const order = [...new Set(layout.ports.map((item) => item.terminalId).filter((id): id is string => !!id))];
+  const dragFrom = useRef<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  const reorder = (from: number, to: number) => {
+    if (from === to) return;
+    const next = [...order];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setDraft({ ...draft, portOrder: next, portOrderManual: true });
+    const moved = layout.ports.find((item) => item.terminalId === order[from]);
+    if (moved) setSelected(moved.index);
+  };
   const label = (index: number) => {
     const id = layout.ports.find((p) => p.index === index)?.terminalId;
     return id ? (codes.get(id) ?? "") : "";
@@ -248,301 +358,382 @@ export function PlenumConfigurator({
     ["depthMm", layout.machine ? "Profondità scatola" : "Profondità"],
   ];
 
-  return (
-    <FullscreenDialog
-      open
-      title={`Configuratore plenum di ${draft.use === "return" ? "ripresa" : "mandata"}`}
-      closeLabel="Chiudi senza applicare"
-      onClose={onClose}
-      footer={
-        <div className={styles.footer}>
-          <span role="status" className={issues.size ? styles.warn : styles.ok}>
-            {issues.size
-              ? `${issues.size} stacchi si toccano o escono dalla faccia`
-              : "Stacchi a posto"}
-          </span>
-          <button type="button" className="bottone chiara" onClick={onClose}>
-            Annulla
-          </button>
-          <button type="button" className="bottone" onClick={apply}>
-            Applica al progetto
-          </button>
-        </div>
-      }
+  const panel = (
+    <aside
+      className={styles.panel}
+      aria-label={`Configuratore plenum di ${draft.use === "return" ? "ripresa" : "mandata"}`}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Escape") onClose();
+      }}
     >
-      <div className={styles.layout}>
-        <div className={styles.canvas}>
-          <svg
-            viewBox={frozenView ?? viewBox}
-            role="group"
-            aria-label="Facce del plenum: trascina gli stacchi e i bordi"
-            onPointerMove={move}
-            onPointerUp={release}
-            onPointerCancel={release}
-          >
-            {faces.map((face) => {
-              const bottom = height;
-              const top = bottom - face.h;
-              const [across, up] = sizeKeys(face.face);
-              return (
-                <g key={face.face}>
-                  <rect
-                    x={face.x}
-                    y={top}
-                    width={face.w}
-                    height={face.h}
-                    rx={12}
-                    className={styles.face}
-                  />
-                  <path
-                    className={styles.axis}
-                    d={`M ${face.x + face.w / 2} ${top} V ${bottom} M ${face.x} ${bottom - face.h / 2} H ${face.x + face.w}`}
-                  />
-                  <text
-                    x={face.x + face.w / 2}
-                    y={bottom + 70}
-                    className={styles.title}
+      <header className={styles.panelHeader}>
+        <h2>Plenum di {draft.use === "return" ? "ripresa" : "mandata"}</h2>
+        <button
+          type="button"
+          className="bottone"
+          aria-label="Chiudi senza applicare"
+          title="Chiudi senza applicare (Esc)"
+          onClick={onClose}
+        >
+          <X aria-hidden="true" />
+        </button>
+      </header>
+      <div className={styles.panelBody}>
+        <div className={styles.layout}>
+          <div className={styles.canvas}>
+            <svg
+              viewBox={frozenView ?? viewBox}
+              role="group"
+              aria-label="Facce del plenum: trascina gli stacchi e i bordi"
+              onPointerMove={move}
+              onPointerUp={release}
+              onPointerCancel={release}
+            >
+              {faces.map((face) => {
+                const bottom = height;
+                const top = bottom - face.h;
+                const [across, up] = sizeKeys(face.face);
+                return (
+                  <g key={face.face}>
+                    <rect
+                      x={face.x}
+                      y={top}
+                      width={face.w}
+                      height={face.h}
+                      rx={12}
+                      className={styles.face}
+                    />
+                    <path
+                      className={styles.axis}
+                      d={`M ${face.x + face.w / 2} ${top} V ${bottom} M ${face.x} ${bottom - face.h / 2} H ${face.x + face.w}`}
+                    />
+                    <text
+                      x={face.x + face.w / 2}
+                      y={bottom + 70}
+                      className={styles.title}
+                    >
+                      {FACE_LABEL[face.face]}
+                    </text>
+                    <text
+                      x={face.x + face.w / 2}
+                      y={top - 40}
+                      className={styles.dim}
+                    >
+                      {Math.round(faceSize(face.face, layout).a)} ×{" "}
+                      {Math.round(faceSize(face.face, layout).b)}
+                    </text>
+                    <rect
+                      data-testid={`bordo-alto-${face.face}`}
+                      x={face.x + face.w / 2 - 50}
+                      y={top - 14}
+                      width={100}
+                      height={28}
+                      rx={14}
+                      className={styles.handleY}
+                      onPointerDown={(e) =>
+                        grab(e, { kind: "size", key: up, sign: -1 })
+                      }
+                    />
+                    <rect
+                      data-testid={`bordo-lato-${face.face}`}
+                      // Il fianco sinistro si tira verso fuori.
+                      x={(face.face === "left" ? face.x : face.x + face.w) - 14}
+                      y={bottom - face.h / 2 - 50}
+                      width={28}
+                      height={100}
+                      rx={14}
+                      className={styles.handleX}
+                      onPointerDown={(e) =>
+                        grab(e, {
+                          kind: "size",
+                          key: across,
+                          // La faccia è ancorata a sinistra: il centro segue.
+                          sign: face.face === "left" ? -1 : 1,
+                        })
+                      }
+                    />
+                  </g>
+                );
+              })}
+              {layout.ports.map((item) => {
+                const view = faces.find((f) => f.face === item.face);
+                if (!view) return null;
+                const size = faceSize(item.face, layout);
+                const cx = view.x + view.w / 2 + item.u * size.a * view.flip;
+                const cy = height - view.h / 2 - item.v * size.b;
+                const r = item.diameterMm / 2;
+                return (
+                  <g
+                    key={item.index}
+                    role={fixed ? "img" : "button"}
+                    tabIndex={fixed ? undefined : 0}
+                    data-testid="stacco"
+                    aria-label={`Stacco ${item.index + 1} ${label(item.index)}, ${FACE_LABEL[item.face]}, diametro ${item.diameterMm} mm`}
+                    aria-pressed={fixed ? undefined : selected === item.index}
+                    className={`${styles.port} ${fixed ? styles.fixed : ""} ${issues.has(item.index) ? styles.bad : ""} ${selected === item.index ? styles.selected : ""}`}
+                    onPointerDown={(e) => {
+                      if (fixed) return;
+                      setSelected(item.index);
+                      e.currentTarget.focus();
+                      grab(e, { kind: "port", index: item.index });
+                    }}
+                    onFocus={() => setSelected(item.index)}
+                    onKeyDown={(e) => keys(e, item.index)}
                   >
-                    {FACE_LABEL[face.face]}
-                  </text>
-                  <text
-                    x={face.x + face.w / 2}
-                    y={top - 40}
-                    className={styles.dim}
-                  >
-                    {Math.round(faceSize(face.face, layout).a)} ×{" "}
-                    {Math.round(faceSize(face.face, layout).b)}
-                  </text>
-                  <rect
-                    data-testid={`bordo-alto-${face.face}`}
-                    x={face.x + face.w / 2 - 50}
-                    y={top - 14}
-                    width={100}
-                    height={28}
-                    rx={14}
-                    className={styles.handleY}
-                    onPointerDown={(e) =>
-                      grab(e, { kind: "size", key: up, sign: -1 })
-                    }
-                  />
-                  <rect
-                    data-testid={`bordo-lato-${face.face}`}
-                    // Il fianco sinistro si tira verso fuori.
-                    x={(face.face === "left" ? face.x : face.x + face.w) - 14}
-                    y={bottom - face.h / 2 - 50}
-                    width={28}
-                    height={100}
-                    rx={14}
-                    className={styles.handleX}
-                    onPointerDown={(e) =>
-                      grab(e, {
-                        kind: "size",
-                        key: across,
-                        // La faccia è ancorata a sinistra: il centro segue.
-                        sign: face.face === "left" ? -1 : 1,
-                      })
-                    }
-                  />
-                </g>
-              );
-            })}
-            {layout.ports.map((item) => {
-              const view = faces.find((f) => f.face === item.face);
-              if (!view) return null;
-              const size = faceSize(item.face, layout);
-              const cx = view.x + view.w / 2 + item.u * size.a * view.flip;
-              const cy = height - view.h / 2 - item.v * size.b;
-              const r = item.diameterMm / 2;
-              return (
-                <g
-                  key={item.index}
-                  role={fixed ? "img" : "button"}
-                  tabIndex={fixed ? undefined : 0}
-                  data-testid="stacco"
-                  aria-label={`Stacco ${item.index + 1} ${label(item.index)}, ${FACE_LABEL[item.face]}, diametro ${item.diameterMm} mm`}
-                  aria-pressed={fixed ? undefined : selected === item.index}
-                  className={`${styles.port} ${fixed ? styles.fixed : ""} ${issues.has(item.index) ? styles.bad : ""} ${selected === item.index ? styles.selected : ""}`}
-                  onPointerDown={(e) => {
-                    if (fixed) return;
-                    setSelected(item.index);
-                    e.currentTarget.focus();
-                    grab(e, { kind: "port", index: item.index });
-                  }}
-                  onFocus={() => setSelected(item.index)}
-                  onKeyDown={(e) => keys(e, item.index)}
-                >
-                  <circle cx={cx} cy={cy} r={r} />
-                  <circle cx={cx} cy={cy} r={r * 0.72} />
-                  <text x={cx} y={cy}>
-                    {item.index + 1}
-                  </text>
-                  <text x={cx} y={cy + r * 0.45} className={styles.code}>
-                    {label(item.index)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          <p className={styles.hint}>
-            {fixed
-              ? "Gli stacchi sono quelli del plenum della bocchetta; tira le maniglie per cambiare misura."
-              : `Trascina gli stacchi per spostarli${layout.machine ? ", anche da una faccia all'altra" : ""}; tira le maniglie per cambiare misura. Frecce: 10 mm, con Maiusc 50 mm.`}
-          </p>
-        </div>
-        <aside className={styles.side}>
-          <section>
-            <h3>Misure corpo (mm)</h3>
-            {sizes.map(([key, name]) => (
-              <label key={key}>
-                <span>{name}</span>
-                <input
-                  type="number"
-                  min={100}
-                  max={key === "depthMm" ? 2000 : 5000}
-                  step={10}
-                  // Si applica uscendo dal campo: digitando non si taglia.
-                  key={Math.round(layout[key])}
-                  defaultValue={Math.round(layout[key])}
-                  onBlur={(e) => {
-                    const value = Number(e.currentTarget.value);
-                    if (value && value !== Math.round(layout[key]))
-                      resize(key, value);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                />
-              </label>
-            ))}
-            {layout.machine && (
-              <p className={styles.hint}>
-                Lunghezza totale con raccordo e collari:{" "}
-                {Math.round(layout.totalDepthMm)} mm. Un corpo più grande
-                dell&apos;attacco macchina allunga il raccordo.
-              </p>
-            )}
-          </section>
-          {!layout.machine && !fixed && (
+                    <circle cx={cx} cy={cy} r={r} />
+                    <circle cx={cx} cy={cy} r={r * 0.72} />
+                    <text x={cx} y={cy}>
+                      {item.index + 1}
+                    </text>
+                    <text x={cx} y={cy + r * 0.45} className={styles.code}>
+                      {label(item.index)}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+            <p className={styles.hint}>
+              {fixed
+                ? "Gli stacchi sono quelli del plenum della bocchetta; tira le maniglie per cambiare misura."
+                : `Trascina gli stacchi per spostarli${layout.machine ? ", anche da una faccia all'altra" : ""}; tira le maniglie per cambiare misura. Frecce: 10 mm, con Maiusc 50 mm.`}
+            </p>
+          </div>
+          <div className={styles.view3d}>
+            <PlenumView3D
+              layout={layout}
+              issues={issues}
+              selected={selected}
+              onSelect={(index) => !fixed && setSelected(index)}
+            />
+          </div>
+          <aside className={styles.side}>
             <section>
-              <h3>Faccia degli stacchi</h3>
-              <div className={styles.chips}>
-                {SIDES.map(([value, name]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="bottone piccolo chiara"
-                    aria-pressed={draft.connectionPosition === value}
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        connectionPosition: value,
-                        connectionPositions: Array(draft.portCount ?? 1).fill(
-                          value,
-                        ),
-                        portPositions: undefined,
-                        status: "manual",
-                        catalogueBody: false,
-                      })
-                    }
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          <section>
-            <h3>Stacchi</h3>
-            {fixed || derived ? (
-              <p className={styles.hint}>
-                {fixed
-                  ? `${layout.ports.length} × Ø ${draft.portDiameterMm ?? 160} mm, definiti dal plenum della bocchetta: non modificabili.`
-                  : "Numero e diametri arrivano dalle bocchette collegate."}
-              </p>
-            ) : (
-              <>
-                <label>
-                  <span>Quanti</span>
+              <h3>Misure corpo (mm)</h3>
+              {sizes.map(([key, name]) => (
+                <label key={key}>
+                  <span>{name}</span>
                   <input
                     type="number"
-                    min={1}
-                    max={24}
-                    value={draft.portCount ?? 1}
-                    onChange={(e) => {
-                      const count = Math.round(Number(e.currentTarget.value));
-                      if (count < 1 || count > 24) return;
-                      setDraft({
-                        ...draft,
-                        portCount: count,
-                        connectionPositions: undefined,
-                        portPositions: undefined,
-                        status: "manual",
-                        catalogueBody: false,
-                      });
+                    min={100}
+                    max={key === "depthMm" ? 2000 : 5000}
+                    step={10}
+                    // Si applica uscendo dal campo: digitando non si taglia.
+                    key={Math.round(layout[key])}
+                    defaultValue={Math.round(layout[key])}
+                    onBlur={(e) => {
+                      const value = Number(e.currentTarget.value);
+                      if (value && value !== Math.round(layout[key]))
+                        resize(key, value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
                     }}
                   />
                 </label>
-                <label>
-                  <span>Diametro (mm)</span>
-                  <select
-                    value={draft.portDiameterMm ?? 160}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        portDiameterMm: Number(e.currentTarget.value),
-                        status: "manual",
-                        catalogueBody: false,
-                      })
-                    }
-                  >
-                    {[
-                      ...new Set([
-                        ...PLENUM_DIAMETERS_MM,
-                        draft.portDiameterMm ?? 160,
-                      ]),
-                    ]
-                      .sort((a, b) => a - b)
-                      .map((value) => (
-                        <option key={value} value={value}>
-                          Ø {value}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </>
-            )}
-            {port && !fixed && (
-              <p className={styles.chosen}>
-                <strong>
-                  Stacco {port.index + 1} {label(port.index)}
-                </strong>
-                <br />Ø {port.diameterMm} · {FACE_LABEL[port.face]}
-                <br />
-                Dal centro:{" "}
-                {Math.round(port.u * faceSize(port.face, layout).a)} mm
-                orizz., {Math.round(port.v * faceSize(port.face, layout).b)} mm
-                vert.
+              ))}
+              <p className={grown ? styles.warn : styles.hint}>
+                Ingombro: {footprint(layout)}
+                {grown ? ` (prima ${footprint(before)})` : ""}
               </p>
+              {layout.machine && (
+                <p className={styles.hint}>
+                  Lunghezza totale con raccordo e collari:{" "}
+                  {Math.round(layout.totalDepthMm)} mm. Un corpo più grande
+                  dell&apos;attacco macchina allunga il raccordo.
+                </p>
+              )}
+            </section>
+            {!layout.machine && !fixed && (
+              <section>
+                <h3>Faccia degli stacchi</h3>
+                <div className={styles.chips}>
+                  {SIDES.map(([value, name]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="bottone piccolo chiara"
+                      aria-pressed={draft.connectionPosition === value}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          connectionPosition: value,
+                          connectionPositions: Array(draft.portCount ?? 1).fill(
+                            value,
+                          ),
+                          portPositions: undefined,
+                          status: "manual",
+                          catalogueBody: false,
+                        })
+                      }
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </section>
             )}
-            {!fixed && (
+            {effect && (
+              <section aria-live="polite">
+                <h3>Effetto sui percorsi {effect.busy ? "· calcolo…" : ""}</h3>
+                <p className={hitCount ? styles.warn : styles.hint}>
+                  {hitCount
+                    ? `${hitCount} flessibili in urto con corpi o altri tubi`
+                    : `${effect.rows.length} flessibili, nessun urto`}
+                  {changed.length ? ` · ${changed.length} cambiano` : ""}
+                </p>
+                {changed.slice(0, 8).map((r) => (
+                  <p key={r.ductId} className={styles.hint}>
+                    {codes.get(r.terminalId ?? "") ?? "Ramo"}:{" "}
+                    {r.beforeM === null ? "nuovo" : `${r.beforeM.toFixed(2)} m`}{" "}
+                    →{" "}
+                    {r.afterM === null
+                      ? "non trovato"
+                      : `${r.afterM.toFixed(2)} m`}
+                    {r.hits ? " ⚠" : ""}
+                  </p>
+                ))}
+              </section>
+            )}
+            <section>
+              <h3>Stacchi</h3>
+              {fixed || derived ? (
+                <p className={styles.hint}>
+                  {fixed
+                    ? `${layout.ports.length} × Ø ${draft.portDiameterMm ?? 160} mm, definiti dal plenum della bocchetta: non modificabili.`
+                    : "Numero e diametri arrivano dalle bocchette collegate."}
+                </p>
+              ) : (
+                <>
+                  <label>
+                    <span>Quanti</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={24}
+                      value={draft.portCount ?? 1}
+                      onChange={(e) => {
+                        const count = Math.round(Number(e.currentTarget.value));
+                        if (count < 1 || count > 24) return;
+                        setDraft({
+                          ...draft,
+                          portCount: count,
+                          connectionPositions: undefined,
+                          portPositions: undefined,
+                          status: "manual",
+                          catalogueBody: false,
+                        });
+                      }}
+                    />
+                  </label>
+                  <label>
+                    <span>Diametro (mm)</span>
+                    <select
+                      value={draft.portDiameterMm ?? 160}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          portDiameterMm: Number(e.currentTarget.value),
+                          status: "manual",
+                          catalogueBody: false,
+                        })
+                      }
+                    >
+                      {[
+                        ...new Set([
+                          ...PLENUM_DIAMETERS_MM,
+                          draft.portDiameterMm ?? 160,
+                        ]),
+                      ]
+                        .sort((a, b) => a - b)
+                        .map((value) => (
+                          <option key={value} value={value}>
+                            Ø {value}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              {layout.machine && !fixed && order.length > 1 && (
+                <ol className={styles.order} aria-label="Ordine degli stacchi: trascina per riordinare">
+                  {order.map((id, i) => (
+                    <li
+                      key={id}
+                      draggable
+                      className={`${styles.orderRow} ${dragOver === i ? styles.orderOver : ""}`}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", String(i));
+                        dragFrom.current = i;
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOver(i);
+                      }}
+                      onDragLeave={() => setDragOver(null)}
+                      onDragEnd={() => setDragOver(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragOver(null);
+                        if (dragFrom.current !== null) reorder(dragFrom.current, i);
+                        dragFrom.current = null;
+                      }}
+                    >
+                      <span aria-hidden="true">⠿</span> {i + 1} · {codes.get(id) ?? "Ramo"}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {port && !fixed && (
+                <p className={styles.chosen}>
+                  <strong>
+                    Stacco {port.index + 1} {label(port.index)}
+                  </strong>
+                  <br />Ø {port.diameterMm} · {FACE_LABEL[port.face]}
+                  <br />
+                  Dal centro:{" "}
+                  {Math.round(port.u * faceSize(port.face, layout).a)} mm
+                  orizz., {Math.round(port.v * faceSize(port.face, layout).b)}{" "}
+                  mm vert.
+                </p>
+              )}
+              {!fixed && (
+                <button
+                  type="button"
+                  className="bottone chiara"
+                  onClick={() =>
+                    setDraft({ ...draft, portPositions: undefined })
+                  }
+                >
+                  Disponi automaticamente
+                </button>
+              )}
               <button
                 type="button"
-                className="bottone chiara"
-                onClick={() => setDraft({ ...draft, portPositions: undefined })}
+                className="bottone tenue"
+                onClick={() => setDraft(plenum)}
               >
-                Disponi automaticamente
+                Ripristina
               </button>
-            )}
-            <button
-              type="button"
-              className="bottone tenue"
-              onClick={() => setDraft(plenum)}
-            >
-              Ripristina
-            </button>
-          </section>
-        </aside>
+            </section>
+          </aside>
+        </div>
       </div>
-    </FullscreenDialog>
+      <footer className={styles.footer}>
+        <span role="status" className={issues.size ? styles.warn : styles.ok}>
+          {issues.size
+            ? `${issues.size} stacchi si toccano o escono dalla faccia`
+            : "Stacchi a posto"}
+        </span>
+        <button type="button" className="bottone chiara" onClick={onClose}>
+          Annulla
+        </button>
+        <button type="button" className="bottone" onClick={apply}>
+          Applica al progetto
+        </button>
+      </footer>
+    </aside>
   );
+  return createPortal(panel, document.body);
 }

@@ -400,6 +400,7 @@ export function Editor2D({
     presentation,
     routePickPlenumId,
     toggleRouteRoom,
+    planPreview,
   } = useProjectStore(
     useShallow((state) => ({
       project: state.project,
@@ -418,9 +419,15 @@ export function Editor2D({
       presentation: state.presentation,
       routePickPlenumId: state.routePickPlenumId,
       toggleRouteRoom: state.toggleRouteRoom,
+      planPreview: state.planPreview,
     })),
   );
-  const project = placement?.project ?? configuration?.project ?? savedProject;
+  // L'anteprima del plenum in modifica vince anche sul progetto di lavoro della configurazione.
+  const project =
+    placement?.project ??
+    planPreview ??
+    configuration?.project ??
+    savedProject;
   // Solo rendering: gli elenchi in pianta seguono lo scenario attivo, mentre
   // hit-test e commit continuano sul progetto completo.
   const viewProject = useMemo(

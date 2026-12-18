@@ -63,8 +63,10 @@ const SWAPS = 40;
  * primo giro lascia problemi, e vince chi ha meno collisioni e tubi irrisolti.
  */
 /** `keepPlenums`: il chiamante tiene solo i canali, quindi niente scambi d'ordine sui plenum. */
-export async function negotiate(project: Project, wasm: NegotiateWasm, only?: Set<string>, pool?: RouterPool, keepPlenums = false): Promise<{ project: Project; warnings: string[] }> {
+export async function negotiate(project: Project, wasm: NegotiateWasm, only?: Set<string>, pool?: RouterPool, keepPlenums = false, quick = false): Promise<{ project: Project; warnings: string[] }> {
   const router: Router = { wasm, pool, keepPlenums };
+  // `quick`: solo il primo giro, senza scambi né conteggio urti (anteprima mentre si trascina).
+  if (quick) return attempt(project, router, true, only);
   const solve = async (input: Project) => fewerHoles(await swapPorts(await attempt(input, router, true, only), router, only), router, only);
   const result = await solve(project);
   if (!(project.ducts ?? []).some((duct) => ductFanRouting(project, duct))) return result;
