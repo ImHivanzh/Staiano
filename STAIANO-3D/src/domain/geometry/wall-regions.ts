@@ -892,6 +892,12 @@ function closeJunctions(walls: WallCandidate[]) {
           continue;
         // Il capo non deve ribaltarsi oltre l'altro estremo.
         if (distance(point, far) < (wall.thicknessUnits ?? 4)) continue;
+        // Accorciare taglia solo lo sbordo: oltre lo spessore c'è un troncone vero.
+        const inward =
+          (point.x - wall[key].x) * (far.x - wall[key].x) +
+            (point.y - wall[key].y) * (far.y - wall[key].y) >
+          0;
+        if (inward && move > (wall.thicknessUnits ?? 4)) continue;
         best = { point, other };
         nearest = move + short;
       }

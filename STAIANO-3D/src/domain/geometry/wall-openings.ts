@@ -325,7 +325,10 @@ export function addWallOpenings(
       if (last && t - last[1] <= 4) last[1] = t;
       else out.push([t, t]);
     }
-    return out.filter(([a, b]) => b - a >= sizes.min);
+    // Anche nella campitura il vuoto si stringe agli stipiti disegnati.
+    return out
+      .filter(([a, b]) => b - a >= sizes.min)
+      .map(([a, b]) => toJambs(w, a, b));
   };
 
   const record = (
@@ -359,7 +362,13 @@ export function addWallOpenings(
       for (let j = 0; j < result.length; j++) {
         if (j === i) continue;
         const other = result[j];
-        const t = Math.max(wall.thicknessUnits ?? 4, other.thicknessUnits ?? 4);
+        // Al più il doppio del più sottile: una linea di faccia non deve
+        // inghiottire il muro spesso accanto.
+        const thin = Math.min(wall.thicknessUnits ?? 4, other.thicknessUnits ?? 4);
+        const t = Math.min(
+          Math.max(wall.thicknessUnits ?? 4, other.thicknessUnits ?? 4),
+          thin * 2,
+        );
         if (
           Math.abs(offset(other.start)) > t * 0.6 ||
           Math.abs(offset(other.end)) > t * 0.6

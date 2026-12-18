@@ -1,7 +1,7 @@
 // Varchi candidati con la risposta giusta, dalle piante sintetiche di tmp/train:
 // npx tsx scripts/verification/opening-data.ts  → tmp/train/data-K.bin
 import { spawn } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { detectWallRegions } from "../../src/domain/geometry/wall-regions";
 
@@ -29,6 +29,10 @@ if (!shards) {
       truth.width,
       truth.height,
       {
+        // Come nell'app: con la maschera della rete dei muri, se c'è.
+        ...(existsSync(`${folder}/${file.slice(0, -5)}.mask`)
+          ? { wallMask: new Uint8Array(readFileSync(`${folder}/${file.slice(0, -5)}.mask`)) }
+          : {}),
         onCandidate: (start, end, features, scan) => {
           const length = Math.hypot(end.x - start.x, end.y - start.y);
           const ux = (end.x - start.x) / length,
