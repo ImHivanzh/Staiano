@@ -36,6 +36,7 @@ const TOP_LEVEL_ARRAY_CAPS = {
   fanCoils: 2000,
   wallControls: 2000,
   floorHeatingSystems: 2000,
+  lightingFixtures: 2000,
   airTerminals: 2000,
   sourceFilesMetadata: 100,
 } as const;

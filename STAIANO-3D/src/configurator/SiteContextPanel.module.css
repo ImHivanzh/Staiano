@@ -1,0 +1,77 @@
+.entry {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.editor,
+.location,
+.buildings {
+  display: grid;
+  gap: 12px;
+}
+
+.editor {
+  padding-bottom: 20px;
+}
+
+.location > a {
+  justify-self: start;
+}
+
+.editor p,
+.editor h3,
+.editor :global(.campo) {
+  margin: 0;
+}
+
+.editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.editor details[open] > :is(p, div) {
+  margin-top: 8px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px 14px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.paste {
+  flex: 1 1 230px;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.buildings {
+  border-top: 1px solid var(--bordo);
+  padding-top: 14px;
+}
+
+.buildings h3 {
+  font-size: 15px;
+}
+
+.error {
+  color: #a3312c;
+}

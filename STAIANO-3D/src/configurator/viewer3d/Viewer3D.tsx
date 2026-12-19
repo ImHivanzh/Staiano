@@ -30,6 +30,7 @@ import {
   Cube,
   Eye,
   EyeSlash,
+  Lightbulb,
   MagnifyingGlassPlus,
   Pencil,
   Power,
@@ -82,6 +83,7 @@ import { DeviceMeshes } from "./DeviceMeshes";
 import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
+import { SiteBuildings } from "./SiteBuildings";
 import { INTERIOR_LEVELS } from "./InteriorLights";
 import { XrayController } from "./XrayController";
 import { ComponentColorController } from "./ComponentColorController";
@@ -131,6 +133,7 @@ import {
   type RoutePoint,
 } from "@/domain/ducted/routes";
 import { LoadMap } from "./LoadMap";
+import { LightMap } from "./LightMap";
 import { PillarDialog } from "@/configurator/PillarDialog";
 import { roomMeasuredSides } from "@/domain/geometry/dimensions";
 import { systemLinearBalances } from "@/domain/air-terminals/linear-meters";
@@ -491,7 +494,9 @@ export default function Viewer3D({
     },
     [interior, cutaway, ceilingTransparent, restoreInteriorView],
   );
+  const [showSiteBuildings, setShowSiteBuildings] = useState(true);
   const [loadMap, setLoadMap] = useState(false);
+  const [lightMap, setLightMap] = useState(false);
   // Livello "Porte": spento resta il vano vuoto con il solo telaio.
   const [doorsVisible, setDoorsVisible] = useState(true);
   // Ante chiuse a click in F4: stato effimero del viewer (come le griglie), mai nel progetto.
@@ -555,9 +560,10 @@ export default function Viewer3D({
     });
   }, []);
   // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
+  const effectiveLight = light && p?.siteContext ? { ...light, latitude: p.siteContext.latitude, northDeg: p.siteContext.northDeg } : light;
   const setLight = (patch: Partial<SunSettings>) =>
     useCustomerView.setState({
-      light: { ...(light ?? DEFAULT_SUN_SETTINGS), ...patch },
+      light: { ...(effectiveLight ?? DEFAULT_SUN_SETTINGS), ...patch, ...(p?.siteContext ? { latitude: p.siteContext.latitude, northDeg: p.siteContext.northDeg } : {}) },
     });
   // Nel video social l'impianto è sempre acceso, qualunque cosa arrivi dal PC.
   const systemOn = switchedOn || (readOnly && social);
@@ -2030,7 +2036,16 @@ export default function Viewer3D({
                       <ThermometerHot size={16} aria-hidden="true" />
                       Mappa fabbisogno
                     </button>
+                    <button
+                      aria-pressed={lightMap}
+                      title="Illuminamento sul piano di lavoro delle stanze con luci progettate"
+                      onClick={() => setLightMap(!lightMap)}
+                    >
+                      <Lightbulb size={16} aria-hidden="true" />
+                      Mappa luce
+                    </button>
                     <span className={styles.menuTitle}>Livelli</span>
+                    {p?.siteContext?.buildings && <button aria-pressed={showSiteBuildings} onClick={() => setShowSiteBuildings((value) => !value)}>Edifici circostanti</button>}
                     <button
                       aria-pressed={doorsVisible}
                       title={
@@ -2307,6 +2322,7 @@ export default function Viewer3D({
                         Studio
                       </button>
                     </div>
+                    <button aria-pressed={light !== null} onClick={() => setLight({})}>Sole geografico</button>
                     <div
                       className={styles.lightModes}
                       role="group"
@@ -2325,7 +2341,7 @@ export default function Viewer3D({
                       ))}
                     </div>
                     <small className={styles.hint}>
-                      Sole per stagione: ora e nord qui sotto.
+                      Sole per stagione e ora solare locale.
                     </small>
                     <label className={styles.rangeRow}>
                       <span>Ora</span>
@@ -2349,17 +2365,19 @@ export default function Viewer3D({
                         min={0}
                         max={360}
                         step={15}
-                        value={light?.northDeg ?? 0}
+                        value={effectiveLight?.northDeg ?? p?.siteContext?.northDeg ?? 0}
+                        disabled={!!p?.siteContext}
                         aria-label="Rotazione del nord"
                         onChange={(e) =>
                           setLight({ northDeg: Number(e.target.value) })
                         }
                       />
-                      <output>{Math.round(light?.northDeg ?? 0)}°</output>
+                      <output>{Math.round(effectiveLight?.northDeg ?? p?.siteContext?.northDeg ?? 0)}°</output>
                     </label>
+                    {p?.siteContext && <small className={styles.hint}>Modifica il nord in Impostazioni progetto → Posizione e contesto.</small>}
                     <small className={styles.sunReadout}>
-                      {light
-                        ? `${sunCaption(light)} · ombre reali dalle aperture`
+                      {effectiveLight
+                        ? `${sunCaption(effectiveLight)} · ombre reali dalle aperture`
                         : "Luce da studio: il sole è spento."}
                     </small>
                     <label className={styles.checkRow}>
@@ -2855,12 +2873,15 @@ export default function Viewer3D({
                   shadowFrozen={preview !== null}
                   printMode={printMode}
                   ground="garden"
-                  planting={!photoMode}
-                  sun={light}
+                  planting={!photoMode && !p?.siteContext?.buildings}
+                  sun={effectiveLight}
+                  siteRadius={showSiteBuildings && !interior ? p?.siteContext?.buildings?.radiusM : undefined}
                   photoLight={photoMode}
                   interiorLights={interiorLights}
                   interiorLevel={interiorLevel}
+                  fixtures={p?.lightingFixtures}
                 />
+                {showSiteBuildings && !interior && p?.siteContext?.buildings && <SiteBuildings site={p.siteContext} frame={frame} />}
                 <group userData={{ [SECTION_TARGET_TAG]: true }}>
                 <ArchitectureMeshes
                   walls={walls}
@@ -2985,6 +3006,7 @@ export default function Viewer3D({
                     />
                   )}
                 {loadMap && <LoadMap rooms={rooms} />}
+                {lightMap && p && <LightMap project={p} rooms={rooms} />}
                 {sceneProject && comfortMode !== "off" && (
                   <ComfortFlows
                     project={sceneProject}
@@ -3210,7 +3232,7 @@ export default function Viewer3D({
                     onInside={setCameraInWall}
                   />
                 )}
-                <CompassProbe needle={compassNeedle} />
+                <CompassProbe needle={compassNeedle} northDeg={p?.siteContext?.northDeg ?? 0} />
                 <CameraHeight onHeight={setCameraY} />
                 {readOnly && social && (
                   <Suspense fallback={null}>

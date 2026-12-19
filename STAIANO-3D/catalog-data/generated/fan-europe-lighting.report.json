@@ -1,0 +1,2504 @@
+{
+  "kept": 215,
+  "skipped": 416,
+  "keptByPrefix": {
+    "LED": 103,
+    "INC": 103,
+    "SPOT": 9
+  },
+  "skippedByPrefix": {
+    "LED": 235,
+    "?": 9,
+    "INC": 162,
+    "SPOT": 10
+  },
+  "skippedItems": [
+    {
+      "page": 40,
+      "id": "FANEU00028753",
+      "code": "LED-AVIATOR-W-MF-10",
+      "reason": "manca watts"
+    },
+    {
+      "page": 40,
+      "id": "FANEU00028755",
+      "code": "LED-AVIATOR-W-MF-20",
+      "reason": "manca watts"
+    },
+    {
+      "page": 40,
+      "id": "FANEU00028757",
+      "code": "LED-AVIATOR-W-MF-30",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028807",
+      "code": "LED-PLANE-W-MF-20C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028811",
+      "code": "LED-PLANE-W-MF-30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028815",
+      "code": "LED-PLANE-W-MF-40C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028808",
+      "code": "LED-PLANE-W-MF-20M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028812",
+      "code": "LED-PLANE-W-MF-30M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028816",
+      "code": "LED-PLANE-W-MF-40M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028803",
+      "code": "LED-PLANE-B-MF-20C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028809",
+      "code": "LED-PLANE-B-MF-30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 41,
+      "id": "FANEU00028813",
+      "code": "LED-PLANE-B-MF-40C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028692",
+      "code": "LED-MONO-1M-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028691",
+      "code": "LED-MONO-1M-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028693",
+      "code": "LED-MONO-2M-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028694",
+      "code": "LED-MONO-2M-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028836",
+      "code": "LED-MONO-3M-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028837",
+      "code": "LED-MONO-3M-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028695",
+      "code": "LED-MONO-CONN-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028696",
+      "code": "LED-MONO-CONN-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028699",
+      "code": "LED-MONO-I-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028698",
+      "code": "LED-MONO-I-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028697",
+      "code": "LED-MONO-L-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028700",
+      "code": "LED-MONO-L-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028701",
+      "code": "LED-MONO-T-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028702",
+      "code": "LED-MONO-T-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028703",
+      "code": "LED-MONO-X-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028704",
+      "code": "LED-MONO-X-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028705",
+      "code": "LED-MONO-FLEX-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 43,
+      "id": "FANEU00028706",
+      "code": "LED-MONO-FLEX-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028707",
+      "code": "LED-MONO-NEST-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028708",
+      "code": "LED-MONO-NEST-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028709",
+      "code": "LED-MONO-CAP-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028710",
+      "code": "LED-MONO-CAP-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028839",
+      "code": "LED-MONO-S-3-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028838",
+      "code": "LED-MONO-S-3-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028840",
+      "code": "LED-MONO-ADAT-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 44,
+      "id": "FANEU00028841",
+      "code": "LED-MONO-ADAT-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 47,
+      "id": "FANEU00028759",
+      "code": "LED-AVIATOR-W-10",
+      "reason": "manca watts"
+    },
+    {
+      "page": 47,
+      "id": "FANEU00028761",
+      "code": "LED-AVIATOR-W-20",
+      "reason": "manca watts"
+    },
+    {
+      "page": 47,
+      "id": "FANEU00028763",
+      "code": "LED-AVIATOR-W-30",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007113",
+      "code": "LED-PLANE-W-20C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007116",
+      "code": "LED-PLANE-W-30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00009649",
+      "code": "LED-PLANE-W-40C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007114",
+      "code": "LED-PLANE-W-20M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007117",
+      "code": "LED-PLANE-W-30M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007120",
+      "code": "LED-PLANE-W-40M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007104",
+      "code": "LED-PLANE-B-20C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007107",
+      "code": "LED-PLANE-B-30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 48,
+      "id": "FANEU00007110",
+      "code": "LED-PLANE-B-40C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026754",
+      "code": "LED-JET-W-20DA",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026804",
+      "code": "LED-JET-W-30DA",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026766",
+      "code": "LED-JET-W-40DA",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026662",
+      "code": "LED-JET-W-20HL",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026810",
+      "code": "LED-JET-W-30HL",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026925",
+      "code": "LED-JET-W-40HL",
+      "reason": "manca watts"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026796",
+      "code": "LED-JET-MESH60",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 49,
+      "id": "FANEU00026770",
+      "code": "LED-JET-DIFF60",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 50,
+      "id": "FANEU00026874",
+      "code": "LED-EXPLORER-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00026800",
+      "code": "LED-JET-W-30BR",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00026812",
+      "code": "LED-JET-W-30RM",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00026806",
+      "code": "LED-JET-W-30FM",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00026808",
+      "code": "LED-JET-W-30FR",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00006887",
+      "code": "LED-OBOE-SC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00006890",
+      "code": "LED-OBOE-SC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00006889",
+      "code": "LED-OBOE-SC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00006891",
+      "code": "LED-OBOE-SC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 51,
+      "id": "FANEU00006888",
+      "code": "LED-OBOE-SC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 52,
+      "id": "FANEU00026836",
+      "code": "LED-ROCKET-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 52,
+      "id": "FANEU00026844",
+      "code": "LED-ROCKET-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 52,
+      "id": "FANEU00026832",
+      "code": "LED-ROCKET-AP-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 52,
+      "id": "FANEU00026862",
+      "code": "LED-ROCKET-CR",
+      "reason": "manca watts"
+    },
+    {
+      "page": 53,
+      "id": "FANEU00006217",
+      "code": "LED-EXPRESS",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 55,
+      "id": "FANEU00006392",
+      "code": "LED-HELP-W-TRACK",
+      "reason": "manca watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007187",
+      "code": "LED-RAIL-1M-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007190",
+      "code": "LED-RAIL-1M-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007191",
+      "code": "LED-RAIL-2M-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007194",
+      "code": "LED-RAIL-2M-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007195",
+      "code": "LED-RAIL-3M-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007198",
+      "code": "LED-RAIL-3M-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007231",
+      "code": "LED-RAIL-PL-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007234",
+      "code": "LED-RAIL-PL-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007234",
+      "code": "LED-RAIL-PL-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007199",
+      "code": "LED-RAIL-CAP-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007202",
+      "code": "LED-RAIL-CAP-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007567",
+      "code": "LED-TRACK-ADAT",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007568",
+      "code": "LED-TRACK-ADAT",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007235",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007238",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007239",
+      "code": "LED-RAIL-S-3-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00007242",
+      "code": "LED-RAIL-S-3-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00027828",
+      "code": "LED-RAIL-ST-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 56,
+      "id": "FANEU00027829",
+      "code": "LED-RAIL-ST-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007210",
+      "code": "LED-RAIL-I-MINI-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007213",
+      "code": "LED-RAIL-I-MINI-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007207",
+      "code": "LED-RAIL-I-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007214",
+      "code": "LED-RAIL-I-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007203",
+      "code": "LED-RAIL-FLEX-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007206",
+      "code": "LED-RAIL-FLEX-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007259",
+      "code": "LED-RAIL-X-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007262",
+      "code": "LED-RAIL-X-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007227",
+      "code": "LED-RAIL-NEST-SX-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007230",
+      "code": "LED-RAIL-NEST-SX-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007223",
+      "code": "LED-RAIL-NEST-DX-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 57,
+      "id": "FANEU00007226",
+      "code": "LED-RAIL-NEST-DX-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007215",
+      "code": "LED-RAIL-L-DX-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007218",
+      "code": "LED-RAIL-L-DX-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007219",
+      "code": "LED-RAIL-L-SX-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007222",
+      "code": "LED-RAIL-L-SX-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007243",
+      "code": "LED-RAIL-T-DX1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007246",
+      "code": "LED-RAIL-T-DX1-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007251",
+      "code": "LED-RAIL-T-SX1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007254",
+      "code": "LED-RAIL-T-SX1-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007247",
+      "code": "LED-RAIL-T-DX2-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007250",
+      "code": "LED-RAIL-T-DX2-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007255",
+      "code": "LED-RAIL-T-SX2-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 58,
+      "id": "FANEU00007258",
+      "code": "LED-RAIL-T-SX2-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007188",
+      "code": "LED-RAIL-1M-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007189",
+      "code": "LED-RAIL-1M-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007192",
+      "code": "LED-RAIL-2M-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007193",
+      "code": "LED-RAIL-2M-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007196",
+      "code": "LED-RAIL-3M-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007197",
+      "code": "LED-RAIL-3M-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007232",
+      "code": "LED-RAIL-PL-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007233",
+      "code": "LED-RAIL-PL-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007232",
+      "code": "LED-RAIL-PL-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007233",
+      "code": "LED-RAIL-PL-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007200",
+      "code": "LED-RAIL-CAP-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007201",
+      "code": "LED-RAIL-CAP-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007236",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007237",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007240",
+      "code": "LED-RAIL-S-3-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00007241",
+      "code": "LED-RAIL-S-3-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00027828",
+      "code": "LED-RAIL-ST-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 59,
+      "id": "FANEU00027829",
+      "code": "LED-RAIL-ST-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007211",
+      "code": "LED-RAIL-I-MINI-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007212",
+      "code": "LED-RAIL-I-MINI-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007208",
+      "code": "LED-RAIL-I-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007209",
+      "code": "LED-RAIL-I-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007204",
+      "code": "LED-RAIL-FLEX-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007205",
+      "code": "LED-RAIL-FLEX-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007260",
+      "code": "LED-RAIL-X-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007261",
+      "code": "LED-RAIL-X-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007228",
+      "code": "LED-RAIL-NEST-SX-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007229",
+      "code": "LED-RAIL-NEST-SX-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007224",
+      "code": "LED-RAIL-NEST-DX-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 60,
+      "id": "FANEU00007225",
+      "code": "LED-RAIL-NEST-DX-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007216",
+      "code": "LED-RAIL-L-DX-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007217",
+      "code": "LED-RAIL-L-DX-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007220",
+      "code": "LED-RAIL-L-SX-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007221",
+      "code": "LED-RAIL-L-SX-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007244",
+      "code": "LED-RAIL-T-DX1-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007245",
+      "code": "LED-RAIL-T-DX1-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007252",
+      "code": "LED-RAIL-T-SX1-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007253",
+      "code": "LED-RAIL-T-SX1-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007248",
+      "code": "LED-RAIL-T-DX2-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007249",
+      "code": "LED-RAIL-T-DX2-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007256",
+      "code": "LED-RAIL-T-SX2-DA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 61,
+      "id": "FANEU00007257",
+      "code": "LED-RAIL-T-SX2-DA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00007559",
+      "code": "LED-TRACK-1M-INC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00007560",
+      "code": "LED-TRACK-1M-INC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00007563",
+      "code": "LED-TRACK-2M-INC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00007564",
+      "code": "LED-TRACK-2M-INC",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005210",
+      "code": "INC-TRACK-STAFFE",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005210",
+      "code": "INC-TRACK-STAFFE",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005206",
+      "code": "INC-TRACK-NEST",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005207",
+      "code": "INC-TRACK-NEST",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005208",
+      "code": "INC-TRACK-NEST-R",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005209",
+      "code": "INC-TRACK-NEST-R",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005200",
+      "code": "INC-TRACK-I",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005201",
+      "code": "INC-TRACK-I",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005204",
+      "code": "INC-TRACK-L-R",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005205",
+      "code": "INC-TRACK-L-R",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005202",
+      "code": "INC-TRACK-L",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 62,
+      "id": "FANEU00005203",
+      "code": "INC-TRACK-L",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 82,
+      "id": "FANEU00023620",
+      "code": "INC-SIDER-1-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 82,
+      "id": "FANEU00023635",
+      "code": "INC-SIDER-3-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 83,
+      "id": "FANEU00026664",
+      "code": "INC-DELTA-38BR",
+      "reason": "manca watts"
+    },
+    {
+      "page": 83,
+      "id": "FANEU00026672",
+      "code": "INC-DELTA-38RM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 83,
+      "id": "FANEU00026668",
+      "code": "INC-DELTA-38FM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 83,
+      "id": "FANEU00026670",
+      "code": "INC-DELTA-38FR",
+      "reason": "efficacia implausibile (203 lm/W): da verificare a mano"
+    },
+    {
+      "page": 84,
+      "id": "FANEU00027763",
+      "code": "INC-DESTINY-1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 84,
+      "id": "FANEU00027764",
+      "code": "INC-DESTINY-2",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 84,
+      "id": "FANEU00027765",
+      "code": "INC-DESTINY-3",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 85,
+      "id": "FANEU00004781",
+      "code": "INC-DAMA-QR44C-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 85,
+      "id": "FANEU00004779",
+      "code": "INC-DAMA-QR44-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 85,
+      "id": "FANEU00004782",
+      "code": "INC-DAMA-QR44C-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 86,
+      "id": "FANEU00007456",
+      "code": "LED-STARLIGHT-C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 86,
+      "id": "FANEU00007461",
+      "code": "LED-STARLIGHT-W",
+      "reason": "manca watts"
+    },
+    {
+      "page": 86,
+      "id": "FANEU00007455",
+      "code": "LED-STARLIGHT-BLU",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 86,
+      "id": "FANEU00007460",
+      "code": "LED-STARLIGHT-NEX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 86,
+      "id": "FANEU00007458",
+      "code": "LED-STARLIGHT-CONN",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 86,
+      "id": "FANEU00007459",
+      "code": "LED-STARLIGHT-DR",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 88,
+      "id": "FANEU00004742",
+      "code": "INC-ASSO-Q30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 88,
+      "id": "FANEU00004743",
+      "code": "INC-ASSO-Q30C-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 88,
+      "id": "FANEU00004749",
+      "code": "INC-ASSO-R30C-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 88,
+      "id": "FANEU00004748",
+      "code": "INC-ASSO-R30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 88,
+      "id": "FANEU00004750",
+      "code": "INC-ASSO-R30M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 88,
+      "id": "FANEU00004747",
+      "code": "INC-ASSO-R30-BLU",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 89,
+      "id": "FANEU00004883",
+      "code": "INC-HYDE-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 89,
+      "id": "FANEU00026715",
+      "code": "INC-DOT-R5DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 89,
+      "id": "FANEU00026726",
+      "code": "INC-DOT-R5DA-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 89,
+      "id": "FANEU00004815",
+      "code": "INC-DOT-R5-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 92,
+      "id": "FANEU00027437",
+      "code": "INC-QUARK-R8DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 92,
+      "id": "FANEU00026734",
+      "code": "INC-QUARK-R12DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 92,
+      "id": "FANEU00026741",
+      "code": "INC-QUARK-R18DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 92,
+      "id": "FANEU00005069",
+      "code": "INC-QUARK-R8-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 92,
+      "id": "FANEU00005053",
+      "code": "INC-QUARK-R12-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 92,
+      "id": "FANEU00005061",
+      "code": "INC-QUARK-R18-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 101,
+      "id": "FANEU00005023",
+      "code": "INC-POLARIS-R3",
+      "reason": "manca watts"
+    },
+    {
+      "page": 101,
+      "id": "FANEU00005022",
+      "code": "INC-POLARIS-R3",
+      "reason": "manca watts"
+    },
+    {
+      "page": 101,
+      "id": "FANEU00005021",
+      "code": "INC-POLARIS-Q3",
+      "reason": "manca watts"
+    },
+    {
+      "page": 101,
+      "id": "FANEU00005020",
+      "code": "INC-POLARIS-Q3",
+      "reason": "manca watts"
+    },
+    {
+      "page": 101,
+      "id": "FANEU00028783",
+      "code": "INC-NEMO-65C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 101,
+      "id": "FANEU00004974",
+      "code": "INC-NEMO-65",
+      "reason": "manca watts"
+    },
+    {
+      "page": 102,
+      "id": "FANEU00004859",
+      "code": "INC-FUSION-3X5W",
+      "reason": "efficacia implausibile (27 lm/W): da verificare a mano"
+    },
+    {
+      "page": 102,
+      "id": "FANEU00004860",
+      "code": "INC-FUSION-3X5W",
+      "reason": "efficacia implausibile (27 lm/W): da verificare a mano"
+    },
+    {
+      "page": 102,
+      "id": "FANEU00004861",
+      "code": "INC-FUSION-3X5W",
+      "reason": "efficacia implausibile (27 lm/W): da verificare a mano"
+    },
+    {
+      "page": 103,
+      "id": "FANEU00005078",
+      "code": "INC-RAINBOW-M",
+      "reason": "manca watts"
+    },
+    {
+      "page": 103,
+      "id": "FANEU00005077",
+      "code": "INC-RAINBOW-M",
+      "reason": "efficacia implausibile (22 lm/W): da verificare a mano"
+    },
+    {
+      "page": 104,
+      "id": "FANEU00027129",
+      "code": "INC-QUANTUM-R18DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 104,
+      "id": "FANEU00026720",
+      "code": "INC-QUANTUM-R30DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 104,
+      "id": "FANEU00005029",
+      "code": "INC-QUANTUM-R18-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 104,
+      "id": "FANEU00005037",
+      "code": "INC-QUANTUM-R30-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 104,
+      "id": "FANEU00026731",
+      "code": "INC-QUANTUM-R40DA-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 104,
+      "id": "FANEU00005045",
+      "code": "INC-QUANTUM-R40-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 107,
+      "id": "FANEU00026485",
+      "code": "INC-BBC-R85-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 107,
+      "id": "FANEU00026455",
+      "code": "INC-DUPLEX-R85-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028667",
+      "code": "INC-APEX-R10-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028673",
+      "code": "INC-APEX-DR10",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028676",
+      "code": "INC-APEX-DR1015-TR",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028678",
+      "code": "INC-APEX-DR1015-DA",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028674",
+      "code": "INC-APEX-DR15",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028676",
+      "code": "INC-APEX-DR1015-TR",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028678",
+      "code": "INC-APEX-DR1015-DA",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028675",
+      "code": "INC-APEX-DR20",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028677",
+      "code": "INC-APEX-DR20-TR",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028669",
+      "code": "INC-APEX-R15-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 109,
+      "id": "FANEU00028671",
+      "code": "INC-APEX-R20-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 111,
+      "id": "FANEU00004944",
+      "code": "INC-MATRIX-LEDF3",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 111,
+      "id": "FANEU00004950",
+      "code": "INC-MATRIX-LEDM3",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 111,
+      "id": "FANEU00004946",
+      "code": "INC-MATRIX-LEDM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 112,
+      "id": "FANEU00004754",
+      "code": "INC-AYRIS-R",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 112,
+      "id": "FANEU00004752",
+      "code": "INC-AYRIS-Q",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 113,
+      "id": "FANEU00025407",
+      "code": "INC-YUREI-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 114,
+      "id": "FANEU00025375",
+      "code": "INC-ELEVEN-R1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 114,
+      "id": "FANEU00025384",
+      "code": "INC-ELEVEN-Q1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 114,
+      "id": "FANEU00025419",
+      "code": "INC-ELEVEN-Q3-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 115,
+      "id": "FANEU00028477",
+      "code": "INC-APOTEMA-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 115,
+      "id": "FANEU00028482",
+      "code": "INC-APOTEMA-BS",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 115,
+      "id": "FANEU00028478",
+      "code": "INC-APOTEMA-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 116,
+      "id": "FANEU00025401",
+      "code": "INC-OBON-R1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 116,
+      "id": "FANEU00025403",
+      "code": "INC-REIKON-R1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 116,
+      "id": "FANEU00025405",
+      "code": "INC-REIKON-Q1-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 117,
+      "id": "FANEU00005227",
+      "code": "INC-VIPER-R-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 117,
+      "id": "FANEU00005225",
+      "code": "INC-VIPER-Q-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005085",
+      "code": "INC-REFLEX-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005091",
+      "code": "INC-REFLEX-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005088",
+      "code": "INC-REFLEX-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005094",
+      "code": "INC-REFLEX-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005087",
+      "code": "INC-REFLEX-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005093",
+      "code": "INC-REFLEX-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005090",
+      "code": "INC-REFLEX-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005096",
+      "code": "INC-REFLEX-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005089",
+      "code": "INC-REFLEX-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005095",
+      "code": "INC-REFLEX-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005086",
+      "code": "INC-REFLEX-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005092",
+      "code": "INC-REFLEX-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005079",
+      "code": "INC-REFLEX-Q-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005082",
+      "code": "INC-REFLEX-Q-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005080",
+      "code": "INC-REFLEX-Q-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005083",
+      "code": "INC-REFLEX-Q-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005081",
+      "code": "INC-REFLEX-Q-SF1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 118,
+      "id": "FANEU00005084",
+      "code": "INC-REFLEX-Q-SM1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 119,
+      "id": "FANEU00005220",
+      "code": "INC-TUBEX-2C-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 119,
+      "id": "FANEU00005222",
+      "code": "INC-TUBEX-2M-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 119,
+      "id": "FANEU00005221",
+      "code": "INC-TUBEX-2C-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 119,
+      "id": "FANEU00005223",
+      "code": "INC-TUBEX-2M-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 119,
+      "id": "FANEU00005224",
+      "code": "INC-TUBEX-BASE",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 120,
+      "id": "FANEU00027263",
+      "code": "INC-HALL-Q1C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 120,
+      "id": "FANEU00027264",
+      "code": "INC-HALL-R1C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 121,
+      "id": "FANEU00027274",
+      "code": "INC-COMET-Q1C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 121,
+      "id": "FANEU00007463",
+      "code": "LED-STARRY-C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 121,
+      "id": "FANEU00005161",
+      "code": "INC-STARRY-R1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 121,
+      "id": "FANEU00005160",
+      "code": "INC-STARRY-Q1",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 122,
+      "id": "FANEU00004869",
+      "code": "INC-GHOST-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 122,
+      "id": "FANEU00004871",
+      "code": "INC-GHOST-Q2",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 122,
+      "id": "FANEU00004870",
+      "code": "INC-GHOST-Q1D",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 122,
+      "id": "FANEU00020807",
+      "code": "INC-GHOST-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 123,
+      "id": "FANEU00005229",
+      "code": "INC-VULKAN-BASE",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 123,
+      "id": "FANEU00004832",
+      "code": "INC-ENTITY-Q",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 123,
+      "id": "FANEU00005230",
+      "code": "INC-VULKAN-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 124,
+      "id": "FANEU00004874",
+      "code": "INC-GOBLET-R",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 124,
+      "id": "FANEU00004873",
+      "code": "INC-GOBLET-Q",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 124,
+      "id": "FANEU00005101",
+      "code": "INC-SHADOW-R",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 124,
+      "id": "FANEU00005100",
+      "code": "INC-SHADOW-Q",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 125,
+      "id": "FANEU00005005",
+      "code": "INC-PHANTOM-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 125,
+      "id": "FANEU00005004",
+      "code": "INC-PHANTOM-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 125,
+      "id": "FANEU00005157",
+      "code": "INC-SPETTRO-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 125,
+      "id": "FANEU00005156",
+      "code": "INC-SPETTRO-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 126,
+      "id": "FANEU00004958",
+      "code": "INC-MINI-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 126,
+      "id": "FANEU00004957",
+      "code": "INC-MINI-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 126,
+      "id": "FANEU00020824",
+      "code": "INC-MODUS-1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 127,
+      "id": "FANEU00004877",
+      "code": "INC-HIVE-RT4",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 127,
+      "id": "FANEU00005159",
+      "code": "INC-SPIRIT-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 127,
+      "id": "FANEU00005158",
+      "code": "INC-SPIRIT-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 128,
+      "id": "FANEU00005155",
+      "code": "INC-SNOW-R",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 128,
+      "id": "FANEU00005154",
+      "code": "INC-SNOW-Q",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 128,
+      "id": "FANEU00004968",
+      "code": "INC-MORGANA-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 128,
+      "id": "FANEU00004966",
+      "code": "INC-MORGANA-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 128,
+      "id": "FANEU00004967",
+      "code": "INC-MORGANA-Q2",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 129,
+      "id": "FANEU00005099",
+      "code": "INC-SENSO-MINI",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 129,
+      "id": "FANEU00005097",
+      "code": "INC-SENSO-1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 129,
+      "id": "FANEU00005098",
+      "code": "INC-SENSO-2",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 129,
+      "id": "FANEU00020792",
+      "code": "INC-SPLASH-1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 130,
+      "id": "FANEU00004778",
+      "code": "INC-BRICK-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 130,
+      "id": "FANEU00004833",
+      "code": "INC-EVA-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005117",
+      "code": "INC-SKILIFT-40CM",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005115",
+      "code": "INC-SKILIFT-20CM",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005120",
+      "code": "INC-SKILIFT-L16CM",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005119",
+      "code": "INC-SKILIFT-CAP",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005118",
+      "code": "INC-SKILIFT-6",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005116",
+      "code": "INC-SKILIFT-3",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 131,
+      "id": "FANEU00005121",
+      "code": "INC-SKILIFT-L3",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 133,
+      "id": "FANEU00027268",
+      "code": "INC-ELLE-30C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 133,
+      "id": "FANEU00027267",
+      "code": "INC-ELLE-20C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 133,
+      "id": "FANEU00027110",
+      "code": "INC-ELLE-30-BOX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 133,
+      "id": "FANEU00027109",
+      "code": "INC-ELLE-20-BOX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 134,
+      "id": "FANEU00023707",
+      "code": "INC-ESTRO-R1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 134,
+      "id": "FANEU00023706",
+      "code": "INC-ESTRO-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 134,
+      "id": "FANEU00020867",
+      "code": "INC-ESTRO-BOX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00028780",
+      "code": "LED-NEXT-W-L-DIM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00028781",
+      "code": "LED-NEXT-W-T-DIM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00028782",
+      "code": "LED-NEXT-W-X-DIM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00028775",
+      "code": "LED-NEXT-W-60-DIM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00028776",
+      "code": "LED-NEXT-W-90-DIM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00028774",
+      "code": "LED-NEXT-W-200-DIM",
+      "reason": "manca watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00026852",
+      "code": "LED-NEXT-W-FIX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00026856",
+      "code": "LED-NEXT-W-S",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00026842",
+      "code": "LED-NEXT-PL-FIX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00026822",
+      "code": "LED-NEXT-B-FIX",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00026826",
+      "code": "LED-NEXT-B-S",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 142,
+      "id": "FANEU00027826",
+      "code": "LED-NEXT-DIFF30",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 145,
+      "id": "FANEU00027133",
+      "code": "LED-OPTICAL-200",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 145,
+      "id": "FANEU00027134",
+      "code": "LED-OPTICAL-500",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 145,
+      "id": "FANEU00026529",
+      "code": "LED-OPTICAL-ENG",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 145,
+      "id": "FANEU00027135",
+      "code": "LED-OPTICAL-ENG-TW",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 146,
+      "id": "FANEU00006766",
+      "code": "LED-METRO-5",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 148,
+      "id": "FANEU00028716",
+      "code": "LED-PANEL-60X60-HL",
+      "reason": "efficacia implausibile (207 lm/W): da verificare a mano"
+    },
+    {
+      "page": 148,
+      "id": "FANEU00028715",
+      "code": "LED-PANEL-30X120-HL",
+      "reason": "efficacia implausibile (207 lm/W): da verificare a mano"
+    },
+    {
+      "page": 150,
+      "id": "FANEU00006996",
+      "code": "LED-PANEL-C-60X60BK",
+      "reason": "manca watts"
+    },
+    {
+      "page": 150,
+      "id": "FANEU00006992",
+      "code": "LED-PANEL-60X60BK",
+      "reason": "manca watts"
+    },
+    {
+      "page": 150,
+      "id": "FANEU00006994",
+      "code": "LED-PANEL-C-30X120BK",
+      "reason": "manca watts"
+    },
+    {
+      "page": 150,
+      "id": "FANEU00006960",
+      "code": "LED-PANEL-30X120BK",
+      "reason": "manca watts"
+    },
+    {
+      "page": 151,
+      "id": "FANEU00006979",
+      "code": "LED-PANEL-60X60-IP65",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007017",
+      "code": "LED-PANEL-KIT",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007016",
+      "code": "LED-PANEL-GANCI",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007020",
+      "code": "LED-PANEL-STAFFE",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00027934",
+      "code": "LED-PANEL-60X60-MT65-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00006993",
+      "code": "LED-PANEL-BASE",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00027935",
+      "code": "LED-PANEL-60X60-MT65-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007019",
+      "code": "LED-PANEL-SOSP",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00027937",
+      "code": "LED-PANEL-60X120-MT65-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00006997",
+      "code": "LED-PANEL-DR",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00027939",
+      "code": "LED-PANEL-60X120-MT65-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007006",
+      "code": "LED-PANEL-DR-SLIM",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00027936",
+      "code": "LED-PANEL-30X120-MT65-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007007",
+      "code": "LED-PANEL-DR-SLIM-DIM",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00027938",
+      "code": "LED-PANEL-30X120-MT65-NER",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 154,
+      "id": "FANEU00007018",
+      "code": "LED-PANEL-SAFETY",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 162,
+      "id": "FANEU00027132",
+      "code": "LED-MIG-R-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 162,
+      "id": "FANEU00026752",
+      "code": "LED-MIG-Q-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 165,
+      "id": "FANEU00009661",
+      "code": "LED-MANOR-R-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 165,
+      "id": "FANEU00009659",
+      "code": "LED-MANOR-Q-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 166,
+      "id": "FANEU00006065",
+      "code": "LED-DOMO-R24-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 166,
+      "id": "FANEU00006066",
+      "code": "LED-DOMO-R24-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 166,
+      "id": "FANEU00006061",
+      "code": "LED-DOMO-Q24-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 166,
+      "id": "FANEU00006062",
+      "code": "LED-DOMO-Q24",
+      "reason": "manca watts"
+    },
+    {
+      "page": 167,
+      "id": "FANEU00008547",
+      "code": "SPOT-B-CRUISE-BCO",
+      "reason": "manca watts"
+    },
+    {
+      "page": 167,
+      "id": "FANEU00008548",
+      "code": "SPOT-B-CRUISE-NER",
+      "reason": "manca watts"
+    },
+    {
+      "page": 168,
+      "id": "FANEU00008570",
+      "code": "SPOT-B-YACHT-5C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 168,
+      "id": "FANEU00008559",
+      "code": "SPOT-B-NOIR-5C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 169,
+      "id": "FANEU00027013",
+      "code": "LED-W-LANCER-C40-BCO",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 169,
+      "id": "FANEU00007791",
+      "code": "LED-W-LANCER-C",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 172,
+      "id": "FANEU00008552",
+      "code": "SPOT-B-DIVA-R4C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 172,
+      "id": "FANEU00008550",
+      "code": "SPOT-B-DIVA-Q4C",
+      "reason": "manca watts"
+    },
+    {
+      "page": 173,
+      "id": "FANEU00008593",
+      "code": "SPOT-F1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 173,
+      "id": "FANEU00008563",
+      "code": "SPOT-B-ROBY-CP",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 173,
+      "id": "FANEU00008562",
+      "code": "SPOT-B-ROBY",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 173,
+      "id": "FANEU00008625",
+      "code": "SPOT-Q1",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 182,
+      "id": "FANEU00007613",
+      "code": "LED-TRIGGER",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 238,
+      "id": "FANEU00028130",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 239,
+      "id": "FANEU00028148",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 241,
+      "id": "FANEU00006441",
+      "code": "LED-HUBLOT-HELP",
+      "reason": "efficacia implausibile (1250 lm/W): da verificare a mano"
+    },
+    {
+      "page": 242,
+      "id": "FANEU00027391",
+      "code": "LED-EDISON-22HP",
+      "reason": "efficacia implausibile (1040 lm/W): da verificare a mano"
+    },
+    {
+      "page": 242,
+      "id": "FANEU00027392",
+      "code": "LED-EDISON-2613HP",
+      "reason": "efficacia implausibile (990 lm/W): da verificare a mano"
+    },
+    {
+      "page": 243,
+      "id": "FANEU00006392",
+      "code": "LED-HELP-W-TRACK",
+      "reason": "manca watts"
+    },
+    {
+      "page": 244,
+      "id": "FANEU00006385",
+      "code": "LED-HELP-511",
+      "reason": "efficacia implausibile (20 lm/W): da verificare a mano"
+    },
+    {
+      "page": 248,
+      "id": "FANEU00005814",
+      "code": "LED-AVATAR-ST1015",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 248,
+      "id": "FANEU00005815",
+      "code": "LED-AVATAR-ST200",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 248,
+      "id": "FANEU00005813",
+      "code": "LED-AVATAR-DR-HELP",
+      "reason": "manca lumens"
+    },
+    {
+      "page": 251,
+      "id": "FANEU00005797",
+      "code": "LED-ATLANTIC-ST-60",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 251,
+      "id": "FANEU00005795",
+      "code": "LED-ATLANTIC-ST-120",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 251,
+      "id": "FANEU00005796",
+      "code": "LED-ATLANTIC-ST-150",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 253,
+      "id": "FANEU00027745",
+      "code": "LED-NAUTILUS-120DA",
+      "reason": "manca watts"
+    },
+    {
+      "page": 253,
+      "id": "FANEU00027746",
+      "code": "LED-NAUTILUS-150DA",
+      "reason": "manca watts"
+    },
+    {
+      "page": 253,
+      "id": "FANEU00006823",
+      "code": "LED-NAUTILUS-120HP",
+      "reason": "efficacia implausibile (1350 lm/W): da verificare a mano"
+    },
+    {
+      "page": 260,
+      "id": "FANEU00006505",
+      "code": "LED-IRIDE-CAVO-2M-2P",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 260,
+      "id": "FANEU00006504",
+      "code": "LED-IRIDE-CAVO-2M",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 273,
+      "id": "FANEU00006234",
+      "code": "LED-FORREST-SPI",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 274,
+      "id": "FANEU00007349",
+      "code": "LED-SENSOR-TP",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 274,
+      "id": "FANEU00007348",
+      "code": "LED-SENSOR-REMOTE",
+      "reason": "manca lumens, watts"
+    },
+    {
+      "page": 275,
+      "id": "FANEU00001485",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 275,
+      "id": "FANEU00001486",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 275,
+      "id": "FANEU00001487",
+      "reason": "codice articolo non trovato"
+    },
+    {
+      "page": 276,
+      "id": "FANEU00004943",
+      "code": "INC-MATRIX-KIT",
+      "reason": "manca lumens, watts"
+    }
+  ]
+}

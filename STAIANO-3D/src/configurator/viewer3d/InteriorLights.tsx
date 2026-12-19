@@ -1,6 +1,6 @@
 "use client";
 import { useMemo } from "react";
-import type { Room } from "@/schemas/project";
+import type { Project, Room } from "@/schemas/project";
 import { interiorLightPositions } from "./interior-lights";
 
 /**
@@ -13,6 +13,13 @@ import { interiorLightPositions } from "./interior-lights";
  */
 export const PHOTO_INTERIOR_INTENSITY = 4;
 export const PATH_INTERIOR_INTENSITY = 10;
+
+/**
+ * Lumen che valgono un'unità di intensità del faretto decorativo (2.2). Tarato
+ * perché un locale a 150 lx (~6000 lm in 20 m²) resti vicino all'aspetto
+ * dei faretti decorativi (~2 × 2.2); non è una conversione fotometrica.
+ */
+const LUMENS_PER_LIGHT_UNIT = 1400;
 
 export const INTERIOR_LEVELS = [
   { id: "soft", label: "Soffuse", factor: 0.5 },
@@ -31,17 +38,48 @@ export function InteriorLights({
   rooms,
   enabled = true,
   intensity = 2.2,
+  fixtures,
 }: {
   rooms: readonly Room[];
   /** Tasto L: luci interne spente senza toccare il sole della scena. */
   enabled?: boolean;
   /** Intensità dei pointLight: 2.2 in vista normale, 4 in F4 interattiva. */
   intensity?: number;
+  /**
+   * Apparecchi progettati: le stanze che ne hanno usano questi (intensità in
+   * proporzione ai lumen, vedi LUMENS_PER_LIGHT_UNIT); le altre i faretti decorativi.
+   */
+  fixtures?: Project["lightingFixtures"];
 }) {
-  const lights = useMemo(() => interiorLightPositions(rooms), [rooms]);
+  const lights = useMemo(() => {
+    const designed = new Set((fixtures ?? []).map((item) => item.roomId));
+    return interiorLightPositions(
+      rooms.filter((room) => !designed.has(room.id)),
+    );
+  }, [rooms, fixtures]);
   if (!enabled) return null;
   return (
     <>
+      {(fixtures ?? []).map((fixture) => (
+        <group
+          key={fixture.id}
+          position={[
+            fixture.position.x,
+            fixture.elevationM - 0.9,
+            fixture.position.y,
+          ]}
+        >
+          <pointLight
+            color="#fff2e0"
+            intensity={
+              ((intensity / 2.2) * fixture.lumens) / LUMENS_PER_LIGHT_UNIT
+            }
+            decay={2}
+            distance={7}
+            castShadow={false}
+          />
+        </group>
+      ))}
       {lights.map((light, index) => (
         <group
           key={`${light.roomId}-${index}-${light.x}-${light.z}`}

@@ -1,0 +1,3446 @@
+{
+  "manufacturer": "FAN Europe Lighting",
+  "sourceSha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+  "products": [
+    {
+      "id": "FANEU00028752",
+      "code": "LED-AVIATOR-B-MF-10",
+      "ean": "8031414950997",
+      "family": "AVIATOR",
+      "lumens": 900.0,
+      "watts": 10.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 40
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028754",
+      "code": "LED-AVIATOR-B-MF-20",
+      "ean": "8031414951017",
+      "family": "AVIATOR",
+      "lumens": 1800.0,
+      "watts": 20.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 40
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028756",
+      "code": "LED-AVIATOR-B-MF-30",
+      "ean": "8031414951031",
+      "family": "AVIATOR",
+      "lumens": 2200.0,
+      "watts": 30.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 40
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028806",
+      "code": "LED-PLANE-B-MF-20M",
+      "ean": "8031414951338",
+      "family": "PLANE",
+      "lumens": 2450.0,
+      "watts": 20.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 41
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028810",
+      "code": "LED-PLANE-B-MF-30M",
+      "ean": "8031414951376",
+      "family": "PLANE",
+      "lumens": 3700.0,
+      "watts": 30.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 41
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028814",
+      "code": "LED-PLANE-B-MF-40M",
+      "ean": "8031414951413",
+      "family": "PLANE",
+      "lumens": 4850.0,
+      "watts": 40.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 41
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028758",
+      "code": "LED-AVIATOR-B-10",
+      "ean": "8031414951055",
+      "family": "AVIATOR",
+      "lumens": 900.0,
+      "watts": 10.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 47
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028760",
+      "code": "LED-AVIATOR-B-20",
+      "ean": "8031414951079",
+      "family": "AVIATOR",
+      "lumens": 1800.0,
+      "watts": 20.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 47
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028762",
+      "code": "LED-AVIATOR-B-30",
+      "ean": "8031414951093",
+      "family": "AVIATOR",
+      "lumens": 2700.0,
+      "watts": 30.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 47
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00007105",
+      "code": "LED-PLANE-B-20M",
+      "ean": "8031414924707",
+      "family": "PLANE",
+      "lumens": 2450.0,
+      "watts": 20.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 48
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00007108",
+      "code": "LED-PLANE-B-30M",
+      "ean": "8031414924745",
+      "family": "PLANE",
+      "lumens": 3700.0,
+      "watts": 30.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 48
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00007111",
+      "code": "LED-PLANE-B-40M",
+      "ean": "8031414924783",
+      "family": "PLANE",
+      "lumens": 4850.0,
+      "watts": 40.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 48
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026724",
+      "code": "LED-JET-B-20DA",
+      "ean": "8031414923724",
+      "family": "JET",
+      "lumens": 3800.0,
+      "watts": 20.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 49
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026756",
+      "code": "LED-JET-B-30DA",
+      "ean": "8031414923731",
+      "family": "JET",
+      "lumens": 5800.0,
+      "watts": 30.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 49
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026927",
+      "code": "LED-JET-B-40DA",
+      "ean": "8031414923748",
+      "family": "JET",
+      "lumens": 7800.0,
+      "watts": 40.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 49
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027131",
+      "code": "LED-JET-B-20HL",
+      "ean": "8031414924080",
+      "family": "JET",
+      "lumens": 3800.0,
+      "watts": 20.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 49
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026931",
+      "code": "LED-JET-B-30HL",
+      "ean": "8031414924097",
+      "family": "JET",
+      "lumens": 5800.0,
+      "watts": 30.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 49
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026768",
+      "code": "LED-JET-B-40HL",
+      "ean": "8031414924103",
+      "family": "JET",
+      "lumens": 7800.0,
+      "watts": 40.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 49
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026638",
+      "code": "LED-EXPLORER-NER",
+      "ean": "8031414923939",
+      "family": "EXPLORER",
+      "lumens": 4500.0,
+      "watts": 30.0,
+      "beamDeg": 15,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 50
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026834",
+      "code": "LED-ROCKET-AP-NER",
+      "ean": "8031414924011",
+      "family": "ROCKET",
+      "lumens": 980.0,
+      "watts": 7.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 52
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026860",
+      "code": "LED-ROCKET-BRO",
+      "ean": "8031414923960",
+      "family": "ROCKET",
+      "lumens": 980.0,
+      "watts": 7.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 52
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006388",
+      "code": "LED-HELP-B-TRACK",
+      "ean": "8031414884162",
+      "family": "HELP",
+      "lumens": 250.0,
+      "watts": 2.0,
+      "beamDeg": 140,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 55
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028503",
+      "code": "INC-OUTSIDER-1X15R",
+      "ean": "8031414948338",
+      "family": "OUTSIDER",
+      "lumens": 1875.0,
+      "watts": 15.0,
+      "beamDeg": 36,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028504",
+      "code": "INC-OUTSIDER-1X30R",
+      "ean": "8031414948345",
+      "family": "OUTSIDER",
+      "lumens": 3975.0,
+      "watts": 30.0,
+      "beamDeg": 36,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027507",
+      "code": "INC-OUTSIDER-1X15",
+      "ean": "8031414938230",
+      "family": "OUTSIDER",
+      "lumens": 1950.0,
+      "watts": 15.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027508",
+      "code": "INC-OUTSIDER-1X30",
+      "ean": "8031414938247",
+      "family": "OUTSIDER",
+      "lumens": 3900.0,
+      "watts": 30.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027509",
+      "code": "INC-OUTSIDER-2X15",
+      "ean": "8031414938254",
+      "family": "OUTSIDER",
+      "lumens": 3900.0,
+      "watts": 30.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027510",
+      "code": "INC-OUTSIDER-2X30",
+      "ean": "8031414938261",
+      "family": "OUTSIDER",
+      "lumens": 7800.0,
+      "watts": 60.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027511",
+      "code": "INC-OUTSIDER-3X15",
+      "ean": "8031414938278",
+      "family": "OUTSIDER",
+      "lumens": 5850.0,
+      "watts": 45.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027512",
+      "code": "INC-OUTSIDER-3X30",
+      "ean": "8031414938285",
+      "family": "OUTSIDER",
+      "lumens": 11700.0,
+      "watts": 90.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 81
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00023621",
+      "code": "INC-SIDER-1-NER",
+      "ean": "8031414931088",
+      "family": "SIDER",
+      "lumens": 710.0,
+      "watts": 6.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 82
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00023636",
+      "code": "INC-SIDER-3-NER",
+      "ean": "8031414931101",
+      "family": "SIDER",
+      "lumens": 2130.0,
+      "watts": 16.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 82
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026666",
+      "code": "INC-DELTA-38DA",
+      "ean": "8031414923786",
+      "family": "DELTA",
+      "lumens": 6080.0,
+      "watts": 38.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 83
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004799",
+      "code": "INC-DELTA-38",
+      "ean": "8031414893546",
+      "family": "DELTA",
+      "lumens": 4300.0,
+      "watts": 38.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 83
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027762",
+      "code": "LED-DESTINY-30",
+      "ean": "8031414941001",
+      "family": "DESTINY",
+      "lumens": 3900.0,
+      "watts": 30.0,
+      "beamDeg": 40,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 84
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00004780",
+      "code": "INC-DAMA-QR44-NER",
+      "ean": "8031414881598",
+      "family": "DAMA",
+      "lumens": 300.0,
+      "watts": 3.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 85
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004912",
+      "code": "INC-LYBRA-38",
+      "ean": "8031414893553",
+      "family": "LYBRA",
+      "lumens": 4400.0,
+      "watts": 38.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 85
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004741",
+      "code": "INC-ASSO-Q3",
+      "ean": "8031414881628",
+      "family": "ASSO",
+      "lumens": 100.0,
+      "watts": 1.2,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 87
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004746",
+      "code": "INC-ASSO-R3",
+      "ean": "8031414881611",
+      "family": "ASSO",
+      "lumens": 100.0,
+      "watts": 1.2,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 87
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004744",
+      "code": "INC-ASSO-Q30M",
+      "ean": "8031414881659",
+      "family": "ASSO",
+      "lumens": 100.0,
+      "watts": 1.2,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 88
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004745",
+      "code": "INC-ASSO-Q30M-NER",
+      "ean": "8031414881673",
+      "family": "ASSO",
+      "lumens": 100.0,
+      "watts": 1.2,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 88
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004751",
+      "code": "INC-ASSO-R30M-NER",
+      "ean": "8031414881680",
+      "family": "ASSO",
+      "lumens": 100.0,
+      "watts": 1.2,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 88
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004885",
+      "code": "INC-HYDE-NER",
+      "ean": "8031414893577",
+      "family": "HYDE",
+      "lumens": 750.0,
+      "watts": 8.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 89
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004817",
+      "code": "INC-DOT-R5-NER",
+      "ean": "8031414893614",
+      "family": "DOT",
+      "lumens": 480.0,
+      "watts": 5.0,
+      "beamDeg": 24,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 89
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027515",
+      "code": "INC-SINKRO-1X2",
+      "ean": "8031414938292",
+      "family": "SINKRO",
+      "lumens": 300.0,
+      "watts": 2.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 90
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027516",
+      "code": "INC-SINKRO-5X2",
+      "ean": "8031414938308",
+      "family": "SINKRO",
+      "lumens": 1425.0,
+      "watts": 10.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 90
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027517",
+      "code": "INC-SINKRO-10X2",
+      "ean": "8031414938537",
+      "family": "SINKRO",
+      "lumens": 2850.0,
+      "watts": 20.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 90
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027495",
+      "code": "INC-ELITE-10",
+      "ean": "8031414938193",
+      "family": "ELITE",
+      "lumens": 1300.0,
+      "watts": 10.0,
+      "beamDeg": 40,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 91
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027496",
+      "code": "INC-ELITE-20",
+      "ean": "8031414938209",
+      "family": "ELITE",
+      "lumens": 2600.0,
+      "watts": 20.0,
+      "beamDeg": 40,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 91
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027497",
+      "code": "INC-ELITE-30",
+      "ean": "8031414938216",
+      "family": "ELITE",
+      "lumens": 3900.0,
+      "watts": 30.0,
+      "beamDeg": 40,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 91
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027498",
+      "code": "INC-ELITE-40",
+      "ean": "8031414938223",
+      "family": "ELITE",
+      "lumens": 5850.0,
+      "watts": 45.0,
+      "beamDeg": 40,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 91
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026748",
+      "code": "INC-QUARK-R8DA-NER",
+      "ean": "8031414923847",
+      "family": "QUARK",
+      "lumens": 1050.0,
+      "watts": 8.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 92
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026739",
+      "code": "INC-QUARK-R12DA-NER",
+      "ean": "8031414923854",
+      "family": "QUARK",
+      "lumens": 1600.0,
+      "watts": 12.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 92
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026743",
+      "code": "INC-QUARK-R18DA-NER",
+      "ean": "8031414923861",
+      "family": "QUARK",
+      "lumens": 2400.0,
+      "watts": 18.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 92
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005071",
+      "code": "INC-QUARK-R8-NER",
+      "ean": "8031414893652",
+      "family": "QUARK",
+      "lumens": 830.0,
+      "watts": 8.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 92
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005055",
+      "code": "INC-QUARK-R12-NER",
+      "ean": "8031414893669",
+      "family": "QUARK",
+      "lumens": 1300.0,
+      "watts": 12.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 92
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005063",
+      "code": "INC-QUARK-R18-NER",
+      "ean": "8031414893676",
+      "family": "QUARK",
+      "lumens": 2000.0,
+      "watts": 18.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 92
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026943",
+      "code": "INC-XANTO-R120",
+      "ean": "8031414930142",
+      "family": "XANTO",
+      "lumens": 1500.0,
+      "watts": 12.0,
+      "beamDeg": 98,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 93
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026944",
+      "code": "INC-XANTO-R154",
+      "ean": "8031414930159",
+      "family": "XANTO",
+      "lumens": 2250.0,
+      "watts": 17.0,
+      "beamDeg": 98,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 93
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026945",
+      "code": "INC-XANTO-R220",
+      "ean": "8031414930166",
+      "family": "XANTO",
+      "lumens": 4000.0,
+      "watts": 28.0,
+      "beamDeg": 98,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 93
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026940",
+      "code": "INC-XANTO-Q110",
+      "ean": "8031414930111",
+      "family": "XANTO",
+      "lumens": 1250.0,
+      "watts": 10.0,
+      "beamDeg": 98,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 93
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026941",
+      "code": "INC-XANTO-Q145",
+      "ean": "8031414930128",
+      "family": "XANTO",
+      "lumens": 2300.0,
+      "watts": 17.0,
+      "beamDeg": 98,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 93
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026942",
+      "code": "INC-XANTO-Q220",
+      "ean": "8031414930135",
+      "family": "XANTO",
+      "lumens": 3750.0,
+      "watts": 28.0,
+      "beamDeg": 98,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 93
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004926",
+      "code": "INC-MACK-15",
+      "ean": "8031414867974",
+      "family": "MACK",
+      "lumens": 1650.0,
+      "watts": 15.0,
+      "beamDeg": 75,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 94
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004928",
+      "code": "INC-MACK-20",
+      "ean": "8031414867981",
+      "family": "MACK",
+      "lumens": 2500.0,
+      "watts": 20.0,
+      "beamDeg": 75,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 94
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004930",
+      "code": "INC-MACK-25",
+      "ean": "8031414867998",
+      "family": "MACK",
+      "lumens": 3050.0,
+      "watts": 25.0,
+      "beamDeg": 75,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 94
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005217",
+      "code": "INC-TRON-7",
+      "ean": "8031414876198",
+      "family": "TRON",
+      "lumens": 720.0,
+      "watts": 7.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 95
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005211",
+      "code": "INC-TRON-20",
+      "ean": "8031414876204",
+      "family": "TRON",
+      "lumens": 2480.0,
+      "watts": 20.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 95
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005214",
+      "code": "INC-TRON-30",
+      "ean": "8031414876211",
+      "family": "TRON",
+      "lumens": 3300.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 95
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005134",
+      "code": "INC-SLIM-8CCT",
+      "ean": "8031414892310",
+      "family": "SLIM",
+      "lumens": 780.0,
+      "watts": 8.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 96
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005131",
+      "code": "INC-SLIM-12CCT",
+      "ean": "8031414892280",
+      "family": "SLIM",
+      "lumens": 1260.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 96
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005132",
+      "code": "INC-SLIM-18CCT",
+      "ean": "8031414892297",
+      "family": "SLIM",
+      "lumens": 1980.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 96
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005133",
+      "code": "INC-SLIM-24CCT",
+      "ean": "8031414892303",
+      "family": "SLIM",
+      "lumens": 2700.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 96
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028095",
+      "code": "INC-SLIM-R12",
+      "ean": "8031414944323",
+      "family": "SLIM",
+      "lumens": 660.0,
+      "watts": 6.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028099",
+      "code": "INC-SLIM-Q12",
+      "ean": "8031414944361",
+      "family": "SLIM",
+      "lumens": 660.0,
+      "watts": 6.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028096",
+      "code": "INC-SLIM-R17",
+      "ean": "8031414944330",
+      "family": "SLIM",
+      "lumens": 1320.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028100",
+      "code": "INC-SLIM-Q17",
+      "ean": "8031414944378",
+      "family": "SLIM",
+      "lumens": 1320.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028097",
+      "code": "INC-SLIM-R22",
+      "ean": null,
+      "family": "SLIM",
+      "lumens": 1980.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028101",
+      "code": "INC-SLIM-Q22",
+      "ean": "8031414944385",
+      "family": "SLIM",
+      "lumens": 1980.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028098",
+      "code": "INC-SLIM-R29",
+      "ean": "8031414944354",
+      "family": "SLIM",
+      "lumens": 2640.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028102",
+      "code": "INC-SLIM-Q29",
+      "ean": "8031414944392",
+      "family": "SLIM",
+      "lumens": 2640.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 97
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004842",
+      "code": "INC-FLAP-8CCT",
+      "ean": "8031414892273",
+      "family": "FLAP",
+      "lumens": 780.0,
+      "watts": 8.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 98
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004839",
+      "code": "INC-FLAP-12CCT",
+      "ean": "8031414892242",
+      "family": "FLAP",
+      "lumens": 1260.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 98
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004840",
+      "code": "INC-FLAP-18CCT",
+      "ean": "8031414892259",
+      "family": "FLAP",
+      "lumens": 1980.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 98
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004841",
+      "code": "INC-FLAP-24CCT",
+      "ean": "8031414892266",
+      "family": "FLAP",
+      "lumens": 2700.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 98
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005191",
+      "code": "INC-TOTAL-R15",
+      "ean": "8031414893744",
+      "family": "TOTAL",
+      "lumens": 1600.0,
+      "watts": 15.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 99
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005194",
+      "code": "INC-TOTAL-R24",
+      "ean": "8031414893751",
+      "family": "TOTAL",
+      "lumens": 2680.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 99
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005197",
+      "code": "INC-TOTAL-R30",
+      "ean": "8031414893768",
+      "family": "TOTAL",
+      "lumens": 3300.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 99
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005015",
+      "code": "INC-PLUS-R8M",
+      "ean": "8031414876105",
+      "family": "PLUS",
+      "lumens": 780.0,
+      "watts": 8.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 100
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005009",
+      "code": "INC-PLUS-R20M",
+      "ean": "8031414876136",
+      "family": "PLUS",
+      "lumens": 2200.0,
+      "watts": 20.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 100
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005012",
+      "code": "INC-PLUS-R30M",
+      "ean": "8031414876167",
+      "family": "PLUS",
+      "lumens": 3500.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 100
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004973",
+      "code": "INC-NEMO-65",
+      "ean": "8031414877065",
+      "family": "NEMO",
+      "lumens": 277.0,
+      "watts": 3.5,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 101
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028784",
+      "code": "INC-NEMO-65C",
+      "ean": "8031414951505",
+      "family": "NEMO",
+      "lumens": 200.0,
+      "watts": 3.5,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 101
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004862",
+      "code": "INC-FUSION-5W",
+      "ean": "8031440361736",
+      "family": "FUSION",
+      "lumens": 400.0,
+      "watts": 5.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 102
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004863",
+      "code": "INC-FUSION-5W",
+      "ean": "8031440361705",
+      "family": "FUSION",
+      "lumens": 400.0,
+      "watts": 5.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 102
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004864",
+      "code": "INC-FUSION-5W",
+      "ean": "8031440361712",
+      "family": "FUSION",
+      "lumens": 400.0,
+      "watts": 5.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 102
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005279",
+      "code": "INC-ZENIT-5W",
+      "ean": "8031439881276",
+      "family": "ZENIT",
+      "lumens": 550.0,
+      "watts": 5.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 103
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005281",
+      "code": "INC-ZENIT-5W",
+      "ean": "8031439901271",
+      "family": "ZENIT",
+      "lumens": 390.0,
+      "watts": 5.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 103
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005280",
+      "code": "INC-ZENIT-5W",
+      "ean": "8031439891275",
+      "family": "ZENIT",
+      "lumens": 390.0,
+      "watts": 5.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 103
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005282",
+      "code": "INC-ZENIT-5W",
+      "ean": "8031439911270",
+      "family": "ZENIT",
+      "lumens": 550.0,
+      "watts": 5.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 103
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026717",
+      "code": "INC-QUANTUM-R18DA-NER",
+      "ean": "8031414923908",
+      "family": "QUANTUM",
+      "lumens": 2400.0,
+      "watts": 18.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 104
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026729",
+      "code": "INC-QUANTUM-R30DA-NER",
+      "ean": "8031414923915",
+      "family": "QUANTUM",
+      "lumens": 4500.0,
+      "watts": 30.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 104
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005031",
+      "code": "INC-QUANTUM-R18-NER",
+      "ean": "8031414893713",
+      "family": "QUANTUM",
+      "lumens": 2000.0,
+      "watts": 18.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 104
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005039",
+      "code": "INC-QUANTUM-R30-NER",
+      "ean": "8031414893720",
+      "family": "QUANTUM",
+      "lumens": 3300.0,
+      "watts": 30.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 104
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026736",
+      "code": "INC-QUANTUM-R40DA-NER",
+      "ean": "8031414923922",
+      "family": "QUANTUM",
+      "lumens": 6000.0,
+      "watts": 40.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 104
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005047",
+      "code": "INC-QUANTUM-R40-NER",
+      "ean": "8031414893737",
+      "family": "QUANTUM",
+      "lumens": 4300.0,
+      "watts": 40.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 104
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004879",
+      "code": "INC-HORUS-10W",
+      "ean": "8031440363501",
+      "family": "HORUS",
+      "lumens": 1050.0,
+      "watts": 10.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 105
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004880",
+      "code": "INC-HORUS-15W",
+      "ean": "8031440363518",
+      "family": "HORUS",
+      "lumens": 1900.0,
+      "watts": 15.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 105
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004881",
+      "code": "INC-HORUS-20W",
+      "ean": "8031440363464",
+      "family": "HORUS",
+      "lumens": 2600.0,
+      "watts": 20.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 105
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00004882",
+      "code": "INC-HORUS-25W",
+      "ean": "8031440363495",
+      "family": "HORUS",
+      "lumens": 3250.0,
+      "watts": 25.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 105
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005153",
+      "code": "INC-SNIPER-QR90",
+      "ean": "8031414888719",
+      "family": "SNIPER",
+      "lumens": 660.0,
+      "watts": 7.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 106
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027359",
+      "code": "INC-GLOW-R90",
+      "ean": "8031414925933",
+      "family": "GLOW",
+      "lumens": 625.0,
+      "watts": 5.5,
+      "beamDeg": 68,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 106
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005152",
+      "code": "INC-SNIPER-QR120",
+      "ean": "8031414888726",
+      "family": "SNIPER",
+      "lumens": 1165.0,
+      "watts": 12.0,
+      "beamDeg": 38,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 106
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026486",
+      "code": "INC-BBC-R85-NER",
+      "ean": "8031414936007",
+      "family": "BBC",
+      "lumens": 750.0,
+      "watts": 4.0,
+      "beamDeg": 50,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 107
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028668",
+      "code": "INC-APEX-R10-NER",
+      "ean": "8031414950096",
+      "family": "APEX",
+      "lumens": 910.0,
+      "watts": 10.0,
+      "beamDeg": 36,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 109
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028672",
+      "code": "INC-APEX-R20-NER",
+      "ean": "8031414950133",
+      "family": "APEX",
+      "lumens": 2062.0,
+      "watts": 19.0,
+      "beamDeg": 36,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 109
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027265",
+      "code": "INC-HALL-Q1M",
+      "ean": "8031414934898",
+      "family": "HALL",
+      "lumens": 530.0,
+      "watts": 6.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 120
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027266",
+      "code": "INC-HALL-R1M",
+      "ean": "8031414934904",
+      "family": "HALL",
+      "lumens": 530.0,
+      "watts": 6.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 120
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027275",
+      "code": "INC-COMET-Q1M",
+      "ean": "8031414934881",
+      "family": "COMET",
+      "lumens": 900.0,
+      "watts": 7.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 121
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00007464",
+      "code": "LED-STARRY-M",
+      "ean": "8031414884483",
+      "family": "STARRY",
+      "lumens": 160.0,
+      "watts": 2.5,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 121
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027270",
+      "code": "INC-ELLE-30M",
+      "ean": "8031414934874",
+      "family": "ELLE",
+      "lumens": 100.0,
+      "watts": 1.5,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 133
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00027269",
+      "code": "INC-ELLE-20M",
+      "ean": "8031414934867",
+      "family": "ELLE",
+      "lumens": 100.0,
+      "watts": 1.5,
+      "beamDeg": 30,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 133
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00028777",
+      "code": "LED-NEXT-B-L-DIM",
+      "ean": "8031414951260",
+      "family": "NEXT",
+      "lumens": 1100.0,
+      "watts": 8.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 142
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028778",
+      "code": "LED-NEXT-B-T-DIM",
+      "ean": "8031414951277",
+      "family": "NEXT",
+      "lumens": 1400.0,
+      "watts": 10.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 142
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028779",
+      "code": "LED-NEXT-B-X-DIM",
+      "ean": "8031414951284",
+      "family": "NEXT",
+      "lumens": 1700.0,
+      "watts": 12.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 142
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028771",
+      "code": "LED-NEXT-B-60-DIM",
+      "ean": "8031414951208",
+      "family": "NEXT",
+      "lumens": 3300.0,
+      "watts": 24.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 142
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028772",
+      "code": "LED-NEXT-B-90-DIM",
+      "ean": "8031414951215",
+      "family": "NEXT",
+      "lumens": 4900.0,
+      "watts": 36.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 142
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028773",
+      "code": "LED-NEXT-B-200-DIM",
+      "ean": "8031414951222",
+      "family": "NEXT",
+      "lumens": 8100.0,
+      "watts": 80.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 142
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006986",
+      "code": "LED-PANEL-60X60-PRO",
+      "ean": "8031414904822",
+      "family": "PANEL",
+      "lumens": 4600.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 147
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006955",
+      "code": "LED-PANEL-30X120-PRO",
+      "ean": "8031414904839",
+      "family": "PANEL",
+      "lumens": 4600.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 147
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028713",
+      "code": "LED-PANEL-60X60-DA",
+      "ean": "8031414950409",
+      "family": "PANEL",
+      "lumens": 4800.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 148
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028714",
+      "code": "LED-PANEL-30X120-DA",
+      "ean": "8031414950416",
+      "family": "PANEL",
+      "lumens": 4800.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 148
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006965",
+      "code": "LED-PANEL-60X120BK-CCT",
+      "ean": "8031414918201",
+      "family": "PANEL",
+      "lumens": 7200.0,
+      "watts": 60.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 149
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027101",
+      "code": "LED-PANEL-60X60-UGRCCT",
+      "ean": "8031414937189",
+      "family": "PANEL",
+      "lumens": 4600.0,
+      "watts": 40.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 149
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027102",
+      "code": "LED-PANEL-30X120-UGRCCT",
+      "ean": "8031414937196",
+      "family": "PANEL",
+      "lumens": 4600.0,
+      "watts": 40.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 149
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00007015",
+      "code": "LED-PANEL-F-60X60BK",
+      "ean": "8031414874347",
+      "family": "PANEL",
+      "lumens": 4800.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 150
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00007011",
+      "code": "LED-PANEL-F-30X120BK",
+      "ean": "8031414874330",
+      "family": "PANEL",
+      "lumens": 4800.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 150
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026339",
+      "code": "LED-PANEL-60X60-RGBCCT",
+      "ean": "8031414935079",
+      "family": "PANEL",
+      "lumens": 4150.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 151
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027933",
+      "code": "LED-PANEL-60X60-IP65FR",
+      "ean": "8031414942749",
+      "family": "PANEL",
+      "lumens": 4000.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 151
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006973",
+      "code": "LED-PANEL-60X60-EDG",
+      "ean": "8031414897650",
+      "family": "PANEL",
+      "lumens": 4822.0,
+      "watts": 42.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 152
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006990",
+      "code": "LED-PANEL-60X60-SM",
+      "ean": "8031414897599",
+      "family": "PANEL",
+      "lumens": 4000.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 152
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006958",
+      "code": "LED-PANEL-30X120-SM",
+      "ean": "8031414897605",
+      "family": "PANEL",
+      "lumens": 4000.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 152
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006969",
+      "code": "LED-PANEL-60X60-BIS",
+      "ean": "8031414865383",
+      "family": "PANEL",
+      "lumens": 5600.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 153
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006943",
+      "code": "LED-PANEL-30X120-BIS",
+      "ean": "8031414865376",
+      "family": "PANEL",
+      "lumens": 5400.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 153
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006972",
+      "code": "LED-PANEL-60X60-DJ",
+      "ean": "8031414876242",
+      "family": "PANEL",
+      "lumens": 4080.0,
+      "watts": 42.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 156
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006961",
+      "code": "LED-PANEL-30X60-DJ",
+      "ean": "8031414876259",
+      "family": "PANEL",
+      "lumens": 2460.0,
+      "watts": 23.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 156
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00025871",
+      "code": "LED-STEWART-PT",
+      "ean": "8031414933815",
+      "family": "STEWART",
+      "lumens": 5756.0,
+      "watts": 96.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 157
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028103",
+      "code": "LED-PENNY-R12",
+      "ean": "8031414944408",
+      "family": "PENNY",
+      "lumens": 660.0,
+      "watts": 6.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028107",
+      "code": "LED-PENNY-Q12",
+      "ean": "8031414944446",
+      "family": "PENNY",
+      "lumens": 660.0,
+      "watts": 6.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028104",
+      "code": "LED-PENNY-R17",
+      "ean": "8031414944415",
+      "family": "PENNY",
+      "lumens": 1320.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028108",
+      "code": "LED-PENNY-Q17",
+      "ean": "8031414944453",
+      "family": "PENNY",
+      "lumens": 1320.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028105",
+      "code": "LED-PENNY-R22",
+      "ean": "8031414944422",
+      "family": "PENNY",
+      "lumens": 1980.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028109",
+      "code": "LED-PENNY-Q22",
+      "ean": "8031414944460",
+      "family": "PENNY",
+      "lumens": 1980.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028106",
+      "code": "LED-PENNY-R29",
+      "ean": "8031414944439",
+      "family": "PENNY",
+      "lumens": 2640.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00028110",
+      "code": "LED-PENNY-Q29",
+      "ean": "8031414944477",
+      "family": "PENNY",
+      "lumens": 2640.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 160
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006617",
+      "code": "LED-KLIO-R11",
+      "ean": "8031440358675",
+      "family": "KLIO",
+      "lumens": 2000.0,
+      "watts": 16.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 161
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006624",
+      "code": "LED-KLIO-R17",
+      "ean": "8031440363587",
+      "family": "KLIO",
+      "lumens": 3000.0,
+      "watts": 22.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 161
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006630",
+      "code": "LED-KLIO-R21",
+      "ean": "8031440363594",
+      "family": "KLIO",
+      "lumens": 4600.0,
+      "watts": 36.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 161
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006597",
+      "code": "LED-KLIO-Q11",
+      "ean": "8031440363563",
+      "family": "KLIO",
+      "lumens": 2000.0,
+      "watts": 16.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 161
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006602",
+      "code": "LED-KLIO-Q17",
+      "ean": "8031440363570",
+      "family": "KLIO",
+      "lumens": 3000.0,
+      "watts": 22.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 161
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006607",
+      "code": "LED-KLIO-Q21",
+      "ean": "8031440363549",
+      "family": "KLIO",
+      "lumens": 4600.0,
+      "watts": 36.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 161
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026816",
+      "code": "LED-MIG-R-NER",
+      "ean": "8031414924295",
+      "family": "MIG",
+      "lumens": 3000.0,
+      "watts": 20.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 162
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026764",
+      "code": "LED-MIG-Q-NER",
+      "ean": "8031414924271",
+      "family": "MIG",
+      "lumens": 3000.0,
+      "watts": 20.0,
+      "beamDeg": 45,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 162
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00009662",
+      "code": "LED-MANOR-R-NER",
+      "ean": "8031414928064",
+      "family": "MANOR",
+      "lumens": 820.0,
+      "watts": 7.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 165
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00009660",
+      "code": "LED-MANOR-Q-NER",
+      "ean": "8031414928033",
+      "family": "MANOR",
+      "lumens": 820.0,
+      "watts": 7.0,
+      "beamDeg": 60,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 165
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006064",
+      "code": "LED-DOMO-R24",
+      "ean": "8031414876228",
+      "family": "DOMO",
+      "lumens": 2700.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 166
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006060",
+      "code": "LED-DOMO-Q24",
+      "ean": "8031414876235",
+      "family": "DOMO",
+      "lumens": 2700.0,
+      "watts": 24.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 166
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005867",
+      "code": "LED-BLASTER-60",
+      "ean": "8031414866526",
+      "family": "BLASTER",
+      "lumens": 1720.0,
+      "watts": 15.0,
+      "beamDeg": 133,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 167
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005868",
+      "code": "LED-BLASTER-PLUG",
+      "ean": "8031414866519",
+      "family": "BLASTER",
+      "lumens": 1000.0,
+      "watts": 8.0,
+      "beamDeg": 133,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 167
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008546",
+      "code": "SPOT-B-CRUISE",
+      "ean": "8031440363426",
+      "family": "B",
+      "lumens": 550.0,
+      "watts": 5.2,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 167
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008571",
+      "code": "SPOT-B-YACHT-5M",
+      "ean": "8031414915743",
+      "family": "B",
+      "lumens": 600.0,
+      "watts": 5.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 168
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008560",
+      "code": "SPOT-B-NOIR-5M",
+      "ean": "8031414917587",
+      "family": "B",
+      "lumens": 600.0,
+      "watts": 5.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 168
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008565",
+      "code": "SPOT-B-SACS-XL",
+      "ean": "8031414877010",
+      "family": "B",
+      "lumens": 540.0,
+      "watts": 4.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 170
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008561",
+      "code": "SPOT-B-RIVA",
+      "ean": "8031440363457",
+      "family": "B",
+      "lumens": 770.0,
+      "watts": 8.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 170
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008543",
+      "code": "SPOT-B-AQA",
+      "ean": "8031414877027",
+      "family": "B",
+      "lumens": 820.0,
+      "watts": 8.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 171
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008569",
+      "code": "SPOT-B-WALLY",
+      "ean": "8031440363471",
+      "family": "B",
+      "lumens": 890.0,
+      "watts": 8.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 171
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008553",
+      "code": "SPOT-B-DIVA-R4M",
+      "ean": "8031414915767",
+      "family": "B",
+      "lumens": 460.0,
+      "watts": 4.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 172
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00008551",
+      "code": "SPOT-B-DIVA-Q4M",
+      "ean": "8031414915781",
+      "family": "B",
+      "lumens": 460.0,
+      "watts": 4.0,
+      "beamDeg": 100,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 172
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026592",
+      "code": "LED-BATTEN-30CCT",
+      "ean": "8031414936601",
+      "family": "BATTEN",
+      "lumens": 1155.0,
+      "watts": 9.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 179
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026593",
+      "code": "LED-BATTEN-60CCT",
+      "ean": "8031414936618",
+      "family": "BATTEN",
+      "lumens": 2148.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 179
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026590",
+      "code": "LED-BATTEN-120CCT",
+      "ean": "8031414935987",
+      "family": "BATTEN",
+      "lumens": 4388.0,
+      "watts": 37.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 179
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00026591",
+      "code": "LED-BATTEN-150CCT",
+      "ean": "8031414936595",
+      "family": "BATTEN",
+      "lumens": 5556.0,
+      "watts": 48.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 179
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006315",
+      "code": "LED-HABILIS-AP",
+      "ean": "8031414881604",
+      "family": "HABILIS",
+      "lumens": 1750.0,
+      "watts": 15.0,
+      "beamDeg": 105,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 182
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00004875",
+      "code": "INC-HELP-R37",
+      "ean": "8031414882786",
+      "family": "HELP",
+      "lumens": 130.0,
+      "watts": 1.2,
+      "beamDeg": 140,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 243
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00006389",
+      "code": "LED-HELP-EXIT",
+      "ean": "8031414876310",
+      "family": "HELP",
+      "lumens": 320.0,
+      "watts": 4.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 244
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00004762",
+      "code": "INC-BOLT-503HP",
+      "ean": "8031414866243",
+      "family": "BOLT",
+      "lumens": 200.0,
+      "watts": 3.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 245
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00026484",
+      "code": "INC-BOLT-506HP",
+      "ean": "8031414936151",
+      "family": "BOLT",
+      "lumens": 380.0,
+      "watts": 5.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 245
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00006382",
+      "code": "LED-HELP-503",
+      "ean": "8031414862573",
+      "family": "HELP",
+      "lumens": 80.0,
+      "watts": 1.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 245
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005804",
+      "code": "LED-AVATAR-100",
+      "ean": "8031414903733",
+      "family": "AVATAR",
+      "lumens": 15000.0,
+      "watts": 100.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 248
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005807",
+      "code": "LED-AVATAR-150",
+      "ean": "8031414903740",
+      "family": "AVATAR",
+      "lumens": 22500.0,
+      "watts": 150.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 248
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005810",
+      "code": "LED-AVATAR-200",
+      "ean": "8031414903757",
+      "family": "AVATAR",
+      "lumens": 30000.0,
+      "watts": 200.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 248
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027252",
+      "code": "LED-AVROCAR-100",
+      "ean": "8031414936434",
+      "family": "AVROCAR",
+      "lumens": 15000.0,
+      "watts": 100.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 249
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027251",
+      "code": "LED-AVROCAR-200",
+      "ean": "8031414936458",
+      "family": "AVROCAR",
+      "lumens": 30000.0,
+      "watts": 200.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 249
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027250",
+      "code": "LED-AVROCAR-300",
+      "ean": "8031414936441",
+      "family": "AVROCAR",
+      "lumens": 45000.0,
+      "watts": 300.0,
+      "beamDeg": 90,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 249
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027469",
+      "code": "LED-ATLANTIC-1XT8-60",
+      "ean": "8031414937776",
+      "family": "ATLANTIC",
+      "lumens": 900.0,
+      "watts": 9.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 250
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027470",
+      "code": "LED-ATLANTIC-1XT8-120",
+      "ean": "8031414937752",
+      "family": "ATLANTIC",
+      "lumens": 1820.0,
+      "watts": 18.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 250
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00027471",
+      "code": "LED-ATLANTIC-1XT8-150",
+      "ean": "8031414937769",
+      "family": "ATLANTIC",
+      "lumens": 2280.0,
+      "watts": 25.0,
+      "beamDeg": null,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 250
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00019818",
+      "code": "LED-RUBIS-60",
+      "ean": "8031414930678",
+      "family": "RUBIS",
+      "lumens": 2400.0,
+      "watts": 18.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 252
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00019819",
+      "code": "LED-RUBIS-120",
+      "ean": "8031414930708",
+      "family": "RUBIS",
+      "lumens": 4900.0,
+      "watts": 36.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 252
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00019820",
+      "code": "LED-RUBIS-150",
+      "ean": "8031414930715",
+      "family": "RUBIS",
+      "lumens": 6800.0,
+      "watts": 50.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 252
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00025892",
+      "code": "LED-RUBIS-SENS",
+      "ean": "8031414930692",
+      "family": "RUBIS",
+      "lumens": 4900.0,
+      "watts": 36.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 252
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006825",
+      "code": "LED-NAUTILUS-60",
+      "ean": "8031414876501",
+      "family": "NAUTILUS",
+      "lumens": 2900.0,
+      "watts": 21.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 253
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006822",
+      "code": "LED-NAUTILUS-120",
+      "ean": "8031414876518",
+      "family": "NAUTILUS",
+      "lumens": 5400.0,
+      "watts": 40.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 253
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006824",
+      "code": "LED-NAUTILUS-150",
+      "ean": "8031414876525",
+      "family": "NAUTILUS",
+      "lumens": 7500.0,
+      "watts": 55.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 253
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006826",
+      "code": "LED-NAUTILUS-PRO",
+      "ean": "8031414876532",
+      "family": "NAUTILUS",
+      "lumens": 10600.0,
+      "watts": 80.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 253
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005773",
+      "code": "LED-ARTIC-30",
+      "ean": "8031414882625",
+      "family": "ARTIC",
+      "lumens": 1200.0,
+      "watts": 9.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 254
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005774",
+      "code": "LED-ARTIC-60",
+      "ean": "8031414882632",
+      "family": "ARTIC",
+      "lumens": 1800.0,
+      "watts": 15.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 254
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005771",
+      "code": "LED-ARTIC-120",
+      "ean": "8031414882601",
+      "family": "ARTIC",
+      "lumens": 4000.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 254
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005772",
+      "code": "LED-ARTIC-150",
+      "ean": "8031414882618",
+      "family": "ARTIC",
+      "lumens": 5500.0,
+      "watts": 45.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 254
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00023888",
+      "code": "LED-UBOOT-60",
+      "ean": "8031414930722",
+      "family": "UBOOT",
+      "lumens": 2900.0,
+      "watts": 20.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 255
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00023889",
+      "code": "LED-UBOOT-120",
+      "ean": "8031414930739",
+      "family": "UBOOT",
+      "lumens": 4400.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 255
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00023903",
+      "code": "LED-UBOOT-150",
+      "ean": "8031414930746",
+      "family": "UBOOT",
+      "lumens": 6600.0,
+      "watts": 45.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 255
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00006967",
+      "code": "LED-PANEL-60X60-24V",
+      "ean": "8031414875313",
+      "family": "PANEL",
+      "lumens": 3280.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 258
+      },
+      "category": "surface"
+    },
+    {
+      "id": "FANEU00005267",
+      "code": "INC-XANTO-R120-24V",
+      "ean": "8031414877942",
+      "family": "XANTO",
+      "lumens": 1070.0,
+      "watts": 12.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 258
+      },
+      "category": "recessed"
+    },
+    {
+      "id": "FANEU00005274",
+      "code": "INC-XANTO-R220-24V",
+      "ean": "8031414878697",
+      "family": "XANTO",
+      "lumens": 2700.0,
+      "watts": 30.0,
+      "beamDeg": 120,
+      "sourceMetadata": {
+        "manufacturer": "FAN Europe Lighting",
+        "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+        "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+        "page": 258
+      },
+      "category": "recessed"
+    }
+  ]
+}

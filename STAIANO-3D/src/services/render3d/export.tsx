@@ -412,7 +412,7 @@ function PanoramaScene({
     project.projectSettings.defaultHeightM,
     projectOutdoorUnits(project).filter((unit) => unit.floorId === floorId),
   );
-  const margin = 0.6;
+  const margin = 0.2;
   const frame = room
     ? {
         minX: Math.min(...room.polygon.map((point) => point.x)) - margin,
@@ -537,6 +537,7 @@ function PanoramaScene({
             frame={frame}
             top={false}
             fitKey={`${floorId}|${room?.id ?? ""}`}
+            fitScale={room ? 0.8 : 1}
             walls={walls}
             rooms={rooms}
             cutaway

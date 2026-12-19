@@ -15,8 +15,10 @@ import {
 /** Aggiorna la bussola senza far rirendere React a ogni fotogramma. */
 export function CompassProbe({
   needle,
+  northDeg = 0,
 }: {
   needle: React.RefObject<HTMLSpanElement | null>;
+  northDeg?: number;
 }) {
   const camera = useThree((state) => state.camera);
   const last = useRef(Number.NaN);
@@ -28,7 +30,7 @@ export function CompassProbe({
       forward.current.x,
       forward.current.y,
       forward.current.z,
-    ]);
+    ]) - northDeg;
     if (Math.abs(heading - last.current) < 0.5) return;
     last.current = heading;
     needle.current.style.setProperty("--heading", `${heading}deg`);

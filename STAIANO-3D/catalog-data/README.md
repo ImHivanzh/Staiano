@@ -79,3 +79,11 @@ pubblica separatamente EGQ-PUSH, EGQR-PUSH, EGF-PUSH ed EGFR-PUSH.
 Per EGA quadrotti: dimensione nominale 560×560 e cornice 595×595. Per le
 versioni PUSH 595×595, il plenum usa 560×560. Quote frontali, quote nominali
 e attacchi non sono intercambiabili.
+
+## Apparecchi di illuminazione FAN Europe
+
+Catalogo pubblico Intec Indoor 2026 scaricato in `sources/fan-europe/` (non in Git).
+`python scripts/catalog-import/fan-europe-lighting.py --apply`, dalla radice di
+`STAIANO-3D`, scrive `generated/fan-europe-lighting.json` (solo articoli con flusso
+e potenza stampati, campo mancante null) e il report degli scarti. Poi
+`npm run catalog:sources:list` per allineare il manifest.

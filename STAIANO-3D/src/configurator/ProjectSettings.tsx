@@ -31,6 +31,7 @@ import {
 import { installationLabels } from "@/domain/installations";
 import { LengthInput } from "./LengthInput";
 import { ComuneField } from "./ComuneField";
+import { SiteContextPanel } from "./SiteContextPanel";
 import {
   cercaComuni,
   loadComuni,
@@ -198,6 +199,7 @@ export function ProjectSettings({
         del progetto.
       </p>
       <div className="foglio-impostazioni">
+        <SiteContextPanel key={project.id} project={project} />
         <form
           key={JSON.stringify(project.projectSettings)}
           onSubmit={(event) => {

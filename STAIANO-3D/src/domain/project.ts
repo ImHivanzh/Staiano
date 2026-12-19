@@ -581,6 +581,12 @@ export function recomputeProject(project: Project): Project {
   p.airTerminals = reassociate(p.airTerminals);
   // Il comando a parete segue la stanza come gli altri apparecchi a parete.
   p.wallControls = reassociate(p.wallControls ?? []);
+  if (p.lightingFixtures)
+    p.lightingFixtures = p.lightingFixtures.filter((fixture) =>
+      p.rooms.some(
+        (room) => room.id === fixture.roomId && room.floorId === fixture.floorId,
+      ),
+    );
   p.ductedDrafts = p.ductedDrafts?.filter(
     (draft) =>
       p.rooms.some((room) => room.id === draft.roomId) &&

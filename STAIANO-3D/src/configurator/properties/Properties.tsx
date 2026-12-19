@@ -36,6 +36,7 @@ import { FullscreenDialog } from "../FullscreenDialog";
 import { RadiantFloorPanel } from "../systems/RadiantFloorPanel";
 import { CeilingDesign, CeilingToggle } from "./CeilingDesign";
 import { RoomConditioning } from "./RoomConditioning";
+import { RoomLighting } from "./RoomLighting";
 import { roomRectSides } from "@/domain/geometry/dimensions";
 import { wallRun, wallRunMeasuredLength } from "@/domain/geometry/wall-runs";
 import {
@@ -394,6 +395,7 @@ export function Properties() {
               key={`${r.id}-${r.conditioningExclusion?.reason ?? "active"}`}
               room={r}
             />
+            <RoomLighting project={p} room={r} />
             {roomRectSides(r) && (
               <form
                 onSubmit={(e) => {

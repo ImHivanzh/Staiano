@@ -35,6 +35,7 @@ export function CameraRig({
   frame,
   top,
   fitKey,
+  fitScale = 1,
   walls,
   rooms,
   cutaway,
@@ -54,6 +55,8 @@ export function CameraRig({
   frame: SceneFrame;
   top: boolean;
   fitKey: string;
+  /** Moltiplica la distanza del fit: sotto 1 la camera si avvicina (render d'ambiente). */
+  fitScale?: number;
   walls: Wall[];
   rooms: Room[];
   cutaway: boolean;
@@ -287,7 +290,7 @@ export function CameraRig({
               ),
           );
         }
-    const destination = target.clone().addScaledVector(direction, distance);
+    const destination = target.clone().addScaledVector(direction, distance * fitScale);
     if (interiorRoom) {
       const box = bounds(interiorRoom.polygon);
       const alongX = box.maxX - box.minX > box.maxY - box.minY;
@@ -351,6 +354,7 @@ export function CameraRig({
     viewRotation,
     underside,
     fitKey,
+    fitScale,
     invalidate,
     animate,
     follow,

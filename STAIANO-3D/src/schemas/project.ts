@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { terminalCommercialOptionsSchema } from "@/domain/catalogs/ecoclima-price-schema";
+import { roomTones } from "@/domain/room-tone";
 
 export const CURRENT_SCHEMA_VERSION = 18;
 const finite = z.number().finite();
@@ -527,6 +528,25 @@ export const projectSchema = z
     code: z.string().trim().min(1).max(40),
     /** Indirizzo dell'immobile dichiarato in creazione/impostazioni. */
     address: z.string().trim().max(200).optional(),
+    siteContext: z.object({
+      latitude: finite.min(-66).max(66),
+      longitude: finite.min(-180).max(180),
+      northDeg: finite.min(0).max(360),
+      anchor: z.object({ x: finite, z: finite }).optional(),
+      buildings: z.object({
+        latitude: finite.min(-66).max(66),
+        longitude: finite.min(-180).max(180),
+        radiusM: finite.min(50).max(300),
+        items: z.array(z.object({
+          id: z.string().max(100),
+          footprint: z.array(z.object({ east: finite, north: finite })).min(3).max(2000),
+          holes: z.array(z.array(z.object({ east: finite, north: finite })).min(3).max(2000)).max(100).optional(),
+          heightM: finite.positive().max(1000),
+          heightSource: z.enum(["height", "levels", "estimated", "manual"]),
+          hidden: z.boolean().optional(),
+        })).max(3000),
+      }).optional(),
+    }).optional(),
     /** Comune dell'immobile; la zona climatica resta in projectSettings.contotermico. */
     comune: z.string().trim().max(80).optional(),
     provincia: z.string().trim().max(4).optional(),
@@ -735,6 +755,42 @@ export const projectSchema = z
         }),
       )
       .max(5000)
+      .optional(),
+    /**
+     * Illuminazione (stima preliminare): apparecchi generici per stanza e
+     * scelte per stanza. Campi opzionali, senza salto di versione: i file
+     * vecchi non hanno luci progettate e il 3D usa i faretti decorativi.
+     */
+    lightingFixtures: z
+      .array(
+        z.object({
+          id,
+          roomId: id,
+          floorId: id,
+          position: pointSchema,
+          elevationM: finite.positive().max(30),
+          lumens: finite.positive().max(100_000),
+          watts: finite.positive().max(10_000),
+          /** Angolo a metà intensità (gradi); assente = apertura generica. */
+          beamDeg: finite.min(5).max(180).optional(),
+          /** Articolo di catalogo (id FANEU…); assente = apparecchio generico. */
+          productId: id.optional(),
+        }),
+      )
+      .max(2000)
+      .optional(),
+    lightingRooms: z
+      .record(
+        id,
+        z.object({
+          use: z.enum(roomTones).optional(),
+          targetLux: finite.positive().max(5000).optional(),
+          fixtureLumens: finite.positive().max(100_000).optional(),
+          fixtureWatts: finite.positive().max(10_000).optional(),
+          fixtureBeamDeg: finite.min(5).max(180).optional(),
+          productId: id.optional(),
+        }),
+      )
       .optional(),
     hydronicSystems: z
       .array(

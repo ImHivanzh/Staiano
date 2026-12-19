@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-02T06:55:28.506Z",
+  "generatedAt": "2026-12-19T12:44:44.498Z",
   "documents": [
     {
       "sha256": "1ec5da0080c1d57539bc778b29531a481e33430524426f0854770f4359333927",
@@ -2467,6 +2467,12 @@
       "manufacturer": "Ecoclima",
       "sourceUrl": "https://www.ecoclima.com/catalogo-generale/diffusione/bocchette/eba-bocchette-di-mandata-in-alluminio-passo-20-mm",
       "page": null
+    },
+    {
+      "sha256": "f98f19c0378574232f1f101cbda5284470171782c00236e48bf25cdb5f456f82",
+      "manufacturer": "FAN Europe Lighting",
+      "sourceUrl": "https://faneurope.it/wp-content/uploads/2026/06/cat_intec_indoor.pdf",
+      "page": 258
     },
     {
       "sha256": "a9b9de36d02d246298ceea1315565f100b8ef82c5eb0dd6e21d5482f85a01fac",

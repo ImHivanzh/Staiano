@@ -4,7 +4,7 @@ import { Environment, Lightformer, ContactShadows } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SceneFrame } from "./scene-layout";
-import type { Room } from "@/schemas/project";
+import type { Project, Room } from "@/schemas/project";
 import {
   INTERIOR_LEVELS,
   InteriorLights,
@@ -39,6 +39,8 @@ export function SceneLighting({
   interiorLightIntensity,
   photoLight = false,
   planting = false,
+  fixtures,
+  siteRadius,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -69,6 +71,9 @@ export function SceneLighting({
   photoLight?: boolean;
   /** Alberi e cespugli attorno al modello nella vista viva. */
   planting?: boolean;
+  /** Apparecchi progettati (lumen reali); senza, faretti decorativi. */
+  fixtures?: Project["lightingFixtures"];
+  siteRadius?: number;
 }) {
   const studio = stage === "studio";
   const x = (frame.minX + frame.maxX) / 2,
@@ -112,14 +117,15 @@ export function SceneLighting({
       daylight: Math.min(1, Math.max(0, elevationDeg / 45)),
     };
   }, [sunHour, sunDay, sunLatitude, sunNorth, photoLight]);
+  const shadowSpan = siteRadius ? Math.max(span, siteRadius * 2) : span;
   const sunOffset: [number, number, number] | null = solar
     ? [
-        solar.direction[0] * span * 1.2,
+        x + solar.direction[0] * shadowSpan * 1.2,
         Math.max(
-          solar.direction[1] * span * 1.2,
+          solar.direction[1] * shadowSpan * 1.2,
           span * 0.15 + frame.height * 0.4,
         ),
-        solar.direction[2] * span * 1.2,
+        z + solar.direction[2] * shadowSpan * 1.2,
       ]
     : null;
   // Luce da studio: chiave alta da sinistra. In F4 scende (photoLight), perché
@@ -197,6 +203,7 @@ export function SceneLighting({
       <ambientLight intensity={solar ? 0.05 : 0.12} />
       <InteriorLights
         rooms={rooms}
+        fixtures={fixtures}
         enabled={interiorLights}
         intensity={
           (interiorLightIntensity ??
@@ -213,12 +220,12 @@ export function SceneLighting({
         color={solar?.color ?? (photoLight ? "#ffe6c0" : "#fff2dc")}
         castShadow
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
-        shadow-camera-left={-span * 0.85}
-        shadow-camera-right={span * 0.85}
-        shadow-camera-top={span * 0.85}
-        shadow-camera-bottom={-span * 0.85}
+        shadow-camera-left={-shadowSpan * 0.85}
+        shadow-camera-right={shadowSpan * 0.85}
+        shadow-camera-top={shadowSpan * 0.85}
+        shadow-camera-bottom={-shadowSpan * 0.85}
         shadow-camera-near={0.1}
-        shadow-camera-far={span * 4 + frame.height * 4}
+        shadow-camera-far={shadowSpan * 4 + frame.height * 4}
         shadow-normalBias={0.008}
         shadow-bias={-0.0001}
         shadow-radius={3}
