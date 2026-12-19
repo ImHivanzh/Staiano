@@ -370,6 +370,12 @@
   font-weight: 600;
   color: var(--testo);
 }
+.caption a {
+  display: block;
+  pointer-events: auto;
+  font-size: 11px;
+  text-decoration: underline;
+}
 /* Guida di navigazione: la riga resta, il dettaglio si apre sopra la scena. */
 .navHelp {
   position: relative;

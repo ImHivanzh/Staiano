@@ -40,7 +40,8 @@ export function SceneLighting({
   photoLight = false,
   planting = false,
   fixtures,
-  siteRadius,
+  siteShadowDistance,
+  mappedRadius,
 }: {
   frame: SceneFrame;
   /** Firma della sola geometria che proietta l'ombra (muri, stanze, apparecchi, piano, sezione). */
@@ -73,7 +74,8 @@ export function SceneLighting({
   planting?: boolean;
   /** Apparecchi progettati (lumen reali); senza, faretti decorativi. */
   fixtures?: Project["lightingFixtures"];
-  siteRadius?: number;
+  siteShadowDistance?: number;
+  mappedRadius?: number;
 }) {
   const studio = stage === "studio";
   const x = (frame.minX + frame.maxX) / 2,
@@ -117,15 +119,13 @@ export function SceneLighting({
       daylight: Math.min(1, Math.max(0, elevationDeg / 45)),
     };
   }, [sunHour, sunDay, sunLatitude, sunNorth, photoLight]);
-  const shadowSpan = siteRadius ? Math.max(span, siteRadius * 2) : span;
+  const shadowSpan = span;
+  const sunDistance = Math.max(span * 1.2, (siteShadowDistance ?? 0) + span);
   const sunOffset: [number, number, number] | null = solar
     ? [
-        x + solar.direction[0] * shadowSpan * 1.2,
-        Math.max(
-          solar.direction[1] * shadowSpan * 1.2,
-          span * 0.15 + frame.height * 0.4,
-        ),
-        z + solar.direction[2] * shadowSpan * 1.2,
+        x + solar.direction[0] * sunDistance,
+        solar.direction[1] * sunDistance,
+        z + solar.direction[2] * sunDistance,
       ]
     : null;
   // Luce da studio: chiave alta da sinistra. In F4 scende (photoLight), perché
@@ -182,15 +182,15 @@ export function SceneLighting({
           attach="fog"
           args={[
             solar ? solar.sky.horizon : HORIZON_COLOR,
-            span * 3,
-            span * 16,
+            Math.max(span * 3, (mappedRadius ?? 0) * 2),
+            Math.max(span * 16, (mappedRadius ?? 0) * 6),
           ]}
         />
       )}
       {!printMode && dome && (
         <SkyDome
           center={[x, 0, z]}
-          radius={span * 12}
+          radius={Math.max(span * 12, (mappedRadius ?? 0) * 8)}
           sun={keyOffset}
           colors={solar?.sky}
         />
@@ -225,7 +225,7 @@ export function SceneLighting({
         shadow-camera-top={shadowSpan * 0.85}
         shadow-camera-bottom={-shadowSpan * 0.85}
         shadow-camera-near={0.1}
-        shadow-camera-far={shadowSpan * 4 + frame.height * 4}
+        shadow-camera-far={Math.max(shadowSpan * 4 + frame.height * 4, sunDistance + shadowSpan * 2 + frame.height * 2)}
         shadow-normalBias={0.008}
         shadow-bias={-0.0001}
         shadow-radius={3}
@@ -274,13 +274,19 @@ export function SceneLighting({
           </>
         )}
       </Environment>
+      {!studio && mappedRadius && !printMode && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, -0.34, z]} receiveShadow>
+          <planeGeometry args={[mappedRadius * 5, mappedRadius * 5]} />
+          <meshStandardMaterial color="#b9bdb2" roughness={1} />
+        </mesh>
+      )}
       {!studio && (
         <SiteContext
           rooms={rooms}
           x={x}
           z={z}
           span={span}
-          showGround={!printMode}
+          showGround={!printMode && !mappedRadius}
           ground={ground}
           planting={planting}
         />

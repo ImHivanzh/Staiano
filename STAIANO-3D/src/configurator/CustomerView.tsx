@@ -58,8 +58,11 @@ export function CustomerView() {
     link.current?.postMessage({ type: "view", view: customerViewValues() });
   };
   // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
+  const effectiveLight = view.light && project?.siteContext
+    ? { ...view.light, latitude: project.siteContext.latitude, northDeg: project.siteContext.northDeg }
+    : view.light;
   const setLight = (patch: Partial<SunSettings>) =>
-    change({ light: { ...(view.light ?? DEFAULT_SUN_SETTINGS), ...patch } });
+    change({ light: { ...(effectiveLight ?? DEFAULT_SUN_SETTINGS), ...patch, ...(project?.siteContext ? { latitude: project.siteContext.latitude, northDeg: project.siteContext.northDeg } : {}) } });
   // Esc chiude la modalità social e riporta i comandi.
   useEffect(() => {
     if (!view.social) return;
@@ -307,15 +310,17 @@ export function CustomerView() {
                   min={0}
                   max={360}
                   step={15}
-                  value={view.light?.northDeg ?? 0}
+                  value={effectiveLight?.northDeg ?? project?.siteContext?.northDeg ?? 0}
+                  disabled={!!project?.siteContext}
                   aria-label="Rotazione del nord"
                   onChange={(e) =>
                     setLight({ northDeg: Number(e.target.value) })
                   }
                 />
-                <output>{Math.round(view.light?.northDeg ?? 0)}°</output>
+                <output>{Math.round(effectiveLight?.northDeg ?? project?.siteContext?.northDeg ?? 0)}°</output>
               </label>
-              {view.light && <small>{sunCaption(view.light)}</small>}
+              {project?.siteContext && <small>Nord impostato nella posizione del progetto.</small>}
+              {effectiveLight && <small>{sunCaption(effectiveLight)}</small>}
             </div>
           )}
           <nav className={styles.controls} aria-label="Comandi presentazione">

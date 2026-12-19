@@ -83,7 +83,7 @@ import { DeviceMeshes } from "./DeviceMeshes";
 import { grilleOpens } from "./EcoclimaGrille";
 import { CameraRig } from "./CameraRig";
 import { SceneLighting } from "./SceneLighting";
-import { SiteBuildings } from "./SiteBuildings";
+import { SiteBuildings, siteOverviewFrame, siteShadowDistance } from "./SiteBuildings";
 import { INTERIOR_LEVELS } from "./InteriorLights";
 import { XrayController } from "./XrayController";
 import { ComponentColorController } from "./ComponentColorController";
@@ -495,8 +495,28 @@ export default function Viewer3D({
     [interior, cutaway, ceilingTransparent, restoreInteriorView],
   );
   const [showSiteBuildings, setShowSiteBuildings] = useState(true);
+  const [fitSite, setFitSite] = useState(false);
   const [loadMap, setLoadMap] = useState(false);
   const [lightMap, setLightMap] = useState(false);
+  // Vista di lavoro: impianto (canali) oppure progetto dell'illuminazione.
+  // Entrando nelle luci si ricorda lo stato dell'impianto e lo si ripristina uscendo.
+  const [lightingMode, setLightingMode] = useState(false);
+  const hvacView = useRef({ channelView: true, loadMap: false });
+  const chooseWorkView = (lighting: boolean) => {
+    if (lighting === lightingMode) return;
+    if (lighting) {
+      hvacView.current = { channelView, loadMap };
+      setChannelView(false);
+      setChannelPanel(false);
+      setLoadMap(false);
+      setLightMap(true);
+    } else {
+      setChannelView(hvacView.current.channelView);
+      setLoadMap(hvacView.current.loadMap);
+      setLightMap(false);
+    }
+    setLightingMode(lighting);
+  };
   // Livello "Porte": spento resta il vano vuoto con il solo telaio.
   const [doorsVisible, setDoorsVisible] = useState(true);
   // Ante chiuse a click in F4: stato effimero del viewer (come le griglie), mai nel progetto.
@@ -560,7 +580,9 @@ export default function Viewer3D({
     });
   }, []);
   // Il sole accesso nasce dall'ultimo valore scelto, così i cursori non tornano a mezzogiorno.
-  const effectiveLight = light && p?.siteContext ? { ...light, latitude: p.siteContext.latitude, northDeg: p.siteContext.northDeg } : light;
+  const effectiveLight = useMemo(() => light && p?.siteContext
+    ? { ...light, latitude: p.siteContext.latitude, northDeg: p.siteContext.northDeg }
+    : light, [light, p?.siteContext]);
   const setLight = (patch: Partial<SunSettings>) =>
     useCustomerView.setState({
       light: { ...(effectiveLight ?? DEFAULT_SUN_SETTINGS), ...patch, ...(p?.siteContext ? { latitude: p.siteContext.latitude, northDeg: p.siteContext.northDeg } : {}) },
@@ -1263,6 +1285,22 @@ export default function Viewer3D({
         : [],
     );
   }, [walls, rooms, isolatedRoomId, p, activeFloorId]);
+  const siteFrame = useMemo(() => p ? sceneFrame(p.walls, p.rooms, p.projectSettings.defaultHeightM) : frame, [p, frame]);
+  const siteOverview = useMemo(
+    () => p?.siteContext?.buildings ? siteOverviewFrame(p.siteContext, siteFrame) : null,
+    [p?.siteContext, siteFrame],
+  );
+  const mappedRadius =
+    showSiteBuildings && !interior && siteOverview && p?.siteContext?.buildings
+      ? Math.max(
+          p.siteContext.buildings.radiusM,
+          siteOverview.maxX - siteOverview.minX,
+          siteOverview.maxZ - siteOverview.minZ,
+        )
+      : undefined;
+  const siteShadow = useMemo(() => effectiveLight && !photoMode && showSiteBuildings && !interior && p?.siteContext?.buildings
+    ? siteShadowDistance(p.siteContext, siteFrame, effectiveLight) : undefined,
+    [effectiveLight, photoMode, showSiteBuildings, interior, p?.siteContext, siteFrame]);
   // Bounds dei piani di sezione: tutte le stanze di tutti i piani, con gli
   // offset mondo dei piani di contesto (stessa regola di ContextFloors).
   const sectionFloorOffsets = useMemo(() => {
@@ -1939,6 +1977,31 @@ export default function Viewer3D({
                   <span>Alto</span>
                 </button>
               </div>
+              <div
+                className={styles.viewModes}
+                role="group"
+                aria-label="Vista di lavoro"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!lightingMode}
+                  title="Vista impianto: canali, bocchette e percorsi"
+                  onClick={() => chooseWorkView(false)}
+                >
+                  <Wind size={16} aria-hidden="true" />
+                  <span>Impianto</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={lightingMode}
+                  title="Vista illuminazione: apparecchi e mappa dei lux"
+                  data-testid="lighting-view"
+                  onClick={() => chooseWorkView(true)}
+                >
+                  <Lightbulb size={16} aria-hidden="true" />
+                  <span>Illuminazione</span>
+                </button>
+              </div>
               {(p?.installations.length ?? 0) > 0 && (
                 <details
                   className={styles.settings}
@@ -2045,7 +2108,12 @@ export default function Viewer3D({
                       Mappa luce
                     </button>
                     <span className={styles.menuTitle}>Livelli</span>
-                    {p?.siteContext?.buildings && <button aria-pressed={showSiteBuildings} onClick={() => setShowSiteBuildings((value) => !value)}>Edifici circostanti</button>}
+                    {p?.siteContext?.buildings && <>
+                      <button aria-pressed={showSiteBuildings} onClick={() => setShowSiteBuildings((value) => !value)}>Edifici circostanti</button>
+                      <button onClick={() => { setShowSiteBuildings(true); setFitSite((value) => !value); setFitNonce((n) => n + 1); }}>
+                        {fitSite ? "Inquadra casa" : "Inquadra contesto"}
+                      </button>
+                    </>}
                     <button
                       aria-pressed={doorsVisible}
                       title={
@@ -2873,15 +2941,16 @@ export default function Viewer3D({
                   shadowFrozen={preview !== null}
                   printMode={printMode}
                   ground="garden"
-                  planting={!photoMode && !p?.siteContext?.buildings}
+                  planting={!photoMode && !(showSiteBuildings && !interior && p?.siteContext?.buildings)}
                   sun={effectiveLight}
-                  siteRadius={showSiteBuildings && !interior ? p?.siteContext?.buildings?.radiusM : undefined}
+                  siteShadowDistance={siteShadow}
+                  mappedRadius={mappedRadius}
                   photoLight={photoMode}
                   interiorLights={interiorLights}
                   interiorLevel={interiorLevel}
                   fixtures={p?.lightingFixtures}
                 />
-                {showSiteBuildings && !interior && p?.siteContext?.buildings && <SiteBuildings site={p.siteContext} frame={frame} />}
+                {showSiteBuildings && !interior && p?.siteContext?.buildings && <SiteBuildings site={p.siteContext} frame={siteFrame} />}
                 <group userData={{ [SECTION_TARGET_TAG]: true }}>
                 <ArchitectureMeshes
                   walls={walls}
@@ -3138,7 +3207,7 @@ export default function Viewer3D({
                       : undefined
                   }
                   interiorRoom={interiorRoom}
-                  frame={focusFrame}
+                  frame={fitSite && showSiteBuildings && !interior && siteOverview ? siteOverview : focusFrame}
                   preserveView={editFlexible}
                   holdFit={photoMode}
                   top={top}
@@ -3183,7 +3252,7 @@ export default function Viewer3D({
                   <Suspense fallback={null}>
                     <PhotoMode
                       active={photoMounted}
-                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? interiorLevel : "buio"}|tubi-acqua:${showHydronicPipes ? "1" : "0"}|${light ? `${light.hour}|${light.dayOfYear}|${light.latitude}|${light.northDeg}` : "studio"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
+                      sceneKey={`${p?.id ?? ""}|${activeFloorId}|${shadowKey}|${interiorLights ? interiorLevel : "buio"}|tubi-acqua:${showHydronicPipes ? "1" : "0"}|${effectiveLight ? `${effectiveLight.hour}|${effectiveLight.dayOfYear}|${effectiveLight.latitude}|${effectiveLight.northDeg}` : "studio"}|site:${showSiteBuildings && !interior ? JSON.stringify(p?.siteContext ?? null) : "hidden"}|soffitti:${ceilingTransparentBucket}|${suspendedCeiling ? "sosp" : "nososp"}|${xray ? "xray" : "noxray"}|porte:${doorsVisible ? "1" : "0"}:${[...closedDoorIds].sort().join(",")}`}
                       frame={frame}
                       target={photoTarget}
                       floorSamples={Math.min(64, photoTarget)}
@@ -3548,6 +3617,11 @@ export default function Viewer3D({
                     ? "finestra con quota da verificare"
                     : "finestre con quote da verificare"}
                 </span>
+              )}
+              {showSiteBuildings && !interior && p?.siteContext?.buildings?.items.some((item) => !item.hidden) && (
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                  © OpenStreetMap contributors
+                </a>
               )}
             </div>
             <NavigationHint mode={mode} needle={compassNeedle} />

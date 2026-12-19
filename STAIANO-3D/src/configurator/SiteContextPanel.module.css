@@ -5,6 +5,15 @@
   flex-wrap: wrap;
 }
 
+.entry :global(dialog)[open]:has(.editor) {
+  height: fit-content;
+}
+
+.editor a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .editor,
 .location,
 .buildings {

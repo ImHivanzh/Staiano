@@ -788,12 +788,12 @@ export function ProjectSettings({
               Alternative nello stesso progetto: quella attiva si vede in sola
               lettura (planimetria, controlli e dossier mostrano solo i suoi
               impianti), i commit lavorano sempre sul progetto completo. Con
-              scenari presenti ce n'è sempre uno attivo: alla creazione del
+              scenari presenti ce n’è sempre uno attivo: alla creazione del
               primo scenario gli impianti già presenti sono assegnati ad
               «Alternativa 1» e il nuovo scenario parte vuoto rispetto a loro;
               al caricamento gli impianti ancora senza scenario sono assegnati
               alla prima alternativa. Gli impianti preesistenti esclusi da
-              un'alternativa si includono assegnandogliela dal selettore
+              un’alternativa si includono assegnandogliela dal selettore
               «Impianto → scenario» qui sotto.
             </p>
             <p className="nota">

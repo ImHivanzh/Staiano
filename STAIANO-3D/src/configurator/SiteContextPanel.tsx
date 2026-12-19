@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MapPin } from "@phosphor-icons/react";
+import { bounds } from "@/domain/geometry/primitives";
+import {
+  buildingsFromOsmXml,
+  MAX_OSM_FILE_BYTES,
+} from "@/domain/site/osm-file";
 import { projectSchema, type Project } from "@/schemas/project";
 import { useProjectStore } from "@/stores/project-store";
 import { FullscreenDialog } from "./FullscreenDialog";
@@ -203,15 +208,28 @@ function SiteContextEditor({ project }: { project: Project }) {
       });
       return;
     }
+    const walls = project.walls;
+    const outline = walls.length
+      ? bounds(walls.flatMap((wall) => [wall.start, wall.end]))
+      : undefined;
     const position: Site = {
       latitude: parsedLatitude,
       longitude: parsedLongitude,
       northDeg,
-      anchor: x && z ? { x: Number(x), z: Number(z) } : undefined,
+      anchor:
+        x && z
+          ? { x: Number(x), z: Number(z) }
+          : outline
+            ? {
+                x: (outline.minX + outline.maxX) / 2,
+                z: (outline.minY + outline.maxY) / 2,
+              }
+            : undefined,
     };
-    const importBuildings =
-      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
-      "import";
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+      "value",
+    );
+    const importBuildings = action === "import" || action === "import-file";
     if (!importBuildings) {
       if (
         save((current) => ({
@@ -231,21 +249,37 @@ function SiteContextEditor({ project }: { project: Project }) {
     setImporting(true);
     setNotice(undefined);
     try {
-      const query = new URLSearchParams({
-        latitude: String(position.latitude),
-        longitude: String(position.longitude),
-        radius: String(radiusM),
-      });
-      const response = await fetch(`/api/site-buildings?${query}`, {
-        signal: controller.signal,
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(
-          typeof result.error === "string"
-            ? result.error
-            : "Importazione degli edifici non disponibile.",
+      let result: unknown;
+      if (action === "import-file") {
+        const file = data.get("osmFile");
+        if (!(file instanceof File) || !file.name)
+          throw new Error("Seleziona un file OpenStreetMap .osm.");
+        if (file.size > MAX_OSM_FILE_BYTES)
+          throw new Error("Il file supera il limite di 20 MB.");
+        result = buildingsFromOsmXml(
+          await file.text(),
+          position.latitude,
+          position.longitude,
+          radiusM,
         );
+      } else {
+        const query = new URLSearchParams({
+          latitude: String(position.latitude),
+          longitude: String(position.longitude),
+          radius: String(radiusM),
+        });
+        const response = await fetch(`/api/site-buildings?${query}`, {
+          signal: controller.signal,
+        });
+        const body = await response.json();
+        if (!response.ok)
+          throw new Error(
+            typeof body.error === "string"
+              ? body.error
+              : "Importazione degli edifici non disponibile.",
+          );
+        result = body;
+      }
       const buildings = buildingsSchema.parse(result);
       if (
         buildings.latitude !== position.latitude ||
@@ -322,7 +356,7 @@ function SiteContextEditor({ project }: { project: Project }) {
           target="_blank"
           rel="noreferrer"
         >
-          Apri la mappa
+          Apri mappa OpenStreetMap
         </a>
         <p className="nota">
           Scegli sulla mappa un punto riconoscibile della casa. Incolla le
@@ -420,12 +454,12 @@ function SiteContextEditor({ project }: { project: Project }) {
           Misura il nord in senso orario partendo dall’alto della planimetria.
           0° corrisponde all’alto, 90° a destra.
         </p>
-        <details open={site?.anchor ? true : undefined}>
+        <details>
           <summary>Punto di riferimento sulla planimetria</summary>
           <p className="nota">
-            Le coordinate si appoggiano al centro del modello. Per un
-            allineamento più preciso, specifica lo stesso punto in pianta usando
-            X e Y in metri.
+            Con i campi vuoti viene salvato il centro della planimetria. Per un
+            allineamento più preciso, indica lo stesso punto sulla mappa e in
+            pianta usando X e Y in metri.
           </p>
           <div className={styles.fields}>
             <label className="campo">
@@ -477,6 +511,30 @@ function SiteContextEditor({ project }: { project: Project }) {
             {importing ? "Importazione in corso…" : "Importa edifici"}
           </button>
         </div>
+        <details>
+          <summary>Importa da file OpenStreetMap</summary>
+          <p className="nota">
+            Esporta l’area in formato .osm da OpenStreetMap e seleziona il file.
+            L’elaborazione avviene sul dispositivo.
+          </p>
+          <label className="campo">
+            File OpenStreetMap (.osm)
+            <input
+              type="file"
+              name="osmFile"
+              accept=".osm,.xml,application/xml,text/xml"
+              disabled={readOnly || importing}
+            />
+          </label>
+          <button
+            type="submit"
+            value="import-file"
+            className="bottone"
+            disabled={readOnly || importing}
+          >
+            Importa file
+          </button>
+        </details>
         {importing && (
           <p className="nota" role="status">
             Ricerca degli edifici su OpenStreetMap.

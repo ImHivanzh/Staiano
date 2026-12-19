@@ -63,8 +63,8 @@ export function NavigationHint({
         title={`Scorciatoie · ${viewerModeLabel(mode)}`}
         data-testid="navigation-help"
       >
-        <span ref={needle} className={styles.compass} aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="22" height="22">
+        <span ref={needle} className={styles.compass} role="img" aria-label="Bussola geografica, nord est sud ovest">
+          <svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true">
             <circle
               cx="16"
               cy="16"
@@ -74,12 +74,15 @@ export function NavigationHint({
               strokeOpacity="0.3"
             />
             <g className={styles.compassRose}>
-              <path d="M16 4.5 19.2 20 16 17.8 12.8 20Z" fill="currentColor" />
+              <path d="M16 10 18.5 19 16 17.5 13.5 19Z" fill="currentColor" />
+              <text x="27" y="18" textAnchor="middle" fontSize="5" fill="currentColor">E</text>
+              <text x="16" y="29" textAnchor="middle" fontSize="5" fill="currentColor">S</text>
+              <text x="5" y="18" textAnchor="middle" fontSize="5" fill="currentColor">O</text>
               <text
                 x="16"
-                y="10"
+                y="7.5"
                 textAnchor="middle"
-                fontSize="6.5"
+                fontSize="5.5"
                 fontWeight="700"
                 fill="currentColor"
               >
