@@ -67,14 +67,8 @@ const generated = await readFile(path.join(root, "next-env.d.ts"));
 try {
   if (!process.argv.includes("--skip-build")) {
     execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        path.join(root, "deploy", "build-dwg.ps1"),
-      ],
+      process.execPath,
+      [path.join(root, "scripts", "run-deploy.mjs"), "build-dwg"],
       { cwd: root, stdio: "inherit" },
     );
     execFileSync(
